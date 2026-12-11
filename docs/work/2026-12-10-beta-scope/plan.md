@@ -40,3 +40,28 @@ device check.
 - Collisions with Ryft light 4a (`feat/ryft-light-heute`): `TodayView.swift`, `TodayTiles.swift`,
   `TodayQuickLog.swift`, `Localizable.xcstrings`. The head architect orders the merges.
 - Tests that pin counts (notification categories, Quick log rows, flags): trap 7.
+
+## Fix round r1 (2026-12-11): the head architect's Codex review, twelve findings
+
+Brief: `docs/briefs/` (root), "#230 fix round 1 (Codex r1)". Codex writes in one thread, four batches
+(A nutrition 1/2/5/6, B sync+import 3/4/10, C My Day+Garmin 7/12, D hydration 8/9/11); ios-lead builds, tests, reviews.
+Device first: committed locally, pushed after the owner's device check.
+
+Decisions:
+- **F1** A rollout or account change tears the photo review down locally (`dismissLocally`); the unconfirmed draft
+  stays on the server. The user's Cancel, Close and swipe-down still discard it.
+- **F2** A queued meal carries the grant it was saved under (`Consent`, compared by `grant`). A withdrawal (recorded or
+  unresolved) unbinds it; a regrant never replays it: the card asks for an explicit Save. Older drafts with no grant
+  count as unverifiable. The same binding goes on a saved training import (`PendingImport.consentGrant`), which then
+  needs Try again.
+- **F3/F4/F5** The check runs in the transport before every attempt (after credentials, App Attest and retry waits):
+  body-mass pages recheck account, pilot, weigh-in opt-in and grant; import writes recheck account, job, pending items,
+  rollout and grant; a meal rechecks that the same request is still pending. Discard is disabled only once a request
+  is dispatched.
+- **F6/F8/F9** Removal-only controls in Profile → Privacy & data with the flag off: saved meals (Delete only), Delete
+  recovery profile, Stop writing water and caffeine to Apple Health (only with a stored opt-in), and a sticker deletion
+  that hit a revision conflict (Delete anyway, with a confirmation / Keep).
+- **F7** Erasing an owned entry is separate from adding or editing it: Delete stays in My Day and activity detail.
+- **F10** Reopening the import rollout rearms the timer for the retained `retryAt`.
+- **F11** A sticker scanned signed out waits for the bound account's known hydration flag.
+- **F12** The provider page keeps the disconnect result (Disconnected, revocation pending) until the user leaves it.

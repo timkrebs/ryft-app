@@ -1,3 +1,4 @@
+import Auth
 import Foundation
 import Testing
 @testable import Ryft
@@ -53,6 +54,16 @@ final class FakeTokens: AccessTokenProvider, @unchecked Sendable {
     func rejectedAfterRefresh() async { lock.withLock { _rejections += 1 } }
 }
 
+final class HeldCredentials: AccessTokenProvider {
+    let hold = RequestHold()
+    func accessToken() async throws -> String {
+        await hold.wait()
+        return "token"
+    }
+    func refreshedAccessToken() async throws -> String { "token" }
+    func rejectedAfterRefresh() async {}
+}
+
 final class SleepLog: @unchecked Sendable {
     private let lock = NSLock()
     private var _waits: [Int] = []
@@ -67,12 +78,12 @@ struct APIClientStatusTests {
     let sleeps = SleepLog()
     let base = URL(string: "https://api.test")!
 
-    private func client(sleep: (@Sendable (Int) async throws -> Void)? = nil, status: APIStatus? = nil,
+    private func client(credentials: AccessTokenProvider? = nil, sleep: (@Sendable (Int) async throws -> Void)? = nil, status: APIStatus? = nil,
                         allowsFeature: (@MainActor @Sendable (FeatureRoute) -> Bool)? = nil) -> APIClient {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [StubURLProtocol.self]
         let sleeps = self.sleeps
-        return APIClient(session: URLSession(configuration: config), tokens: tokens,
+        return APIClient(session: URLSession(configuration: config), tokens: credentials ?? tokens,
                          sleep: sleep ?? { sleeps.record($0) }, baseURL: base, status: status, allowsFeature: allowsFeature)
     }
 
@@ -91,6 +102,25 @@ struct APIClientStatusTests {
         try await c.discardMealRecognition(id: id)
         _ = try await c.data("GET", path: "/v1/days", body: Optional<Int>.none)
         #expect(StubURLProtocol.requests.compactMap(\.httpMethod) == ["POST", "DELETE", "DELETE", "GET"])
+    }
+
+    @MainActor
+    @Test func aConfirmedStickerDeletionOpensOnlyItsOwnLookup() async throws {
+        let api = client(allowsFeature: { _ in false })
+        let body = try Fixture.data("hydration_tag")
+        let fixture = try APIClient.jsonDecoder.decode(HydrationTag.self, from: body)
+        let id = fixture.tagId
+        StubURLProtocol.script([.init(status: 200, body: body)])
+        await #expect(throws: CancellationError.self) { _ = try await api.hydrationTag(id: id) }
+        let fetched = try await APIClient.$hydrationDeletionLookup.withValue(id) {
+            await #expect(throws: CancellationError.self) { _ = try await api.hydrationTag(id: UUID()) }
+            await #expect(throws: CancellationError.self) { _ = try await api.hydrationTags() }
+            return try await api.hydrationTag(id: id)
+        }
+        #expect(fetched == fixture)
+        #expect(StubURLProtocol.requests.compactMap(\.httpMethod) == ["GET"])
+        let path = try #require(StubURLProtocol.requests.first?.url?.path)
+        #expect(signpostRoute(path) == "{private}")
     }
 
     @MainActor
@@ -130,13 +160,185 @@ struct APIClientStatusTests {
         let meal = NutritionMealWrite(clientRequestId: UUID(), consumedAt: env.clock.now(), timezone: "UTC", mealType: "dinner",
                                       inputMethod: "manual_search", name: "", notes: "",
                                       items: [.init(foodId: NutritionDiaryFixtures.foodID, quantity: 150, unit: "g")])
-        env.persistence.saveDocument(meal, key: "nutrition.pending.\(account)", at: env.clock.now())
+        env.confirmedConsent = { Consent(policyVersion: MockData.policyVersion, grantedAt: MockData.today) }
         let c = client(sleep: { _ in await MainActor.run { env.nutritionDiaryGate = { .gate(.consentRequired) } } })
+        let diary = NutritionDiaryModel(env: env, api: c, account: account, timezone: "UTC")
+        env.connectivityMonitor.update(false)
+        await #expect(throws: NutritionInputError.offline) { try await diary.create(meal) }
+        env.connectivityMonitor.update(true)
         StubURLProtocol.script([.init(status: 503, headers: ["Retry-After": "1"]), .init(status: 200)])
         await env.mealOutbox.resume(in: env, api: c)
         #expect(env.nutritionDiaryGate() == .gate(.consentRequired))
         #expect(StubURLProtocol.requests.count == 1)
         #expect(env.mealOutbox.pending(account, in: env) == meal)
+    }
+
+    @MainActor
+    @Test func withdrawingDuringResumedImportCredentialsKeepsTheOriginalBatch() async throws {
+        let clock = TestClock(now: MockData.today)
+        let credentials = HeldCredentials()
+        defer { credentials.hold.release() }
+        let api = client(credentials: credentials, status: APIStatus())
+        let h = ImportUploadHarness(flag: false, clock: clock, transport: api)
+        let plan = ImportUploadPlan(sessions: ImportUploadHarness.sessions(2))
+        try #require(await h.run(plan))
+        let jobID = try #require(h.jobs().first?.id)
+        let uploader = h.relaunch()
+        let consent = h.env.consent
+        uploader.gate = { _ in consent.withdrawalUnresolvedSince == nil ? nil : .gate(.consentRequired) }
+        StubURLProtocol.script([.init(status: 400)])
+        h.flags.overrides[.trainImport] = true
+        let replay = Task { await uploader.resume() }
+        try #require(await eventually { credentials.hold.waiting == 1 })
+        h.env.consent.withdrawalUnresolved(since: clock.now())
+        credentials.hold.release()
+        await replay.value
+
+        #expect(StubURLProtocol.requests.isEmpty)
+        #expect(uploader.status?.phase == .paused(.gated(.gate(.consentRequired))))
+        let row = try #require(h.jobs().first)
+        #expect(row.id == jobID && row.finishedAt == nil)
+        #expect(try APIClient.jsonDecoder.decode(ImportUploadPlan.self, from: row.payload) == plan)
+        let progress = try JSONDecoder().decode(ImportJobProgress.self, from: row.progressData)
+        #expect(plan.sessions.allSatisfy { progress.isPending($0.id) })
+    }
+
+    @MainActor
+    private func queuedMeal(credentials: HeldCredentials) async throws -> (AppEnvironment, NutritionDiaryModel, NutritionMealWrite, APIClient) {
+        let env = AppEnvironment.test(clock: TestClock(now: MockData.today), flags: [.nutritionDiaryEnabled: true], online: false)
+        let grant = Consent(policyVersion: MockData.policyVersion, grantedAt: env.clock.now())
+        env.confirmedConsent = { grant }
+        let api = client(credentials: credentials, status: APIStatus())
+        let account = try #require(env.auth.accountID)
+        let diary = NutritionDiaryModel(env: env, api: api, account: account, timezone: "UTC")
+        let saved = try APIClient.jsonDecoder.decode(NutritionMeal.self, from: Data(NutritionDiaryFixtures.meal.utf8))
+        let meal = NutritionMealWrite(clientRequestId: saved.clientRequestId, consumedAt: env.clock.now(), timezone: "UTC", mealType: "dinner",
+                                      inputMethod: "manual_search", name: "My meal", notes: "Keep my notes",
+                                      items: [.init(foodId: NutritionDiaryFixtures.foodID, quantity: 150, unit: "g")])
+        await #expect(throws: NutritionInputError.offline) { try await diary.create(meal) }
+        env.connectivityMonitor.update(true)
+        StubURLProtocol.script([.init(status: 200, body: Data(NutritionDiaryFixtures.meal.utf8))])
+        return (env, diary, meal, api)
+    }
+
+    @MainActor
+    @Test func withdrawalAndRegrantDuringCredentialsRequireAnExplicitMealSave() async throws {
+        let credentials = HeldCredentials()
+        defer { credentials.hold.release() }
+        let (env, diary, meal, api) = try await queuedMeal(credentials: credentials)
+        let replay = Task { await env.mealOutbox.resume(in: env, api: api) }
+        try #require(await eventually { credentials.hold.waiting == 1 })
+        env.consent.withdrawalUnresolved(since: env.clock.now())
+        #expect(diary.pendingNeedsResubmission)
+        env.consent.withdrew(at: env.clock.now())
+        let grant = Consent(policyVersion: MockData.policyVersion, grantedAt: env.clock.now().addingTimeInterval(1))
+        env.consent.consented(to: grant.policyVersion, at: grant.grantedAt, settled: true, grant: grant.grantedAt)
+        env.confirmedConsent = { grant }
+        credentials.hold.release()
+        await replay.value
+        let relaunched = NutritionMealOutbox()
+        await relaunched.resume(in: env, api: api)
+        #expect(StubURLProtocol.requests.isEmpty)
+        let account = try #require(env.auth.accountID)
+        #expect(relaunched.pending(account, in: env) == meal)
+        #expect(relaunched.needsResubmission(account, in: env))
+        _ = try await diary.create(meal)
+        #expect(StubURLProtocol.requests.compactMap(\.httpMethod) == ["POST"])
+        #expect(diary.pending == nil)
+    }
+
+    @MainActor
+    @Test func aLegacyMealWithoutAGrantStaysLocalUntilExplicitlySaved() async throws {
+        let env = AppEnvironment.test(clock: TestClock(now: MockData.today), flags: [.nutritionDiaryEnabled: true])
+        let account = try #require(env.auth.accountID)
+        let grant = Consent(policyVersion: MockData.policyVersion, grantedAt: env.clock.now())
+        env.confirmedConsent = { grant }
+        let meal = NutritionMealWrite(clientRequestId: UUID(), consumedAt: env.clock.now(), timezone: "UTC", mealType: "dinner",
+                                      inputMethod: "manual_search", name: "Original", notes: "My notes",
+                                      items: [.init(foodId: NutritionDiaryFixtures.foodID, quantity: 150, unit: "g")])
+        env.persistence.saveDocument(meal, key: "nutrition.pending.\(account)", at: env.clock.now())
+        let api = client(status: APIStatus())
+        let diary = NutritionDiaryModel(env: env, api: api, account: account, timezone: "UTC")
+        StubURLProtocol.script([.init(status: 200, body: Data(NutritionDiaryFixtures.meal.utf8))])
+        await env.mealOutbox.resume(in: env, api: api)
+        #expect(StubURLProtocol.requests.isEmpty && diary.pendingNeedsResubmission)
+        #expect(diary.pending == meal)
+        _ = try await diary.create(meal)
+        #expect(StubURLProtocol.requests.compactMap(\.httpMethod) == ["POST"] && diary.pending == nil)
+    }
+
+    @MainActor
+    @Test func discardingDuringReplayCredentialsPreventsTheMealPost() async throws {
+        let credentials = HeldCredentials()
+        defer { credentials.hold.release() }
+        let (env, diary, meal, api) = try await queuedMeal(credentials: credentials)
+        let replay = Task { await env.mealOutbox.resume(in: env, api: api) }
+        try #require(await eventually { credentials.hold.waiting == 1 })
+        #expect(diary.pending == meal && diary.sendingPending && !diary.pendingDispatched)
+        diary.discardPending(meal)
+        credentials.hold.release()
+        await replay.value
+        #expect(StubURLProtocol.requests.isEmpty)
+        let account = try #require(env.auth.accountID)
+        #expect(NutritionMealOutbox().pending(account, in: env) == nil)
+    }
+
+    @MainActor
+    @Test func theOfflinePrivacyMealListLoadsWhenConnectivityReturns() async throws {
+        let env = AppEnvironment.test(clock: TestClock(now: MockData.today), online: false)
+        let model = NutritionPrivacyRemovals(env: env, api: client(status: APIStatus()))
+        let page = "{\"meals\":[\(NutritionDiaryFixtures.meal)],\"next_after\":null}"
+        StubURLProtocol.script([.init(status: 200, body: Data(page.utf8))])
+        try await HostedWindow.run(width: 390, height: 900, NutritionPrivacyMeals(model: model)) { window in
+            try await window.wait("offline meal notice") { window.node("You're offline. Connect to load or delete your meals.") != nil }
+            #expect(StubURLProtocol.requests.isEmpty && !model.available)
+            env.connectivityMonitor.update(true)
+            try await window.wait("saved meals after reconnect") { model.loaded }
+            #expect(model.meals.map(\.id) == [NutritionDiaryFixtures.mealID])
+            #expect(StubURLProtocol.requests.compactMap(\.httpMethod) == ["GET"])
+        }
+    }
+
+    @MainActor
+    @Test func privacyListsAndDeletesSavedMealsAndRecoveryProfileWithNutritionOff() async throws {
+        let clock = TestClock(now: MockData.today)
+        let defaults = try #require(UserDefaults(suiteName: "ryft.test.privacy-removals.\(UUID().uuidString)"))
+        let authClient = MockAuthClient(session: .preview())
+        let auth = AuthService(client: authClient, settings: Settings(defaults: defaults), defaults: defaults, wipeLocalData: { _ in true },
+                               deleteRemoteAccount: { AccountDeleted(status: "deleted", authUserDeleted: true) },
+                               postAppleAuthorization: { _ in }, now: { clock.now() })
+        let env = AppEnvironment.test(clock: clock, auth: auth, defaults: defaults)
+        let api = client(status: APIStatus(), allowsFeature: { $0.isAvailable(in: env.flags) })
+        let model = NutritionPrivacyRemovals(env: env, api: api)
+        let id = NutritionDiaryFixtures.mealID
+        let page = "{\"meals\":[\(NutritionDiaryFixtures.meal)],\"next_after\":\"\(id.uuidString)\"}"
+        StubURLProtocol.script([.init(status: 200, body: Data(page.utf8)), .init(status: 200, body: Data(#"{"meals":[]}"#.utf8)),
+                                .init(status: 204), .init(status: 204)])
+        #expect(env.flags.nutritionAccess == .unavailable)
+        await model.loadMeals()
+        #expect(model.meals.map(\.id) == [id] && model.nextAfter == id)
+        await model.loadMeals()
+        #expect(model.nextAfter == nil)
+        await model.deleteMeal(id)
+        await model.deleteRecoveryProfile()
+        #expect(model.meals.isEmpty && model.profileDeleted && model.failure == nil)
+        let credentials = HeldCredentials()
+        defer { credentials.hold.release() }
+        let held = NutritionPrivacyRemovals(env: env, api: client(credentials: credentials, status: APIStatus()))
+        let deletion = Task { await held.deleteRecoveryProfile() }
+        try #require(await eventually { credentials.hold.waiting == 1 })
+        let other = UUID()
+        authClient.emit(.signedIn, .preview(id: other))
+        try #require(await eventually { auth.accountID == other.uuidString })
+        credentials.hold.release()
+        await deletion.value
+        #expect(!held.profileDeleted && held.failure == nil)
+        #expect(StubURLProtocol.requests.compactMap(\.httpMethod) == ["GET", "GET", "DELETE", "DELETE"])
+        #expect(StubURLProtocol.requests.compactMap { $0.url?.path } == [
+            "/v1/me/nutrition-export", "/v1/me/nutrition-export", "/v1/nutrition/meals/\(id.uuidString.lowercased())", "/v1/nutrition/n2r/profile",
+        ])
+        let nextPage = try #require(StubURLProtocol.requests.dropFirst().first)
+        #expect(nextPage.url?.query?.contains("after=\(id.uuidString.lowercased())") == true)
     }
 
     private func get(_ c: APIClient) async throws -> Data {

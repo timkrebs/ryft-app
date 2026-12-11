@@ -78,7 +78,11 @@ final class HealthKitManager {
 
     var sharesBodyMass: Bool {
         guard let account = AccountScope.current(defaults) else { return false }
-        return pilotAllows(account) && optedIntoBodyMass(account)
+        return allowsBodyMassUpload(for: account)
+    }
+
+    func allowsBodyMassUpload(for account: String) -> Bool {
+        pilotAllows(account) && optedIntoBodyMass(account)
     }
 
     func optedIntoBodyMass(_ account: String) -> Bool {

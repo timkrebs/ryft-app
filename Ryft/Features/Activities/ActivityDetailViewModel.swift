@@ -15,11 +15,13 @@ struct ActivityRoute: Hashable, Identifiable {
 @Observable
 final class ActivityDetailViewModel {
     let id: UUID
+    private let owner: AccountBinding
     private let state: AppState
     /// The day it was opened from.
     private let openedOn: Date
 
     init(route: ActivityRoute, state: AppState) {
+        owner = AccountBinding(state.env)
         id = route.id
         self.state = state
         openedOn = Calendar.current.startOfDay(for: route.day)
@@ -101,12 +103,10 @@ final class ActivityDetailViewModel {
         guard let activity, activity.origin == .recorded else { return .entry }
         return activity.sport.hasGPS ? .route : .recording
     }
-    /// Edit and Delete (the menu, the footer, Add a note, a refusal's Edit): manual and recorded activities on any
-    /// day, not a recording in progress or an origin this build doesn't know, and only behind `activities.manual`
-    /// (with `today.my_day` alone every row opens the detail read-only).
-    var isEditable: Bool {
-        env.flags.newest(.activitiesManual) && (activity?.isEditable ?? false) && (local?.isSaved ?? true)
+    var canDelete: Bool {
+        owner.isCurrent(in: env) && env.activities.account != nil && (activity?.isEditable ?? false) && (local?.isSaved ?? true)
     }
+    var isEditable: Bool { canDelete && env.flags.newest(.activitiesManual) }
     var isRecorded: Bool { activity?.origin == .recorded }
     /// A manual Strength activity: suggest Train (D8).
     var suggestsTrain: Bool { activity?.sport == .strength && activity?.origin == .manual }
@@ -294,7 +294,7 @@ final class ActivityDetailViewModel {
     /// reached the platform. False when it can't be deleted.
     @discardableResult
     func delete() -> Bool {
-        guard isEditable else { return false }
+        guard canDelete else { return false }
         if local == nil {
             guard let activity, env.activities.adopt(activity) != nil else { return false }
         }

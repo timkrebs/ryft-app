@@ -300,6 +300,240 @@ struct HydrationStoreTests {
         #expect(rig.disk?.queue.isEmpty == true)
     }
 
+    @Test(arguments: [false, true])
+    func offFlagStickerConflictWaitsForKeepOrDeleteAtTheCurrentRevision(deleteAnyway: Bool) async throws {
+        let rig = HydrationRig()
+        rig.clock.set(MockData.today)
+        let tag = rig.tag(revision: 2)
+        await rig.seed(tags: [tag])
+        rig.env.connectivityMonitor.update(false)
+        _ = rig.store.updateTag(tag.tagId, input: rig.tagInput.atRevision(2))
+        rig.store.deleteTag(tag.tagId)
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        flags.overrides[.hydrationEnabled] = false
+        rig.api.delete = { _ in throw APIError.http(409, "", code: .revisionConflict) }
+        await rig.goOnline()
+        #expect(rig.api.calls == [.deleteTag(tag.tagId, 2)])
+        #expect(rig.store.syncState == .waitingForDecision)
+        let reopened = HydrationStore(env: rig.env, api: rig.api)
+        let conflict = try #require(reopened.deletionConflicts.first)
+        try #require(reopened.syncState == .waitingForDecision)
+        #expect(reopened.syncState.issueMessage == String(localized: "A sticker deletion needs your decision in Profile → Privacy and data."))
+        #expect(conflict.id == rig.store.deletionConflicts.first?.id)
+        rig.api.delete = nil
+        rig.api.getTag = { _ in rig.tag(id: tag.tagId, revision: 7) }
+        reopened.resolveDeletion(conflict.id, deleteAnyway: deleteAnyway)
+        await reopened.sync()
+        if deleteAnyway {
+            #expect(rig.api.calls == [.deleteTag(tag.tagId, 2), .getTag(tag.tagId), .deleteTag(tag.tagId, 7)])
+            #expect(reopened.isTombstoned(tag.tagId))
+        } else {
+            #expect(rig.api.calls == [.deleteTag(tag.tagId, 2)])
+            #expect(reopened.tag(tag.tagId) != nil)
+        }
+        #expect(reopened.deletionConflicts.isEmpty && !rig.defaultsHaveDeletes)
+    }
+
+    private func queuedStickerConflict() async throws -> (HydrationRig, HydrationTag, UUID, UUID) {
+        let rig = HydrationRig()
+        rig.clock.set(MockData.today)
+        let tag = rig.tag()
+        await rig.seed(tags: [tag])
+        rig.env.connectivityMonitor.update(false)
+        rig.store.deleteTag(tag.tagId)
+        let drink = rig.drink()
+        (rig.env.flags as? StaticFlags)?.overrides[.hydrationEnabled] = false
+        rig.api.delete = { _ in throw APIError.http(409, "", code: .revisionConflict) }
+        await rig.goOnline()
+        let conflict = try #require(rig.store.deletionConflicts.first)
+        return (rig, tag, conflict.id, drink)
+    }
+
+    @Test func aMissingConfirmedStickerFinishesItsErasure() async throws {
+        let (rig, tag, decision, drink) = try await queuedStickerConflict()
+        (rig.env.flags as? StaticFlags)?.overrides[.hydrationEnabled] = true
+        rig.env.hydrationGate = { $0 == .erasure ? nil : .gate(.consentRequired) }
+        rig.api.getTag = { _ in throw APIError.http(404, "", retryAfter: 30) }
+        rig.store.resolveDeletion(decision, deleteAnyway: true)
+        await rig.store.sync()
+        #expect(rig.api.calls == [.deleteTag(tag.tagId, 1), .getTag(tag.tagId), .changes("seed")])
+        #expect(rig.store.deletionConflicts.isEmpty && !rig.defaultsHaveDeletes)
+        #expect(rig.disk?.confirmedTagDeletes[tag.tagId] == 1 && rig.disk?.tags[tag.tagId] == nil)
+        #expect(rig.disk?.queue.map(\.write.logID) == [drink])
+    }
+
+    private func accountFlagEnvironment(_ rig: HydrationRig) -> (AppEnvironment, FlagStore) {
+        let original = rig.env
+        let flags = FlagStore(store: TrainStore(inMemory: true), defaults: original.defaults, account: original.auth.accountID)
+        let env = AppEnvironment(settings: original.settings, health: original.health, liveAPI: rig.platform, demoAPI: rig.platform,
+                                 auth: original.auth, persistence: original.persistence, clock: rig.clock, notifier: original.notifier,
+                                 flags: flags, connectivity: original.connectivityMonitor, defaults: original.defaults, demoOverride: false)
+        env.hydrationGate = { $0 == .erasure ? nil : .gate(.consentRequired) }
+        return (env, flags)
+    }
+
+    @Test(arguments: [false, true])
+    func aGatedStickerLookupKeepsTheDecisionUntilRolloutOrRelaunch(flagKnown: Bool) async throws {
+        let (rig, tag, decision, drink) = try await queuedStickerConflict()
+        rig.env.connectivityMonitor.update(false)
+        rig.store.resolveDeletion(decision, deleteAnyway: true)
+        let (env, flags) = accountFlagEnvironment(rig)
+        let now = rig.clock.now()
+        if flagKnown {
+            flags.apply(RemoteConfig(flags: [FeatureFlag.hydrationEnabled.rawValue: false], evaluatedAt: now, ttlSec: 60), fetchedAt: now)
+        }
+        let store = HydrationStore(env: env, api: rig.api)
+        #expect(env.knownHydrationFlag == (flagKnown ? false : nil))
+        rig.api.getTag = { _ in throw APIError.http(404, "") }
+        env.connectivityMonitor.update(true)
+        await store.sync()
+        let row = try #require(store.deletionConflicts.first)
+        let message = String(localized: "RYFT will retry when stickers are available again. You can also try deleting this sticker on another device.")
+        #expect(row.id == decision && row.decided && row.message == message)
+        store.resolveDeletion(decision, deleteAnyway: false)
+        await store.sync()
+        await store.retrySync()
+        #expect(rig.api.calls == [.deleteTag(tag.tagId, 1), .getTag(tag.tagId)])
+        let disk = try #require(rig.disk)
+        #expect(rig.defaultsHaveDeletes && disk.queue.first?.decisionToken == decision && disk.queue.first?.rebased == true)
+        #expect(disk.tags[tag.tagId]?.revision == 1 && disk.confirmedTagDeletes[tag.tagId] == nil)
+        #expect(disk.queue.map(\.write.logID) == [nil, drink])
+
+        let relaunched = HydrationStore(env: env, api: rig.api)
+        rig.api.calls = []
+        await relaunched.sync()
+        await relaunched.sync()
+        #expect(rig.api.calls == [.getTag(tag.tagId)])
+        #expect(relaunched.deletionConflicts.first?.message == message && rig.defaultsHaveDeletes)
+
+        flags.apply(RemoteConfig(flags: [FeatureFlag.hydrationEnabled.rawValue: true], evaluatedAt: now, ttlSec: 60), fetchedAt: now)
+        rig.api.getTag = { _ in rig.tag(id: tag.tagId, revision: 4) }
+        rig.api.delete = nil
+        await relaunched.syncAfterGateChange()
+        #expect(rig.api.calls == [.getTag(tag.tagId), .getTag(tag.tagId), .deleteTag(tag.tagId, 4), .changes("seed")])
+        #expect(relaunched.deletionConflicts.isEmpty && !rig.defaultsHaveDeletes)
+        #expect(rig.disk?.confirmedTagDeletes[tag.tagId] == 4 && rig.disk?.queue.map(\.write.logID) == [drink])
+    }
+
+    @Test func aLookupAcrossReopeningNeedsFreshEvidenceOfErasure() async throws {
+        let (rig, tag, decision, _) = try await queuedStickerConflict()
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        rig.env.hydrationGate = { $0 == .erasure ? nil : .gate(.consentRequired) }
+        rig.api.getTag = { _ in
+            if !rig.store.enabled {
+                flags.overrides[.hydrationEnabled] = true
+                throw APIError.http(404, "")
+            }
+            return rig.tag(id: tag.tagId, revision: 4)
+        }
+        rig.api.delete = { _ in throw APIError.http(404, "") }
+        rig.store.resolveDeletion(decision, deleteAnyway: true)
+        await rig.store.sync()
+        #expect(rig.api.calls == [.deleteTag(tag.tagId, 1), .getTag(tag.tagId), .getTag(tag.tagId), .deleteTag(tag.tagId, 4), .changes("seed")])
+        #expect(rig.disk?.tags[tag.tagId]?.revision == 4 && rig.disk?.confirmedTagDeletes[tag.tagId] == nil)
+        #expect(rig.store.deletionConflicts.first?.decided == true && rig.defaultsHaveDeletes)
+    }
+
+    @Test func aCancelledStickerLookupKeepsTheErasureWithoutASyncFailure() async throws {
+        let (rig, tag, decision, drink) = try await queuedStickerConflict()
+        rig.api.getTag = { _ in throw CancellationError() }
+        rig.store.resolveDeletion(decision, deleteAnyway: true)
+        await rig.store.sync()
+        #expect(rig.store.syncState == .queued && rig.store.syncFailureDetails == nil)
+        #expect(rig.store.deletionConflicts.first?.decided == true && rig.defaultsHaveDeletes)
+        #expect(rig.api.calls == [.deleteTag(tag.tagId, 1), .getTag(tag.tagId)])
+        #expect(rig.disk?.queue.map(\.write.logID) == [nil, drink])
+    }
+
+    @Test func aForbiddenStickerLookupExplainsTheDelayAndHonorsRetryAfter() async throws {
+        let (rig, tag, decision, drink) = try await queuedStickerConflict()
+        rig.api.getTag = { _ in throw APIError.http(403, "", retryAfter: 30) }
+        rig.store.resolveDeletion(decision, deleteAnyway: true)
+        await rig.store.sync()
+        let row = try #require(rig.store.deletionConflicts.first)
+        #expect(row.message == String(localized: "RYFT can't delete this sticker right now. Try again later."))
+        try #require(row.id == decision && row.decided && rig.defaultsHaveDeletes)
+        let deadline = rig.clock.now().addingTimeInterval(30)
+        try #require(await eventually { rig.clock.pendingDeadlines.contains(deadline) })
+        rig.api.delete = nil
+        rig.api.getTag = { _ in rig.tag(id: tag.tagId, revision: 4) }
+        await rig.store.sync()
+        #expect(rig.api.calls == [.deleteTag(tag.tagId, 1), .getTag(tag.tagId)])
+        rig.clock.advance(by: .seconds(30))
+        try #require(await eventually { !rig.defaultsHaveDeletes })
+        #expect(rig.api.calls == [.deleteTag(tag.tagId, 1), .getTag(tag.tagId), .getTag(tag.tagId), .deleteTag(tag.tagId, 4)])
+        #expect(rig.disk?.queue.map(\.write.logID) == [drink])
+    }
+
+    @Test func aSecondStickerConflictNeedsItsOwnConfirmation() async throws {
+        let rig = HydrationRig()
+        rig.clock.set(MockData.today)
+        let tag = rig.tag()
+        await rig.seed(tags: [tag])
+        rig.env.connectivityMonitor.update(false)
+        rig.store.deleteTag(tag.tagId)
+        (rig.env.flags as? StaticFlags)?.overrides[.hydrationEnabled] = false
+        rig.api.delete = { _ in throw APIError.http(409, "", code: .revisionConflict) }
+        await rig.goOnline()
+        let first = try #require(rig.store.deletionConflicts.first)
+        rig.api.getTag = { _ in rig.tag(id: tag.tagId, revision: 3) }
+        rig.store.resolveDeletion(first.id, deleteAnyway: true)
+        await rig.store.sync()
+        let next = try #require(rig.store.deletionConflicts.first)
+        #expect(next.id != first.id)
+        rig.store.resolveDeletion(first.id, deleteAnyway: false)
+        #expect(rig.store.syncState == .waitingForDecision && rig.defaultsHaveDeletes)
+        rig.store.resolveDeletion(next.id, deleteAnyway: false)
+        #expect(!rig.defaultsHaveDeletes && rig.store.tag(tag.tagId)?.revision == 3)
+    }
+
+    @Test func confirmingAStickerDeletionDisablesBothDecisionsOfflineAndDuringLookup() async throws {
+        let (rig, tag, decision, drink) = try await queuedStickerConflict()
+        rig.env.connectivityMonitor.update(false)
+        rig.store.resolveDeletion(decision, deleteAnyway: true)
+        let offline = try #require(rig.store.deletionConflicts.first)
+        #expect(offline.decided && offline.message == String(localized: "Deletes when you're back online."))
+        rig.store.resolveDeletion(decision, deleteAnyway: false)
+        rig.api.delete = nil
+        let hold = RequestHold()
+        defer { hold.release() }
+        rig.api.getTag = { _ in
+            await hold.wait()
+            return rig.tag(id: tag.tagId, revision: 4)
+        }
+        let sync = Task { await rig.goOnline() }
+        try #require(await eventually { hold.waiting == 1 })
+        let sending = try #require(rig.store.deletionConflicts.first)
+        #expect(sending.decided && sending.message == String(localized: "Deleting…"))
+        rig.store.resolveDeletion(decision, deleteAnyway: false)
+        rig.store.resolveDeletion(decision, deleteAnyway: true)
+        hold.release()
+        await sync.value
+        #expect(rig.api.calls == [.deleteTag(tag.tagId, 1), .getTag(tag.tagId), .deleteTag(tag.tagId, 4)])
+        #expect(rig.disk?.queue.map(\.write.logID) == [drink] && !rig.defaultsHaveDeletes)
+    }
+
+    @Test func aRestoredStickerConflictWaitsForKnownOffBeforeHoldingADecision() async throws {
+        let rig = HydrationRig()
+        rig.clock.set(MockData.today)
+        let tag = rig.tag()
+        await rig.seed(tags: [tag])
+        rig.env.connectivityMonitor.update(false)
+        rig.store.deleteTag(tag.tagId)
+        rig.api.delete = { _ in throw APIError.http(409, "", code: .revisionConflict) }
+        rig.api.pages = [.failure(URLError(.timedOut))]
+        await rig.goOnline()
+        let (env, flags) = accountFlagEnvironment(rig)
+        let store = HydrationStore(env: env, api: rig.api)
+        let entry = try #require(rig.disk?.queue.first)
+        #expect(env.knownHydrationFlag == nil && entry.conflictedDeletion == tag.tagId && entry.decisionToken == nil)
+        #expect(store.deletionConflicts.isEmpty && store.syncState != .waitingForDecision)
+        let now = rig.clock.now()
+        flags.apply(RemoteConfig(flags: [FeatureFlag.hydrationEnabled.rawValue: false], evaluatedAt: now, ttlSec: 60), fetchedAt: now)
+        await store.sync()
+        #expect(rig.disk?.queue.first?.decisionToken == entry.id && store.syncState == .waitingForDecision)
+    }
+
     @Test func interruptedConflictReadResumesBeforeAnyReplay() async {
         let rig = HydrationRig(online: false)
         let id = rig.drink()

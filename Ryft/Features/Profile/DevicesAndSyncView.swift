@@ -87,6 +87,9 @@ struct DevicesAndSyncView<Header: View, Extra: View>: View {
             direct.setAccount(account)
             if case .provider = route { route = nil }
         }
+        .onChange(of: route) { old, new in
+            if case .provider = old, old != new { direct.clearActionFeedback() }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await refreshDirectConnections() } }
         }
@@ -421,11 +424,11 @@ private struct DirectProviderPage: View {
     let refresh: () async -> Void
 
     var body: some View {
-        if direct.account == account, let row = direct.providers.first(where: { $0.id == id }) {
+        if let row = direct.detailRow(for: id, account: account) {
             DirectProviderDetailView(row: row, placement: placement, online: env.connectivity.isOnline,
                                      loading: direct.loading, working: direct.activeProvider == id,
                                      busy: direct.activeProvider != nil, failure: direct.actionFailure ?? direct.loadFailure,
-                                     revocationPending: direct.revocationPending,
+                                     revocationPending: direct.revocationPending(for: id),
                                      refresh: refresh,
                                      connect: {
                                          guard direct.account == account else { return }
@@ -445,6 +448,7 @@ private struct DirectProviderPage: View {
     let g = MockDevicesStates.graph(later: ["oura"])
     NavigationStack { DevicesAndSyncView(model: g.devices) }
         .previewEnvironment(g.state)
+        .preferredColorScheme(.dark)
 }
 
 #Preview("Devices & sync · none chosen") {

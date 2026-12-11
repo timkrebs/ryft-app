@@ -9,7 +9,7 @@ protocol PlatformAPI: RyftDataSource, TrainDataSource, ActivitiesAPI, TrainImpor
     /// gzipped when `contentEncoding` is `"gzip"`. `declined` (Not now on Apple Health) is asked right before every
     /// attempt, retries included; true stops it unsent with `SyncEngine.HealthDeclined`.
     func sync(encoded body: Data, contentEncoding: String?,
-              declined: @escaping @Sendable () async -> Bool) async throws -> SyncResponse
+              declined: @escaping @Sendable () async throws -> Bool) async throws -> SyncResponse
     /// `POST /v1/me/apple-authorization`, once after Sign in with Apple.
     func postAppleAuthorization(code: String) async throws
     /// `GET /v1/me/nutrition-export`. The first page may also include recognition memory and correction contributions.
@@ -415,7 +415,7 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     /// One attempt, no retry loop: `declined` is the engine's to ask before it calls (the live client's retries ask it
     /// again; `APIClientSyncDeclineTests`).
     func sync(encoded body: Data, contentEncoding: String?,
-              declined: @escaping @Sendable () async -> Bool) async throws -> SyncResponse {
+              declined: @escaping @Sendable () async throws -> Bool) async throws -> SyncResponse {
         let onMain = MainThread.isCurrent
         try enter("sync")
         await beforeSync?()

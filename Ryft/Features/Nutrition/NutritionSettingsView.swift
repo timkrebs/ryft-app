@@ -63,6 +63,7 @@ struct NutritionPrivacyEntryView: View {
                     if let diary { NutritionWeightSharingView(model: diary, allowsEnrollment: false) }
                     GroupedCard {
                         if let diary, let api = diary.api {
+                            NutritionPrivacyRemovalRows(env: env, api: api)
                             NutritionRouteRow(Text("Glucose data"), icon: "waveform.path") {
                                 NutritionGlucoseView(model: diary, api: api, allowsImport: false)
                             }

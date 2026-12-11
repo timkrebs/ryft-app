@@ -30,6 +30,8 @@ struct NutritionSimulatorView: View {
     @MainActor
     private static func makeState() -> AppState {
         let state = AppState(env: makeEnvironment())
+        let grant = Consent(policyVersion: MockData.policyVersion, grantedAt: state.env.clock.now())
+        state.env.confirmedConsent = { grant }
         if showsNutritionTab { state.selectedTab = .nutrition }
         return state
     }

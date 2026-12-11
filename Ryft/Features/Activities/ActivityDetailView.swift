@@ -49,7 +49,7 @@ struct ActivityDetailScreen: View {
                         }
                         notes
                         if model.suggestsTrain { trainBlock }
-                        if model.isEditable { actions }
+                        if model.canDelete { actions }
                     }
                     .padding(.top, ActivitiesLayout.sectionSpacing)
                 } else if closingTitle == nil {
@@ -98,7 +98,7 @@ struct ActivityDetailScreen: View {
                      subtitleParts: model.subtitleParts(locale: locale),
                      spokenSubtitle: model.activity == nil ? nil : Text(verbatim: model.when(locale: locale)),
                      identifierPrefix: "activityDetail") {
-            if model.isEditable {
+            if model.canDelete {
                 menu
             } else {
                 PushedHeaderEmptySlot()
@@ -110,8 +110,10 @@ struct ActivityDetailScreen: View {
     private var menu: some View {
         CircleMenu(systemImage: "ellipsis",
                    accessibilityLabel: Text("More", comment: "VoiceOver: the activity detail's menu (Edit, Delete).")) {
-            Button { editing = model.editModel() } label: { Label("Edit", systemImage: "pencil") }
-                .accessibilityIdentifier("activityDetail.menu.edit")
+            if model.isEditable {
+                Button { editing = model.editModel() } label: { Label("Edit", systemImage: "pencil") }
+                    .accessibilityIdentifier("activityDetail.menu.edit")
+            }
             Button(role: .destructive) { confirmsDelete = true } label: { Label("Delete", systemImage: "trash") }
                 .accessibilityIdentifier("activityDetail.menu.delete")
         }
@@ -426,8 +428,10 @@ struct ActivityDetailScreen: View {
     /// Edit (an outline pill) and Delete (the destructive outline, "Delete activity" for VoiceOver), 12 apart.
     private var actions: some View {
         VStack(spacing: ActivitiesLayout.actionSpacing) {
-            PillButton(Text("Edit"), style: .secondary) { editing = model.editModel() }
-                .accessibilityIdentifier("activityDetail.edit")
+            if model.isEditable {
+                PillButton(Text("Edit"), style: .secondary) { editing = model.editModel() }
+                    .accessibilityIdentifier("activityDetail.edit")
+            }
             PillButton(Text("Delete"), style: .destructive) { confirmsDelete = true }
                 .accessibilityLabel(Text("Delete activity", comment: "VoiceOver: the activity detail's Delete pill."))
                 .accessibilityIdentifier("activityDetail.delete")
@@ -535,7 +539,7 @@ private enum DetailPreview {
 }
 
 #Preview("Detail · manual, no heart rate (mobility)") {
-    DetailPreview.host { $0.first { $0.sport == .mobility } }.previewEnvironment(DetailPreview.state)
+    DetailPreview.host { $0.first { $0.sport == .mobility } }.previewEnvironment(DetailPreview.state).preferredColorScheme(.dark)
 }
 
 #Preview("Detail · merged run with splits") {

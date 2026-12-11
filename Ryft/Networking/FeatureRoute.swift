@@ -12,6 +12,7 @@ enum FeatureRoute: Sendable {
         if method == "POST", route == "/v1/me/ai-consent", let body,
            let choice = try? JSONDecoder().decode(ConsentChange.self, from: body), choice.choice == .declined { return nil }
         if method == "GET" {
+            if let id = APIClient.hydrationDeletionLookup, path == "/v1/hydration/tags/\(id.uuidString.lowercased())" { return nil }
             if route == "/v1/me/nutrition-export" || (accountExport && route == "/v1/me/status") { return nil }
             if reconcilingPhoto && (route.hasPrefix("/v1/nutrition/recognition/") || route.hasPrefix("/v1/nutrition/meals/")) { return nil }
         }

@@ -209,6 +209,8 @@ final class ConsentState {
 
     /// Bumped by every write: whoever reads the record reads again.
     private(set) var revision = 0
+    /// A Save or Try again that started before a withdrawal cannot bind the job after it.
+    private(set) var withdrawalRevision = 0
 
     /// A withdrawal's `DELETE` is out and its outcome isn't recorded on this phone yet (`withdrawalRequestStarted`,
     /// `withdrawalRequestEnded`): usage analytics counts it as withdrawn meanwhile (`AppEnvironment.analyticsPolicy`),
@@ -613,6 +615,9 @@ final class ConsentState {
         guard let env, !env.isDemo, let account = env.auth.accountID else { return }
         env.defaults.set(at, forKey: Self.withdrawalKey(account))
         revision += 1
+        withdrawalRevision += 1
+        env.mealOutbox.consentWithdrawn(in: env)
+        TrainImportUploader.consentWithdrawn(in: env)
         withdrawalRecorded?()
         // Usage analytics closes and drops its queue now, not a runloop later through observation.
         env.crashReporting.reevaluate()
@@ -630,6 +635,9 @@ final class ConsentState {
     func withdrawalUnresolved(since: Date) {
         guard let env, !env.isDemo, env.auth.accountID != nil else { return }
         setWithdrawalHolds(upload: since, analytics: since)
+        withdrawalRevision += 1
+        env.mealOutbox.consentWithdrawn(in: env)
+        TrainImportUploader.consentWithdrawn(in: env)
         withdrawalRecorded?()
         // Before the `DELETE` leaves: usage analytics closes and drops its queue now (`Analytics.PolicyStanding`).
         env.crashReporting.reevaluate()

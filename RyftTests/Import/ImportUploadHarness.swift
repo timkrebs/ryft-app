@@ -11,7 +11,7 @@ final class ImportUploadHarness {
     nonisolated static let a = UUID(uuidString: "0000000A-0000-4000-8000-00000000000A") ?? UUID()
     nonisolated static let b = UUID(uuidString: "0000000B-0000-4000-8000-00000000000B") ?? UUID()
 
-    let clock = TestClock()
+    let clock: TestClock
     let live = MockPlatformAPI(train: MockTrainSource())
     let demoAPI = MockPlatformAPI(train: MockTrainSource())
     let persistence = TrainStore(inMemory: true)
@@ -25,12 +25,14 @@ final class ImportUploadHarness {
     /// What the gate answers (nil: open).
     var gate: UploadGate?
 
-    init(signedInAs account: UUID? = ImportUploadHarness.a, demo: Bool = false, flag: Bool = true, online: Bool = true) {
+    init(signedInAs account: UUID? = ImportUploadHarness.a, demo: Bool = false, flag: Bool = true, online: Bool = true,
+         clock: TestClock = TestClock(), transport: PlatformAPI? = nil) {
+        self.clock = clock
         let defaults = UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard
         settings = Settings(defaults: defaults)
         settings.demoMode = demo
         client = MockAuthClient(session: account.map { .preview(id: $0) })
-        let persistence = persistence, clock = clock
+        let persistence = persistence
         auth = AuthService(client: client, settings: settings, defaults: defaults,
                            wipeLocalData: { wipe in persistence.wipe(parkingActivitiesOf: wipe.parking, at: clock.now()) },
                            deleteRemoteAccount: { AccountDeleted(status: "deleted", authUserDeleted: true) },
@@ -39,9 +41,11 @@ final class ImportUploadHarness {
         connectivity = .preview(online: online)
         live.now = { clock.now() }
         demoAPI.now = { clock.now() }
-        env = AppEnvironment(settings: settings, health: MockHealthStore(), liveAPI: live, demoAPI: demoAPI, auth: auth,
+        env = AppEnvironment(settings: settings, health: MockHealthStore(), liveAPI: transport ?? live, demoAPI: demoAPI, auth: auth,
                              persistence: persistence, clock: clock, notifier: MockNotifier(), flags: flags,
                              connectivity: connectivity, defaults: defaults, demoOverride: nil)
+        let grant = Consent(policyVersion: MockData.policyVersion, grantedAt: clock.now())
+        env.confirmedConsent = { grant }
         uploader = TrainImportUploader(env: env)
         uploader = make()
     }

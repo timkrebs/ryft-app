@@ -52,7 +52,7 @@ extension APIClient: TrainDataSource {
     }
 
     func createExercise(_ e: Exercise) async throws -> Exercise {
-        try await send("POST", path: "/v1/exercises", body: ExerciseInput(e))
+        try await send("POST", path: "/v1/exercises", body: ExerciseInput(e), beforeAttempt: Self.importWriteCheck)
     }
 
     func exerciseHistory(id: UUID) async throws -> ExerciseHistory {
@@ -76,7 +76,7 @@ extension APIClient: TrainDataSource {
     }
 
     func enroll(planID: UUID) async throws -> Enrollment {
-        try await send("POST", path: "/v1/plans/\(Self.idPath(planID))/enroll", body: Optional<Int>.none)
+        try await send("POST", path: "/v1/plans/\(Self.idPath(planID))/enroll", body: Optional<Int>.none, beforeAttempt: Self.importWriteCheck)
     }
 
     func pauseEnrollment() async throws {

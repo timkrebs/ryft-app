@@ -126,7 +126,7 @@ final class MyDayViewModel {
 
     // MARK: adding and editing (`activities.manual`)
 
-    /// Add activity, Add sleep, edit and delete (behind `activities.manual`).
+    /// Add activity, Add sleep and edit (behind `activities.manual`).
     var addsManually: Bool { env.flags.newest(.activitiesManual) }
 
     /// Add activity and Add sleep reach 14 days back (plan D2-1).
@@ -193,7 +193,7 @@ final class MyDayViewModel {
     /// Delete a row after its confirmation: an activity (a tombstone until the platform confirms) or a night the
     /// user added.
     func delete(_ item: MyDayItem, on day: Date) {
-        guard addsManually, item.editable else { return }
+        guard item.editable, env.activities.account != nil else { return }
         switch item.kind {
         case .activity(let id): detailModel(id, on: day).delete()
         case .sleep(let key) where item.isManualSleep: env.uploader.sleepDeleted(day: key)

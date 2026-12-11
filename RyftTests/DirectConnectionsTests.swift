@@ -76,6 +76,31 @@ struct DirectConnectionsTests {
         #expect(DirectConnectionFailure.from(APIError.http(403, "", code: .consentRequired)) == .consent)
     }
 
+    @Test func disconnectWithoutAnOfferKeepsThePendingResultOnTheProviderPage() async throws {
+        let connection = DirectConnection(provider: "garmin", status: "connected", connectedAt: MockData.today,
+                                          lastDataAt: nil, provides: ["sleep"], history: "none")
+        let api = DirectConnectionTestAPI(response: .init(connections: [connection], available: [], providers: []), now: MockData.today)
+        api.deregistered = false
+        let model = DirectConnectionsModel()
+        model.setAccount("athlete")
+        await model.refresh(api)
+        await model.unlink("garmin", api: api)
+        #expect(model.providers.isEmpty)
+        let row = try #require(model.detailRow(for: "garmin", account: "athlete"))
+        #expect(row.status == .disconnected && model.revocationPending(for: "garmin"))
+        #expect(!row.canDisconnect && !row.canConnect)
+        #expect(model.detailRow(for: "garmin", account: "other") == nil)
+        #expect(!model.revocationPending(for: "suunto"))
+        api.response = .init(connections: [connection], available: [], providers: [])
+        await model.refresh(api)
+        let refreshed = try #require(model.detailRow(for: "garmin", account: "athlete"))
+        #expect(refreshed.status == .waitingForData && refreshed.canDisconnect)
+        #expect(model.revocationPending(for: "garmin"))
+        model.clearActionFeedback()
+        #expect(!model.revocationPending(for: "garmin"))
+        #expect(model.detailRow(for: "garmin", account: "athlete")?.canDisconnect == true)
+    }
+
     @Test func verifiesLinkAndDeletionWithServer() async {
         let api = DirectConnectionTestAPI(response: available(), now: now)
         let model = DirectConnectionsModel()
@@ -147,6 +172,7 @@ final class DirectConnectionTestAPI: DirectConnectionsAPI {
     var starts = 0
     var confirmations: [String] = []
     var deletions = 0
+    var deregistered: Bool?
 
     init(response: DirectConnectionsResponse, now: Date = Date(timeIntervalSince1970: 0)) {
         self.response = response
@@ -175,7 +201,7 @@ final class DirectConnectionTestAPI: DirectConnectionsAPI {
     func deleteDirectConnection(_: String) async throws -> DirectConnectionDeleted {
         deletions += 1
         response = .init(connections: [], available: response.available, providers: response.providers)
-        return .init(status: "disconnected", deregistered: nil, dataDeleted: true)
+        return .init(status: "disconnected", deregistered: deregistered, dataDeleted: true)
     }
 }
 

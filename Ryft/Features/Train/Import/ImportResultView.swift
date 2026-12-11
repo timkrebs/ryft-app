@@ -183,6 +183,14 @@ struct ImportResultView: View {
                           systemImage: "pause.circle",
                           details: job.lastFailure?.details,
                           caption: ImportResultText.keptLimits, identifier: "import.held", announces: false)
+        case .needsConfirmation:
+            lead(systemImage: "pause")
+            progress(job, paused: true)
+            InlineMessage(message: String(localized: "The rest of your import is kept on this iPhone. Try again to send it.",
+                                          comment: "Training import: Try again sends the pending rest."),
+                          systemImage: "pause.circle",
+                          retry: { await model.deps.uploader.tryAgain() },
+                          caption: ImportResultText.keptLimits, identifier: "import.confirmUpload", announces: false)
         case .needsAttention:
             // The platform refused everything in the last pass; the rest is still pending. Not "Importing…": nothing
             // moves until Try again (ui.md I4, the resume row's "Import needs attention").
@@ -388,9 +396,8 @@ struct ImportResultView: View {
                 model.finish(.close)
             }
             discardJob
-        case .paused(.offline)?, .paused(.retrying)?, .paused(.gated)?, .paused(.held)?, .paused(.needsAttention)?:
-            // Nothing to do here: Done closes and the upload goes on by itself (or after Try again above); Discard is
-            // there, quieter, and still asks first.
+        case .paused(.offline)?, .paused(.retrying)?, .paused(.gated)?, .paused(.held)?, .paused(.needsAttention)?, .paused(.needsConfirmation)?:
+            // Done closes the result. A job that needs confirmation or attention waits for Try again.
             ImportStepButton(title: String(localized: "Done"), identifier: "import.done", systemImage: PillButton.Icon.confirm) { model.done() }
             discardJob
         case .paused(.waitingForAccount)?:
@@ -428,7 +435,7 @@ enum ImportResultText {
             String(localized: "Saved on this iPhone", comment: "Training import I9: importing isn't available for the account (403 import_not_enabled).")
         case .paused(.needsAttention)?:
             String(localized: "Some items weren't imported", comment: "Training import I4.")
-        case .paused(.waitingForAccount)?:
+        case .paused(.waitingForAccount)?, .paused(.needsConfirmation)?:
             String(localized: "Import needs attention", comment: "Training import: the resume row.")
         case .finished? where hasRejected:
             String(localized: "Some items weren't imported", comment: "Training import I4.")

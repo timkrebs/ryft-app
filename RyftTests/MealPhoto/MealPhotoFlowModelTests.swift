@@ -45,6 +45,19 @@ struct MealPhotoFlowModelTests {
         }
     }
 
+    @Test func cancellingAnOpenReviewDeletesItsUnconfirmedDraft() async throws {
+        let api = MealPhotoModelAPI()
+        let session = MealPhotoSession(api: api)
+        let connectivity = ConnectivityMonitor.preview(online: true)
+        let review = MealPhotoReviewModel(draft: MockMealPhoto.ready, session: session, connectivity: connectivity)
+        let flow = MealPhotoFlowModel(session: session, connectivity: connectivity, consumedAt: MockData.today, timezone: "UTC",
+                                      mealType: "dinner", catalogLocale: NutritionCatalogLocale(), upload: { _, _ in .cancelled },
+                                      initialState: .review(review))
+        flow.cancel()
+        try #require(await eventually { review.state == .discarded })
+        #expect(api.discardedIDs == [review.draftID])
+    }
+
     @Test func cancellingThePickerWithoutAPhotoTracksOneDiscardWithoutASource() {
         let rig = Rig()
         let analytics = AnalyticsRig().analytics

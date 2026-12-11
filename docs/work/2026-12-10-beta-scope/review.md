@@ -68,3 +68,32 @@ Store billing note dropped, the request gate ignoring the method, a build error,
 - `DirectConnectionsUITests.testProviderStatusAndExplicitDisconnect` was red on the nightly run because of an app bug,
   not timing: the pushed provider page kept a stale `loading`, so Connect stayed disabled after a disconnect.
   Before the fix it passed 2 of 4 runs; after it, 6 of 6.
+
+## Round r1 (2026-12-11): the head architect's Codex review, 12 findings
+
+All twelve fixed (plan.md → "Fix round r1"). Lead verification sent back before review: F1 also stopped the user's
+own Cancel/Close from discarding (restored); two strict-build errors in tests; a `ScoringLedgerTests` case that
+expected pages to keep leaving after sign-out (now: nothing leaves once the account is gone, class 3).
+
+Code and security reviews, two passes each (A+B, then C+D plus re-verify). No blocking finding. Sent back and fixed:
+
+| From | Finding | Decision |
+|---|---|---|
+| code | Meals saved with a stale policy were stored without a grant and never replayed. | Bind the grant unless consent is required or a withdrawal is held. |
+| code | Try again with a stale policy needed two taps. | Revalidate first. |
+| code | A gate closing during a weigh-in wait read as "declined"; an account switch too. | `HeldAtGate`; `CancellationError`. |
+| code | The privacy removals said nothing offline. | Offline line, reload on reconnect. |
+| security | An unresolved withdrawal let a saved import replay when the server still showed the grant. | `TrainImportUploader.consentWithdrawn()` on both withdrawal paths. |
+| security | Try again could bind an import while `train.import` is off. | Rebind only with the flag on. |
+| both | A late 2xx after a withdrawal left an accepted meal pending. | Remove the entry when its request ID matches. |
+| code | Delete anyway had no decided state; a cancelled lookup showed as a failure; no message for the waiting state. | Fixed, with tests. |
+| code | The Garmin page hid a connection that came back. | The live row wins; only the pending footer stays. |
+| security | A sticker lookup 404 deferred forever; `stopWriting` didn't verify its save. | 404 with the flag on = gone; 404 with it off keeps the decision with an honest line (the platform answers 404 for every hydration read while off). The save is verified. |
+| security | The App Attest renewal task inherited the lookup task-local; a signed-out link could outlive an account change. | Cleared. |
+
+Accepted, unchanged: Discard stays disabled during a 429/503 wait after a dispatch; Delete recovery profile shows
+even when none exists; the Apple Health opt-out's analytics source stays `settings`.
+
+Open for the platform: `docs/API_REQUESTS.md` → "Erasing a sticker while hydration is off": while off, the tag GET is
+404, so a conflicted offline deletion can only finish when stickers are back. A recognition draft left by a rollout
+expires after 24 h (`API.md`), so the rollout teardown leaves nothing lasting.

@@ -89,16 +89,42 @@ struct BetaScopeTests {
 
     /// Signed out, the flags are the compiled defaults, not the account's: a sticker waits as it came (its flag is
     /// checked once it opens for the account), and nothing navigates.
-    @Test func aStickerScannedSignedOutWaitsForTheAccountsFlag() async {
-        let state = AppState(env: .test(auth: .preview(signedIn: false)))
+    @Test(arguments: [false, true])
+    func aStickerScannedSignedOutWaitsForTheAccountsFlag(enabled: Bool) async throws {
+        let clock = TestClock(now: MockData.today)
+        let defaults = try #require(UserDefaults(suiteName: "ryft.test.pending-sticker.\(UUID().uuidString)"))
+        let persistence = TrainStore(inMemory: true)
+        let flags = FlagStore(store: persistence, defaults: defaults)
+        let api = MockPlatformAPI()
+        let auth = AuthService.preview(signedIn: false)
+        let env = AppEnvironment(settings: Settings(defaults: defaults), health: MockHealthStore(), liveAPI: api, demoAPI: api,
+                                 auth: auth, persistence: persistence, clock: clock, notifier: MockNotifier(), flags: flags,
+                                 connectivity: .preview(online: false), defaults: defaults, demoOverride: false)
+        let state = AppState(env: env)
+        let scan = HydrationScanCoordinator(state: state, store: HydrationStore(env: env))
         let router = DeepLinkRouter(state: state, sleep: SleepViewModel(state: state),
-                                    strain: StrainViewModel(state: state, store: TrainStore(inMemory: true)),
-                                    insights: InsightsViewModel(state: state))
+                                    strain: StrainViewModel(state: state, store: persistence),
+                                    insights: InsightsViewModel(state: state), hydration: scan)
         state.selectedTab = .sleep
         let id = UUID()
         await router.open(.hydrationTag(id))
-        #expect(router.pending == .hydrationTag(id))
-        #expect(state.selectedTab == .sleep)
+        try #require(await auth.logIn(email: "tim@example.com", password: "secret"))
+        flags.switchAccount("previous-account")
+        flags.apply(RemoteConfig(flags: [FeatureFlag.hydrationEnabled.rawValue: !enabled], evaluatedAt: clock.now(), ttlSec: 3600),
+                    fetchedAt: clock.now())
+        router.openPending()
+        #expect(router.pending == .hydrationTag(id) && scan.presented == nil)
+        flags.switchAccount(auth.accountID)
+        router.openPending()
+        #expect(router.pending == .hydrationTag(id) && state.selectedTab == .sleep && scan.presented == nil)
+        flags.apply(RemoteConfig(flags: [FeatureFlag.hydrationEnabled.rawValue: enabled], evaluatedAt: clock.now(), ttlSec: 3600),
+                    fetchedAt: clock.now())
+        try #require(await eventually { router.pending == nil })
+        if enabled {
+            #expect(await eventually { scan.presented == .setup(tagID: id, restoreRevision: nil) })
+        } else {
+            #expect(state.selectedTab == .today && scan.presented == nil)
+        }
     }
 
     @Test func optionalRequestsSeeAPendingRollbackBeforeScreensApplyIt() throws {
@@ -215,6 +241,7 @@ struct BetaScopeTests {
 
     @Test func manualActivitiesEntryPointsGoneWithTheFlagOff() throws {
         let h = UploadHarness(online: false)
+        h.clock.set(MockData.today)
         let flags = try #require(h.env.flags as? StaticFlags)
         flags.overrides.removeValue(forKey: .activitiesManual)
         let id = try #require(h.save())
@@ -229,9 +256,17 @@ struct BetaScopeTests {
             #expect((model.editActivity(item, on: day) != nil) == enabled)
             #expect(QuickLogRoute.available(nutrition: false, train: true, myDay: true, canAddActivity: add,
                                             journal: true, sleep: nil).contains(.activity) == enabled)
-            model.delete(item, on: day)
-            #expect((h.store.snapshot(id: id) == nil) == enabled)
         }
+        flags.overrides[.activitiesManual] = false
+        model.delete(item, on: day)
+        #expect(h.store.snapshot(id: id) == nil)
+        let night = h.night()
+        _ = try #require(h.store.saveSleep(day: night.day, bed: night.bed, wake: night.wake))
+        let items = model.items(for: night.wake)
+        let sleep = try #require(items.first { $0.isManualSleep })
+        #expect(model.editSleep(sleep) == nil)
+        model.delete(sleep, on: night.wake)
+        #expect(h.store.manualSleep(onDay: night.day) == nil)
     }
 
     @Test func importEntryPointsGoneWithTheFlagOff() async throws {

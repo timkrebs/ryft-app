@@ -71,6 +71,7 @@ final class TrainImportUploader {
     /// Whose job a pass sends, and through which client: every answer is checked against it.
     struct Generation: Equatable {
         let count: Int
+        let authChanges: Int
         let account: String?
         let demo: Bool
         let store: Int
@@ -133,7 +134,7 @@ final class TrainImportUploader {
     }
 
     var generation: Generation {
-        Generation(count: accountCount, account: currentAccount, demo: env?.isDemo ?? false,
+        Generation(count: accountCount, authChanges: env?.auth.accountChanges ?? 0, account: currentAccount, demo: env?.isDemo ?? false,
                    store: env?.persistence.epoch.current ?? 0)
     }
 
@@ -155,6 +156,36 @@ final class TrainImportUploader {
     private func importRequest<T>(_ operation: () async throws -> T) async throws -> T {
         guard env?.flags.newest(.trainImport) == true else { throw CancellationError() }
         return try await APIClient.$uploadFeature.withValue(.flag(.trainImport)) { try await operation() }
+    }
+
+    /// The transport repeats this check after credentials, attestation and every retry wait.
+    private func importWrite<T>(generation: Generation, jobID: UUID, ids: [UUID],
+                                _ operation: () async throws -> T) async throws -> T {
+        let check: @Sendable () async throws -> Void = { @MainActor [weak self] in
+            guard let self, self.canSend(jobID, generation: generation),
+                  let progress = self.loaded?.progress else { throw CancellationError() }
+            let pending = ids.isEmpty ? !progress.enrolled : ids.allSatisfy(progress.isPending)
+            guard pending else { throw CancellationError() }
+        }
+        try await check()
+        return try await APIClient.$importWriteCheck.withValue(check) {
+            try await importRequest(operation)
+        }
+    }
+
+    private func canSend(_ jobID: UUID, generation: Generation) -> Bool {
+        guard !Task.isCancelled, let env, isCurrent(generation, job: jobID), let row = job(id: jobID),
+              row.account == generation.account, row.finishedAt == nil, !env.auth.isLeaving, !env.auth.isDeletingAccount,
+              env.flags.newest(.trainImport) else { return false }
+        if let hold = gate(.data) {
+            stop(.gated(hold))
+            return false
+        }
+        guard generation.demo || row.matches(env.confirmedConsent()) else {
+            stop(.needsConfirmation)
+            return false
+        }
+        return true
     }
 
     /// What the account already has (design §6): its plans with the import's derived ids (and their current copy),
@@ -233,6 +264,8 @@ final class TrainImportUploader {
                duplicatesChecked: Bool) async -> Bool {
         guard let env, currentAccount == account, !(job(for: account).map(isUnfinished) ?? false) else { return false }
         let generation = generation
+        let withdrawal = env.consent.withdrawalRevision
+        let grant = env.consentWithdrawn ? nil : env.confirmedConsent()
         let signpost = ImportLog.signposter.beginInterval("encode-job", id: ImportLog.signposter.makeSignpostID())
         let encoded = await Self.encodeJob(plan)
         ImportLog.signposter.endInterval("encode-job", signpost)
@@ -243,6 +276,7 @@ final class TrainImportUploader {
         let row = PendingImport(account: account, source: source, createdAt: env.clock.now(), timeZoneID: zone.identifier,
                                 duplicatesChecked: duplicatesChecked, payload: encoded.payload,
                                 progressData: encoded.progress, sessionsPerRequest: Self.sessionsPerRequest)
+        row.bind(to: withdrawal == env.consent.withdrawalRevision ? grant : nil)
         env.persistence.context.insert(row)
         env.persistence.save()
         loaded = Loaded(jobID: row.id, account: account, plan: plan, progress: ImportJobProgress())
@@ -272,9 +306,22 @@ final class TrainImportUploader {
     /// "Try again" (the user's tap): continues a job that needs attention, and anything else that waits, now and without
     /// waiting out a backoff. The one way out of `ImportPause.needsAttention`.
     func tryAgain() async {
+        let owner = generation
+        guard let env, env.flags.newest(.trainImport), let account = owner.account, let jobID = job(for: account)?.id else { return }
+        let withdrawal = env.consent.withdrawalRevision
         await reload()
+        guard isCurrent(owner, job: jobID), env.flags.newest(.trainImport) else { return }
+        if !owner.demo, env.connectivity.isOnline, gate(.data) == .policyUnknown {
+            try? await env.consent.revalidate()
+        }
+        guard isCurrent(owner, job: jobID), env.flags.newest(.trainImport), let row = job(id: jobID), row.finishedAt == nil else { return }
+        if !owner.demo, withdrawal == env.consent.withdrawalRevision, !env.consentWithdrawn, gate(.data) == nil,
+           let grant = env.confirmedConsent(), !row.matches(grant) {
+            row.bind(to: grant)
+            env.persistence.save()
+        }
         await clearNeedsAttention()
-        guard let pass = startPass(userInitiated: true) else { return }
+        guard isCurrent(owner, job: jobID), let pass = startPass(userInitiated: true) else { return }
         await pass.value
     }
 
@@ -382,8 +429,20 @@ final class TrainImportUploader {
         account == ImportMappingStore.demoAccount ? env.demoAPI : env.liveAPI
     }
 
+    /// Update the persisted job even if no upload pass has loaded it in this process.
+    static func consentWithdrawn(in env: AppEnvironment) {
+        guard !env.isDemo, let account = env.auth.accountID,
+              let row = jobs(account: account, in: env).first, row.finishedAt == nil else { return }
+        row.bind(to: nil)
+        env.persistence.save()
+    }
+
     private func jobs(account: String) -> [PendingImport] {
         guard let env else { return [] }
+        return Self.jobs(account: account, in: env)
+    }
+
+    private static func jobs(account: String, in env: AppEnvironment) -> [PendingImport] {
         let descriptor = FetchDescriptor<PendingImport>(predicate: #Predicate { $0.account == account },
                                                         sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
         return (try? env.persistence.context.fetch(descriptor)) ?? []
@@ -569,6 +628,7 @@ final class TrainImportUploader {
             return
         }
         if let retryAt, retryAt > env.clock.now() {
+            if retryTask == nil { scheduleRetry(at: retryAt) }
             stop(.retrying(at: retryAt))
             return
         }
@@ -630,18 +690,12 @@ final class TrainImportUploader {
             stop(.waitingForAccount)
             return false
         }
-        var hold = gate(.data)
-        if hold == .policyUnknown, !revalidated, let consent = env?.consent {
+        guard let jobID = loaded?.jobID else { return false }
+        if !revalidated, gate(.data) == .policyUnknown, let consent = env?.consent {
             revalidated = true
             try? await consent.revalidate()
-            guard generation == self.generation else { return false }
-            hold = gate(.data)
         }
-        if let hold {
-            stop(.gated(hold))
-            return false
-        }
-        return env?.flags.newest(.trainImport) == true && !Task.isCancelled
+        return canSend(jobID, generation: generation)
     }
 
     private func stop(_ reason: ImportPause) {
@@ -750,7 +804,9 @@ final class TrainImportUploader {
         let signpost = ImportLog.signposter.beginInterval("upload-exercise", id: ImportLog.signposter.makeSignpostID())
         defer { ImportLog.signposter.endInterval("upload-exercise", signpost) }
         do {
-            let saved = try await importRequest({ try await api.createExercise(exercise) })
+            let saved = try await importWrite(generation: generation, jobID: jobID, ids: [exercise.id]) {
+                try await api.createExercise(exercise)
+            }
             guard isCurrent(generation, job: jobID), var current = loaded else { return false }
             current.progress[exercise.id] = ImportJobProgress.Item(phase: .done, result: ImportStatus.created.rawValue)
             loaded = current
@@ -932,7 +988,9 @@ final class TrainImportUploader {
         let signpost = ImportLog.signposter.beginInterval("upload-batch", id: ImportLog.signposter.makeSignpostID())
         defer { ImportLog.signposter.endInterval("upload-batch", signpost) }
         do {
-            let answer = try await api.importTraining(encoded: body)
+            let answer = try await importWrite(generation: generation, jobID: jobID, ids: ids) {
+                try await api.importTraining(encoded: body)
+            }
             guard isCurrent(generation, job: jobID) else { return .stop }
             await record(answer, ids: ids, bytes: body.count, plans: plans.count, sessions: sessions.count, job: jobID)
             resetRetry()
@@ -1117,7 +1175,9 @@ final class TrainImportUploader {
         guard await isOpen(generation, revalidated: &revalidated) else { return false }
         let jobID = current.jobID
         do {
-            _ = try await importRequest({ try await api.enroll(planID: planID) })
+            _ = try await importWrite(generation: generation, jobID: jobID, ids: []) {
+                try await api.enroll(planID: planID)
+            }
             guard isCurrent(generation, job: jobID), var updated = loaded else { return false }
             updated.progress.enrolled = true
             updated.progress.enrolledPlanID = planID

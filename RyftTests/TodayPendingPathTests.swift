@@ -659,6 +659,7 @@ struct ScoringLedgerTests {
 
     /// Review R6: an upload that ends after the account went keeps none of its days for whoever comes next
     /// (`touchedSoFar` is empty once the account is gone): cancelled by the account change, failed, or finished.
+    /// #230 r1: no page leaves after the account went, so every ending stops before the third page.
     @Test(arguments: UploadEnding.allCases)
     func anUploadThatEndsAfterTheAccountWentKeepsNoneOfItsDays(ending: UploadEnding) async {
         let clock = TestClock(now: t0)
@@ -682,8 +683,8 @@ struct ScoringLedgerTests {
         }
         clock.advance(by: .seconds(1))
         let touched = try? await run.value
-        #expect(api.syncRequests.count >= 1)
-        #expect((touched != nil) == (ending == .finished))
+        #expect(api.count("sync") == 2)
+        #expect(touched == nil)
         #expect(sync.lastDaysTouched.isEmpty)
     }
 

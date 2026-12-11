@@ -18,6 +18,13 @@ PR: `feat/beta-core-scope` (number in the PR).
 - Device-tested by the owner on 2026-12-10 (`838c63b9` merged with `main` `b565098a`). Not tested on the device: the
   first-run Health sheet (needs the app deleted) and the allow-listed nutrition account (moot, the flag is off for all).
 - Code and security reviews: two rounds each, in `docs/work/2026-12-10-beta-scope/review.md`.
-- Open (existed before). A direct provider's page goes blank if the provider has no open offer when you disconnect it.
+- Done (2026-12-11, fix round r1, the head architect's Codex review, 12 findings). Removal-only controls with the flag
+  off (saved meals, recovery profile, Apple Health water writes, a conflicted sticker deletion; Delete in My Day and
+  activity detail). Every send of a hidden feature rechecks account, consent, rollout and "still pending" right
+  before each attempt; queued meals and imports are bound to their grant. A rollout teardown no longer deletes a
+  photo draft. The Garmin page keeps the disconnect result (the open item from 2026-12-10). Simulator only; device
+  check pending.
+- Open for the platform: deleting a sticker and reading it for that deletion must work while hydration is off for
+  the account (see the review log).
 - Open. Platform D433 for the strain target. Ryft light (#229) rebases on this in `TodayView.swift`, `TodayTiles.swift`
   and the strings catalog.

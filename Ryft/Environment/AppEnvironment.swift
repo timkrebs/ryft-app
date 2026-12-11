@@ -103,7 +103,7 @@ final class AppEnvironment {
                      consentWithdrawn: withdrawn, validity: validity)
     }
 
-    private var consentWithdrawn: Bool {
+    var consentWithdrawn: Bool {
         consent.withdrawnAt != nil || consent.analyticsWithdrawalHoldSince != nil || consent.withdrawalInFlight
     }
     /// Previews and tests pin Demo data by default; live follows the switch.
@@ -138,6 +138,10 @@ final class AppEnvironment {
     }
     var hydrationEnabled: Bool {
         flags.newest(.hydrationEnabled) && (isDemo || auth.isSignedIn)
+    }
+    var knownHydrationFlag: Bool? {
+        if let flags = flags as? FlagStore, flags.account != auth.accountID || flags.demo != isDemo { return nil }
+        return flags.known(.hydrationEnabled)
     }
     var ageEnabled: Bool {
         flags.isOn(.ageEnabled) && flags.newest(.ageEnabled) && (isDemo || auth.isSignedIn)

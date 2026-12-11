@@ -44,9 +44,14 @@ extension APIClient {
 
     /// Access to the account's saved meal diary, including after health consent is withdrawn.
     func nutritionMealExport(after cursor: UUID?) async throws -> NutritionMealExportPage {
+        try await nutritionMealExport(after: cursor, beforeAttempt: nil)
+    }
+
+    func nutritionMealExport(after cursor: UUID?, beforeAttempt: (@Sendable () async throws -> Void)?) async throws -> NutritionMealExportPage {
         let limit = NutritionMealExportPage.pageSize
         let after = cursor.map { "&after=\($0.uuidString.lowercased())" } ?? ""
-        return try await send("GET", path: "/v1/me/nutrition-export?limit=\(limit)\(after)", body: Optional<Int>.none)
+        let answer = try await exchange("GET", path: "/v1/me/nutrition-export?limit=\(limit)\(after)", encodedBody: nil, beforeAttempt: beforeAttempt)
+        return try Self.decode(NutritionMealExportPage.self, from: answer)
     }
 
     func createNutritionFood(_ food: NutritionCustomFood) async throws -> NutritionFoodDetail {
@@ -75,8 +80,8 @@ extension APIClient {
         try await send("PATCH", path: nutritionMealPath(id), body: patch)
     }
 
-    func deleteNutritionMeal(_ id: UUID) async throws {
-        _ = try await data("DELETE", path: nutritionMealPath(id), body: Optional<Int>.none)
+    func deleteNutritionMeal(_ id: UUID, beforeAttempt: (@Sendable () async throws -> Void)? = nil) async throws {
+        _ = try await exchange("DELETE", path: nutritionMealPath(id), encodedBody: nil, beforeAttempt: beforeAttempt)
     }
 
     private func nutritionMealPath(_ id: UUID) -> String { "/v1/nutrition/meals/\(id.uuidString.lowercased())" }
@@ -106,7 +111,11 @@ extension APIClient {
     }
 
     func deleteNutritionRecoveryProfile() async throws {
-        _ = try await data("DELETE", path: "/v1/nutrition/n2r/profile", body: Optional<Int>.none)
+        try await deleteNutritionRecoveryProfile(beforeAttempt: nil)
+    }
+
+    func deleteNutritionRecoveryProfile(beforeAttempt: (@Sendable () async throws -> Void)?) async throws {
+        _ = try await exchange("DELETE", path: "/v1/nutrition/n2r/profile", encodedBody: nil, beforeAttempt: beforeAttempt)
     }
 
     func nutritionGuidance() async throws -> NutritionGuidance {

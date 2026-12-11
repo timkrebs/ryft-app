@@ -146,9 +146,9 @@ final class ScreenModels {
             hydration?.accountChanged()
         }
         hydrationScan = HydrationScanCoordinator(state: state, store: hydration)
-        let hydrationInputs: @MainActor () -> (account: AccountBinding, leaving: Bool, enabled: Bool,
+        let hydrationInputs: @MainActor () -> (account: AccountBinding, leaving: Bool, enabled: Bool, knownFlag: Bool?,
                                                 dataGate: UploadGate?, erasureGate: UploadGate?) = { [env = state.env] in
-            (account: AccountBinding(env), leaving: env.auth.isLeaving, enabled: env.hydrationEnabled,
+            (account: AccountBinding(env), leaving: env.auth.isLeaving, enabled: env.hydrationEnabled, knownFlag: env.knownHydrationFlag,
              dataGate: env.hydrationWriteHold(.data), erasureGate: env.hydrationWriteHold(.erasure))
         }
         var previousHydrationInputs = hydrationInputs()
@@ -157,6 +157,9 @@ final class ScreenModels {
             let previous = previousHydrationInputs
             previousHydrationInputs = current
             guard current.account.account != nil, !current.account.demo else { return }
+            if current.knownFlag == false, previous.knownFlag != false || previous.account != current.account {
+                hydration?.holdDeletionConflictsAfterRollback()
+            }
             if previous.leaving != current.leaving, previous.account == current.account {
                 hydrationHealth?.accountChanged()
             }
@@ -164,6 +167,7 @@ final class ScreenModels {
                 hydrationHealth?.consentGateClosed()
             }
             if previous.account != current.account || (!previous.enabled && current.enabled)
+                || (previous.knownFlag != true && current.knownFlag == true)
                 || (previous.dataGate != nil && current.dataGate == nil)
                 || (previous.erasureGate != nil && current.erasureGate == nil) {
                 hydrationHealth?.retryPending()
@@ -264,6 +268,7 @@ final class ScreenModels {
             updateHealthScope(env)
             push?.updateCategories()
             importer?.configReceived()
+            hydration?.refreshDeletionLookupFlag()
             if drinks != env.hydrationEnabled {
                 drinks = env.hydrationEnabled
                 if !drinks {

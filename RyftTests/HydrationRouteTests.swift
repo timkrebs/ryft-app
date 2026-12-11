@@ -82,6 +82,26 @@ struct HydrationDeepLinkRouterTests {
         #expect(harness.state.selectedTab == .strain)
     }
 
+    @Test func aSignedOutStickerCannotReachTheSecondAccountBeforeOpenPending() async {
+        let harness = WipeHarness()
+        harness.clock.set(MockData.today)
+        (harness.env.flags as? StaticFlags)?.overrides[.hydrationEnabled] = true
+        harness.env.connectivityMonitor.update(false)
+        let store = HydrationStore(env: harness.env, api: HydrationAPIFake())
+        let scan = HydrationScanCoordinator(state: harness.state, store: store)
+        let router = router(state: harness.state, scan: scan)
+        await harness.auth.signOut()
+        let link = AppRoute.hydrationTag(UUID())
+        await router.open(link)
+        await harness.signIn(WipeHarness.a)
+        #expect(router.pending == link)
+        await harness.auth.signOut()
+        await harness.signIn(WipeHarness.b)
+        #expect(router.pending == nil)
+        router.openPending()
+        #expect(scan.presented == nil)
+    }
+
     @Test func aStickerBeforeTheFirstConfigNeedsANewScanAfterRollout() async throws {
         let rig = HydrationRig()
         let persistence = TrainStore(inMemory: true)

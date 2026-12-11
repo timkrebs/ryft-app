@@ -75,6 +75,23 @@ struct AppAttestorProofTests {
             .map { $0.value(forHTTPHeaderField: "X-RYFT-App-Token") }
     }
 
+    @Test func sharedRenewalClearsTheStickerLookupScope() async {
+        clock.set(MockData.today)
+        var lookupScopes: [UUID?] = []
+        let attestor = AppAttestor(service: service, keys: keys, clock: clock, defaults: defaults) {
+            lookupScopes.append(APIClient.hydrationDeletionLookup)
+            return nil
+        }
+        let api = client(attestor)
+        let tag = UUID()
+        await APIClient.$hydrationDeletionLookup.withValue(tag) {
+            _ = await attestor.token(epoch: status.epoch, via: api)
+            #expect(APIClient.hydrationDeletionLookup == tag)
+        }
+        while await attestor.isRenewing { await Task.yield() }
+        #expect(lookupScopes == [nil])
+    }
+
     @Test func servedRoutesAttestOnceAndTheRequestCarriesTheToken() async throws {
         defaults.set(try JSONEncoder().encode(AppAttestor.Backoff(servedSeen: true)), forKey: AppAttestor.defaultsKey)
         AttestStubProtocol.script([

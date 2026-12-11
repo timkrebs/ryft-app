@@ -451,9 +451,9 @@ final class APIClient: RyftDataSource {
     /// every attempt leaves: the first, after the bearer and App Attest awaits, and each retry, after its wait. Declined:
     /// `SyncEngine.HealthDeclined` is thrown and the page is never sent, so its anchor stays (Codex r3 on #181).
     func sync(encoded body: Data, contentEncoding: String?,
-              declined: @escaping @Sendable () async -> Bool = { false }) async throws -> SyncResponse {
+              declined: @escaping @Sendable () async throws -> Bool = { false }) async throws -> SyncResponse {
         let answer = try await exchange("POST", path: "/v1/sync", encodedBody: body, contentEncoding: contentEncoding,
-                                        beforeAttempt: { if await declined() { throw SyncEngine.HealthDeclined() } })
+                                        beforeAttempt: { if try await declined() { throw SyncEngine.HealthDeclined() } })
         return try Self.decode(SyncResponse.self, from: answer)
     }
 
@@ -517,8 +517,9 @@ final class APIClient: RyftDataSource {
 
     // MARK: plumbing
 
-    func send<B: Encodable, R: Decodable>(_ method: String, path: String, body: B?, base: URL? = nil) async throws -> R {
-        try Self.decode(R.self, from: try await exchange(method, path: path, body: body, base: base))
+    func send<B: Encodable, R: Decodable>(_ method: String, path: String, body: B?, base: URL? = nil,
+                                          beforeAttempt: (@Sendable () async throws -> Void)? = nil) async throws -> R {
+        try Self.decode(R.self, from: try await exchange(method, path: path, body: body, base: base, beforeAttempt: beforeAttempt))
     }
 
     /// The answer's body, or — when this build can't read it — an `APIError` that keeps the status
@@ -545,9 +546,10 @@ final class APIClient: RyftDataSource {
                                 headers: [String: String] = [:],
                                 accepting: Set<Int> = [],
                                 unavailableRetries: Int = APIClient.maxUnavailableRetries,
-                                reportsGates: Bool = true) async throws -> Answer {
+                                reportsGates: Bool = true, beforeAttempt: (@Sendable () async throws -> Void)? = nil) async throws -> Answer {
         try await exchange(method, path: path, encodedBody: body.map { try Self.jsonEncoder.encode($0) }, base: base,
-                           headers: headers, accepting: accepting, unavailableRetries: unavailableRetries, reportsGates: reportsGates)
+                           headers: headers, accepting: accepting, unavailableRetries: unavailableRetries, reportsGates: reportsGates,
+                           beforeAttempt: beforeAttempt)
     }
 
     /// The request with an already encoded JSON body (or none). It goes to the route's host (`root`), or to
@@ -636,9 +638,6 @@ final class APIClient: RyftDataSource {
             if let allowed = Self.recoveryRequestAllowed, Self.isRecoveryRoute(path), !(await allowed()) {
                 throw CancellationError()
             }
-            if let allowed = Self.hydrationRequestAllowed, path.hasPrefix("/v1/hydration/"), !(await allowed()) {
-                throw CancellationError()
-            }
             if let check = Self.bodyDetailsCheck, Self.isBodyDetailsRoute(method, path) {
                 do {
                     try await check()
@@ -649,6 +648,9 @@ final class APIClient: RyftDataSource {
             }
             do {
                 try await checkFeature()
+                if let allowed = Self.hydrationRequestAllowed, path.hasPrefix("/v1/hydration/"), !(await allowed()) {
+                    throw CancellationError()
+                }
             } catch {
                 if unavailable > 0 { await status.finishedWaiting() }
                 throw error

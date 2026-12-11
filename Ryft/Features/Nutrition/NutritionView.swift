@@ -120,7 +120,7 @@ struct NutritionView: View {
     @State var model: NutritionDiaryModel
     @State private var overview: NutritionOverviewModel?
     @State private var editor: NutritionMealEditorRoute?
-    @State private var confirmingDiscard = false
+    @State private var draftToDiscard: NutritionMealWrite?
     @Environment(AppState.self) private var state: AppState?
     @Environment(ScreenModels.self) private var screens: ScreenModels?
     @Environment(\.scenePhase) private var scenePhase
@@ -151,10 +151,12 @@ struct NutritionView: View {
                 }
             }
         }
-        .confirmationDialog("Discard pending meal?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
-            Button("Discard draft", role: .destructive) { model.discardPending() }
+        .confirmationDialog("Discard pending meal?", isPresented: Binding(get: { draftToDiscard != nil }, set: { if !$0 { draftToDiscard = nil } }),
+                            titleVisibility: .visible, presenting: draftToDiscard) { draft in
+            Button("Discard draft", role: .destructive) { model.discardPending(draft) }
+                .disabled(model.pendingDispatched)
             Button("Cancel", role: .cancel) {}
-        } message: {
+        } message: { _ in
             Text("If a previous save reached RYFT, the meal will still be in your diary.")
         }
     }
@@ -300,8 +302,11 @@ struct NutritionView: View {
     }
 
     private var pendingCard: some View {
-        GroupedCard(Text("Pending meal"), footer: Text("Your draft is saved on this device. Retry to finish logging it.")) {
-            GroupedRow.action(Text("Retry save"), systemImage: "arrow.clockwise", busy: model.saving,
+        let needsSave = model.pendingNeedsResubmission
+        let footer = needsSave ? Text("This draft is on this device. Save it again to log the meal.")
+            : Text("Your draft is saved on this device. Retry to finish logging it.")
+        return GroupedCard(Text("Pending meal"), footer: footer) {
+            GroupedRow.action(needsSave ? Text("Save") : Text("Retry save"), systemImage: "arrow.clockwise", busy: model.sendingPending,
                               identifier: "nutrition.pending.retry") {
                 Task {
                     guard let pending = model.pending else { return }
@@ -314,8 +319,8 @@ struct NutritionView: View {
                 }
             }
             .disabled(!model.online)
-            GroupedRow.action(Text("Discard draft"), systemImage: "trash") { confirmingDiscard = true }
-                .disabled(model.saving)
+            GroupedRow.action(Text("Discard draft"), systemImage: "trash") { draftToDiscard = model.pending }
+                .disabled(model.pendingDispatched)
         }
     }
 

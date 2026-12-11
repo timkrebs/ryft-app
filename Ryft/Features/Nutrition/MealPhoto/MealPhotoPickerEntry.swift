@@ -235,7 +235,7 @@ final class MealPhotoPickerPresentation {
     func reset() {
         photoTask?.cancel()
         photoTask = nil
-        flow?.cancel()
+        flow?.dismissLocally()
         flow = nil
         flowID = nil
         binding = nil

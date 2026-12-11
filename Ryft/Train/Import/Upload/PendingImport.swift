@@ -12,6 +12,10 @@ final class PendingImport {
     /// `ImportFormatID.rawValue`.
     var source: String
     var createdAt: Date
+    /// Absent on older jobs. Only an explicit retry can bind them to a confirmed grant.
+    var consentVersion: String?
+    var consentGrant: String?
+
     /// The zone the preview named.
     var timeZoneID: String
     /// False after an offline preview: the uploader checks duplicates and existing ids before its first session batch.
@@ -40,6 +44,16 @@ final class PendingImport {
         self.sessionsPerRequest = sessionsPerRequest
         finishedAt = nil
         resultSeen = false
+    }
+
+    func bind(to consent: Consent?) {
+        consentVersion = consent?.policyVersion
+        consentGrant = consent?.grant
+    }
+
+    func matches(_ consent: Consent?) -> Bool {
+        guard let consent else { return false }
+        return consentVersion == consent.policyVersion && consentGrant == consent.grant
     }
 }
 

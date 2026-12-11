@@ -33,3 +33,15 @@ Account: one of yours **not** on the nutrition allow-list, plus one that is (for
 
 ## Allow-listed account (server turns the pilot on)
 - [ ] The Nutrition tab and the pilot appear after the config arrives; a meal saved earlier offline goes out.
+
+## Fix round r1 (2026-12-11, commit after `ca000b73`): what is new
+1. Profile → Privacy & data → Nutrition privacy: a **Meals** row lists meals you saved in earlier builds, each with
+   Delete only (confirm "Delete this meal?"); **Delete recovery profile** asks first. Offline, both say so.
+2. Profile → Privacy & data: if you once turned on water/caffeine writes to Apple Health, a card **Stop writing water
+   and caffeine to Apple Health**; tap it and the card goes away. No card if you never turned it on.
+3. My Day: on a night or activity you added by hand in an earlier build, long-press → **Delete** only (no Edit);
+   confirm and it disappears. Its page shows a Delete button, no Edit.
+4. Optional, only if you want to disconnect it: Devices & sync → Garmin → Disconnect. The page stays and says
+   "Disconnected" (and, if Garmin hasn't confirmed, "Revoking access at the provider is still pending").
+5. Rare, you'll likely not see it: a sticker you deleted offline that changed on another device shows a card in Privacy
+   & data with Delete anyway (asks first) / Keep.
