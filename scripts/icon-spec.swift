@@ -1,33 +1,44 @@
-// The app icon "M1" (docs/work/2026-11-16-nocturne/brief.md §1): "RYFT" in Satoshi Light on the near-black tile, no
-// mark. The tile, the word and its numbers live here; scripts/render-icon.swift (`make icon`) draws them into the PNGs
-// in the asset catalog. The colours are read from the catalog so the icon can't drift from the app.
+// The app icon (Ryft light, ADR 0031 §5): the pixel R of logo 105:517 on a full-bleed square, no text. Figma has no
+// app-icon frame (all ten pages checked 2026-12-11), so the icon is built from the R's grid. The tile, the cell size and
+// the colours live here; scripts/render-icon.swift (`make icon`) draws them into the PNGs in the asset catalog, and
+// RyftTests/AppIconTests.swift reads the PNGs back against the same numbers.
 //
-// The mock-up was a 220 px tile with the word at 60 px, letter-spacing 0.02 em and a left padding of 0.02 em (which
-// cancels the tracking after the last letter, so the word sits centred). Everything below is that mock-up scaled to 1024.
+// The cells are `RyftPixelR.cells` (Ryft/Design/Ryft/RyftPixelR.swift, compiled into the renderer), so the icon and the
+// mark the app draws cannot drift apart.
 import Foundation
 
 enum IconSpec {
     /// The App Store icon tile, px.
-    static let tile = 1024.0
+    static let tile = 1024
 
-    static let word = "RYFT"
+    /// The R's grid: 4 columns by 5 rows of square cells, no gap.
+    static let columns = 4
+    static let rows = 5
 
-    /// The face. The font files are git-ignored (`make fonts`); the renderer never falls back to another face.
-    static let fontFile = "Ryft/Resources/Fonts/Satoshi-Light.otf"
-    static let fontPostScriptName = "Satoshi-Light"
+    /// One cell, px: a whole number so every cell edge falls on a pixel (no anti-aliased seams). 90 px makes the R
+    /// 360 × 450 px, 43.9 % of the tile's height (the brief asks for about 44 %).
+    static let cell = 90
 
-    /// Font size / tile edge: 60 px on the mock-up's 220 px tile, i.e. 27.27 %, 279.3 px on 1024.
-    static let sizeRatio = 60.0 / 220.0
-    static var fontSize: Double { tile * sizeRatio }
+    /// The R's top-left corner, px from the tile's top-left: centred, and whole because 1024 − 360 and 1024 − 450 are
+    /// both even.
+    static var origin: (x: Int, y: Int) { ((tile - columns * cell) / 2, (tile - rows * cell) / 2) }
 
-    /// Letter-spacing in em (the mock-up's 0.02 em), added after every letter. The renderer centres the ink, which
-    /// is what the mock-up's equal left padding did: the trailing space does not pull the word to the left.
-    static let trackingEm = 0.02
+    /// The three appearances, by file name in the catalog: the tile colour and the R colour, as colour-set names in
+    /// the catalog or literal hex. Light is `ink` on `paper`, Dark `paper` on `ink`, and Tinted white on black (the
+    /// grey-scale template iOS tints).
+    struct Appearance {
+        let file: String
+        let tile: String
+        let mark: String
+    }
 
-    /// The colours, by colour set in the catalog: the tile is `Background`, the word `TextPrimary`.
+    static let appearances = [
+        Appearance(file: "AppIcon-Light", tile: "RyftPaper", mark: "RyftInk"),
+        Appearance(file: "AppIcon-Dark", tile: "RyftInk", mark: "RyftPaper"),
+        Appearance(file: "AppIcon-Tinted", tile: "#000000", mark: "#FFFFFF"),
+    ]
+
     static let catalog = "Ryft/Assets.xcassets"
-    static let tileColorset = "Background"
-    static let wordColorset = "TextPrimary"
 
     /// sRGB components 0...1 of a six-digit hex colour.
     static func rgb(_ hex: String) -> (r: Double, g: Double, b: Double) {
@@ -35,21 +46,22 @@ enum IconSpec {
         return (Double((v >> 16) & 0xFF) / 255, Double((v >> 8) & 0xFF) / 255, Double(v & 0xFF) / 255)
     }
 
-    /// A colour set's hex ("0A0C0B"), read from its Contents.json. Run from the repo root (the Makefile does). The
-    /// app is dark-only, so a colour set has exactly one value; an icon must be opaque, so its alpha must be 1.
-    static func catalogHex(_ name: String) -> String {
-        let url = URL(fileURLWithPath: "\(catalog)/\(name).colorset/Contents.json")
+    /// "#RRGGBB" as given, or a colour set's hex ("101611") read from its Contents.json. Run from the repo root (the
+    /// Makefile does). A Ryft colour set has exactly one universal value; an icon must be opaque, so its alpha must be 1.
+    static func hex(_ colour: String) -> String {
+        if colour.hasPrefix("#") { return String(colour.dropFirst()) }
+        let url = URL(fileURLWithPath: "\(catalog)/\(colour).colorset/Contents.json")
         guard let data = try? Data(contentsOf: url),
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let colors = root["colors"] as? [[String: Any]]
         else { fatalError("icon-spec: cannot read \(url.path)") }
         guard colors.count == 1, colors[0]["appearances"] == nil else {
-            fatalError("icon-spec: \(url.path) must carry one value without appearances (the app is dark-only)")
+            fatalError("icon-spec: \(url.path) must carry one universal value without appearances")
         }
         guard let comps = (colors[0]["color"] as? [String: Any])?["components"] as? [String: String] else {
             fatalError("icon-spec: no components in \(url.path)")
         }
-        guard Double(comps["alpha"] ?? "") == 1 else { fatalError("icon-spec: \(name) is not opaque") }
+        guard Double(comps["alpha"] ?? "") == 1 else { fatalError("icon-spec: \(colour) is not opaque") }
         func byte(_ key: String) -> String {
             let v = Int((comps[key] ?? "0").dropFirst(2), radix: 16) ?? 0
             return String(format: "%02X", v)
@@ -57,21 +69,7 @@ enum IconSpec {
         return byte("red") + byte("green") + byte("blue")
     }
 
-    /// WCAG contrast ratio of two hex colours.
-    static func contrast(_ a: String, _ b: String) -> Double {
-        func lum(_ hex: String) -> Double {
-            let c = rgb(hex)
-            func lin(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
-            return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b)
-        }
-        let (x, y) = (lum(a), lum(b))
-        return (max(x, y) + 0.05) / (min(x, y) + 0.05)
-    }
-
-    /// The word is text on the tile: 4.5:1.
-    static let minContrast = 4.5
-
     /// Sizes (px) the renderer also scales the icon to for review, into the previews folder: 180 px is 60 pt at 3x
-    /// (the Home Screen), 60 px and 40 px the small sizes where the word has to stay legible.
+    /// (the Home Screen), 120, 60 and 40 px the smaller places (Spotlight, Settings, notifications).
     static let previewSizes = [180, 120, 60, 40]
 }

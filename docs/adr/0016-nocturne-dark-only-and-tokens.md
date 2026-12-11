@@ -1,13 +1,13 @@
 # 0016 — Nocturne: dark-only, one value per token, the wordmark icon
 
 - Status: **Superseded by [ADR 0031](0031-ryft-light-system.md) (2026-12-09)**, the Ryft light system: light only,
-  new tokens and type. §4 (the icon) still describes the shipping icon until the owner asks for a new one. ADR 0030,
+  new tokens and type. §4 (the icon) is superseded by ADR 0031 §5, amended 2026-12-11: the pixel R icon. ADR 0030,
   which superseded this ADR first, is itself superseded by ADR 0031; the note that follows is kept as history.
 - Earlier: superseded by [ADR 0030](0030-light-mode-follows-the-system.md) (2026-12-08). The app gets a light
   mode that follows the system appearance, every neutral token gets a Dark and a Hell value, and the values come
   from Figma's "Nocturne" collection. §2.2's rule that Signal is never text still holds; its list of five marks is
   extended by ADR 0030 §5 (the active step marker in first run). §2.3 still describes the asset names, except that `UILaunchScreen` names a fixed dark `LaunchBackground` from
-  ADR 0030's plan PR 2 until PR 6 puts it back on `Background`. §4 (the icon) still describes what ships;
+  ADR 0030's plan PR 2 until PR 6 puts it back on `Background`. §4 (the icon) described what shipped until ADR 0031 §5's amendment of 2026-12-11;
   §1, the token values in §2 and the type sizes in §3 are replaced by ADR 0030 and
   `docs/work/2026-12-08-light-mode/tokens.md`. The text below is the decision as first taken.
 - First accepted 2026-11-16 (Nocturne PR 1 `design: nocturne tokens, type and icon`; `docs/work/2026-11-16-nocturne/brief.md`

@@ -309,6 +309,6 @@ scripts/       fetch-fonts.sh, render-icon.swift, screenshots.sh
     reconnect.
   - Exercises, plans, today's plan and recent sessions are cached for browsing in the gym.
   - Sessions are not written to Apple Health.
-- **App icon.** `make icon` renders the light, dark and tinted 1024 px PNGs (identical: the
-  "RYFT" wordmark in Satoshi Light, ADR 0016) with `scripts/render-icon.swift`. It needs the
-  fonts from `make fonts` and fails without them.
+- **App icon.** `make icon` renders the light, dark and tinted 1024 px PNGs (the pixel R from
+  `RyftPixelR.cells`: ink on paper, paper on ink, white on black; ADR 0031 §5) with
+  `scripts/render-icon.swift`. `AppIconTests` checks the committed PNGs against the grid.
