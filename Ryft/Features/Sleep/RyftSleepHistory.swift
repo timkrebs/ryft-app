@@ -4,6 +4,7 @@ struct RyftSleepHistory: View {
     let model: SleepViewModel
     @Environment(AppState.self) private var state
     @Environment(\.locale) private var locale
+    @Environment(\.calendar) private var calendar
 
     var body: some View {
         let board = model.rangeBoard(locale: locale)
@@ -47,16 +48,17 @@ struct RyftSleepHistory: View {
                 }
             }
         }
-        if let consistency = range.avgConsistency {
-            GroupedCard {
+        GroupedCard {
+            GroupedRow.value(Text("Average quality", comment: "Sleep history (Ryft light): the range's mean sleep quality."),
+                             value: Text(verbatim: RyftSleepHistoryNight.averageQuality(range, locale: locale)),
+                             identifier: "sleep.history.quality")
+            if let consistency = range.avgConsistency {
                 GroupedRow.value(Text("Average consistency"), value: Text(verbatim: "\(consistency)/100"))
             }
         }
         GroupedCard(Text("Nights")) {
-            ForEach(range.days.reversed()) { night in
-                GroupedRow.value(Text(verbatim: night.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(locale))),
-                                 value: Text(verbatim: night.totalMin.map(Fmt.sleepDuration) ?? String(localized: "No data")),
-                                 detail: estimates.contains(night.day) ? Text("Estimated from time in bed") : nil)
+            ForEach(RyftSleepHistoryNight.nights(range, locale: locale, timeZone: calendar.timeZone)) { night in
+                RyftSleepHistoryNightRow(night: night)
             }
         }
     }

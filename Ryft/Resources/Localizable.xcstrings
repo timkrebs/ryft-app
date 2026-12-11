@@ -6238,6 +6238,17 @@
         }
       }
     },
+    "Average quality" : {
+      "comment" : "Sleep history (Ryft light): the range's mean sleep quality.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafqualität im Mittel"
+          }
+        }
+      }
+    },
     "Average sleep, %@" : {
       "comment" : "VoiceOver on Sleep → Week or Month's numeral and stage card: the range's average time asleep. %@: the duration, e.g. \"7 hours 58 minutes\".",
       "localizations" : {
@@ -6497,6 +6508,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Für deine Basiswerte braucht RYFT Herzfrequenzvariabilität und Ruhepuls aus Nächten, in denen du deine Uhr trägst."
+          }
+        }
+      }
+    },
+    "Bed %@ · up %@" : {
+      "comment" : "Sleep history (Ryft light): one night's bed and wake time, e.g. \"Bed 10:48 PM · up 6:41 AM\".",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu Bett %1$@ · Aufstehen %2$@"
           }
         }
       }
@@ -16779,6 +16801,17 @@
         }
       }
     },
+    "In bed at %@, up at %@" : {
+      "comment" : "VoiceOver, sleep history: one night's bed and wake time.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu Bett um %1$@, aufgestanden um %2$@"
+          }
+        }
+      }
+    },
     "In bed by" : {
       "localizations" : {
         "de" : {
@@ -18432,6 +18465,17 @@
         }
       }
     },
+    "No bed or wake time" : {
+      "comment" : "Sleep history (Ryft light): the night has no served bed and wake time.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Zubett- und Aufstehzeit"
+          }
+        }
+      }
+    },
     "no change" : {
       "localizations" : {
         "en" : {
@@ -18668,6 +18712,17 @@
         }
       }
     },
+    "No quality score" : {
+      "comment" : "Sleep history (Ryft light): the night has no served sleep quality.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Schlafqualität"
+          }
+        }
+      }
+    },
     "No resting heart rate has reached RYFT from your nights." : {
       "comment" : "Score guide: The day is missing resting heart rate. Followed by a sentence about Recovery from the nights.",
       "localizations" : {
@@ -18691,6 +18746,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Noch kein Ruhepuls. Trag deine Uhr tagsüber, um ihn zu ergänzen."
+          }
+        }
+      }
+    },
+    "No stages recorded" : {
+      "comment" : "Sleep history (Ryft light): the watch recorded no sleep stages for this night, only the total.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Schlafphasen erfasst"
           }
         }
       }
@@ -20200,6 +20266,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kauf"
+          }
+        }
+      }
+    },
+    "Quality %@" : {
+      "comment" : "Sleep history (Ryft light): one night's sleep quality, e.g. \"Quality 88%\".",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualität %@"
           }
         }
       }

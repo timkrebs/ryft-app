@@ -387,6 +387,84 @@ import UIKit
         }
     }
 
+    @Test func historyNightsShowServedStagesTimesAndQuality() throws {
+        let range = try RyftTests.Fixture.decode(SleepRange.self, "sleep_range")
+        let locale = Locale(identifier: "en_US")
+        let utc = try #require(TimeZone(identifier: "UTC"))
+        let nights = RyftSleepHistoryNight.nights(range, locale: locale, timeZone: utc)
+        #expect(nights.map(\.day) == ["2026-10-14", "2026-10-12"])
+        let night = try #require(nights.last)
+        let time = { (text: String) in text.replacingOccurrences(of: "\u{202F}", with: " ") }
+        #expect(night.total == "7 h 55 min")
+        #expect(night.times.map(time) == "Bed 9:20 PM · up 5:31 AM")
+        #expect(night.quality == "Quality 93%")
+        #expect(night.segments == [.init(stage: .deep, fraction: 0.21), .init(stage: .rem, fraction: 0.21),
+                                   .init(stage: .light, fraction: 0.58)])
+        // A stage never breaks inside itself; a line never starts with the dot.
+        #expect(night.stageParts == ["Deep 1 h 35 min", "REM 1 h 35 min", "Light 4 h 22 min", "Awake 23 min"]
+            .map { $0.replacingOccurrences(of: " ", with: "\u{00A0}") })
+        #expect(night.stageTotals == night.stageParts.joined(separator: "\u{00A0}· "))
+        #expect(time(night.spoken) == "7 hours 55 minutes asleep. In bed at 9:20 PM, up at 5:31 AM. Quality 93%. "
+            + "Deep, 1 hour 35 minutes, 21%; REM, 1 hour 35 minutes, 21%; Light, 4 hours 22 minutes, 58%; Awake, 23 minutes, 5%")
+        #expect(RyftSleepHistoryNight.averageQuality(range, locale: locale) == "82%")
+        let german = RyftSleepHistoryNight(night: range.days[1], bedtime: range.bedtimes.last, locale: Locale(identifier: "de_DE"),
+                                           timeZone: utc)
+        #expect(german.times == "Zu Bett 22:05 · Aufstehen 5:20")
+        #expect(german.quality?.replacingOccurrences(of: "\u{00A0}", with: " ") == "Qualität 71 %")
+        // The served `bedtimes` entry wins over the night's own start and end.
+        var moved = range
+        let served = range.bedtimes[0]
+        moved.bedtimes[0] = SleepBedtime(day: served.day, bed: served.bed.addingTimeInterval(1_800), wake: served.wake.addingTimeInterval(600))
+        let shifted = try #require(RyftSleepHistoryNight.nights(moved, locale: locale, timeZone: utc).last)
+        #expect(shifted.times.map(time) == "Bed 9:50 PM · up 5:41 AM")
+    }
+
+    @Test func historyNightsSayWhatIsMissing() throws {
+        let range = try RyftTests.Fixture.decode(SleepRange.self, "sleep_range")
+        let locale = Locale(identifier: "en_US")
+        let utc = try #require(TimeZone(identifier: "UTC"))
+        // The fixture's second night: the watch recorded no stages, only the total and Awake.
+        let unstaged = try #require(RyftSleepHistoryNight.nights(range, locale: locale, timeZone: utc).first)
+        #expect(unstaged.segments.isEmpty && unstaged.stageTotals == nil)
+        #expect(unstaged.spoken.hasSuffix("Quality 71%. No stages recorded"))
+        // No quality, no bed or wake time anywhere, no total: each says so.
+        let bare = SleepNight(day: "2026-10-15", totalMin: nil, stages: [], quality: nil, hasStages: false)
+        let empty = RyftSleepHistoryNight(night: bare, bedtime: nil, locale: locale, timeZone: utc)
+        #expect(empty.total == "No data" && empty.times == nil && empty.quality == nil)
+        #expect(empty.spoken == "No data. No bed or wake time. No quality score. No stages recorded")
+        // Without a `bedtimes` entry the night's own start and end stand in.
+        let fallback = RyftSleepHistoryNight(night: range.days[0], bedtime: nil, locale: locale, timeZone: utc)
+        #expect(fallback.times?.replacingOccurrences(of: "\u{202F}", with: " ") == "Bed 9:20 PM · up 5:31 AM")
+        // A share without its percentage: the bar falls back to minutes.
+        let minutes = RyftSleepHistoryNight.segments([StageShare(stage: .deep, min: 60), StageShare(stage: .light, min: 180, pct: 75)])
+        #expect(minutes == [.init(stage: .deep, fraction: 0.25), .init(stage: .light, fraction: 0.75)])
+        var noAverage = range
+        noAverage.avgQuality = nil
+        #expect(RyftSleepHistoryNight.averageQuality(noAverage, locale: locale) == "No data")
+    }
+
+    @Test(arguments: [false, true])
+    func historyPageShowsTheRestoredNightDetails(ax3: Bool) async throws {
+        let fixture = Fixture(light: true, demo: true)
+        fixture.model.mode = .week
+        await fixture.model.load()
+        let history = RyftSleepHistory(model: fixture.model).ryftDesignPreview()
+        let size: DynamicTypeSize = ax3 ? .accessibility3 : .large
+        try await HostedWindow.run(width: 375, height: 667, typeSize: size, category: ax3 ? .accessibilityExtraLarge : .large,
+                                   fixture.host(history)) { w in
+            try await w.wait("range") { fixture.model.range?.days.isEmpty == false }
+            let range = try #require(fixture.model.range)
+            let newest = try #require(range.days.last)
+            let quality = try await reveal("average quality", in: w) { $0.label == "Average quality" }
+            #expect(quality.value == RyftSleepHistoryNight.averageQuality(range, locale: Locale(identifier: "en_US")))
+            let row = try await reveal("newest night", in: w) { $0.identifier == "sleep.history.night.\(newest.day)" }
+            let value = try #require(row.value)
+            #expect(value.contains("In bed at") && value.contains("Quality") && value.contains("Deep, "))
+            // Nothing of the row leaves the 375 pt screen, at the default size or at AX3.
+            #expect(row.frame.minX >= -1 && row.frame.maxX <= 376)
+        }
+    }
+
     @Test func needSheetSpeaksEachAmountOnlyInTheValue() async throws {
         let fixture = Fixture(light: true)
         let need = MockSleepNeedStates.needWithNap
