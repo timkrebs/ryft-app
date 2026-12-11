@@ -289,7 +289,6 @@ struct TrainTodayCard: View {
     }
 
     /// Ryft light: the same states; labels in Utility Caps `muted`, lines in Body `ink`, the last session in Utility `muted`.
-    /// The resume banner and the will-sync note keep their own look (not on Today's demo; PR 4b).
     @ViewBuilder private var ryftBody: some View {
         if let active = coordinator.active {
             WorkoutInProgressBanner(session: active) { coordinator.resume() }

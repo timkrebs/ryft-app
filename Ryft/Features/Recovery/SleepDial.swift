@@ -8,6 +8,7 @@ struct SleepDial: View {
 
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.usesRyftScope) private var usesRyftScope
     @Environment(\.designRyft) private var designRyft
 
     /// The dial's inks: Nocturne's, or the Ryft light system's (tokens.md → Retired tokens: `textPrimary` → `ink`,
@@ -25,23 +26,19 @@ struct SleepDial: View {
 
     var body: some View {
         VStack(spacing: Theme.Metrics.itemSpacing) {
-            GeometryReader { geometry in
-                let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
-                let radius = min(center.x, center.y) - Theme.Metrics.minHitTarget / 2
-                ZStack {
-                    marks(center: center, radius: radius)
-                    dialReadout(radius: radius)
-                    handle($bed, title: Text("Bedtime", comment: "VoiceOver: the sleep dial’s bedtime handle."), symbol: "moon.fill", identifier: "checkin.dial.bed",
-                           center: center, radius: bedRadius(radius))
-                    handle($wake, title: Text("Wake time", comment: "VoiceOver: the sleep dial’s wake time handle."), symbol: "sun.max.fill", identifier: "checkin.dial.wake",
-                           center: center, radius: radius)
+            if externalHourLabels {
+                HStack(spacing: Theme.Ryft.grid) {
+                    hourLabel(18)
+                    VStack(spacing: Theme.Ryft.grid) {
+                        hourLabel(0)
+                        clockFace
+                        hourLabel(12)
+                    }
+                    hourLabel(6)
                 }
-                .coordinateSpace(.named("sleepDial"))
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("checkin.dial")
+            } else {
+                clockFace
             }
-            .aspectRatio(1, contentMode: .fit)
-            .frame(maxWidth: Theme.Metrics.circleButton * 7)
             if typeSize.isAccessibilitySize {
                 Group {
                     if designRyft {
@@ -58,6 +55,37 @@ struct SleepDial: View {
         }
         .sensoryFeedback(trigger: bed, feedback)
         .sensoryFeedback(trigger: wake, feedback)
+    }
+
+    // Outside the clock face, the scaled numerals stay clear of both draggable squares at every angle.
+    private var externalHourLabels: Bool { usesRyftScope && typeSize.isAccessibilitySize }
+
+    private func hourLabel(_ hour: Int) -> some View {
+        Text(verbatim: String(hour))
+            .ryftType(.utility)
+            .foregroundStyle(Theme.Ryft.muted)
+            .fixedSize()
+            .accessibilityHidden(true)
+    }
+
+    private var clockFace: some View {
+        GeometryReader { geometry in
+            let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
+            let radius = min(center.x, center.y) - Theme.Metrics.minHitTarget / 2
+            ZStack {
+                marks(center: center, radius: radius)
+                dialReadout(radius: radius)
+                handle($bed, title: Text("Bedtime", comment: "VoiceOver: the sleep dial’s bedtime handle."),
+                       symbol: "moon.fill", identifier: "checkin.dial.bed", center: center, radius: bedRadius(radius))
+                handle($wake, title: Text("Wake time", comment: "VoiceOver: the sleep dial’s wake time handle."),
+                       symbol: "sun.max.fill", identifier: "checkin.dial.wake", center: center, radius: radius)
+            }
+            .coordinateSpace(.named("sleepDial"))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("checkin.dial")
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .frame(maxWidth: Theme.Metrics.circleButton * 7)
     }
 
     private var timeRange: String { "\(clock(bed)) – \(clock(wake))" }
@@ -135,6 +163,7 @@ struct SleepDial: View {
                          clockwise: false)
             context.stroke(sleep, with: .color(ink), style: StrokeStyle(lineWidth: arcWidth, lineCap: arcCap))
 
+            guard !externalHourLabels else { return }
             for hour in [0, 6, 12, 18] {
                 // Scale labels: Utility 11 `muted` with the Ryft light system (the brief's ruler labels, 97:603).
                 let label = Text(verbatim: "\(hour)").font(designRyft ? Font.ryftType(.utility) : Font.ryft(.axis))
@@ -143,7 +172,7 @@ struct SleepDial: View {
                                               around: center))
             }
         }
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .dynamicTypeSize(...(usesRyftScope ? DynamicTypeSize.accessibility3 : .xxxLarge))
         .accessibilityHidden(true)
     }
 
@@ -199,6 +228,20 @@ struct SleepDial: View {
     private func bedRadius(_ radius: CGFloat) -> CGFloat {
         let a = point(bed, at: radius, around: .zero)
         let b = point(wake, at: radius, around: .zero)
+        if usesRyftScope {
+            let side = Theme.Metrics.minHitTarget
+            let dx = a.x - b.x, dy = a.y - b.y
+            guard abs(dx) < side && abs(dy) < side else { return radius }
+            // Slide along the bed hand until the squares separate on either axis. Round outward to the grid.
+            func inset(offset: CGFloat, component: CGFloat) -> CGFloat {
+                if component > 0 { return (side + offset) / component }
+                if component < 0 { return (side - offset) / -component }
+                return .infinity
+            }
+            let direction = point(bed, at: 1, around: .zero)
+            let clearance = min(inset(offset: dx, component: direction.x), inset(offset: dy, component: direction.y))
+            return radius - ceil(clearance / Theme.Ryft.grid) * Theme.Ryft.grid
+        }
         return hypot(a.x - b.x, a.y - b.y) < Theme.Metrics.minHitTarget ? radius - Theme.Metrics.minHitTarget : radius
     }
 

@@ -89,7 +89,7 @@ struct SheetFrame<Trailing: View, Pinned: View, Content: View>: View {
     /// The title and commit stay in reach while the description and rows scroll between them.
     private func ryftBody(_ layout: TodaySheetLayout) -> some View {
         VStack(spacing: 0) {
-            header.ryftTodayHeader
+            header
                 .padding(.top, TodaySheetLayout.headerInset)
                 .accessibilitySortPriority(SheetFrameSpec.headerPriority)
             pinned

@@ -139,6 +139,8 @@ struct TodayTilesContent: Equatable {
     var recoveryCaption: String?
     var hrvWeek: [Double?]
     var sleepMinutes: Int?
+    var sleepPerformance: Int?
+    var sleepEstimated = false
     /// The day or "calibrating" (`TodayContent.tileCaption`), also the strain tile's.
     var caption: String?
     var sleepWeek: TodaySleepWeek
@@ -161,6 +163,33 @@ struct TodayTilesContent: Equatable {
         guard let caption else { return String(localized: "Strain") }
         return String(localized: "Strain · \(caption)",
                       comment: "The strain tile's label while it shows another day (\"Yesterday\") or \"calibrating\".")
+    }
+
+    var ryftRecoveryWords: TodayTwoUpWords {
+        // The measured band stays in VoiceOver. Dates, estimates and calibration qualify the visible value.
+        let qualifier = recoveryConfidence != nil || recovery == nil ? recoveryCaption : caption
+        return TodayTwoUpWords(title: String(localized: "Recovery"), value: recoveryText, unit: recovery == nil ? nil : "%",
+                               caption: qualifier, detail: recoverySource)
+    }
+
+    private var sleepEstimateQualifier: String? {
+        sleepEstimated && sleepPerformance != nil ? String(localized: "Estimated from time in bed") : nil
+    }
+
+    var ryftSleepWords: TodayTwoUpWords {
+        TodayTwoUpWords(title: String(localized: "Sleep"), value: sleepPerformance.map(String.init) ?? Fmt.placeholder,
+                        unit: sleepPerformance == nil ? nil : "%", caption: caption, detail: sleepEstimateQualifier)
+    }
+
+    func ryftStrainWords(locale: Locale) -> TodayTwoUpWords {
+        let scale = String(localized: LocalizedStringResource("of 21", locale: locale))
+        return TodayTwoUpWords(title: String(localized: "Strain"), value: Fmt.strain(strain, locale: locale),
+                               unit: strain == nil ? nil : scale, caption: caption)
+    }
+
+    var ryftRecoverySpoken: String {
+        guard recoveryConfidence != nil, let caption else { return recoverySpoken }
+        return recoverySpoken + ". " + caption
     }
 
     // MARK: VoiceOver (§P4-8)
@@ -205,16 +234,21 @@ struct TodayTilesContent: Equatable {
 
     /// "7 hours 48 minutes. Slept enough on 4 of the last 7 nights; the last is the night shown".
     var sleepSpoken: String {
+        sleepSpoken(value: sleepMinutes.map { Fmt.spokenDuration(minutes: $0) })
+    }
+
+    var sleepPerformanceSpoken: String {
+        guard let sleepPerformance else { return sleepSpoken(value: nil) }
+        let percent = String(localized: "\(sleepPerformance)\u{00A0}percent")
+        return sleepSpoken(value: [percent, sleepEstimateQualifier].compactMap { $0 }.joined(separator: ", "))
+    }
+
+    private func sleepSpoken(value: String?) -> String {
         let main: String
-        if let sleepMinutes {
-            let spoken = Fmt.spokenDuration(minutes: sleepMinutes)
-            if isEarlierDay, let caption {
-                main = String(localized: "\(spoken), \(caption), not today's score")
-            } else if let caption {
-                main = "\(spoken), \(caption)"
-            } else {
-                main = spoken
-            }
+        if let value, let caption, isEarlierDay {
+            main = String(localized: "\(value), \(caption), not today's score")
+        } else if let value {
+            main = [value, caption].compactMap { $0 }.joined(separator: ", ")
         } else {
             main = Self.noData(caption)
         }
@@ -256,8 +290,10 @@ struct TodayTilesContent: Equatable {
 extension TodayTilesContent {
     /// The tiles of one `TodayContent`: the same day for all three.
     init(_ day: TodayContent, brief: CoachBrief? = nil, showsTarget: Bool = true) {
+        let score = day.presentation.tiles.source
         self.init(recovery: day.recovery, recoveryCaption: day.recoveryCaption, hrvWeek: day.hrvWeek,
-                  sleepMinutes: day.sleepMinutes, caption: day.tileCaption, sleepWeek: day.sleepWeek, strain: day.strain,
+                  sleepMinutes: day.sleepMinutes, sleepPerformance: score?.sleepPerformance, sleepEstimated: score?.sleepEstimated == true,
+                  caption: day.tileCaption, sleepWeek: day.sleepWeek, strain: day.strain,
                   isEarlierDay: day.tilesDimmed, recoveryConfidence: day.recoveryConfidence,
                   strainTargetZone: showsTarget ? TodayStrainBand.targetZone(score: day.strainScore, brief: brief) : nil)
     }
@@ -270,11 +306,12 @@ struct TodayTiles: View {
     let content: TodayTilesContent
     /// Previews and tests; `nil` follows the system.
     var reduceTransparency: Bool?
+    var structureV2 = false
     let open: (AppTab) -> Void
     let explain: (ScoreGuideSection) -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -289,13 +326,13 @@ struct TodayTiles: View {
         let gap = Theme.Ryft.space(2)
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: gap)) : AnyLayout(HStackLayout(spacing: gap))
         return layout {
-            ryftTile(.recovery, words: recoveryWords, spoken: content.recoverySpoken, hint: String(localized: "Opens Insights"),
+            ryftTile(.recovery, words: content.ryftRecoveryWords, spoken: content.ryftRecoverySpoken, hint: String(localized: "Opens Insights"),
                      section: .recovery, tab: .insights)
-            ryftTile(.sleep, words: sleepWords, spoken: content.sleepSpoken, hint: String(localized: "Opens Sleep"),
+            ryftTile(.sleep, words: content.ryftSleepWords, spoken: content.sleepPerformanceSpoken, hint: String(localized: "Opens Sleep"),
                      section: .sleep, tab: .sleep)
-            ryftTile(.strain, words: TodayTwoUpWords(title: String(localized: "Strain"), value: content.strainText,
-                                                     unit: content.strain == nil ? nil : TodayStrainBand.scaleOnly),
-                     spoken: content.strainSpoken(locale: locale), hint: String(localized: "Opens Strain"), section: .strain, tab: .strain)
+            ryftTile(.strain, words: content.ryftStrainWords(locale: locale), spoken: content.strainSpoken(locale: locale),
+                     hint: structureV2 ? String(localized: "Opens Fitness") : String(localized: "Opens Strain"),
+                     section: .strain, tab: .strain)
         }
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -303,24 +340,8 @@ struct TodayTiles: View {
     private func ryftTile(_ topic: RyftTopic, words: TodayTwoUpWords, spoken: String, hint: String,
                           section: ScoreGuideSection, tab: AppTab) -> some View {
         Button { open(tab) } label: {
-            RyftScoreTile(topic: topic, minHeight: 92, inset: Theme.Ryft.space(3)) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(verbatim: words.title)
-                        .ryftType(.utilityCaps)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: Theme.Ryft.grid)
-                    HStack(alignment: .firstTextBaseline, spacing: TodayLayout.unitGap) {
-                        Text(verbatim: words.value)
-                            .ryftType(.heroSmall)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.4)
-                        if let unit = words.unit {
-                            Text(verbatim: unit).ryftType(.utility).fixedSize()
-                        }
-                    }
-                }
-            }
-            .contentShape(Rectangle())
+            TodayRyftTileLabel(topic: topic, words: words,
+                               dateCaption: topic == .recovery && content.recoveryConfidence != nil ? content.caption : nil)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
@@ -377,6 +398,45 @@ struct TodayTiles: View {
             // Its summary is the tile's to read: the tile is the one element.
             DotRow(content.sleepWeek.marks, accessibilityLabel: Text(verbatim: content.sleepWeek.summary))
         }
+    }
+}
+
+/// The visible contents of one t1 tile. The value keeps its heading size when the unit moves below it.
+struct TodayRyftTileLabel: View {
+    let topic: RyftTopic
+    let words: TodayTwoUpWords
+    var dateCaption: String?
+
+    var body: some View {
+        RyftScoreTile(topic: topic, minHeight: 92, inset: Theme.Ryft.space(3)) {
+            VStack(alignment: .leading, spacing: Theme.Ryft.grid) {
+                Text(verbatim: words.title)
+                    .ryftType(.utilityCaps)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.Ryft.grid) { tileValue }
+                    VStack(alignment: .leading, spacing: Theme.Ryft.grid) { tileValue }
+                }
+                if let caption = words.caption { qualifier(caption) }
+                if let detail = words.detail { qualifier(detail) }
+                if let dateCaption { qualifier(dateCaption) }
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var tileValue: some View {
+        Text(verbatim: words.value).ryftType(.headingSmall).fixedSize()
+        if let unit = words.unit {
+            Text(verbatim: unit).ryftType(.utility).fixedSize()
+        }
+    }
+
+    private func qualifier(_ text: String) -> some View {
+        Text(verbatim: text).ryftType(.utility)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

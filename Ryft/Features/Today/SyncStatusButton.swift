@@ -8,6 +8,7 @@ struct SyncStatusButton: View {
     var enabled = true
     let sync: @MainActor () async -> Bool
 
+    @Environment(\.usesRyftSurface) private var usesRyftSurface
     @State private var impact = 0
     @State private var success = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -32,7 +33,10 @@ struct SyncStatusButton: View {
         }
         .buttonStyle(CircleButtonStyle())
         .overlay(alignment: .topTrailing) {
-            if let badge {
+            let badge = AvatarSyncBadge(state: state)
+            if usesRyftSurface {
+                badge.square
+            } else if let badge = badge.dot {
                 Circle().fill(badge)
                     .frame(width: Theme.Metrics.controlOutline * 4, height: Theme.Metrics.controlOutline * 4)
                     .padding(Theme.Metrics.itemSpacing / 2)
@@ -49,14 +53,6 @@ struct SyncStatusButton: View {
         .sensoryFeedback(.success, trigger: success)
         .contextMenu {
             statusText.menu(enabled: enabled, sync: syncNow)
-        }
-    }
-
-    private var badge: Color? {
-        switch state {
-        case .upToDate: return Theme.accentSecondary
-        case .error: return Theme.warning
-        case .syncing, .stale: return nil
         }
     }
 

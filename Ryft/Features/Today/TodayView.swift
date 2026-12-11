@@ -150,7 +150,7 @@ struct TodayView: View {
                             .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                 }
-                .coachMarks(model.coachMarks, enabled: model.showsCoachMarks)
+                .coachMarks(model.coachMarks, enabled: model.showsCoachMarks, gaugeMode: day.orbit)
                 .onAppear { LaunchSignpost.todayAppeared(cached: day.readiness != nil || model.lastUpdated != nil) }
                 // Last night from Apple Health and the newest record per source, after each sync.
                 .task(id: model.healthFactsKey) { await model.loadHealthFacts() }
@@ -313,7 +313,7 @@ struct TodayView: View {
                 attentionCards(day)
                 if day.showsTiles {
                     TodayTiles(content: TodayTilesContent(day, brief: coachBrief.brief, showsTarget: env.coachBriefEnabled),
-                               reduceTransparency: reduceTransparency,
+                               reduceTransparency: reduceTransparency, structureV2: structureV2,
                                open: { model.open($0) }, explain: { guideOpening = $0 })
                     .padding(.top, TodayRyftLayout.blockGap)
                     .coachMarkTarget(.physiology)
@@ -552,11 +552,38 @@ struct TodayView: View {
         }
     }
 
-    private var nutritionCard: some View {
-        GroupedCard {
-            GroupedRow.push(Text("Nutrition"), detail: env.flags.nutritionAccess == .full
-                            ? Text("Meal log, scores and coaching") : Text("Meal log and nutrient totals"), icon: "fork.knife",
-                            identifier: "today.nutrition") { nutritionOpening = .diary }
+    @ViewBuilder private var nutritionCard: some View {
+        if designRyft {
+            Button { nutritionOpening = .diary } label: {
+                RyftCard {
+                    VStack(alignment: .leading, spacing: Theme.Ryft.space(2)) {
+                        HStack(spacing: Theme.Ryft.space(2)) {
+                            Rectangle().fill(Theme.Ryft.nutritionPrimary).frame(width: 10, height: 10)
+                                .accessibilityHidden(true)
+                            Text("Nutrition · Journal").ryftType(.micro)
+                        }
+                        // Topic pill 96:785 uses the same insets and 25 pt minimum as 96:773.
+                        .padding(.leading, 8).padding(.trailing, 10)
+                        .frame(minHeight: 25)
+                        .background(Theme.Ryft.paper)
+                        .overlay { Rectangle().strokeBorder(Theme.Ryft.line, lineWidth: Theme.Ryft.lineWidth) }
+                        HStack {
+                            Text("Open food journal").ryftType(.body)
+                            Spacer()
+                            Image(systemName: "chevron.right").ryftType(.utility).accessibilityHidden(true)
+                        }
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("today.nutrition")
+        } else {
+            GroupedCard {
+                GroupedRow.push(Text("Nutrition"), detail: env.flags.nutritionAccess == .full
+                                ? Text("Meal log, scores and coaching") : Text("Meal log and nutrient totals"), icon: "fork.knife",
+                                identifier: "today.nutrition") { nutritionOpening = .diary }
+            }
         }
     }
 
@@ -1585,7 +1612,8 @@ private struct TodayHandOffPreview: View {
                         Theme.background.opacity(fade)
                         LaunchStage(frame: LaunchFrame(t: 1, palette: palette), safeAreaBottom: bottom,
                                     move: LaunchStage.Move(mark: mark, wordmark: targets.wordmark, time: time,
-                                                           taglineOpacity: fade, palette: palette))
+                                                           taglineOpacity: fade, palette: palette,
+                                                           landsWordmark: targets.wordmark != nil))
                     }
                 }
                 .allowsHitTesting(false)

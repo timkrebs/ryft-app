@@ -83,7 +83,9 @@ struct LaunchOverlay: View {
                 let date = pinnedMoment ?? context.date
                 let sequence = model.sequence
                 let frame = LaunchFrame(t: sequence.frameProgress(at: date), palette: palette)
-                if let move = Self.move(sequence, targets: model.targets, at: date, frame: frame, palette: palette) {
+                let ryftInk = environment.designRyft ? LaunchFrame.Palette.ryftInk(in: environment) : nil
+                if let move = Self.move(sequence, targets: model.targets, at: date, frame: frame, palette: palette,
+                                        ryftInk: ryftInk) {
                     // The matched move: the mark and the wordmark stay at full ink until `done`; the background and the
                     // tagline are gone 0.25 s in, so Today shows around the lock-up in flight.
                     let fade = sequence.moveFade(at: date)
@@ -110,12 +112,17 @@ struct LaunchOverlay: View {
 
 extension LaunchOverlay {
     /// The matched move at `date`, or nil for the cross-fade: only while handing off, when the sequence moves the mark
-    /// and a mark target is known.
+    /// and a mark target is known. `ryftInk` (Ryft light, nil otherwise): the header is the pixel R alone (`RyftLockup`)
+    /// on paper, so without a wordmark target the wordmark fades on the launch screen instead of landing beside the mark,
+    /// and the mark's ink turns to `ryftInk` as the launch's background fades.
     static func move(_ sequence: LaunchSequence, targets: [LaunchHandOffRole: CGRect], at date: Date, frame: LaunchFrame,
-                     palette: LaunchFrame.Palette) -> LaunchStage.Move? {
+                     palette: LaunchFrame.Palette, ryftInk: LaunchFrame.RGB? = nil) -> LaunchStage.Move? {
         guard sequence.movesMark, sequence.phase(at: date) == .handingOff, let mark = targets[.mark] else { return nil }
+        let fade = sequence.moveFade(at: date)
         return LaunchStage.Move(mark: mark, wordmark: targets[.wordmark], time: sequence.moveTime(at: date),
-                                taglineOpacity: frame.taglineOpacity * sequence.moveFade(at: date), palette: palette)
+                                taglineOpacity: frame.taglineOpacity * fade,
+                                palette: ryftInk.map { palette.landing(in: $0, fade: fade) } ?? palette,
+                                landsWordmark: targets[.wordmark] != nil || ryftInk == nil)
     }
 }
 

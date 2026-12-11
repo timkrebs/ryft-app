@@ -142,6 +142,7 @@ struct WorkoutInProgressBanner: View {
     let session: LocalSession
     let action: () -> Void
 
+    @Environment(\.usesRyftScope) private var usesRyftScope
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -149,7 +150,8 @@ struct WorkoutInProgressBanner: View {
             let minutes = Self.minutes(since: session.startedAt, now: context.date)
             let sets = session.completedSetCount
             Button(action: action) {
-                label(meta: Self.meta(title: session.title, minutes: minutes, sets: sets))
+                let meta = Self.meta(title: session.title, minutes: minutes, sets: sets)
+                if usesRyftScope { ryftLabel(meta: meta) } else { label(meta: meta) }
             }
             .buttonStyle(PressableButtonStyle())
             .accessibilityLabel(Text("Workout in progress", comment: "The resume banner's title: a workout is running."))
@@ -157,6 +159,25 @@ struct WorkoutInProgressBanner: View {
             .accessibilityHint(Text("Opens the workout"))
             .accessibilityIdentifier("train.resume")
         }
+    }
+
+    private func ryftLabel(meta: String) -> some View {
+        let gap = Theme.Ryft.space(3)
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: gap))
+            : AnyLayout(HStackLayout(spacing: gap))
+        return RyftCard {
+            layout {
+                VStack(alignment: .leading, spacing: Theme.Ryft.grid) {
+                    Text("Workout in progress").ryftType(.cardTitle)
+                    Text(verbatim: meta).ryftType(.utility).foregroundStyle(Theme.Ryft.muted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text("Resume").ryftType(.button)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .contentShape(Rectangle())
     }
 
     private func label(meta: String) -> some View {
@@ -327,10 +348,15 @@ struct PRBadge: View {
 
 /// "Will sync" note while a finished session waits for the network.
 struct WillSyncNote: View {
+    @Environment(\.usesRyftScope) private var usesRyftScope
+
     var body: some View {
-        Label("Saved on this phone. Will sync when you're back online.", systemImage: "icloud.and.arrow.up")
-            .font(.ryft(.caption))
-            .foregroundStyle(Theme.textSecondary)
+        let note = Label("Saved on this phone. Will sync when you're back online.", systemImage: "icloud.and.arrow.up")
+        if usesRyftScope {
+            note.ryftType(.utility).foregroundStyle(Theme.Ryft.muted)
+        } else {
+            note.font(.ryft(.caption)).foregroundStyle(Theme.textSecondary)
+        }
     }
 }
 

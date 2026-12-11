@@ -48,6 +48,7 @@ struct SheetHeader<Trailing: View>: View {
     private var closeIsDisabled = false
     private var closeID = "sheet.close"
 
+    @Environment(\.isRyftTodaySheet) private var isRyftTodaySheet
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.usesRyftScope) private var designRyft
@@ -62,7 +63,7 @@ struct SheetHeader<Trailing: View>: View {
     /// The row: 40, or the Ryft header's 44 (`Theme.Ryft.headerMinHeight`, its 44 pt icon buttons).
     private var rowHeight: CGFloat { designRyft ? Theme.Ryft.headerMinHeight : SheetHeaderSpec.height }
 
-    var ryftTodayHeader: some View {
+    private var ryftTodayHeader: some View {
         HStack(alignment: .top, spacing: Theme.Ryft.space(3)) {
             title.ryftType(.cardTitle)
                 .foregroundStyle(Theme.Ryft.ink)
@@ -75,7 +76,9 @@ struct SheetHeader<Trailing: View>: View {
     }
 
     var body: some View {
-        if typeSize.isAccessibilitySize {
+        if designRyft && isRyftTodaySheet {
+            ryftTodayHeader
+        } else if typeSize.isAccessibilitySize {
             stacked
         } else {
             SheetHeaderLayout(minHeight: rowHeight, minGap: SheetHeaderSpec.minGap) {

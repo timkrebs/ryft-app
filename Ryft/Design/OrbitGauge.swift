@@ -428,11 +428,12 @@ struct OrbitGauge: View {
         case .scored(let v, _):
             spoken = Self.spokenValue(v, showsBand: caption?.showsBand ?? true, delta: caption?.delta,
                                       recoveryConfidence: recoveryConfidence,
-                                      speaksReadinessScale: caption?.speaksReadinessScale ?? false)
+                                      speaksReadinessScale: caption?.speaksReadinessScale ?? false,
+                                      qualifiesSleepEstimate: designRyft)
         case .calibrating(let calibration):
             spoken = Self.spokenValue(calibration)
         case .pending(let previous):
-            spoken = Self.spokenPending(previous)
+            spoken = Self.spokenPending(previous, qualifiesSleepEstimate: designRyft)
         }
         return accessibilityNote.map { "\(spoken). \($0)" } ?? spoken
     }
@@ -456,16 +457,18 @@ struct OrbitGauge: View {
 
     /// "Not scored yet. Last scored: 71. Recovery 71 percent, ..." or just "Not scored yet" without a previous day.
     /// The day itself and "Scoring your night…" arrive as the gauge's `accessibilityNote`.
-    static func spokenPending(_ previous: OrbitGaugeValues?) -> String {
+    static func spokenPending(_ previous: OrbitGaugeValues?, qualifiesSleepEstimate: Bool = false) -> String {
         let notScored = String(localized: "Not scored yet")
         guard let previous, !previous.isEmpty else { return notScored }
-        let last = String(localized: "Last scored: \(spokenValue(previous, showsBand: false))")
+        let scores = spokenValue(previous, showsBand: false, qualifiesSleepEstimate: qualifiesSleepEstimate)
+        let last = String(localized: "Last scored: \(scores)")
         return "\(notScored). \(last)"
     }
 
     /// The readiness part ("71, High, Up 4 vs 7 d"), then the three scores.
     static func spokenValue(_ v: OrbitGaugeValues, showsBand: Bool = true, delta: MetricDelta? = nil,
-                            recoveryConfidence: RecoveryConfidence? = nil, speaksReadinessScale: Bool = false) -> String {
+                            recoveryConfidence: RecoveryConfidence? = nil, speaksReadinessScale: Bool = false,
+                            qualifiesSleepEstimate: Bool = false) -> String {
         if v.isEmpty { return String(localized: "No data") }
         let noData = { (title: String) in String(localized: "\(title), not scored") }
         var scores: [String] = []
@@ -476,8 +479,12 @@ struct OrbitGauge: View {
             return String(localized: "Recovery \(Self.percent(fraction))\u{00A0}percent")
         }
         scores.append(recovery ?? noData(String(localized: "Recovery")))
-        scores.append(v.sleepFraction.map { String(localized: "Sleep \(Self.percent($0))\u{00A0}percent") }
-                      ?? noData(String(localized: "Sleep")))
+        let sleep = v.sleepFraction.map { fraction in
+            let value = String(localized: "Sleep \(Self.percent(fraction))\u{00A0}percent")
+            guard qualifiesSleepEstimate && v.sleepEstimated else { return value }
+            return "\(value), \(String(localized: "Estimated from time in bed"))"
+        }
+        scores.append(sleep ?? noData(String(localized: "Sleep")))
         scores.append(v.strain.map { spokenStrain($0, band: v.strainBand) } ?? noData(String(localized: "Strain")))
         let readiness: String
         if let r = v.readiness {

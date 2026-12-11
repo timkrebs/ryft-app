@@ -10,6 +10,7 @@ struct QuickLogSheet: View {
     let workoutInProgress: Bool
     let select: (QuickLogRoute) -> Void
 
+    @Environment(\.designRyft) private var designRyft
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appEnvironment) private var env
     @Environment(ScreenModels.self) private var screens: ScreenModels?
@@ -20,6 +21,31 @@ struct QuickLogSheet: View {
     private var showsWaterAction: Bool { screens?.hydration.scanAvailable == true }
 
     var body: some View {
+        Group {
+            if designRyft {
+                frame.ryftTodaySheet()
+                    .environment(\.ryftScope, true)
+                    .sheetDetents(compact: [.height(TodayQuickLogSheet.ryftCompactHeight), .large])
+            } else {
+                frame.sheetDetents(compact: [.medium])
+            }
+        }
+        .sheet(isPresented: $showsWater, onDismiss: finishWater) {
+            HydrationQuickAddSheet { volume in
+                waterVolume = volume
+                showsWater = false
+            }
+            .presentedRoot()
+        }
+        .onChange(of: showsWaterAction) { _, available in
+            if !available {
+                waterVolume = nil
+                showsWater = false
+            }
+        }
+    }
+
+    private var frame: some View {
         let available = QuickLogAction.available(actions, hydration: showsWaterAction)
         return SheetFrame(Text(Self.titleResource)) {
             if available.isEmpty {
@@ -34,20 +60,6 @@ struct QuickLogSheet: View {
                 }
                 .frame(maxWidth: SubpageSpec.maxContentWidth)
                 .frame(maxWidth: .infinity)
-            }
-        }
-        .sheetDetents(compact: [.medium])
-        .sheet(isPresented: $showsWater, onDismiss: finishWater) {
-            HydrationQuickAddSheet { volume in
-                waterVolume = volume
-                showsWater = false
-            }
-            .presentedRoot()
-        }
-        .onChange(of: showsWaterAction) { _, available in
-            if !available {
-                waterVolume = nil
-                showsWater = false
             }
         }
     }

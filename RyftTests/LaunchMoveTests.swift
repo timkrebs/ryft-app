@@ -407,6 +407,39 @@ struct LaunchMoveTests {
                                    palette: Self.palette) == nil, "playing: the launch layout")
     }
 
+    /// Ryft light's header is the pixel R alone: the wordmark doesn't fly to a spot beside it; it stays in the launch
+    /// layout, fades with the tagline and is gone 0.25 s into the hand-off, long before the mark lands. A header with a
+    /// wordmark target, or the classic look, keeps the flight.
+    @Test func aMarkOnlyHeaderFadesTheWordmarkInPlace() throws {
+        let sequence = playing()
+        let handOff = try #require(sequence.handOffStart)
+        let frame = LaunchFrame(t: 1, palette: Self.palette)
+        let wordmark = CGRect(x: 56, y: 9.875, width: 52, height: 20.25)
+        let ryftInk = LaunchFrame.RGB(r: 0.06, g: 0.09, b: 0.07)
+        func move(_ seconds: Double, ryft: Bool, targets: [LaunchHandOffRole: CGRect]) throws -> LaunchStage.Move {
+            try #require(LaunchOverlay.move(sequence, targets: targets, at: handOff.addingTimeInterval(seconds), frame: frame,
+                                            palette: Self.palette, ryftInk: ryft ? ryftInk : nil))
+        }
+        // On paper the mark turns from the launch's light ink to Ryft's as the background fades; the classic move keeps it.
+        #expect(try move(0, ryft: true, targets: [.mark: target]).palette.ink == Self.palette.ink)
+        #expect(try move(0.4, ryft: true, targets: [.mark: target]).palette.ink == ryftInk, "lands in the header's ink")
+        #expect(try move(0.4, ryft: false, targets: [.mark: target]).palette == Self.palette)
+        #expect(try !move(0, ryft: true, targets: [.mark: target]).landsWordmark)
+        #expect(try move(0, ryft: true, targets: [.mark: target, .wordmark: wordmark]).landsWordmark)
+        #expect(try move(0, ryft: false, targets: [.mark: target]).landsWordmark)
+        var last = 1.0
+        for seconds in [0.0, 0.05, 0.125, 0.2, 0.25, 0.4] {
+            let opacity = try LaunchStage.layoutWordmarkOpacity(frame: frame, move: move(seconds, ryft: true, targets: [.mark: target]))
+            #expect(opacity <= last, "fades, never returns: \(opacity) at \(seconds) s")
+            last = opacity
+        }
+        #expect(last == 0, "gone before the landing")
+        #expect(try LaunchStage.layoutWordmarkOpacity(frame: frame, move: move(0, ryft: true, targets: [.mark: target])) == 1)
+        // Flying into a header with a wordmark: the launch layout's copy is hidden at once (the one in flight is drawn).
+        #expect(try LaunchStage.layoutWordmarkOpacity(frame: frame, move: move(0.1, ryft: false, targets: [.mark: target])) == 0)
+        #expect(LaunchStage.layoutWordmarkOpacity(frame: frame, move: nil) == frame.wordmarkOpacity)
+    }
+
     /// The gauge's slot during the move: empty only uncovered and not yet revealed.
     @Test func theGaugeSlotIsEmptyOnlyInFlight() {
         #expect(!TodayView.gaugeSlotIsEmpty(covers: true, reveals: true), "covered: the static gauge, unseen")
