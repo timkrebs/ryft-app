@@ -242,8 +242,8 @@ private struct RyftTabBarHost: ViewModifier {
     /// The host's bottom edge and the bar's top, in the window; until they are measured, a 44 pt room.
     @State private var hostBottom: CGFloat = 0
     @State private var barTop = -RyftTabBar.contentHeight
-    /// The home-indicator inset, read by a view that reaches into it (the keyboard's region is not ignored, so it is never
-    /// the keyboard's).
+    /// The home-indicator inset, read by the full-bleed view that measures `hostBottom`. A second background reader here
+    /// kept every flag-off UI test from hitting Today's content (CI on #229).
     @State private var bottomInset: CGFloat = 0
 
     func body(content: Content) -> some View {
@@ -253,11 +253,6 @@ private struct RyftTabBarHost: ViewModifier {
                 Color.clear
                     .ignoresSafeArea()
                     .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).maxY }, action: { hostBottom = $0 })
-                    .accessibilityHidden(true)
-            }
-            .background {
-                Color.clear
-                    .ignoresSafeArea(.container, edges: .bottom)
                     .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.bottom }, action: { bottomInset = $0 })
                     .accessibilityHidden(true)
             }
