@@ -22,27 +22,25 @@ struct RyftTabBar: View {
         let identifier: String
     }
 
-    /// Ryft/Tabs/Heute (96:810), icon frames and icon-to-label gap.
-    private static let iconSize: CGFloat = 20, iconGap: CGFloat = 5
-    /// "ERKENNTNISSE" in a 75 pt column (iPhone SE, five tabs) at the capped size.
-    private static let ryftLabelMinScale: CGFloat = 0.6
-    /// Air on either side of a label inside its column: the outer labels stay this far from the screen's edges, and two
-    /// neighbours twice as far from each other. A longer label scales down instead (`ryftLabelMinScale`).
-    nonisolated static let ryftLabelInset: CGFloat = Theme.Ryft.space(2)
-    /// Ryft/Tabs/Heute (96:810) is 64 pt down to the frame's bottom edge, and the frame has no home indicator: on a phone
-    /// without one (SE) the bar is exactly that. Over a home-indicator inset the items take 48 pt above it (icon 20, gap 5,
-    /// label 11, 6 pt either side, a whole 44 pt target), and the bar, the selected block with it, runs on through the
-    /// inset to the screen's edge: 48 + 34 = 82 on an iPhone 16 Pro, as the system bar's 49 + 34.
-    nonisolated static let ryftItemHeightOverInset: CGFloat = Theme.Ryft.space(12)
+    /// Ryft/Tabs/Heute (96:810)'s icon frame.
+    private static let iconSize: CGFloat = 20
+    /// Ryft light, icons only (owner, 2026-12-11: the board's labelled 64 pt bar was too thick on his iPhone). The names
+    /// stay for VoiceOver and in the Large Content Viewer. Over a home indicator: a 44 pt icon row, the icons centred in
+    /// it, and 20 pt below it into the inset (the indicator needs only its bottom ~13 pt clear), 64 pt from the line to
+    /// the screen's edge on an iPhone 16 Pro. Without one (SE): 49 pt, the icons centred. The selected ink block runs
+    /// from the line to the screen's edge; every item is a whole 44 × 44 target.
+    nonisolated static let ryftIconRow: CGFloat = 44
+    nonisolated static let ryftBelowIconsOverInset: CGFloat = 20
+    nonisolated static let ryftHeightWithoutInset: CGFloat = 49
 
-    /// The items' height above the bottom inset (the bar measures it).
-    nonisolated static func ryftItemHeight(bottomInset: CGFloat) -> CGFloat {
-        bottomInset > 0 ? ryftItemHeightOverInset : Theme.Ryft.tabBarMinHeight
+    /// The icon row's height: 44 over a home-indicator inset, the whole 49 pt bar without one.
+    nonisolated static func ryftIconRowHeight(bottomInset: CGFloat) -> CGFloat {
+        bottomInset > 0 ? ryftIconRow : ryftHeightWithoutInset
     }
 
-    /// The bar from its top line to the screen's bottom edge at the default size: 82 over a 34 pt inset, 64 without one.
+    /// The bar from its line to the screen's bottom edge: 64 over a home-indicator inset, 49 without one.
     nonisolated static func ryftHeight(bottomInset: CGFloat) -> CGFloat {
-        ryftItemHeight(bottomInset: bottomInset) + bottomInset
+        bottomInset > 0 ? ryftIconRow + ryftBelowIconsOverInset : ryftHeightWithoutInset
     }
 
     /// Board: padding 14 top, dot 6, gap 6, an 11 pt label line; 42 above the home-indicator inset (42 + 34 = the
@@ -78,8 +76,8 @@ struct RyftTabBar: View {
 
     @Environment(\.designRyft) private var designRyft
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The home-indicator inset under the bar, as measured: 34 on a phone with one, 0 on an SE or outside a window.
-    @State private var bottomInset: CGFloat = 0
+    /// The home-indicator inset under the bar, as the host measures it: 34 on a phone with one, 0 on an SE or outside a host.
+    @Environment(\.ryftTabBarBottomInset) private var bottomInset
 
     var body: some View {
         Group {
@@ -111,12 +109,13 @@ struct RyftTabBar: View {
     private var ryftBody: some View {
         buttons
         .fixedSize(horizontal: false, vertical: true)
-        .background { Theme.Ryft.paper.ignoresSafeArea(edges: .bottom) }
-        // The home-indicator inset under the bar. The host lets the keyboard cover the bar, so it is never the keyboard's.
-        .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.bottom }, action: { bottomInset = $0 })
+        .background { Theme.Ryft.paper }
         .overlay(alignment: .top) {
             Theme.Ryft.line.frame(height: Theme.Ryft.lineWidth).allowsHitTesting(false)
         }
+        // Down to the screen's edge: the bar hangs into the inset (its 20 pt there), while its laid-out top stays its
+        // drawn top, so the host's room (`ryftTab()`) is the bar's 64 pt and content ends at the line.
+        .padding(.bottom, -bottomInset)
     }
 
     private func tabButton(_ item: Item, index: Int) -> some View {
@@ -138,30 +137,26 @@ struct RyftTabBar: View {
         .accessibilityValue(Text("Tab \(index + 1) of \(items.count)", comment: "VoiceOver value of a tab: its position."))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(item.identifier)
-        .accessibilityShowsLargeContentViewer { Text(item.title) }
+        // Long-press at accessibility sizes: the tab's name (with its icon, where the bar shows only the icon).
+        .accessibilityShowsLargeContentViewer {
+            if designRyft {
+                Label { Text(item.title) } icon: { Image(systemName: item.symbol) }
+            } else {
+                Text(item.title)
+            }
+        }
     }
 
+    /// The icon alone, centred in the icon row; below it, over a home indicator, the 20 pt into the inset. The item is the
+    /// selected block from the line to the screen's edge.
     private func ryftLabel(_ item: Item, selected isSelected: Bool) -> some View {
-        VStack(spacing: Self.iconGap) {
-            Image(systemName: item.symbol).resizable().scaledToFit()
-                .frame(width: Self.iconSize, height: Self.iconSize)
-            // One line: an upper-cased mono label never breaks mid-word; it scales down in a narrow column instead.
-            Text(item.title).ryftType(.micro)
-                .lineLimit(1)
-                .minimumScaleFactor(Self.ryftLabelMinScale)
-                // Air between neighbouring labels and to the screen's edges (the column stays the hit area).
-                .padding(.horizontal, Self.ryftLabelInset)
-        }
-        // As the Nocturne bar: capped, the Large Content Viewer shows the title beyond (a tab bar's system pattern).
-        .dynamicTypeSize(...Self.maxLabelSize)
-        .foregroundStyle(isSelected ? Theme.Ryft.paper : Theme.Ryft.muted)
-        // Centred in the items' height above the inset; it grows with the label.
-        .frame(maxWidth: .infinity, minHeight: Self.ryftItemHeight(bottomInset: bottomInset), maxHeight: .infinity)
-        // The item's own bottom, the safe area's edge (measured before the background, which reaches past it).
-        // The selected block runs on through the home-indicator inset to the screen's edge, as the board's ink column
-        // runs to the frame's: it never stops above an empty band.
-        .background(isSelected ? Theme.Ryft.ink : Theme.Ryft.paper, ignoresSafeAreaEdges: .bottom)
-        .contentShape(Rectangle())
+        Image(systemName: item.symbol).resizable().scaledToFit()
+            .frame(width: Self.iconSize, height: Self.iconSize)
+            .foregroundStyle(isSelected ? Theme.Ryft.paper : Theme.Ryft.ink)
+            .frame(maxWidth: .infinity, minHeight: Self.ryftIconRowHeight(bottomInset: bottomInset))
+            .padding(.bottom, bottomInset > 0 ? Self.ryftBelowIconsOverInset : 0)
+            .background(isSelected ? Theme.Ryft.ink : Theme.Ryft.paper)
+            .contentShape(Rectangle())
     }
 
     private func existingLabel(_ item: Item, selected isSelected: Bool) -> some View {
@@ -229,6 +224,9 @@ extension EnvironmentValues {
     /// How far the tab bar reaches up from the host's bottom edge: its content and the home-indicator inset under it.
     /// `ryftTab()` shortens the tab by it. 0 outside a tab host.
     @Entry var ryftTabBarRoom: CGFloat = 0
+    /// The home-indicator inset under the tab bar: 34 on a phone with one, 0 on an SE. The host reads it from the tabs'
+    /// side, never from the bar (whose height depends on it), and never the keyboard's.
+    @Entry var ryftTabBarBottomInset: CGFloat = 0
 }
 
 extension RyftTabBar {
@@ -244,6 +242,9 @@ private struct RyftTabBarHost: ViewModifier {
     /// The host's bottom edge and the bar's top, in the window; until they are measured, a 44 pt room.
     @State private var hostBottom: CGFloat = 0
     @State private var barTop = -RyftTabBar.contentHeight
+    /// The home-indicator inset, read by a view that reaches into it (the keyboard's region is not ignored, so it is never
+    /// the keyboard's).
+    @State private var bottomInset: CGFloat = 0
 
     func body(content: Content) -> some View {
         content
@@ -254,8 +255,15 @@ private struct RyftTabBarHost: ViewModifier {
                     .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).maxY }, action: { hostBottom = $0 })
                     .accessibilityHidden(true)
             }
+            .background {
+                Color.clear
+                    .ignoresSafeArea(.container, edges: .bottom)
+                    .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.bottom }, action: { bottomInset = $0 })
+                    .accessibilityHidden(true)
+            }
             .overlay(alignment: .bottom) {
                 bar
+                    .environment(\.ryftTabBarBottomInset, bottomInset)
                     .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minY }, action: { barTop = $0 })
                     // The keyboard covers the bar; it doesn't lift it.
                     .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -352,7 +360,7 @@ private struct RyftTabBarKeyboardPreview: View {
         .ryftDesignPreview()
 }
 
-/// In place over the home indicator: 48 pt of items, the selected block on through the inset to the screen's edge.
+/// In place over the home indicator: the 44 pt icon row and 20 pt into the inset, the selected block to the screen's edge.
 private struct RyftDockedTabsPreview: View {
     var dropsNutrition = false
     @State private var selection = AppTab.today

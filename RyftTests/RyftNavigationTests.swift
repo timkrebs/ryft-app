@@ -77,42 +77,51 @@ struct RyftNavigationTests {
                 let tab = try #require(nodes.first { $0.identifier == item.identifier })
                 #expect(abs(tab.frame.minX - CGFloat(index) * column) < 0.5)
                 #expect(abs(tab.frame.width - column) < 0.5)
-                #expect(tab.frame.height >= Theme.Ryft.tabBarMinHeight)
+                #expect(tab.frame.height >= 44 && tab.frame.width >= 44, "a whole 44 pt target: \(tab.frame)")
                 #expect(tab.isSelected == (item.tab == AppTab.sleep.rawValue))
-                if size == .large { #expect(tab.frame.height == 64) }
+                // Icons only: the bar keeps its 49 pt without a home indicator at every text size.
+                #expect(abs(tab.frame.height - RyftTabBar.ryftHeightWithoutInset) < 0.5, "\(tab.frame)")
             }
         }
     }
 
-    /// The owner's device test (2026-12-11): over a home indicator the bar was 64 + 34 high, and the selected block
-    /// stopped above an empty 34 pt band. Now the items take 48 pt above the inset and the block runs to the screen's
-    /// edge; without an inset (SE) the bar is the board's 64. Five tabs and the beta's four.
-    @Test(arguments: [(CGFloat(402), CGFloat(874), CGFloat(34)), (375, 667, 0)], [5, 4])
-    func dockedBarHeight(screen: (width: CGFloat, height: CGFloat, inset: CGFloat), count: Int) async throws {
+    /// The owner's device tests (2026-12-11): the labelled bar was 64 + 34, then 48 + 34, "much too thick". Now icons
+    /// only: over a home indicator a 44 pt icon row and 20 pt into the inset, 64 pt from the line to the screen's edge,
+    /// the selected block all the way down; without one (SE) 49 pt. The icon is centred in its row. Five tabs and four.
+    /// A full-height window on the test phone (iPhone 17 Pro) has its own 34 pt home-indicator inset; a 667 pt one
+    /// ends above it, as an SE.
+    @Test(arguments: [(CGFloat(402), CGFloat(874), true), (375, 667, false)], [5, 4])
+    func dockedBarHeight(screen: (width: CGFloat, height: CGFloat, indicator: Bool), count: Int) async throws {
         let items = Self.items(count: count, german: false)
         let bar = RyftTabBar(items: items, selection: AppTab.today.rawValue, select: { _ in })
-        let page = Theme.Ryft.paper.ignoresSafeArea().ryftTabBar(bar).ryftDesignPreview()
-        try await HostedWindow.run(width: screen.width, height: screen.height, bottomInset: screen.inset, page) { window in
+        // A tab's content, ending where the bar leaves it room (`ryftTab()`).
+        let content = VStack {
+            Spacer()
+            Text(verbatim: "End").accessibilityIdentifier("content.end")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ryftTab()
+        let page = content.background { Theme.Ryft.paper.ignoresSafeArea() }.ryftTabBar(bar).ryftDesignPreview()
+        try await HostedWindow.run(width: screen.width, height: screen.height, bottomInset: 0, page) { window in
             try await window.wait("Docked tabs") { window.nodes().contains { $0.identifier == items.last?.identifier } }
             try await window.settle()
             let nodes = window.nodes()
-            // The window's own inset adds to the one asked for (a full-height window on a phone with an indicator).
             let inset = window.host.view.safeAreaInsets.bottom
-            #expect((inset > 0) == (screen.inset > 0), "inset \(inset)")
-            let itemHeight: CGFloat = inset > 0 ? 48 : 64
-            #expect(RyftTabBar.ryftItemHeight(bottomInset: inset) == itemHeight)
-            #expect(RyftTabBar.ryftHeight(bottomInset: 34) == 82 && RyftTabBar.ryftHeight(bottomInset: 0) == 64)
+            #expect((inset > 0) == screen.indicator, "inset \(inset)")
+            let barHeight: CGFloat = inset > 0 ? 64 : 49, row: CGFloat = inset > 0 ? 44 : 49
+            #expect(RyftTabBar.ryftHeight(bottomInset: inset) == barHeight && RyftTabBar.ryftIconRowHeight(bottomInset: inset) == row)
+            #expect(RyftTabBar.ryftHeight(bottomInset: 34) == 64 && RyftTabBar.ryftHeight(bottomInset: 0) == 49)
             let pixels = try WindowPixels(window)
             let ink = NocturneTokenTests.resolve(Theme.Ryft.ink), paper = NocturneTokenTests.resolve(Theme.Ryft.paper)
             let line = NocturneTokenTests.resolve(Theme.Ryft.line)
             let column = screen.width / CGFloat(count)
             for (index, item) in items.enumerated() {
                 let tab = try #require(nodes.first { $0.identifier == item.identifier }).frame
-                #expect(abs(tab.height - itemHeight) < 0.5, "\(item.identifier) \(tab)")
-                #expect(abs(tab.maxY - (screen.height - inset)) < 0.5, "\(item.identifier) ends at the inset: \(tab)")
+                #expect(abs(tab.height - barHeight) < 0.5, "\(item.identifier) \(tab)")
+                #expect(abs(tab.maxY - screen.height) < 0.5, "\(item.identifier) ends at the screen's edge: \(tab)")
                 #expect(abs(tab.width - column) < 0.5 && abs(tab.minX - CGFloat(index) * column) < 0.5)
                 let x = tab.midX, selected = index == 0
-                // The 1 pt line on top, paper above it: the bar is the items plus the inset, nothing more.
+                // The 1 pt line on top, paper above it: the bar is its 64 (or 49) pt, nothing more.
                 #expect(NocturneTokenTests.matches(pixels.at(x, tab.minY + 0.5), line), "\(item.identifier) line")
                 #expect(NocturneTokenTests.matches(pixels.at(x, tab.minY - 2), paper), "\(item.identifier) above the bar")
                 // The selected block reaches the screen's bottom edge, through the inset; the others are paper there.
@@ -121,18 +130,24 @@ struct RyftNavigationTests {
                             "\(item.identifier) at y \(y)")
                 }
             }
-            // Icon and label optically centred in the items' height above the inset: paper ink on the selected block.
+            // The tab's content ends at the bar's line: no strip of empty room between them.
             let first = try #require(nodes.first { $0.identifier == items[0].identifier }).frame
+            let end = try #require(nodes.first { $0.identifier == "content.end" }).frame
+            #expect(end.maxY <= first.minY + 0.5 && end.maxY >= first.minY - 2, "content ends at \(end.maxY), the bar at \(first.minY)")
+            // The icon centred in its row (the 20 pt into the inset below it stay empty): paper on the selected block.
             let content = try #require(pixels.box(in: first.insetBy(dx: 1, dy: 1.5)) { NocturneTokenTests.matches($0, paper) })
-            let above = content.minY - first.minY, below = first.maxY - content.maxY
-            #expect(abs(above - below) <= 1.5, "content \(content) in \(first): \(above) above, \(below) below")
+            let above = content.minY - first.minY, below = first.minY + row - content.maxY
+            #expect(abs(above - below) <= 1.5, "icon \(content) in the \(row) pt row of \(first): \(above) above, \(below) below")
+            #expect(abs(content.width - 20) < 1.5 && abs(content.height - 20) < 1.5, "one 20 pt icon, no label: \(content)")
         }
     }
 
-    /// No label runs into the screen's edge or its neighbour: each label's ink stays `ryftLabelInset` inside its column,
-    /// German and English, five tabs and four, at the default size and the bar's cap.
+    /// Icons only in Ryft light: in each column the only ink is the 20 pt icon (`paper` on the selected block, `ink` on
+    /// the others), no label. Each tab keeps its name for VoiceOver and its selected trait. German and English names, five
+    /// tabs and four, at the default size and AX3. (The Large Content Viewer's name is checked on a device: a hosted window
+    /// installs no large-content interaction to ask.)
     @Test(arguments: [true, false], [5, 4])
-    func labelsKeepTheirAir(german: Bool, count: Int) async throws {
+    func iconsOnlyWithTheirNames(german: Bool, count: Int) async throws {
         let items = Self.items(count: count, german: german)
         let width: CGFloat = 375
         for size in [DynamicTypeSize.large, .accessibility3] {
@@ -144,18 +159,17 @@ struct RyftNavigationTests {
                 try await window.settle()
                 let nodes = window.nodes()
                 let pixels = try WindowPixels(window)
-                let inset = RyftTabBar.ryftLabelInset
                 for (index, item) in items.enumerated() {
-                    let tab = try #require(nodes.first { $0.identifier == item.identifier }).frame
-                    let colour = NocturneTokenTests.resolve(index == 0 ? Theme.Ryft.paper : Theme.Ryft.muted)
-                    // The label's row, below the 20 pt icon; 1 pt in from the column's edges, where a fractional edge
-                    // shows the neighbour's ground.
-                    let row = CGRect(x: tab.minX + 1, y: tab.midY + 4, width: tab.width - 2, height: tab.maxY - tab.midY - 4)
-                    let label = try #require(pixels.box(in: row) { NocturneTokenTests.matches($0, colour) },
-                                             "\(item.identifier) \(size): no label ink")
-                    #expect(label.minX >= tab.minX + inset - 0.5 && label.maxX <= tab.maxX - inset + 0.5,
-                            "\(item.identifier) \(size): label \(label) in column \(tab)")
-                    #expect(label.maxX <= width - inset + 0.5)
+                    let node = try #require(nodes.first { $0.identifier == item.identifier })
+                    let tab = node.frame, name = String(localized: item.title)
+                    #expect(node.label == name && node.isSelected == (index == 0), "\(item.identifier): \(node.label)")
+                    let colour = NocturneTokenTests.resolve(index == 0 ? Theme.Ryft.paper : Theme.Ryft.ink)
+                    // 1 pt in from the column's edges (a fractional edge shows the neighbour's ground) and below the line.
+                    let column = CGRect(x: tab.minX + 1, y: tab.minY + 1.5, width: tab.width - 2, height: tab.height - 1.5)
+                    let drawn = try #require(pixels.box(in: column) { NocturneTokenTests.matches($0, colour) },
+                                             "\(item.identifier) \(size): no icon")
+                    #expect(drawn.width <= 21 && drawn.height <= 21, "\(item.identifier) \(size): \(drawn), more than the icon")
+                    #expect(abs(drawn.midX - tab.midX) < 1.5, "\(item.identifier) \(size): icon \(drawn) centred in \(tab)")
                 }
             }
         }
