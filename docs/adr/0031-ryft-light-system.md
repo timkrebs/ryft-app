@@ -113,8 +113,15 @@ The mark is the website's pixel R (source: `plattform/web/src/views/atlas/Art.ts
 
 **Decided:** PR 3 draws the R as a SwiftUI `Shape` from these rows (ten square subpaths, crisp at any size because
 each cell is scaled by an integer multiple where Figma uses 16 × 20, 24 × 30, 48 × 60 and 96 × 120), not as an image
-asset. It is filled `ink` on paper, `paper` on ink. VoiceOver reads the lockup as one element, "ryft". The app icon is
+asset. It is filled `ink` on paper, `paper` on ink. VoiceOver reads the lockup as one element, "ryft". The app icon was
 out of scope until the owner asks for it (ADR 0016 §4 stays the shipping icon).
+
+**Amended 2026-12-11 (owner, 2026-12-10: "das app logo ändern auf das neue weiße logo"):** the app icon is the pixel R.
+Figma has no app-icon frame, so it is built from the grid: `RyftPixelR.cells`, 90 px cells (the R 360 × 450 px, 43.9 %
+of the tile's height) centred at (332, 287) on a full-bleed 1024 px square, whole-pixel edges, no anti-aliasing, no
+radius, shadow, gradient or text. Light `ink` on `paper`, Dark `paper` on `ink`, Tinted white on black. `make icon`
+renders it from the `RyftPaper` and `RyftInk` colour sets (no fonts); `AppIconTests` checks the committed PNGs. Unlike
+the screens, the icon is not behind `app.design_ryft`; it ships when its PR merges.
 
 ### 6. Nutrition is a journal (owner decision 6)
 
@@ -272,6 +279,6 @@ and the copy comes from the frames, translated where the frame is German.
 
 ## Superseded
 
-- ADR 0016: superseded whole. §4 (the app icon) still describes the shipping icon until the owner asks for a new one.
+- ADR 0016: superseded whole. §4 (the app icon) is superseded by §5's amendment of 2026-12-11 (the pixel R icon).
 - ADR 0029: superseded whole. The glass code stays off and is removed at cutover.
 - ADR 0030: superseded whole, never implemented in code beyond docs. `app.light_mode` was never added.
