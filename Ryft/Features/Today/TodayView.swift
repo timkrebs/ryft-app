@@ -150,7 +150,7 @@ struct TodayView: View {
                                 .id(CoachMarkTarget.gauges)
                             attentionCards(day)
                             if day.showsTiles {
-                                TodayTiles(content: TodayTilesContent(day, brief: coachBrief.brief, showsTarget: env.coachBriefEnabled),
+                                TodayTiles(content: TodayTilesContent(day, brief: coachBrief.brief),
                                            reduceTransparency: reduceTransparency,
                                            open: { model.open($0) }, explain: { guideOpening = $0 })
                                 .padding(.top, hasAttentionCard(day) ? TodayLayout.cardGap : TodayLayout.heroToTiles)
@@ -222,6 +222,7 @@ struct TodayView: View {
                 .sheet(item: $setupSheet) { CoachSetupFlow(model: $0).presentedRoot() }
                 // Another account, Demo data or a withdrawal, the gate off or a `404` verdict: the sheet closes. Nothing
                 // local is dropped by it (the brief stays as it was).
+                .onChange(of: env.coachBriefEnabled) { _, on in if !on { setupSheet = nil } }
                 .onChange(of: athleteStatus.owner) { _, _ in statusSheet = nil }
                 .onChange(of: athleteStatus.canSetStatus) { _, can in if !can { statusSheet = nil } }
                 .onChange(of: scenePhase) { _, phase in

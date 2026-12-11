@@ -2,9 +2,29 @@ import XCTest
 
 final class StructureV2UITests: XCTestCase {
     @MainActor
+    func testBetaDefaultsHideOptionalQuickLogAndProfileRows() {
+        let app = launchDemo()
+        XCTAssertTrue(app.tabBar.waitForExistence(timeout: 12))
+        XCTAssertFalse(app.tab("nutrition").exists)
+        app.buttons["header.quickLog"].tap()
+        XCTAssertTrue(app.buttons["quickLog.workout"].waitForExistence(timeout: 6))
+        for id in ["activity", "meal", "barcode", "water"] {
+            XCTAssertFalse(app.buttons["quickLog." + id].exists, id)
+        }
+        app.buttons["sheet.close"].tap()
+        openProfileSheet(in: app, timeout: 6)
+        XCTAssertFalse(app.buttons["profile.plus"].exists)
+        let training = app.buttons["profile.training"]
+        app.reveal(training)
+        training.tap()
+        XCTAssertTrue(app.buttons["subpage.back"].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.buttons["profile.importTraining"].exists)
+    }
+
+    @MainActor
     func testTabsProfileAndQuickLogInDemo() {
         continueAfterFailure = false
-        let app = launchDemo(extra: ["-RyftFlags", "app.structure_v2", "-RyftResetTrain", "YES"])
+        let app = launchDemo(extra: ["-RyftFlags", "app.structure_v2,nutrition.diary_enabled", "-RyftResetTrain", "YES"])
         XCTAssertTrue(app.tabBar.waitForExistence(timeout: 12))
         for (index, tab) in ["today", "sleep", "strain", "nutrition", "insights"].enumerated() {
             XCTAssertTrue(app.tab(tab).exists, tab)
@@ -59,7 +79,7 @@ final class StructureV2UITests: XCTestCase {
     @MainActor
     func testNutritionAndProfileSheetLaunchArguments() {
         continueAfterFailure = false
-        let app = launchDemo(extra: ["-RyftFlags", "app.structure_v2", "-RyftTab", "nutrition", "-RyftProfileSheet", "YES"])
+        let app = launchDemo(extra: ["-RyftFlags", "app.structure_v2,nutrition.diary_enabled", "-RyftTab", "nutrition", "-RyftProfileSheet", "YES"])
         let done = app.buttons["profile.done"]
         XCTAssertTrue(done.waitForExistence(timeout: 12))
         done.tap()

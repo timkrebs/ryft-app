@@ -1696,7 +1696,8 @@ struct ReadSchedulerTests {
         let text = model.diagnostics
         for resource in ReadResource.allCases { #expect(text.contains("\n\(resource.rawValue) | ")) }
         #expect(text.contains("me | - | 503 - fault-me "))
-        // My Day and the coach are on by default since the public beta: their reads are listed.
+        #expect(!model.resources.contains { $0.resource == .coachBrief || $0.resource == .athleteStatus })
+        (state.env.flags as? StaticFlags)?.overrides[.todayRecommendation] = true
         #expect(model.resources.map(\.resource) == [.today, .history, .me, .syncStatus, .trends, .insights,
                                                     .journal, .config, .train, .activities, .coachBrief, .athleteStatus])
         let me = model.resources.first { $0.resource == .me }

@@ -32,7 +32,7 @@ struct TrainImportFlowModelTests {
 
     let store = TrainStore(inMemory: true)
     /// The uploader holds its environment weakly.
-    let env = AppEnvironment.test()
+    let env = AppEnvironment.test(flags: [.trainImport: true])
     let spoken = Spoken()
     let zone = TimeZone(identifier: "Europe/Berlin") ?? .current
 

@@ -247,6 +247,7 @@ final class SyncService {
             lastError = APIError.signedOut.localizedDescription
             throw APIError.signedOut
         }
+        let owner = AccountBinding(env)
         guard settings.isConfigured else {
             lastError = APIError.notConfigured.localizedDescription
             throw APIError.notConfigured
@@ -321,17 +322,25 @@ final class SyncService {
                 guard let self else { return .gate(.consentRequired) }
                 return await self.gate()
             }
-            // Asked before every HealthKit read and right before every send: Not now can come while the run goes (the
-            // Health intro is on screen while consent confirmation or a reconnect syncs). A service that's gone stops.
-            let declined: @Sendable () async -> Bool = { [weak self] in
-                guard let self else { return true }
-                return await self.settings.healthIntroDeclined
+            // Reads check the account and Apple Health choice. A send also names its already-read stream, so a
+            // weigh-in waiting for credentials or another attempt still needs this account's sharing permission.
+            let grant = env.confirmedConsent()
+            let withdrawal = env.consent.withdrawalRevision
+            let declined: @Sendable (HealthStream?) async throws -> Bool = { @MainActor [weak self] stream in
+                guard let self, owner.isCurrent(in: self.env) else { throw CancellationError() }
+                if self.settings.healthIntroDeclined { return true }
+                guard stream == .quantity(.bodyMass) else { return false }
+                if let hold = self.gate() { throw SyncEngine.HeldAtGate(gate: hold) }
+                return env.flags.nutritionAccess != .full || !health.allowsBodyMassUpload(for: account)
+                    || grant == nil || env.confirmedConsent() != grant || env.consent.withdrawalRevision != withdrawal
+                    || env.consent.withdrawalUnresolvedSince != nil || env.consent.withdrawalInFlight
             }
             let result = try await engine.run(context, gate: gate, declined: declined) { [weak self] event in
-                await self?.apply(event, for: account)
+                await self?.apply(event, for: owner)
             }
             // The previous account's run: its days aren't the next account's (as on the error and cancel paths).
-            if auth.accountID == account { lastDaysTouched = result.touched }
+            guard owner.isCurrent(in: env) else { throw CancellationError() }
+            lastDaysTouched = result.touched
             hasBacklog = result.backlog
             lastScoring = result.scoring
             if result.declined {
@@ -367,19 +376,21 @@ final class SyncService {
             // Stopped from outside (sign-out, background time over): nothing to show. The pages accepted so far are
             // the account's, unless it's gone meanwhile (the coordinator says they're being scored).
             let soFar = await engine.touchedSoFar
-            if auth.accountID == account { lastDaysTouched = soFar }
+            if owner.isCurrent(in: env) { lastDaysTouched = soFar }
             advance(to: .idle)
             throw CancellationError()
         } catch {
+            let soFar = await engine.touchedSoFar
+            guard owner.isCurrent(in: env) else {
+                advance(to: .idle)
+                throw error
+            }
             lastError = error.localizedDescription
             lastErrorDetails = error.diagnosticDetails
-            let soFar = await engine.touchedSoFar
-            if auth.accountID == account {
-                lastDaysTouched = soFar
-                if let healthError = error as? HKError,
-                   healthError.code == .errorAuthorizationDenied || healthError.code == .errorAuthorizationNotDetermined {
-                    healthAccessDenied = true
-                }
+            lastDaysTouched = soFar
+            if let healthError = error as? HKError,
+               healthError.code == .errorAuthorizationDenied || healthError.code == .errorAuthorizationNotDetermined {
+                healthAccessDenied = true
             }
             advance(to: .failed)
             throw error
@@ -393,9 +404,9 @@ final class SyncService {
         return []
     }
 
-    private func apply(_ event: SyncEngine.Event, for account: String) {
+    private func apply(_ event: SyncEngine.Event, for owner: AccountBinding) {
         // A run of the previous account: its news isn't this account's.
-        guard auth.accountID == account else { return }
+        guard owner.isCurrent(in: env) else { return }
         switch event {
         case .reading(let stream):
             // A page read ahead while another uploads: the upload is what's happening.
@@ -792,7 +803,7 @@ actor SyncEngine {
     private var gzipRefused = false
     private var gate: @Sendable () async -> UploadGate? = { nil }
     /// Apple Health declined (`run`'s `declined`): asked before every read and right before every send.
-    private var declined: @Sendable () async -> Bool = { false }
+    private var declined: @Sendable (HealthStream?) async throws -> Bool = { _ in false }
     /// `requestStop()`: end after the page being uploaded.
     private var stopRequested = false
     /// Draining the first score's window (its records are sent again in the backfill).
@@ -822,7 +833,7 @@ actor SyncEngine {
     /// HealthKit read (the read-ahead too) and right before every send: Not now on Apple Health
     /// stops the run there, uncommitted too.
     func run(_ context: Context, gate: @escaping @Sendable () async -> UploadGate?,
-             declined: @escaping @Sendable () async -> Bool = { false },
+             declined: @escaping @Sendable (HealthStream?) async throws -> Bool = { _ in false },
              report: @escaping @Sendable (Event) async -> Void) async throws -> Result {
         self.gate = gate
         self.declined = declined
@@ -959,19 +970,20 @@ actor SyncEngine {
 
     /// Every stream, page by page, reading one page ahead while the current one uploads.
     private func drain(_ mode: Mode, _ context: Context, _ report: @escaping @Sendable (Event) async -> Void) async throws {
+        let readDeclined: @Sendable () async throws -> Bool = { [declined] in try await declined(nil) }
         let streams = health.streams
         guard !streams.isEmpty else { return }
         if case .recent = mode { drainingRecent = true } else { drainingRecent = false }
         var cursor = Cursor(index: 0, after: nil)
         await report(.reading(streams[0]))
         guard var page = try await Self.read(health, mode, streams[0], after: nil, limit: limit(for: streams[0]),
-                                             declined: declined) else {
+                                             declined: readDeclined) else {
             return
         }
         while true {
             try Task.checkCancellation()
             // Declined meanwhile: nothing read ahead, and the page read before it stays unsent.
-            try await Self.stopIfDeclined(declined)
+            try await Self.stopIfDeclined(readDeclined)
             let stream = streams[cursor.index]
             state.stream = stream.anchorID
             let next: Cursor? = page.more ? Cursor(index: cursor.index, after: page.anchor)
@@ -981,14 +993,14 @@ actor SyncEngine {
             if let nextStream { await report(.reading(nextStream)) }
             // One page ahead, never more: it reads (and maps) while this one uploads.
             async let ahead = Self.read(health, mode, nextStream, after: next?.after, limit: nextLimit,
-                                        declined: declined)
+                                        declined: readDeclined)
             // Without what the platform would refuse the whole page for: the anchor moves past it with the rest.
             let screened = Self.screened(Self.withoutOwnWorkouts(page.delta), stream: stream)
             guard try await upload(screened.delta, stream: stream, context: context, report: report) else {
                 // 413: drop what was read ahead and read this page again, smaller.
                 _ = try? await ahead
                 page = try await Self.read(health, mode, stream, after: cursor.after, limit: limit(for: stream),
-                                           declined: declined) ?? page
+                                           declined: readDeclined) ?? page
                 continue
             }
             if case .anchored = mode {
@@ -1043,7 +1055,7 @@ actor SyncEngine {
     /// A page of `stream` (`nil`: nothing to read). Nonisolated: when read ahead it runs on
     /// the global executor beside the upload, mapping included. Declined Apple Health: no query.
     private static func read(_ health: HealthStore, _ mode: Mode, _ stream: HealthStream?, after: Data?,
-                             limit: Int, declined: @Sendable () async -> Bool) async throws -> HealthPage? {
+                             limit: Int, declined: @Sendable () async throws -> Bool) async throws -> HealthPage? {
         guard let stream else { return nil }
         try await stopIfDeclined(declined)
         let signpost = Signposts.sync.beginInterval("read", id: Signposts.sync.makeSignpostID(), "\(stream.anchorID)")
@@ -1055,8 +1067,8 @@ actor SyncEngine {
     }
 
     /// Throws `HealthDeclined` once Apple Health was declined.
-    private static func stopIfDeclined(_ declined: @Sendable () async -> Bool) async throws {
-        if await declined() { throw HealthDeclined() }
+    private static func stopIfDeclined(_ declined: @Sendable () async throws -> Bool) async throws {
+        if try await declined() { throw HealthDeclined() }
     }
 
     /// Records per page for `stream`: what fits `targetPageBytes` at its measured size.
@@ -1099,7 +1111,7 @@ actor SyncEngine {
         defer { Signposts.sync.endInterval("upload", upload) }
         await report(.uploading(stream, records: delta.count))
         do {
-            (response, sent) = try await send(body, gzip: context.gzip && !gzipRefused)
+            (response, sent) = try await send(body, stream: stream, gzip: context.gzip && !gzipRefused)
         } catch let error as APIError where error.status == 413 && maxRecords > Self.minimumPageSize {
             await report(.postEnded(nil))
             maxRecords = max(Self.minimumPageSize, min(maxRecords, delta.count) / 2)
@@ -1161,20 +1173,20 @@ actor SyncEngine {
     /// body that was accepted, as it went over the wire.
     /// Declined Apple Health is asked right before each request, after the encoding and compression awaits, and the
     /// client asks it again right before every attempt it makes (its auth wait, a `429`/`503` retry's wait).
-    private func send(_ body: Data, gzip: Bool) async throws -> (response: SyncResponse, sent: Int) {
-        let declined = declined
+    private func send(_ body: Data, stream: HealthStream, gzip: Bool) async throws -> (response: SyncResponse, sent: Int) {
+        let attemptDeclined: @Sendable () async throws -> Bool = { [declined] in try await declined(stream) }
         guard gzip else {
-            try await Self.stopIfDeclined(declined)
-            return (try await api.sync(encoded: body, contentEncoding: nil, declined: declined), body.count)
+            try await Self.stopIfDeclined(attemptDeclined)
+            return (try await api.sync(encoded: body, contentEncoding: nil, declined: attemptDeclined), body.count)
         }
         do {
             let zipped = try await Self.compress(body)
-            try await Self.stopIfDeclined(declined)
-            return (try await api.sync(encoded: zipped, contentEncoding: "gzip", declined: declined), zipped.count)
+            try await Self.stopIfDeclined(attemptDeclined)
+            return (try await api.sync(encoded: zipped, contentEncoding: "gzip", declined: attemptDeclined), zipped.count)
         } catch let error as APIError where error.status == 415 || error.status == 400 {
             gzipRefused = true
-            try await Self.stopIfDeclined(declined)
-            return (try await api.sync(encoded: body, contentEncoding: nil, declined: declined), body.count)
+            try await Self.stopIfDeclined(attemptDeclined)
+            return (try await api.sync(encoded: body, contentEncoding: nil, declined: attemptDeclined), body.count)
         }
     }
 

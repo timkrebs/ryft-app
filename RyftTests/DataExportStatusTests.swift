@@ -40,7 +40,7 @@ struct DataExportStatusTests {
 
     private func setup(demo: Bool = false) throws -> Setup {
         let clock = TestClock()
-        let api = MockPlatformAPI()
+        let api = MockPlatformAPI(flags: ["today.recommendation": true])
         let client = MockAuthClient(session: .preview())
         let defaults = UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard
         let auth = AuthService(client: client, defaults: defaults, wipeLocalData: { _ in true },
@@ -54,7 +54,7 @@ struct DataExportStatusTests {
                                  flags: StaticFlags([:]), connectivity: .preview(online: true), defaults: defaults,
                                  demoOverride: true)
         } else {
-            env = AppEnvironment.test(api: api, clock: clock, auth: auth)
+            env = AppEnvironment.test(api: api, clock: clock, auth: auth, flags: [.todayRecommendation: true])
         }
         let state = AppState(env: env)
         let sync = SyncService.ungated(env: env)

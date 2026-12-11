@@ -11,7 +11,7 @@ struct NutritionSimulatorView: View {
 
     var body: some View {
         if Self.showsNutritionTab || Self.showsLegacyQuickLog {
-            RootTabs().previewEnvironment(state)
+            tabs
         } else {
             NavigationStack { NutritionEntryView() }
                 .environment(state)
@@ -19,9 +19,19 @@ struct NutritionSimulatorView: View {
         }
     }
 
+    private var tabs: some View {
+        let view = RootTabs().previewEnvironment(state)
+        // Every `previewEnvironment` makes a `ScreenModels`, which wires the real consent gate over the fixture's open
+        // one. This account has no consent record, and the fixture saves meals regardless: reopen it after each.
+        state.env.nutritionDiaryGate = { nil }
+        return view
+    }
+
     @MainActor
     private static func makeState() -> AppState {
         let state = AppState(env: makeEnvironment())
+        let grant = Consent(policyVersion: MockData.policyVersion, grantedAt: state.env.clock.now())
+        state.env.confirmedConsent = { grant }
         if showsNutritionTab { state.selectedTab = .nutrition }
         return state
     }
@@ -49,6 +59,8 @@ struct NutritionSimulatorView: View {
                                  clock: TestClock(now: NutritionSimulatorProtocol.now),
                                  notifier: MockNotifier(), flags: StaticFlags(flags),
                                  connectivity: .preview(online: true), defaults: defaults, demoOverride: false)
+        // This path has no `ScreenModels` to wire the consent gate; the real init's closed default would hold every save.
+        env.nutritionDiaryGate = { nil }
         if ProcessInfo.processInfo.arguments.contains("-RyftNutritionPendingMeal"),
            let foodID = UUID(uuidString: NutritionSimulatorProtocol.foodID) {
             let draft = NutritionMealWrite(clientRequestId: UUID(), consumedAt: env.clock.now(), timezone: "UTC",

@@ -37,7 +37,7 @@ private final class SwitchableFlags: FeatureFlagProvider {
 /// the test says otherwise, the store is in memory and the account's.
 @MainActor
 private struct Rig {
-    let api = MockPlatformAPI()
+    let api = MockPlatformAPI(flags: ["today.recommendation": true])
     let clock: TestClock
     let store = TrainStore(inMemory: true)
     let env: AppEnvironment

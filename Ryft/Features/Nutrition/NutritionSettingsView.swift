@@ -63,12 +63,13 @@ struct NutritionPrivacyEntryView: View {
                     if let diary { NutritionWeightSharingView(model: diary, allowsEnrollment: false) }
                     GroupedCard {
                         if let diary, let api = diary.api {
+                            NutritionPrivacyRemovalRows(env: env, api: api)
                             NutritionRouteRow(Text("Glucose data"), icon: "waveform.path") {
                                 NutritionGlucoseView(model: diary, api: api, allowsImport: false)
                             }
                         }
                         NutritionRouteRow(Text("Remove training goal"), icon: "figure.run") {
-                            NutritionGoalEditor(editor: NutritionGoalEditorModel(env: env, timezone: timezone), removalOnly: true)
+                            NutritionGoalEditor(editor: NutritionGoalEditorModel(env: env, timezone: timezone, removalOnly: true), removalOnly: true)
                         }
                     }
                 }
@@ -596,11 +597,14 @@ final class NutritionGoalEditorModel {
     private(set) var failure: String?
     private(set) var saved = false
 
-    init(env: AppEnvironment, timezone: String, locale: Locale = .current, didChange: @escaping @MainActor () async -> Void = {}) {
+    private let removalOnly: Bool
+
+    init(env: AppEnvironment, timezone: String, locale: Locale = .current, removalOnly: Bool = false, didChange: @escaping @MainActor () async -> Void = {}) {
         self.env = env
         owner = AccountBinding(env)
         self.timezone = timezone
         self.locale = locale
+        self.removalOnly = removalOnly
         self.didChange = didChange
         raceDate = env.clock.now()
     }
@@ -608,9 +612,11 @@ final class NutritionGoalEditorModel {
     private var isCurrent: Bool {
         owner.isCurrent(in: env) && (owner.demo || owner.account != nil)
     }
-    var hasProfileAccess: Bool { isCurrent && (owner.demo || env.flags.nutritionAccess != .unavailable) }
+    var hasProfileAccess: Bool {
+        isCurrent && (owner.demo || (removalOnly ? env.flags.nutritionAccess == .full : env.flags.nutritionAccess != .unavailable))
+    }
     private var canWrite: Bool { !busy && isCurrent && (owner.demo || env.connectivity.isOnline) }
-    var canSubmit: Bool { canWrite && loaded && hasProfileAccess && conflict == nil }
+    var canSubmit: Bool { !removalOnly && canWrite && loaded && hasProfileAccess && conflict == nil }
     var canRemove: Bool { canWrite && loaded && conflict == nil }
     fileprivate var offersUnconditionalRemoval: Bool {
         !owner.demo && !loaded && notice != .removed && (pendingRemoval || !hasProfileAccess || failure != nil)
@@ -1138,7 +1144,8 @@ private struct NutritionGlucoseView: View {
         defer { busy = false }
         do {
             try model.needsFullAccess()
-            let readings = try await health.nutritionGlucose(on: model.date, timezone: model.timezone)
+            guard let account = model.account else { throw CancellationError() }
+            let readings = try await health.nutritionGlucose(on: model.date, timezone: model.timezone, account: account)
             try model.needsFullAccess()
             batch = readings.samples.isEmpty ? nil : readings
             result = readings.samples.isEmpty ? String(localized: "No glucose readings were available for this day.") : nil

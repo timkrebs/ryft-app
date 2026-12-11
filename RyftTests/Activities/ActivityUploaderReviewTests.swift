@@ -75,7 +75,7 @@ struct ActivityUploaderGateTests {
     @Test func theGateIsClosedUntilTheAppConnectsIt() async throws {
         let api = MockPlatformAPI()
         let clock = TestClock()
-        let env = AppEnvironment.test(api: api, clock: clock)
+        let env = AppEnvironment.test(api: api, clock: clock, flags: [.activitiesManual: true])
         let end = clock.now().addingTimeInterval(-3_600)
         let id = try #require(env.activities.save(manual: ActivityDraft(sport: .yoga, start: end.addingTimeInterval(-900),
                                                                          end: end))?.id)
@@ -95,7 +95,7 @@ struct ActivityUploaderGateTests {
                                    await hold.wait()
                                    return AccountDeleted(status: "deleted", authUserDeleted: true)
                                })
-        let env = AppEnvironment.test(api: h.api, clock: h.clock, auth: auth)
+        let env = AppEnvironment.test(api: h.api, clock: h.clock, auth: auth, flags: [.activitiesManual: true])
         env.uploader.gate = { _ in nil } // only the deletion holds it
         let id = try #require(env.activities.save(manual: h.draft())?.id)
         let deletion = Task { await auth.deleteAccount() }

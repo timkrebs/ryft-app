@@ -32,12 +32,14 @@ struct DirectProviderDetailView: View {
                         .disabled(!online || loading || busy)
                         .accessibilityIdentifier("devices.direct.disconnect")
                 }
+                if revocationPending {
+                    GroupFooter(row.connection == nil ? Text("Disconnected from RYFT. Revoking access at the provider is still pending.")
+                        : Text("Revoking access at the provider is still pending."))
+                }
                 if !online {
                     GroupFooter(Text("Offline. Reconnect to refresh this status or change your connection."))
                 } else if let failure {
                     GroupFooter(Text(verbatim: failure.message))
-                } else if revocationPending {
-                    GroupFooter(Text("Disconnected from RYFT. Revoking access at the provider is still pending."))
                 }
             }
         }
@@ -79,12 +81,13 @@ struct DirectProviderDetailView: View {
         }
     }
 
-    private var footer: Text {
+    private var footer: Text? {
         switch row.status {
         case .comingSoon: Text("Direct connection will be available after partner setup is complete.")
         case .waitingForData: Text("RYFT will show the latest data here once the provider sends it.")
         case .reauthorize: Text("Reconnect to resume receiving data from this provider.")
         case .unavailable, .full: Text("You can check availability again later.")
+        case .disconnected: nil
         case .available, .connected, .revoked:
             Text("Direct data appears in your existing health views when available.")
         }
@@ -92,6 +95,13 @@ struct DirectProviderDetailView: View {
 }
 
 #if DEBUG
+#Preview("Garmin disconnected · awaiting provider revocation") {
+    DirectProviderDetailView(row: .init(id: "garmin", availability: "unavailable", offer: nil, connection: nil, disconnected: true),
+                             placement: .pushed, online: true, loading: false, working: false, busy: false, failure: nil,
+                             revocationPending: true, refresh: {}, connect: {}, disconnect: {})
+        .preferredColorScheme(.dark)
+}
+
 #Preview("Garmin coming soon") {
     DirectProviderDetailView(row: .init(id: "garmin", availability: "partner_onboarding", offer: nil, connection: nil),
                              placement: .pushed, online: true, loading: false, working: false, busy: false, failure: nil,

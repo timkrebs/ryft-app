@@ -4,9 +4,11 @@ import SwiftUI
 
 extension HealthKitManager {
     /// Only reads the selected day. Import review precedes sending any readings to the Platform.
-    func nutritionGlucose(on date: Date, timezone: String) async throws -> NutritionGlucoseBatch {
+    func nutritionGlucose(on date: Date, timezone: String, account: String) async throws -> NutritionGlucoseBatch {
+        guard pilotAllows(account) else { throw CancellationError() }
         let type = HKQuantityType(.bloodGlucose)
         try await store.requestAuthorization(toShare: [], read: [type])
+        guard pilotAllows(account) else { throw CancellationError() }
         let calendar = NutritionDay.calendar(timezone)
         guard let window = calendar.dateInterval(of: .day, for: date) else { throw NutritionInputError.invalidGlucoseFile }
         let period = HKQuery.predicateForSamples(withStart: window.start, end: window.end, options: .strictStartDate)
@@ -37,9 +39,9 @@ struct NutritionWeightSharingView: View {
     @State private var failure: String?
 
     var body: some View {
-        if let health = env.health as? HealthKitManager, health.isAvailable {
-            let isSharing = enabled ?? health.sharesBodyMass
-            if (allowsEnrollment && model.hasFullAccess) || isSharing {
+        if let health = env.health as? HealthKitManager {
+            let isSharing = enabled ?? (model.account.map(health.optedIntoBodyMass) ?? false)
+            if (allowsEnrollment && model.hasFullAccess && health.isAvailable) || isSharing {
                 GroupedCard(Text("Apple Health weigh-ins"),
                             footer: Text("Shared weigh-ins inform your coaching weight trend. You can stop future sharing here.")) {
                     GroupedRow.action(isSharing ? Text("Stop sharing weigh-ins") : Text("Share weigh-ins"),
@@ -62,13 +64,13 @@ struct NutritionWeightSharingView: View {
         do {
             try model.needsSignedInAccount()
             if isSharing {
-                health.stopBodyMass()
+                health.stopBodyMass(for: account)
                 enabled = false
             } else if allowsEnrollment {
                 try model.needsFullAccess()
                 try await health.requestBodyMass(for: account)
                 if model.hasSignedInAccount && !model.hasFullAccess {
-                    health.stopBodyMass()
+                    health.stopBodyMass(for: account)
                 }
                 try model.needsFullAccess()
                 enabled = health.sharesBodyMass

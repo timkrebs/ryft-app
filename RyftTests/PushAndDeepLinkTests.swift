@@ -378,9 +378,8 @@ struct PushRegistrarTests {
         let push = PushRegistrar(env: env)
         await push.refresh()
         #expect(notifier.registeredForRemote)
-        #expect(Set(notifier.categories.map(\.identifier)) == Set(PushCategories.ids))
-        // The ninth is the coach's guardrail category (COACH_GUARDRAIL).
-        #expect(notifier.categories.count == 9)
+        #expect(Set(notifier.categories.map(\.identifier)) == Set(PushCategories.ids).subtracting(["COACH_GUARDRAIL"]))
+        #expect(notifier.categories.count == 8)
     }
 
     /// Review S-1: behind the invite gate the platform refuses the `POST`, and the token iOS hands over may still be an
@@ -589,6 +588,7 @@ struct NotificationSettingsViewModelTests {
     }
 
     private func setGuardrailRollout(_ enabled: Bool) {
+        (state.env.flags as? StaticFlags)?.overrides[.todayRecommendation] = enabled
         let config = api.remoteConfig
         var flags = config.flags
         flags[FeatureFlag.todayRecommendation.rawValue] = enabled
@@ -601,6 +601,8 @@ struct NotificationSettingsViewModelTests {
     /// saying it couldn't save (RFT-171 review C3).
     @Test func aCategoryRefusedAfterTheServerStoppedListingItDropsOut() async {
         setGuardrailRollout(false)
+        // The app still has its older flag answer when the server refuses this request.
+        (state.env.flags as? StaticFlags)?.overrides[.todayRecommendation] = true
         var user = MockData.user
         var categories = NotificationPrefs.allOn.categories
         categories[NotificationCategory.coachGuardrail.rawValue] = true

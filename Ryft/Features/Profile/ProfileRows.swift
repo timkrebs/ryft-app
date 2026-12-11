@@ -271,6 +271,14 @@ enum ProfileRoute: Hashable, Sendable {
     #if DEBUG
     case catalog, flags, ryftLight
     #endif
+
+    @MainActor
+    func isAvailable(in flags: FeatureFlagProvider) -> Bool {
+        switch self {
+        case .plus: flags.newest(.plusEnabled)
+        default: true
+        }
+    }
 }
 
 // MARK: - menu rows (§P5-6.2: birth year, session layout, hero numbers)

@@ -21,6 +21,7 @@ struct NutritionTab: View {
         .coachWhySheet($whyOpening, model: screens.coachBrief) { .unavailable }
         .sheet(item: $setupSheet) { CoachSetupFlow(model: $0).presentedRoot() }
         // Another account or Demo data: the sheet goes (what it saved stays saved).
+        .onChange(of: state.env.coachBriefEnabled) { _, on in if !on { setupSheet = nil } }
         .onChange(of: AccountBinding(state.env)) { _, _ in setupSheet = nil }
     }
 
@@ -50,23 +51,23 @@ struct NutritionTab: View {
 
 #Preview("Nutrition tab · Demo") {
     NutritionTab(mealEditor: .constant(nil))
-        .previewEnvironment(.preview(flags: [.structureV2: true]))
+        .previewEnvironment(.preview(flags: [.structureV2: true, .nutritionDiaryEnabled: true]))
 }
 
 #Preview("Nutrition tab · Demo, coach row") {
     NutritionTab(mealEditor: .constant(nil))
-        .previewEnvironment(.preview(flags: [.structureV2: true, .todayRecommendation: true]))
+        .previewEnvironment(.preview(flags: [.structureV2: true, .nutritionDiaryEnabled: true, .todayRecommendation: true]))
 }
 
 #Preview("Nutrition tab · Demo, coach row · AX3") {
     NutritionTab(mealEditor: .constant(nil))
-        .previewEnvironment(.preview(flags: [.structureV2: true, .todayRecommendation: true]))
+        .previewEnvironment(.preview(flags: [.structureV2: true, .nutritionDiaryEnabled: true, .todayRecommendation: true]))
         .environment(\.dynamicTypeSize, .accessibility3)
 }
 
 #Preview("Nutrition tab · Demo, coach row · German") {
     NutritionTab(mealEditor: .constant(nil))
-        .previewEnvironment(.preview(flags: [.structureV2: true, .todayRecommendation: true]))
+        .previewEnvironment(.preview(flags: [.structureV2: true, .nutritionDiaryEnabled: true, .todayRecommendation: true]))
         .environment(\.locale, Locale(identifier: "de_DE"))
 }
 
@@ -75,6 +76,6 @@ struct NutritionTab: View {
     NavigationStack {
         NutritionView(model: NutritionDiaryModel(preview: nil), tabMealEditor: .constant(nil))
     }
-    .previewEnvironment(.preview(flags: [.structureV2: true]))
+    .previewEnvironment(.preview(flags: [.structureV2: true, .nutritionDiaryEnabled: true]))
 }
 #endif

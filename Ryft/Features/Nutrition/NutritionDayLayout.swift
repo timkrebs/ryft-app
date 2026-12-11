@@ -220,7 +220,7 @@ struct NutritionDayLayoutView<Pending: View, Details: View>: View {
                 intakeSummary(daily, stale: shown.stale)
                 if model.hasFullAccess { score(daily, stale: shown.stale) }
             }
-            if model.pending != nil { pending() }
+            if model.pending != nil || model.discardFailed { pending() }
             ForEach(NutritionDayLayout.sections(meals: model.meals, allLoaded: model.nextOffset == nil), content: mealSection)
             if model.nextOffset != nil {
                 GroupedCard {

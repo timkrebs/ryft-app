@@ -123,7 +123,7 @@ struct DataExportAccountTests {
                                                 ], qualityProfile: nil, calculationVersion: 1)])
     }
 
-    @Test func mealDiaryIncludesSavedSnapshotsAcrossPages() async throws {
+    @Test func diaryOffStillExportsSavedSnapshotsAcrossMealPages() async throws {
         let s = try setup()
         defer { try? FileManager.default.removeItem(at: s.folder) }
         let first = Self.meal(), second = Self.meal()

@@ -5,6 +5,78 @@ import Testing
 @Suite("Hydration in Apple Health")
 @MainActor
 struct HealthKitHydrationSyncTests {
+    @Test func aDrinkErasureRemovesAppleHealthSamplesWithHydrationOff() async throws {
+        let health = Health()
+        let rig = HydrationRig(online: false, healthStore: health)
+        let sync = try #require(rig.healthSync)
+        await sync.setWritesEnabled(true)
+        let id = rig.drink(caffeine: 30)
+        await rig.store.refreshExternalWater()
+        let saved = try #require(health.saved[id])
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        flags.overrides[.hydrationEnabled] = false
+        rig.store.undo(id)
+        sync.retryPending()
+        #expect(await eventually { Set(health.deleted.flatMap { $0 }) == Set(saved.all) })
+        #expect(health.requests == 1 && !sync.writesEnabled)
+    }
+
+    @Test func stoppingHealthWritesAfterRollbackCancelsPendingSavesAcrossRelaunch() async throws {
+        let health = Health()
+        let rig = HydrationRig(online: false, healthStore: health)
+        rig.clock.set(MockData.today)
+        let sync = try #require(rig.healthSync)
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        await sync.setWritesEnabled(true)
+        _ = rig.drink(caffeine: 50)
+        flags.overrides[.hydrationEnabled] = false
+        #expect(sync.hasStoredWriteOptIn && !sync.writesEnabled)
+        await sync.setWritesEnabled(false)
+        let reopened = HealthKitHydrationSync(env: rig.env, health: health, journal: rig.healthJournal)
+        flags.overrides[.hydrationEnabled] = true
+        reopened.connect(to: rig.store)
+        await reopened.refreshExternalWater(for: rig.today)
+        #expect(!reopened.hasStoredWriteOptIn && !reopened.writesEnabled)
+        #expect(health.saves.isEmpty && health.requests == 1)
+    }
+
+    @Test func aFreshLaunchWithHydrationOffStillOffersTheStoredHealthOptOut() async throws {
+        let health = Health()
+        let rig = HydrationRig(online: false, healthStore: health)
+        rig.clock.set(MockData.today)
+        let sync = try #require(rig.healthSync)
+        await sync.setWritesEnabled(true)
+        #expect(sync.hasStoredWriteOptIn && !sync.offersPrivacyOptOut)
+        (rig.env.flags as? StaticFlags)?.overrides[.hydrationEnabled] = false
+        let fresh = HealthKitHydrationSync(env: rig.env, health: health, journal: rig.healthJournal)
+        try #require(fresh.hasStoredWriteOptIn && fresh.offersPrivacyOptOut)
+        fresh.stopWriting()
+        #expect(!fresh.offersPrivacyOptOut && !fresh.hasStoredWriteOptIn && health.requests == 1)
+    }
+
+    @Test func aFailedHealthOptOutStaysVisibleAndCanBeSavedOnRetry() async throws {
+        let disk = HydrationDocumentStore()
+        let health = Health()
+        let rig = HydrationRig(online: false, persistence: disk, healthStore: health)
+        rig.clock.set(MockData.today)
+        let sync = try #require(rig.healthSync)
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        await sync.setWritesEnabled(true)
+        flags.overrides[.hydrationEnabled] = false
+        disk.refusesWrites = true
+        sync.stopWriting()
+        #expect(sync.offersPrivacyOptOut && sync.optOutError == String(localized: "RYFT couldn't save this change. Try again."))
+        let reopened = HealthKitHydrationSync(env: rig.env, health: health, journal: rig.healthJournal)
+        #expect(reopened.hasStoredWriteOptIn)
+        flags.overrides[.hydrationEnabled] = true
+        #expect(!sync.writesEnabled && sync.healthSaveAuthorization() == nil)
+        disk.refusesWrites = false
+        sync.stopWriting()
+        #expect(!sync.hasStoredWriteOptIn && sync.optOutError == nil)
+        let saved = HealthKitHydrationSync(env: rig.env, health: health, journal: rig.healthJournal)
+        #expect(!saved.hasStoredWriteOptIn)
+    }
+
     @Test func writeAnalyticsOnlyTrackChanges() async throws {
         let rig = HydrationRig(online: false, healthStore: Health())
         let sync = try #require(rig.healthSync)
@@ -804,7 +876,7 @@ struct HealthKitHydrationSyncTests {
     }
 }
 
-private extension HealthKitHydrationSyncTests {
+extension HealthKitHydrationSyncTests {
     @MainActor
     final class Health: HydrationHealthStore {
         struct Save: Equatable {

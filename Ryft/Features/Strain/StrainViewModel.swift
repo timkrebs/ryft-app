@@ -130,7 +130,7 @@ final class StrainViewModel {
     func board(brief: CoachBrief?) -> StrainBoard {
         StrainBoard(detail: detail, score: score, prior: priorStrains, split: strainSplitText, isLoading: awaitsDay,
                     failure: failure, scoring: StrainBoard.DayScoring(scoringState, isToday: isToday),
-                    targetScore: fitnessScore, brief: brief, showsTarget: state.env.coachBriefEnabled)
+                    targetScore: fitnessScore, brief: state.env.coachBriefEnabled ? brief : nil)
     }
 
     /// The coach row's strain so far (steps 3–5 design note §5): the score the hero shows (the detail's, else the day's

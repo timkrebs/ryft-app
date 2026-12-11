@@ -7,6 +7,7 @@ struct TrackerPickerView: View {
     let progress: FirstRunProgress?
     let back: (() -> Void)?
     @State private var fixtureSelection: [String]?
+    @State private var connections = DirectConnectionsModel()
     @State private var showsDirectConnection = false
     @Environment(\.appEnvironment) private var env
     #if DEBUG && targetEnvironment(simulator)
@@ -31,7 +32,7 @@ struct TrackerPickerView: View {
     var body: some View {
         Group {
             if showsDirectConnection, let api = directAPI, let account = directAccount {
-                TrackerDirectConnectionStep(providers: directProviders, account: account, api: api, browser: browser,
+                TrackerDirectConnectionStep(connections: connections, providers: directProviders, account: account, api: api, browser: browser,
                                             showsLockup: model.isFirstRun, progress: progress, back: { showsDirectConnection = false }) {
                     showsDirectConnection = false
                     model.answerWear(picked)
@@ -40,6 +41,10 @@ struct TrackerPickerView: View {
             } else {
                 picker
             }
+        }
+        .task(id: directAccount) {
+            connections.setAccount(directAccount)
+            if directAccount != nil, let api = directAPI { await connections.refresh(api) }
         }
         .onChange(of: directAccount) { _, _ in
             showsDirectConnection = false
@@ -82,11 +87,11 @@ struct TrackerPickerView: View {
         }
         .pinnedBar {
             PillButton(Text("Continue")) {
-                if !directProviders.isEmpty, directAccount != nil, directAPI != nil {
+                if connections.offersStep(for: directProviders, account: directAccount) {
                     showsDirectConnection = true
-                } else {
-                    model.answerWear(picked)
+                    return
                 }
+                model.answerWear(picked)
             }
                 .disabled(picked.isEmpty)
                 .accessibilityIdentifier("wear.continue")

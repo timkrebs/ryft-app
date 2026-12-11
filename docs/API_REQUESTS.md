@@ -918,3 +918,15 @@ minutes are served separately. The app shows any positive remainder as Asleep.
 
 For `GET /v1/nutrition/summary`, please document whether days without meals are omitted or returned with complete zero
 totals. The app shows an absent day as unknown and a served complete zero as zero.
+
+## Erasing a sticker while hydration is off (open, 2026-12-11)
+
+A tester deletes a sticker offline. Another device edits it before the deletion syncs, then hydration is turned off for the account.
+The tester can confirm **Delete anyway**, but the phone cannot get the revision it needs to finish.
+
+Please either allow a deletion-scoped `GET /v1/hydration/tags/{id}` for the caller’s own tag while hydration is off,
+or let an explicitly confirmed `DELETE` use the latest revision, for example by omitting the revision or supplying a force option.
+
+The hydration contract in `docs/API.md` (`feat/hydration`, `c82a734a`) applies the beta gate to both routes and returns a bare 404
+for flag-off reads (lines 6512–6513). An unknown or deleted tag gives the same 404 (6535–6537). DELETE works with the flag off (6516),
+but requires a revision and returns `409 revision_conflict` for a stale one (6631–6635).

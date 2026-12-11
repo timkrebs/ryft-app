@@ -208,7 +208,7 @@ private struct NotificationSettingsScreen: View {
     /// "Plan changes" (`COACH_GUARDRAIL`) only while the account is served it.
     private var categories: some View {
         GroupedCard(Text("Notify me about")) {
-            ForEach(model.prefs.shownCategories) { categoryToggle($0) }
+            ForEach(model.shownCategories) { categoryToggle($0) }
         }
     }
 

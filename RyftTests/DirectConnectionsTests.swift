@@ -7,6 +7,15 @@ struct DirectConnectionsTests {
     private let now = Date(timeIntervalSince1970: 1_795_537_800)
     private let fixtureTicket = String(repeating: "a1", count: 16)
 
+    @Test func firstRunCanContinueBeforeTheProviderCatalogReturns() async {
+        let model = DirectConnectionsModel()
+        model.setAccount("athlete")
+        #expect(!model.offersStep(for: ["garmin"], account: "athlete"))
+        await model.refresh(DirectConnectionTestAPI(response: available()))
+        #expect(model.offersStep(for: ["garmin"], account: "athlete"))
+        #expect(!model.offersStep(for: ["garmin"], account: "another"))
+    }
+
     @Test func decodesProductionCatalogAndKeepsOnboardingDisabled() async throws {
         let raw = """
         {"connections":[],"available":[],"providers":[
@@ -19,8 +28,7 @@ struct DirectConnectionsTests {
         let model = DirectConnectionsModel()
         model.setAccount("athlete")
         await model.refresh(api)
-        #expect(model.providers.map(\.name) == ["Garmin", "Suunto"])
-        #expect(model.providers.allSatisfy { $0.status == .comingSoon && !$0.canConnect && !$0.canDisconnect })
+        #expect(model.providers.isEmpty)
         await model.link("garmin", api: api, browser: DirectConnectionTestBrowser(), now: { now })
         #expect(api.starts == 0)
     }
@@ -66,6 +74,31 @@ struct DirectConnectionsTests {
         #expect(DirectConnectionFailure.from(APIError.http(409, "", code: .connectTicketInvalid)) == .invalidResponse)
         #expect(DirectConnectionFailure.from(APIError.http(409, "", code: .connectionLimit)) == .capacity)
         #expect(DirectConnectionFailure.from(APIError.http(403, "", code: .consentRequired)) == .consent)
+    }
+
+    @Test func disconnectWithoutAnOfferKeepsThePendingResultOnTheProviderPage() async throws {
+        let connection = DirectConnection(provider: "garmin", status: "connected", connectedAt: MockData.today,
+                                          lastDataAt: nil, provides: ["sleep"], history: "none")
+        let api = DirectConnectionTestAPI(response: .init(connections: [connection], available: [], providers: []), now: MockData.today)
+        api.deregistered = false
+        let model = DirectConnectionsModel()
+        model.setAccount("athlete")
+        await model.refresh(api)
+        await model.unlink("garmin", api: api)
+        #expect(model.providers.isEmpty)
+        let row = try #require(model.detailRow(for: "garmin", account: "athlete"))
+        #expect(row.status == .disconnected && model.revocationPending(for: "garmin"))
+        #expect(!row.canDisconnect && !row.canConnect)
+        #expect(model.detailRow(for: "garmin", account: "other") == nil)
+        #expect(!model.revocationPending(for: "suunto"))
+        api.response = .init(connections: [connection], available: [], providers: [])
+        await model.refresh(api)
+        let refreshed = try #require(model.detailRow(for: "garmin", account: "athlete"))
+        #expect(refreshed.status == .waitingForData && refreshed.canDisconnect)
+        #expect(model.revocationPending(for: "garmin"))
+        model.clearActionFeedback()
+        #expect(!model.revocationPending(for: "garmin"))
+        #expect(model.detailRow(for: "garmin", account: "athlete")?.canDisconnect == true)
     }
 
     @Test func verifiesLinkAndDeletionWithServer() async {
@@ -132,13 +165,14 @@ struct DirectConnectionsTests {
     }
 }
 
-private final class DirectConnectionTestAPI: DirectConnectionsAPI {
+final class DirectConnectionTestAPI: DirectConnectionsAPI {
     var response: DirectConnectionsResponse
     var listError: Error?
     let now: Date
     var starts = 0
     var confirmations: [String] = []
     var deletions = 0
+    var deregistered: Bool?
 
     init(response: DirectConnectionsResponse, now: Date = Date(timeIntervalSince1970: 0)) {
         self.response = response
@@ -167,7 +201,7 @@ private final class DirectConnectionTestAPI: DirectConnectionsAPI {
     func deleteDirectConnection(_: String) async throws -> DirectConnectionDeleted {
         deletions += 1
         response = .init(connections: [], available: response.available, providers: response.providers)
-        return .init(status: "disconnected", deregistered: nil, dataDeleted: true)
+        return .init(status: "disconnected", deregistered: deregistered, dataDeleted: true)
     }
 }
 

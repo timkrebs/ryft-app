@@ -1,3 +1,4 @@
+import Auth
 import Foundation
 import Testing
 @testable import Ryft
@@ -102,6 +103,103 @@ struct APIClientSyncDeclineTests {
                            osVersion: "iOS 27.1", now: Self.t)
     }
 
+    enum WeighInChange: CaseIterable, Sendable {
+        case pilot, optOut, gate, account, grant, withdrawal, resolvedWithdrawal
+    }
+
+    @MainActor
+    @Test(.timeLimit(.minutes(1)), arguments: WeighInChange.allCases)
+    func aPrefetchedWeighInStaysUntilSharingResumes(change: WeighInChange) async throws {
+        let clock = TestClock(now: MockData.today)
+        let credentials = HeldCredentials()
+        defer { credentials.hold.release() }
+        let api = try await client(tokens: credentials, sleep: { _ in })
+        SyncDeclineStubURLProtocol.reset(status: 200, served: try Fixture.data("sync_response"))
+        let stream = HealthStream.quantity(.bodyMass)
+        let sample = Sample(type: .bodyMass, start: clock.now(), end: clock.now(), value: 72, unit: "kg", source: "Scale")
+        let health = MockHealthStore(streams: [stream], pages: [stream: [HealthDelta(samples: [sample])]])
+        let flags = StaticFlags([.nutritionEnabled: true, .syncGzip: false])
+        let defaults = try #require(UserDefaults(suiteName: "ryft.test.weigh-in.\(UUID().uuidString)"))
+        let authClient = MockAuthClient(session: .preview())
+        let auth = AuthService(client: authClient, settings: Settings(defaults: defaults), defaults: defaults, wipeLocalData: { _ in true },
+                               deleteRemoteAccount: { AccountDeleted(status: "deleted", authUserDeleted: true) },
+                               postAppleAuthorization: { _ in }, now: { clock.now() })
+        let env = AppEnvironment(settings: Settings(defaults: defaults), health: health, liveAPI: api, demoAPI: MockPlatformAPI(),
+                                 auth: auth, persistence: TrainStore(inMemory: true), clock: clock, notifier: MockNotifier(),
+                                 flags: flags, connectivity: .preview(online: true), defaults: defaults, demoOverride: false)
+        let account = try #require(env.auth.accountID)
+        let grant = Consent(policyVersion: MockData.policyVersion, grantedAt: clock.now())
+        env.confirmedConsent = { grant }
+        health.bodyMassSharingAccount = account
+        let sync = SyncService.ungated(env: env)
+        let upload = Task { try await sync.upload() }
+        try #require(await eventually { credentials.hold.waiting == 1 })
+        let platform = MockPlatformAPI()
+        platform.now = { clock.now() }
+        platform.accountConsent = grant
+        let deletion = RequestHold()
+        defer { deletion.release() }
+        var revoke: Task<Void, Error>?
+        switch change {
+        case .pilot: flags.overrides[.nutritionEnabled] = false
+        case .optOut: health.bodyMassSharingAccount = nil
+        case .gate: sync.gate = { .gate(.consentRequired) }
+        case .withdrawal, .resolvedWithdrawal:
+            env.consent.consented(to: grant.policyVersion, at: clock.now(), settled: true, grant: grant.grantedAt)
+            env.consent.withdrawalUnresolved(since: clock.now())
+            env.consent.withdrawalRequestStarted()
+            platform.beforeRevokeConsent = { await deletion.wait() }
+            revoke = Task { try await platform.revokeConsent() }
+            try #require(await eventually { deletion.waiting == 1 })
+            let user = try await platform.me()
+            try #require(user.consent == grant)
+            env.consent.heard(user, askedAt: clock.now())
+            #expect(env.consent.withdrawalUnresolvedSince != nil)
+            if change == .resolvedWithdrawal {
+                // Even if reconciliation finishes before credentials return, this page predates the withdrawal.
+                deletion.release()
+                try await revoke?.value
+                env.consent.withdrawalRequestEnded()
+                env.consent.heard(user, askedAt: clock.now())
+                #expect(env.consent.withdrawalUnresolvedSince == nil)
+            }
+        case .account:
+            let next = UUID()
+            authClient.emit(.signedIn, .preview(id: next))
+            try #require(await eventually { auth.accountID == next.uuidString })
+        case .grant:
+            let replacement = Consent(policyVersion: grant.policyVersion, grantedAt: clock.now().addingTimeInterval(1))
+            env.confirmedConsent = { replacement }
+        }
+        credentials.hold.release()
+        if change == .account {
+            await #expect(throws: CancellationError.self) { _ = try await upload.value }
+            #expect(sync.lastDaysTouched.isEmpty && sync.lastScoring == nil)
+        } else {
+            _ = try await upload.value
+            #expect(sync.pausedFor == (change == .gate ? .gate(.consentRequired) : nil))
+        }
+
+        #expect(SyncDeclineStubURLProtocol.bodies.isEmpty)
+        #expect(health.committed.isEmpty)
+        let pending = try await health.nextPage(stream, after: nil, limit: 1)
+        #expect(pending.delta.samples.map(\.value) == [sample.value])
+        if change == .withdrawal {
+            deletion.release()
+            try await revoke?.value
+            env.consent.withdrawalRequestEnded()
+            env.consent.consented(to: grant.policyVersion, at: clock.now(), settled: true, grant: grant.grantedAt)
+        }
+        guard change != .account else { return }
+        sync.gate = { nil }
+        flags.overrides[.nutritionEnabled] = true
+        health.bodyMassSharingAccount = account
+        _ = try await sync.upload()
+        let posted = try SyncDeclineStubURLProtocol.bodies.map { try APIClient.jsonDecoder.decode(SyncRequest.self, from: $0) }
+        #expect(posted.map { $0.samples.map(\.value) } == [[sample.value]])
+        #expect(health.committed == [stream])
+    }
+
     @Test(.timeLimit(.minutes(1)), arguments: [503, 429])
     func aDeclineDuringARetryWaitSendsThePageNoMore(status: Int) async throws {
         SyncDeclineStubURLProtocol.reset(status: status, served: try Fixture.data("sync_response"))
@@ -112,7 +210,7 @@ struct APIClientSyncDeclineTests {
         let defaults = try #require(UserDefaults(suiteName: "ryft.test.sync-decline.\(UUID().uuidString)"))
         let engine = SyncEngine(health: health, api: api, defaults: defaults)
 
-        let result = try await engine.run(context, gate: { nil }, declined: { decline.on }, report: { _ in })
+        let result = try await engine.run(context, gate: { nil }, declined: { _ in decline.on }, report: { _ in })
 
         #expect(result.declined)
         #expect(SyncDeclineStubURLProtocol.bodies.count == 1, "no second POST after Not now")
@@ -122,7 +220,7 @@ struct APIClientSyncDeclineTests {
         // Today's Connect Apple Health, then a sync once the platform serves: the page goes from its checkpoint.
         decline.on = false
         SyncDeclineStubURLProtocol.serve()
-        _ = try await engine.run(context, gate: { nil }, declined: { decline.on }, report: { _ in })
+        _ = try await engine.run(context, gate: { nil }, declined: { _ in decline.on }, report: { _ in })
         let pages = try SyncDeclineStubURLProtocol.bodies.map {
             try APIClient.jsonDecoder.decode(SyncRequest.self, from: $0).samples.map { [$0.start, $0.end] }
         }
@@ -140,7 +238,7 @@ struct APIClientSyncDeclineTests {
         let defaults = try #require(UserDefaults(suiteName: "ryft.test.sync-decline.\(UUID().uuidString)"))
         let engine = SyncEngine(health: health, api: api, defaults: defaults)
 
-        let result = try await engine.run(context, gate: { nil }, declined: { decline.on }, report: { _ in })
+        let result = try await engine.run(context, gate: { nil }, declined: { _ in decline.on }, report: { _ in })
 
         #expect(result.declined)
         #expect(SyncDeclineStubURLProtocol.bodies.isEmpty, "the first attempt never leaves")

@@ -258,7 +258,11 @@ actor AppAttestor {
         let id = UUID()
         let generation = wipes.withLock { $0 }
         lastStart = clock.uptime()
-        let task = Task { await self.run(id, epoch: epoch, generation: generation, via: client) }
+        let task = Task {
+            await APIClient.$hydrationDeletionLookup.withValue(nil) {
+                await self.run(id, epoch: epoch, generation: generation, via: client)
+            }
+        }
         renewal = Renewal(id: id, epoch: epoch, task: task)
         return id
     }

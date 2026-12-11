@@ -14,6 +14,9 @@ final class DeepLinkRouter {
     private let onboarding: OnboardingCoordinator?
     private let hydration: HydrationScanCoordinator?
     private(set) var pending: AppRoute?
+    private var signedOutGeneration: Int?
+    private var pendingOwner: AccountBinding?
+    @ObservationIgnored private var flagWatch: ObservationWatch?
     /// Today's target: the journal sheet on this day (`/journal/<day>`, the journal reminder's tap). Today opens it and
     /// sets it back to nil (`journalOpened()`).
     private(set) var requestedJournalDay: String?
@@ -36,6 +39,7 @@ final class DeepLinkRouter {
         // A journal day asked for (a notification's tap) is the account's: it doesn't open for the next one. Nor does
         // the Profile sheet, or a link waiting for it to close.
         state.forgetsAccountState { [weak self, weak state] in
+            if self?.pendingOwner != nil || self?.pendingAccountChanged == true { self?.clearPending() }
             self?.requestedJournalDay = nil
             self?.afterProfileDismissal = nil
             self?.profileIsPresented = false
@@ -58,18 +62,58 @@ final class DeepLinkRouter {
             _ = await state.env.auth.handle(url)
             return
         }
+        // Signed out, the flags are the compiled defaults, not the account's: the link waits as it came, and `route`
+        // checks its feature once it's opened for the account (`openPending`).
+        clearPending()
         guard canNavigate else {
-            pending = link
+            queueForSignIn(link)
             return
         }
-        await route(link)?.value
+        await route(link.available(hydration: state.env.flags.newest(.hydrationEnabled)))?.value
     }
 
     /// After sign-in: the link that arrived before it.
     func openPending() {
+        if pendingAccountChanged { clearPending(); return }
         guard canNavigate, let link = pending else { return }
+        if case .hydrationTag = link {
+            let env = state.env
+            if let pendingOwner, !pendingOwner.isCurrent(in: env) {
+                clearPending()
+                return
+            }
+            pendingOwner = AccountBinding(env)
+            guard let enabled = env.knownHydrationFlag else {
+                if flagWatch == nil {
+                    flagWatch = ObservationWatch(read: { [weak self] in _ = self?.state.env.knownHydrationFlag },
+                                                 changed: { [weak self] in self?.openPending() })
+                }
+                return
+            }
+            clearPending()
+            route(link.available(hydration: enabled))
+        } else {
+            clearPending()
+            route(link)
+        }
+    }
+
+    private func queueForSignIn(_ link: AppRoute) {
+        pending = link
+        signedOutGeneration = state.env.auth.accountChanges
+    }
+
+    private var pendingAccountChanged: Bool {
+        guard let signedOutGeneration else { return false }
+        // Only the first sign-in following receipt may use this link.
+        return state.env.auth.accountChanges > signedOutGeneration + 1
+    }
+
+    private func clearPending() {
         pending = nil
-        route(link)
+        signedOutGeneration = nil
+        pendingOwner = nil
+        flagWatch = nil
     }
 
     private var canNavigate: Bool { state.env.isDemo || state.env.auth.isSignedIn }
@@ -85,7 +129,7 @@ final class DeepLinkRouter {
         profileIsPresented = false
         guard let link = afterProfileDismissal else { return }
         afterProfileDismissal = nil
-        if canNavigate { route(link) } else { pending = link }
+        if canNavigate || link == .closedFeature { route(link) } else { queueForSignIn(link) }
     }
 
     @discardableResult
@@ -99,8 +143,14 @@ final class DeepLinkRouter {
         }
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: state.env.clock.now())
-        switch link {
+        switch link.available(hydration: state.env.flags.newest(.hydrationEnabled)) {
         case .today:
+            state.selectedTab = .today
+        case .closedFeature:
+            requestedJournalDay = nil
+            state.showsQuickLog = false
+            state.quickLogDestination = nil
+            state.reselect(.today)
             state.selectedTab = .today
         case .day(let day):
             // Today's scores live on Today; an earlier day on Strain's week strip.

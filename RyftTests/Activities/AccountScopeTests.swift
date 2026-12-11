@@ -51,7 +51,7 @@ private final class AccountHarness {
                            postAppleAuthorization: { _ in }, now: { clock.now() })
         api.now = { clock.now() }
         env = AppEnvironment(settings: settings, health: MockHealthStore(), liveAPI: api, demoAPI: api, auth: auth,
-                             persistence: persistence, clock: clock, notifier: MockNotifier(), flags: StaticFlags([:]),
+                             persistence: persistence, clock: clock, notifier: MockNotifier(), flags: StaticFlags([.activitiesManual: true]),
                              connectivity: .preview(online: true), defaults: defaults, demoOverride: demo ? nil : false)
         env.reads.random = { $0.lowerBound }
         state = AppState(env: env)
@@ -557,7 +557,7 @@ struct UploadGateTests {
         api.accountConsent = Consent(policyVersion: "2026-10-01", grantedAt: clock.now())
         api.faults["config"] = .init(.status(404, retryAfter: nil))
         api.faults["syncStatus"] = .init(.status(404, retryAfter: nil))
-        let env = AppEnvironment.test(api: api, clock: clock)
+        let env = AppEnvironment.test(api: api, clock: clock, flags: [.activitiesManual: true])
         let state = AppState(env: env)
         let onboarding = OnboardingCoordinator(state: state, apiStatus: APIStatus()) {}
         env.uploader.gate = { onboarding.uploadGate(for: .activities, write: $0) }
@@ -593,7 +593,7 @@ struct UploadGateTests {
         let clock = TestClock()
         let api = MockPlatformAPI()
         api.accountConsent = Consent(policyVersion: consent, grantedAt: clock.now())
-        let env = AppEnvironment.test(api: api, clock: clock, online: online)
+        let env = AppEnvironment.test(api: api, clock: clock, flags: [.activitiesManual: true], online: online)
         let state = AppState(env: env)
         state.user = try await api.me() // the cached account
         if let recorded {

@@ -348,6 +348,9 @@ struct RyftApp: App {
                 .task(priority: .utility) { await env.resolveCrashReportingConfiguration() }
                 #endif
                 // Back online: upload what HealthKit collected meanwhile, then reload.
+                .task(id: pendingMealOwner) {
+                    if pendingMealOwner != nil { await env.mealOutbox.resume(in: env) }
+                }
                 .onChange(of: connectivity.isOnline) { _, online in
                     guard online else { return }
                     Task { await coordinator.run(.reconnect) }
@@ -367,20 +370,7 @@ struct RyftApp: App {
                 }
                 // ryft://train/session — the rest timer Live Activity; everything else
                 // (universal links, ryft://…, the auth callback) goes through the router.
-                .onOpenURL { url in
-                    // "Open in RYFT" from Files or the Share sheet: a file, never a route (design §9).
-                    if url.isFileURL {
-                        Task { await screens.importer.open([url]) }
-                        return
-                    }
-                    // The active system authentication session owns provider completions.
-                    if Self.ownedByAuthSession(url) { return }
-                    if trainCoordinator.handle(url) { return }
-                    Task {
-                        if await screens.router.open(url) { return }
-                        _ = await auth.handle(url)
-                    }
-                }
+                .onOpenURL(perform: openURL)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -469,6 +459,21 @@ struct RyftApp: App {
         }
     }
 
+    private func openURL(_ url: URL) {
+        // "Open in RYFT" from Files or the Share sheet: a file, never a route (design §9).
+        if url.isFileURL {
+            Task { await screens.importer.openFile(url, router: screens.router) }
+            return
+        }
+        // The active system authentication session owns provider completions.
+        if Self.ownedByAuthSession(url) { return }
+        if trainCoordinator.handle(url) { return }
+        Task {
+            if await screens.router.open(url) { return }
+            _ = await auth.handle(url)
+        }
+    }
+
     /// A provider completion (Google, or `ryft://connect`): the active system authentication session owns it. A function
     /// of its own: inline in `.onOpenURL`, Swift 6.2 (Xcode 26) timed out type-checking it (docs/CI.md → Free runner).
     private static func ownedByAuthSession(_ url: URL) -> Bool {
@@ -531,6 +536,12 @@ struct RyftApp: App {
         Task { await health.enableBackgroundDelivery() }
     }
 
+    private var pendingMealOwner: AccountBinding? {
+        guard env.showsNutritionEntry, env.connectivity.isOnline,
+              screens.onboarding.uploadGate(for: .nutritionDiary) == nil else { return nil }
+        return AccountBinding(env)
+    }
+
     private struct BootstrapKey: Equatable {
         let account: String?
         let healthIntroDone: Bool
@@ -576,7 +587,7 @@ struct RootView: View {
             content
             #endif
         }
-        .environment(\.glassEnabled, env.flags.isOn(.appGlass) && !designRyft)
+        .environment(\.glassEnabled, env.flags.usesGlass(designRyft: designRyft))
         .environment(\.glassBlur, Self.glassBlur)
         .environment(\.tabPresentations, env.tabPresentations)
         // "Send to RYFT" on the refresh Details sheet (Today's error card).
@@ -787,7 +798,7 @@ struct RootTabs: View {
     @Environment(ScreenModels.self) private var screens
     @Environment(TrainCoordinator.self) private var train
     @Environment(\.appEnvironment) private var env
-    @State private var quickLogSelection: (action: QuickLogRoute, account: AccountBinding)?
+    @State private var quickLogSelection: (action: QuickLogRoute, account: AccountBinding, todayStack: Int)?
     @State private var nutritionMealEditor: NutritionMealEditorRoute?
     /// `profile_sheet` was sent for the sheet on screen.
     @State private var profileSheetTracked = false
@@ -798,11 +809,12 @@ struct RootTabs: View {
             tab(.today) { TodayView() }
             tab(.sleep) { SleepView() }
             tab(.strain) { StrainView() }
-            if structureV2 { tab(.nutrition) { NutritionTab(mealEditor: $nutritionMealEditor) } }
+            if structureV2 && env.showsNutritionTab { tab(.nutrition) { NutritionTab(mealEditor: $nutritionMealEditor) } }
             tab(.insights) { InsightsView() }
             if !structureV2 { tab(.profile) { ProfileView() } }
         }
-        .ryftTabBar(RyftTabBar(items: RyftTabBar.appTabs(structureV2: structureV2), selection: state.selectedTab.rawValue,
+        .ryftTabBar(RyftTabBar(items: RyftTabBar.appTabs(structureV2: structureV2, nutrition: env.showsNutritionTab),
+                               selection: state.selectedTab.rawValue,
                                select: { state.selectedTab = AppTab(rawValue: $0) ?? state.selectedTab },
                                reselect: { if let tab = AppTab(rawValue: $0) { state.reselect(tab) } }))
         .sheet(isPresented: Bindable(train).showsStart) { StartWorkoutSheet().hydrationScanSurface().presentedRoot() }
@@ -856,6 +868,14 @@ struct RootTabs: View {
             #endif
         }
         .onChange(of: AccountBinding(env)) { _, _ in resetQuickLog() }
+        .onChange(of: env.showsNutritionTab) { _, _ in state.normalizeTabSelection() }
+        .onChange(of: screens.myDay.addsManually) { _, enabled in
+            guard !enabled else { return }
+            switch state.quickLogDestination {
+            case .activity, .sleep: state.quickLogDestination = nil
+            default: break
+            }
+        }
         .onChange(of: env.showsNutritionEntry) { _, available in if !available { nutritionMealEditor = nil } }
         .hydrationScanSurface()
         .environment(\.hydrationScan, screens.hydrationScan)
@@ -890,16 +910,17 @@ struct RootTabs: View {
     }
 
     private func selectQuickLogAction(_ action: QuickLogRoute) {
-        guard state.structureV2 else { return }
+        guard state.structureV2, quickLogActions.contains(action) else { return }
         env.analytics.track(.quickLogAction(action.analytics))
-        quickLogSelection = (action, AccountBinding(env))
+        quickLogSelection = (action, AccountBinding(env), state.stackID(for: .today))
         state.showsQuickLog = false
     }
 
     private func openQuickLogSelection() {
         guard let selection = quickLogSelection else { return }
         quickLogSelection = nil
-        guard state.structureV2, selection.account.isCurrent(in: env), quickLogActions.contains(selection.action) else { return }
+        guard state.structureV2, selection.todayStack == state.stackID(for: .today),
+              selection.account.isCurrent(in: env), quickLogActions.contains(selection.action) else { return }
         switch selection.action {
         case .meal, .barcode:
             // Never `reselect`: that rebuilds the stack and drops a meal being edited. The diary opens the editor only
@@ -949,8 +970,8 @@ extension RyftTabBar {
     static var appTabs: [Item] { appTabs(structureV2: false) }
 
     /// The app's visible tabs, identified `tab.<rawValue>`.
-    static func appTabs(structureV2: Bool) -> [Item] {
-        AppTab.tabs(structureV2: structureV2).map { tab in
+    static func appTabs(structureV2: Bool, nutrition: Bool = false) -> [Item] {
+        AppTab.tabs(structureV2: structureV2, nutrition: nutrition).map { tab in
             Item(tab: tab.rawValue, title: tab.title(structureV2: structureV2), identifier: tab.identifier)
         }
     }

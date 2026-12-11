@@ -9,6 +9,46 @@ import Testing
 struct MealPhotoPresentationTests {
     private typealias Message = MealPhotoFlowModel.Message
 
+    @Test(arguments: [true, false])
+    func closingRecognitionDismissesReviewAndPreservesTheDraft(online: Bool) async throws {
+        let env = AppEnvironment.test(clock: TestClock(now: MockData.today), flags: [.nutritionDiaryEnabled: true, .nutritionRecognition: true])
+        let flags = try #require(env.flags as? StaticFlags)
+        flags.plus = PlusConfig(productIds: [], subscriptionGroupId: nil, features: ["nutrition.photo": false])
+        env.mealPhotoGate = { nil }
+        let account = try #require(env.auth.accountID)
+        let id = try #require(UUID(uuidString: account))
+        var user = User(id: id, name: "Sample", tz: "UTC", maxHr: 190, sleepBaseMin: 480,
+                        aiConsents: MealPhotoConsentModelTests.user(.granted, revision: "sample-revision").aiConsents)
+        user.birthYear = 1990
+        let diary = NutritionDiaryModel(env: env, api: APIClient(tokens: FakeTokens()), account: account, timezone: "UTC")
+        let context = MealPhotoPickerPresentation.Context(diary: diary, mealType: nil, mealTypeDisabled: false,
+                                                          locale: NutritionCatalogLocale(), saved: {})
+        let presentation = MealPhotoPickerPresentation()
+        presentation.begin(.ready, context: context, env: env, currentUser: { [user] in user })
+        let source = try #require(await presentation.authorizeSource(env: env))
+        presentation.receive(.library(try MockMealPhoto.photo().jpeg), source: source, env: env)
+        try #require(await eventually {
+            if case .review = presentation.flow?.state { return true }
+            return false
+        })
+        let flow = try #require(presentation.flow)
+        guard case .review(let review) = flow.state else { return }
+        env.connectivityMonitor.update(online)
+        flags.overrides[.nutritionRecognition] = false
+        presentation.reset()
+        guard case .idle = flow.state else {
+            Issue.record("A dismissed cover could still discard its review on disappearance")
+            return
+        }
+        presentation.coverDismissed(env: env, context: context)
+        await Task { @MainActor in
+            env.connectivityMonitor.update(true)
+            await env.mealPhotoPendingDeletion.retry()
+        }.value
+        #expect(!presentation.cover && presentation.flow == nil)
+        #expect(review.state == .editing && !review.rows.isEmpty)
+    }
+
     @Test func f3_privacyCoverAppearsBeforeBackgrounding() {
         #expect(!NutritionPhotoFlowView.showsPrivacyCover(in: .active))
         #expect(NutritionPhotoFlowView.showsPrivacyCover(in: .inactive))

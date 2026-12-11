@@ -152,7 +152,8 @@ final class AddActivityModel: Identifiable {
         return Self.isTooFast(sport: sport, distanceM: distanceM, duration: duration)
     }
 
-    var canSave: Bool { issues.isEmpty && !isSaving && !didSave }
+    var enabled: Bool { env.flags.newest(.activitiesManual) }
+    var canSave: Bool { enabled && issues.isEmpty && !isSaving && !didSave }
 
     var draft: ActivityDraft {
         let distance = measured ? original?.distanceM : (showsDistance ? distanceM : nil)

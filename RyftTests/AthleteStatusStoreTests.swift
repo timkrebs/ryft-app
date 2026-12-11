@@ -21,7 +21,7 @@ private final class GateFlags: FeatureFlagProvider {
 
 @MainActor
 private struct StatusRig {
-    let api = MockPlatformAPI()
+    let api = MockPlatformAPI(flags: ["today.recommendation": true])
     let clock = TestClock()
     let sink = FakeAnalyticsSink()
     let env: AppEnvironment

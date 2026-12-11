@@ -82,8 +82,27 @@ struct HydrationDeepLinkRouterTests {
         #expect(harness.state.selectedTab == .strain)
     }
 
-    @Test(arguments: [true, false])
-    func stickerWaitsForTheFirstConfigThenLogsOrAsksForAnotherScan(_ configArrives: Bool) async throws {
+    @Test func aSignedOutStickerCannotReachTheSecondAccountBeforeOpenPending() async {
+        let harness = WipeHarness()
+        harness.clock.set(MockData.today)
+        (harness.env.flags as? StaticFlags)?.overrides[.hydrationEnabled] = true
+        harness.env.connectivityMonitor.update(false)
+        let store = HydrationStore(env: harness.env, api: HydrationAPIFake())
+        let scan = HydrationScanCoordinator(state: harness.state, store: store)
+        let router = router(state: harness.state, scan: scan)
+        await harness.auth.signOut()
+        let link = AppRoute.hydrationTag(UUID())
+        await router.open(link)
+        await harness.signIn(WipeHarness.a)
+        #expect(router.pending == link)
+        await harness.auth.signOut()
+        await harness.signIn(WipeHarness.b)
+        #expect(router.pending == nil)
+        router.openPending()
+        #expect(scan.presented == nil)
+    }
+
+    @Test func aStickerBeforeTheFirstConfigNeedsANewScanAfterRollout() async throws {
         let rig = HydrationRig()
         let persistence = TrainStore(inMemory: true)
         let base = rig.env
@@ -98,34 +117,24 @@ struct HydrationDeepLinkRouterTests {
         let tag = rig.tag()
         rig.api.getTag = { _ in tag }
         let start = rig.clock.now()
-        let pending = Task { await router.open(.hydrationTag(tag.tagId)) }
-        defer { pending.cancel() }
-        try #require(await eventually { rig.clock.pendingDeadlines.contains(start.addingTimeInterval(0.1)) })
-        #expect(rig.api.calls.isEmpty)
-
-        if configArrives {
-            flags.apply(RemoteConfig(flags: [FeatureFlag.hydrationEnabled.rawValue: true], evaluatedAt: start, ttlSec: 21_600),
-                        fetchedAt: start.addingTimeInterval(2))
-            rig.clock.advance(by: .seconds(2))
-            await pending.value
-            await store.sync()
-            #expect(scan.notice == nil)
-            #expect(scan.banner?.tagName == tag.name)
-            #expect(store.todayLogs.map(\.tagId) == [tag.tagId])
-        } else {
-            rig.clock.advance(by: .seconds(5))
-            await pending.value
-            #expect(scan.notice == .configUnavailable)
-            #expect(scan.banner == nil)
-            #expect(rig.api.calls.isEmpty)
-            #expect(store.todayLogs.isEmpty)
-        }
+        state.selectedTab = .strain
+        await router.open(.hydrationTag(tag.tagId))
+        #expect(state.selectedTab == .today)
+        #expect(rig.clock.pendingDeadlines.isEmpty && rig.api.calls.isEmpty)
+        flags.apply(RemoteConfig(flags: [FeatureFlag.hydrationEnabled.rawValue: true], evaluatedAt: start, ttlSec: 21600),
+                    fetchedAt: start)
+        #expect(scan.presented == nil && scan.banner == nil)
+        #expect(rig.api.calls.isEmpty && store.todayLogs.isEmpty)
+        await router.open(.hydrationTag(tag.tagId))
+        #expect(store.todayLogs.map(\.tagId) == [tag.tagId])
     }
 
     @Test func ignoredLinksLeaveTheTabSheetsAndPendingLinkAlone() async throws {
         let harness = WipeHarness()
         let router = router(state: harness.state)
         let pending = AppRoute.hydrationTag(UUID())
+        let flags = try #require(harness.env.flags as? StaticFlags)
+        flags.overrides[.hydrationEnabled] = true
         let malformed = try #require(URL(string: "https://ryftlab.de/h/abc"))
         await harness.auth.signOut()
         await router.open(pending)

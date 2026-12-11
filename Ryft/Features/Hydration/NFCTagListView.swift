@@ -71,7 +71,7 @@ struct NFCTagListView: View {
         VStack(alignment: .leading, spacing: GroupedListSpec.detailGap) {
             GroupedCard {
                 GroupedRow.toggle(Text("Write to Apple Health"), identifier: "hydration.health.write",
-                                  isOn: Binding(get: { sync.writesEnabled }, set: { on in
+                                  isOn: Binding(get: { sync.writesEnabled || (sync.hasStoredWriteOptIn && sync.optOutError != nil) }, set: { on in
                                       Task {
                                           await sync.setWritesEnabled(on)
                                           if on { await store.refreshExternalWater() }
@@ -81,6 +81,7 @@ struct NFCTagListView: View {
             }
             VStack(alignment: .leading, spacing: GroupedListSpec.detailGap) {
                 Text("Saves each drink’s water and caffeine to Apple Health. Water other apps save there counts toward today.")
+                if let error = sync.optOutError { Text(verbatim: error) }
                 if sync.writeAccessDenied {
                     Text("You can allow writing in Settings → Health → RYFT.")
                 }

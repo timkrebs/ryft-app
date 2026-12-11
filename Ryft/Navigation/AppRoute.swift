@@ -23,7 +23,7 @@ import Foundation
 /// | malformed hydration sticker paths | ignored |
 /// | anything else on our host | Today |
 enum AppRoute: Equatable {
-    case today
+    case today, closedFeature
     case day(Date)
     case sleep(Date)
     case sleepPlan
@@ -40,6 +40,11 @@ enum AppRoute: Equatable {
     case invite(code: String)
     case hydrationTag(UUID)
     case ignored
+
+    func available(hydration: Bool) -> Self {
+        if case .hydrationTag = self, !hydration { return .closedFeature }
+        return self
+    }
 
     static let host = "ryftlab.de"
     static let scheme = "ryft"
@@ -121,7 +126,7 @@ enum AppRoute: Equatable {
         case .invite(let code): path = "invite/\(code)"
         case .hydrationTag(let id): path = "h/\(id.uuidString.lowercased())"
         case .authCallback(let url): return url
-        case .ignored: return nil
+        case .closedFeature, .ignored: return nil
         }
         return URL(string: "https://\(Self.host)/\(path)")
     }
@@ -129,7 +134,7 @@ enum AppRoute: Equatable {
     /// Needs a signed-in account to open.
     var needsSession: Bool {
         switch self {
-        case .authCallback, .ignored: return false
+        case .authCallback, .closedFeature, .ignored: return false
         default: return true
         }
     }

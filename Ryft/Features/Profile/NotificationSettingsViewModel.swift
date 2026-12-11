@@ -113,7 +113,9 @@ final class NotificationSettingsViewModel {
     var rolloutSwitches: [NotificationCategory] { remindersEnabled ? [.syncStale] : [] }
     /// While `push.enabled` rolls out, the rest of the categories the account is served: rows to read (never the app's own
     /// list, so "Plan changes" only while the server lists `COACH_GUARDRAIL`).
-    var rolloutRows: [NotificationCategory] { prefs.shownCategories.filter { !rolloutSwitches.contains($0) } }
+    var shownCategories: [NotificationCategory] { prefs.shownCategories.filter { push.allowsCategory($0.rawValue) } }
+
+    var rolloutRows: [NotificationCategory] { shownCategories.filter { !rolloutSwitches.contains($0) } }
 
     enum Permission: Equatable {
         case notAsked, denied, allowed
@@ -212,7 +214,7 @@ final class NotificationSettingsViewModel {
 
     /// Only a category the last `GET /v1/me` listed is sent: one the server didn't list would be refused (`422`).
     func set(_ category: NotificationCategory, on: Bool) async {
-        guard prefs.categories[category.rawValue] != nil else { return }
+        guard shownCategories.contains(category) else { return }
         await save(NotificationPatch(categories: [category.rawValue: on]))
     }
 

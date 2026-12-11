@@ -79,6 +79,8 @@ enum ImportPause: Equatable, Sendable {
     /// The platform answered `403` without a gate this build knows: nothing for the user to answer here. Held, never
     /// dropped; tried again on the next trigger. `lastFailure` has the status and request ID for Details.
     case held
+    /// The saved job has no verifiable grant, or its grant changed. Try again confirms the remaining upload.
+    case needsConfirmation
     /// The platform refused every request of the last pass (split down to single items, three refused alone, nothing
     /// accepted): those three are refused, the rest stays pending. **Only the user's "Try again"
     /// (`TrainImportUploader.tryAgain()`) continues it**; no automatic trigger (app active, reconnect, sign-in, the gate)

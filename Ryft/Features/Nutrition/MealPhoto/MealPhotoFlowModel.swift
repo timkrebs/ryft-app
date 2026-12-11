@@ -205,15 +205,25 @@ final class MealPhotoFlowModel {
     }
 
     func cancel() {
-        operation?.cancel()
-        operation = nil
-        operationID = nil
+        cancelOperation()
         if case .review(let review) = state {
             Task { await review.leave() }
         } else {
             trackAbandonment()
         }
         close()
+    }
+
+    /// Rollout teardown ends the presentation without a user discard.
+    func dismissLocally() {
+        cancelOperation()
+        close()
+    }
+
+    private func cancelOperation() {
+        operation?.cancel()
+        operation = nil
+        operationID = nil
     }
 
     private func prepare(method: NutritionRecognitionInputMethod, source: UUID?,

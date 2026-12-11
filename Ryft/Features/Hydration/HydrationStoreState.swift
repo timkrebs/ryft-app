@@ -74,12 +74,12 @@ struct HydrationHealthChange: Codable, Equatable {
 }
 
 struct HydrationStoreState: Codable {
-    struct SetupAnalytics: Codable, Sendable {
+    struct SetupAnalytics: Codable, Equatable, Sendable {
         let source: AnalyticsHydrationSource
         let period: UUID
     }
 
-    struct Entry: Codable, Identifiable, Sendable {
+    struct Entry: Codable, Identifiable, Equatable, Sendable {
         var id = UUID()
         let queuedAt: Date
         var write: HydrationWrite
@@ -90,6 +90,14 @@ struct HydrationStoreState: Codable {
         var rebased = false
         /// A conflict must finish its feed read before the write can be resolved, even after relaunch.
         var conflict: APIErrorCode?
+
+        /// A new conflict after a confirmed retry needs a new decision. Older entries use their queue ID.
+        var decisionToken: UUID?
+
+        var conflictedDeletion: UUID? {
+            guard conflict == .revisionConflict, case .deleteTag(let tagID, _) = write else { return nil }
+            return tagID
+        }
     }
 
     struct GoalInputs: Codable {

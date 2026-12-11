@@ -442,8 +442,8 @@ struct ActivityOriginAndParkingTests {
 @Suite("Activities: behind activities.manual")
 @MainActor
 struct ManualActivitiesFlagTests {
-    @Test func withTheFlagOffTheDetailIsReadOnly() throws {
-        let clock = TestClock(now: Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: .now) ?? .now)
+    @Test func withManualEntryOffDetailStillDeletesTheSavedActivity() throws {
+        let clock = TestClock(now: MockData.today)
         let env = AppEnvironment.test(clock: clock, flags: [.todayMyDay: true, .activitiesManual: false])
         let state = AppState(env: env)
         let start = Calendar.current.startOfDay(for: clock.now()).addingTimeInterval(7 * 3_600)
@@ -453,8 +453,9 @@ struct ManualActivitiesFlagTests {
         let detail = ActivityDetailViewModel(route: ActivityRoute(id: run.id, day: start), state: state)
         #expect(detail.activity?.id == run.id)
 
-        #expect(!detail.isEditable && detail.editModel() == nil && !detail.delete())
-        #expect(env.activities.snapshot(id: run.id) == nil, "nothing adopted, nothing deleted")
+        #expect(!detail.isEditable && detail.editModel() == nil)
+        #expect(detail.canDelete && detail.delete())
+        #expect(env.activities.snapshot(id: run.id)?.isTombstone == true)
     }
 
     @Test func addSleepIsOfferedOnlyWhereNoSleepIsRecorded() {

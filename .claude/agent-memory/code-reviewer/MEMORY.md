@@ -16,3 +16,4 @@
 - [Shared widget gauges](review-checks-shared-widget-gauges.md) — widget number fit, String enums, parity exceptions, legacy-removal field loss, task id vs env flag, phaseAnimator
 - [Local overrides of server state](review-checks-local-overrides.md) — answer window vs poll delay, joined flights, stale so-far, enum collapse, probe recipe
 - [Design notes before code](review-checks-design-notes.md) — "only site" claims, dark value of swaps, ticket order, Shared visibility, stale base
+- [Deferred decisions](review-checks-deferred-decisions.md) — recorded-but-unchanged UI, side-path cancellation as failure, task-local bypasses

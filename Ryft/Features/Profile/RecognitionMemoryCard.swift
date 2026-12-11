@@ -20,17 +20,19 @@ final class RecognitionMemorySettings {
 
     private var env: AppEnvironment { state.env }
     private var isCurrent: Bool {
-        (owner.demo || owner.account != nil) && owner.isCurrent(in: env) && !env.auth.isLeaving && !env.auth.isDeletingAccount
+        (owner.demo || owner.account != nil)
+            && owner.isCurrent(in: env) && !env.auth.isLeaving && !env.auth.isDeletingAccount
     }
 
     var setting: RecognitionMemorySetting? { isCurrent ? state.user?.recognitionMemory : nil }
     var enabled: Bool { pendingEnabled ?? setting?.enabled ?? false }
+    var offersSwitch: Bool { env.mealPhotoEnabled || enabled }
     var showsInactiveNote: Bool { setting?.applies == false }
     var erasure: AppState.RecognitionMemoryErasure? { state.recognitionMemoryErasure(for: owner) }
     var isWriting: Bool { isSavingSwitch || erasure == .erasing }
 
     func setEnabled(_ enabled: Bool) async {
-        guard !isWriting, confirmation == nil, let setting, enabled != setting.enabled else { return }
+        guard !isWriting, confirmation == nil, !enabled || env.mealPhotoEnabled, let setting, enabled != setting.enabled else { return }
         if enabled {
             await write(enabled: true)
         } else {
@@ -60,12 +62,12 @@ final class RecognitionMemorySettings {
     }
 
     func retryErasure() async {
-        guard !isWriting, confirmation == nil, setting != nil, case .failed = erasure else { return }
+        guard !isWriting, confirmation == nil, case .failed = erasure else { return }
         await state.eraseRecognitionMemory(confirmedFor: owner)
     }
 
     private func write(enabled: Bool) async {
-        guard !isWriting, let current = setting, enabled != current.enabled else { return }
+        guard !isWriting, !enabled || env.mealPhotoEnabled, let current = setting, enabled != current.enabled else { return }
         failure = nil
         failureDetails = nil
         guard owner.demo || env.connectivity.isOnline else {
@@ -126,12 +128,14 @@ struct RecognitionMemoryCard: View {
     var body: some View {
         if model.setting != nil {
             GroupedCard(nil) {
-                GroupedRow.toggle(toggleTitle, detail: explanation, identifier: ProfileRow.recognitionMemory.identifier,
-                                  isOn: Binding(get: { model.enabled }, set: { enabled in
-                                      Task { await model.setEnabled(enabled) }
-                                  }))
-                .accessibilityLabel(toggleTitle)
-                .accessibilityHint(explanation)
+                if model.offersSwitch {
+                    GroupedRow.toggle(toggleTitle, detail: explanation, identifier: ProfileRow.recognitionMemory.identifier,
+                                      isOn: Binding(get: { model.enabled }, set: { enabled in
+                                          Task { await model.setEnabled(enabled) }
+                                      }))
+                    .accessibilityLabel(toggleTitle)
+                    .accessibilityHint(explanation)
+                }
                 if model.showsInactiveNote {
                     GroupFooter(Text("Learning is inactive until you allow meal photos."))
                         .padding(.horizontal, GroupedListSpec.rowInset)
@@ -179,12 +183,8 @@ struct RecognitionMemoryCard: View {
             let message = failure.rereads
                 ? String(localized: "RYFT couldn't confirm whether your saved corrections were deleted.")
                 : String(localized: "RYFT couldn't delete your saved corrections.")
-            let retryUnavailable = model.setting == nil
             InlineMessage(message: message, systemImage: "exclamationmark.circle", details: details,
-                          retry: retryUnavailable ? nil : { await model.retryErasure() },
-                          caption: retryUnavailable
-                              ? String(localized: "You can try again when learning from corrections is available on your account.")
-                              : nil,
+                          retry: { await model.retryErasure() },
                           identifier: "profile.recognitionMemoryErasure")
         case nil:
             EmptyView()
@@ -197,7 +197,7 @@ struct RecognitionMemoryCard: View {
 private func recognitionMemoryPreview(enabled: Bool = true, applies: Bool = true, erasureFailed: Bool = false) -> some View {
     let setting = RecognitionMemorySetting(enabled: enabled, applies: applies)
     let api = MockPlatformAPI(recognitionMemory: setting)
-    let state = AppState(env: .test(api: api, demo: true))
+    let state = AppState(env: .test(api: api, flags: [.nutritionDiaryEnabled: true, .nutritionRecognition: true], demo: true))
     var user = MockData.user
     user.recognitionMemory = setting
     state.user = user

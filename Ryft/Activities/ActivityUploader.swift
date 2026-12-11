@@ -269,7 +269,10 @@ final class ActivityUploader {
     private func isHeld(by hold: UploadGate?) -> Bool { hold != nil || env?.auth.isDeletingAccount == true }
 
     private func startReplay(userInitiated: Bool) -> Task<Void, Never>? {
-        guard let env, store.account != nil else { return nil }
+        guard let env, store.account != nil,
+              env.flags.newest(.activitiesManual) || env.flags.newest(.activitiesRecording)
+                || store.unconfirmed().contains(where: { $0.isTombstone })
+                || store.unconfirmedSleeps().contains(where: { $0.isTombstone }) else { return nil }
         if userInitiated {
             makeEverythingDue()
             notAvailable = false
@@ -322,6 +325,13 @@ final class ActivityUploader {
         case delete(LocalActivitySnapshot)
         case night(ManualSleepSnapshot)
 
+        var feature: FeatureFlag {
+            switch self {
+            case .put(let row), .delete(let row): row.origin == .recorded ? .activitiesRecording : .activitiesManual
+            case .night: .activitiesManual
+            }
+        }
+
         var write: UploadWrite {
             switch self {
             case .put: return .data
@@ -355,12 +365,20 @@ final class ActivityUploader {
                 passedOver.insert(item)
                 continue
             }
+            guard permits(work) else {
+                passedOver.insert(item)
+                continue
+            }
             var hold = gate(work.write)
             if hold == .policyUnknown, work.write == .data, !revalidated {
                 revalidated = true
                 try? await consent.revalidate()
                 guard generation == self.generation else { return .stopped }
                 hold = gate(work.write)
+            }
+            guard permits(work) else {
+                passedOver.insert(item)
+                continue
             }
             if hold != nil {
                 if work.write == .data { dataHeld = true }
@@ -384,10 +402,16 @@ final class ActivityUploader {
             case .passOver:
                 passedOver.insert(item)
             case .stop:
-                return .stopped
+                if permits(work) { return .stopped }
+                passedOver.insert(item)
             }
         }
         return .stopped
+    }
+
+    private func permits(_ work: Work) -> Bool {
+        if work.write == .erasure { return true }
+        return env?.flags.newest(work.feature) == true
     }
 
     /// The first item to send: activities by creation, then nights by day. Never a refused one (until Retry or an
@@ -422,7 +446,9 @@ final class ActivityUploader {
         do {
             let answer: SportActivity
             do {
-                answer = try await api.putActivity(row.activity)
+                answer = try await APIClient.$uploadFeature.withValue(.flag(Work.put(row).feature)) {
+                    try await api.putActivity(row.activity)
+                }
             } catch let error as APIError where error.wasDelivered {
                 // A `2xx` this build couldn't read: the platform took this revision (ADR 0022 §1). The document sent
                 // stands in for its copy until the next read brings the platform's.
@@ -485,7 +511,9 @@ final class ActivityUploader {
                 store.removeSleep(day: night.day, onlyIfDeleted: true)
             } else {
                 do {
-                    try await api.putManualSleep(day: night.day, ManualSleepPut(bed: night.bed, wake: night.wake))
+                    try await APIClient.$uploadFeature.withValue(.flag(.activitiesManual)) {
+                        try await api.putManualSleep(day: night.day, ManualSleepPut(bed: night.bed, wake: night.wake))
+                    }
                 } catch let error as APIError where error.wasDelivered {
                     // Stored, with an answer this build couldn't read (ADR 0022 §1).
                 }
@@ -572,11 +600,30 @@ final class ActivityUploader {
         retryTask = nil
     }
 
-    /// One timer, for the earliest backoff still ahead.
+    func featuresChanged() {
+        scheduleRetry()
+        Task { await flush() }
+    }
+
+    private func enabled(_ item: Item) -> Bool {
+        let flag: FeatureFlag
+        switch item {
+        case .sleep(let day):
+            if store.manualSleep(onDay: day)?.isTombstone == true { return true }
+            flag = .activitiesManual
+        case .activity(let id):
+            guard let row = store.snapshot(id: id) else { return false }
+            if row.isTombstone { return true }
+            flag = row.origin == .recorded ? .activitiesRecording : .activitiesManual
+        }
+        return env?.flags.newest(flag) == true
+    }
+
+    /// One timer, for the earliest enabled backoff still ahead.
     private func scheduleRetry() {
         retryTask?.cancel()
         retryTask = nil
-        guard let env, let due = backoffs.values.map(\.due).filter({ $0 > env.clock.now() }).min() else { return }
+        guard let env, let due = backoffs.filter({ enabled($0.key) }).values.map(\.due).filter({ $0 > env.clock.now() }).min() else { return }
         let generation = generation, clock = env.clock
         retryTask = Task { [weak self] in
             // Until `due` on the clock, however late this task starts.

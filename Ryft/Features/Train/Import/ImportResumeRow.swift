@@ -115,7 +115,7 @@ enum ImportResumeText {
                    comment: "Training import: the resume row while it uploads.")
         case .paused(.notAvailable):
             String(localized: "Import saved on this iPhone", comment: "Training import: the resume row (I9).")
-        case .paused(.waitingForAccount), .paused(.needsAttention):
+        case .paused(.waitingForAccount), .paused(.needsAttention), .paused(.needsConfirmation):
             String(localized: "Import needs attention", comment: "Training import: the resume row.")
         case .paused(.held):
             String(localized: "Import paused", comment: "Training import: the upload waits (for a retry, for an answer in RYFT such as consent or an invite, or held with nothing to do); step 6's lead and the resume row.")
@@ -140,7 +140,7 @@ enum ImportResumeText {
                           comment: "Training import: Profile → Data's row while it uploads.")
         case .paused(.notAvailable):
             return String(localized: "Import saved on this iPhone", comment: "Training import: the resume row (I9).")
-        case .paused(.waitingForAccount), .paused(.needsAttention):
+        case .paused(.waitingForAccount), .paused(.needsAttention), .paused(.needsConfirmation):
             return String(localized: "Needs your attention", comment: "Training import: step 4's section, and Profile → Data's row.")
         case .paused(.held):
             return String(localized: "Import paused", comment: "Training import: the upload waits (for a retry, for an answer in RYFT such as consent or an invite, or held with nothing to do); step 6's lead and the resume row.")

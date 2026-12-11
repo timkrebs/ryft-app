@@ -47,7 +47,7 @@ final class MealPhotoPendingDeletion {
 
     static func finish(_ id: UUID, session: MealPhotoSession, reconcile: Bool) async throws -> Resolution {
         func discard() async throws {
-            try await session.perform { try await $0.discardMealRecognition(id: id) }
+            try await session.perform(forErasure: true) { try await $0.discardMealRecognition(id: id) }
         }
         guard reconcile else {
             try await discard()
@@ -74,14 +74,14 @@ final class MealPhotoPendingDeletion {
     private static func readResolution(_ id: UUID, session: MealPhotoSession) async throws -> Resolution? {
         let draft: NutritionRecognitionDraft
         do {
-            draft = try await session.perform { try await $0.mealRecognitionDraft(id: id) }
+            draft = try await session.perform(forErasure: true) { try await $0.mealRecognitionDraft(id: id) }
         } catch let error as APIError where error.status == 404 {
             return .discarded
         }
         switch draft.state {
         case .confirmed:
             guard let mealID = draft.mealId else { return .saved(nil) }
-            let meal = try? await session.perform { try await $0.nutritionMeal(mealID) }
+            let meal = try? await session.perform(forErasure: true) { try await $0.nutritionMeal(mealID) }
             guard session.isCurrent, !Task.isCancelled else { throw CancellationError() }
             return .saved(meal)
         case .discarded, .expired:

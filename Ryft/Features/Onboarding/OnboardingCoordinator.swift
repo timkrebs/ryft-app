@@ -1239,7 +1239,7 @@ final class OnboardingCoordinator {
             let earlierAnalytics = self.consent.analyticsWithdrawalHoldSince
             self.consent.withdrawalUnresolved(since: self.env.clock.now())
             // Usage analytics counts the attempt as a withdrawal until its outcome is recorded on this phone, whatever a
-            // `GET /v1/me` stored meanwhile shows (it may end the hold above). Ended at each outcome below, once recorded,
+            // `GET /v1/me` stored meanwhile shows. Ended at each outcome below, once recorded,
             // and on every other way out (a cancellation, another account) by the `defer`.
             var requestOut = true
             self.consent.withdrawalRequestStarted()
