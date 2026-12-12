@@ -277,3 +277,33 @@ private extension View {
                    editor: BodySettingsEditor(state: state))
         .previewEnvironment(state)
 }
+
+/// Uses the same model and loader as the tab for each pushed page.
+struct SleepPreviewDestination: View {
+    let destination: SleepDestination
+    @Environment(ScreenModels.self) private var screens
+
+    var body: some View {
+        Group {
+            switch destination {
+            case .night: RyftSleepNight(model: screens.sleep)
+            case .tonight:
+                let bedtime = screens.bedtime
+                let recommendation = SleepBedtimeRecommendation(brief: nil, plan: screens.sleep.planner.plan, goal: bedtime.schedule?.goal ?? .peak,
+                                                                calendar: bedtime.calendar, locale: .current)
+                RyftSleepTonight(model: screens.sleep, brief: nil, recommendation: recommendation)
+            case .history: RyftSleepHistory(model: screens.sleep)
+            case .schedule(let opening): SleepScheduleView(planner: screens.bedtime, opening: opening)
+            }
+        }
+        .environment(\.ryftLinedRows, true)
+        .task {
+            screens.sleep.mode = SleepDestination.mode(for: [destination], current: .day)
+            await screens.sleep.load(bedtime: screens.bedtime)
+        }
+    }
+}
+
+#Preview("Pushed sleep page") {
+    SleepPreviewDestination(destination: .night).ryftDesignPreview().previewEnvironment()
+}

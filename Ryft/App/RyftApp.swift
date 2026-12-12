@@ -798,6 +798,7 @@ struct RootTabs: View {
     @Environment(ScreenModels.self) private var screens
     @Environment(TrainCoordinator.self) private var train
     @Environment(\.appEnvironment) private var env
+    @Environment(\.designRyft) private var designRyft
     @State private var quickLogSelection: (action: QuickLogRoute, account: AccountBinding, todayStack: Int)?
     @State private var nutritionMealEditor: NutritionMealEditorRoute?
     /// `profile_sheet` was sent for the sheet on screen.
@@ -817,6 +818,10 @@ struct RootTabs: View {
                                selection: state.selectedTab.rawValue,
                                select: { state.selectedTab = AppTab(rawValue: $0) ?? state.selectedTab },
                                reselect: { if let tab = AppTab(rawValue: $0) { state.reselect(tab) } }))
+        // The light Sleep path reads the persistent mode even after the tab gets a new identity.
+        .onChange(of: state.stackID(for: .sleep)) { _, _ in
+            if designRyft { screens.sleep.mode = .day }
+        }
         .sheet(isPresented: Bindable(train).showsStart) { StartWorkoutSheet().hydrationScanSurface().presentedRoot() }
         .sheet(isPresented: Bindable(state).showsProfile, onDismiss: {
             profileSheetTracked = false

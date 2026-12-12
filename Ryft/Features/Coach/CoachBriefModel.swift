@@ -237,7 +237,7 @@ final class CoachBriefModel {
     /// Fitness's own score of the shown day, under `presentation`'s rule (no "so far" on a dated brief or another day's
     /// score); the rows draw no needle. The signed-in account can review the consent the brief lists as missing.
     func row(_ section: CoachWhySection, strainSoFar: DayStrain? = nil, locale: Locale, structureV2: Bool,
-             displayedDay: String) -> CoachRowContent? {
+             displayedDay: String, sleepDurationInUnits: Bool = false) -> CoachRowContent? {
         guard structureV2, displayedDay == accountToday else { return nil }
         if section == .fuel, offersConsentAfterWithdrawal { return .reviewConsent(locale: locale) }
         let slice: CoachRowContent.Slice
@@ -248,7 +248,8 @@ final class CoachBriefModel {
         case .yesterday: return nil
         }
         let consentCanHelp = slice == .nutrition && canReviewConsent
-        return presentation(strainSoFar: strainSoFar, locale: locale)?.coachRow(slice, consentCanHelp: consentCanHelp)
+        return presentation(strainSoFar: strainSoFar, locale: locale)?
+            .coachRow(slice, consentCanHelp: consentCanHelp, sleepDurationInUnits: sleepDurationInUnits)
     }
 
     private var hasCurrentPolicyConsent: Bool {

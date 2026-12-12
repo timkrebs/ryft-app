@@ -518,6 +518,11 @@ struct DailyScore: Codable, Identifiable, Hashable {
     var sleepEstimated: Bool = false
     /// Bedtime / wake regularity over 7 nights, 0–100.
     var sleepConsistency: Int?
+    struct SleepCoverage: Codable, Hashable {
+        var sleepSource: String?
+    }
+
+    var coverage: SleepCoverage?
     var hrvMs: Double?
     var rhr: Double?
     var respRate: Double?
@@ -641,7 +646,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
              baselineDays, calibrating, computedAt, sleepNeedBaseMin, sleepNeedStrainMin, sleepNeedDebtMin,
              sleepNeedNapMin, napMin, sleepQuality, sleepEstimated, sleepConsistency, modelVersion, scoringState,
              baselineHrvDays, baselineRhrDays, calibratingReason, trainingLoad, vo2max, vo2maxDelta7D, hrrBpm, activeMin,
-             strainTarget, sleepRegularity, socialJetlagMin
+             strainTarget, sleepRegularity, socialJetlagMin, coverage
     }
 
     /// Decoded, never encoded: the synthesized encoder writes the day cache (`CachedDay`), and a withdrawal strips these
@@ -684,6 +689,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
         sleepQuality = try c.decodeLenientInt(.sleepQuality)
         // Only present when true: absent (or anything unreadable) is a measured night, never the day lost.
         sleepEstimated = (try? c.decodeIfPresent(Bool.self, forKey: .sleepEstimated)) ?? false
+        coverage = try? c.decodeIfPresent(SleepCoverage.self, forKey: .coverage)
         sleepConsistency = try c.decodeLenientInt(.sleepConsistency)
         modelVersion = try c.decodeIfPresent(String.self, forKey: .modelVersion)
         scoringState = try? c.decodeIfPresent(ScoringState.self, forKey: .scoringState)
@@ -825,6 +831,7 @@ struct SleepNeed: Codable, Hashable {
 struct SleepDetail: Codable, Hashable {
     var start: Date?
     var end: Date?
+    var sleepEstimated: Bool?
     var totalMin: Int?
     var inBedMin: Int?
     /// Whole percent 0–100.
@@ -859,7 +866,7 @@ struct SleepDetail: Codable, Hashable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case start, end, totalMin, inBedMin, efficiency, stages, quality, qualityLabel, hasStages, segments,
+        case start, end, totalMin, sleepEstimated, inBedMin, efficiency, stages, quality, qualityLabel, hasStages, segments,
              restorative, need
     }
 
@@ -867,6 +874,7 @@ struct SleepDetail: Codable, Hashable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         start = try? c.decodeIfPresent(Date.self, forKey: .start)
         end = try? c.decodeIfPresent(Date.self, forKey: .end)
+        sleepEstimated = try? c.decodeIfPresent(Bool.self, forKey: .sleepEstimated)
         totalMin = try c.decodeLenientInt(.totalMin)
         inBedMin = try c.decodeLenientInt(.inBedMin)
         efficiency = try c.decodeLenientInt(.efficiency)
@@ -917,6 +925,7 @@ struct SleepNight: Codable, Hashable, Identifiable {
     let day: String
     var start: Date?
     var end: Date?
+    var sleepEstimated: Bool?
     var totalMin: Int?
     var inBedMin: Int?
     var efficiency: Int?
@@ -951,7 +960,7 @@ struct SleepNight: Codable, Hashable, Identifiable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case day, start, end, totalMin, inBedMin, efficiency, stages, quality, qualityLabel, hasStages,
+        case day, start, end, totalMin, sleepEstimated, inBedMin, efficiency, stages, quality, qualityLabel, hasStages,
              restorative, consistency, napMin
     }
 
@@ -960,6 +969,7 @@ struct SleepNight: Codable, Hashable, Identifiable {
         day = try c.decode(String.self, forKey: .day)
         start = try? c.decodeIfPresent(Date.self, forKey: .start)
         end = try? c.decodeIfPresent(Date.self, forKey: .end)
+        sleepEstimated = try? c.decodeIfPresent(Bool.self, forKey: .sleepEstimated)
         totalMin = try c.decodeLenientInt(.totalMin)
         inBedMin = try c.decodeLenientInt(.inBedMin)
         efficiency = try c.decodeLenientInt(.efficiency)

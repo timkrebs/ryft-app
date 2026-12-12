@@ -121,6 +121,10 @@ final class HostedWindow {
     }
 
     private func close() {
+        // A field left first responder keeps its keyboard up after the window has gone. The next window's field then
+        // takes a keyboard that is already up: its layout guide reports it, but SwiftUI's keyboard safe area never moves
+        // (CI on #232: `theKeyboardLeavesTheDockedBarAlone` after the invite-code tests). End the editing with the window.
+        window.endEditing(true)
         window.isHidden = true
         window.rootViewController = nil
     }

@@ -204,6 +204,14 @@ struct RyftNavigationTests {
                 let end = try #require(nodes.first { $0.identifier == "probe.end" }).frame
                 return (room, tabs, end)
             }
+            // The test measures only a keyboard its own field raised (trap 13). A hosted window closes without ending its
+            // editing, so an earlier test's keyboard can still be up here (CI on #232, after the invite-code tests): end
+            // every window's editing and wait for that keyboard to go before measuring anything.
+            for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+                scene.windows.forEach { $0.endEditing(true) }
+            }
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            try await window.wait("an earlier test's keyboard gone") { Self.keyboardTop(window) == nil }
             try await window.wait("Docked tabs") { window.nodes().contains { $0.identifier == items.last?.identifier } }
             try await window.settle()
             let before = try measure()
@@ -215,15 +223,24 @@ struct RyftNavigationTests {
             // A real docked keyboard: the field first responder in a key window.
             window.window.makeKey()
             focus.focused = true
+            // Ours: this window key and the probe's own field first responder (also with a hardware keyboard).
+            try await window.wait("the probe's field first responder in its key window") {
+                window.window.isKeyWindow && Self.probeField(window)?.isFirstResponder == true
+            }
             var keyboardUp = false
             await withKnownIssue("No software keyboard (the simulator's hardware keyboard is connected)", isIntermittent: true) {
                 try await window.wait("the keyboard up") { Self.keyboardTop(window).map { $0 < before.end.maxY - 100 } == true }
                 keyboardUp = true
             }
             guard keyboardUp else { return }
+            let keyboardTop = try #require(Self.keyboardTop(window))
+            // The probe's own content follows its keyboard. Bounded and not thrown: a miss fails the expectations below with
+            // the frames, so the defect this test guards still shows as a failure, not as a timeout.
+            try? await window.wait("the probe's content above its keyboard") {
+                (try? measure()).map { $0.end.maxY <= keyboardTop + 0.5 } == true
+            }
             try await window.settle()
             let during = try measure()
-            let keyboardTop = try #require(Self.keyboardTop(window))
             #expect(during.end.maxY <= keyboardTop + 0.5, "the keyboard's safe area reached the tab: \(during.end), \(keyboardTop)")
             #expect(designRyft ? during.room == before.room : during.room != before.room,
                     "the room with the keyboard up: \(during.room), before \(before.room)")
@@ -236,6 +253,14 @@ struct RyftNavigationTests {
             #expect(after.room == before.room && after.tabs == before.tabs, "after the keyboard: \(after), before \(before)")
             #expect(after.end == before.end, "the content's end is back: \(after.end), before \(before.end)")
         }
+    }
+
+    /// The probe page's one text field.
+    private static func probeField(_ window: HostedWindow) -> UITextField? {
+        func walk(_ view: UIView) -> UITextField? {
+            (view as? UITextField) ?? view.subviews.lazy.compactMap(walk).first
+        }
+        return walk(window.window)
     }
 
     /// The docked keyboard's top in the window, nil while none is up (the layout guide is then the bottom safe area).

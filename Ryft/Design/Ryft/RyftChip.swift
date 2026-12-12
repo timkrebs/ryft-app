@@ -4,6 +4,7 @@ struct RyftChip: View {
     let label: Text
     var selected = false
     var fillsWidth = false
+    var periodChip = false
 
     static let hitTarget = Theme.Ryft.space(11)
 
@@ -12,7 +13,7 @@ struct RyftChip: View {
             .foregroundStyle(selected ? Theme.Ryft.paper : Theme.Ryft.ink)
             .fixedSize(horizontal: false, vertical: true)
             // Chip 96:800 / 96:802. The standard chip includes its border outside its 16 pt padding.
-            .padding(.horizontal, Theme.Ryft.space(4) + (selected ? 0 : Theme.Ryft.lineWidth))
+            .padding(.horizontal, Theme.Ryft.space(4) + (periodChip || selected ? 0 : Theme.Ryft.lineWidth))
             .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: Theme.Ryft.chipMinHeight)
             .background(selected ? Theme.Ryft.ink : Theme.Ryft.panel)
             .overlay {
