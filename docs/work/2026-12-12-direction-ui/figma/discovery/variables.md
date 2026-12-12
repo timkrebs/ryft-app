@@ -1,0 +1,1 @@
+{"today":"Today","carbon":"#151515","Direction/Small/strong":"Font(family: \"Inter\", style: Semi Bold, size: 11, weight: 600, lineHeight: 100, letterSpacing: 0)","train":"Train","Direction/Small/medium":"Font(family: \"Inter\", style: Medium, size: 11, weight: 500, lineHeight: 100, letterSpacing: 0)","fuel":"Fuel","health":"Health","volt":"#d1fa38"}

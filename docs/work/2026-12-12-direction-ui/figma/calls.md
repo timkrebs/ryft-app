@@ -1,0 +1,180 @@
+| # | Time (UTC) | Tool | Node | Purpose | Saved as | Result |
+|---|---|---|---|---|---|---|
+| 1 | 2026-12-12 14:23:16 | create_session | — | Start read-only discovery | — | ok |
+| 2 | 2026-12-12 14:23:21 | get_metadata | — | List file pages | discovery/pages.md | ok |
+| 3 | 2026-12-12 14:23:25 | get_metadata | 130:519 | Inventory Components page | discovery/components-page.xml | ok |
+| 4 | 2026-12-12 14:23:29 | get_metadata | 148:1648 | Identify German example frames | discovery/german-section.xml | ok |
+| 5 | 2026-12-12 14:23:33 | get_variable_defs | 130:519 | Compare component styles with handover | — | error: page refused (no layer selected) |
+| 6 | 2026-12-12 14:23:43 | get_variable_defs | 131:617 | Read styles from first top-level frame (fallback) | discovery/variables.md | ok |
+| 7 | 2026-12-12 14:26:26 | create_session | — | Start read-only component reads | — | ok |
+| 8 | 2026-12-12 14:26:38 | get_screenshot | 130:519 | Page capture, maxDimension 11739 (3 × 3913, below cap) | — | error: page rendered at 3114 × 3909, PNG download failed (curl 6, DNS) |
+| 9 | 2026-12-12 14:26:52 | get_design_context | 131:617 | Read tab-bar | components/tab-bar.tsx, components/tab-bar.md | ok |
+| 10 | 2026-12-12 14:27:18 | get_design_context | 131:678 | Read circle-button | components/circle-button.tsx, components/circle-button.md | ok |
+| 11 | 2026-12-12 14:27:27 | get_design_context | 131:722 | Read progress | components/progress.tsx, components/progress.md | ok |
+| 12 | 2026-12-12 14:27:35 | get_design_context | 131:730 | Read toggle | components/toggle.tsx, components/toggle.md | ok |
+| 13 | 2026-12-12 14:27:42 | get_design_context | 131:780 | Read select-row | components/select-row.tsx, components/select-row.md | ok |
+| 14 | 2026-12-12 14:27:50 | get_design_context | 131:797 | Read chip | components/chip.tsx, components/chip.md | ok |
+| 15 | 2026-12-12 14:27:59 | get_design_context | 131:619 | Read button-primary | components/button-primary.tsx, components/button-primary.md | ok |
+| 16 | 2026-12-12 14:28:06 | get_design_context | 131:622 | Read button-secondary | components/button-secondary.tsx, components/button-secondary.md | ok |
+| 17 | 2026-12-12 14:28:15 | get_design_context | 131:625 | Read button-dark | components/button-dark.tsx, components/button-dark.md | ok |
+| 18 | 2026-12-12 14:28:22 | get_design_context | 131:628 | Read button-quiet | components/button-quiet.tsx, components/button-quiet.md | ok |
+| 19 | 2026-12-12 14:28:30 | get_design_context | 131:782 | Read input-field | components/input-field.tsx, components/input-field.md | ok |
+| 20 | 2026-12-12 14:28:39 | get_design_context | 131:799 | Read segmented | components/segmented.tsx, components/segmented.md | ok |
+| 21 | 2026-12-12 14:28:46 | get_design_context | 131:805 | Read card | components/card.tsx, components/card.md | ok |
+| 22 | 2026-12-12 14:28:55 | get_design_context | 131:807 | Read banner | components/banner.tsx, components/banner.md | ok |
+| 23 | 2026-12-12 14:29:02 | get_design_context | 131:818 | Read list-row | components/list-row.tsx, components/list-row.md | ok |
+| 24 | 2026-12-12 14:29:10 | get_design_context | 131:829 | Read list-row-two-lines | components/list-row-two-lines.tsx, components/list-row-two-lines.md | ok |
+| 25 | 2026-12-12 14:29:18 | get_design_context | 131:841 | Read metric-tile | components/metric-tile.tsx, components/metric-tile.md | ok |
+| 26 | 2026-12-12 14:29:26 | get_design_context | 131:851 | Read stage-row | components/stage-row.tsx, components/stage-row.md | ok |
+| 27 | 2026-12-12 14:29:34 | get_design_context | 131:858 | Read macro-row | components/macro-row.tsx, components/macro-row.md | ok |
+| 28 | 2026-12-12 14:29:43 | get_design_context | 131:863 | Read notification | components/notification.tsx, components/notification.md | ok |
+| 29 | 2026-12-12 14:29:50 | get_design_context | 131:871 | Read ruler | components/ruler.tsx, components/ruler.md | ok |
+| 30 | 2026-12-12 14:29:58 | get_design_context | 131:876 | Read score-ring | components/score-ring.tsx, components/score-ring.md | ok |
+| 31 | 2026-12-12 14:30:07 | get_design_context | 131:881 | Read dial | components/dial.tsx, components/dial.md | ok |
+| 32 | 2026-12-12 14:30:14 | get_design_context | 131:887 | Read trend | components/trend.tsx, components/trend.md | ok |
+| 33 | 2026-12-12 14:30:23 | get_design_context | 131:891 | Read bars | components/bars.tsx, components/bars.md | ok |
+| 34 | 2026-12-12 14:30:30 | get_design_context | 131:904 | Read week-day | components/week-day.tsx, components/week-day.md | ok |
+| 35 | 2026-12-12 14:30:38 | get_design_context | 131:910 | Read sheet-header | components/sheet-header.tsx, components/sheet-header.md | ok |
+| 36 | 2026-12-12 14:30:47 | get_design_context | 138:1857 | Read sleep-dial | components/sleep-dial.tsx, components/sleep-dial.md | ok |
+| 37 | 2026-12-12 14:30:55 | get_design_context | 144:3515 | Read empty-state | components/empty-state.tsx, components/empty-state.md | ok |
+| 38 | 2026-12-12 14:31:03 | get_design_context | 157:1769 | Read announcement-card | components/announcement-card.tsx, components/announcement-card.md | ok |
+| 39 | 2026-12-12 14:31:10 | get_design_context | 157:1780 | Read feature-row | components/feature-row.tsx, components/feature-row.md | ok |
+| 40 | 2026-12-12 14:33:57 | create_session | — | Start read-only frame reads | — | ok |
+| 41 | 2026-12-12 14:34:19 | get_variable_defs | 131:632 | Read circle-button effects | discovery/variables-circle-button.md | ok |
+| 42 | 2026-12-12 14:34:27 | get_variable_defs | 125:483 | Read quick-add effects | discovery/variables-quick-add.md | ok |
+| 43 | 2026-12-12 14:34:39 | get_design_context | 116:494 | Read Today | frames/116-494.tsx, frames/116-494.md | ok |
+| 44 | 2026-12-12 14:34:51 | get_screenshot | 116:494 | Capture Today | frames/116-494.png | ok · 409 × 868 |
+| 45 | 2026-12-12 14:35:13 | get_design_context | 116:770 | Read Train | frames/116-770.tsx, frames/116-770.md | ok |
+| 46 | 2026-12-12 14:35:19 | get_screenshot | 116:770 | Capture Train | frames/116-770.png | ok · 409 × 868 |
+| 47 | 2026-12-12 14:35:29 | get_design_context | 116:1024 | Read Fuel | frames/116-1024.tsx, frames/116-1024.md | ok |
+| 48 | 2026-12-12 14:35:33 | get_screenshot | 116:1024 | Capture Fuel | frames/116-1024.png | ok · 409 × 868 |
+| 49 | 2026-12-12 14:35:44 | get_design_context | 116:1295 | Read Health | frames/116-1295.tsx, frames/116-1295.md | ok |
+| 50 | 2026-12-12 14:35:49 | get_screenshot | 116:1295 | Capture Health | frames/116-1295.png | ok · 409 × 868 |
+| 51 | 2026-12-12 14:36:01 | get_design_context | 125:483 | Read Quick Add | frames/125-483.tsx, frames/125-483.md | ok |
+| 52 | 2026-12-12 14:36:06 | get_screenshot | 125:483 | Capture Quick Add | frames/125-483.png | ok · 409 × 868 |
+| 53 | 2026-12-12 14:36:15 | get_design_context | 148:1649 | Read Today (DE) | frames/148-1649.tsx, frames/148-1649.md | ok |
+| 54 | 2026-12-12 14:36:20 | get_screenshot | 148:1649 | Capture Today (DE) | frames/148-1649.png | ok · 409 × 868 |
+| 55 | 2026-12-12 14:36:30 | get_design_context | 148:1774 | Read Train (DE) | frames/148-1774.tsx, frames/148-1774.md | ok |
+| 56 | 2026-12-12 14:36:35 | get_screenshot | 148:1774 | Capture Train (DE) | frames/148-1774.png | ok · 409 × 868 |
+| 57 | 2026-12-12 14:36:45 | get_design_context | 148:1864 | Read Fuel (DE) | frames/148-1864.tsx, frames/148-1864.md | ok |
+| 58 | 2026-12-12 14:36:50 | get_screenshot | 148:1864 | Capture Fuel (DE) | frames/148-1864.png | ok · 409 × 868 |
+| 59 | 2026-12-12 14:37:01 | get_design_context | 148:1958 | Read Health (DE) | frames/148-1958.tsx, frames/148-1958.md | ok |
+| 60 | 2026-12-12 14:37:07 | get_screenshot | 148:1958 | Capture Health (DE) | frames/148-1958.png | ok · 409 × 868 |
+| 61 | 2026-12-12 14:37:18 | get_design_context | 148:2092 | Read Quick Add (DE) | frames/148-2092.tsx, frames/148-2092.md | ok |
+| 62 | 2026-12-12 14:37:21 | get_screenshot | 148:2092 | Capture Quick Add (DE) | frames/148-2092.png | ok · 409 × 868 |
+| 63 | 2026-12-12 14:37:31 | get_design_context | 133:841 | Read Recovery detail | frames/133-841.tsx, frames/133-841.md | ok |
+| 64 | 2026-12-12 14:37:37 | get_screenshot | 133:841 | Capture Recovery detail | frames/133-841.png | ok · 409 × 868 |
+| 65 | 2026-12-12 14:37:48 | get_design_context | 125:761 | Read Sleep detail | frames/125-761.tsx, frames/125-761.md | ok |
+| 66 | 2026-12-12 14:37:52 | get_screenshot | 125:761 | Capture Sleep detail | frames/125-761.png | ok · 409 × 868 |
+| 67 | 2026-12-12 14:38:02 | get_design_context | 133:956 | Read Train · Load | frames/133-956.tsx, frames/133-956.md | ok |
+| 68 | 2026-12-12 14:38:09 | get_screenshot | 133:956 | Capture Train · Load | frames/133-956.png | ok · 409 × 868 |
+| 69 | 2026-12-12 14:38:18 | get_design_context | 133:1101 | Read Muscle groups | frames/133-1101.tsx, frames/133-1101.md | ok |
+| 70 | 2026-12-12 14:38:22 | get_screenshot | 133:1101 | Capture Muscle groups | frames/133-1101.png | ok · 409 × 868 |
+| 71 | 2026-12-12 14:38:36 | get_design_context | 133:1278 | Read Select activity | frames/133-1278.tsx, frames/133-1278.md | ok |
+| 72 | 2026-12-12 14:38:38 | get_screenshot | 133:1278 | Capture Select activity | frames/133-1278.png | ok · 409 × 868 |
+| 73 | 2026-12-12 14:38:49 | get_design_context | 133:1415 | Read Effort | frames/133-1415.tsx, frames/133-1415.md | ok |
+| 74 | 2026-12-12 14:38:54 | get_screenshot | 133:1415 | Capture Effort | frames/133-1415.png | ok · 409 × 868 |
+| 75 | 2026-12-12 14:39:07 | get_design_context | 134:914 | Read Nutrition score | frames/134-914.tsx, frames/134-914.md | ok |
+| 76 | 2026-12-12 14:39:12 | get_screenshot | 134:914 | Capture Nutrition score | frames/134-914.png | ok · 409 × 868 |
+| 77 | 2026-12-12 14:39:21 | get_design_context | 134:1024 | Read Nutrition · Quality | frames/134-1024.tsx, frames/134-1024.md | ok |
+| 78 | 2026-12-12 14:39:25 | get_screenshot | 134:1024 | Capture Nutrition · Quality | frames/134-1024.png | ok · 409 × 868 |
+| 79 | 2026-12-12 14:39:35 | get_design_context | 134:1165 | Read RYFT Age | frames/134-1165.tsx, frames/134-1165.md | ok |
+| 80 | 2026-12-12 14:39:40 | get_screenshot | 134:1165 | Capture RYFT Age | frames/134-1165.png | ok · 409 × 868 |
+| 81 | 2026-12-12 14:39:51 | get_design_context | 148:2353 | Read Sleep detail (DE) | frames/148-2353.tsx, frames/148-2353.md | ok |
+| 82 | 2026-12-12 14:39:56 | get_screenshot | 148:2353 | Capture Sleep detail (DE) | frames/148-2353.png | ok · 409 × 868 |
+| 83 | 2026-12-12 14:40:07 | get_design_context | 148:2495 | Read Recovery detail (DE) | frames/148-2495.tsx, frames/148-2495.md | ok |
+| 84 | 2026-12-12 14:40:12 | get_screenshot | 148:2495 | Capture Recovery detail (DE) | frames/148-2495.png | ok · 409 × 868 |
+| 85 | 2026-12-12 14:45:32 | create_session | — | Start read-only frame reads for slices 5 and 6 | — | ok |
+| 86 | 2026-12-12 14:45:43 | get_design_context | 134:1268 | Read Profile | frames/134-1268.tsx, frames/134-1268.md | ok |
+| 87 | 2026-12-12 14:46:03 | get_screenshot | 134:1268 | Capture Profile · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"134:1268"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/134-1268.png | ok · 409 × 868 |
+| 88 | 2026-12-12 14:46:38 | get_design_context | 134:1384 | Read Profile · More | frames/134-1384.tsx, frames/134-1384.md | ok |
+| 89 | 2026-12-12 14:46:44 | get_screenshot | 134:1384 | Capture Profile · More · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"134:1384"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/134-1384.png | ok · 409 × 868 |
+| 90 | 2026-12-12 14:46:53 | get_design_context | 134:1505 | Read RYFT Plus | frames/134-1505.tsx, frames/134-1505.md | ok |
+| 91 | 2026-12-12 14:46:59 | get_screenshot | 134:1505 | Capture RYFT Plus · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"134:1505"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/134-1505.png | ok · 409 × 868 |
+| 92 | 2026-12-12 14:47:10 | get_design_context | 138:1122 | Read Body and baselines | frames/138-1122.tsx, frames/138-1122.md | ok |
+| 93 | 2026-12-12 14:47:16 | get_screenshot | 138:1122 | Capture Body and baselines · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"138:1122"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/138-1122.png | ok · 409 × 868 |
+| 94 | 2026-12-12 14:47:26 | get_design_context | 138:1175 | Read Goal | frames/138-1175.tsx, frames/138-1175.md | ok |
+| 95 | 2026-12-12 14:47:32 | get_screenshot | 138:1175 | Capture Goal · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"138:1175"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/138-1175.png | ok · 409 × 868 |
+| 96 | 2026-12-12 14:47:42 | get_design_context | 138:1217 | Read Account | frames/138-1217.tsx, frames/138-1217.md | ok |
+| 97 | 2026-12-12 14:47:47 | get_screenshot | 138:1217 | Capture Account · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"138:1217"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/138-1217.png | ok · 409 × 868 |
+| 98 | 2026-12-12 14:47:57 | get_design_context | 138:1261 | Read Notifications | frames/138-1261.tsx, frames/138-1261.md | ok |
+| 99 | 2026-12-12 14:48:02 | get_screenshot | 138:1261 | Capture Notifications · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"138:1261"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/138-1261.png | ok · 409 × 868 |
+| 100 | 2026-12-12 14:48:13 | get_design_context | 138:1306 | Read Units and display | frames/138-1306.tsx, frames/138-1306.md | ok |
+| 101 | 2026-12-12 14:48:18 | get_screenshot | 138:1306 | Capture Units and display · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"138:1306"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/138-1306.png | ok · 409 × 868 |
+| 102 | 2026-12-12 14:48:28 | get_design_context | 138:1338 | Read Training | frames/138-1338.tsx, frames/138-1338.md | ok |
+| 103 | 2026-12-12 14:48:33 | get_screenshot | 138:1338 | Capture Training · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"138:1338"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/138-1338.png | ok · 409 × 868 |
+| 104 | 2026-12-12 14:48:45 | get_design_context | 138:1374 | Read Journal | frames/138-1374.tsx, frames/138-1374.md | ok |
+| 105 | 2026-12-12 14:48:49 | get_screenshot | 138:1374 | Capture Journal · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"138:1374"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/138-1374.png | ok · 409 × 868 |
+| 106 | 2026-12-12 14:49:00 | get_design_context | 138:1425 | Read Bedtime and wake | frames/138-1425.tsx, frames/138-1425.md | ok |
+| 107 | 2026-12-12 14:49:05 | get_screenshot | 138:1425 | Capture Bedtime and wake · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"138:1425"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/138-1425.png | ok · 409 × 868 |
+| 108 | 2026-12-12 14:49:16 | get_design_context | 138:1508 | Read Devices and sync | frames/138-1508.tsx, frames/138-1508.md | ok |
+| 109 | 2026-12-12 14:49:23 | get_screenshot | 138:1508 | Capture Devices and sync · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"138:1508"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/138-1508.png | ok · 409 × 868 |
+| 110 | 2026-12-12 14:49:32 | get_design_context | 144:3458 | Read Advanced | frames/144-3458.tsx, frames/144-3458.md | ok |
+| 111 | 2026-12-12 14:49:37 | get_screenshot | 144:3458 | Capture Advanced · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"144:3458"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/144-3458.png | ok · 409 × 868 |
+| 112 | 2026-12-12 14:49:48 | get_design_context | 138:1576 | Read Apple Health | frames/138-1576.tsx, frames/138-1576.md | ok |
+| 113 | 2026-12-12 14:49:53 | get_screenshot | 138:1576 | Capture Apple Health · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"138:1576"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/138-1576.png | ok · 409 × 868 |
+| 114 | 2026-12-12 14:50:04 | get_design_context | 138:1623 | Read Privacy and data | frames/138-1623.tsx, frames/138-1623.md | ok |
+| 115 | 2026-12-12 14:50:09 | get_screenshot | 138:1623 | Capture Privacy and data · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"138:1623"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/138-1623.png | ok · 409 × 868 |
+| 116 | 2026-12-12 14:50:20 | get_design_context | 138:1667 | Read What's new | frames/138-1667.tsx, frames/138-1667.md | ok |
+| 117 | 2026-12-12 14:50:25 | get_screenshot | 138:1667 | Capture What's new · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"138:1667"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/138-1667.png | ok · 409 × 868 |
+| 118 | 2026-12-12 14:50:35 | get_design_context | 138:1698 | Read How RYFT scores | frames/138-1698.tsx, frames/138-1698.md | ok |
+| 119 | 2026-12-12 14:50:41 | get_screenshot | 138:1698 | Capture How RYFT scores · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"138:1698"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/138-1698.png | ok · 409 × 868 |
+| 120 | 2026-12-12 14:50:52 | get_design_context | 138:1769 | Read Help and feedback | frames/138-1769.tsx, frames/138-1769.md | ok |
+| 121 | 2026-12-12 14:50:56 | get_screenshot | 138:1769 | Capture Help and feedback · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"138:1769"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/138-1769.png | ok · 409 × 868 |
+| 122 | 2026-12-12 14:51:06 | get_design_context | 138:1827 | Read Legal text | frames/138-1827.tsx, frames/138-1827.md | ok |
+| 123 | 2026-12-12 14:51:12 | get_screenshot | 138:1827 | Capture Legal text · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"138:1827"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/138-1827.png | ok · 409 × 868 |
+| 124 | 2026-12-12 14:51:23 | get_design_context | 132:591 | Read 1 · Welcome | frames/132-591.tsx, frames/132-591.md | ok |
+| 125 | 2026-12-12 14:51:29 | get_screenshot | 132:591 | Capture 1 · Welcome · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"132:591"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/132-591.png | ok · 409 × 868 |
+| 126 | 2026-12-12 14:51:39 | get_design_context | 132:653 | Read 2 · Account | frames/132-653.tsx, frames/132-653.md | ok |
+| 127 | 2026-12-12 14:51:43 | get_screenshot | 132:653 | Capture 2 · Account · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"132:653"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/132-653.png | ok · 409 × 868 |
+| 128 | 2026-12-12 14:51:54 | get_design_context | 132:749 | Read 3 · Consent | frames/132-749.tsx, frames/132-749.md | ok |
+| 129 | 2026-12-12 14:51:59 | get_screenshot | 132:749 | Capture 3 · Consent · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"132:749"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/132-749.png | ok · 409 × 868 |
+| 130 | 2026-12-12 14:52:10 | get_design_context | 132:795 | Read 4 · Goal | frames/132-795.tsx, frames/132-795.md | ok |
+| 131 | 2026-12-12 14:52:15 | get_screenshot | 132:795 | Capture 4 · Goal · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"132:795"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/132-795.png | ok · 409 × 868 |
+| 132 | 2026-12-12 14:52:26 | get_design_context | 132:850 | Read 5 · About you | frames/132-850.tsx, frames/132-850.md | ok |
+| 133 | 2026-12-12 14:52:32 | get_screenshot | 132:850 | Capture 5 · About you · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"132:850"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/132-850.png | ok · 409 × 868 |
+| 134 | 2026-12-12 14:52:41 | get_design_context | 132:898 | Read 6 · What do you wear | frames/132-898.tsx, frames/132-898.md | ok |
+| 135 | 2026-12-12 14:52:47 | get_screenshot | 132:898 | Capture 6 · What do you wear · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"132:898"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/132-898.png | ok · 409 × 868 |
+| 136 | 2026-12-12 14:52:58 | get_design_context | 132:962 | Read 7a · Direct connection | frames/132-962.tsx, frames/132-962.md | ok |
+| 137 | 2026-12-12 14:53:04 | get_screenshot | 132:962 | Capture 7a · Direct connection · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"132:962"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/132-962.png | ok · 409 × 868 |
+| 138 | 2026-12-12 14:53:12 | get_design_context | 132:1028 | Read 7b · No device | frames/132-1028.tsx, frames/132-1028.md | ok |
+| 139 | 2026-12-12 14:53:18 | get_screenshot | 132:1028 | Capture 7b · No device · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"132:1028"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/132-1028.png | ok · 409 × 868 |
+| 140 | 2026-12-12 14:53:28 | get_design_context | 132:1088 | Read 8 · Apple Health | frames/132-1088.tsx, frames/132-1088.md | ok |
+| 141 | 2026-12-12 14:53:34 | get_screenshot | 132:1088 | Capture 8 · Apple Health · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"132:1088"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/132-1088.png | ok · 409 × 868 |
+| 142 | 2026-12-12 14:53:44 | get_design_context | 132:1154 | Read 9 · Connected | frames/132-1154.tsx, frames/132-1154.md | ok |
+| 143 | 2026-12-12 14:53:50 | get_screenshot | 132:1154 | Capture 9 · Connected · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"132:1154"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/132-1154.png | ok · 409 × 868 |
+| 144 | 2026-12-12 14:54:01 | get_design_context | 132:1212 | Read 10 · Notifications | frames/132-1212.tsx, frames/132-1212.md | ok |
+| 145 | 2026-12-12 14:54:05 | get_screenshot | 132:1212 | Capture 10 · Notifications · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"132:1212"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/132-1212.png | ok · 409 × 868 |
+| 146 | 2026-12-12 14:54:16 | get_design_context | 132:1262 | Read 11 · All set | frames/132-1262.tsx, frames/132-1262.md | ok |
+| 147 | 2026-12-12 14:54:22 | get_screenshot | 132:1262 | Capture 11 · All set · `{"maxDimension":2556,"enableBase64Response":true,"fileKey":"MAChpyOXAIV6loMbRtzZx4","nodeId":"132:1262"}` · width=409, height=868, original_width=409, original_height=868 · inline PNG 409 × 868 | frames/132-1262.png | ok · 409 × 868 |
+| 148 | 2026-12-12 14:58:23 | create_session | — | Begin batch 5 read-only frame reads | — | ok |
+| 149 | 2026-12-12 14:59:05 | get_design_context | 139:1231 | No device · Today (morning) | frames/139-1231.tsx, frames/139-1231.md | ok |
+| 150 | 2026-12-12 14:59:19 | get_screenshot | 139:1231 | No device · Today (morning) | frames/139-1231.png | ok · 409 × 868 |
+| 151 | 2026-12-12 14:59:29 | get_design_context | 139:1318 | No device · Morning check-in | frames/139-1318.tsx, frames/139-1318.md | ok |
+| 152 | 2026-12-12 14:59:35 | get_screenshot | 139:1318 | No device · Morning check-in | frames/139-1318.png | ok · 409 × 868 |
+| 153 | 2026-12-12 14:59:44 | get_design_context | 139:1376 | No device · Add sleep | frames/139-1376.tsx, frames/139-1376.md | ok |
+| 154 | 2026-12-12 14:59:50 | get_screenshot | 139:1376 | No device · Add sleep | frames/139-1376.png | ok · 409 × 868 |
+| 155 | 2026-12-12 15:00:00 | get_design_context | 139:1468 | No device · Today (checked in) | frames/139-1468.tsx, frames/139-1468.md | ok |
+| 156 | 2026-12-12 15:00:05 | get_screenshot | 139:1468 | No device · Today (checked in) | frames/139-1468.png | ok · 409 × 868 |
+| 157 | 2026-12-12 15:00:15 | get_design_context | 139:1547 | No device · Sleep detail | frames/139-1547.tsx, frames/139-1547.md | ok |
+| 158 | 2026-12-12 15:00:21 | get_screenshot | 139:1547 | No device · Sleep detail | frames/139-1547.png | ok · 409 × 868 |
+| 159 | 2026-12-12 15:00:32 | get_design_context | 139:1636 | No device · Health | frames/139-1636.tsx, frames/139-1636.md | ok |
+| 160 | 2026-12-12 15:00:36 | get_screenshot | 139:1636 | No device · Health | frames/139-1636.png | ok · 409 × 868 |
+| 161 | 2026-12-12 15:00:46 | get_design_context | 137:1033 | Today · Loading | frames/137-1033.tsx, frames/137-1033.md | ok |
+| 162 | 2026-12-12 15:00:52 | get_screenshot | 137:1033 | Today · Loading | frames/137-1033.png | ok · 409 × 868 |
+| 163 | 2026-12-12 15:01:02 | get_design_context | 137:1205 | Train · Loading | frames/137-1205.tsx, frames/137-1205.md | ok |
+| 164 | 2026-12-12 15:01:08 | get_screenshot | 137:1205 | Train · Loading | frames/137-1205.png | ok · 409 × 868 |
+| 165 | 2026-12-12 15:01:18 | get_design_context | 137:1342 | Fuel · Loading | frames/137-1342.tsx, frames/137-1342.md | ok |
+| 166 | 2026-12-12 15:01:24 | get_screenshot | 137:1342 | Fuel · Loading | frames/137-1342.png | ok · 409 × 868 |
+| 167 | 2026-12-12 15:01:34 | get_design_context | 137:1501 | Health · Loading | frames/137-1501.tsx, frames/137-1501.md | ok |
+| 168 | 2026-12-12 15:01:39 | get_screenshot | 137:1501 | Health · Loading | frames/137-1501.png | ok · 409 × 868 |
+| 169 | 2026-12-12 15:01:50 | get_design_context | 137:1701 | Today · Calibrating | frames/137-1701.tsx, frames/137-1701.md | ok |
+| 170 | 2026-12-12 15:01:55 | get_screenshot | 137:1701 | Today · Calibrating | frames/137-1701.png | ok · 409 × 868 |
+| 171 | 2026-12-12 15:02:07 | get_design_context | 137:1857 | Today · Offline | frames/137-1857.tsx, frames/137-1857.md | ok |
+| 172 | 2026-12-12 15:02:10 | get_screenshot | 137:1857 | Today · Offline | frames/137-1857.png | ok · 409 × 868 |
+| 173 | 2026-12-12 15:02:20 | get_design_context | 144:1322 | Recovery detail · Loading | frames/144-1322.tsx, frames/144-1322.md | ok |
+| 174 | 2026-12-12 15:02:28 | get_screenshot | 144:1322 | Recovery detail · Loading | frames/144-1322.png | ok · 409 × 868 |
+| 175 | 2026-12-12 15:02:36 | get_design_context | 144:1480 | Sleep detail · Loading | frames/144-1480.tsx, frames/144-1480.md | ok |
+| 176 | 2026-12-12 15:02:41 | get_screenshot | 144:1480 | Sleep detail · Loading | frames/144-1480.png | ok · 409 × 868 |
+| 177 | 2026-12-12 15:02:52 | get_design_context | 144:1690 | Train · Load · Loading | frames/144-1690.tsx, frames/144-1690.md | ok |
+| 178 | 2026-12-12 15:02:56 | get_screenshot | 144:1690 | Train · Load · Loading | frames/144-1690.png | ok · 409 × 868 |

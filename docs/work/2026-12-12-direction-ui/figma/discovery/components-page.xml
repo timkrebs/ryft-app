@@ -1,0 +1,86 @@
+<canvas id="130:519" name="RYFT · Direction · Components" x="0" y="0" width="0" height="0">
+  <text id="131:540" name="Tab bar" x="0" y="0" width="72" height="24" />
+  <frame id="131:617" name="Tab bar" x="0" y="44" width="1564" height="102">
+    <symbol id="131:541" name="Active=Today" x="20" y="20" width="363" height="62" />
+    <symbol id="131:560" name="Active=Train" x="407" y="20" width="363" height="62" />
+    <symbol id="131:579" name="Active=Fuel" x="794" y="20" width="363" height="62" />
+    <symbol id="131:598" name="Active=Health" x="1181" y="20" width="363" height="62" />
+  </frame>
+  <text id="131:618" name="Buttons" x="0" y="202" width="75" height="24" />
+  <symbol id="131:619" name="Button/Primary" x="0" y="246" width="361" height="56" />
+  <symbol id="131:622" name="Button/Secondary" x="0" y="322" width="361" height="56" />
+  <symbol id="131:625" name="Button/Dark" x="0" y="398" width="361" height="56" />
+  <symbol id="131:628" name="Button/Quiet" x="0" y="474" width="361" height="44" />
+  <text id="131:631" name="Circle button" x="0" y="574" width="123" height="24" />
+  <frame id="131:678" name="Circle button" x="0" y="618" width="528" height="80">
+    <symbol id="131:632" name="Icon=Back" x="20" y="20" width="40" height="40" />
+    <symbol id="131:637" name="Icon=Close" x="84" y="20" width="40" height="40" />
+    <symbol id="131:642" name="Icon=More" x="148" y="20" width="40" height="40" />
+    <symbol id="131:649" name="Icon=Plus" x="212" y="20" width="40" height="40" />
+    <symbol id="131:654" name="Icon=Share" x="276" y="20" width="40" height="40" />
+    <symbol id="131:659" name="Icon=Calendar" x="340" y="20" width="40" height="40" />
+    <symbol id="131:665" name="Icon=Info" x="404" y="20" width="40" height="40" />
+    <symbol id="131:671" name="Icon=Settings" x="468" y="20" width="40" height="40" />
+  </frame>
+  <text id="131:679" name="Progress" x="0" y="754" width="85" height="24" />
+  <frame id="131:722" name="Progress" x="0" y="798" width="1144" height="44">
+    <symbol id="131:680" name="Step=1" x="20" y="20" width="164" height="4" />
+    <symbol id="131:687" name="Step=2" x="208" y="20" width="164" height="4" />
+    <symbol id="131:694" name="Step=3" x="396" y="20" width="164" height="4" />
+    <symbol id="131:701" name="Step=4" x="584" y="20" width="164" height="4" />
+    <symbol id="131:708" name="Step=5" x="772" y="20" width="164" height="4" />
+    <symbol id="131:715" name="Step=6" x="960" y="20" width="164" height="4" />
+  </frame>
+  <text id="131:723" name="Toggle" x="0" y="898" width="65" height="24" />
+  <frame id="131:730" name="Toggle" x="0" y="942" width="166" height="71">
+    <symbol id="131:724" name="State=On" x="20" y="20" width="51" height="31" />
+    <symbol id="131:727" name="State=Off" x="95" y="20" width="51" height="31" />
+  </frame>
+  <text id="131:731" name="Select row" x="0" y="1069" width="101" height="24" />
+  <frame id="131:780" name="Select row" x="0" y="1113" width="3096" height="108">
+    <symbol id="131:732" name="Kind=Radio, Selected=No, Lines=1" x="20" y="20" width="361" height="56" />
+    <symbol id="131:736" name="Kind=Radio, Selected=No, Lines=2" x="405" y="20" width="361" height="68" />
+    <symbol id="131:741" name="Kind=Radio, Selected=Yes, Lines=1" x="790" y="20" width="361" height="56" />
+    <symbol id="131:748" name="Kind=Radio, Selected=Yes, Lines=2" x="1175" y="20" width="361" height="68" />
+    <symbol id="131:756" name="Kind=Check, Selected=No, Lines=1" x="1560" y="20" width="361" height="56" />
+    <symbol id="131:760" name="Kind=Check, Selected=No, Lines=2" x="1945" y="20" width="361" height="68" />
+    <symbol id="131:765" name="Kind=Check, Selected=Yes, Lines=1" x="2330" y="20" width="361" height="56" />
+    <symbol id="131:772" name="Kind=Check, Selected=Yes, Lines=2" x="2715" y="20" width="361" height="68" />
+  </frame>
+  <text id="131:781" name="Input field" x="0" y="1277" width="96" height="24" />
+  <symbol id="131:782" name="Input field" x="0" y="1321" width="361" height="60" />
+  <text id="131:786" name="Chip" x="0" y="1437" width="45" height="24" />
+  <frame id="131:797" name="Chip" x="0" y="1481" width="284" height="72">
+    <symbol id="131:787" name="State=Default" x="20" y="20" width="62" height="32" />
+    <symbol id="131:790" name="State=Active" x="106" y="20" width="62" height="32" />
+    <symbol id="131:793" name="State=Dot" x="192" y="20" width="72" height="32" />
+  </frame>
+  <text id="131:798" name="Segmented" x="0" y="1609" width="110" height="24" />
+  <symbol id="131:799" name="Segmented" x="0" y="1653" width="361" height="36" />
+  <text id="131:804" name="Cards and rows" x="0" y="1745" width="149" height="24" />
+  <symbol id="131:805" name="Card" x="0" y="1789" width="365" height="120" />
+  <symbol id="131:807" name="Banner" x="0" y="1929" width="365" height="58" />
+  <symbol id="131:818" name="List row" x="0" y="2007" width="365" height="52" />
+  <symbol id="131:829" name="List row/Two lines" x="0" y="2079" width="365" height="60" />
+  <symbol id="131:841" name="Metric tile" x="0" y="2159" width="178" height="76" />
+  <symbol id="131:851" name="Stage row" x="0" y="2255" width="329" height="16" />
+  <symbol id="131:858" name="Macro row" x="0" y="2291" width="329" height="16" />
+  <symbol id="131:863" name="Notification" x="0" y="2327" width="329" height="64" />
+  <text id="131:870" name="Instruments" x="0" y="2447" width="115" height="24" />
+  <symbol id="131:871" name="Ruler" x="0" y="2491" width="329" height="20" />
+  <symbol id="131:876" name="Score ring" x="380" y="2491" width="120" height="120" />
+  <symbol id="131:881" name="Dial" x="540" y="2491" width="140" height="140" />
+  <symbol id="131:887" name="Trend" x="720" y="2491" width="124" height="30" />
+  <symbol id="131:891" name="Bars" x="880" y="2491" width="70" height="30" />
+  <symbol id="131:904" name="Week day" x="990" y="2491" width="46" height="68" />
+  <text id="131:909" name="Sheet header" x="0" y="2687" width="128" height="24" />
+  <symbol id="131:910" name="Sheet header" x="0" y="2731" width="393" height="76" />
+  <text id="138:1856" name="Sleep dial" x="0" y="2863" width="93" height="24" />
+  <symbol id="138:1857" name="Sleep dial" x="0" y="2907" width="250" height="250" />
+  <text id="144:3514" name="Empty state" x="0" y="3213" width="115" height="24" />
+  <symbol id="144:3515" name="Empty state" x="0" y="3257" width="365" height="250" />
+  <text id="157:1750" name="Announcement card" x="0" y="3563" width="194" height="24" />
+  <symbol id="157:1769" name="Announcement card" x="0" y="3607" width="365" height="130" />
+  <text id="157:1770" name="Feature row" x="0" y="3793" width="113" height="24" />
+  <symbol id="157:1780" name="Feature row" x="0" y="3837" width="361" height="76" />
+</canvas>
