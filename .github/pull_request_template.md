@@ -20,4 +20,5 @@
 - [ ] API.md changes are mirrored in `Models.swift`, with a fixture test
 - [ ] No warnings in our targets
 - [ ] An unfinished feature ships dark behind a remote flag
-- [ ] `CHANGELOG.md` → Unreleased has a line for any user-visible change
+- [ ] `changelog.d/<branch-slug>.md` has an entry for any user-visible change
+- [ ] `docs/status/<yyyy-mm-dd>-<branch-slug>.md` records this session

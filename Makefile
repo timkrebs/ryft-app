@@ -1,4 +1,4 @@
-.PHONY: orbit-shots config build test icon mark-svg check-mark-svg fonts screenshots ui-shots lint check-entitlements check-auth-entry check-ci-warnings strings style format archive trackers release focused-shots shard-weights
+.PHONY: orbit-shots config build test icon mark-svg check-mark-svg fonts screenshots ui-shots lint check-entitlements check-auth-entry check-ci-warnings strings style format archive trackers release unreleased status focused-shots shard-weights
 
 # Ryft.xcodeproj is the source of truth (CLAUDE.md): change targets, capabilities
 # and packages in Xcode itself.
@@ -93,6 +93,8 @@ lint: check-sentry-dsyms check-entitlements check-auth-entry check-mark-svg chec
 	sh -n scripts/ci-test.sh
 	sh -n scripts/ci-simulator-cleanup.sh
 	sh scripts/ci-simulator-cleanup.sh --self-test
+	sh scripts/docs-fragments.sh --self-test
+	sh scripts/docs-fragments.sh check
 	CI_TEST_DRY_RUN=1 UNIT_SHARDS=3 UI_WORKERS=3 UI_MODE=shards GITHUB_ENV= GITHUB_RUN_ID= CI_SIM_NAME= \
 		sh scripts/ci-test.sh devices > /dev/null
 	products=$$(mktemp -d) && touch "$$products/Ryft_Unit_x.xctestrun" "$$products/Ryft_UISmoke_x.xctestrun" && \
@@ -200,6 +202,14 @@ archive: config lint
 	xcodebuild -exportArchive -archivePath $(ARCHIVE) -exportPath build/export \
 		-exportOptionsPlist scripts/ExportOptions.plist -allowProvisioningUpdates
 	@echo "Upload build/export/Ryft.ipa with Xcode Organizer or: xcrun altool --upload-app -f build/export/Ryft.ipa -t ios"
+
+# Show the changelog for the next release.
+unreleased:
+	@sh scripts/docs-fragments.sh unreleased
+
+# Show recent session status, newest first.
+status:
+	@sh scripts/docs-fragments.sh status
 
 # A new version through a pull request (main's ruleset takes nothing else): from a clean, up-to-date main,
 # `make release BUMP=patch|minor|major` or `make release VERSION=1.4.0` opens the PR `release: X.Y.Z`; after its
