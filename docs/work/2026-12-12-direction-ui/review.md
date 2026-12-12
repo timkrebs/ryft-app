@@ -118,3 +118,23 @@ captures were re-run:
   `preferredRange = .standard`: 8-bit sRGB, so a token's hex is the same hex in the PNG. A test pins this.
 - The content sat 59 pt too low: the host added the device's safe area on top of the window's own. The host now adds
   only the difference, and a test pins the safe area at 59 / 34.
+
+## Slice 2 · Components (2026-12-12)
+
+Two reviewers, read-only and in parallel, on the uncommitted slice 2 diff. Neither found a blocking issue. Every
+review finding is recorded below. Round 4 used the existing English capture for comparison and an isolated render for the Off shadow. The lead runs the hosted gate and recapture.
+
+| # | Reviewer | Finding | Severity | Fix |
+|---|---|---|---|---|
+| CR1 | code-reviewer | `DirectionSleepDial`: the drag's start time is kept in `@State` and cleared only in `onEnded`. A cancelled gesture leaves it stale, so the next drag jumps. | should-fix | The drag start uses @GestureState and resets on cancellation or completion. |
+| CR2 | code-reviewer | `direction-compare.py` erases text runs and compares only their boxes, so the text colour is never checked. | should-fix | Each run compares one core ink colour exactly. The self-test varies antialiasing and then changes one foreground channel. The bundle exposes the D-L6 metric delta. |
+| CR3 | code-reviewer | Leftover `#require(nodes.first { … })` in `DirectionSurfaceTests` and `DirectionComponentCatalogTests`. | should-fix | Bound the inventory row, selectable button and accessory nodes before #require in both suites. |
+| CR4 | code-reviewer | The sleep dial's handle test doesn't check that the two hit targets don't overlap. | should-fix | Separated overlapping square hit frames. Checked 1,728 time pairs and added hosted frame assertions across midnight and at coincidence. |
+| CR5 | code-reviewer | `instrumentLabels` passes if any one node has a label. | nit | The hosted test checks every specimen’s expected localized label and value presence, including all three sleep-dial labels and the formatted weekday. |
+| CR6 | code-reviewer | The bars' VoiceOver value lists bar heights in points. | nit | Bars accept an optional domain value. The sample announces Sleep alone. |
+| UV1 | ui-validator | Text runs are 2–4 pt narrower. No bundled Inter face reproduces Figma, so "face metrics" isn't proven. | should-fix | Retested Figma tracking 0, +0.10/+0.15/+0.20 pt, and the available bundled faces. Recorded each width as unexplained, accepted. |
+| UV2 | ui-validator | tab-bar: 59 differences, but `compare.md` explains 3 (paint extent, pill geometry, the glyph edges). | should-fix | Reconciled all 59 diagnostics by variant and category in compare.md, including the three set-level diagnostics and the exact report excerpt. |
+| UV3 | ui-validator | sleep-dial: the arc was offset (y 137 against 134) and filed as accepted. | should-fix | Round 3 fixed Wake shadow coverage. The rebuilt column in compare.md uses the earlier supplied bundle. |
+| UV4 | ui-validator | toggle Off: thumb shadow `#BFBFC5` against `#B4B4BC`; the PNG gives the value. | should-fix | Fitted the Off thumb shadow to the saved PNG. The isolated native render now samples #B4B4BC at (110, 49), previously #BFBFC5. |
+| UV5 | ui-validator | The announcement card's VoiceOver drops "New" and the link text. | should-fix | Combined badge, title, detail and link inside the open button label. The hosted test checks those texts and both open and dismiss actions. |
+| L1 | lead | Round 3 hand-traced the Train glyph inside `DirectionTabBar`, against D-A7. | should-fix | Train SVG 6ebaa4c07ba70e6b is absent from the saved assets. direction-icons.py generates DirectionGlyph.trainTab from the round 3 trace with nodes 131:547 and 131:566 named in the output. |

@@ -162,6 +162,29 @@ D-L14.
   - None of these reads anything this branch changed. They are device-type dependent, class `toolchain`, not code.
   - The full plan runs on an iPhone 17 Pro from slice 2 on.
 
+## Lead (slice 2, 2026-12-12)
+
+- **D-L29. Prototype-only strings.** The owner's `strings.json` has no key for the circle buttons' VoiceOver labels
+  (Back, Close, Share, …), for "Step n of 6", or for sample labels that Figma draws but doesn't bind (Protein, REM).
+  Codex first used stand-ins ("Carbs" for Protein, "Not now" for Close), which misstate what the user reads (class 10).
+  - Decision: `scripts/direction-strings-extra.json` holds the prototype's own keys, in the same shape. The generator
+    merges it after `strings.json` and refuses a key that is in both files. `strings.json` stays as the owner exported
+    it.
+  - 16 keys were added, so the table now has 543. Each key is listed in the slice 2 report.
+- **D-L30. Figma budget, slice 2.** Calls #179–#198 on 2026-12-12: one `create_session` and 19 component screenshots,
+  read at 1x with no border. The sleep dial's PNG is 254 × 252, because its handle shadows reach 4 px to the right and
+  2 px above the node. The other 12 screenshots are read under 2026-12-13's budget: list-row-two-lines, stage-row,
+  macro-row, notification, ruler, trend, bars, week-day, sheet-header, empty-state, announcement-card and feature-row.
+  Their components are built from the `get_design_context` reads and stay "reference unread" in `compare.md`.
+- **D-L31. Component captures.**
+  - `DirectionComponentCatalog` lays out each set's variants at their Figma positions, on Figma's ground.
+  - `DirectionScreenshotTests` captures each set at its own size at 3x, in English, at the default size, in Inter.
+  - `direction-compare.py --component` compares a capture with the Figma PNG. It has no status-bar band.
+  - Components are compared in English only, because their text is fixture text; the screens of slices 3–9 carry the
+    German check.
+- **D-L32. The chip's hit area.** It measured 43.99999999999997 pt, a floating-point remainder of 44. Codex added one
+  display pixel to the hit frame, so the 44 pt minimum holds without loosening the test; the drawn capsule stays 32.
+
 ## Lead (slice 0, 2026-12-12)
 
 - **D-L1. Inputs and setup.**

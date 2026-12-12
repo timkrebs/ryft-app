@@ -226,7 +226,7 @@ def wordmark():
 
 def glyphs():
     nodes = {"sunrise": "116-530", "addFoodBag": "116-1287", "spo2Lungs": "116-1347", "spo2Measurement": "116-1426"}
-    lines = ["enum DirectionGlyph: String, CaseIterable, Shape {"] + [f"    case {k}" for k in nodes]
+    lines = ["enum DirectionGlyph: String, CaseIterable, Shape {"] + [f"    case {k}" for k in [*nodes, "trainTab"]]
     lines += ["", "    func path(in rect: CGRect) -> Path {", "        var path = Path()", "        let side: CGFloat",
               "        let stroke: CGFloat", "        switch self {"]
     for name, node in nodes.items():
@@ -236,6 +236,12 @@ def glyphs():
         assert len(widths) == 1 and root.get("fill") == "none"
         lines += [f"        case .{name}:", f'            side = {root.attrib["width"]}', f"            stroke = {widths.pop()}"]
         lines += indent([line for el in elements for line in geometry(el)], 12)
+    # No saved SVG for the dedicated Train slot. Keep the centre lines traced from its master.
+    lines += ["        case .trainTab:", "            // Traced from the 22 pt Train glyph in nodes 131:547 and 131:566.",
+              "            side = 22", "            stroke = 1.76"]
+    trace = ET.fromstring('<g><circle cx="13.85" cy="4.65" r="1.75"/>'
+                          '<path d="M6 10.7L9.8 7.6L12.8 9.7L15 13L17.6 13.4M9.8 7.6L9.2 13.2L4.6 17.4M9.2 13.2L12.4 15.7L12 19.6"/></g>')
+    lines += indent([line for el in trace for line in geometry(el)], 12)
     return lines + ["        }", "        path = path.strokedPath(StrokeStyle(lineWidth: stroke, lineCap: .round, lineJoin: .round))",
                     *indent(transform("side", "side"), 8), "    }", "}"]
 

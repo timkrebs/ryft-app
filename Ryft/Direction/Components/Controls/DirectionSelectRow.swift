@@ -1,0 +1,67 @@
+#if DEBUG
+import SwiftUI
+
+enum DirectionSelectKind: CaseIterable {
+    case radio, check
+}
+
+struct DirectionSelectRow: View {
+    private let title: LocalizedStringKey
+    private let subtitle: LocalizedStringKey?
+    private let kind: DirectionSelectKind
+    private let selected: Bool
+    private let action: () -> Void
+
+    init(_ title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil, kind: DirectionSelectKind, selected: Bool, action: @escaping () -> Void) {
+        self.title = title
+        self.subtitle = subtitle
+        self.kind = kind
+        self.selected = selected
+        self.action = action
+    }
+
+    var body: some View {
+        let row = RoundedRectangle(cornerRadius: DirectionRadius.selectRow, style: .circular)
+        Button(action: action) {
+            HStack(spacing: DirectionSpacing.controlPadding) {
+                VStack(alignment: .leading, spacing: DirectionControlMetrics.supportingGap) {
+                    Text(title, tableName: "Direction").directionText(.button)
+                        .foregroundStyle(DirectionColor.carbon)
+                    if let subtitle {
+                        Text(subtitle, tableName: "Direction").directionText(.label)
+                            .foregroundStyle(DirectionColor.muted)
+                    }
+                }
+                .offset(y: subtitle == nil ? DirectionControlMetrics.singleLineInkOffset : 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                let radius = kind == .radio ? DirectionControlMetrics.mark / 2 : DirectionControlMetrics.checkRadius
+                let mark = RoundedRectangle(cornerRadius: radius, style: .circular)
+                mark.fill(selected ? DirectionColor.carbon : .clear)
+                    .overlay {
+                        if selected {
+                            DirectionIconView(.check, size: DirectionControlMetrics.checkIcon).foregroundStyle(DirectionColor.pure)
+                        } else {
+                            mark.strokeBorder(DirectionColor.inactive, lineWidth: DirectionStroke.selected)
+                        }
+                    }
+                    .frame(width: DirectionControlMetrics.mark, height: DirectionControlMetrics.mark)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, DirectionControlMetrics.textInset)
+            .frame(minHeight: subtitle == nil ? DirectionControlMetrics.selectHeight : DirectionControlMetrics.selectTwoLinesHeight)
+            .background(DirectionColor.pure, in: row)
+            .overlay {
+                row.strokeBorder(selected ? DirectionColor.carbon : DirectionColor.hairline,
+                                 lineWidth: selected ? DirectionStroke.selected : DirectionStroke.hairline)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+#Preview {
+    DirectionComponentSpecimen.selectRow.preview
+}
+#endif

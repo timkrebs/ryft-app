@@ -42,13 +42,21 @@ from pathlib import Path
 import struct
 import sys
 
-for path in sorted(Path(sys.argv[1]).glob("*.png")):
+import runpy
+
+sizes = runpy.run_path("scripts/direction-compare.py")["component_sizes"]()
+images = Path(sys.argv[1])
+expected = {f"specimen-{lang}-{size}.png": (1179, 2556) for lang in ("en", "de") for size in ("default", "ax3")}
+expected.update({f"component-{slug}.png": (3*w, 3*h) for slug, (w, h) in sizes.items()})
+for name, dimensions in expected.items():
+    path = images / name
     with path.open("rb") as stream:
         header = stream.read(24)
-    if header[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", header[16:24]) != (1179, 2556):
-        sys.exit(f"{path.name}: expected a 1179 × 2556 PNG")
+    if header[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", header[16:24]) != dimensions:
+        sys.exit(f"{path.name}: expected a {dimensions[0]} × {dimensions[1]} PNG")
 PYTHON
-mkdir -p "$out"
+mkdir -p "$out/components"
 # Replace only the named attachments, after both languages succeeded.
-cp "$work/images/"*.png "$out/"
+cp "$work/images/"/specimen-*.png "$out/"
+cp "$work/images/"/component-*.png "$out/components/"
 echo "Direction screenshots exported to $out"

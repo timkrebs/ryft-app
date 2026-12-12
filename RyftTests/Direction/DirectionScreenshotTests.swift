@@ -143,6 +143,51 @@ enum DirectionShotRenderer {
         }
         return Capture(image: image, safeArea: host.view.safeAreaInsets)
     }
+
+    /// Keep a full-size hosting view throughout. Move it behind a screen-sized window in whole-point
+    /// tiles so UIKit-backed fields draw normally and even the 3096 pt set is fully on screen once.
+    static func render(_ specimen: DirectionComponentSpecimen, in scene: UIWindowScene) async throws -> UIImage {
+        let size = specimen.size
+        let root = specimen.view.directionPresented(typeface: .inter)
+            .environment(\.locale, Locale(identifier: "en_US"))
+            .environment(\.dynamicTypeSize, .large)
+        let host = UIHostingController(rootView: root)
+        host.safeAreaRegions = []
+        host.traitOverrides.preferredContentSizeCategory = .large
+        let container = UIViewController()
+        let window = UIWindow(windowScene: scene)
+        let tileWidth = min(size.width, scene.coordinateSpace.bounds.width.rounded(.down))
+        window.frame = CGRect(x: 0, y: 0, width: tileWidth, height: size.height)
+        window.rootViewController = container
+        window.windowLevel = .alert + 1
+        container.addChild(host)
+        container.view.addSubview(host.view)
+        host.view.frame = CGRect(origin: .zero, size: size)
+        host.didMove(toParent: container)
+        window.isHidden = false
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+        window.layoutIfNeeded()
+        try await HostedSettling.untilQuiet(movingSamples: 120, sample: { sample(host.view) })
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = DirectionShot.scale
+        format.opaque = true
+        format.preferredRange = .standard
+        var complete = true
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            for x in stride(from: CGFloat.zero, to: size.width, by: tileWidth) {
+                host.view.frame.origin.x = -x
+                window.layoutIfNeeded()
+                let tile = CGRect(x: x, y: 0, width: tileWidth, height: size.height)
+                if !window.drawHierarchy(in: tile, afterScreenUpdates: true) { complete = false }
+            }
+        }
+        try #require(complete, "UIKit could not snapshot every tile of \(specimen.rawValue)")
+        return image
+    }
 }
 
 /// An image's pixels as 8-bit sRGB, top row first, to read exact values from.
@@ -272,6 +317,25 @@ struct DirectionShotFormatTests {
 @MainActor
 @Suite("Direction screenshots", .tags(.screenshots), .serialized, .enabled(if: directionShotsEnabled))
 struct DirectionScreenshotTests {
+    @Test("Render the English component at its native size",
+          .enabled(if: ProcessInfo.processInfo.environment["RYFT_SHOT_LANG"] != "de"),
+          arguments: DirectionComponentSpecimen.allCases)
+    func component(_ specimen: DirectionComponentSpecimen) async throws {
+        try #require(Bundle.main.preferredLocalizations.first == "en")
+        let scene = try #require(await DirectionShotRenderer.windowScene())
+        let image = try await DirectionShotRenderer.render(specimen, in: scene)
+        let cg = try #require(image.cgImage)
+        try #require(cg.width == Int(specimen.size.width * DirectionShot.scale))
+        try #require(cg.height == Int(specimen.size.height * DirectionShot.scale))
+        try #require(cg.bitsPerComponent == 8 && DirectionShotRenderer.isSRGB(cg))
+        if specimen == .selectRow {
+            // Centre of the last checkbox's flat upper band, 2700 pt past the first tile.
+            let pixels = try #require(DirectionPixels(image))
+            #expect(pixels.hex(x: 3046 * 3, y: 45 * 3) == DirectionColorToken.carbon.hex)
+        }
+        Attachment.record(image, named: "component-\(specimen.rawValue)", as: .png)
+    }
+
     @Test("Render and attach", arguments: DirectionShot.shots)
     func rendersAndAttaches(_ shot: DirectionShot.Shot) async throws {
         // The localization the app's strings resolve to, not `Locale.current`. When the script names the language it set, a

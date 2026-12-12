@@ -7,6 +7,7 @@ enum DirectionGlyph: String, CaseIterable, Shape {
     case addFoodBag
     case spo2Lungs
     case spo2Measurement
+    case trainTab
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
@@ -106,6 +107,22 @@ enum DirectionGlyph: String, CaseIterable, Shape {
             path.closeSubpath()
             path.move(to: CGPoint(x: 8.8, y: 7.3588))
             path.addLine(to: CGPoint(x: 8.8, y: 7.2))
+        case .trainTab:
+            // Traced from the 22 pt Train glyph in nodes 131:547 and 131:566.
+            side = 22
+            stroke = 1.76
+            path.addEllipse(in: CGRect(x: 12.1, y: 2.9, width: 3.5, height: 3.5))
+            path.move(to: CGPoint(x: 6, y: 10.7))
+            path.addLine(to: CGPoint(x: 9.8, y: 7.6))
+            path.addLine(to: CGPoint(x: 12.8, y: 9.7))
+            path.addLine(to: CGPoint(x: 15, y: 13))
+            path.addLine(to: CGPoint(x: 17.6, y: 13.4))
+            path.move(to: CGPoint(x: 9.8, y: 7.6))
+            path.addLine(to: CGPoint(x: 9.2, y: 13.2))
+            path.addLine(to: CGPoint(x: 4.6, y: 17.4))
+            path.move(to: CGPoint(x: 9.2, y: 13.2))
+            path.addLine(to: CGPoint(x: 12.4, y: 15.7))
+            path.addLine(to: CGPoint(x: 12, y: 19.6))
         }
         path = path.strokedPath(StrokeStyle(lineWidth: stroke, lineCap: .round, lineJoin: .round))
         let transform = CGAffineTransform(a: rect.width / side, b: 0, c: 0, d: rect.height / side,

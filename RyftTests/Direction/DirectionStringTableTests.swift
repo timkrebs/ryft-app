@@ -198,7 +198,7 @@ enum DirectionStringRules {
 }
 
 /// T5 (entry.md §3): every localized use in `Ryft/Direction/` names table `Direction`, every key named is in
-/// `Ryft/Direction/Resources/Direction.xcstrings`, and the catalog is exactly `strings.json`'s 527 keys, each in English and German,
+/// `Ryft/Direction/Resources/Direction.xcstrings`, and the catalog is the union of the export and prototype keys, each in English and German,
 /// every plural with `one` and `other` in both.
 @MainActor
 @Suite("T5: the Direction string table")
@@ -222,18 +222,22 @@ struct DirectionStringTableTests {
 
     static func expectedKeys() throws -> Set<String> {
         let source = try json(stringsPath)
-        return Set(try #require(source["strings"] as? [String: Any], "no strings in \(stringsPath)").keys)
+        let extra = try json("scripts/direction-strings-extra.json")
+        let exported = Set(try #require(source["strings"] as? [String: Any]).keys)
+        let prototype = Set(try #require(extra["strings"] as? [String: Any]).keys)
+        #expect(exported.count == 527)
+        #expect(exported.isDisjoint(with: prototype))
+        return exported.union(prototype)
     }
 
-    @Test("The catalog's source language is English and its keys are exactly strings.json's 527")
+    @Test("The catalog's source language is English and it contains every export and prototype key")
     func catalogHasExactlyTheKeys() throws {
         let catalog = try Self.json(Self.catalogPath)
         #expect(catalog["sourceLanguage"] as? String == "en")
         let keys = Set(try Self.catalogStrings().keys)
         let expected = try Self.expectedKeys()
-        #expect(expected.count == 527, "strings.json holds \(expected.count) keys")
-        #expect(keys.count == 527, "the catalog holds \(keys.count) keys")
-        #expect(keys.subtracting(expected).sorted().isEmpty, "keys not in strings.json: \(keys.subtracting(expected).sorted())")
+        #expect(keys.count == 543, "the catalog holds \(keys.count) keys")
+        #expect(keys.subtracting(expected).sorted().isEmpty, "keys absent from both sources: \(keys.subtracting(expected).sorted())")
         #expect(expected.subtracting(keys).sorted().isEmpty, "keys missing from the catalog: \(expected.subtracting(keys).sorted())")
     }
 

@@ -71,8 +71,10 @@ extension View {
     /// `DirectionEffect.glass.backdropFrame(around:)` of the glass: its top leading corner sits `backdropOutset` above and
     /// left of the glass's, and it reaches as far past every other edge. Draw it from that rect's origin in the content
     /// so the blurred copy lines up.
-    func directionGlass<Backdrop: View>(backdrop: Backdrop, in shape: some Shape) -> some View {
-        directionEffect(.glass, backdrop: backdrop, in: shape)
+    func directionGlass<Backdrop: View>(backdrop: Backdrop, in shape: some Shape, shadowUnderFill: Bool = false) -> some View {
+        background {
+            DirectionEffectSurface(effect: .glass, backdrop: backdrop, shape: shape, shadowUnderFill: shadowUnderFill)
+        }
     }
 
     /// Any Direction effect behind this view, over a blurred copy of `backdrop` (see `directionGlass`).
@@ -96,6 +98,7 @@ private struct DirectionEffectSurface<Backdrop: View, S: Shape>: View {
     let effect: DirectionEffect
     let backdrop: Backdrop?
     let shape: S
+    var shadowUnderFill = false
 
     var body: some View {
         ZStack {
@@ -108,6 +111,16 @@ private struct DirectionEffectSurface<Backdrop: View, S: Shape>: View {
                     .blur(radius: effect.blurRadius, opaque: true)
                     .padding(-effect.backdropOutset)
                     .clipShape(shape)
+            }
+            if shadowUnderFill {
+                // 131:542 and the circle disks. The saved 144:1547 SVG composites its shadow
+                // below the translucent SourceGraphic. The lower glass in both set PNGs shows this shading.
+                Canvas { context, size in
+                    let shadow = effect.shadow
+                    context.addFilter(.shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y, options: .shadowOnly))
+                    context.fill(shape.path(in: CGRect(origin: .zero, size: size)), with: .color(DirectionColor.carbon))
+                }
+                .clipShape(shape)
             }
             shape.fill(effect.fill.color.opacity(effect.fillOpacity))
             if let edge = effect.edgeOpacity {

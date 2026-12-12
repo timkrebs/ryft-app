@@ -53,6 +53,11 @@ def main():
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     source = json.loads((DOCS / "strings.json").read_text())["strings"]
+    extra = json.loads(Path(__file__).with_name("direction-strings-extra.json").read_text())["strings"]
+    duplicates = source.keys() & extra.keys()
+    if duplicates:
+        raise ValueError(f"Prototype keys duplicate the Figma export: {', '.join(sorted(duplicates))}")
+    source.update(extra)
     formats = json.loads(FORMATS.read_text())
     overlap = GERMAN.keys() & formats.keys()
     if overlap:

@@ -4,12 +4,15 @@
 --status-band and --home-band exclude rows at the top and bottom respectively.
 The defaults cover the frame's time/status glyphs and its bottom home indicator.
 The visual difference retains all in-band differences, including type and AA.
-The gate compares connected flat surfaces (including nested fills) and thin rules.
+The gate samples raw flat interiors and isolated rules. Shape edges and declared
+text runs are measured at 1 pt, including the contour of the component canvas.
 Font rasterization is reviewed visually on the original 3x capture.
 """
 import argparse
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
+import re
 import struct
 from typing import Optional
 import unittest
@@ -169,20 +172,179 @@ def downsample(image):
     return Image(rows)
 
 
+def text_windows(slug):
+    """Text-only search areas between neighbouring layers in figma/components/<slug>.tsx.
+    These identify the run, never its expected ink bounds. Both rasters are measured.
+    """
+    if slug == "tab-bar":
+        return [(x+72*i-20, 54, x+72*i+20, 72)
+                for x in (60, 447, 834, 1221) for i in range(4)]
+    if slug == "select-row":
+        windows = []
+        for i in range(8):
+            x = 20 + i*385
+            if i % 2:
+                windows.extend([(x+10, 29, x+185, 54), (x+10, 54, x+185, 77)])
+            else:
+                windows.append((x+10, 30, x+185, 67))
+        return windows
+    if slug and slug.startswith("button-"):
+        return [(60, 8, 301, 39)]
+    return {
+        "chip": [(30, 26, 73, 46), (116, 26, 159, 46), (213, 26, 255, 46)],
+        "input-field": [(10, 6, 100, 25), (10, 25, 100, 51)],
+        "segmented": [(28, 6, 153, 30), (195, 6, 341, 30)],
+        "banner": [(55, 6, 300, 30), (55, 30, 300, 50)],
+        "list-row": [(52, 12, 210, 41), (295, 12, 334, 41)],
+        "metric-tile": [(35, 7, 126, 36), (9, 36, 37, 67), (37, 36, 58, 67), (103, 37, 173, 64)],
+        "score-ring": [(28, 29, 94, 86)],
+        "dial": [(39, 38, 101, 100)],
+        "sleep-dial": [(109, 46, 142, 70), (181, 113, 204, 139), (110, 183, 142, 203),
+                       (46, 113, 70, 136), (65, 92, 181, 136), (90, 136, 158, 158)],
+    }.get(slug, [])
+
+
+def channel_distance(a, b):
+    return max(abs(x-y) for x, y in zip(rgb(a), rgb(b)))
+
+
+def dominant_ink(image, window, scale=1):
+    """Sample the mode of the highest-coverage ink, before geometry downsampling."""
+    left, top, right, bottom = (v * scale for v in window)
+    samples = Counter()
+    for y in range(top, bottom):
+        grounds = image.pixel(left, y), image.pixel(right-1, y)
+        for x in range(left, right):
+            color = image.pixel(x, y)
+            contrast = min(channel_distance(color, ground) for ground in grounds)
+            if contrast >= 16:
+                samples[contrast, color] += 1
+    if not samples:
+        return None
+    peak = max(contrast for contrast, _ in samples)
+    # A glass ground can vary by a couple of channel levels across the glyphs.
+    # This selects core pixels. The selected RGB is still compared byte for byte.
+    core = Counter()
+    for (contrast, color), count in samples.items():
+        if contrast >= peak-2:
+            core[color] += count
+    return core.most_common(1)[0][0]
+
+
+def extract_runs(image, windows):
+    """Lift only ink from the line's ground; preserve the ground outside the ink.
+    Use each scanline's ground so a label on glass can span a vertical shade change.
+    """
+    clean = Image(image.rows.copy())
+    boxes = []
+    for left, top, right, bottom in windows:
+        ink = []
+        for y in range(top, bottom):
+            row = [image.pixel(x, y) for x in range(left, right)]
+            # The ends of a text lane are outside the ink. Use the closer
+            # ground on shaded surfaces, where the endpoints may differ.
+            grounds = row[0], row[-1]
+            for x, color in enumerate(row, left):
+                if min(channel_distance(g, color) for g in grounds) >= 16:
+                    ink.append((x, y))
+        if ink:
+            pixels = set(ink)
+            xs, ys = zip(*ink)
+            x0, y0, x1, y1 = min(xs), min(ys), max(xs)+1, max(ys)+1
+            boxes.append((x0, y0, x1, y1))
+            for y in range(max(top, y0-1), min(bottom, y1+1)):
+                # Remove only the measured run. Background elsewhere in the
+                # search area, including a one-step colour change, stays intact.
+                ground = image.pixel(left, y)
+                # The immediately adjacent fringe belongs to the same ink. Preserve
+                # uniform flat paint outside the ink even if it is only one step off.
+                start, end = max(left, x0-1), min(right, x1+1)
+                for x in range(start, end):
+                    in_run = x0 <= x < x1 and y0 <= y < y1
+                    if in_run or any((x+dx, y+dy) in pixels for dy in (-1, 0, 1) for dx in (-1, 0, 1)):
+                        clean.box(x, y, 1, 1, ground)
+        else:
+            boxes.append(None)
+    return clean, boxes
+
+
+def flatten_shape_edges(pixels, w):
+    """Assign a transition pixel to the nearer side of a local two-paint edge.
+    Both endpoints must occur in flat interiors or uniform rules. Never change a
+    solid colour, or a pixel just because it is close to a known colour.
+    """
+    h = len(pixels) // w
+    anchors = bytearray(len(pixels))
+    corners = {pixels[i] for i in (0, w-1, (h-1)*w, h*w-1)}
+    # Mark verified flat paint, not short terraces of the dithered curve.
+    for y in range(h):
+        for x in range(w):
+            i = y*w+x
+            c = pixels[i]
+            if x >= 2 and y >= 2 and pixels[i-2] == pixels[i-w] == pixels[i-2*w] == c:
+                if all(pixels[j] == c for row in (i, i-w, i-2*w) for j in range(row-2, row+1)):
+                    for row in (i, i-w, i-2*w):
+                        anchors[row-2:row+1] = b"\x01"*3
+            if anchors[i]:
+                continue
+            if (x >= 7 and 0 < y < h-1 and pixels[i-w] == pixels[i+w] != c
+                    and all(pixels[i-k] == c for k in range(1, 8))):
+                anchors[i-7:i+1] = b"\x01"*8
+            if (y >= 7 and 0 < x < w-1 and pixels[i-1] == pixels[i+1] != c
+                    and all(pixels[i-k*w] == c for k in range(1, 8))):
+                for k in range(8):
+                    anchors[i-k*w] = 1
+    output = pixels.copy()
+    for i, color in enumerate(pixels):
+        if anchors[i]:
+            continue
+        y, x = divmod(i, w)
+        nearby = {pixels[j] for yy in range(max(0, y-2), min(h, y+3))
+                  for j in range(yy*w+max(0, x-2), yy*w+min(w, x+3)) if anchors[j]}
+        if color in nearby or not nearby:
+            continue
+        # Where a shape touches the crop the opposite paint can be outside
+        # the raster. A 3 x 3 anchor cannot fit on that side if the
+        # edge is within three pixels of the crop.
+        at_crop = min(x, w-1-x, y, h-1-y) < 3
+        others = nearby | corners if at_crop else nearby
+        best = None
+        for a in nearby:
+            for b in others - {a}:
+                va, vb, vc = rgb(a), rgb(b), rgb(color)
+                axis = max(range(3), key=lambda k: abs(va[k]-vb[k]))
+                t = (vc[axis]-va[axis]) / (vb[axis]-va[axis])
+                t = max(0, min(1, t))
+                residual = max(abs(v-(u+t*(z-u))) for u, z, v in zip(va, vb, vc))
+                # Figma dithers a partially covered pixel by up to two channel
+                # steps plus rounding to the nearest byte. Only use this fit for geometry.
+                if residual <= 2.5:
+                    candidate = (residual, -abs(va[axis]-vb[axis]), a if t < 0.5 else b)
+                    if best is None or candidate < best:
+                        best = candidate
+        if best:
+            output[i] = best[2]
+    return output
+
+
 @dataclass(frozen=True)
 class Region:
     box: tuple  # x, y, width, height
     color: Optional[int]  # Uniform fill or rule colour; strokes have geometry only.
     sample: tuple  # Centre of a uniform interior patch, when available.
 
+    canvas_edges: Optional[set] = None
+
     @property
     def kind(self):
+        if self.canvas_edges is not None:
+            return "canvas"
         if self.sample:
             return "fill"
         return "stroke" if self.color is None else "rule"
 
 
-def regions(image, top, bottom):
+def regions(image, top, bottom, canvas=None, original=None):
     """Four-connected equal-colour regions; keep interiors and isolated uniform rules.
 
     Largest uniform square ending at each pixel gives an actual interior sample
@@ -192,14 +354,24 @@ def regions(image, top, bottom):
     w = image.width
     pixels = [r << 16 | g << 8 | b for row in image.rows[top:image.height-bottom]
               for r, g, b in struct.iter_unpack("BBB", row)]
+    raw = pixels if original is None else [r << 16 | g << 8 | b for row in original.rows[top:image.height-bottom]
+                                           for r, g, b in struct.iter_unpack("BBB", row)]
+    pixels = flatten_shape_edges(pixels, w)
     n = len(pixels)
-    squares = [1] * n
+    squares = [int(a == b) for a, b in zip(raw, pixels)]
+    coverage = [1] * n
     for i in range(w+1, n):
         if i % w and pixels[i] == pixels[i-1] == pixels[i-w] == pixels[i-w-1]:
+            coverage[i] += min(coverage[i-1], coverage[i-w], coverage[i-w-1])
+        if i % w and raw[i] == raw[i-1] == raw[i-w] == raw[i-w-1] == pixels[i]:
             squares[i] += min(squares[i-1], squares[i-w], squares[i-w-1])
     labels = [0] * n
     surfaces = set()
     result = []
+    # The catalog canvas continues outside the crop. A tangency can split
+    # it into two islands in just one renderer. Compare its visible contour.
+    rim = [i for i in range(n) if pixels[i] == canvas and
+           (i < w or i >= n-w or i % w in (0, w-1))] if canvas is not None else []
     for seed, color in enumerate(pixels):
         if labels[seed]:
             continue
@@ -209,22 +381,37 @@ def regions(image, top, bottom):
         x0 = x1 = seed % w
         y0 = y1 = seed // w
         area = 0
+        covered_side = 0
+        canvas_edges = set() if color == canvas else None
+        exterior = False
         while stack:
             i = stack.pop()
             y, x = divmod(i, w)
             area += 1
+            covered_side = max(covered_side, coverage[i])
             x0, x1 = min(x0, x), max(x1, x)
             y0, y1 = min(y0, y), max(y1, y)
             if squares[i] > squares[best]:
                 best = i
+            if rim and color == canvas and (i < w or i >= n-w or x in (0, w-1)):
+                exterior = True
+                for j in rim:
+                    if not labels[j]:
+                        labels[j] = seed+1
+                        stack.append(j)
+                rim = []
             for j in (i-w, i+w, i-1 if x else -1, i+1 if x+1 < w else -1):
+                if canvas_edges is not None and 0 <= j < n and pixels[j] != color:
+                    canvas_edges.add((x, y+top))
                 if 0 <= j < n and not labels[j] and pixels[j] == color:
                     labels[j] = seed+1
                     stack.append(j)
         width, height = x1-x0+1, y1-y0+1
         side = squares[best]
         # Large, irregular ground regions can surround other fills.
-        if side >= 4 and (side >= 12 or area >= width * height * 0.62):
+        # A small disk can have a 4 pt covered core and only a 3 pt
+        # exact-colour core at a fractional pixel origin. Sample the latter.
+        if side >= 3 and (exterior or covered_side >= 4 and (side >= 12 or area >= width * height * 0.62)):
             sample = (best % w - side//2, best // w - side//2 + top)
         else:
             # One- or two-point separator on a common ground, unlike an AA fringe.
@@ -235,11 +422,27 @@ def regions(image, top, bottom):
                 rule = pixels[y*w+x0-1] == pixels[y*w+x1+1]
             else:
                 rule = False
+            # Rounded stroke ends and adjoining ink belong to the same stroke.
+            # Only an isolated, uniformly painted rectangle is a colour-checked rule.
+            if rule:
+                surround = {raw[yy*w+xx] for yy in range(max(0, y0-1), min(n//w, y1+2))
+                            for xx in range(max(0, x0-1), min(w, x1+2))
+                            if yy < y0 or yy > y1 or xx < x0 or xx > x1}
+                rule = len(surround) == 1 and all(raw[yy*w+xx] == color for yy in range(y0, y1+1)
+                                                  for xx in range(x0, x1+1))
             if not rule or area != width * height:
                 continue
             sample = ()
+        if exterior:
+            # At the crop boundary the same edge may lie just outside one
+            # raster and just inside the other (for example a tangent disk).
+            h = n // w
+            canvas_edges.update((x, top-1) for x in range(w) if pixels[x] != canvas)
+            canvas_edges.update((x, top+h) for x in range(w) if pixels[n-w+x] != canvas)
+            canvas_edges.update((-1, top+y) for y in range(h) if pixels[y*w] != canvas)
+            canvas_edges.update((w, top+y) for y in range(h) if pixels[(y+1)*w-1] != canvas)
         surfaces.add(seed+1)
-        result.append(Region((x0, y0+top, width, height), color, sample))
+        result.append(Region((x0, y0+top, width, height), color, sample, canvas_edges if exterior else None))
     strokes, skipped = stroke_regions(pixels, labels, surfaces, w, top)
     return result + strokes, skipped
 
@@ -286,9 +489,31 @@ def stroke_regions(pixels, labels, surfaces, w, top):
     return result, skipped
 
 
-def compare(capture, reference, top, bottom):
-    expected, skipped_ref = regions(reference, top, bottom)
-    actual, skipped_cap = regions(capture, top, bottom)
+def edges(box):
+    x, y, w, h = box
+    return x, y, x+w, y+h
+
+
+def compare(capture, reference, top, bottom, windows=(), canvas=None, native_capture=None, reference_inks=None):
+    original_capture, original_reference = capture, reference
+    capture, actual_runs = extract_runs(capture, windows)
+    reference, expected_runs = extract_runs(reference, windows)
+    errors = []
+    ink_source = native_capture or original_capture
+    scale = ink_source.width // capture.width
+    for index, (window, a, b) in enumerate(zip(windows, expected_runs, actual_runs)):
+        if not a or not b or max(abs(x-y) for x, y in zip(a, b)) > 1:
+            errors.append(f"Text edges in {window}: expected {a}, found {b}")
+        if a and b:
+            wanted = (reference_inks or {}).get(index)
+            if wanted is None:
+                wanted = dominant_ink(original_reference, window)
+            found = dominant_ink(ink_source, window, scale)
+            if wanted != found:
+                actual = "absent" if found is None else f"#{found:06X}"
+                errors.append(f"Text ink in {window}: expected #{wanted:06X}, found {actual}")
+    expected, skipped_ref = regions(reference, top, bottom, canvas, original_reference if windows else None)
+    actual, skipped_cap = regions(capture, top, bottom, canvas, original_capture if windows else None)
     skipped = set(skipped_ref + skipped_cap)
     if top:
         skipped.add((0, 0, reference.width, top))
@@ -301,17 +526,23 @@ def compare(capture, reference, top, bottom):
         for j, b in enumerate(actual):
             if a.kind != b.kind:
                 continue
-            deltas = [abs(x-y) for x, y in zip(a.box, b.box)]
+            deltas = [abs(x-y) for x, y in zip(edges(a.box), edges(b.box))]
             candidates.append((max(deltas), sum(deltas), a.color != b.color, i, j))
     used, paired = set(), set()
-    errors = []
     for distance, _, _, i, j in sorted(candidates):
         if i in used or j in paired:
             continue
         a, b = expected[i], actual[j]
         used.add(i)
         paired.add(j)
-        if distance > 1:
+        if a.kind == "canvas":
+            for points, other in ((a.canvas_edges, b.canvas_edges), (b.canvas_edges, a.canvas_edges)):
+                unmatched = next(((x, y) for x, y in sorted(points) if not any(
+                    (x+dx, y+dy) in other for dy in (-1, 0, 1) for dx in (-1, 0, 1))), None)
+                if unmatched:
+                    errors.append(f"Canvas contour exceeds 1 pt at {unmatched}")
+                    break
+        elif distance > 1:
             errors.append(f"Geometry (x, y, w, h): expected {a.box}, found {b.box}")
         if a.kind == "rule" and a.color != b.color:
             errors.append(f"Rule colour at {a.box}: expected #{a.color:06X}, found #{b.color:06X}")
@@ -320,16 +551,22 @@ def compare(capture, reference, top, bottom):
             x = a.sample[0] + b.box[0] - a.box[0]
             y = a.sample[1] + b.box[1] - a.box[1]
             found = b.color
-            if distance <= 1:
-                found = capture.pixel(x, y)
+            sample = b.sample
+            if distance <= 1 and 0 < x < capture.width-1 and 0 < y < capture.height-1:
+                patch = {original_capture.pixel(xx, yy) for yy in range(y-1, y+2) for xx in range(x-1, x+2)}
+                if len(patch) == 1:
+                    found, = patch
+                    sample = (x, y)
             if found != a.color or b.color != a.color:
-                errors.append(f"Flat fill at {a.sample}: expected #{a.color:06X}, sample #{found:06X}, region #{b.color:06X} in {b.box}")
+                errors.append(f"Flat fill: reference #{a.color:06X} at {a.sample}, capture #{found:06X} at {sample}, "
+                              f"region #{b.color:06X} in {b.box}")
     for label, regions_found, paired_indices in (("Missing", expected, used), ("Extra", actual, paired)):
         for i, region in enumerate(regions_found):
             if i not in paired_indices:
                 errors.append(f"{label} region {region.box}")
                 skipped.add(region.box)
-    summary = [f"Compared {len(used)} pairs and {sum(bool(expected[i].sample) for i in used)} flat reference fills."]
+    summary = [f"Compared {len(used)} shape pairs, {len(windows)} text runs and "
+               f"{sum(bool(expected[i].sample) for i in used)} flat reference fills."]
     summary.extend(f"Not compared: {box}" for box in sorted(skipped))
     return errors, "\n".join(summary)
 
@@ -380,6 +617,43 @@ def artifacts(out, capture, reference, top, bottom, report):
     (out / "report.txt").write_text(report + "\n", encoding="utf-8")
 
 
+def component_sizes():
+    index = Path(__file__).resolve().parents[1] / "docs/work/2026-12-12-direction-ui/figma/components.md"
+    rows = re.findall(r"^\| ([\w-]+) \| [^|]+ \| `[\d:]+` \| (\d+) × (\d+) \|", index.read_text(), re.M)
+    return {slug: (int(width), int(height)) for slug, width, height in rows}
+
+
+def png_size(data):
+    if data[:8] != SIGNATURE or data[12:16] != b"IHDR" or len(data) < 24:
+        raise ValueError("Expected a PNG header")
+    return struct.unpack_from(">II", data, 16)
+
+
+def native_component_images(capture, reference, slug, node_size=None):
+    cw, ch = png_size(capture)
+    w, h = node_size or (cw // 3, ch // 3)
+    cap = decode(capture, (3*w, 3*h))
+    rw, rh = png_size(reference)
+    dx, dy = rw-w, rh-h
+    if dx < 0 or dy < 0:
+        raise ValueError(f"Reference {rw} × {rh} is smaller than the {w} × {h} node")
+    # 138:1857: the two 30 pt handles' exported shadow bounds reach
+    # 2 pt above and 4 pt to the right of the node (sleep-dial.tsx).
+    if slug == "sleep-dial" and (dx, dy) == (4, 2):
+        left, top = 0, dy
+    else:
+        if dx % 2 or dy % 2:
+            raise ValueError(f"Unmeasured asymmetric reference border {dx} × {dy} for {slug}")
+        left, top = dx//2, dy//2
+    ref = decode(reference, (rw, rh)).crop(left, top, w, h)
+    return cap, ref
+
+
+def component_images(capture, reference, slug, node_size=None):
+    cap, ref = native_component_images(capture, reference, slug, node_size)
+    return downsample(cap), ref
+
+
 class ComparisonTests(unittest.TestCase):
     def example(self, offset=0, width=20, color=0xEEEEEE):
         image = Image.solid(80, 80, 0xFFFFFF)
@@ -397,6 +671,63 @@ class ComparisonTests(unittest.TestCase):
     def test_flat_color(self):
         errors, _ = compare(self.example(color=0xEEEEEF), self.example(), 4, 4)
         self.assertTrue(any("Flat fill" in error for error in errors))
+
+    def test_text_run_edges(self):
+        window = [(10, 20, 70, 50)]
+        def letters(dx=0, dy=0, variation=False):
+            image = Image.solid(80, 60, 0xFFFFFF)
+            for x in (20, 27, 34, 41):
+                image.box(x+dx, 28+dy, 2, 10, 0x151515)
+                image.box(x+dx, 28+dy, 5, 2, 0x151515)
+                if variation:
+                    image.box(x+dx+2, 31+dy, 3, 5, 0x606060)
+            return image
+        reference = letters()
+        for dx, dy in ((0, 0), (1, -1), (-1, 1), (2, 0), (0, -2)):
+            errors, _ = compare(letters(dx, dy, variation=True), reference, 0, 0, window)
+            self.assertEqual(bool(errors), max(abs(dx), abs(dy)) > 1)
+        extra = letters()
+        extra.box(55, 37, 5, 5, 0xFFFFFE)
+        self.assertTrue(compare(extra, reference, 0, 0, window)[0])
+
+    def test_dominant_text_ink(self):
+        window = [(4, 4, 24, 18)]
+        ref = Image.solid(28, 22, 0xFFFFFF)
+        ref.box(8, 8, 6, 6, 0x151515)
+        ref.box(8, 7, 6, 1, 0x787878)
+        cap = Image.solid(84, 66, 0xFFFFFF)
+        cap.box(24, 24, 18, 18, 0x151515)
+        cap.box(24, 22, 18, 2, 0x606060)
+        self.assertFalse(compare(downsample(cap), ref, 0, 0, window, native_capture=cap)[0])
+        cap.box(24, 24, 18, 18, 0x151516)
+        errors, _ = compare(downsample(cap), ref, 0, 0, window, native_capture=cap)
+        self.assertEqual(errors, ["Text ink in (4, 4, 24, 18): expected #151515, found #151516"])
+
+    def test_opposite_edge(self):
+        # Left and width each move by one; the right edge moves by two.
+        self.assertTrue(compare(self.example(1, width=21), self.example(), 4, 4)[0])
+
+    def test_shape_fringe_and_interior(self):
+        reference, capture = self.example(), self.example()
+        for y in range(28, 44):
+            # Two stair-stepped rasterizations of the same slant.
+            inset = (y-28)//2
+            for image, fringe in ((reference, 0xF5F5F5), (capture, 0xF9F9F9)):
+                image.box(20, y, inset, 1, 0xFFFFFF)
+                image.box(20+inset, y, 1, 1, fringe)
+        self.assertFalse(compare(capture, reference, 4, 4)[0])
+        capture.box(31, 32, 6, 6, 0xEEEEEF)
+        self.assertTrue(compare(capture, reference, 4, 4)[0])
+
+    def test_canvas_tangency(self):
+        canvas = 0xF5F5F5
+        a = Image.solid(40, 40, canvas)
+        a.box(3, 0, 34, 39, 0x989898)
+        b = Image(list(a.rows))
+        b.box(3, 39, 34, 1, 0x989898)
+        self.assertFalse(compare(a, b, 0, 0, canvas=canvas)[0])
+        b.box(12, 0, 6, 8, canvas)
+        self.assertTrue(compare(a, b, 0, 0, canvas=canvas)[0])
 
     def test_antialias(self):
         reference, capture = self.example(), self.example()
@@ -458,6 +789,19 @@ class ComparisonTests(unittest.TestCase):
             capture.box(22+34*i, 62, 30, 30, 0x010101)
         self.assertEqual(len(specimen(capture, STATUS_BAND, HOME_BAND)[0]), 10)
 
+    def test_component_at_native_size(self):
+        for border in (0, 3):
+            ref = Image.solid(20+2*border, 10+2*border, 0x777777)
+            ref.box(border, border, 20, 10, 0xFFFFFF)
+            ref.box(border+5, border, 8, 4, 0)
+            cap = Image.solid(60, 30, 0xFFFFFF)
+            cap.box(15, 0, 24, 12, 0)
+            a, b = component_images(png_bytes(cap), png_bytes(ref), "fixture", (20, 10))
+            self.assertFalse(compare(a, b, 0, 0)[0])
+            cap.box(15, 0, 24, 12, 0x010000)
+            a, b = component_images(png_bytes(cap), png_bytes(ref), "fixture", (20, 10))
+            self.assertTrue(any("Flat fill" in e for e in compare(a, b, 0, 0)[0]))
+
     def test_png_and_block_average(self):
         image = Image.solid(3, 3, 0x0C1824)
         image.box(0, 0, 1, 1, 0x152136)
@@ -469,6 +813,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture", type=Path, nargs="?")
     parser.add_argument("reference", type=Path, nargs="?")
+    parser.add_argument("--component", action="store_true", help="compare a component set or master at its native node size")
     parser.add_argument("--specimen", type=Path, metavar="CAPTURE")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--status-band", type=int, default=STATUS_BAND, help="excluded top rows in pt (48)")
@@ -478,24 +823,41 @@ def main():
     if args.self_test:
         suite = unittest.defaultTestLoader.loadTestsFromTestCase(ComparisonTests)
         return int(not unittest.TextTestRunner().run(suite).wasSuccessful())
-    if not args.out or (args.specimen and (args.capture or args.reference)) or not (args.specimen or (args.capture and args.reference)):
+    if not args.out or (args.specimen and (args.capture or args.reference or args.component)) or not (args.specimen or (args.capture and args.reference)):
         parser.error("Supply CAPTURE REFERENCE --out DIR or --specimen CAPTURE --out DIR")
     top, bottom = args.status_band, args.home_band
     if min(top, bottom) < 0 or top+bottom >= HEIGHT:
         parser.error("Bands must leave at least one visible row")
+    native, reference_inks = None, {}
     try:
-        cap = downsample(decode((args.specimen or args.capture).read_bytes(), (WIDTH*3, HEIGHT*3)))
+        if args.component:
+            slug = args.reference.stem
+            native, ref = native_component_images(args.capture.read_bytes(), args.reference.read_bytes(), slug, component_sizes().get(slug))
+            cap = downsample(native)
+            # The tiny percent sign has no fully covered reference pixel at 1×.
+            # 131:849 explicitly specifies Muted. Sample the capture normally.
+            if slug == "metric-tile":
+                reference_inks[2] = 0x6C6C73
+            top = bottom = 0
+        else:
+            cap = downsample(decode((args.specimen or args.capture).read_bytes(), (WIDTH*3, HEIGHT*3)))
         if args.specimen:
             errors, ref = specimen(cap, top, bottom)
             summary = "Expected specimen strip on left, capture on right."
         else:
-            ref = decode(args.reference.read_bytes(), (WIDTH+2*BORDER, HEIGHT+2*BORDER)).crop(BORDER, BORDER, WIDTH, HEIGHT)
-            errors, summary = compare(cap, ref, top, bottom)
-        report = "\n".join([summary, f"Excluded {top} top and {bottom} bottom rows.", *errors, "FAIL" if errors else "PASS"])
+            if not args.component:
+                ref = decode(args.reference.read_bytes(), (WIDTH+2*BORDER, HEIGHT+2*BORDER)).crop(BORDER, BORDER, WIDTH, HEIGHT)
+            errors, summary = compare(cap, ref, top, bottom, text_windows(slug) if args.component else (),
+                                      canvas=0xF5F5F5 if args.component else None, native_capture=native, reference_inks=reference_inks)
+        verdict = f"FAIL: {len(errors)} differences" if args.component and errors else ("FAIL" if errors else "PASS")
+        report = "\n".join([summary, f"Excluded {top} top and {bottom} bottom rows.", *errors, verdict])
         artifacts(args.out, cap, ref, top, bottom, report)
         print(report)
         return int(bool(errors))
     except (OSError, ValueError, struct.error, zlib.error) as error:
+        if args.component:
+            print(f"{error}\nFAIL: 1 differences")
+            return 2
         parser.exit(2, f"{parser.prog}: {error}\n")
 
 

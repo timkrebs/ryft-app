@@ -1241,6 +1241,23 @@
         }
       }
     },
+    "back" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
+          }
+        }
+      }
+    },
     "based_on_your_goals" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1591,6 +1608,23 @@
         }
       }
     },
+    "calendar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalender"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calendar"
+          }
+        }
+      }
+    },
     "calendar_age_31" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1774,6 +1808,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose everything you use. You can change it later."
+          }
+        }
+      }
+    },
+    "close" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schließen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
           }
         }
       }
@@ -2233,6 +2284,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete account"
+          }
+        }
+      }
+    },
+    "delta_vs_days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ggü. %2$@ T."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ vs. %2$@d"
           }
         }
       }
@@ -3868,6 +3936,23 @@
         }
       }
     },
+    "info" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Info"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Info"
+          }
+        }
+      }
+    },
     "kcal_day" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3915,6 +4000,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Know what your body\nis ready for."
+          }
+        }
+      }
+    },
+    "label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschriftung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Label"
           }
         }
       }
@@ -5787,6 +5889,23 @@
         }
       }
     },
+    "option_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optionstitel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Option title"
+          }
+        }
+      }
+    },
     "optional_helps_improve_ryft" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6123,6 +6242,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Proposals you accept or decline."
+          }
+        }
+      }
+    },
+    "protein" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein"
           }
         }
       }
@@ -6612,6 +6748,23 @@
         }
       }
     },
+    "rem" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "REM"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "REM"
+          }
+        }
+      }
+    },
     "remaining" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6914,6 +7067,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "RYFT is not a medical device and does not replace professional medical advice."
+          }
+        }
+      }
+    },
+    "ryft_monogram" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "R"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "R"
           }
         }
       }
@@ -7309,6 +7479,23 @@
         }
       }
     },
+    "settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
+          }
+        }
+      }
+    },
     "sex" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7322,6 +7509,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sex"
+          }
+        }
+      }
+    },
+    "share" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teilen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share"
           }
         }
       }
@@ -7887,6 +8091,23 @@
         }
       }
     },
+    "step_of_total" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schritt %1$@ von %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Step %1$@ of %2$@"
+          }
+        }
+      }
+    },
     "steps" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8091,6 +8312,23 @@
         }
       }
     },
+    "supporting_line" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ergänzende Zeile"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supporting line"
+          }
+        }
+      }
+    },
     "swimming" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8104,6 +8342,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Swimming"
+          }
+        }
+      }
+    },
+    "switch_control" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schalter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch"
           }
         }
       }
@@ -9059,6 +9314,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Used for your heart-rate zones and RYFT Age."
+          }
+        }
+      }
+    },
+    "value" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Value"
           }
         }
       }

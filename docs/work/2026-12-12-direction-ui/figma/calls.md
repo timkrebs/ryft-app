@@ -178,3 +178,23 @@
 | 176 | 2026-12-12 15:02:41 | get_screenshot | 144:1480 | Sleep detail · Loading | frames/144-1480.png | ok · 409 × 868 |
 | 177 | 2026-12-12 15:02:52 | get_design_context | 144:1690 | Train · Load · Loading | frames/144-1690.tsx, frames/144-1690.md | ok |
 | 178 | 2026-12-12 15:02:56 | get_screenshot | 144:1690 | Train · Load · Loading | frames/144-1690.png | ok · 409 × 868 |
+| 179 | 2026-12-12 17:45:57 | create_session | — | Begin batch 6 component screenshots | — | ok |
+| 180 | 2026-12-12 17:46:23 | get_screenshot | 131:617 | tab-bar | components/tab-bar.png | ok · 1564 × 102 |
+| 181 | 2026-12-12 17:46:32 | get_screenshot | 131:678 | circle-button | components/circle-button.png | ok · 528 × 80 |
+| 182 | 2026-12-12 17:46:42 | get_screenshot | 131:722 | progress | components/progress.png | ok · 1144 × 44 |
+| 183 | 2026-12-12 17:46:50 | get_screenshot | 131:730 | toggle | components/toggle.png | ok · 166 × 71 |
+| 184 | 2026-12-12 17:47:00 | get_screenshot | 131:780 | select-row | components/select-row.png | ok · 3096 × 108 |
+| 185 | 2026-12-12 17:47:09 | get_screenshot | 131:797 | chip | components/chip.png | ok · 284 × 72 |
+| 186 | 2026-12-12 17:47:19 | get_screenshot | 131:619 | button-primary | components/button-primary.png | ok · 361 × 56 |
+| 187 | 2026-12-12 17:47:29 | get_screenshot | 131:622 | button-secondary | components/button-secondary.png | ok · 361 × 56 |
+| 188 | 2026-12-12 17:47:38 | get_screenshot | 131:625 | button-dark | components/button-dark.png | ok · 361 × 56 |
+| 189 | 2026-12-12 17:47:47 | get_screenshot | 131:628 | button-quiet | components/button-quiet.png | ok · 361 × 44 |
+| 190 | 2026-12-12 17:47:57 | get_screenshot | 131:782 | input-field | components/input-field.png | ok · 361 × 60 |
+| 191 | 2026-12-12 17:48:07 | get_screenshot | 131:799 | segmented | components/segmented.png | ok · 361 × 36 |
+| 192 | 2026-12-12 17:48:16 | get_screenshot | 131:805 | card | components/card.png | ok · 365 × 120 |
+| 193 | 2026-12-12 17:48:26 | get_screenshot | 131:807 | banner | components/banner.png | ok · 365 × 58 |
+| 194 | 2026-12-12 17:48:35 | get_screenshot | 131:818 | list-row | components/list-row.png | ok · 365 × 52 |
+| 195 | 2026-12-12 17:48:44 | get_screenshot | 131:841 | metric-tile | components/metric-tile.png | ok · 178 × 76 |
+| 196 | 2026-12-12 17:48:53 | get_screenshot | 131:876 | score-ring | components/score-ring.png | ok · 120 × 120 |
+| 197 | 2026-12-12 17:49:04 | get_screenshot | 131:881 | dial | components/dial.png | ok · 140 × 140 |
+| 198 | 2026-12-12 17:49:13 | get_screenshot | 138:1857 | sleep-dial | components/sleep-dial.png | ok · 254 × 252 |

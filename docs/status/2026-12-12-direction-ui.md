@@ -52,3 +52,29 @@ Open:
 - The device checklist (T8, and the shake after the sheet closes).
 - D-L16's width check (slice 3).
 - The glass blur against Figma (slice 2).
+
+## Slice 2 · Components (2026-12-12)
+
+Done (local commit, not pushed):
+- All 56 components (31 variants in 6 sets, plus 25 masters) under `Ryft/Direction/Components/`, written by Codex in
+  three tasks by family: controls, surfaces, instruments. Each has a light `#Preview`.
+- The tab bar with its four active states and Quick Add. Circle buttons: a 40 pt visual with a 44 pt hit area.
+- The 8 select-row variants. The toggle is a styled system `Toggle`, and the Sign in with Apple button is a replica
+  (D-L9). The sleep dial can be dragged.
+- `DirectionComponentCatalog` lays out each set as Figma does. Each set is captured at its own size and compared with
+  `direction-compare.py --component` (D-L31).
+- 16 prototype-only string keys in `scripts/direction-strings-extra.json` (D-L29); the table now has 543 keys.
+- Compare (`compare.md`):
+  - 16 variants match.
+  - 28 differ for an accepted reason: the glass and baked shadows (D-L7), text runs 2–4 pt narrower (Inter revision,
+    unexplained), and the metric tile's D-L6 dot.
+  - 12 have no reference yet.
+- Reviews: the code-reviewer and the ui-validator, no blocking finding; all 11 should-fix findings fixed (`review.md`).
+
+Verified on the simulator only: every capture and hosted test (iPhone 15 Pro for captures, iPhone 17 Pro for the Unit
+plan). The components aren't reachable on the device yet: the root still shows the specimen until slice 3.
+
+Open:
+- 12 component screenshots, under 2026-12-13's Figma budget (D-L30). Their components are built and stay "reference
+  unread" until then.
+- The text-width difference of 2–4 pt against Figma's Inter. It doesn't occur with the default System typeface.

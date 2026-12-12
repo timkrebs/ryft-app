@@ -1,0 +1,68 @@
+{
+  "strings": {
+    "back": {
+      "en": "Back",
+      "de": "Zurück"
+    },
+    "calendar": {
+      "en": "Calendar",
+      "de": "Kalender"
+    },
+    "close": {
+      "en": "Close",
+      "de": "Schließen"
+    },
+    "delta_vs_days": {
+      "en": "%1$@ vs. %2$@d",
+      "de": "%1$@ ggü. %2$@ T."
+    },
+    "info": {
+      "en": "Info",
+      "de": "Info"
+    },
+    "label": {
+      "en": "Label",
+      "de": "Beschriftung"
+    },
+    "option_title": {
+      "en": "Option title",
+      "de": "Optionstitel"
+    },
+    "protein": {
+      "en": "Protein",
+      "de": "Protein"
+    },
+    "rem": {
+      "en": "REM",
+      "de": "REM"
+    },
+    "ryft_monogram": {
+      "en": "R",
+      "de": "R"
+    },
+    "settings": {
+      "en": "Settings",
+      "de": "Einstellungen"
+    },
+    "share": {
+      "en": "Share",
+      "de": "Teilen"
+    },
+    "step_of_total": {
+      "en": "Step %1$@ of %2$@",
+      "de": "Schritt %1$@ von %2$@"
+    },
+    "supporting_line": {
+      "en": "Supporting line",
+      "de": "Ergänzende Zeile"
+    },
+    "switch_control": {
+      "en": "Switch",
+      "de": "Schalter"
+    },
+    "value": {
+      "en": "Value",
+      "de": "Wert"
+    }
+  }
+}
