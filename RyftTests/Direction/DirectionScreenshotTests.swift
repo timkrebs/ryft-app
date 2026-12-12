@@ -1,0 +1,299 @@
+#if DEBUG
+import Foundation
+import ImageIO
+import SwiftUI
+import Testing
+import UIKit
+@testable import Ryft
+
+/// Only `make direction-shots` turns the capture on (`scripts/direction-shots.sh`; `xcodebuild` forwards
+/// `TEST_RUNNER_RYFT_DIRECTION_SHOTS=1` into the test process without the prefix). At file scope: the suite's own trait can't name a
+/// member of the suite (a circular macro reference).
+private let directionShotsEnabled = ProcessInfo.processInfo.environment["RYFT_DIRECTION_SHOTS"] == "1"
+
+/// What a capture is called and how it is laid out: shared by the capture host and the test that pins the names `make direction-shots`
+/// and `scripts/direction-compare.py` rely on.
+enum DirectionShot {
+    /// A screen of the prototype. Slice 1 has the specimen; the tabs and the rest are added by the slices that draw them.
+    enum Screen: String, CaseIterable, Sendable {
+        case specimen
+
+        /// The launch arguments the capture passes: Inter, so the text widths match Figma's (owner prompt → "Typeface").
+        var arguments: [String] {
+            switch self {
+            case .specimen: ["RYFT", "-DirectionFont", "inter"]
+            }
+        }
+    }
+
+    enum TextSize: String, Sendable {
+        case standard = "default"
+        case ax3
+
+        var category: UIContentSizeCategory {
+            switch self {
+            case .standard: .large
+            case .ax3: .accessibilityExtraLarge
+            }
+        }
+
+        var dynamicType: DynamicTypeSize {
+            switch self {
+            case .standard: .large
+            case .ax3: .accessibility3
+            }
+        }
+    }
+
+    /// 393 × 852 pt at 3x, as the comparison script expects (plan.md criterion 9).
+    static let size = CGSize(width: 393, height: 852)
+    static let scale: CGFloat = 3
+    /// The safe area of the iPhone the frames are 393 × 852 on (Dynamic Island, home indicator): the specimen starts under it. The
+    /// capture's window has exactly this, whatever the simulator it runs on has of its own (see `DirectionShotRenderer`).
+    static let safeArea = UIEdgeInsets(top: 59, left: 0, bottom: 34, right: 0)
+
+    struct Shot: Sendable, CustomTestStringConvertible {
+        let screen: Screen
+        let size: TextSize
+
+        var testDescription: String { "\(screen.rawValue) \(size.rawValue)" }
+
+        /// `<screen>-<lang>-<default|ax3>`: the name `scripts/export-ui-shots.sh` writes the PNG under.
+        func name(language: String) -> String { "\(screen.rawValue)-\(language)-\(size.rawValue)" }
+    }
+
+    /// Every screen at the default size, and at accessibility 3 (the same code the four tabs use later).
+    nonisolated static let shots: [Shot] = Screen.allCases.flatMap { [Shot(screen: $0, size: .standard), Shot(screen: $0, size: .ax3)] }
+}
+
+/// Draws a capture. A window of the app's process, light, 393 × 852 pt, with the safe area of an iPhone of that size and no other,
+/// and the image as 8-bit sRGB at scale 3: what the Figma references are, so a token's hex is that hex in the PNG.
+@MainActor
+enum DirectionShotRenderer {
+    struct Capture {
+        let image: UIImage
+        /// The safe area the screen was laid out with.
+        let safeArea: UIEdgeInsets
+    }
+
+    /// The host app's scene; the first test can start before it connects. A window without a scene can't present sheets.
+    static func windowScene() async -> UIWindowScene? {
+        for _ in 0..<100 {
+            if let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first { return scene }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return nil
+    }
+
+    static func isSRGB(_ image: CGImage) -> Bool {
+        (image.colorSpace?.name as String?) == (CGColorSpace.sRGB as String)
+    }
+
+    /// Every view's type and frame in the window, flattened: what `HostedSettling` compares from one sample to the next.
+    private static func sample(_ root: UIView) -> [HostedSettling.Entry] {
+        var entries: [HostedSettling.Entry] = []
+        func walk(_ view: UIView, _ depth: Int) {
+            entries.append(HostedSettling.Entry(label: "\(depth) \(type(of: view))", frame: "\(view.convert(view.bounds, to: nil))"))
+            for subview in view.subviews { walk(subview, depth + 1) }
+        }
+        walk(root, 0)
+        return entries
+    }
+
+    static func render(_ shot: DirectionShot.Shot, defaults: DirectionDefaults, in scene: UIWindowScene) async throws -> Capture {
+        let root = DirectionRoot(defaults: defaults, arguments: shot.screen.arguments).environment(\.dynamicTypeSize, shot.size.dynamicType)
+        let host = UIHostingController(rootView: root)
+        host.traitOverrides.preferredContentSizeCategory = shot.size.category
+
+        let frame = CGRect(origin: .zero, size: DirectionShot.size)
+        let window = UIWindow(windowScene: scene)
+        window.frame = frame
+        window.windowLevel = .alert + 1
+        window.overrideUserInterfaceStyle = .light
+        window.backgroundColor = .systemBackground
+        window.rootViewController = host
+        window.isHidden = false
+        defer {
+            // A sheet still presented would keep the host and its store alive past the test.
+            host.presentedViewController?.dismiss(animated: false)
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+
+        // The window sits in the simulator's own screen and has that screen's safe area on the edges it touches (the Dynamic Island's
+        // top on every iPhone with one, the home indicator's bottom on one the size of the window). The capture's is the one of a
+        // 393 × 852 iPhone, once: add what is missing, take away what is too much.
+        window.layoutIfNeeded()
+        let system = host.view.safeAreaInsets
+        let wanted = DirectionShot.safeArea
+        host.additionalSafeAreaInsets = UIEdgeInsets(top: wanted.top - system.top, left: wanted.left - system.left,
+                                                     bottom: wanted.bottom - system.bottom, right: wanted.right - system.right)
+        window.layoutIfNeeded()
+
+        // Until the layout has stopped moving (a few run-loop turns, as the hosted tests wait), not for a fixed time.
+        try await HostedSettling.untilQuiet(movingSamples: 120, sample: { sample(host.view) })
+
+        // 8-bit sRGB: `.standard` keeps the renderer out of the display's extended range (Display P3, 16 bits on these simulators).
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = DirectionShot.scale
+        format.opaque = true
+        format.preferredRange = .standard
+        let image = UIGraphicsImageRenderer(bounds: frame, format: format).image { _ in
+            window.drawHierarchy(in: frame, afterScreenUpdates: true)
+        }
+        return Capture(image: image, safeArea: host.view.safeAreaInsets)
+    }
+}
+
+/// An image's pixels as 8-bit sRGB, top row first, to read exact values from.
+struct DirectionPixels {
+    let width: Int
+    let height: Int
+    private let bytes: [UInt8]
+
+    init?(_ image: UIImage) {
+        guard let cg = image.cgImage, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        var buffer = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+        let drew = buffer.withUnsafeMutableBytes { raw -> Bool in
+            guard let context = CGContext(data: raw.baseAddress, width: cg.width, height: cg.height, bitsPerComponent: 8,
+                                          bytesPerRow: cg.width * 4, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+            else { return false }
+            context.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+            return true
+        }
+        guard drew else { return nil }
+        width = cg.width
+        height = cg.height
+        bytes = buffer
+    }
+
+    /// `0xRRGGBB` of the pixel at column `x`, row `y` (0 is the top).
+    func hex(x: Int, y: Int) -> UInt32 {
+        let index = (y * width + x) * 4
+        return UInt32(bytes[index]) << 16 | UInt32(bytes[index + 1]) << 8 | UInt32(bytes[index + 2])
+    }
+}
+
+/// The names the capture script and the comparison script read, pinned without rendering anything.
+@Suite("Direction screenshot names")
+struct DirectionShotNameTests {
+    @Test("A capture is named <screen>-<lang>-<default|ax3>, in the language the app resolves")
+    func names() {
+        let names = DirectionShot.shots.map { $0.name(language: "en") }
+        #expect(names == ["specimen-en-default", "specimen-en-ax3"])
+        #expect(DirectionShot.shots.map { $0.name(language: "de") } == ["specimen-de-default", "specimen-de-ax3"])
+    }
+
+    @Test("A capture is 393 × 852 pt at 3x, which is 1179 × 2556 pixels")
+    func size() {
+        #expect(DirectionShot.size == CGSize(width: 393, height: 852))
+        #expect(DirectionShot.scale == 3)
+        #expect(DirectionShot.size.width * DirectionShot.scale == 1_179 && DirectionShot.size.height * DirectionShot.scale == 2_556)
+    }
+
+    @Test("The specimen is captured in Inter, from the launch argument")
+    func specimenIsInter() {
+        let options = DirectionLaunchOptions.parse(DirectionShot.Screen.specimen.arguments)
+        #expect(options.typeface == .inter)
+        #expect(DirectionSwitch.isOn(arguments: DirectionShot.Screen.specimen.arguments, defaults: DirectionDefaults(store: .standard)),
+                "a capture's launch arguments must keep the prototype on")
+    }
+}
+
+/// What the capture draws, checked on every normal run (it costs one render): the format the comparison script needs, and where the
+/// content sits. The PNGs are what `scripts/direction-compare.py` reads against Figma's 8-bit sRGB references, so a PNG in Display P3
+/// or 16 bits, or a screen 59 pt too low, would fail there or, worse, compare wrongly. Not gated: it attaches nothing.
+@MainActor
+@Suite("Direction capture format", .serialized)
+struct DirectionShotFormatTests {
+    @Test("A capture is 8-bit sRGB, laid out under exactly the 393 × 852 safe area, and a token's hex is that hex in the pixels")
+    func theCaptureIsWhatTheScriptReads() async throws {
+        let scene = try #require(await DirectionShotRenderer.windowScene(), "the test host has no window scene")
+        let name = "ryft.test.direction.shots.format.\(UUID().uuidString)"
+        let suite = try #require(UserDefaults(suiteName: name))
+        defer { suite.removePersistentDomain(forName: name) }
+        let shot = DirectionShot.Shot(screen: .specimen, size: .standard)
+        let capture = try await DirectionShotRenderer.render(shot, defaults: DirectionDefaults(store: suite), in: scene)
+        let image = capture.image
+
+        // The format: 8 bits per channel, sRGB, in the image and in the PNG that is attached.
+        let cg = try #require(image.cgImage)
+        #expect(cg.width == 1_179 && cg.height == 2_556, "\(cg.width) × \(cg.height) px")
+        #expect(cg.bitsPerComponent == 8, "\(cg.bitsPerComponent) bits per channel")
+        #expect(DirectionShotRenderer.isSRGB(cg), "colour space \(String(describing: cg.colorSpace?.name))")
+        let data = try #require(image.pngData())
+        let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+        let properties = try #require(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
+        #expect(properties[kCGImagePropertyDepth] as? Int == 8, "PNG depth \(String(describing: properties[kCGImagePropertyDepth]))")
+        let profile = properties[kCGImagePropertyProfileName] as? String
+        #expect(profile == nil || profile?.contains("sRGB") == true, "PNG profile \(String(describing: profile))")
+        #expect(profile?.contains("P3") != true, "PNG profile \(String(describing: profile))")
+
+        // The safe area: exactly the one of the device, once (not the simulator's added to it).
+        let wanted = DirectionShot.safeArea
+        #expect(abs(capture.safeArea.top - wanted.top) < 0.5 && abs(capture.safeArea.bottom - wanted.bottom) < 0.5
+                && capture.safeArea.left == 0 && capture.safeArea.right == 0, "laid out with \(capture.safeArea), wanted \(wanted)")
+
+        // The pixels: the colour strip's squares (30 pt, 4 pt apart, the first at x = 22) sit directly under the safe area, and each
+        // is exactly its token's hex.
+        let pixels = try #require(DirectionPixels(image))
+        let scale = Int(DirectionShot.scale)
+        let centreY = (Int(wanted.top) + 15) * scale
+        for (index, token) in DirectionColorToken.allCases.enumerated() {
+            let centreX = (22 + index * 34 + 15) * scale
+            let seen = pixels.hex(x: centreX, y: centreY)
+            #expect(seen == token.hex, "\(token.rawValue): \(String(seen, radix: 16)), expected \(String(token.hex, radix: 16))")
+        }
+        // The bottom edge of the second square (pure white, 30 pt high), found down its column from its centre: 59 + 30 = 89 pt, ±1.
+        // Its top edge is not measured: on iOS 26 and later the scroll view's top edge effect lightens the first pt or two under
+        // the system's band, so the first pure white pixel comes at 60.3 pt there.
+        let column = (22 + 34 + 15) * scale
+        let bottom = (centreY..<pixels.height).first { pixels.hex(x: column, y: $0) != DirectionColorToken.pure.hex }
+        let bottomPoints = bottom.map { Double($0) / Double(scale) }
+        let expectedBottom = Double(wanted.top) + 30
+        #expect(bottomPoints.map { abs($0 - expectedBottom) <= 1 } == true, "the colour strip ends at \(String(describing: bottomPoints)) pt, not 89")
+        // The ground beside the content is the cloud token, exactly.
+        #expect(pixels.hex(x: 2 * scale, y: 400 * scale) == DirectionColorToken.cloud.hex, "the ground beside the content is not cloud")
+    }
+}
+
+/// Renders the prototype's screens and attaches a PNG per screen, language and text size to the test results, for a human and for
+/// `scripts/direction-compare.py` to read (plan.md criterion 9). The only assertions are that the language the script set is the
+/// one the app resolves, and that a render exists with the size asked for: there are no reference images here. The comparison with
+/// Figma is the script's, outside the test.
+///
+/// Light (the prototype's one scheme), a 393 × 852 pt window at scale 3 with the safe area of the iPhone that size, 8-bit sRGB, Inter.
+/// Serialized: each shot owns the app's window scene while it renders. One language runs at a time (`scripts/direction-shots.sh` sets
+/// the simulator's language and passes it in `RYFT_SHOT_LANG`, and the test fails when the app resolved another).
+///
+/// Attachments of Swift Testing are kept in the result bundle without a lifetime setting, which is what
+/// `scripts/export-ui-shots.sh` exports from (the same route `ImportScreenshotTests` takes); XCTest's `lifetime = .keepAlways` has no
+/// counterpart here and is not needed.
+@MainActor
+@Suite("Direction screenshots", .tags(.screenshots), .serialized, .enabled(if: directionShotsEnabled))
+struct DirectionScreenshotTests {
+    @Test("Render and attach", arguments: DirectionShot.shots)
+    func rendersAndAttaches(_ shot: DirectionShot.Shot) async throws {
+        // The localization the app's strings resolve to, not `Locale.current`. When the script names the language it set, a
+        // language that didn't apply fails here instead of yielding English shots under another name.
+        let language = Bundle.main.preferredLocalizations.first ?? "und"
+        if let expected = ProcessInfo.processInfo.environment["RYFT_SHOT_LANG"] {
+            try #require(language == expected, "the app resolves strings in \(language), not \(expected)")
+        }
+        let scene = try #require(await DirectionShotRenderer.windowScene(), "the test host has no window scene")
+        let suiteName = "ryft.test.direction.shots.\(UUID().uuidString)"
+        let suite = try #require(UserDefaults(suiteName: suiteName))
+        defer { suite.removePersistentDomain(forName: suiteName) }
+
+        let capture = try await DirectionShotRenderer.render(shot, defaults: DirectionDefaults(store: suite), in: scene)
+        let image = capture.image
+        #expect(image.size == DirectionShot.size, "\(image.size)")
+        #expect(image.scale == DirectionShot.scale, "\(image.scale)")
+        #expect(image.cgImage?.width == 1_179 && image.cgImage?.height == 2_556, "\(String(describing: image.cgImage?.width)) px wide")
+        #expect(image.cgImage?.bitsPerComponent == 8 && image.cgImage.map(DirectionShotRenderer.isSRGB) == true, "the capture is not 8-bit sRGB")
+        #expect(abs(capture.safeArea.top - DirectionShot.safeArea.top) < 0.5, "laid out with \(capture.safeArea)")
+        #expect(Set(suite.dictionaryRepresentation().keys.filter { $0.hasPrefix("direction.") }).isEmpty, "capturing wrote a direction. key")
+        Attachment.record(image, named: shot.name(language: language), as: .png)
+    }
+}
+#endif

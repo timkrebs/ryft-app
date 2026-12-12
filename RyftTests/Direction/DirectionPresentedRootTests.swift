@@ -1,0 +1,72 @@
+import Foundation
+import Testing
+
+/// The mirror of `PresentedRootTests.everyPresentationHasIt` for the prototype (docs/work/2026-12-12-direction-ui/entry.md §4.1, O2).
+/// That gate excludes `Ryft/Direction/` (owner prompt → "Where you may write"), because the app's `presentedRoot()` installs
+/// Nocturne's tint and toggle style and cannot carry the prototype's typeface switch. This test keeps the gate's intent for the
+/// prototype: every `.sheet`, `.fullScreenCover` and `.popover` content closure in `Ryft/Direction/` ends with
+/// `.directionPresented()` (the light scheme, the typeface environment and the Direction tint), and never with the app's
+/// `.presentedRoot()`.
+///
+/// It reuses `PresentationScan`, whose `hasPresentedRoot` is "contains `.presentedRoot()`". So the source is rewritten first: the
+/// app's `.presentedRoot()` becomes a name the scan doesn't look for, and `.directionPresented()` becomes the one it does.
+@MainActor
+@Suite("Direction: every presentation has .directionPresented()")
+struct DirectionPresentedRootTests {
+    /// What `PresentationScan` should read: `.directionPresented()` counts, the app's `.presentedRoot()` doesn't.
+    static func rewritten(_ source: String) -> String {
+        source.replacingOccurrences(of: ".presentedRoot()", with: ".appPresentedRoot()")
+            .replacingOccurrences(of: ".directionPresented()", with: ".presentedRoot()")
+    }
+
+    static func missing(in path: String, source: String) -> [String] {
+        PresentationScan.presentations(in: rewritten(source)).filter { !$0.hasPresentedRoot }.map {
+            "\(path):\($0.line) \($0.kind)"
+        }
+    }
+
+    @Test("Every .sheet, .fullScreenCover and .popover content closure in Ryft/Direction/ applies directionPresented()")
+    func everyPresentationHasIt() throws {
+        let files = try DirectionSources.direction()
+        #expect(files.count >= 10, "only \(files.count) Direction sources found")
+        var found = 0
+        var missing: [String] = []
+        for file in files {
+            found += PresentationScan.presentations(in: Self.rewritten(file.text)).count
+            missing += Self.missing(in: file.path, source: file.text)
+        }
+        // The controls sheet of DirectionRoot is the one presentation of slice 1; later slices add the check-in, Profile, What's new.
+        #expect(found >= 1, "no presentation found: the scan stopped seeing the controls sheet")
+        #expect(missing.isEmpty, "content without .directionPresented():\n\(missing.joined(separator: "\n"))")
+    }
+
+    @Test("Control: the scan wants .directionPresented(), not the app's .presentedRoot()")
+    func theScanItself() {
+        let source = #"""
+        Color.clear
+            .sheet(isPresented: $a) { A() }
+            .sheet(isPresented: $b) { B().directionPresented() }
+            .fullScreenCover(item: $c) { C(item: $0).presentedRoot() }
+            .popover(isPresented: $d, content: { D().directionPresented() })
+            .sheet(item: $e) { setting in
+                NavigationStack { E(setting) }
+                    .directionPresented()
+            }
+            .sheet(isPresented: $f) { F().directionPresentedFake() }
+        """#
+        let found = PresentationScan.presentations(in: Self.rewritten(source))
+        #expect(found.map(\.hasPresentedRoot) == [false, true, false, true, true, false], "\(found)")
+        #expect(Self.missing(in: "Planted.swift", source: source).count == 3)
+    }
+
+    @Test("Control: comments and strings don't count as the modifier")
+    func commentsAndStringsDontCount() {
+        let source = """
+        // .sheet(isPresented: $a) { A() }
+        Color.clear.sheet(isPresented: $b) {
+            B(label: ".directionPresented()") // .directionPresented()
+        }
+        """
+        #expect(Self.missing(in: "Planted.swift", source: source).count == 1)
+    }
+}

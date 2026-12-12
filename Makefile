@@ -63,6 +63,16 @@ UI_SHOTS := build/ui-shots
 ui-shots: config
 	sh scripts/ui-shots.sh '$(SHOT_DEVICE)' $(UI_SHOTS) $(DERIVED)
 
+.PHONY: direction-icons direction-strings direction-shots
+direction-icons:
+	python3 scripts/direction-icons.py
+
+direction-strings:
+	python3 scripts/direction-strings.py
+
+direction-shots: config
+	sh scripts/direction-shots.sh "$(DERIVED)"
+
 # The string catalog from the last build's extracted strings (what Xcode does on build;
 # for sessions without it). Then `make lint` checks the catalogs.
 strings: build
@@ -81,9 +91,12 @@ lint: check-sentry-dsyms check-entitlements check-auth-entry check-mark-svg chec
 	python3 scripts/test_check_derived_data.py
 	# Catch missing contract model dependencies without the platform checkout.
 	sh scripts/contract/run.sh --typecheck
+	python3 scripts/direction-icons.py --check
+	python3 scripts/direction-strings.py --check
 	python3 scripts/lint-strings.py
 	python3 scripts/check-shared-types.py
 	python3 scripts/check-accent-use.py --self-test
+	python3 scripts/direction-compare.py --self-test
 	python3 scripts/check-rounding.py --self-test
 	python3 scripts/testflight.py --self-test
 	python3 scripts/ci-test-times.py --self-test

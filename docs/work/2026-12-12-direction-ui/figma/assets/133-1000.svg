@@ -1,0 +1,12 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Dial" clip-path="url(#clip0_0_79)">
+<path id="Vector" d="M12.37 87.5C7.5422 79.139 5.00037 69.6544 5 59.9997C4.99963 50.3449 7.54074 40.8602 12.3679 32.4988C17.1951 24.1374 24.1382 17.194 32.4994 12.3665C40.8606 7.53905 50.3452 4.99758 60 4.99758C69.6548 4.99758 79.1394 7.53905 87.5006 12.3665C95.8618 17.194 102.805 24.1374 107.632 32.4988C112.459 40.8602 115 50.3449 115 59.9997C115 69.6544 112.458 79.139 107.63 87.5" stroke-width="10" stroke-linecap="round" stroke="#E4E4E8"/>
+<path id="Vector_2" d="M20.7 21.52C25.957 16.1516 32.2583 11.9173 39.215 9.07835C46.1718 6.23937 53.6364 4.85592 61.1485 5.01334C68.6606 5.17076 76.0607 6.86571 82.8924 9.99363C89.7241 13.1216 95.8425 17.6161 100.87 23.2" stroke-width="10" stroke-linecap="round" stroke="#24A567" stroke-opacity="0.28"/>
+<path id="Vector_3" d="M12.37 87.5C5.97152 76.4168 3.63824 63.4493 5.77203 50.8309C7.90583 38.2125 14.3731 26.7331 24.06 18.37" stroke-width="10" stroke-linecap="round" stroke="#24A567"/>
+</g>
+<defs>
+<clipPath id="clip0_0_79">
+<rect width="120" height="120" fill="white"/>
+</clipPath>
+</defs>
+</svg>

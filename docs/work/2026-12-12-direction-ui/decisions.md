@@ -32,6 +32,136 @@ D-L14.
 - **D-A5. Shared files.** No line in `CHANGELOG.md`, `docs/STATUS.md` or `docs/DECISIONS.md`. Status goes to
   `docs/status/2026-12-12-direction-ui.md`.
 
+- **D-A6. The Figma vectors are saved (answers slice 0's Needs-you 1).**
+  - The head architect downloaded the 78 SVG asset URLs of `figma/assets-batch-*.md` before they expired. He also
+    outlined the wordmark from Unbounded (OFL 1.1) at weight 700 and 17 pt, kerned with HarfBuzz, at 56.08 × 21.08 pt
+    with the line box of Figma's "leading normal".
+  - Slice 1 copied his folder byte for byte with Codex (`cp -p`, then `cmp` on each file) to `figma/assets/`.
+  - The folder held **82 files, not 81**: `index.md` and `Unbounded-OFL.txt`, `wordmark-ryft.svg`, the 78 node SVGs,
+    and `urls.txt`, his download list. `urls.txt` repeats the asset URLs already in `figma/assets-batch-*.md`; it is kept,
+    because the copy is byte for byte.
+  - `wordmark-ryft.svg` starts with `<svg` and is 56.08 wide.
+- **D-A7. Vectors become generated `Shape`s, not an asset catalog.**
+  - The wordmark, the two body figures (`133-1129`, `133-1188`) and the glyphs outside `icons.json` go through the same
+    generator as the icons, `scripts/direction-icons.py`.
+  - They become template `Shape`s, or a filled path for the multi-colour body figures, and keep their viewBox.
+  - So the prototype needs no asset catalog and no resource that Xcode's interface might have to add.
+  - Charts and instruments stay drawn in code; their downloaded SVGs are references only.
+  - This closes plan.md criterion 4 (the wordmark) in slice 1.
+- **D-A8. The device runs the head architect's Debug build `c9e26e4e`, not TestFlight.**
+  - Its SwiftData models are those of `3514b601`: the only change under `Persistence/` is a removed helper function.
+  - So "Open the current app" opens the owner's existing store. There is no schema downgrade, which entry.md R3 feared.
+
+## Lead (slice 1, 2026-12-12)
+
+- **D-L19. One file names `UserDefaults`.**
+  - T4 allows `UserDefaults` in `DirectionDefaults.swift` only. So `DirectionSwitch.isOn` and `DirectionRoot` take a
+    `DirectionDefaults` (a wrapper over a `UserDefaults`), not the `UserDefaults` that entry.md §2.2 wrote.
+  - The launcher passes `.standard`, which now means `DirectionDefaults.standard`.
+  - The closed key list is `direction.prototype` and `direction.onboarded`. Scenario, start and typeface are held in
+    memory only, as plan criterion 7 says.
+- **D-L20. Four writers in parallel.**
+  - The ios-developer was split in two: A on Design, B on Entry.
+  - Codex wrote the scripts and the generated Swift; the test-engineer wrote the tests.
+  - Their contract is `slice-1-interfaces.md`.
+  - Codex wrote where D-L8 named the ios-developer, because only Codex may run `python3` and the new `make direction-*`
+    targets in this harness (D-A3).
+- **D-L21. Glass, shadows and effects (writer A, refining D-L7).**
+  - The tokens store Figma's values: background blur Glass 24, Sheet 30, and shadow blur. SwiftUI takes half of each,
+    the same CSS convention as D-L7, so it renders blur radius 12 / 15 and shadow radius 14 / 18 / 9.
+  - Opacities use the handover's round values (72 / 90 / 14 / 94 / 16 %). The export's 72.16 % and the like are 8-bit
+    roundings of the same values.
+  - The shadow is drawn only outside the shape, as CSS box-shadow is, so a translucent fill never darkens over its own
+    shadow.
+  - The 1 pt glass edge lies inside the shape.
+  - `Direction/Float` takes the notification layer's exported values: pure 90 %, shadow y 6, blur 18, 10 %.
+  - Two extra shadow tokens:
+    - `DirectionShadow.searchPill`: y 8, blur 24, 12 %;
+    - `DirectionShadow.segmentedActive`: y 1, blur 4, 10 %.
+  - The active tab fill `#E9E9ED` waits for slice 2's tab-bar read.
+  - Whether the blur matches Figma's is measured in slice 2, against the tab-bar and circle-button component
+    screenshots. Slice 1 has no Figma reference with glass in it.
+- **D-L22. Type scaling (writer A).**
+  - Each style scales with the nearest `Font.TextStyle` by default size: Score and Title/Screen → largeTitle, Score/S
+    and Title/Large → title, Title/Sheet → title2, Title/Section → title3, Headline → headline, Button → callout, 15
+    and 14 pt → subheadline, 13 → footnote, 12 → caption, and 11, 10 and 9 → caption2.
+  - Two sizes tie, and the larger style wins: 18 pt → headline (which is semibold), and 14 pt → subheadline.
+  - Fixed line heights put the extra leading between lines and half of it above the first line and below the last,
+    so every line box is 34, 22 or 18 pt. On iOS 26 and later, `.lineHeight(.exact(points:))` does it, as
+    `Typography.swift` does.
+  - 13 of the 31 Figma style names were not seen in a read (Body/M medium, Caption/strong, Micro, Tiny and others).
+    They follow the pattern of the read names, and `DirectionTypeTests` marks them as inferred.
+  - D-L16's width check (Title/Screen 32 and Score/XL 52 in the 18 pt faces) moves to slice 3, the first slice with a
+    frame that sets them.
+- **D-L23. The launch switch's edges (writer B).**
+  - A `-RyftDirection` with a missing or unknown value decides nothing, and it is not counted as a harness argument.
+  - `-Direction…` values must match exactly (`inter`, not `Inter`). The first occurrence of an argument wins.
+  - The shake responder takes first responder only while no `UIKeyInput` view in its window holds it. So a text field
+    later keeps its keyboard, and a shake while typing goes to the system's Undo.
+  - The Debug notes, including the "started before unlock" note, live in `Controls/`. That is where T5 allows verbatim
+    text.
+  - Logger categories are `controls` and `root`, not the app's `launch`.
+- **D-L24. Strings (Codex).**
+  - Of the 527 keys, 60 became format strings and 18 have plural variations (`one`/`other` in both languages).
+  - A count that decides the grammar is `%lld` with variations. A locale-formatted number, time, date or duration is
+    `%@`, fed from a formatter. The decisions are data in `scripts/direction-strings-formats.json`, and the
+    non-obvious ones are in `strings-formats.md`.
+  - D-L18 is applied for 9 corrections, each key with the old and new German. `bedtime_within_35_min_on_5_of_7_nights`
+    is a format key, so its correction lives in its German format.
+
+    | Key | Old | New |
+    |---|---|---|
+    | `couldn_t_load_this_page` | Seite konnte nicht laden | Seite nicht geladen |
+    | `recovery_is_ready` | Erholung ist da | Erholung bereit |
+    | `none` | Keiner | Keine |
+    | `continue_with_google` | Mit Google fortfahren | Mit Google anmelden |
+    | `outdoor_ride` | Radfahrt draußen | Outdoor-Rad |
+    | `outdoor_run` | Lauf draußen | Outdoor-Lauf |
+    | `unlocks_everything_above` | Schaltet alles oben frei | Umfasst alles oben |
+    | `bedtime_within_35_min_on_5_of_7_nights` | Bettzeit in 5 von 7 Nächten auf 35 min genau | Bettzeit in 5 von 7 Nächten ±35 min |
+    | `nothing_logged_yet` | Noch nichts geloggt | Noch nichts erfasst |
+
+  - `build_42_december_2026` ("Build 42 · Dez. 2026") is a format, `Build %1$@ · %2$@`. Its month comes from a date
+    formatter with the abbreviated German month, so the correction needs no override.
+  - Codex also applied row 20 (`english` → "English"), because it keeps the length. The lead reverted it: D-L18 holds
+    rows 14 and 20 until they are checked in Figma and on a German device. The 18 corrections that lengthen a string
+    wait for their screens' German captures.
+- **D-L25. Vectors (Codex).**
+  - All 61 icons are stroked, and none has a filled element.
+  - The body figures keep the SVG's silhouette mask as a clip to its filled path, and the per-group opacity by
+    compositing each group.
+  - Two fills are not tokens: `#D6D6DC` and `#E7E7EC`. They stay literal in `Design/Generated/` and are compared in
+    slice 4.
+  - Duplicate glyph nodes in other frames share one drawing.
+- **D-L26. Captures (Codex).**
+  - The capture simulator is an iPhone 15 Pro (1179 × 2556). It is the newest installed Pro type with that screen: the
+    iPhone 17 Pro and 18 Pro simulators on this Mac are broken or cannot be targeted by Xcode 27.2.
+  - `direction-compare.py` leaves out 48 pt at the top (status bar) and 20 pt at the bottom (home indicator). Both
+    are flags.
+
+- **D-L27. Running the captures in this harness.**
+  - `make direction-shots` can't run in a delegated session: the lead may not run new `make` targets, and Codex's
+    sandbox can't reach CoreSimulator.
+  - So the lead runs the script's steps by hand:
+    1. Create a throwaway iPhone 15 Pro, and set its language with `simctl spawn … defaults write`.
+    2. Run `xcodebuild test-without-building -xctestrun` with `RYFT_DIRECTION_SHOTS`, `RYFT_SHOT_LANG` and the test
+       language written into the built `.xctestrun`. An environment prefix on the command is refused.
+    3. Codex exports and compares from the `.xcresult`.
+  - On the owner's Mac, `make direction-shots` does all of this in one step.
+  - The capture host renders 8-bit sRGB under exactly the device's safe area (59 / 34 pt). `DirectionShotFormatTests`
+    pins both.
+  - **Open for slice 2/3:** on iOS 27.2 the rows under the status bar come out `#F3F3F5`, not `cloud`. That is probably
+    the scroll view's top edge effect. The compare script leaves that band out. If a frame needs it exactly `cloud`,
+    `.scrollEdgeEffectStyle(.hard, for: .top)` is the switch.
+- **D-L28. The Unit plan's device type.**
+  - On an iPhone 15 Pro simulator the full Unit plan ran 11,993 passed and 6 failed. The failures were
+    `TodaySheetsRyftTests.fitsAndReaches`, `RyftNavigationTests.theKeyboardLeavesTheDockedBarAlone`,
+    `NocturneGateSweepHostedTests.promptAnswersPinnedOrInline` and `ImportNocturneTests.targets`.
+  - The first three fail alone on the iPhone 15 Pro, and all 26 tests of those suites pass on an iPhone 17 Pro with
+    the same build. `ImportNocturneTests` passed when run alone.
+  - None of these reads anything this branch changed. They are device-type dependent, class `toolchain`, not code.
+  - The full plan runs on an iPhone 17 Pro from slice 2 on.
+
 ## Lead (slice 0, 2026-12-12)
 
 - **D-L1. Inputs and setup.**

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the App, Info.plist and widget string catalogs (make lint).
+"""Check the app, Direction, Info.plist and widget string catalogs (make lint).
 
 English is the source language and German translations are required for translatable keys.
 Manual keys need their English text and plurals in both languages need one and other.
@@ -23,7 +23,7 @@ def plurals(localization):
             if "plural" in node.get("variations", {})}
 
 CATALOGS = ["Ryft/Resources/Localizable.xcstrings", "Ryft/Resources/InfoPlist.xcstrings",
-            "RyftWidgets/Localizable.xcstrings"]
+            "RyftWidgets/Localizable.xcstrings", "Ryft/Direction/Resources/Direction.xcstrings"]
 problems = []
 for path in CATALOGS:
     catalog = json.load(open(path, encoding="utf-8"))
