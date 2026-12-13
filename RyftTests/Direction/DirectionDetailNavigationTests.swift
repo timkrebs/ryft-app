@@ -220,7 +220,7 @@ struct DirectionDetailNavigationTests {
         let suite = "direction.details.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let root = DirectionRoot(defaults: DirectionDefaults(store: defaults), arguments: ["RYFT"])
+        let root = DirectionRoot(defaults: DirectionDefaults(store: defaults), arguments: ["RYFT", "-DirectionStart", "app"])
         try await HostedWindow.run(width: 393, height: 852, root, body: body)
     }
 }

@@ -1,5 +1,5 @@
 // The Direction prototype's root (entry.md §2.2, §2.3). It builds its store from the injected defaults and launch
-// arguments, and ends with the presentation root (typeface, tint, light scheme). It opens Today, and a shake opens the controls.
+// arguments, and ends with the presentation root (typeface, tint, light scheme). A shake opens the controls.
 // The first active scene phase only reads the switch again (finding S3).
 #if DEBUG
 import Foundation
@@ -12,6 +12,7 @@ struct DirectionRoot: View {
     @State private var sheet: DirectionShellSheet?
     /// The switch read off on the process's first `.active`: this process started before the first unlock.
     @State private var startedBeforeUnlock: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
     /// - Parameters:
@@ -20,11 +21,12 @@ struct DirectionRoot: View {
     ///     first. `DirectionSwitch.isOn` and `DirectionLaunchOptions.parse` both skip argv[0]; a test passes an executable
     ///     path first.
     ///   - showsQuickAdd: opens the sheet on first appearance for previews and captures.
-    init(defaults: DirectionDefaults = .standard, arguments: [String] = ProcessInfo.processInfo.arguments, showsQuickAdd: Bool = false) {
+    init(defaults: DirectionDefaults = .standard, arguments: [String] = ProcessInfo.processInfo.arguments, showsQuickAdd: Bool = false,
+         onboardingPath: [DirectionOnboardingRoute] = []) {
         self.defaults = defaults
         self.arguments = arguments
         _sheet = State(initialValue: showsQuickAdd ? .quickAdd : nil)
-        _store = State(initialValue: DirectionScenarioStore(options: .parse(arguments), defaults: defaults))
+        _store = State(initialValue: DirectionScenarioStore(options: .parse(arguments), defaults: defaults, onboardingPath: onboardingPath))
         // A root that iOS creates again later shows what the process's first `.active` found, and never reads again.
         _startedBeforeUnlock = State(initialValue: DirectionUnlockCheck.recorded(for: defaults) == false)
     }
@@ -41,7 +43,15 @@ struct DirectionRoot: View {
         if startedBeforeUnlock {
             DirectionRelaunchNote(reason: .startedBeforeUnlock)
         } else {
-            DirectionAppShell(store: store, sheet: $sheet)
+            ZStack {
+                if store.start == .onboarding {
+                    DirectionOnboarding(store: store).transition(.opacity)
+                } else {
+                    DirectionAppShell(store: store, sheet: $sheet).transition(.opacity)
+                }
+            }
+            .animation(reduceMotion ? nil : .easeInOut, value: store.start)
+            .onChange(of: store.start) { sheet = nil }
         }
     }
 

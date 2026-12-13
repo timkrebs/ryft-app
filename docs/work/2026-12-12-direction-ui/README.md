@@ -14,16 +14,24 @@ Each tab remembers its detail page. Tap the selected tab to return to its journa
 
 The avatar at the top of any tab opens **Profile** full screen; **×** returns to that tab. Scroll, or tap **General**, to reach Data, Resources and Legal; tap **Data** to go back up. Each row opens its page; go back with the upper-left button or the back swipe. The **RYFT Plus** banner opens the Plus page; ×, **Continue** and **Restore purchases** return to Profile and buy nothing. Switches, choices and the bedtime dial keep what you set until the app is closed or you choose **Reset the prototype**. None of them changes your iPhone's settings, language, account or Apple Health.
 
+## Onboarding
+
+The first launch opens Welcome. Shake and choose **Reset the prototype** or **Start → Onboarding** to begin again. At **What do you wear?**, Continue follows the Garmin and Apple Health screens. **I don’t have a device** takes the shorter route to Notifications. **Open Today** finishes either route. Later launches open Today. **Profile → Log out** returns to Welcome for this run.
+
 ## Not yet built
 
-Until onboarding arrives in slice 6, both start options, including **Start at onboarding**, open the tabs.
+After **I don’t have a device**, Today shows the device fixtures until the No device screens arrive in slice 7.
 
 ## Inert controls
 
 | Screen | Control | Reason |
 | --- | --- | --- |
 | Profile | Rate RYFT | The frame supplies no destination. |
-| Profile | Log out | Onboarding opens in slice 6. |
+| Welcome | Page dots | The frame draws one page. |
+| Onboarding Account | Terms and Privacy Policy line | The frame supplies no destination. |
+| Consent | Read the privacy policy | The frame supplies no destination. |
+| About you | Birth year, Sex, Weight, Units | The frame supplies values and no editor. |
+| Onboarding Apple Health | Turn On All and the five switches | These are part of the Health Access drawing. |
 | RYFT Plus | Renewal notice, Terms and Privacy Policy | The frame supplies no legal destination from Plus. |
 | Body and baselines | Birth year, Sex, Weight, Max heart rate and Sleep need | The frame supplies no editor. |
 | Account | Email, Time zone, Sign-in methods, Log out and Delete account | The frame supplies fixture values and no account action. |

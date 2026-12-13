@@ -52,6 +52,7 @@ enum DirectionControlMetrics {
     // adds 2 pt above its ink (capture y 33, master y 31), unlike a static label.
     static let fieldLabelSlot: CGFloat = 16
     static let fieldLabelTop: CGFloat = 10
+    static let fieldReadoutTop: CGFloat = 28 // 132:876, including the field border.
 
     // Chip 131:787/790/793.
     static let chipWidth: CGFloat = 62

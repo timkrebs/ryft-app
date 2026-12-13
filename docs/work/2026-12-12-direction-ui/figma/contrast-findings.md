@@ -27,6 +27,8 @@ Devices and sync (138:1508) draws an 8 pt dot for “All synced” and a muted �
 draws “On” and “Off” in Muted. Privacy and data (138:1623) draws “Granted” in Muted. Following D-L6, each uses Carbon
 text and a 6 pt dot, Recovery for positive states and Inactive for “Off”.
 
+Welcome (132:591) draws “Recovery is high” in Carbon. What do you wear (132:898) draws “Direct connection available” in Muted for Garmin and Suunto. The prototype presents each state in Carbon with a 6 pt Recovery dot under D-L6.
+
 ## Other differences from the handover (batch 3)
 
 - Select activity filters are 36 pt high (§1: chip 32); compact score, period and energy chips are 20–23 pt.

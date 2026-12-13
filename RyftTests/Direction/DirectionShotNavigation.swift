@@ -4,6 +4,12 @@ import Testing
 @testable import Ryft
 
 extension DirectionShot.Screen {
+    var onboardingRoute: DirectionOnboardingRoute? {
+        let prefix = "onboarding-"
+        guard rawValue.hasPrefix(prefix) else { return nil }
+        return DirectionOnboardingRoute(rawValue: String(rawValue.dropFirst(prefix.count)))
+    }
+
     private var profileRoute: DirectionProfileRoute? {
         switch self {
         case .bodyBaselines: .body
@@ -79,6 +85,12 @@ extension DirectionShot.Screen {
 
     @MainActor func open(in window: HostedWindow) async throws {
         @MainActor func nodes() -> [HostedWindow.Node] { window.nodes(in: window.presentedView) }
+        if let route = onboardingRoute {
+            try await window.wait("injected " + rawValue) {
+                nodes().contains { $0.identifier == "direction.onboarding." + route.rawValue }
+            }
+            return
+        }
         for step in activationPath {
             let id = "direction." + step
             try await window.wait(step) { nodes().contains { $0.identifier == id } }

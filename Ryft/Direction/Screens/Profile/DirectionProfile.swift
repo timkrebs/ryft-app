@@ -7,7 +7,16 @@ enum DirectionProfileEntry: EnvironmentKey {
     static let defaultValue: Self = .top
 }
 
+private enum DirectionLogOutKey: EnvironmentKey {
+    static let defaultValue: () -> Void = {}
+}
+
 extension EnvironmentValues {
+    var directionLogOut: () -> Void {
+        get { self[DirectionLogOutKey.self] }
+        set { self[DirectionLogOutKey.self] = newValue }
+    }
+
     var directionProfileEntry: DirectionProfileEntry {
         get { self[DirectionProfileEntry.self] }
         set { self[DirectionProfileEntry.self] = newValue }
@@ -22,6 +31,7 @@ struct DirectionProfile: View {
 
 private struct DirectionProfileContent: View {
     @Environment(DirectionProfileStore.self) private var store
+    @Environment(\.directionLogOut) private var logOut
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.directionTypeface) private var typeface
@@ -105,7 +115,7 @@ private struct DirectionProfileContent: View {
             section("data", items: DirectionProfileFixtures.data, first: true) { scroll(to: 0) }
             section("resources", items: DirectionProfileFixtures.resources)
             section("legal", items: DirectionProfileFixtures.legal)
-            DirectionSecondaryButton("log_out") {}
+            DirectionSecondaryButton("log_out", action: logOut)
                 .padding(.horizontal, DirectionSpacing.controlPadding - DirectionSpacing.cardPadding)
                 .padding(.top, metrics.sectionGap)
         }

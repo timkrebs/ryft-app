@@ -92,6 +92,10 @@
       "en": "Omega-3",
       "de": "Omega-3"
     },
+    "onboarding_estimate_duration": {
+      "en": "%1$@h %2$@m",
+      "de": "%1$@ h %2$@"
+    },
     "optimal_load_range": {
       "en": "Optimal %1$@ – %2$@",
       "de": "Optimal %1$@ – %2$@"
@@ -99,6 +103,10 @@
     "option_title": {
       "en": "Option title",
       "de": "Optionstitel"
+    },
+    "oura": {
+      "en": "Oura",
+      "de": "Oura"
     },
     "oxygen_uptake_unit": {
       "en": "ml/kg/min",
@@ -115,6 +123,14 @@
     "plus": {
       "en": "Plus",
       "de": "Plus"
+    },
+    "polar": {
+      "en": "Polar",
+      "de": "Polar"
+    },
+    "preview_of_the_apple_health_access_screen": {
+      "en": "Preview of the Apple Health access screen",
+      "de": "Vorschau des Zugriffsdialogs von Apple Health"
     },
     "previous_day": {
       "en": "Previous day",
@@ -243,6 +259,10 @@
     "supporting_line": {
       "en": "Supporting line",
       "de": "Ergänzende Zeile"
+    },
+    "suunto": {
+      "en": "Suunto",
+      "de": "Suunto"
     },
     "switch_control": {
       "en": "Switch",

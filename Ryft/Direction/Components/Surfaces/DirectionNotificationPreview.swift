@@ -7,18 +7,23 @@ struct DirectionNotificationPreview: View {
     private let message: String
     private let time: LocalizedStringKey
 
-    init(_ title: LocalizedStringKey, message: String, time: LocalizedStringKey, monogram: String) {
+    private let monogramTop: CGFloat?
+
+    init(_ title: LocalizedStringKey, message: String, time: LocalizedStringKey, monogram: String, monogramTop: CGFloat? = nil) {
         self.title = title
         self.message = message
         self.time = time
         self.monogram = monogram
+        self.monogramTop = monogramTop
     }
 
     var body: some View {
         HStack(spacing: DirectionSpacing.cardGap) {
             Text(String(monogram)).directionText(.cardTitle)
                 .foregroundStyle(DirectionColor.volt)
-                .frame(minWidth: DirectionSurfaceMetrics.notificationIcon, minHeight: DirectionSurfaceMetrics.notificationIcon)
+                .padding(.top, monogramTop ?? 0)
+                .frame(minWidth: DirectionSurfaceMetrics.notificationIcon, minHeight: DirectionSurfaceMetrics.notificationIcon,
+                       alignment: monogramTop == nil ? .center : .top)
                 .background(DirectionColor.carbon, in: RoundedRectangle(cornerRadius: DirectionSurfaceMetrics.notificationIconRadius, style: .circular))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {

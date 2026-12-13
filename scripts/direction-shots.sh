@@ -20,7 +20,9 @@ trap 'exit 130' INT TERM
 sim=$(xcrun simctl create "RYFT Direction shots" "iPhone 15 Pro")
 screens="specimen today train fuel health quick-add recovery-detail sleep-detail train-load muscle-groups select-activity
 effort nutrition-score nutrition-quality ryft-age profile profile-more ryft-plus body-baselines goal account notifications
-units-display training journal bedtime-wake devices-sync advanced apple-health privacy-data whats-new how-ryft-scores help-feedback legal-text"
+units-display training journal bedtime-wake devices-sync advanced apple-health privacy-data whats-new how-ryft-scores help-feedback legal-text
+onboarding-welcome onboarding-account onboarding-consent onboarding-goal onboarding-about-you onboarding-wear
+onboarding-direct onboarding-no-device onboarding-apple-health onboarding-connected onboarding-notifications onboarding-all-set"
 for lang in en de; do
     case "$lang" in en) region=US ;; de) region=DE ;; esac
     xcrun simctl boot "$sim"

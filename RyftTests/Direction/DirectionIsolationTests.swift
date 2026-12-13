@@ -268,8 +268,8 @@ enum DirectionIsolationRules {
         return found
     }
 
-    /// The ranges of the action closure of every `Button`: `Button { … } label: { … }`, `Button(role: .destructive) { … } label: …`,
-    /// `Button(action: { … }) { … }`. A `Button`'s label closure is not one.
+    /// The action closures of SwiftUI buttons and the DirectionPrimaryButton that finishes onboarding.
+    /// Both trailing actions and explicit action arguments count. Label closures are evaluated during rendering.
     static func buttonActions(in text: String) throws -> [NSRange] {
         let bare = DirectionSources.bare(text)
         let units = Array(bare.utf16)
@@ -286,7 +286,7 @@ enum DirectionIsolationRules {
             return nil
         }
         var ranges: [NSRange] = []
-        for match in try DirectionSources.matches(#"\bButton\b"#, in: bare) {
+        for match in try DirectionSources.matches(#"\b(?:Button|DirectionPrimaryButton)\b"#, in: bare) {
             var index = match.range.location + match.range.length
             func skipSpace() {
                 while index < units.count, units[index] == 0x20 || units[index] == 0x0A || units[index] == 0x09 { index += 1 }
@@ -839,10 +839,16 @@ struct DirectionIsolationTests {
 
     @Test("Control: a Button's action is found, its label is not")
     func buttonActions() throws {
-        let source = "Button { a() } label: { b() }\nButton(role: .x) { c() } label: { d() }\nButton(action: { e() }) { f() }\nButton { g() }"
+        let source = """
+        Button { a() } label: { b() }
+        Button(role: .x) { c() } label: { d() }
+        Button(action: { e() }) { f() }
+        Button { g() }
+        DirectionPrimaryButton(title) { store.finishOnboarding() }
+        """
         let ranges = try DirectionIsolationRules.buttonActions(in: source)
         let ns = source as NSString
-        #expect(ranges.map { ns.substring(with: $0) } == ["{ a() }", "{ c() }", "{ e() }", "{ g() }"])
+        #expect(ranges.map { ns.substring(with: $0) } == ["{ a() }", "{ c() }", "{ e() }", "{ g() }", "{ store.finishOnboarding() }"])
     }
 }
 #endif

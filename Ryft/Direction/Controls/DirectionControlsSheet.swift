@@ -44,7 +44,10 @@ struct DirectionControlsSheet: View {
                 } label: {
                     Text(verbatim: "Scenario")
                 }
-                Picker(selection: $store.start) {
+                Picker(selection: Binding(get: { store.start }, set: { start in
+                    dismiss()
+                    store.selectStart(start)
+                })) {
                     ForEach(DirectionStart.allCases, id: \.self) { start in
                         Text(verbatim: Self.title(start)).tag(start)
                     }
@@ -59,7 +62,7 @@ struct DirectionControlsSheet: View {
                     Text(verbatim: "Typeface")
                 }
             } footer: {
-                Text(verbatim: "Debug builds only. These choices last until RYFT closes. Both start options open Today until onboarding arrives in slice 6.")
+                Text(verbatim: "Debug builds only. These choices last until RYFT closes.")
             }
             Section {
                 NavigationLink {
@@ -68,6 +71,7 @@ struct DirectionControlsSheet: View {
                     Text(verbatim: "Specimen")
                 }
                 Button(role: .destructive) {
+                    dismiss()
                     store.reset()
                 } label: {
                     Text(verbatim: "Reset the prototype")

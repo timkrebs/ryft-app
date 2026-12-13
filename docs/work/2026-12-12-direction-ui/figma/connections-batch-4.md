@@ -144,3 +144,37 @@ All 45 taps use `ON_CLICK`. Back and Close layers navigate to the specific frame
 | [How RYFT scores](frames/138-1698.interactions.md) | Back (`138:1709`) | `NAVIGATE_TO` | Profile · More (`134:1384`) | `SLIDE_IN` | `RIGHT` |
 | [Help and feedback](frames/138-1769.interactions.md) | Back (`138:1780`) | `NAVIGATE_TO` | Profile · More (`134:1384`) | `SLIDE_IN` | `RIGHT` |
 | [Legal text](frames/138-1827.interactions.md) | Back (`138:1838`) | `NAVIGATE_TO` | Profile · More (`134:1384`) | `SLIDE_IN` | `RIGHT` |
+
+## Onboarding (batch 10)
+
+| Frame | Source layer | Action | Destination frame | Transition type | Direction |
+|---|---|---|---|---|---|
+| [1 · Welcome](frames/132-591.interactions.md) | CTA (`132:647`) | `NAVIGATE_TO` | 2 · Account (`132:653`) | `SLIDE_IN` | `LEFT` |
+| [1 · Welcome](frames/132-591.interactions.md) | Quiet (`132:650`) | `NAVIGATE_TO` | 2 · Account (`132:653`) | `SLIDE_IN` | `LEFT` |
+| [2 · Account](frames/132-653.interactions.md) | Back (`132:664`) | `NAVIGATE_TO` | 1 · Welcome (`132:591`) | `SLIDE_IN` | `RIGHT` |
+| [2 · Account](frames/132-653.interactions.md) | Sign in Apple (`132:708`) | `NAVIGATE_TO` | 3 · Consent (`132:749`) | `SLIDE_IN` | `LEFT` |
+| [2 · Account](frames/132-653.interactions.md) | Sign in Google (`132:711`) | `NAVIGATE_TO` | 3 · Consent (`132:749`) | `SLIDE_IN` | `LEFT` |
+| [3 · Consent](frames/132-749.interactions.md) | Back (`132:760`) | `NAVIGATE_TO` | 2 · Account (`132:653`) | `SLIDE_IN` | `RIGHT` |
+| [3 · Consent](frames/132-749.interactions.md) | CTA (`132:789`) | `NAVIGATE_TO` | 4 · Goal (`132:795`) | `SLIDE_IN` | `LEFT` |
+| [4 · Goal](frames/132-795.interactions.md) | Back (`132:806`) | `NAVIGATE_TO` | 3 · Consent (`132:749`) | `SLIDE_IN` | `RIGHT` |
+| [4 · Goal](frames/132-795.interactions.md) | CTA (`132:844`) | `NAVIGATE_TO` | 5 · About you (`132:850`) | `SLIDE_IN` | `LEFT` |
+| [4 · Goal](frames/132-795.interactions.md) | Quiet (`132:847`) | `NAVIGATE_TO` | 5 · About you (`132:850`) | `SLIDE_IN` | `LEFT` |
+| [5 · About you](frames/132-850.interactions.md) | Back (`132:861`) | `NAVIGATE_TO` | 4 · Goal (`132:795`) | `SLIDE_IN` | `RIGHT` |
+| [5 · About you](frames/132-850.interactions.md) | CTA (`132:895`) | `NAVIGATE_TO` | 6 · What do you wear (`132:898`) | `SLIDE_IN` | `LEFT` |
+| [6 · What do you wear](frames/132-898.interactions.md) | Back (`132:909`) | `NAVIGATE_TO` | 5 · About you (`132:850`) | `SLIDE_IN` | `RIGHT` |
+| [6 · What do you wear](frames/132-898.interactions.md) | CTA (`132:956`) | `NAVIGATE_TO` | 7a · Direct connection (`132:962`) | `SLIDE_IN` | `LEFT` |
+| [6 · What do you wear](frames/132-898.interactions.md) | Quiet (`132:959`) | `NAVIGATE_TO` | 7b · No device (`132:1028`) | `SLIDE_IN` | `LEFT` |
+| [7a · Direct connection](frames/132-962.interactions.md) | Back (`132:973`) | `NAVIGATE_TO` | 6 · What do you wear (`132:898`) | `SLIDE_IN` | `RIGHT` |
+| [7a · Direct connection](frames/132-962.interactions.md) | CTA (`132:1022`) | `NAVIGATE_TO` | 8 · Apple Health (`132:1088`) | `SLIDE_IN` | `LEFT` |
+| [7a · Direct connection](frames/132-962.interactions.md) | Quiet (`132:1025`) | `NAVIGATE_TO` | 8 · Apple Health (`132:1088`) | `SLIDE_IN` | `LEFT` |
+| [7b · No device](frames/132-1028.interactions.md) | Back (`132:1039`) | `NAVIGATE_TO` | 6 · What do you wear (`132:898`) | `SLIDE_IN` | `RIGHT` |
+| [7b · No device](frames/132-1028.interactions.md) | CTA (`132:1085`) | `NAVIGATE_TO` | 10 · Notifications (`132:1212`) | `SLIDE_IN` | `LEFT` |
+| [8 · Apple Health](frames/132-1088.interactions.md) | Back (`132:1099`) | `NAVIGATE_TO` | 7a · Direct connection (`132:962`) | `SLIDE_IN` | `RIGHT` |
+| [8 · Apple Health](frames/132-1088.interactions.md) | CTA (`132:1151`) | `NAVIGATE_TO` | 9 · Connected (`132:1154`) | `SLIDE_IN` | `LEFT` |
+| [9 · Connected](frames/132-1154.interactions.md) | Back (`132:1165`) | `NAVIGATE_TO` | 8 · Apple Health (`132:1088`) | `SLIDE_IN` | `RIGHT` |
+| [9 · Connected](frames/132-1154.interactions.md) | CTA (`132:1206`) | `NAVIGATE_TO` | 10 · Notifications (`132:1212`) | `SLIDE_IN` | `LEFT` |
+| [9 · Connected](frames/132-1154.interactions.md) | Secondary (`132:1209`) | `NAVIGATE_TO` | 6 · What do you wear (`132:898`) | `SLIDE_IN` | `LEFT` |
+| [10 · Notifications](frames/132-1212.interactions.md) | Back (`132:1223`) | `NAVIGATE_TO` | 9 · Connected (`132:1154`) | `SLIDE_IN` | `RIGHT` |
+| [10 · Notifications](frames/132-1212.interactions.md) | CTA (`132:1256`) | `NAVIGATE_TO` | 11 · All set (`132:1262`) | `SLIDE_IN` | `LEFT` |
+| [10 · Notifications](frames/132-1212.interactions.md) | Quiet (`132:1259`) | `NAVIGATE_TO` | 11 · All set (`132:1262`) | `SLIDE_IN` | `LEFT` |
+| [11 · All set](frames/132-1262.interactions.md) | CTA (`132:1300`) | `NAVIGATE_TO` | Today (`116:494`) | `DISSOLVE` | — |

@@ -167,7 +167,7 @@ struct DirectionScenarioTests {
         defer { suite.removePersistentDomain(forName: name) }
         let store = DirectionScenarioStore(options: DirectionLaunchOptions(), defaults: DirectionDefaults(store: suite))
         store.scenario = .offline
-        store.start = .app
+        store.selectStart(.app)
         store.typeface = .inter
         #expect((suite.persistentDomain(forName: name) ?? [:]).isEmpty, "the controls' choices lasted past the process")
     }

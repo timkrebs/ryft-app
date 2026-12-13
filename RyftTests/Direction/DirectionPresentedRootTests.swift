@@ -44,7 +44,7 @@ struct DirectionPresentedRootTests {
             }
             missing += Self.missing(in: file.path, source: file.text)
         }
-        #expect(found >= 3, "expected the shell sheet, shell cover and Plus cover")
+        #expect(found >= 4, "expected the onboarding controls sheet, shell sheet, shell cover and Plus cover")
         #expect(profileCovers == 1, "Profile presents Plus with the Direction theme")
         #expect(shellCovers >= 1, "the shell must present the detail covers with the Direction theme")
         #expect(missing.isEmpty, "content without .directionPresented():\n\(missing.joined(separator: "\n"))")

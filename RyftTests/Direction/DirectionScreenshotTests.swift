@@ -47,6 +47,19 @@ enum DirectionShot {
         case helpFeedback = "help-feedback"
         case legalText = "legal-text"
 
+        case onboardingWelcome = "onboarding-welcome"
+        case onboardingAccount = "onboarding-account"
+        case onboardingConsent = "onboarding-consent"
+        case onboardingGoal = "onboarding-goal"
+        case onboardingAboutYou = "onboarding-about-you"
+        case onboardingWear = "onboarding-wear"
+        case onboardingDirect = "onboarding-direct"
+        case onboardingNoDevice = "onboarding-no-device"
+        case onboardingAppleHealth = "onboarding-apple-health"
+        case onboardingConnected = "onboarding-connected"
+        case onboardingNotifications = "onboarding-notifications"
+        case onboardingAllSet = "onboarding-all-set"
+
         var capturesAX3: Bool {
             switch self {
             case .specimen, .today, .train, .fuel, .health: true
@@ -139,7 +152,10 @@ enum DirectionShotRenderer {
         switch screen {
         case .specimen: DirectionSpecimen().directionPresented(typeface: DirectionShot.typeface)
         default:
-            DirectionRoot(defaults: defaults, arguments: DirectionShot.launchArguments, showsQuickAdd: screen == .quickAdd)
+            let route = screen.onboardingRoute
+            let start: DirectionStart = route == nil ? .app : .onboarding
+            DirectionRoot(defaults: defaults, arguments: DirectionShot.launchArguments + [DirectionLaunchOptions.startArgument, start.rawValue],
+                          showsQuickAdd: screen == .quickAdd, onboardingPath: route?.initialPath ?? [])
                 .environment(\.directionProfileEntry, screen.profileEntry)
         }
     }
@@ -148,7 +164,7 @@ enum DirectionShotRenderer {
         let root = screen(shot.screen, defaults: defaults).environment(\.dynamicTypeSize, shot.size.dynamicType)
             .environment(\.locale, locale)
         let frame = CGRect(origin: .zero, size: DirectionShot.size)
-        if !shot.screen.activationPath.isEmpty {
+        if !shot.screen.activationPath.isEmpty || shot.screen.onboardingRoute != nil {
             var capture: Capture?
             try await HostedWindow.run(width: frame.width, height: frame.height, bottomInset: 0,
                                        typeSize: shot.size.dynamicType, category: shot.size.category, Color.clear) { hosted in
@@ -328,7 +344,10 @@ struct DirectionShotNameTests {
                  "nutrition-score", "nutrition-quality", "ryft-age",
                  "profile", "profile-more", "ryft-plus", "body-baselines", "goal", "account", "notifications", "units-display",
                  "training", "journal", "bedtime-wake", "devices-sync", "advanced", "apple-health", "privacy-data", "whats-new",
-                 "how-ryft-scores", "help-feedback", "legal-text"].map { "\($0)-\(language)-default" })
+                 "how-ryft-scores", "help-feedback", "legal-text",
+                 "onboarding-welcome", "onboarding-account", "onboarding-consent", "onboarding-goal",
+                 "onboarding-about-you", "onboarding-wear", "onboarding-direct", "onboarding-no-device",
+                 "onboarding-apple-health", "onboarding-connected", "onboarding-notifications", "onboarding-all-set"].map { "\($0)-\(language)-default" })
         }
     }
 

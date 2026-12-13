@@ -162,8 +162,11 @@ struct DirectionNoSideEffectsHostedTests {
                 let starts = [DirectionStart.onboarding, .app], faces = DirectionTypeface.allCases
                 let pairs = [(starts[index % 2], faces[(index / 2) % 2]), (starts[(index + 1) % 2], faces[(index / 2 + 1) % 2])]
                 for (start, face) in pairs {
-                    let root = DirectionHostApp.root(defaults: suite.defaults, arguments: Self.arguments(scenario, start, face))
-                    try await Self.show(root, in: window)
+                    let arguments = Self.arguments(scenario, start, face)
+                    let root = DirectionHostApp.root(defaults: suite.defaults, arguments: arguments)
+                    try await Self.show(root.id(arguments), in: window)
+                    let marker = start == .onboarding ? "direction.onboarding.welcome" : "direction.tab.today"
+                    try await window.wait("the requested start") { window.nodes().contains { $0.identifier == marker } }
                     rendered.append((scenario.rawValue, start.rawValue, face.rawValue))
                 }
             }

@@ -8,13 +8,16 @@ enum DirectionSelectKind: CaseIterable {
 struct DirectionSelectRow: View {
     private let title: LocalizedStringKey
     private let subtitle: LocalizedStringKey?
+    private let subtitleDot: Color?
     private let kind: DirectionSelectKind
     private let selected: Bool
     private let action: () -> Void
 
-    init(_ title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil, kind: DirectionSelectKind, selected: Bool, action: @escaping () -> Void) {
+    init(_ title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil, subtitleDot: Color? = nil,
+         kind: DirectionSelectKind, selected: Bool, action: @escaping () -> Void) {
         self.title = title
         self.subtitle = subtitle
+        self.subtitleDot = subtitleDot
         self.kind = kind
         self.selected = selected
         self.action = action
@@ -28,8 +31,11 @@ struct DirectionSelectRow: View {
                     Text(title, tableName: "Direction").directionText(.button)
                         .foregroundStyle(DirectionColor.carbon)
                     if let subtitle {
-                        Text(subtitle, tableName: "Direction").directionText(.label)
-                            .foregroundStyle(DirectionColor.muted)
+                        HStack(spacing: DirectionControlMetrics.dotGap) {
+                            if let subtitleDot { DirectionStateDot(subtitleDot, alignedTo: .label) }
+                            Text(subtitle, tableName: "Direction").directionText(.label)
+                                .foregroundStyle(subtitleDot == nil ? DirectionColor.muted : DirectionColor.carbon)
+                        }
                     }
                 }
                 .offset(y: subtitle == nil ? DirectionControlMetrics.singleLineInkOffset : 0)

@@ -847,7 +847,19 @@ def main():
                     "advanced-en-default": "144-3458", "apple-health-en-default": "138-1576",
                     "privacy-data-en-default": "138-1623", "whats-new-en-default": "138-1667",
                     "how-ryft-scores-en-default": "138-1698", "help-feedback-en-default": "138-1769",
-                    "legal-text-en-default": "138-1827"}
+                    "legal-text-en-default": "138-1827",
+                    "onboarding-welcome-en-default": "132-591",
+                    "onboarding-account-en-default": "132-653",
+                    "onboarding-consent-en-default": "132-749",
+                    "onboarding-goal-en-default": "132-795",
+                    "onboarding-about-you-en-default": "132-850",
+                    "onboarding-wear-en-default": "132-898",
+                    "onboarding-direct-en-default": "132-962",
+                    "onboarding-no-device-en-default": "132-1028",
+                    "onboarding-apple-health-en-default": "132-1088",
+                    "onboarding-connected-en-default": "132-1154",
+                    "onboarding-notifications-en-default": "132-1212",
+                    "onboarding-all-set-en-default": "132-1262"}
     if args.capture and not args.reference and not args.component and args.capture.stem in screen_nodes:
         frames = Path(__file__).resolve().parents[1] / "docs/work/2026-12-12-direction-ui/figma/frames"
         args.reference = frames / (screen_nodes[args.capture.stem] + ".png")

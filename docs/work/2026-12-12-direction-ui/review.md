@@ -212,3 +212,29 @@ hosted tests and captures found two more. Fixes went to Codex in the same task w
 | UV2 | ui-validator | Legal text: "RYFT" moves to line two of "2. Why" (the run is 0.7 pt wider than the 329 pt box). | accepted | D-L33 Inter residual; the box keeps the frame's width. |
 | UV3 | ui-validator | German wording: "Mahlzeit per Foto / … loggen" repeats; "Auf Heute, …" reads better as "In Heute, …". | nit, open | Owner wording from `strings.json` (reviewed in D-L18); left for the localization pass. |
 | L3 | lead | `[error] Cycle detected through attribute` in the capture log. | pre-existing | Present 6 times in slice 4's Unit logs; Codex traced it to Quick Add → Select activity; not a slice 5 regression. |
+
+## Slice 6 · Onboarding (2026-12-13)
+
+Two reviewers, read-only: the code-reviewer on the uncommitted slice 6 diff, the ui-validator on compare round 1
+(`build/scratch/s6-{en,de}-compare`). Neither found a blocking issue. Fixes went to Codex in two rounds
+(`briefs/slice-6-codex-2-fixes.md`, then the ui-validator items in the same task) and were verified by the gate, the
+hosted tests and compare round 2.
+
+| # | Reviewer | Finding | Severity | Fix |
+|---|---|---|---|---|
+| L1 | lead (gate) | `check-rounding.py`: About you's birth year through `.number`. | blocking | `IntegerFormatStyle` without grouping, as Profile does. |
+| L2 | lead (hosted tests) | `DirectionProfileNavigationTests.rowsPushAndPop` timed out on the second General → Data scroll; `DirectionOnboardingFlowTests.startsAndLogOut` queried the avatar before it appeared. | blocking | Both wait for their own state (scroll settled; avatar and cover present) in their own window. |
+| CR1 | code-reviewer | Log out dismissed Profile with animation under Reduce Motion. | should-fix | `withTransaction(\.disablesAnimations, reduceMotion)`, as Close does. |
+| CR2 | code-reviewer | Buttons advanced from the top of the stack, so a double tap skipped a screen. | should-fix | `advance(from:)` guards the button's own route; `doubleTap()`. |
+| CR3 | code-reviewer | "Read the privacy policy" was inert only through a special case. | nit | An explicit empty action. |
+| CR4 | code-reviewer | All set could be swiped back to Notifications, though the frame has no Back. | nit | No back swipe on All set. |
+| CR5 | code-reviewer | Log out was tested only from an empty path; Open Today had no hosted test. | nit | `openTodayAndLogOut()`. |
+| CR6 | code-reviewer | No test pinned which button is the alternate. | nit | `buttonRoles()`. |
+| C1 | compare | Six English line breaks, Welcome `%` 5 pt low and card corners, field readouts 26 → 28 pt, 7a badge rim, Apple Health shadow and corner, notification R 2 pt low, hero tiles 3 pt off. | should-fix | Fixed from the reads; round 2 checks each (`compare.md` → Slice 6). |
+| UV1 | ui-validator | German Account caption names a „Weiter“ button that doesn't exist. | should-fix | D-L58: „Mit der Anmeldung stimmst du …“; still two lines. |
+| UV2 | ui-validator | German Goal heading and 7a subtitle leave an empty line (slots fixed to English line counts). | nit | D-L58: natural heights with Figma's 10 pt gap; English unchanged. |
+| UV3 | ui-validator | German estimate "Max. Puls 188" lost its unit. | nit | D-L58: „Max. Puls 188 bpm …“. |
+| UV4 | ui-validator | VoiceOver read the Apple Health drawing as "Health Access, Turn On All", as if actionable. | nit | One static element, "Preview of the Apple Health access screen" (prototype key, D-L29). |
+| UV5 | ui-validator | All set's filled "Tonight" dot isn't announced as current. | nit, open | The rows read in order; no drawn state to name. Left for integration. |
+| UV6 | ui-validator | Welcome's `%` came from the system locale, not the environment's. | nit | The environment locale. |
+| L3 | lead (Unit plan) | Full plan on the iPhone 17 Pro: `RyftNavigationTests.theKeyboardLeavesTheDockedBarAlone`, `ProfileSubpagesHostedTests.reportBarLines` and `ImportNocturneTests.ax3` failed; nothing in `Direction`. | flaky | All three classes pass alone. App tests this branch doesn't touch; parallel hosted load and another test's keyboard (trap 13, D-L28; slice 4 L2). |

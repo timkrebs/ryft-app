@@ -34,6 +34,7 @@ struct DirectionProfileNavigationTests {
         try await withShell { window, _ in
             try await openProfile(in: window)
             let banner = "direction.profile.plus"
+            try await waitForProfileTop(in: window)
             let bannerAtTop = try #require(node(banner, in: window)).frame.midY
             for (index, rows) in sections.enumerated() {
                 if index == 1 {
@@ -63,6 +64,10 @@ struct DirectionProfileNavigationTests {
                 guard let frame = node(banner, in: window)?.frame else { return false }
                 return abs(frame.midY - bannerAtTop) <= 1
             }
+            // AX can report the target frame while the scroll view is still animating back to the top.
+            try await waitForProfileTop(in: window)
+            let settledBanner = try #require(node(banner, in: window))
+            try #require(abs(settledBanner.frame.midY - bannerAtTop) <= 1)
             try await button("general", in: window)
             try await waitForData(in: window)
         }
@@ -227,6 +232,29 @@ struct DirectionProfileNavigationTests {
         try await window.wait("Data aligned below the pinned Profile header") {
             guard let y = window.profileDataHeadingY, let top = window.presentedView?.safeAreaInsets.top else { return false }
             return abs(y - (top + 104 - 59)) <= 1 // Frame 134:1384 at the host's safe area.
+        }
+    }
+
+    private func waitForProfileTop(in window: HostedWindow) async throws {
+        let cover = try #require(window.presentedView)
+        try #require(cover.window === window.window)
+        @MainActor func scrollView(in view: UIView) -> UIScrollView? {
+            if let scroll = view as? UIScrollView, scroll.contentSize.height > scroll.bounds.height { return scroll }
+            for child in view.subviews {
+                if let scroll = scrollView(in: child) { return scroll }
+            }
+            return nil
+        }
+        try await window.wait("Profile scroll view laid out") { scrollView(in: cover) != nil }
+        let scroll = try #require(scrollView(in: cover))
+        try await window.wait("Profile scroll back at rest at the top") {
+            let top = -scroll.adjustedContentInset.top
+            let displayedY = scroll.layer.presentation()?.bounds.minY ?? scroll.bounds.minY
+            return !scroll.isScrollAnimating && abs(scroll.contentOffset.y - top) <= 1 && abs(displayedY - top) <= 1
+        }
+        try await HostedSettling.untilQuiet(movingSamples: 120) {
+            [HostedSettling.Entry(label: "Profile scroll", frame: "\(scroll.contentOffset)"),
+             HostedSettling.Entry(label: "Profile presentation", frame: "\(scroll.layer.presentation()?.bounds ?? scroll.bounds)")]
         }
     }
 

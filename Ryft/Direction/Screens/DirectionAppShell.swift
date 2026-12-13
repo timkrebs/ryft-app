@@ -14,6 +14,7 @@ struct DirectionAppShell: View {
     @State private var active = DirectionTab.today
     @State private var paths: [DirectionTab: [DirectionRoute]] = [:]
     @State private var cover: DirectionRoute?
+    @State private var loggingOut = false
     @State private var pendingCover: DirectionRoute?
     @State private var detailBounds: [DirectionTab: [DirectionRoute: CGRect]] = [:]
     @State private var todayBounds: CGRect = .zero
@@ -60,9 +61,18 @@ struct DirectionAppShell: View {
                 }
                 .accessibilityHidden(true).allowsHitTesting(false)
             }
-            .fullScreenCover(item: $cover, onDismiss: { shakeRearm += 1 }) { route in
+            .fullScreenCover(item: $cover, onDismiss: {
+                shakeRearm += 1
+                if loggingOut { store.selectStart(.onboarding) }
+            }) { route in
                 route.page
                     .environment(store.profile)
+                    .environment(\.directionLogOut) {
+                        withTransaction(\.disablesAnimations, reduceMotion) {
+                            loggingOut = true
+                            cover = nil
+                        }
+                    }
                     .environment(\.directionFinishEffort) {
                         resetPath(.train)
                         active = .train
@@ -257,6 +267,6 @@ struct DirectionAppShell: View {
 }
 
 #Preview {
-    DirectionRoot(arguments: ["RYFT", DirectionLaunchOptions.fontArgument, "inter"])
+    DirectionRoot(arguments: ["RYFT", "-DirectionStart", "app", DirectionLaunchOptions.fontArgument, "inter"])
 }
 #endif

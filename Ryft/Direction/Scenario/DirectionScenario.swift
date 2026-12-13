@@ -61,14 +61,16 @@ struct DirectionLaunchOptions: Equatable {
 @Observable
 final class DirectionScenarioStore {
     var scenario: DirectionScenario
-    var start: DirectionStart
+    private(set) var start: DirectionStart
     var typeface: DirectionTypeface
 
+    private(set) var onboarding: DirectionOnboardingState
     let profile = DirectionProfileStore()
 
     @ObservationIgnored private let defaults: DirectionDefaults
 
-    init(options: DirectionLaunchOptions, defaults: DirectionDefaults) {
+    init(options: DirectionLaunchOptions, defaults: DirectionDefaults, onboardingPath: [DirectionOnboardingRoute] = []) {
+        onboarding = DirectionOnboardingState(path: onboardingPath)
         self.defaults = defaults
         scenario = options.scenario ?? .device
         start = options.start ?? Self.firstStart(defaults)
@@ -80,13 +82,25 @@ final class DirectionScenarioStore {
         defaults.bool(forKey: DirectionDefaults.onboardedKey) == true ? .app : .onboarding
     }
 
+    func selectStart(_ selection: DirectionStart) {
+        if selection == .onboarding { onboarding = DirectionOnboardingState() }
+        start = selection
+    }
+
+    func finishOnboarding() {
+        guard start == .onboarding, onboarding.path.last == .allSet else { return }
+        scenario = onboarding.path.contains(.noDevice) ? .noDevice : .device
+        defaults.set(true, forKey: DirectionDefaults.onboardedKey)
+        start = .app
+    }
+
     /// "Reset the prototype": removes the `direction.` keys, then returns to the defaults. The launch options no longer
     /// apply.
     func reset() {
         defaults.reset()
         profile.settings = DirectionProfilePreferences()
         scenario = .device
-        start = Self.firstStart(defaults)
+        selectStart(Self.firstStart(defaults))
         typeface = .system
         DirectionLog.logger("controls").info("The prototype was reset")
     }

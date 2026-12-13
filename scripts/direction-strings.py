@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs/work/2026-12-12-direction-ui"
 CATALOG = ROOT / "Ryft/Direction/Resources/Direction.xcstrings"
 FORMATS = Path(__file__).with_name("direction-strings-formats.json")
-# D-L18, rows whose proposed German fits within the exported text length.
+# Reviewed German replacements. D-L18 uses source length until a frame fit is verified.
 GERMAN = {
     "couldn_t_load_this_page": "Seite nicht geladen",
     "recovery_is_ready": "Erholung bereit",
@@ -18,7 +18,11 @@ GERMAN = {
     "outdoor_run": "Outdoor-Lauf",
     "unlocks_everything_above": "Umfasst alles oben",
     "nothing_logged_yet": "Noch nichts erfasst",
+    "by_continuing_you_agree_to_the_terms_and_the": "Mit der Anmeldung stimmst du den Bedingungen und der Datenschutzerklärung zu.",
+    "max_heart_rate_188_bpm_sleep_need_7h_45m": "Max. Puls %1$@ bpm · Schlafbedarf %2$@",
 }
+# D-L58 checks these against their rendered boxes instead of the export's character counts.
+FRAME_FIT_VERIFIED = {"by_continuing_you_agree_to_the_terms_and_the", "max_heart_rate_188_bpm_sleep_need_7h_45m"}
 # Not applied yet: row 20 (`english`) waits for its use in Figma and row 14 for a German device (D-L18).
 
 
@@ -59,20 +63,23 @@ def main():
         raise ValueError(f"Prototype keys duplicate the Figma export: {', '.join(sorted(duplicates))}")
     source.update(extra)
     formats = json.loads(FORMATS.read_text())
-    overlap = GERMAN.keys() & formats.keys()
-    if overlap:
-        raise ValueError(f"German literal overrides collide with format keys: {', '.join(sorted(overlap))}")
     for key, spec in formats.items():
         if spec["sample"] != source[key]:
             raise ValueError(f"Review the format for the changed sample {key!r}")
     for key, replacement in GERMAN.items():
-        if len(replacement) > len(source[key]["de"]):
-            raise ValueError(f"{key}: German correction exceeds the source length")
+        if key not in FRAME_FIT_VERIFIED:
+            if key in formats:
+                raise ValueError(f"{key}: German literal override collides with a format key")
+            if len(replacement) > len(source[key]["de"]):
+                raise ValueError(f"{key}: German correction exceeds the source length")
+        if key in formats:
+            formats[key]["de"] = replacement
+        else:
+            source[key]["de"] = replacement
     entries = {}
     for key, pair in sorted(source.items()):
         entries[key] = {"extractionState": "manual", "localizations": {
-            lang: localized(key, lang, text, formats)
-            for lang, text in [("de", GERMAN.get(key, pair["de"])), ("en", pair["en"])]
+            lang: localized(key, lang, pair[lang], formats) for lang in ("de", "en")
         }}
     catalog = {"sourceLanguage": "en", "strings": entries, "version": "1.0"}
     if args.check:

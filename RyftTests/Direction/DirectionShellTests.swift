@@ -11,7 +11,7 @@ struct DirectionShellTests {
         let suite = "direction.shell.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let root = DirectionRoot(defaults: DirectionDefaults(store: defaults), arguments: ["RYFT"])
+        let root = DirectionRoot(defaults: DirectionDefaults(store: defaults), arguments: ["RYFT", "-DirectionStart", "app"])
         try await HostedWindow.run(width: 393, height: 852, root) { window in
             @MainActor func tab(_ name: String) -> HostedWindow.Node? {
                 window.nodes().first { $0.identifier == "direction.tab.\(name)" }
@@ -61,7 +61,7 @@ struct DirectionShellTests {
         let suite = "direction.shell.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let root = DirectionRoot(defaults: DirectionDefaults(store: defaults), arguments: ["RYFT"])
+        let root = DirectionRoot(defaults: DirectionDefaults(store: defaults), arguments: ["RYFT", "-DirectionStart", "app"])
         try await HostedWindow.run(width: 393, height: 852, root) { window in
             try await window.wait("Today selected") {
                 window.nodes().contains { $0.identifier == "direction.tab.today" && $0.isSelected }
@@ -86,7 +86,7 @@ struct DirectionShellTests {
         let suite = "direction.shell.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let root = DirectionRoot(defaults: DirectionDefaults(store: defaults), arguments: ["RYFT"])
+        let root = DirectionRoot(defaults: DirectionDefaults(store: defaults), arguments: ["RYFT", "-DirectionStart", "app"])
         try await HostedWindow.run(width: 393, height: 852, Color.clear) { window in
             let previousKey = window.window.windowScene?.keyWindow
             window.window.makeKey()

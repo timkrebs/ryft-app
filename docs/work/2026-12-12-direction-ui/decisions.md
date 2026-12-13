@@ -297,6 +297,64 @@ D-L14.
   `get_interaction_context` reads, one per slice 5 frame (batch 9). With #199–#226 that makes 48 calls today, which
   leaves about 152 for the slices after this one. No frame was read twice.
 
+## Lead (slice 6, 2026-12-13)
+
+- **D-L50. The onboarding sequence is the batch 10 read; the branch picks the scenario.** The brief and the owner
+  prompt say 7a → Today (`device`) and 7b → Today (`noDevice`). The tap reads (#248–#259) say 7b → 10 · Notifications
+  → 11 · All set → Today, the same end as 7a. Both hold: the screens follow the read, and the branch taken sets the
+  scenario that "Open Today" lands in (7a: `device`, 7b: `noDevice`). The No device Today (`139:1231`) is slice 7, so
+  until then `noDevice` shows the shell as it renders that scenario today (the `device` fixtures, `DirectionDeviceFixtures`
+  falls back), and the README lists it.
+  - `SLIDE_IN` is a push in the onboarding's own `NavigationStack(path:)`, with the back swipe; Welcome is its root and
+    has no Back. 11's `DISSOLVE` to Today swaps the root to the shell with an opacity transition, none with Reduce
+    Motion.
+- **D-L51. Back follows the path taken.** A static frame can name only one Back target: 10 · Notifications reads
+  Back → 9, but after 7b the user came from 7b, and 8's Back → 7a is only reachable from 7a. Every Back and the swipe pop
+  the stack, so they return to the screen the user actually saw. 9's "Connect another device" (→ 6) pops back to 6
+  rather than pushing a second 6 onto the stack.
+- **D-L52. First start, reset and Log out.**
+  - "Open Today" is the user's action that writes `direction.onboarded = true` (the only new write); later launches
+    open the app (the slice 1 rule). The scenario chosen by the branch lives in memory, like every control (D-L46).
+  - "Reset the prototype" removes the key, and the root shows Welcome at once, with a fresh onboarding state.
+  - "Start: Onboarding" in the controls shows Welcome at once, with a fresh onboarding state; "App" shows the tabs.
+    Neither writes a key.
+  - Profile → Log out reads → 1 · Welcome (#229, D-L43). Now that Welcome exists it is wired: it closes Profile and
+    shows Welcome, in memory only. It never touches the real account and writes no key.
+  - The owner's phone has run slices 2–5 and never stored `direction.onboarded`, so its first launch of slice 6 opens
+    Welcome anyway; the device checklist still starts with "Reset the prototype", so the result doesn't depend on that.
+- **D-L53. Onboarding choices live in memory, for the run.** Consent's two checkboxes, Goal's single choice and What do
+  you wear's multiple choice hold their state in one `@Observable` onboarding state, starting at the frames' values;
+  Back and forward keep it, and Reset or "Start: Onboarding" returns it to the frames'. The choices don't feed Profile
+  (its pages draw their own values) and change no button: the frames draw no disabled Continue, so none is invented.
+  About you's four fields are drawn values with no editor in the file (no keyboard, no picker), so they are inert, as
+  Body and baselines' are (README). No text field exists in the twelve frames.
+- **D-L54. Stand-ins, never the system.** 8 · Apple Health is the frame's drawing of the Health sheet; its Turn On All
+  and toggles are part of the drawing and inert. "Turn on notifications" asks iOS for nothing. "Continue to Garmin
+  Connect" opens nothing. Sign in with Apple and Continue with Google are replicas (D-L9) that advance to Consent and
+  touch no account. "Read the privacy policy", the Terms and Privacy Policy line and the Welcome page dots have no read
+  tap and are inert.
+- **D-L55. Figma budget, slice 6.** Thirteen calls, #247–#259 on 2026-12-13: one `create_session` and twelve
+  `get_interaction_context` reads, one per onboarding frame (batch 10). With #199–#246 that makes 61 calls today, which
+  leaves about 139 for the slices after this one. No frame was read twice.
+- **D-L56. Three device names get prototype keys (D-L29).** What do you wear (`132:898`) draws "Suunto", "Oura" and
+  "Polar" as live text with no binding, so neither `strings.json` nor the table has them. They go into
+  `scripts/direction-strings-extra.json` with the same English and German text (brand names aren't translated,
+  handover §3). They are the frame's device list, not a comparison, so the "no other wearable brand as a comparison"
+  rule doesn't apply; they are drawn as the owner accepted the frame.
+- **D-L57. In this session the lead runs `xcodebuild` and `make lint`.** Codex's sandbox can't write the SwiftPM
+  manifest cache (`~/Library/Caches/org.swift.swiftpm`, "Operation not permitted"), so its builds stop at package
+  resolution and `check-auth-entry` gets empty build settings. Codex writes and runs `make style`; the lead runs the
+  strict builds, `make lint` and the tests, and sends each failure back to Codex in the same task (D-A3).
+- **D-L58. Two German corrections on onboarding (D-L18 rule).** Both follow the ui-validator's review of slice 6 and are
+  applied only because the German captures still fit:
+  - `by_continuing_you_agree_to_the_terms_and_the` (Account): „Mit „Weiter“ stimmst du …“ names a button the screen
+    doesn't have (its buttons are „Mit Apple anmelden“ and „Mit Google anmelden“). New: „Mit der Anmeldung stimmst du
+    den Bedingungen und der Datenschutzerklärung zu.“ (class 10).
+  - `max_heart_rate_188_bpm_sleep_need_7h_45m` (About you): the German drops the unit of 188. New: „Max. Puls 188 bpm ·
+    Schlafbedarf 7 h 45“, so the number keeps its unit as in English.
+  - In German, the onboarding headings and subtitles take their natural height: a heading that needs one line fewer
+    than in English doesn't leave an empty line behind it. English is unchanged.
+
 ## Lead (slice 0, 2026-12-12)
 
 - **D-L1. Inputs and setup.**

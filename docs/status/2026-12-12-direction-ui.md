@@ -159,3 +159,27 @@ Open:
 - Still inert: Log out (opens Welcome once onboarding exists, slice 6), Rate RYFT, Add sleep (slice 7), and the
   controls whose target is not drawn (see the README).
 - Two German wording nits from the ui-validator (`review.md` UV3).
+
+## Slice 6 · Onboarding (2026-12-13)
+
+Done (local commit, not pushed):
+- The twelve onboarding screens under `Ryft/Direction/Screens/Onboarding/`, fixtures from their frames. Codex wrote
+  them in one task, then two fix rounds after the gate, the captures and the reviews.
+- The sequence from the Figma tap reads (calls #247–#259, D-L50): Welcome → Account → Consent → Goal → About you → What
+  do you wear, then 7a → Apple Health → Connected → Notifications → All set, or 7b → Notifications → All set. Open
+  Today lands in the `device` scenario after 7a and `noDevice` after 7b. Back and the swipe follow the path taken
+  (D-L51).
+- First start: Open Today stores `direction.onboarded`; later launches open the app. Reset the prototype, Start:
+  Onboarding and Profile → Log out each show Welcome with fresh choices, and write nothing else (D-L52).
+- Consent, Goal and What do you wear hold their choices for the run (D-L53). Apple Health is a drawing; no system
+  prompt, no account, no HealthKit, no notification permission (D-L54).
+- Three device names and the Apple Health preview's VoiceOver label are prototype keys (D-L56, D-L29); two German
+  corrections (D-L58).
+- Reviews: the code-reviewer and the ui-validator, plus Codex's compare. Findings and fixes in `review.md`.
+
+Verified on the simulator only: the captures (iPhone 15 Pro, iOS 27.2), the hosted onboarding tests and the Unit plan.
+The Debug device build succeeds, and the owner's iPhone is the acceptance test.
+
+Open:
+- After "I don't have a device", Today shows the device fixtures until the No device screens arrive in slice 7.
+- All set's current-step dot isn't announced by VoiceOver (`review.md` UV5).

@@ -1665,7 +1665,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mit „Weiter“ stimmst du den Bedingungen und der Datenschutzerklärung zu."
+            "value" : "Mit der Anmeldung stimmst du den Bedingungen und der Datenschutzerklärung zu."
           }
         },
         "en" : {
@@ -5042,7 +5042,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Max. Puls %1$@ · Schlafbedarf %2$@"
+            "value" : "Max. Puls %1$@ bpm · Schlafbedarf %2$@"
           }
         },
         "en" : {
@@ -6110,6 +6110,23 @@
         }
       }
     },
+    "onboarding_estimate_duration" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ h %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@h %2$@m"
+          }
+        }
+      }
+    },
     "only_what_your_scores_need" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6242,6 +6259,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Other via Apple Health"
+          }
+        }
+      }
+    },
+    "oura" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oura"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oura"
           }
         }
       }
@@ -6467,6 +6501,23 @@
         }
       }
     },
+    "polar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Polar"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Polar"
+          }
+        }
+      }
+    },
     "poor" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6514,6 +6565,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prepare for an event"
+          }
+        }
+      }
+    },
+    "preview_of_the_apple_health_access_screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschau des Zugriffsdialogs von Apple Health"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview of the Apple Health access screen"
           }
         }
       }
@@ -9124,6 +9192,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Supporting line"
+          }
+        }
+      }
+    },
+    "suunto" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suunto"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suunto"
           }
         }
       }
