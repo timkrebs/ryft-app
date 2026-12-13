@@ -190,3 +190,4 @@ check the selected choice. iOS controls whether the row is available.
 - Carry over and verify the shared hosted-window queue change with the normal app’s test suite. [Slice 8 round 2 review](review.md#round-2-findings)
 - Update ADR 0031 §5 to replace the pixel R with the approved wordmark icons. [Owner follow-up decision](decisions.md#owner-follow-up--2026-12-13)
 - Review the Cloud `UILaunchScreen` colour for Release. The current plist setting applies to both build configurations. [Launch follow-up](owner-followup-2026-12-13.md#3-launch-sequence) · [App plist](../../../Ryft/Info.plist)
+- The launch screen test was re-pinned to the Direction Cloud token on this branch. Before merging to `main`, make the launch colour match the app’s first frame again.

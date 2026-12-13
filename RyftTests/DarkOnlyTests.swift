@@ -17,15 +17,15 @@ struct DarkOnlyTests {
                 "Ryft/Info.plist: UIUserInterfaceStyle must be Dark")
     }
 
-    /// The launch screen's colour (`UILaunchScreen.UIColorName`) names an asset that exists and is `Theme.background`, so
-    /// the system's launch screen and `LaunchHost`'s first frame are the same pixels. Gate part 2 deleted `Graphite`, which
-    /// the key still named: iOS then falls back to the system background and the hand-off shows a seam.
-    @MainActor @Test func launchScreenColourIsTheBackground() throws {
+    /// On this branch, the system launch screen follows the Direction Cloud ground on the prototype's first frame,
+    /// per the owner's follow-up §3. The seam with `Theme.background` when the prototype is off is an integration item.
+    @MainActor @Test func launchScreenColourMatchesDirectionCloud() throws {
         let launchScreen = try #require(Bundle.main.infoDictionary?["UILaunchScreen"] as? [String: Any],
                                         "Ryft/Info.plist: UILaunchScreen")
         let name = try #require(launchScreen["UIColorName"] as? String, "UILaunchScreen.UIColorName")
         let colour = try #require(UIColor(named: name, in: .main, compatibleWith: nil), "no colour set named \(name) in the app")
-        let launch = NocturneTokenTests.resolve(Color(uiColor: colour)), screen = NocturneTokenTests.resolve(Theme.background)
+        let launch = NocturneTokenTests.resolve(Color(uiColor: colour))
+        let screen = NocturneTokenTests.resolve(DirectionColor.cloud)
         #expect(NocturneTokenTests.matches(launch, screen),
                 "\(name) is \(NocturneTokenTests.describe(launch)), the screen \(NocturneTokenTests.describe(screen))")
     }
