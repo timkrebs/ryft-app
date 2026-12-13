@@ -10,8 +10,6 @@ struct DirectionRoot: View {
     private let arguments: [String]
     @State private var store: DirectionScenarioStore
     @State private var sheet: DirectionShellSheet?
-    /// Bumped after a sheet dismisses: the shake responder claims the first responder again.
-    @State private var shakeRearm = 0
     /// The switch read off on the process's first `.active`: this process started before the first unlock.
     @State private var startedBeforeUnlock: Bool
     @Environment(\.scenePhase) private var scenePhase
@@ -43,14 +41,7 @@ struct DirectionRoot: View {
         if startedBeforeUnlock {
             DirectionRelaunchNote(reason: .startedBeforeUnlock)
         } else {
-            DirectionAppShell(store: store, sheet: $sheet, onSheetDismiss: { shakeRearm += 1 })
-                .background {
-                    DirectionShakeResponder(rearm: shakeRearm) {
-                        sheet = .controls
-                    }
-                    .accessibilityHidden(true)
-                    .allowsHitTesting(false)
-                }
+            DirectionAppShell(store: store, sheet: $sheet)
         }
     }
 

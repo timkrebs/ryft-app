@@ -23,14 +23,19 @@ struct DirectionStageRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .caption) private var percentWidth = DirectionSurfaceMetrics.stagePercentWidth
     private let title: LocalizedStringKey
+    private let trackDrop: CGFloat
     private let trailingPercentColumn: CGFloat?
+    private let percentOutset: CGFloat
     private let duration: String
     private let percentage: String
     private let fraction: CGFloat
     private let tint: Color
 
-    init(_ title: LocalizedStringKey, duration: String, percentage: String, fraction: CGFloat, tint: Color, trailingPercentColumn: CGFloat? = nil) {
+    init(_ title: LocalizedStringKey, duration: String, percentage: String, fraction: CGFloat, tint: Color,
+         trackDrop: CGFloat = 0, trailingPercentColumn: CGFloat? = nil, percentOutset: CGFloat = 0) {
+        self.trackDrop = trackDrop
         self.trailingPercentColumn = trailingPercentColumn
+        self.percentOutset = percentOutset
         self.title = title
         self.duration = duration
         self.percentage = percentage
@@ -48,7 +53,7 @@ struct DirectionStageRow: View {
             } else {
                 HStack(spacing: 0) {
                     label.frame(minWidth: DirectionSurfaceMetrics.stageLabelColumn, alignment: .leading)
-                    track
+                    track.offset(y: trackDrop)
                     values.frame(minWidth: DirectionSurfaceMetrics.stageValuesColumn, alignment: .trailing)
                 }
             }
@@ -74,7 +79,7 @@ struct DirectionStageRow: View {
             let percent = Text(String(percentage)).directionText(.caption).foregroundStyle(DirectionColor.muted)
             if typeSize.isAccessibilitySize || trailingPercentColumn != nil {
                 percent.fixedSize()
-                    .offset(x: typeSize.isAccessibilitySize ? 0 : DirectionDetailMetrics.stagePercentOutset)
+                    .offset(x: typeSize.isAccessibilitySize ? 0 : percentOutset)
                     .frame(minWidth: typeSize.isAccessibilitySize ? DirectionSurfaceMetrics.stagePercentColumn : trailingPercentColumn, alignment: .trailing)
             } else {
                 // Reserve the master's slot. Wider localized runs can grow beyond it.

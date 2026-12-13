@@ -27,6 +27,26 @@ enum DirectionShot {
         case nutritionQuality = "nutrition-quality"
         case ryftAge = "ryft-age"
 
+        case profile
+        case profileMore = "profile-more"
+        case ryftPlus = "ryft-plus"
+        case bodyBaselines = "body-baselines"
+        case goal
+        case account
+        case notifications
+        case unitsDisplay = "units-display"
+        case training
+        case journal
+        case bedtimeWake = "bedtime-wake"
+        case devicesSync = "devices-sync"
+        case advanced
+        case appleHealth = "apple-health"
+        case privacyData = "privacy-data"
+        case whatsNew = "whats-new"
+        case howRyftScores = "how-ryft-scores"
+        case helpFeedback = "help-feedback"
+        case legalText = "legal-text"
+
         var capturesAX3: Bool {
             switch self {
             case .specimen, .today, .train, .fuel, .health: true
@@ -120,6 +140,7 @@ enum DirectionShotRenderer {
         case .specimen: DirectionSpecimen().directionPresented(typeface: DirectionShot.typeface)
         default:
             DirectionRoot(defaults: defaults, arguments: DirectionShot.launchArguments, showsQuickAdd: screen == .quickAdd)
+                .environment(\.directionProfileEntry, screen.profileEntry)
         }
     }
 
@@ -135,6 +156,10 @@ enum DirectionShotRenderer {
                 hosted.host.rootView = AnyView(Color.clear)
                 capture = try await draw(shot, root: AnyView(root), window: hosted.window, host: hosted.host) {
                     try await shot.screen.open(in: hosted)
+                }
+                if shot.screen == .profileMore {
+                    let y = try #require(hosted.profileDataHeadingY)
+                    try #require(abs(y - 104) <= 1, "134:1401 Data heading at y \(y), expected 104 ± 1")
                 }
             }
             return try #require(capture)
@@ -176,16 +201,20 @@ enum DirectionShotRenderer {
         window.layoutIfNeeded()
         try await selectTab()
 
-        let capturesCover = [.muscleGroups, .selectActivity, .effort].contains(shot.screen)
+        let capturesCover = [.muscleGroups, .selectActivity, .effort].contains(shot.screen) || shot.screen.activationPath.first == "profile.avatar"
+        func presented() -> UIViewController? {
+            let first = host.presentedViewController
+            return shot.screen == .ryftPlus ? first?.presentedViewController : first
+        }
         // Until the layout has stopped moving (a few run-loop turns, as the hosted tests wait), not for a fixed time.
         if shot.screen == .quickAdd || capturesCover {
             try await HostedSettling.until("the requested presentation to finish", polls: 120) {
-                guard let sheet = host.presentedViewController else { return false }
+                guard let sheet = presented() else { return false }
                 return sheet.viewIfLoaded?.window === window && !sheet.isBeingPresented
             }
         }
         // A full-screen presentation has its own safe area. UIKit can remove the presenting host from the window.
-        let visible = capturesCover ? try #require(host.presentedViewController) : host
+        let visible = capturesCover ? try #require(presented()) : host
         if capturesCover {
             window.layoutIfNeeded()
             let current = visible.view.safeAreaInsets
@@ -296,7 +325,10 @@ struct DirectionShotNameTests {
                               "fuel-\(language)-default", "fuel-\(language)-ax3", "health-\(language)-default",
                               "health-\(language)-ax3", "quick-add-\(language)-default"] +
                 ["recovery-detail", "sleep-detail", "train-load", "muscle-groups", "select-activity", "effort",
-                 "nutrition-score", "nutrition-quality", "ryft-age"].map { "\($0)-\(language)-default" })
+                 "nutrition-score", "nutrition-quality", "ryft-age",
+                 "profile", "profile-more", "ryft-plus", "body-baselines", "goal", "account", "notifications", "units-display",
+                 "training", "journal", "bedtime-wake", "devices-sync", "advanced", "apple-health", "privacy-data", "whats-new",
+                 "how-ryft-scores", "help-feedback", "legal-text"].map { "\($0)-\(language)-default" })
         }
     }
 

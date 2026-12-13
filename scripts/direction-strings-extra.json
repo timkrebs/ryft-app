@@ -4,6 +4,10 @@
       "en": "Completed",
       "de": "Abgeschlossen"
     },
+    "apple_health": {
+      "en": "Apple Health",
+      "de": "Apple Health"
+    },
     "avatar_initials": {
       "en": "TK",
       "de": "TK"
@@ -47,6 +51,10 @@
     "energy_kcal": {
       "en": "%1$@ kcal",
       "de": "%1$@ kcal"
+    },
+    "event": {
+      "en": "Event",
+      "de": "Wettkampf"
     },
     "heart_rate_bpm": {
       "en": "%1$@ bpm",
@@ -104,9 +112,61 @@
       "en": "%1$@ – %2$@",
       "de": "%1$@ – %2$@"
     },
+    "plus": {
+      "en": "Plus",
+      "de": "Plus"
+    },
     "previous_day": {
       "en": "Previous day",
       "de": "Vorheriger Tag"
+    },
+    "profile_apple_watch": {
+      "en": "Apple Watch",
+      "de": "Apple Watch"
+    },
+    "profile_device_id": {
+      "en": "A81F-22C0",
+      "de": "A81F-22C0"
+    },
+    "profile_feature_flags": {
+      "en": "Feature flags",
+      "de": "Feature-Flags"
+    },
+    "profile_garmin": {
+      "en": "Garmin",
+      "de": "Garmin"
+    },
+    "profile_name": {
+      "en": "Tim K.",
+      "de": "Tim K."
+    },
+    "profile_release": {
+      "en": "RYFT %1$@",
+      "de": "RYFT %1$@"
+    },
+    "profile_request_id": {
+      "en": "a81f…c2",
+      "de": "a81f…c2"
+    },
+    "profile_scores": {
+      "en": "Scores",
+      "de": "Scores"
+    },
+    "profile_sources": {
+      "en": "Apple Health, Garmin",
+      "de": "Apple Health, Garmin"
+    },
+    "profile_support_email": {
+      "en": "support@ryftlab.de",
+      "de": "support@ryftlab.de"
+    },
+    "profile_sync": {
+      "en": "Sync",
+      "de": "Synchronisierung"
+    },
+    "profile_workouts": {
+      "en": "Workouts",
+      "de": "Trainings"
     },
     "protein": {
       "en": "Protein",
@@ -128,6 +188,18 @@
       "en": "R",
       "de": "R"
     },
+    "ryft_plus": {
+      "en": "RYFT Plus",
+      "de": "RYFT Plus"
+    },
+    "sample_email": {
+      "en": "name@example.com",
+      "de": "name@example.com"
+    },
+    "sample_time_zone": {
+      "en": "Europe/Berlin",
+      "de": "Europe/Berlin"
+    },
     "settings": {
       "en": "Settings",
       "de": "Einstellungen"
@@ -135,6 +207,14 @@
     "share": {
       "en": "Share",
       "de": "Teilen"
+    },
+    "sign_in_providers": {
+      "en": "Apple, Google",
+      "de": "Apple, Google"
+    },
+    "sleep_time_range": {
+      "en": "%1$@ – %2$@",
+      "de": "%1$@ – %2$@"
     },
     "sort_muscles": {
       "en": "Sort muscles",
@@ -156,6 +236,10 @@
       "en": "%1$@ · %2$@ min · RPE %3$@",
       "de": "%1$@ · %2$@ min · RPE %3$@"
     },
+    "stress": {
+      "en": "Stress",
+      "de": "Stress"
+    },
     "supporting_line": {
       "en": "Supporting line",
       "de": "Ergänzende Zeile"
@@ -167,6 +251,10 @@
     "temperature_celsius": {
       "en": "%1$@ °C",
       "de": "%1$@ °C"
+    },
+    "training": {
+      "en": "Training",
+      "de": "Training"
     },
     "trends": {
       "en": "Trends",
@@ -191,6 +279,10 @@
     "vo2_max": {
       "en": "VO₂ max",
       "de": "VO₂max"
+    },
+    "weight_kg": {
+      "en": "%1$@ kg",
+      "de": "%1$@ kg"
     },
     "workout_minutes_rpe": {
       "en": "%1$@ min · RPE %2$@",

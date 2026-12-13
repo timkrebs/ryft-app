@@ -1,0 +1,214 @@
+#if DEBUG
+import SwiftUI
+
+enum DirectionProfileEntry: EnvironmentKey {
+    case top, path([DirectionProfileRoute])
+
+    static let defaultValue: Self = .top
+}
+
+extension EnvironmentValues {
+    var directionProfileEntry: DirectionProfileEntry {
+        get { self[DirectionProfileEntry.self] }
+        set { self[DirectionProfileEntry.self] = newValue }
+    }
+}
+
+struct DirectionProfile: View {
+    @Environment(\.directionProfileEntry) private var entry
+
+    var body: some View { DirectionProfileContent(entry: entry) }
+}
+
+private struct DirectionProfileContent: View {
+    @Environment(DirectionProfileStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.directionTypeface) private var typeface
+    @Environment(\.locale) private var locale
+    @State private var path: [DirectionProfileRoute]
+    @State private var plus = false
+    @State private var position = ScrollPosition(edge: .top)
+    @State private var overviewHeight: CGFloat = 0
+    private let metrics = DirectionProfileMetrics.self
+
+    init(entry: DirectionProfileEntry) {
+        switch entry {
+        case .top: _path = State(initialValue: [])
+        case let .path(routes): _path = State(initialValue: routes)
+        }
+    }
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            VStack(spacing: metrics.contentTop) {
+                DirectionCoverHeader("profile") {
+                    withTransaction(\.disablesAnimations, reduceMotion) { dismiss() }
+                }
+                GeometryReader { viewport in
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            overview
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { overviewHeight = $0 }
+                            continuation
+                                .frame(minHeight: viewport.size.height, alignment: .top)
+                        }
+                        .padding(.horizontal, DirectionSpacing.cardPadding)
+                    }
+                    .scrollIndicators(.hidden)
+                    .scrollPosition($position)
+                }
+            }
+            .directionCoverSurface()
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: DirectionProfileRoute.self) { route in
+                DirectionProfilePage(route, push: push)
+                    .toolbar(.hidden, for: .navigationBar)
+                    .background { DirectionBackSwipe().allowsHitTesting(false) }
+            }
+        }
+        .fullScreenCover(isPresented: $plus) {
+            DirectionRyftPlus()
+                .environment(store)
+                .environment(\.directionTypeface, typeface)
+                .directionPresented()
+        }
+    }
+
+    private func push(_ route: DirectionProfileRoute) {
+        withTransaction(\.disablesAnimations, reduceMotion) { path.append(route) }
+    }
+
+    private func scroll(to y: CGFloat) {
+        withAnimation(reduceMotion ? nil : .easeInOut) { position.scrollTo(y: y) }
+    }
+
+    private var overview: some View {
+        VStack(spacing: 0) {
+            identity
+            banner.padding(.top, DirectionSpacing.cardGap)
+            section("you", items: DirectionProfileFixtures.you)
+            section("general", items: DirectionProfileFixtures.general) { scroll(to: overviewHeight) }
+            Button { scroll(to: overviewHeight) } label: {
+                Color.clear.frame(height: metrics.moreHeight)
+                    .padding(.top, metrics.moreTop)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("more", tableName: "Direction"))
+            .accessibilityIdentifier("direction.profile.more")
+        }
+    }
+
+    private var continuation: some View {
+        VStack(spacing: 0) {
+            section("data", items: DirectionProfileFixtures.data, first: true) { scroll(to: 0) }
+            section("resources", items: DirectionProfileFixtures.resources)
+            section("legal", items: DirectionProfileFixtures.legal)
+            DirectionSecondaryButton("log_out") {}
+                .padding(.horizontal, DirectionSpacing.controlPadding - DirectionSpacing.cardPadding)
+                .padding(.top, metrics.sectionGap)
+        }
+    }
+
+    private var identity: some View {
+        DirectionCard {
+            HStack(alignment: .top, spacing: metrics.identityGap) {
+                Text("avatar_initials", tableName: "Direction").directionText(.button)
+                    .frame(minWidth: metrics.identityAvatar, minHeight: metrics.identityAvatar)
+                    .background(DirectionColor.cloud, in: Circle()).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("profile_name", tableName: "Direction").directionText(.headline)
+                        .frame(minHeight: metrics.identityNameSlot, alignment: .topLeading)
+                    DirectionDetailState(DirectionProfileFixtures.syncStatus, tint: DirectionColor.recovery, style: .caption)
+                }
+                .padding(.top, metrics.identityNameTop - DirectionSpacing.controlPadding)
+            }
+            .padding(DirectionSpacing.controlPadding)
+            .frame(minHeight: metrics.identityHeight)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var banner: some View {
+        Button {
+            withTransaction(\.disablesAnimations, reduceMotion) { plus = true }
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: metrics.textInset) {
+                    HStack(spacing: DirectionSpacing.cardGap) {
+                        Text("plus", tableName: "Direction").directionText(.smallStrong)
+                            .foregroundStyle(DirectionColor.carbon)
+                            .frame(minWidth: metrics.bannerChip.width, minHeight: metrics.bannerChip.height)
+                            .background(DirectionColor.volt, in: Capsule())
+                        Text("ryft_plus", tableName: "Direction").directionText(.cardTitle)
+                    }
+                    Text("coach_note_weekly_review_and_ask", tableName: "Direction").directionText(.caption)
+                        .foregroundStyle(metrics.bannerDetailTint)
+                }
+                Spacer()
+                DirectionIconView(.right).accessibilityHidden(true)
+            }
+            .foregroundStyle(DirectionColor.pure)
+            .padding(.leading, DirectionSpacing.controlPadding).padding(.trailing, metrics.dialGap)
+            .frame(minHeight: metrics.bannerHeight)
+            .background(DirectionColor.carbon, in: RoundedRectangle(cornerRadius: DirectionRadius.card, style: .circular))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("direction.profile.plus")
+    }
+
+    private func section(_ title: LocalizedStringKey, items: [DirectionProfileItem], first: Bool = false, action: (() -> Void)? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            let heading = DirectionProfileHeading(title)
+            if let action {
+                Button(action: action) {
+                    heading.frame(minWidth: DirectionHeight.hitArea, minHeight: DirectionHeight.hitArea, alignment: first ? .topLeading : .bottomLeading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(first ? .bottom : .top, metrics.headingSlot - DirectionHeight.hitArea)
+                .zIndex(1)
+            } else { heading }
+            DirectionCard {
+                VStack(spacing: 0) {
+                    ForEach(items) { item in
+                        row(item)
+                            .directionProfileDivider(after: item.id != items.last?.id, leading: DirectionSpacing.cardPadding + DirectionHeight.hitArea)
+                    }
+                }
+            }
+        }
+        .padding(.top, first ? 0 : metrics.sectionGap)
+    }
+
+    private func row(_ item: DirectionProfileItem) -> some View {
+        let formatted: String? = switch item.route {
+        case .bedtime:
+            DirectionDetailFormat.text("sleep_time_range", DirectionProfileFixtures.clock(store.settings.bedtime),
+                                       DirectionProfileFixtures.clock(store.settings.wake))
+        case .whatsNew: DirectionProfileFixtures.version.formatted(.number.served(digits: 1).locale(locale))
+        default: nil
+        }
+        let (value, stateDot): (LocalizedStringKey?, Color?) = switch item.route {
+        case .goal: (store.settings.goal.summary, nil)
+        case .units: ("metric", nil)
+        case .notifications: store.settings.notificationsEnabled ? ("on", DirectionColor.recovery) : ("off", DirectionColor.inactive)
+        case .appleHealth: ("connected", DirectionColor.recovery)
+        default: (nil, nil)
+        }
+        return DirectionSettingsRow(item.label, icon: item.icon, subtitle: item.route == .devices ? DirectionProfileFixtures.lastSync : nil,
+                                    value: value, formattedValue: formatted, stateDot: stateDot, tint: item.tint ?? DirectionColor.carbon,
+                                    tile: item.tint?.opacity(DirectionSurfaceMetrics.factorTileOpacity) ?? DirectionColor.cloud, accessory: .chevron {
+                                        if let route = item.route {
+                                            push(route)
+                                        }
+                                    })
+            .accessibilityIdentifier("direction.profile.row." + item.id)
+    }
+}
+
+#Preview {
+    DirectionProfile().environment(DirectionProfileStore()).directionPresented(typeface: .inter)
+}
+#endif

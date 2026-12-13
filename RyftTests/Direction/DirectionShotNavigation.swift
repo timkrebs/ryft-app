@@ -4,8 +4,44 @@ import Testing
 @testable import Ryft
 
 extension DirectionShot.Screen {
-    var activationPath: [String] {
+    private var profileRoute: DirectionProfileRoute? {
         switch self {
+        case .bodyBaselines: .body
+        case .goal: .goal
+        case .account: .account
+        case .notifications: .notifications
+        case .unitsDisplay: .units
+        case .training: .training
+        case .journal: .journal
+        case .bedtimeWake: .bedtime
+        case .devicesSync: .devices
+        case .advanced: .advanced
+        case .appleHealth: .appleHealth
+        case .privacyData: .privacy
+        case .whatsNew: .whatsNew
+        case .howRyftScores: .scores
+        case .helpFeedback: .help
+        case .legalText: .legal
+        default: nil
+        }
+    }
+
+    var profileEntry: DirectionProfileEntry {
+        guard let route = profileRoute else { return .top }
+        return switch route {
+        case .advanced: .path([.devices, .advanced])
+        case .devices, .appleHealth, .privacy, .whatsNew, .scores, .help, .legal: .path([route])
+        default: .top
+        }
+    }
+
+    var activationPath: [String] {
+        let profile = ["profile.avatar"]
+        if let route = profileRoute {
+            if case .path = profileEntry { return profile }
+            return profile + ["profile.row." + route.rawValue]
+        }
+        return switch self {
         case .specimen, .today, .quickAdd: []
         case .train, .health, .fuel: ["tab." + rawValue]
         case .recoveryDetail: ["today.briefing"]
@@ -17,11 +53,16 @@ extension DirectionShot.Screen {
         case .nutritionScore: ["tab.fuel", "fuel.balance"]
         case .nutritionQuality: ["tab.fuel", "fuel.balance", "nutrition.score"]
         case .ryftAge: ["tab.health", "health.trends"]
+        case .profile: profile
+        case .profileMore: profile + ["profile.more"]
+        case .ryftPlus: profile + ["profile.plus"]
+        default: []
         }
     }
 
     private var heading: String.LocalizationValue? {
-        switch self {
+        if let profileRoute { return String.LocalizationValue(profileRoute.rawValue) }
+        return switch self {
         case .recoveryDetail: "recovery"
         case .sleepDetail: "sleep"
         case .trainLoad: "training_load"
@@ -31,18 +72,26 @@ extension DirectionShot.Screen {
         case .nutritionScore: "nutrition"
         case .nutritionQuality: "food_quality"
         case .ryftAge: "ryft_age"
+        case .profile, .profileMore: "profile"
         default: nil
         }
     }
 
     @MainActor func open(in window: HostedWindow) async throws {
-        @MainActor func nodes() -> [HostedWindow.Node] { window.presentedNodes() ?? window.nodes() }
+        @MainActor func nodes() -> [HostedWindow.Node] { window.nodes(in: window.presentedView) }
         for step in activationPath {
             let id = "direction." + step
             try await window.wait(step) { nodes().contains { $0.identifier == id } }
             let target = try #require(nodes().first { $0.identifier == id })
             try #require(target.activate())
-            if step.hasPrefix("tab.") {
+            if step == "profile.avatar" || step == "quick-add" {
+                try await window.wait("presentation finished for " + step) {
+                    guard let controller = window.host.presentedViewController else { return false }
+                    return controller.viewIfLoaded?.window === window.window && !controller.isBeingPresented && controller.transitionCoordinator == nil
+                }
+            } else if step == "profile.plus" {
+                try await window.wait("Plus cover") { nodes().contains { $0.identifier == "direction.plus.yearly" } }
+            } else if step.hasPrefix("tab.") {
                 try await window.wait("selected " + step) { nodes().contains { $0.identifier == id && $0.isSelected } }
             }
         }
@@ -52,6 +101,13 @@ extension DirectionShot.Screen {
                 nodes().contains { $0.label == label && $0.traits.contains(.header) }
             }
         }
+    }
+}
+
+extension HostedWindow {
+    var profileDataHeadingY: CGFloat? {
+        let data = String(localized: "data", table: "Direction")
+        return nodes(in: presentedView).first { $0.label == data && $0.traits.contains(.button) }?.frame.minY
     }
 }
 #endif

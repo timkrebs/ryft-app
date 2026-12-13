@@ -837,7 +837,17 @@ def main():
                     "train-load-en-default": "133-956", "muscle-groups-en-default": "133-1101",
                     "select-activity-en-default": "133-1278", "effort-en-default": "133-1415",
                     "nutrition-score-en-default": "134-914", "nutrition-quality-en-default": "134-1024",
-                    "ryft-age-en-default": "134-1165"}
+                    "ryft-age-en-default": "134-1165",
+                    "profile-en-default": "134-1268", "profile-more-en-default": "134-1384",
+                    "ryft-plus-en-default": "134-1505", "body-baselines-en-default": "138-1122",
+                    "goal-en-default": "138-1175", "account-en-default": "138-1217",
+                    "notifications-en-default": "138-1261", "units-display-en-default": "138-1306",
+                    "training-en-default": "138-1338", "journal-en-default": "138-1374",
+                    "bedtime-wake-en-default": "138-1425", "devices-sync-en-default": "138-1508",
+                    "advanced-en-default": "144-3458", "apple-health-en-default": "138-1576",
+                    "privacy-data-en-default": "138-1623", "whats-new-en-default": "138-1667",
+                    "how-ryft-scores-en-default": "138-1698", "help-feedback-en-default": "138-1769",
+                    "legal-text-en-default": "138-1827"}
     if args.capture and not args.reference and not args.component and args.capture.stem in screen_nodes:
         frames = Path(__file__).resolve().parents[1] / "docs/work/2026-12-12-direction-ui/figma/frames"
         args.reference = frames / (screen_nodes[args.capture.stem] + ".png")

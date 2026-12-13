@@ -261,6 +261,42 @@ D-L14.
   `get_interaction_context` reads, one per detail frame. Together with #199–#216 that makes 28 calls today, which
   leaves about 172 for the slices after this one.
 
+## Lead (slice 5, 2026-12-13)
+
+- **D-L43. Profile is a full-screen cover, as the tap reads say.** All four avatars go to Profile with `MOVE_IN TOP`
+  (#212–#215), and Profile is a full-height frame with a Close button and no sheet chrome. That is D-L37's cover case,
+  so the owner prompt's "as a sheet" is met by the read, which wins (plan, Rules). Profile owns a
+  `NavigationStack(path:)`; its 16 pages are pushed (`SLIDE_IN`, batch 9, #228–#246) and keep the back swipe.
+  - Close goes to Today in Figma. The prototype dismisses the cover over the tab it opened from, as D-L36 did for Quick
+    Add's Close, because the avatar sits on every tab.
+  - RYFT Plus (`MOVE_IN TOP` from the Plus banner) is a second cover over Profile; Close, Continue and Restore purchases
+    return to Profile, as read.
+  - Advanced's Back reads `SLIDE_IN LEFT` to Devices and sync: a slip in the file. It pops, like every other Back.
+  - Log out goes to 1 · Welcome. Onboarding is slice 6, so Log out is inert until then (README), and it never touches
+    the real account.
+- **D-L44. Profile and Profile · More are one scrolling page.** Profile · More (`134:1384`) has Profile's header, no
+  Back button, and continues Profile's list (Data, Resources, Legal, Log out). Figma links the two with `SLIDE_IN`
+  from the "General" heading and a "Hit More" strip, and back from the "Data" heading: a stand-in for scrolling in a
+  fixed 852 pt frame. The prototype builds one scroll view under a pinned header. "General" and the More strip scroll
+  to the Data section; "Data" scrolls back to the top (no animation with Reduce Motion). The `profile-more` capture is
+  the page at the scroll position that puts the Data heading where `134:1384` draws it.
+- **D-L45. One Legal text page for three rows.** Figma's "Hit Legal text" (`140:1562`) covers all three Legal rows,
+  and the page itself says it stands for Privacy policy, Terms and Licences. All three rows open it.
+- **D-L46. Profile settings live in memory, for the run.** One `@Observable` store, owned by the shell, holds every
+  toggle, select row, segmented switch, the plan choice and the bedtime and wake times. It survives closing and
+  reopening Profile, and "Reset the prototype" returns it to the frames' values. Rows that would change the system
+  (Language, Units, the account, Apple Health) are drawn and hold their state; they never reach iOS settings, the
+  account or HealthKit.
+- **D-L47. The sleep dial snaps to 5 minutes.** Dragging a handle moves bedtime or wake in 5-minute steps; the
+  duration is wake minus bedtime across midnight. Profile's "Bedtime and wake" value and the page's two rows follow the
+  dial. This is the user's own entry, not a score.
+- **D-L48. Profile's sync caption stays Carbon.** The ui-validator asked for Muted, as `134:1268` draws it. "Synced
+  07:12" is a state, and D-L6 makes states Carbon with a dot; splitting the line into a Carbon state and a Muted source
+  list would build a sentence from fragments. `compare.md` lists it under D-L6.
+- **D-L49. Figma budget, slice 5.** Twenty calls, #227–#246 on 2026-12-13: one `create_session` and nineteen
+  `get_interaction_context` reads, one per slice 5 frame (batch 9). With #199–#226 that makes 48 calls today, which
+  leaves about 152 for the slices after this one. No frame was read twice.
+
 ## Lead (slice 0, 2026-12-12)
 
 - **D-L1. Inputs and setup.**

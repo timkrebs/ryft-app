@@ -35,7 +35,9 @@ struct DirectionSleepDetail: View {
                 let row = fixture.stages[index]
                 DirectionStageRow(row.stage.label, duration: format.duration(minutes: row.minutes, locale: locale),
                                   percentage: DirectionDeviceFixtures.percent(row.percent, locale: locale),
-                                  fraction: row.bar, tint: row.stage.color, trailingPercentColumn: DirectionDetailMetrics.stagePercentColumn)
+                                  fraction: row.bar, tint: row.stage.color,
+                                  trackDrop: DirectionDetailMetrics.stageTrackDrop, trailingPercentColumn: DirectionDetailMetrics.stagePercentColumn,
+                                  percentOutset: DirectionDetailMetrics.stagePercentOutset)
                     .frame(minHeight: DirectionDetailMetrics.stageRow)
             }
         }

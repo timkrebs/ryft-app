@@ -18,6 +18,9 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 sim=$(xcrun simctl create "RYFT Direction shots" "iPhone 15 Pro")
+screens="specimen today train fuel health quick-add recovery-detail sleep-detail train-load muscle-groups select-activity
+effort nutrition-score nutrition-quality ryft-age profile profile-more ryft-plus body-baselines goal account notifications
+units-display training journal bedtime-wake devices-sync advanced apple-health privacy-data whats-new how-ryft-scores help-feedback legal-text"
 for lang in en de; do
     case "$lang" in en) region=US ;; de) region=DE ;; esac
     xcrun simctl boot "$sim"
@@ -31,7 +34,7 @@ for lang in en de; do
     xcrun simctl shutdown "$sim"
 done
 sh scripts/export-ui-shots.sh "$work/images" "$work/en.xcresult" "$work/de.xcresult"
-python3 - "$work/images" <<'PYTHON'
+python3 - "$work/images" "$screens" <<'PYTHON'
 from pathlib import Path
 import struct
 import sys
@@ -41,8 +44,7 @@ import runpy
 sizes = runpy.run_path("scripts/direction-compare.py")["component_sizes"]()
 images = Path(sys.argv[1])
 expected = {f"{screen}-{lang}-{size}.png": (1179, 2556)
-            for screen in ("specimen", "today", "train", "fuel", "health", "quick-add", "recovery-detail", "sleep-detail",
-                           "train-load", "muscle-groups", "select-activity", "effort", "nutrition-score", "nutrition-quality", "ryft-age") for lang in ("en", "de")
+            for screen in sys.argv[2].split() for lang in ("en", "de")
             for size in (("default", "ax3") if screen in ("specimen", "today", "train", "fuel", "health") else ("default",))}
 expected.update({f"component-{slug}.png": (3*w, 3*h) for slug, (w, h) in sizes.items()})
 for name, dimensions in expected.items():
@@ -54,8 +56,11 @@ for name, dimensions in expected.items():
 PYTHON
 mkdir -p "$out/components"
 # Replace only the named attachments, after both languages succeeded.
-for screen in specimen today train fuel health quick-add recovery-detail sleep-detail train-load muscle-groups select-activity effort nutrition-score nutrition-quality ryft-age; do
-    cp "$work/images/$screen-"*.png "$out/"
+for screen in $screens; do
+    for lang in en de; do
+        cp "$work/images/$screen-$lang-default.png" "$out/"
+        case "$screen" in specimen|today|train|fuel|health) cp "$work/images/$screen-$lang-ax3.png" "$out/" ;; esac
+    done
 done
 cp "$work/images/"/component-*.png "$out/components/"
 echo "Direction screenshots exported to $out"

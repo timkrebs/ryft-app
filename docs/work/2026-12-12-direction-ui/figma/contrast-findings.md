@@ -20,6 +20,13 @@ Batch 4 (Profile, the 16 Profile pages, onboarding; #85–#147) wrote its reads 
 lost when its runner was stopped at the time limit. So the §0.2 findings for those 31 frames are made by the writer of
 slices 5 and 6 from the saved reads, and added here. Batch 5's are in `batch-5.md`.
 
+Profile (134:1268) draws the sync status in Muted beside a recovery dot and Notifications “On” in Muted. Profile · More
+(134:1384) draws Apple Health “Connected” in Muted. D-L6 gives these states Carbon text and a 6 pt recovery dot.
+
+Devices and sync (138:1508) draws an 8 pt dot for “All synced” and a muted “Connected” value. Apple Health (138:1576)
+draws “On” and “Off” in Muted. Privacy and data (138:1623) draws “Granted” in Muted. Following D-L6, each uses Carbon
+text and a 6 pt dot, Recovery for positive states and Inactive for “Off”.
+
 ## Other differences from the handover (batch 3)
 
 - Select activity filters are 36 pt high (§1: chip 32); compact score, period and energy chips are 20–23 pt.

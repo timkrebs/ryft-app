@@ -96,3 +96,51 @@ All 45 taps use `ON_CLICK`. Back and Close layers navigate to the specific frame
 | [RYFT Age](frames/134-1165.interactions.md) | Hit Fuel (`140:1414`) | `NAVIGATE_TO` | Fuel (`116:1024`) | `DISSOLVE` | — |
 | [RYFT Age](frames/134-1165.interactions.md) | Hit Health (`140:1415`) | `NAVIGATE_TO` | Health (`116:1295`) | `DISSOLVE` | — |
 | [RYFT Age](frames/134-1165.interactions.md) | Hit Quick Add (`140:1420`) | `NAVIGATE_TO` | Quick Add (`125:483`) | `MOVE_IN` | `TOP` |
+
+## Profile and its pages (batch 9)
+
+| Frame | Source layer | Action | Destination frame | Transition type | Direction |
+|---|---|---|---|---|---|
+| [Profile](frames/134-1268.interactions.md) | Close (`134:1279`) | `NAVIGATE_TO` | Today (`116:494`) | `MOVE_OUT` | `BOTTOM` |
+| [Profile](frames/134-1268.interactions.md) | RYFT Plus (`134:1291`) | `NAVIGATE_TO` | RYFT Plus (`134:1505`) | `MOVE_IN` | `TOP` |
+| [Profile](frames/134-1268.interactions.md) | Hit Body and baselines (`140:1520`) | `NAVIGATE_TO` | Body and baselines (`138:1122`) | `SLIDE_IN` | `LEFT` |
+| [Profile](frames/134-1268.interactions.md) | Hit Goal (`140:1523`) | `NAVIGATE_TO` | Goal (`138:1175`) | `SLIDE_IN` | `LEFT` |
+| [Profile](frames/134-1268.interactions.md) | General (`134:1322`) | `NAVIGATE_TO` | Profile · More (`134:1384`) | `SLIDE_IN` | `LEFT` |
+| [Profile](frames/134-1268.interactions.md) | Hit Account (`140:1526`) | `NAVIGATE_TO` | Account (`138:1217`) | `SLIDE_IN` | `LEFT` |
+| [Profile](frames/134-1268.interactions.md) | Hit Notifications (`140:1529`) | `NAVIGATE_TO` | Notifications (`138:1261`) | `SLIDE_IN` | `LEFT` |
+| [Profile](frames/134-1268.interactions.md) | Hit Units and display (`140:1532`) | `NAVIGATE_TO` | Units and display (`138:1306`) | `SLIDE_IN` | `LEFT` |
+| [Profile](frames/134-1268.interactions.md) | Hit Training (`140:1535`) | `NAVIGATE_TO` | Training (`138:1338`) | `SLIDE_IN` | `LEFT` |
+| [Profile](frames/134-1268.interactions.md) | Hit Journal (`140:1538`) | `NAVIGATE_TO` | Journal (`138:1374`) | `SLIDE_IN` | `LEFT` |
+| [Profile](frames/134-1268.interactions.md) | Hit Bedtime and wake (`140:1541`) | `NAVIGATE_TO` | Bedtime and wake (`138:1425`) | `SLIDE_IN` | `LEFT` |
+| [Profile](frames/134-1268.interactions.md) | Hit More (`140:1565`) | `NAVIGATE_TO` | Profile · More (`134:1384`) | `SLIDE_IN` | `LEFT` |
+| [Profile · More](frames/134-1384.interactions.md) | Close (`134:1395`) | `NAVIGATE_TO` | Today (`116:494`) | `MOVE_OUT` | `BOTTOM` |
+| [Profile · More](frames/134-1384.interactions.md) | Data (`134:1402`) | `NAVIGATE_TO` | Profile (`134:1268`) | `SLIDE_IN` | `RIGHT` |
+| [Profile · More](frames/134-1384.interactions.md) | Hit Devices and sync (`140:1544`) | `NAVIGATE_TO` | Devices and sync (`138:1508`) | `SLIDE_IN` | `LEFT` |
+| [Profile · More](frames/134-1384.interactions.md) | Hit Apple Health (`140:1547`) | `NAVIGATE_TO` | Apple Health (`138:1576`) | `SLIDE_IN` | `LEFT` |
+| [Profile · More](frames/134-1384.interactions.md) | Hit Privacy and data (`140:1550`) | `NAVIGATE_TO` | Privacy and data (`138:1623`) | `SLIDE_IN` | `LEFT` |
+| [Profile · More](frames/134-1384.interactions.md) | Hit What's new (`140:1553`) | `NAVIGATE_TO` | What's new (`138:1667`) | `SLIDE_IN` | `LEFT` |
+| [Profile · More](frames/134-1384.interactions.md) | Hit How RYFT scores (`140:1556`) | `NAVIGATE_TO` | How RYFT scores (`138:1698`) | `SLIDE_IN` | `LEFT` |
+| [Profile · More](frames/134-1384.interactions.md) | Hit Help and feedback (`140:1559`) | `NAVIGATE_TO` | Help and feedback (`138:1769`) | `SLIDE_IN` | `LEFT` |
+| [Profile · More](frames/134-1384.interactions.md) | Hit Legal text (`140:1562`) | `NAVIGATE_TO` | Legal text (`138:1827`) | `SLIDE_IN` | `LEFT` |
+| [Profile · More](frames/134-1384.interactions.md) | Log out (`134:1501`) | `NAVIGATE_TO` | 1 · Welcome (`132:591`) | `DISSOLVE` | — |
+| [RYFT Plus](frames/134-1505.interactions.md) | Close (`134:1516`) | `NAVIGATE_TO` | Profile (`134:1268`) | `MOVE_OUT` | `BOTTOM` |
+| [RYFT Plus](frames/134-1505.interactions.md) | CTA (`134:1570`) | `NAVIGATE_TO` | Profile (`134:1268`) | `MOVE_OUT` | `BOTTOM` |
+| [RYFT Plus](frames/134-1505.interactions.md) | Quiet (`134:1573`) | `NAVIGATE_TO` | Profile (`134:1268`) | `MOVE_OUT` | `BOTTOM` |
+| [Body and baselines](frames/138-1122.interactions.md) | Back (`138:1133`) | `NAVIGATE_TO` | Profile (`134:1268`) | `SLIDE_IN` | `RIGHT` |
+| [Goal](frames/138-1175.interactions.md) | Back (`138:1186`) | `NAVIGATE_TO` | Profile (`134:1268`) | `SLIDE_IN` | `RIGHT` |
+| [Account](frames/138-1217.interactions.md) | Back (`138:1228`) | `NAVIGATE_TO` | Profile (`134:1268`) | `SLIDE_IN` | `RIGHT` |
+| [Notifications](frames/138-1261.interactions.md) | Back (`138:1272`) | `NAVIGATE_TO` | Profile (`134:1268`) | `SLIDE_IN` | `RIGHT` |
+| [Units and display](frames/138-1306.interactions.md) | Back (`138:1317`) | `NAVIGATE_TO` | Profile (`134:1268`) | `SLIDE_IN` | `RIGHT` |
+| [Training](frames/138-1338.interactions.md) | Back (`138:1349`) | `NAVIGATE_TO` | Profile (`134:1268`) | `SLIDE_IN` | `RIGHT` |
+| [Journal](frames/138-1374.interactions.md) | Back (`138:1385`) | `NAVIGATE_TO` | Profile (`134:1268`) | `SLIDE_IN` | `RIGHT` |
+| [Bedtime and wake](frames/138-1425.interactions.md) | Back (`138:1436`) | `NAVIGATE_TO` | Profile (`134:1268`) | `SLIDE_IN` | `RIGHT` |
+| [Devices and sync](frames/138-1508.interactions.md) | Back (`138:1519`) | `NAVIGATE_TO` | Profile · More (`134:1384`) | `SLIDE_IN` | `RIGHT` |
+| [Devices and sync](frames/138-1508.interactions.md) | Hit Apple Health (`144:3659`) | `NAVIGATE_TO` | Apple Health (`138:1576`) | `SLIDE_IN` | `LEFT` |
+| [Devices and sync](frames/138-1508.interactions.md) | Hit Advanced (`144:3661`) | `NAVIGATE_TO` | Advanced (`144:3458`) | `SLIDE_IN` | `LEFT` |
+| [Advanced](frames/144-3458.interactions.md) | Back (`144:3470`) | `NAVIGATE_TO` | Devices and sync (`138:1508`) | `SLIDE_IN` | `LEFT` |
+| [Apple Health](frames/138-1576.interactions.md) | Back (`138:1587`) | `NAVIGATE_TO` | Profile · More (`134:1384`) | `SLIDE_IN` | `RIGHT` |
+| [Privacy and data](frames/138-1623.interactions.md) | Back (`138:1634`) | `NAVIGATE_TO` | Profile · More (`134:1384`) | `SLIDE_IN` | `RIGHT` |
+| [What's new](frames/138-1667.interactions.md) | Back (`138:1678`) | `NAVIGATE_TO` | Profile · More (`134:1384`) | `SLIDE_IN` | `RIGHT` |
+| [How RYFT scores](frames/138-1698.interactions.md) | Back (`138:1709`) | `NAVIGATE_TO` | Profile · More (`134:1384`) | `SLIDE_IN` | `RIGHT` |
+| [Help and feedback](frames/138-1769.interactions.md) | Back (`138:1780`) | `NAVIGATE_TO` | Profile · More (`134:1384`) | `SLIDE_IN` | `RIGHT` |
+| [Legal text](frames/138-1827.interactions.md) | Back (`138:1838`) | `NAVIGATE_TO` | Profile · More (`134:1384`) | `SLIDE_IN` | `RIGHT` |

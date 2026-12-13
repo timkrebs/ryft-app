@@ -68,6 +68,7 @@ struct DirectionProfileAvatar: View {
             .frame(minWidth: DirectionHeight.hitArea, minHeight: DirectionHeight.hitArea)
             .contentShape(Rectangle())
             .accessibilityLabel(Text("profile", tableName: "Direction"))
+            .directionRoute(.profile, id: "direction.profile.avatar")
     }
 }
 

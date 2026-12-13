@@ -3,10 +3,12 @@ import SwiftUI
 
 struct DirectionCoverHeader: View {
     private let title: LocalizedStringKey?
+    private let back: Bool
     private let more: Bool
     private let close: () -> Void
 
-    init(_ title: LocalizedStringKey? = nil, more: Bool = false, close: @escaping () -> Void) {
+    init(_ title: LocalizedStringKey? = nil, more: Bool = false, back: Bool = false, close: @escaping () -> Void) {
+        self.back = back
         self.title = title
         self.more = more
         self.close = close
@@ -19,7 +21,7 @@ struct DirectionCoverHeader: View {
                     .padding(.horizontal, DirectionHeight.hitArea).accessibilityAddTraits(.isHeader)
             }
             HStack {
-                DirectionCircleButton(.x, label: "close", backdrop: DirectionColor.cloud, action: close)
+                DirectionCircleButton(back ? .left : .x, label: back ? "back" : "close", backdrop: DirectionColor.cloud, action: close)
                 Spacer()
                 if more { DirectionCircleButton(.more, label: "more", backdrop: DirectionColor.cloud) {} }
             }

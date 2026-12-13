@@ -64,6 +64,8 @@ final class DirectionScenarioStore {
     var start: DirectionStart
     var typeface: DirectionTypeface
 
+    let profile = DirectionProfileStore()
+
     @ObservationIgnored private let defaults: DirectionDefaults
 
     init(options: DirectionLaunchOptions, defaults: DirectionDefaults) {
@@ -82,6 +84,7 @@ final class DirectionScenarioStore {
     /// apply.
     func reset() {
         defaults.reset()
+        profile.settings = DirectionProfilePreferences()
         scenario = .device
         start = Self.firstStart(defaults)
         typeface = .system

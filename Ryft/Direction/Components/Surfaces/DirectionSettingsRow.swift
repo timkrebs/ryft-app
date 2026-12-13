@@ -3,6 +3,7 @@ import SwiftUI
 
 struct DirectionSettingsRow: View {
     enum DirectionAccessory {
+        case readout
         case chevron(() -> Void)
         case contribution(String, Color)
         case toggle(Binding<Bool>)
@@ -11,14 +12,17 @@ struct DirectionSettingsRow: View {
     private let title: LocalizedStringKey
     private let subtitle: String?
     private let value: LocalizedStringKey?
+    private let stateDot: Color?
     private let formattedValue: String?
-    private let icon: DirectionIcon
+    private let icon: DirectionIcon?
     private let tint: Color
     private let tile: Color
     private let accessory: DirectionAccessory
 
-    init(_ title: LocalizedStringKey, icon: DirectionIcon, subtitle: String? = nil, value: LocalizedStringKey? = nil,
-         formattedValue: String? = nil, tint: Color = DirectionColor.carbon, tile: Color = DirectionColor.cloud, accessory: DirectionAccessory) {
+    init(_ title: LocalizedStringKey, icon: DirectionIcon? = nil, subtitle: String? = nil, value: LocalizedStringKey? = nil,
+         formattedValue: String? = nil, stateDot: Color? = nil, tint: Color = DirectionColor.carbon, tile: Color = DirectionColor.cloud,
+         accessory: DirectionAccessory) {
+        self.stateDot = stateDot
         self.title = title
         self.icon = icon
         self.subtitle = subtitle
@@ -32,13 +36,17 @@ struct DirectionSettingsRow: View {
     var body: some View {
         control
             .foregroundStyle(DirectionColor.carbon)
-            .padding(.horizontal, DirectionSpacing.cardPadding)
+            .padding(.leading, icon == nil ? DirectionSpacing.controlPadding : DirectionSpacing.cardPadding)
+            .padding(.trailing, DirectionSpacing.cardPadding)
             .frame(minHeight: subtitle == nil ? DirectionHeight.listRow : DirectionHeight.listRowTwoLines)
             .background(DirectionColor.pure)
     }
 
     @ViewBuilder private var control: some View {
         switch accessory {
+        case .readout:
+            label.padding(.trailing, DirectionSpacing.controlPadding - DirectionSpacing.cardPadding)
+                .accessibilityElement(children: .combine)
         case let .chevron(action):
             Button(action: action) {
                 HStack(spacing: DirectionSurfaceMetrics.valueChevronGap) {
@@ -66,10 +74,12 @@ struct DirectionSettingsRow: View {
 
     private var label: some View {
         HStack(spacing: DirectionSurfaceMetrics.tileGap) {
-            DirectionIconView(icon, size: DirectionSurfaceMetrics.settingsIcon).foregroundStyle(tint)
-                .frame(width: DirectionSurfaceMetrics.settingsTile, height: DirectionSurfaceMetrics.settingsTile)
-                .background(tile, in: RoundedRectangle(cornerRadius: DirectionRadius.iconTileSmall, style: .circular))
-                .accessibilityHidden(true)
+            if let icon {
+                DirectionIconView(icon, size: DirectionSurfaceMetrics.settingsIcon).foregroundStyle(tint)
+                    .frame(width: DirectionSurfaceMetrics.settingsTile, height: DirectionSurfaceMetrics.settingsTile)
+                    .background(tile, in: RoundedRectangle(cornerRadius: DirectionRadius.iconTileSmall, style: .circular))
+                    .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 0) {
                 Text(title, tableName: "Direction").directionText(.bodyLMedium)
                     .frame(minHeight: subtitle == nil ? nil : DirectionSurfaceMetrics.settingsTitleSlot, alignment: .topLeading)
@@ -80,7 +90,11 @@ struct DirectionSettingsRow: View {
             if let formattedValue {
                 Text(String(formattedValue)).directionText(.bodyM).foregroundStyle(DirectionColor.muted)
             } else if let value {
-                Text(value, tableName: "Direction").directionText(.bodyM).foregroundStyle(DirectionColor.muted)
+                HStack(spacing: DirectionControlMetrics.dotGap) {
+                    if let stateDot { DirectionStateDot(stateDot, alignedTo: .bodyM) }
+                    Text(value, tableName: "Direction").directionText(.bodyM)
+                        .foregroundStyle(stateDot == nil ? DirectionColor.muted : DirectionColor.carbon)
+                }
             }
         }
     }

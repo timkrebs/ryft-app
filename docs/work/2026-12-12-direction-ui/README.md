@@ -12,6 +12,8 @@ Tap a tab to switch journals. **+** opens Quick Add over the current tab. **Log 
 
 Each tab remembers its detail page. Tap the selected tab to return to its journal, or use the upper-left button or the system back swipe to go back one page.
 
+The avatar at the top of any tab opens **Profile** full screen; **×** returns to that tab. Scroll, or tap **General**, to reach Data, Resources and Legal; tap **Data** to go back up. Each row opens its page; go back with the upper-left button or the back swipe. The **RYFT Plus** banner opens the Plus page; ×, **Continue** and **Restore purchases** return to Profile and buy nothing. Switches, choices and the bedtime dial keep what you set until the app is closed or you choose **Reset the prototype**. None of them changes your iPhone's settings, language, account or Apple Health.
+
 ## Not yet built
 
 Until onboarding arrives in slice 6, both start options, including **Start at onboarding**, open the tabs.
@@ -20,7 +22,21 @@ Until onboarding arrives in slice 6, both start options, including **Start at on
 
 | Screen | Control | Reason |
 | --- | --- | --- |
-| All four tabs | Avatar | Opens Profile in slice 5. |
+| Profile | Rate RYFT | The frame supplies no destination. |
+| Profile | Log out | Onboarding opens in slice 6. |
+| RYFT Plus | Renewal notice, Terms and Privacy Policy | The frame supplies no legal destination from Plus. |
+| Body and baselines | Birth year, Sex, Weight, Max heart rate and Sleep need | The frame supplies no editor. |
+| Account | Email, Time zone, Sign-in methods, Log out and Delete account | The frame supplies fixture values and no account action. |
+| Units and display | Units and Language | The frame shows Metric and English as read-only values. |
+| Training | Session layout | The frame shows Compact and supplies no selector. |
+| Journal | Reminder | The frame supplies no time picker. |
+| Bedtime and wake | Bedtime and Wake rows | The dial handles edit these values. |
+| Devices and sync | Sync now, Garmin, Apple Watch, Add a device | The frame supplies fixture sources and no sync or setup action. |
+| Advanced | Sync details, Recalculate scores, Feature flags, Catalogues | The frame supplies no destination or platform action. |
+| Apple Health | Open Health | Permissions are fixture readouts. The button has no external action. |
+| Privacy and data | Health data processing, Export my data, Delete account | The frame supplies no consent editor, export or account action. |
+| How RYFT scores | Recovery, Sleep, Strain, Nutrition score, RYFT Age | The frame describes the inputs and supplies no drill-down. |
+| Help and feedback | Report a problem, Request a feature, Contact support, Share sync log | The frame supplies no contact, mail or sharing action. |
 | Today | Strain and My Focus / HRV | The tap read supplies no destination. |
 | Fuel | Breakfast, Lunch and Dinner rows, Scan, Search, Add food and AI log | The tap read supplies no destination. |
 | Health | My Focus heading and chevron, Sleep row in Measurement timeline | The tap read supplies no destination. |

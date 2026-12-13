@@ -31,6 +31,7 @@ struct DirectionPresentedRootTests {
         #expect(files.count >= 10, "only \(files.count) Direction sources found")
         var found = 0
         var shellCovers = 0
+        var profileCovers = 0
         var missing: [String] = []
         for file in files {
             let presentations = PresentationScan.presentations(in: Self.rewritten(file.text))
@@ -38,10 +39,13 @@ struct DirectionPresentedRootTests {
             if file.path.hasSuffix("/DirectionAppShell.swift") {
                 shellCovers += presentations.filter { $0.kind == "fullScreenCover" && $0.hasPresentedRoot }.count
             }
+            if file.path.hasSuffix("/DirectionProfile.swift") {
+                profileCovers += presentations.filter { $0.kind == "fullScreenCover" && $0.hasPresentedRoot }.count
+            }
             missing += Self.missing(in: file.path, source: file.text)
         }
-        // The controls sheet of DirectionRoot is the one presentation of slice 1; later slices add the check-in, Profile, What's new.
-        #expect(found >= 1, "no presentation found: the scan stopped seeing the controls sheet")
+        #expect(found >= 3, "expected the shell sheet, shell cover and Plus cover")
+        #expect(profileCovers == 1, "Profile presents Plus with the Direction theme")
         #expect(shellCovers >= 1, "the shell must present the detail covers with the Direction theme")
         #expect(missing.isEmpty, "content without .directionPresented():\n\(missing.joined(separator: "\n"))")
     }

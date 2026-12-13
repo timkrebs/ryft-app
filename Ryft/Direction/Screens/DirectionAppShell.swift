@@ -10,7 +10,7 @@ struct DirectionAppShell: View {
     private let store: DirectionScenarioStore
     private var fixture: DirectionDeviceFixtures { DirectionDeviceFixtures.content(for: store.scenario) }
     @Binding private var sheet: DirectionShellSheet?
-    private let onSheetDismiss: () -> Void
+    @State private var shakeRearm = 0
     @State private var active = DirectionTab.today
     @State private var paths: [DirectionTab: [DirectionRoute]] = [:]
     @State private var cover: DirectionRoute?
@@ -21,14 +21,16 @@ struct DirectionAppShell: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.directionTypeface) private var typeface
 
-    init(store: DirectionScenarioStore, sheet: Binding<DirectionShellSheet?>, onSheetDismiss: @escaping () -> Void) {
+    init(store: DirectionScenarioStore, sheet: Binding<DirectionShellSheet?>) {
         self.store = store
         _sheet = sheet
-        self.onSheetDismiss = onSheetDismiss
     }
 
     var body: some View {
         GeometryReader { device in
+            // Resolve the presenter's geometry here. The sheet evaluates its detent and backdrop in its own layout pass.
+            let size = device.size
+            let quickAddHeight = sheetHeight(device: device)
             ZStack(alignment: .bottom) {
                 ForEach(DirectionTab.allCases, id: \.self) { tab in
                     stack(tab)
@@ -39,7 +41,9 @@ struct DirectionAppShell: View {
                         .allowsHitTesting(active == tab)
                         .accessibilityHidden(active != tab)
                 }
-                DirectionTabBar(active: Binding(get: { active }, set: select), backdrop: glassBackdrop(width: device.size.width)) { sheet = .quickAdd }
+                DirectionTabBar(active: Binding(get: { active }, set: select), backdrop: glassBackdrop(width: size.width)) {
+                    if cover == nil, pendingCover == nil, sheet == nil { sheet = .quickAdd }
+                }
                     .overlay { focusCardCutout.blendMode(.destinationOut) }
                     .compositingGroup()
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
@@ -50,8 +54,15 @@ struct DirectionAppShell: View {
             .coordinateSpace(name: "DirectionShell")
             .ignoresSafeArea(.container, edges: .bottom)
             .background(DirectionColor.cloud.ignoresSafeArea())
-            .fullScreenCover(item: $cover, onDismiss: onSheetDismiss) { route in
+            .background {
+                DirectionShakeResponder(rearm: shakeRearm) {
+                    if cover == nil, pendingCover == nil { sheet = .controls }
+                }
+                .accessibilityHidden(true).allowsHitTesting(false)
+            }
+            .fullScreenCover(item: $cover, onDismiss: { shakeRearm += 1 }) { route in
                 route.page
+                    .environment(store.profile)
                     .environment(\.directionFinishEffort) {
                         resetPath(.train)
                         active = .train
@@ -63,7 +74,7 @@ struct DirectionAppShell: View {
             .sheet(item: $sheet, onDismiss: sheetDismissed) { item in
                 Group {
                     switch item {
-                    case .quickAdd: quickAdd(device: device)
+                    case .quickAdd: quickAdd(size: size, height: quickAddHeight)
                     case .controls: DirectionControlsSheet(store: store)
                     }
                 }
@@ -83,7 +94,7 @@ struct DirectionAppShell: View {
     }
 
     private func sheetDismissed() {
-        onSheetDismiss()
+        shakeRearm += 1
         if let pendingCover {
             cover = pendingCover
             self.pendingCover = nil
@@ -106,6 +117,7 @@ struct DirectionAppShell: View {
                 }
         }
         .environment(\.directionOpen) { route in
+            guard sheet == nil, cover == nil, pendingCover == nil else { return }
             if route.isCover {
                 cover = route
             } else {
@@ -114,9 +126,8 @@ struct DirectionAppShell: View {
         }
     }
 
-    private func quickAdd(device: GeometryProxy) -> some View {
-        let height = sheetHeight(device: device)
-        return DirectionQuickAdd(fixture: fixture) {
+    private func quickAdd(size: CGSize, height: CGFloat) -> some View {
+        DirectionQuickAdd(fixture: fixture) {
             withTransaction(\.disablesAnimations, reduceMotion) {
                 active = .fuel
                 paths[.fuel] = []
@@ -136,7 +147,7 @@ struct DirectionAppShell: View {
             .presentationDragIndicator(.hidden)
             .presentationCornerRadius(DirectionQuickAddMetrics.corner)
             .presentationBackground {
-                Color.clear.directionEffect(.sheet, backdrop: sheetBackdrop(device: device, height: height), in: Rectangle())
+                Color.clear.directionEffect(.sheet, backdrop: sheetBackdrop(size: size, height: height), in: Rectangle())
             }
     }
 
@@ -206,10 +217,10 @@ struct DirectionAppShell: View {
         return height - device.safeAreaInsets.bottom
     }
 
-    private func sheetBackdrop(device: GeometryProxy, height: CGFloat) -> some View {
+    private func sheetBackdrop(size: CGSize, height: CGFloat) -> some View {
         let outset = DirectionEffect.sheet.backdropOutset
-        let top = device.size.height - height
-        return backdrop(width: device.size.width, origin: CGPoint(x: -outset, y: top - outset))
+        let top = size.height - height
+        return backdrop(width: size.width, origin: CGPoint(x: -outset, y: top - outset))
             .overlay(DirectionQuickAddMetrics.dim)
     }
 

@@ -15,6 +15,10 @@ enum DirectionSleepClock {
         return wrapped(Int((turns * Double(day / step)).rounded()) * step)
     }
 
+    static func draggedMinutes(_ initial: Int, from startAngle: Double, to endAngle: Double) -> Int {
+        minutes(at: radians(initial) + endAngle - startAngle)
+    }
+
     static func duration(from bedtime: Int, to wake: Int) -> Int { wrapped(wrapped(wake) - wrapped(bedtime)) }
 
     static func point(_ angle: Double, radius: CGFloat) -> CGPoint {
@@ -67,7 +71,10 @@ struct DirectionSleepDial: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
 
-    init(bedtime: Binding<Int>, wake: Binding<Int>) {
+    private let inBed: Bool
+
+    init(bedtime: Binding<Int>, wake: Binding<Int>, inBed: Bool = false) {
+        self.inBed = inBed
         _bedtime = bedtime
         _wake = wake
     }
@@ -96,15 +103,14 @@ struct DirectionSleepDial: View {
 
     private var summary: some View {
         let minutes = DirectionSleepClock.duration(from: bedtime, to: wake)
-        let duration = Duration.seconds(minutes * 60)
-        let value = duration.formatted(.units(allowed: [.hours, .minutes], width: .narrow).locale(locale))
+        let value = DirectionDetailFormat.duration(minutes: minutes, locale: locale)
         return VStack(spacing: DirectionInstrumentMetrics.sleepTextGap) {
             Text(String(value)).directionText(.scoreS).foregroundStyle(DirectionColor.carbon)
-            Text("asleep", tableName: "Direction").directionText(.caption).foregroundStyle(DirectionColor.muted)
+            Text(inBed ? "in_bed" : "asleep", tableName: "Direction").directionText(.caption).foregroundStyle(DirectionColor.muted)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("time_asleep", tableName: "Direction"))
-        .accessibilityValue(Text(String(duration.formatted(.units(allowed: [.hours, .minutes], width: .wide).locale(locale)))))
+        .accessibilityLabel(Text(inBed ? "in_bed" : "time_asleep", tableName: "Direction"))
+        .accessibilityValue(Text(String(value)))
     }
 
     private var face: some View {
@@ -169,7 +175,7 @@ struct DirectionSleepDial: View {
     }
 }
 
-private struct DirectionSleepHandle: View {
+struct DirectionSleepHandle: View {
     @Binding var time: Int
     let label: LocalizedStringKey
     let space: Namespace.ID
@@ -192,9 +198,7 @@ private struct DirectionSleepHandle: View {
                     if start == nil { start = time }
                 }
                 .onChanged { drag in
-                    let initial = initialTime ?? time
-                    let angle = DirectionSleepClock.radians(initial) + angle(at: drag.location) - angle(at: drag.startLocation)
-                    time = DirectionSleepClock.minutes(at: angle)
+                    Self.dragChanged($time, initial: initialTime ?? time, from: drag.startLocation, to: drag.location)
                 })
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(label, tableName: "Direction"))
@@ -210,9 +214,12 @@ private struct DirectionSleepHandle: View {
             .transaction { if reduceMotion { $0.animation = nil } }
     }
 
-    private func angle(at location: CGPoint) -> Double {
-        let center = DirectionInstrumentMetrics.sleepDiameter / 2
-        return atan2(location.x - center, center - location.y)
+    static func dragChanged(_ time: Binding<Int>, initial: Int, from start: CGPoint, to location: CGPoint) {
+        func angle(at point: CGPoint) -> Double {
+            let center = DirectionInstrumentMetrics.sleepDiameter / 2
+            return atan2(point.x - center, center - point.y)
+        }
+        time.wrappedValue = DirectionSleepClock.draggedMinutes(initial, from: angle(at: start), to: angle(at: location))
     }
 }
 

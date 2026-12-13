@@ -132,3 +132,30 @@ Open:
 - Still inert: Profile (slice 5), Add sleep (slice 7), and the detail pages' controls whose target is not drawn (see
   the README).
 - Effort has a label only for 7 (D-L39).
+
+## Slice 5 · Profile (2026-12-13)
+
+Done (local commit, not pushed):
+- Profile, RYFT Plus and the 16 Profile pages under `Ryft/Direction/Screens/Profile/`, with fixtures from their frames.
+  Codex wrote them in two tasks, then one fix task after the captures and the reviews.
+- Navigation from the Figma tap reads (calls #227–#246, D-L43):
+  - The avatar on every tab opens Profile as a full-screen cover; Close returns to that tab.
+  - Profile and Profile · More are one scrolling page; "General", the More strip and "Data" scroll it (D-L44).
+  - The 16 pages are pushed inside the cover, with the system back swipe; Devices and sync pushes Apple Health and
+    Advanced; the three Legal rows open one Legal text page (D-L45).
+  - RYFT Plus is a second cover; Close, Continue and Restore purchases return to Profile. Prices as drawn, no StoreKit.
+- State held in memory for the run (D-L46): every toggle, select row, the plan choice, and bedtime and wake. Reset
+  returns the frames' values. Nothing changes the system, the account, HealthKit or the app's language.
+- Bedtime and wake: dragging a dial handle moves the time in 5-minute steps; the duration, the rows and Profile's row
+  follow (D-L47).
+- Slice 4 leftover: the Sleep detail's stage tracks moved down 1⅓ pt and now match the frame exactly.
+- Reviews: the code-reviewer and the ui-validator, plus Codex's compare. Findings and fixes in `review.md`.
+
+Verified on the simulator only: the captures (iPhone 15 Pro, iOS 27.2), the hosted Profile tests and the Unit plan.
+The dial's drag is tested through its handler, not a real touch; the device checklist drags it. The Debug device build
+succeeds, and the owner's iPhone is the acceptance test.
+
+Open:
+- Still inert: Log out (opens Welcome once onboarding exists, slice 6), Rate RYFT, Add sleep (slice 7), and the
+  controls whose target is not drawn (see the README).
+- Two German wording nits from the ui-validator (`review.md` UV3).

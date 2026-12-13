@@ -33,6 +33,7 @@ enum DirectionDetailMetrics {
     static let movedRow: CGFloat = 42
     static let movedGaugeWidth: CGFloat = 130
     static let movedValueWidth: CGFloat = 81
+    static let stageTrackDrop: CGFloat = 4.0 / 3 // 125:968–986, track tops at 51, 76, 101 and 126 in the card
     static let stagesHeader: CGFloat = 26
     static let stagePercentColumn: CGFloat = 347 - 305 // 125:970–989, duration ends at x305 within the card
     static let stagePercentOutset: CGFloat = 1 // 125:971, 977, 983, 989 (right ink edge)

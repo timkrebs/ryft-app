@@ -189,3 +189,26 @@ to Codex in one task (`briefs/slice-4-codex-3-fixes.md`) and verified by the lea
 | C4 | compare (round 3) | Today's dock glass differs from slice 3 round 5 (9,652 1x pixels, EN and DE). | accepted | Looked at by the lead: same layout, slightly different glass shading under the dock after the cutout change (D-L21 class, D-L42). |
 | L1 | lead (Unit plan) | `DirectionComponentCatalogTests.previews()`: `DirectionStateDot.swift`, moved into `Components/` in task 1, had no `#Preview`. | blocking | Preview added with the three state tokens. |
 | L2 | lead (Unit plan) | `RyftNavigationTests.theKeyboardLeavesTheDockedBarAlone` failed in the full plan. | flaky | Passes alone (7/7). An app test this branch doesn't touch; another hosted test's keyboard (trap 13, D-L28). |
+
+## Slice 5 · Profile (2026-12-13)
+
+Two reviewers, read-only: the code-reviewer on the uncommitted slice 5 diff (while Codex fixed the scroll), the
+ui-validator on compare round 2 (`build/scratch/s5-{en,de}-r2-compare`). Neither found a blocking issue. The lead's
+hosted tests and captures found two more. Fixes went to Codex in the same task where possible
+(`briefs/slice-5-codex-3-fixes.md`) and were verified by the gate, the hosted tests and a recapture.
+
+| # | Reviewer | Finding | Severity | Fix |
+|---|---|---|---|---|
+| CR1 | code-reviewer | Back in the Profile pages called a bare `dismiss()`, so pops slid with Reduce Motion on. | should-fix | Every Back, Close and Plus exit uses `withTransaction(\.disablesAnimations, reduceMotion)`. |
+| CR2 | code-reviewer | An `#expect` right after the wind-down tap raced the UI. | should-fix | The tests wait for each state change. |
+| CR3 | code-reviewer | Profile's Notifications row said "On" with all four toggles off. | nit | Derived from the store; `notificationsSummaryFollowsEveryToggle`. |
+| CR4 | code-reviewer | No test drove the dial's drag gesture. | nit | `wakeHandleDragUpdatesDuration` drives the production `onChanged` handler (a hosted drag can't be synthesised reliably); the device checklist drags it. |
+| CR5 | code-reviewer | `DirectionBarRows` and `DirectionFeatureRow` knew about specific screens. | nit | The values are parameters; geometry unchanged (compare: byte-identical). |
+| CR6 | code-reviewer | VoiceOver read the dial's duration in a different wording from the screen. | nit | One `DirectionDetailFormat.duration` value. |
+| L1 | lead (captures) | Nine captures timed out on the scroll to Data. | blocking | Shot navigation pushes the routes directly; then L2. |
+| L2 | lead (compare, hosted tests) | Profile · More was byte-identical to Profile: the scroll to Data never landed; `rowsPushAndPop` and `dataSwitchesSurvivePop` timed out. | blocking | Scroll to the measured end of the overview; the capture fails unless Data sits at y 104 ± 1; the tests wait for each push. All 7 Profile tests pass. |
+| C1 | compare | Profile identity 2 pt low and banner corner; emails Carbon instead of Muted; three dividers ⅓ pt high; two captions wrapped a word early. | should-fix | Fixed from the reads; round 2 confirms each. |
+| UV1 | ui-validator | Profile's "Synced 07:12 · Apple Health, Garmin" is Carbon; the frame draws Muted with the dot. | should-fix → accepted | "Synced" is a state: D-L6 (the owner's Quality rule) makes states Carbon with a dot. Splitting the line would build it from fragments. |
+| UV2 | ui-validator | Legal text: "RYFT" moves to line two of "2. Why" (the run is 0.7 pt wider than the 329 pt box). | accepted | D-L33 Inter residual; the box keeps the frame's width. |
+| UV3 | ui-validator | German wording: "Mahlzeit per Foto / … loggen" repeats; "Auf Heute, …" reads better as "In Heute, …". | nit, open | Owner wording from `strings.json` (reviewed in D-L18); left for the localization pass. |
+| L3 | lead | `[error] Cycle detected through attribute` in the capture log. | pre-existing | Present 6 times in slice 4's Unit logs; Codex traced it to Quick Add → Select activity; not a slice 5 regression. |

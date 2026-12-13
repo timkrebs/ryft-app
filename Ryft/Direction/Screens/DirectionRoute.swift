@@ -3,13 +3,13 @@ import SwiftUI
 
 enum DirectionRoute: String, Hashable, Identifiable, CaseIterable {
     case recoveryDetail, sleepDetail, trainLoad, ryftAge, nutritionScore, nutritionQuality
-    case muscleGroups, selectActivity, effort
+    case muscleGroups, selectActivity, effort, profile
 
     var id: Self { self }
 
     var isCover: Bool {
         switch self {
-        case .muscleGroups, .selectActivity, .effort: true
+        case .muscleGroups, .selectActivity, .effort, .profile: true
         default: false
         }
     }
@@ -25,6 +25,7 @@ enum DirectionRoute: String, Hashable, Identifiable, CaseIterable {
         case .muscleGroups: DirectionMuscleGroups()
         case .selectActivity: DirectionSelectActivity()
         case .effort: DirectionEffort()
+        case .profile: DirectionProfile()
         }
     }
 }
