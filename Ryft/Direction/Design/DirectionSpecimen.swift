@@ -1,4 +1,4 @@
-// The Direction Debug specimen: tokens, type, effects, icons and the wordmark, shown by the root until slice 3.
+// The Direction Debug specimen: tokens, type, effects, icons and the wordmark, opened from the controls.
 // Verbatim text only (no catalog strings). The colour strip comes first, directly under the safe area:
 // `scripts/direction-compare.py` finds it and checks each square's centre against `DirectionColorToken.hex`.
 // The capture shows the first 393 × 852 pt only, so the first screen is dense: the strip, the wordmark with the title,
@@ -19,7 +19,7 @@ struct DirectionSpecimen: View {
                             .fill(DirectionColor.carbon)
                             .frame(width: DirectionWordmark.size.width, height: DirectionWordmark.size.height)
                             .accessibilityLabel(Text(verbatim: "RYFT"))
-                        Text(verbatim: "Specimen · \(typeface == .inter ? "Inter 18 pt" : "System")")
+                        Text(verbatim: "Specimen · \(typeface == .inter ? "Inter variable" : "System")")
                             .directionText(.titleSection)
                             .accessibilityAddTraits(.isHeader)
                     }

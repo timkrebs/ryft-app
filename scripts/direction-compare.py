@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compare a 3x Direction capture with a bordered Figma reference, in 1 pt pixels.
 
+For a default Today or Quick Add capture, its filename selects the saved EN/DE frame.
 --status-band and --home-band exclude rows at the top and bottom respectively.
 The defaults cover the frame's time/status glyphs and its bottom home indicator.
 The visual difference retains all in-band differences, including type and AA.
@@ -641,6 +642,9 @@ def native_component_images(capture, reference, slug, node_size=None):
     # 2 pt above and 4 pt to the right of the node (sleep-dial.tsx).
     if slug == "sleep-dial" and (dx, dy) == (4, 2):
         left, top = 0, dy
+    elif slug == "notification" and (dx, dy) == (36, 36):
+        # 131:864 has an 18 pt shadow offset 6 pt down, leaving 12 pt above the node.
+        left, top = 18, 12
     else:
         if dx % 2 or dy % 2:
             raise ValueError(f"Unmeasured asymmetric reference border {dx} × {dy} for {slug}")
@@ -823,6 +827,14 @@ def main():
     if args.self_test:
         suite = unittest.defaultTestLoader.loadTestsFromTestCase(ComparisonTests)
         return int(not unittest.TextTestRunner().run(suite).wasSuccessful())
+    screen_nodes = {"today-en-default": "116-494", "today-de-default": "148-1649",
+                    "train-en-default": "116-770", "train-de-default": "148-1774",
+                    "fuel-en-default": "116-1024", "fuel-de-default": "148-1864",
+                    "health-en-default": "116-1295", "health-de-default": "148-1958",
+                    "quick-add-en-default": "125-483", "quick-add-de-default": "148-2092"}
+    if args.capture and not args.reference and not args.component and args.capture.stem in screen_nodes:
+        frames = Path(__file__).resolve().parents[1] / "docs/work/2026-12-12-direction-ui/figma/frames"
+        args.reference = frames / (screen_nodes[args.capture.stem] + ".png")
     if not args.out or (args.specimen and (args.capture or args.reference or args.component)) or not (args.specimen or (args.capture and args.reference)):
         parser.error("Supply CAPTURE REFERENCE --out DIR or --specimen CAPTURE --out DIR")
     top, bottom = args.status_band, args.home_band

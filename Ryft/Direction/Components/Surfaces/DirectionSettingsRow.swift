@@ -60,11 +60,13 @@ struct DirectionSettingsRow: View {
                 .frame(width: DirectionSurfaceMetrics.settingsTile, height: DirectionSurfaceMetrics.settingsTile)
                 .background(tile, in: RoundedRectangle(cornerRadius: DirectionRadius.iconTileSmall, style: .circular))
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(title, tableName: "Direction").directionText(.bodyLMedium)
+                    .frame(minHeight: subtitle == nil ? nil : DirectionSurfaceMetrics.settingsTitleSlot, alignment: .topLeading)
                 if let subtitle { Text(String(subtitle)).directionText(.caption).foregroundStyle(DirectionColor.muted) }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, subtitle == nil ? 0 : DirectionSurfaceMetrics.settingsTextTop)
+            .frame(maxWidth: .infinity, minHeight: subtitle == nil ? nil : DirectionHeight.listRowTwoLines, alignment: .topLeading)
             if let value { Text(value, tableName: "Direction").directionText(.bodyM).foregroundStyle(DirectionColor.muted) }
         }
     }

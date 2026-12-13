@@ -230,7 +230,7 @@ struct DirectionNoSideEffectsHostedTests {
             }
             // Never activated: Close now ends the process.
             #expect(window.nodes().contains { $0.label == "Close now" }, "no Close now: \(window.nodes().map(\.label))")
-            #expect(!window.nodes().contains { $0.label.contains("specimen") }, "the prototype is still shown")
+            #expect(!window.nodes().contains { $0.identifier == "direction.quick-add" }, "the prototype is still shown")
         }
         #expect(suite.keys.isEmpty, "the note wrote \(suite.keys.sorted())")
     }

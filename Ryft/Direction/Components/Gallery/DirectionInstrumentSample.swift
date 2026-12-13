@@ -18,11 +18,11 @@ enum DirectionInstrumentSample {
     }
 
     static var trend: some View {
-        // 116:1394 gives the visible 124 × 30 HRV curve. The master exports its curve as an external SVG.
-        let ordinates = [26.0, 19.1, 23.2, 15, 19.1, 10.9, 13.6, 8.1, 10.9, 4]
+        // 131:888, eight evenly spaced vertices from y 27 to y 3 in the 124 × 30 master.
+        let ordinates = [27.0, 21, 23.4, 15, 18.6, 9, 11.4, 3]
         let value = Measurement(value: 68, unit: UnitDuration.milliseconds)
             .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.served(digits: 0)))
-        return DirectionTrend("heart_rate_variability", samples: ordinates.map { -$0 }, value: value, tint: DirectionColor.recovery)
+        return DirectionTrend("heart_rate_variability", samples: ordinates.map { -$0 }, value: value, tint: DirectionColor.recovery, line: .straight)
     }
 
     static func bars(activeCount: Int) -> some View {
@@ -33,7 +33,7 @@ enum DirectionInstrumentSample {
 
     static var weekDay: some View {
         // Noon UTC, Saturday 12 December 2026.
-        DirectionWeekDay(date: Date(timeIntervalSince1970: 1_797_076_800), state: "activity", tint: DirectionColor.recovery)
+        DirectionWeekDay(date: Date(timeIntervalSince1970: 1_797_076_800), state: "activity", tint: DirectionColor.volt)
             .environment(\.timeZone, .gmt)
     }
 }

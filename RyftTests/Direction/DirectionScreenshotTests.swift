@@ -14,16 +14,9 @@ private let directionShotsEnabled = ProcessInfo.processInfo.environment["RYFT_DI
 /// What a capture is called and how it is laid out: shared by the capture host and the test that pins the names `make direction-shots`
 /// and `scripts/direction-compare.py` rely on.
 enum DirectionShot {
-    /// A screen of the prototype. Slice 1 has the specimen; the tabs and the rest are added by the slices that draw them.
     enum Screen: String, CaseIterable, Sendable {
-        case specimen
-
-        /// The launch arguments the capture passes: Inter, so the text widths match Figma's (owner prompt → "Typeface").
-        var arguments: [String] {
-            switch self {
-            case .specimen: ["RYFT", "-DirectionFont", "inter"]
-            }
-        }
+        case specimen, today, train, fuel, health
+        case quickAdd = "quick-add"
     }
 
     enum TextSize: String, Sendable {
@@ -62,8 +55,14 @@ enum DirectionShot {
         func name(language: String) -> String { "\(screen.rawValue)-\(language)-\(size.rawValue)" }
     }
 
-    /// Every screen at the default size, and at accessibility 3 (the same code the four tabs use later).
-    nonisolated static let shots: [Shot] = Screen.allCases.flatMap { [Shot(screen: $0, size: .standard), Shot(screen: $0, size: .ax3)] }
+    static let typeface = DirectionTypeface.inter
+    static let launchArguments = ["RYFT", DirectionLaunchOptions.fontArgument, typeface.rawValue]
+
+    /// Quick Add has default captures. The tab and the specimen also exercise AX3.
+    nonisolated static let shots: [Shot] = Screen.allCases.flatMap { screen in
+        let sizes: [TextSize] = screen == .quickAdd ? [.standard] : [.standard, .ax3]
+        return sizes.map { Shot(screen: screen, size: $0) }
+    }
 }
 
 /// Draws a capture. A window of the app's process, light, 393 × 852 pt, with the safe area of an iPhone of that size and no other,
@@ -100,12 +99,36 @@ enum DirectionShotRenderer {
         return entries
     }
 
+    @ViewBuilder private static func screen(_ screen: DirectionShot.Screen, defaults: DirectionDefaults) -> some View {
+        switch screen {
+        case .specimen: DirectionSpecimen().directionPresented(typeface: DirectionShot.typeface)
+        case .today, .train, .fuel, .health, .quickAdd:
+            DirectionRoot(defaults: defaults, arguments: DirectionShot.launchArguments, showsQuickAdd: screen == .quickAdd)
+        }
+    }
+
     static func render(_ shot: DirectionShot.Shot, defaults: DirectionDefaults, in scene: UIWindowScene) async throws -> Capture {
-        let root = DirectionRoot(defaults: defaults, arguments: shot.screen.arguments).environment(\.dynamicTypeSize, shot.size.dynamicType)
-        let host = UIHostingController(rootView: root)
+        let root = screen(shot.screen, defaults: defaults).environment(\.dynamicTypeSize, shot.size.dynamicType)
+        let frame = CGRect(origin: .zero, size: DirectionShot.size)
+        if let tab = DirectionTab(rawValue: shot.screen.rawValue), tab != .today {
+            var capture: Capture?
+            try await HostedWindow.run(width: frame.width, height: frame.height, bottomInset: 0,
+                                       typeSize: shot.size.dynamicType, category: shot.size.category, Color.clear) { hosted in
+                hosted.window.overrideUserInterfaceStyle = .light
+                hosted.host.rootView = AnyView(Color.clear)
+                capture = try await draw(shot, root: AnyView(root), window: hosted.window, host: hosted.host) {
+                    let identifier = "direction.tab.\(tab.rawValue)"
+                    try await hosted.wait(identifier) { hosted.nodes().contains { $0.identifier == identifier } }
+                    let button = try #require(hosted.nodes().first { $0.identifier == identifier })
+                    try #require(button.activate())
+                    try await hosted.wait("selected \(identifier)") { hosted.nodes().contains { $0.identifier == identifier && $0.isSelected } }
+                }
+            }
+            return try #require(capture)
+        }
+        let host = UIHostingController(rootView: AnyView(Color.clear))
         host.traitOverrides.preferredContentSizeCategory = shot.size.category
 
-        let frame = CGRect(origin: .zero, size: DirectionShot.size)
         let window = UIWindow(windowScene: scene)
         window.frame = frame
         window.windowLevel = .alert + 1
@@ -120,6 +143,12 @@ enum DirectionShotRenderer {
             window.rootViewController = nil
         }
 
+        return try await draw(shot, root: AnyView(root), window: window, host: host) {}
+    }
+
+    private static func draw(_ shot: DirectionShot.Shot, root: AnyView, window: UIWindow, host: UIHostingController<AnyView>,
+                             selectTab: () async throws -> Void) async throws -> Capture {
+        let frame = window.bounds
         // The window sits in the simulator's own screen and has that screen's safe area on the edges it touches (the Dynamic Island's
         // top on every iPhone with one, the home indicator's bottom on one the size of the window). The capture's is the one of a
         // 393 × 852 iPhone, once: add what is missing, take away what is too much.
@@ -130,8 +159,18 @@ enum DirectionShotRenderer {
                                                      bottom: wanted.bottom - system.bottom, right: wanted.right - system.right)
         window.layoutIfNeeded()
 
+        host.rootView = root
+        window.layoutIfNeeded()
+        try await selectTab()
+
         // Until the layout has stopped moving (a few run-loop turns, as the hosted tests wait), not for a fixed time.
-        try await HostedSettling.untilQuiet(movingSamples: 120, sample: { sample(host.view) })
+        if shot.screen == .quickAdd {
+            try await HostedSettling.until("the Quick Add sheet to finish presenting", polls: 120) {
+                guard let sheet = host.presentedViewController else { return false }
+                return sheet.viewIfLoaded?.window === window && !sheet.isBeingPresented
+            }
+        }
+        try await HostedSettling.untilQuiet(movingSamples: 120, sample: { sample(window) })
 
         // 8-bit sRGB: `.standard` keeps the renderer out of the display's extended range (Display P3, 16 bits on these simulators).
         let format = UIGraphicsImageRendererFormat()
@@ -224,9 +263,13 @@ struct DirectionPixels {
 struct DirectionShotNameTests {
     @Test("A capture is named <screen>-<lang>-<default|ax3>, in the language the app resolves")
     func names() {
-        let names = DirectionShot.shots.map { $0.name(language: "en") }
-        #expect(names == ["specimen-en-default", "specimen-en-ax3"])
-        #expect(DirectionShot.shots.map { $0.name(language: "de") } == ["specimen-de-default", "specimen-de-ax3"])
+        for language in ["en", "de"] {
+            let names = DirectionShot.shots.map { $0.name(language: language) }
+            #expect(names == ["specimen-\(language)-default", "specimen-\(language)-ax3", "today-\(language)-default",
+                              "today-\(language)-ax3", "train-\(language)-default", "train-\(language)-ax3",
+                              "fuel-\(language)-default", "fuel-\(language)-ax3", "health-\(language)-default",
+                              "health-\(language)-ax3", "quick-add-\(language)-default"])
+        }
     }
 
     @Test("A capture is 393 × 852 pt at 3x, which is 1179 × 2556 pixels")
@@ -235,13 +278,11 @@ struct DirectionShotNameTests {
         #expect(DirectionShot.scale == 3)
         #expect(DirectionShot.size.width * DirectionShot.scale == 1_179 && DirectionShot.size.height * DirectionShot.scale == 2_556)
     }
-
-    @Test("The specimen is captured in Inter, from the launch argument")
+    @Test("Screen captures use Inter and keep the prototype on")
     func specimenIsInter() {
-        let options = DirectionLaunchOptions.parse(DirectionShot.Screen.specimen.arguments)
-        #expect(options.typeface == .inter)
-        #expect(DirectionSwitch.isOn(arguments: DirectionShot.Screen.specimen.arguments, defaults: DirectionDefaults(store: .standard)),
-                "a capture's launch arguments must keep the prototype on")
+        #expect(DirectionShot.typeface == .inter)
+        #expect(DirectionLaunchOptions.parse(DirectionShot.launchArguments).typeface == .inter)
+        #expect(DirectionSwitch.isOn(arguments: DirectionShot.launchArguments, defaults: DirectionDefaults(store: .standard)))
     }
 }
 

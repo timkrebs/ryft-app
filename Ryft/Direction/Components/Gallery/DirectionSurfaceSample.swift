@@ -25,7 +25,7 @@ enum DirectionSurfaceSample {
     static func metric(_ state: DirectionMetricState) -> some View {
         let percent = NumberFormatter()
         percent.numberStyle = .percent
-        let signed = 2.formatted(.percent.scale(1).sign(strategy: .always()))
+        let signed = 2.formatted(.percent.scale(1).sign(strategy: .always()).locale(DirectionDeviceFixtures.readoutLocale))
         let delta = String.localizedStringWithFormat(String(localized: "delta_vs_days", table: "Direction"), signed, 7.formatted())
         return DirectionMetricTile("efficiency", icon: .gauge, value: 97.formatted(), unit: percent.percentSymbol, delta: delta, state: state)
     }
@@ -39,7 +39,8 @@ enum DirectionSurfaceSample {
     static var macro: some View {
         let target = Measurement(value: 160, unit: UnitMass.grams)
             .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.served(digits: 0)))
-        return DirectionMacroRow("protein", amount: "\(112.formatted()) / \(target)", fraction: 123 / 176, tint: DirectionColor.strain)
+        return DirectionMacroRow("protein", amount: "\(112.formatted()) / \(target)", fraction: 123 / 176,
+                                 tint: DirectionColor.strain, amountMinWidth: DirectionSurfaceMetrics.macroAmountWidth)
     }
 
     static var notification: some View {

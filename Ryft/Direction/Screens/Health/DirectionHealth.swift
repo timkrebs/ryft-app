@@ -1,0 +1,154 @@
+#if DEBUG
+import SwiftUI
+
+enum DirectionFocusMetric: String, CaseIterable {
+    case hrv, rhr, sleep, spo2, temp
+
+    var title: LocalizedStringKey { .init(rawValue) }
+
+    @ViewBuilder func icon(size: CGFloat, measurement: Bool = false) -> some View {
+        switch self {
+        case .hrv: DirectionIconView(measurement ? .pulse : .heart, size: size)
+        case .rhr: DirectionIconView(.heart, size: size)
+        case .sleep: DirectionIconView(.bed, size: size)
+        case .spo2:
+            (measurement ? DirectionGlyph.spo2Measurement : DirectionGlyph.spo2Lungs).frame(width: size, height: size)
+        case .temp: DirectionIconView(.thermo, size: size)
+        }
+    }
+}
+
+struct DirectionHealth: View {
+    private let fixture: DirectionDeviceFixtures
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var selected = DirectionFocusMetric.hrv
+    private var health: DirectionHealthFixture { fixture.health }
+
+    init(fixture: DirectionDeviceFixtures) { self.fixture = fixture }
+
+    var body: some View {
+        VStack(spacing: DirectionSpacing.cardGap) {
+            focus
+            heart
+            DirectionHealthTiles(fixture: fixture)
+            timeline
+        }
+    }
+
+    private var focus: some View {
+        DirectionCard {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("my_focus", tableName: "Direction").directionText(.cardTitle)
+                            .frame(minHeight: DirectionHealthMetrics.focusLabelSlot, alignment: .topLeading)
+                        Text("key_measurements_for_your_goals", tableName: "Direction").directionText(.small).foregroundStyle(DirectionColor.muted)
+                    }
+                    Spacer(minLength: DirectionSurfaceMetrics.iconGap)
+                    DirectionIconView(.right)
+                        .padding(.top, DirectionHealthMetrics.focusChevronInset)
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, DirectionTodayMetrics.cardInset)
+                .padding(.top, DirectionSurfaceMetrics.tileGap)
+                .frame(minHeight: DirectionHealthMetrics.focusHeader, alignment: .top)
+                .contentShape(Rectangle()).accessibilityElement(children: .combine)
+                let columns = Array(repeating: GridItem(.flexible(minimum: DirectionHeight.hitArea), spacing: DirectionHealthMetrics.chipGap),
+                                    count: typeSize.isAccessibilitySize ? 2 : DirectionFocusMetric.allCases.count)
+                LazyVGrid(columns: columns, spacing: DirectionHealthMetrics.chipGap) {
+                    ForEach(DirectionFocusMetric.allCases, id: \.self) { metric in
+                        DirectionFilterChip(metric.title, selected: metric == selected, action: { selected = metric }) {
+                            metric.icon(size: DirectionControlMetrics.circleIcon)
+                        }
+                    }
+                }
+                .padding(.leading, DirectionSurfaceMetrics.tileGap)
+                .padding(.trailing, DirectionSpacing.cardPadding)
+                .padding(.bottom, DirectionSpacing.cardGap)
+            }
+            .frame(minHeight: DirectionHealthMetrics.focusHeight, alignment: .top)
+        }
+    }
+
+    private var heart: some View {
+        DirectionCard {
+            VStack(alignment: .leading, spacing: 0) {
+                heartRow(hrv: true)
+                    .frame(minHeight: DirectionHealthMetrics.firstHeartRow, alignment: .top)
+                DirectionColor.hairline.frame(height: DirectionStroke.hairline)
+                heartRow(hrv: false)
+            }
+            .padding(.horizontal, DirectionSpacing.controlPadding)
+            .frame(minHeight: DirectionHealthMetrics.heartHeight, alignment: .topLeading)
+        }
+    }
+
+    private func heartRow(hrv: Bool) -> some View {
+        let metric: DirectionFocusMetric = hrv ? .hrv : .rhr
+        let title: LocalizedStringKey = hrv ? "hrv" : "resting_heart_rate"
+        let value = (hrv ? fixture.hrv : health.restingHeartRate).formatted()
+        let unit = hrv ? UnitDuration.milliseconds.symbol : String(localized: "unit_bpm", table: "Direction")
+        let bpm = health.heartRateDelta.formatted().replacingOccurrences(of: "-", with: "−")
+        let signed = hrv ? fixture.signedDelta
+            : String.localizedStringWithFormat(String(localized: "heart_rate_bpm", table: "Direction"), bpm)
+        let delta = String.localizedStringWithFormat(String(localized: "delta_vs_days", table: "Direction"), signed, fixture.comparisonDays.formatted())
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: DirectionSurfaceMetrics.iconGap) {
+                metric.icon(size: DirectionSurfaceMetrics.smallIcon, measurement: true).accessibilityHidden(true)
+                Text(title, tableName: "Direction").directionText(.labelStrong)
+            }
+            .frame(minHeight: DirectionHealthMetrics.heartTitleSlot, alignment: .top)
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: DirectionSurfaceMetrics.unitGap))
+            layout {
+                HStack(alignment: .firstTextBaseline, spacing: DirectionControlMetrics.tickGap) {
+                    Text(String(value)).directionText(.headline)
+                    Text(String(unit)).directionText(.small)
+                        .fixedSize(horizontal: true, vertical: false)
+                    DirectionStateDot(DirectionColor.recovery, alignedTo: .smallMedium)
+                        .padding(.leading, DirectionTodayMetrics.scoreOutset)
+                    Text(String(delta)).directionText(.smallMedium)
+                }
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                DirectionTrend(title, samples: hrv ? health.hrvTrend : health.heartRateTrend, value: value + " " + unit, tint: DirectionColor.recovery)
+                    .padding(.top, hrv ? -DirectionTodayMetrics.scoreOutset : -DirectionControlMetrics.tickGap)
+                    .offset(y: typeSize.isAccessibilitySize ? 0 : -DirectionHealthMetrics.heartPlotLift)
+            }
+            .padding(.leading, DirectionSurfaceMetrics.smallIcon + DirectionSurfaceMetrics.iconGap)
+        }
+        .padding(.top, hrv ? DirectionSurfaceMetrics.metricTop : DirectionSpacing.cardGap)
+    }
+
+    private var timeline: some View {
+        DirectionCard {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("measurement_timeline", tableName: "Direction").directionText(.cardTitle)
+                    .frame(minHeight: DirectionHealthMetrics.timelineTitleSlot, alignment: .topLeading)
+                Text("today", tableName: "Direction").directionText(.caption).foregroundStyle(DirectionColor.muted)
+                HStack(spacing: DirectionSpacing.cardGap) {
+                    DirectionIconView(.bed).foregroundStyle(DirectionColor.sleep)
+                        .frame(width: DirectionHealthMetrics.timelineTile, height: DirectionHealthMetrics.timelineTile)
+                        .background(DirectionSurfaceMetrics.sleepTint, in: RoundedRectangle(cornerRadius: DirectionSurfaceMetrics.iconGap))
+                        .accessibilityHidden(true)
+                    Text("sleep", tableName: "Direction").directionText(.labelMedium)
+                    Spacer(minLength: 0)
+                    Text(String(fixture.durationLabel))
+                        .directionText(.label).foregroundStyle(DirectionColor.muted)
+                    DirectionIconView(.right).accessibilityHidden(true)
+                }
+                .padding(.leading, -DirectionTodayMetrics.scoreOutset)
+                .frame(minHeight: DirectionHeight.hitArea)
+                .contentShape(Rectangle()).accessibilityElement(children: .combine)
+            }
+            .padding(.horizontal, DirectionTodayMetrics.cardInset)
+            .padding(.top, DirectionSpacing.cardPadding - DirectionTodayMetrics.scoreOutset)
+            .frame(minHeight: DirectionHealthMetrics.timelineHeight, alignment: .topLeading)
+        }
+    }
+}
+
+#Preview {
+    DirectionTabPage(.health, fixture: .device) { DirectionHealth(fixture: .device) }
+        .directionPresented(typeface: .inter)
+}
+#endif

@@ -1,5 +1,13 @@
 {
   "strings": {
+    "activity_completed": {
+      "en": "Completed",
+      "de": "Abgeschlossen"
+    },
+    "avatar_initials": {
+      "en": "TK",
+      "de": "TK"
+    },
     "back": {
       "en": "Back",
       "de": "Zurück"
@@ -14,19 +22,47 @@
     },
     "delta_vs_days": {
       "en": "%1$@ vs. %2$@d",
-      "de": "%1$@ ggü. %2$@ T."
+      "de": "%1$@ vs. %2$@d"
+    },
+    "energy_kcal": {
+      "en": "%1$@ kcal",
+      "de": "%1$@ kcal"
+    },
+    "heart_rate_bpm": {
+      "en": "%1$@ bpm",
+      "de": "%1$@ bpm"
+    },
+    "hrv": {
+      "en": "HRV",
+      "de": "HRV"
+    },
+    "hrv_value": {
+      "en": "HRV %1$@",
+      "de": "HRV %1$@"
     },
     "info": {
       "en": "Info",
       "de": "Info"
     },
+    "journal_tile": {
+      "en": "Journal",
+      "de": "Journal"
+    },
     "label": {
       "en": "Label",
       "de": "Beschriftung"
     },
+    "macro_grams": {
+      "en": "%1$@ / %2$@ g",
+      "de": "%1$@ / %2$@ g"
+    },
     "option_title": {
       "en": "Option title",
       "de": "Optionstitel"
+    },
+    "percent_range": {
+      "en": "%1$@ – %2$@",
+      "de": "%1$@ – %2$@"
     },
     "protein": {
       "en": "Protein",
@@ -35,6 +71,10 @@
     "rem": {
       "en": "REM",
       "de": "REM"
+    },
+    "run_session_detail": {
+      "en": "%1$@ · %2$@ min · %3$@ /km",
+      "de": "%1$@ · %2$@ min · %3$@ /km"
     },
     "ryft_monogram": {
       "en": "R",
@@ -48,9 +88,17 @@
       "en": "Share",
       "de": "Teilen"
     },
+    "spo2": {
+      "en": "SpO₂",
+      "de": "SpO₂"
+    },
     "step_of_total": {
       "en": "Step %1$@ of %2$@",
       "de": "Schritt %1$@ von %2$@"
+    },
+    "strength_session_detail": {
+      "en": "%1$@ · %2$@ min · RPE %3$@",
+      "de": "%1$@ · %2$@ min · RPE %3$@"
     },
     "supporting_line": {
       "en": "Supporting line",
@@ -60,9 +108,25 @@
       "en": "Switch",
       "de": "Schalter"
     },
+    "temperature_celsius": {
+      "en": "%1$@ °C",
+      "de": "%1$@ °C"
+    },
+    "trends": {
+      "en": "Trends",
+      "de": "Trends"
+    },
+    "unit_bpm": {
+      "en": "bpm",
+      "de": "bpm"
+    },
     "value": {
       "en": "Value",
       "de": "Wert"
+    },
+    "workout_minutes_rpe": {
+      "en": "%1$@ min · RPE %2$@",
+      "de": "%1$@ min · RPE %2$@"
     }
   }
 }

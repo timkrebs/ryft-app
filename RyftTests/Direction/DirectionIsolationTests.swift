@@ -32,7 +32,12 @@ enum DirectionIsolationRules {
     static let defaultsFile = "Ryft/Direction/Launch/DirectionDefaults.swift"
     static let logFile = "Ryft/Direction/Launch/DirectionLog.swift"
 
-    static let allowedImports: Set<String> = ["SwiftUI", "Foundation", "UIKit", "Charts", "Observation", "CoreGraphics", "os"]
+    static let allowedImports: Set<String> = ["SwiftUI", "Foundation", "UIKit", "Charts", "Observation", "CoreGraphics", "CoreText", "os"]
+    static let interFile = "Ryft/Direction/Design/DirectionInterVariable.swift"
+    static let allowedCoreTextCalls: Set<String> = [
+        "CTFontManagerRegisterFontsForURL", "CTFontManagerCreateFontDescriptorsFromURL",
+        "CTFontDescriptorCreateCopyWithAttributes", "CTFontCreateWithFontDescriptor",
+    ]
     /// The one allowlist entry of "no app extension member": pure display rounding, `Ryft/App/Rounding.swift` (check-rounding, O3).
     static let allowedExtensionMembers: Set<String> = ["served", "servedPrecision"]
 
@@ -100,6 +105,11 @@ enum DirectionIsolationRules {
             #"(?m)^\s*(?:@\w+(?:\([^)]*\))?\s+)*import\s+(?:(?:struct|class|enum|protocol|typealias|func|var|let)\s+)?(\w+)"#, in: bare)
             where !allowedImports.contains(module) {
             add("imports \(module)")
+        }
+
+        for call in try DirectionSources.captures(#"\b(CT[A-Z]\w*)\s*\("#, in: bare)
+            where path != interFile || !allowedCoreTextCalls.contains(call) {
+            add("uses \(call) outside the Inter font allowlist")
         }
 
         for (label, pattern) in banned where try DirectionSources.contains(pattern, in: bare) {

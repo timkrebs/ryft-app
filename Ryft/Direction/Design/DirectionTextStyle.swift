@@ -1,5 +1,5 @@
 // The Direction prototype's text styles (handover §2, figma/type.md): every `Direction/*` style of the Figma file,
-// set in the system face or, through the typeface switch, in the bundled Inter 18 pt optical faces (D-L16). Each
+// set in the system face or, through the typeface switch, in the bundled Inter 4 variable font (D-A9). Each
 // style scales with Dynamic Type relative to the `Font.TextStyle` whose default size is nearest to its own. The
 // wordmark (Unbounded Bold 17) is a vector (`DirectionWordmark`), not a style.
 #if DEBUG
@@ -121,7 +121,7 @@ enum DirectionTextStyle: String, CaseIterable {
         }
     }
 
-    /// The bundled Inter face: the 18 pt optical size in every style (D-L16), registered through `UIAppFonts`.
+    /// The 18 pt optical cut registered through `UIAppFonts` for fallback (D-L16).
     var interPostScriptName: String {
         switch weight {
         case .medium: "Inter18pt-Medium"
@@ -134,10 +134,10 @@ enum DirectionTextStyle: String, CaseIterable {
     /// ignores a view-local `dynamicTypeSize`. Views use `directionText(_:)`, which does all three. Kept for the type
     /// table's tests and for a place that needs a `Font` value only.
     func font(_ typeface: DirectionTypeface) -> Font {
-        if typeface == .inter, Self.isInterAvailable {
+        if typeface == .inter, DirectionInterVariable.bundled == nil, Self.isInterAvailable {
             return .custom(interPostScriptName, size: size, relativeTo: relativeTo)
         }
-        return .system(size: metrics.scaledValue(for: size), weight: weight)
+        return font(typeface, scaledSize: metrics.scaledValue(for: size))
     }
 
     // MARK: scaling
@@ -159,15 +159,15 @@ enum DirectionTextStyle: String, CaseIterable {
 
     /// A fixed-size font at an already scaled size: what `directionText(_:)` sets.
     func font(_ typeface: DirectionTypeface, scaledSize: CGFloat) -> Font {
-        if typeface == .inter, Self.isInterAvailable {
-            return .custom(interPostScriptName, fixedSize: scaledSize)
+        if typeface == .inter {
+            return Font(uiFont(typeface, scaledSize: scaledSize))
         }
         return .system(size: scaledSize, weight: weight)
     }
 
     /// The UIKit face at a scaled size, for its natural line height.
     func uiFont(_ typeface: DirectionTypeface, scaledSize: CGFloat) -> UIFont {
-        if typeface == .inter, let face = UIFont(name: interPostScriptName, size: scaledSize) {
+        if typeface == .inter, let face = interFont(scaledSize: scaledSize, variable: DirectionInterVariable.bundled) {
             return face
         }
         let uiWeight: UIFont.Weight = switch weight {
@@ -176,6 +176,17 @@ enum DirectionTextStyle: String, CaseIterable {
         default: .regular
         }
         return .systemFont(ofSize: scaledSize, weight: uiWeight)
+    }
+
+    func interFont(scaledSize: CGFloat, variable: DirectionInterVariable?) -> UIFont? {
+        guard let variable else { return UIFont(name: interPostScriptName, size: scaledSize) }
+        let axisWeight: Int = switch weight {
+        case .medium: 500
+        case .semibold: 600
+        case .bold: 700
+        default: 400
+        }
+        return variable.font(weight: axisWeight, scaledSize: scaledSize) as UIFont
     }
 
     private var metrics: UIFontMetrics {

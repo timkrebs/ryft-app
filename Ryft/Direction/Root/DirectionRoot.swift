@@ -1,7 +1,6 @@
 // The Direction prototype's root (entry.md §2.2, §2.3). It builds its store from the injected defaults and launch
-// arguments, and ends with the presentation root (typeface, tint, light scheme). It shows the Debug specimen until
-// slice 3, and a shake opens the controls. It handles no URLs and starts no work on a scene phase: on the process's
-// first `.active` it only reads the switch again (finding S3).
+// arguments, and ends with the presentation root (typeface, tint, light scheme). It opens Today, and a shake opens the controls.
+// The first active scene phase only reads the switch again (finding S3).
 #if DEBUG
 import Foundation
 import SwiftUI
@@ -10,8 +9,8 @@ struct DirectionRoot: View {
     private let defaults: DirectionDefaults
     private let arguments: [String]
     @State private var store: DirectionScenarioStore
-    @State private var showsControls = false
-    /// Bumped when the controls sheet's dismissal has ended: the shake responder claims the first responder again.
+    @State private var sheet: DirectionShellSheet?
+    /// Bumped after a sheet dismisses: the shake responder claims the first responder again.
     @State private var shakeRearm = 0
     /// The switch read off on the process's first `.active`: this process started before the first unlock.
     @State private var startedBeforeUnlock: Bool
@@ -22,9 +21,11 @@ struct DirectionRoot: View {
     ///   - arguments: the whole argument vector as `ProcessInfo.processInfo.arguments` gives it, argv[0] (the executable)
     ///     first. `DirectionSwitch.isOn` and `DirectionLaunchOptions.parse` both skip argv[0]; a test passes an executable
     ///     path first.
-    init(defaults: DirectionDefaults = .standard, arguments: [String] = ProcessInfo.processInfo.arguments) {
+    ///   - showsQuickAdd: opens the sheet on first appearance for previews and captures.
+    init(defaults: DirectionDefaults = .standard, arguments: [String] = ProcessInfo.processInfo.arguments, showsQuickAdd: Bool = false) {
         self.defaults = defaults
         self.arguments = arguments
+        _sheet = State(initialValue: showsQuickAdd ? .quickAdd : nil)
         _store = State(initialValue: DirectionScenarioStore(options: .parse(arguments), defaults: defaults))
         // A root that iOS creates again later shows what the process's first `.active` found, and never reads again.
         _startedBeforeUnlock = State(initialValue: DirectionUnlockCheck.recorded(for: defaults) == false)
@@ -42,18 +43,13 @@ struct DirectionRoot: View {
         if startedBeforeUnlock {
             DirectionRelaunchNote(reason: .startedBeforeUnlock)
         } else {
-            DirectionSpecimen()
+            DirectionAppShell(store: store, sheet: $sheet, onSheetDismiss: { shakeRearm += 1 })
                 .background {
                     DirectionShakeResponder(rearm: shakeRearm) {
-                        showsControls = true
+                        sheet = .controls
                     }
                     .accessibilityHidden(true)
                     .allowsHitTesting(false)
-                }
-                .sheet(isPresented: $showsControls, onDismiss: { shakeRearm += 1 }) {
-                    DirectionControlsSheet(store: store)
-                        .environment(\.directionTypeface, store.typeface)
-                        .directionPresented()
                 }
         }
     }

@@ -4,7 +4,10 @@ import SwiftUI
 struct DirectionCard<Content: View>: View {
     private let content: Content
 
-    init(@ViewBuilder content: () -> Content) {
+    private let radius: CGFloat
+
+    init(radius: CGFloat = DirectionRadius.card, @ViewBuilder content: () -> Content) {
+        self.radius = radius
         self.content = content()
     }
 
@@ -12,7 +15,7 @@ struct DirectionCard<Content: View>: View {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(DirectionColor.pure)
-            .clipShape(RoundedRectangle(cornerRadius: DirectionRadius.card, style: .circular))
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .circular))
     }
 }
 

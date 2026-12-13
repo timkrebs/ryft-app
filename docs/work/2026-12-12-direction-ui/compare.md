@@ -22,7 +22,7 @@ Known differences that later slices will meet (D-L14, D-A7):
 
 ## Slice 2 · Components
 
-The lead’s round 4 English capture (`build/scratch/shots-en.xcresult`, iPhone 15 Pro, iOS 27.2) contains all 31 component slugs. The strict test build succeeded and all 28 Direction tests passed. Nine of the 19 slugs with a reference pass comparison. The other ten have 98 diagnostics. Across the 56 variants, 16 match, 28 differ for the reasons recorded below, zero have an identified fixable difference and 12 lack a reference PNG. Coordinates and ink widths use the 1× comparison scale. Sample pairs give capture first and Figma second.
+The lead’s round 4 English capture (`build/scratch/shots-en.xcresult`, iPhone 15 Pro, iOS 27.2) contains all 31 component slugs. The strict test build succeeded and all 28 Direction tests passed. Nine of the 19 slugs with a reference pass comparison. The other ten have 98 diagnostics. Across the 56 variants, 16 match, 28 differ for the reasons recorded below, zero have an identified fixable difference and 12 lack a reference PNG. Those counts are historical. The variant table includes the slice 3 D-L33 results below. Coordinates and ink widths use the 1× comparison scale. Sample pairs give capture first and Figma second.
 
 | Component | Variant | Node | Result |
 |---|---|---|---|
@@ -46,42 +46,42 @@ The lead’s round 4 English capture (`build/scratch/shots-en.xcresult`, iPhone 
 | progress | Step=6 | `131:715` | matches |
 | toggle | State=On | `131:724` | On thumb shadow at (55, 52) is #F0F0F2 vs #F1F1F3. Accepted baked thumb-shadow approximation. |
 | toggle | State=Off | `131:727` | Off thumb shadow at (110, 49) is #B5B5BC vs #B4B4BC. Its exposed track region starts at x 112 vs 109. Accepted baked thumb-shadow approximation. |
-| select-row | Kind=Radio, Selected=No, Lines=1 | `131:732` | Title ink is 83 vs 86 pt wide. Its top is 1 pt low and its bottom matches. Widths unexplained, accepted. |
-| select-row | Kind=Radio, Selected=No, Lines=2 | `131:736` | Title ink is 83 vs 86 pt wide. Supporting ink is 91 vs 93 pt wide and both its vertical edges match. Widths unexplained, accepted. |
-| select-row | Kind=Radio, Selected=Yes, Lines=1 | `131:741` | Title ink is 83 vs 86 pt wide. Its top is 1 pt low and its bottom matches. Widths unexplained, accepted. |
-| select-row | Kind=Radio, Selected=Yes, Lines=2 | `131:748` | Title ink is 83 vs 86 pt wide. Supporting ink is 91 vs 93 pt wide and both its vertical edges match. Widths unexplained, accepted. |
-| select-row | Kind=Check, Selected=No, Lines=1 | `131:756` | Title ink is 83 vs 86 pt wide. Its top is 1 pt low and its bottom matches. Widths unexplained, accepted. |
-| select-row | Kind=Check, Selected=No, Lines=2 | `131:760` | Title ink is 83 vs 86 pt wide. Supporting ink is 91 vs 93 pt wide and both its vertical edges match. Widths unexplained, accepted. |
-| select-row | Kind=Check, Selected=Yes, Lines=1 | `131:765` | Title ink is 83 vs 86 pt wide. Its top is 1 pt low and its bottom matches. Widths unexplained, accepted. |
-| select-row | Kind=Check, Selected=Yes, Lines=2 | `131:772` | Title ink is 83 vs 86 pt wide. Supporting ink is 91 vs 93 pt wide and both its vertical edges match. Widths unexplained, accepted. |
+| select-row | Kind=Radio, Selected=No, Lines=1 | `131:732` | matches after D-L33. Title width is 85/86 pt and supporting text, where present, is 92/93 pt (capture/Figma). |
+| select-row | Kind=Radio, Selected=No, Lines=2 | `131:736` | matches after D-L33. Title width is 85/86 pt and supporting text, where present, is 92/93 pt (capture/Figma). |
+| select-row | Kind=Radio, Selected=Yes, Lines=1 | `131:741` | matches after D-L33. Title width is 85/86 pt and supporting text, where present, is 92/93 pt (capture/Figma). |
+| select-row | Kind=Radio, Selected=Yes, Lines=2 | `131:748` | matches after D-L33. Title width is 85/86 pt and supporting text, where present, is 92/93 pt (capture/Figma). |
+| select-row | Kind=Check, Selected=No, Lines=1 | `131:756` | matches after D-L33. Title width is 85/86 pt and supporting text, where present, is 92/93 pt (capture/Figma). |
+| select-row | Kind=Check, Selected=No, Lines=2 | `131:760` | matches after D-L33. Title width is 85/86 pt and supporting text, where present, is 92/93 pt (capture/Figma). |
+| select-row | Kind=Check, Selected=Yes, Lines=1 | `131:765` | matches after D-L33. Title width is 85/86 pt and supporting text, where present, is 92/93 pt (capture/Figma). |
+| select-row | Kind=Check, Selected=Yes, Lines=2 | `131:772` | matches after D-L33. Title width is 85/86 pt and supporting text, where present, is 92/93 pt (capture/Figma). |
 | chip | State=Default | `131:787` | matches |
 | chip | State=Active | `131:790` | matches |
 | chip | State=Dot | `131:793` | matches |
 | button-primary | Standalone | `131:619` | matches |
-| button-secondary | Standalone | `131:622` | Centred label is 181 vs 185 pt wide. Width unexplained, accepted. |
-| button-dark | Standalone | `131:625` | Centred label is 136 vs 139 pt wide. Width unexplained, accepted. |
+| button-secondary | Standalone | `131:622` | matches after D-L33. Label width is 185 pt in both. |
+| button-dark | Standalone | `131:625` | matches after D-L33. Label width is 139 pt in both. |
 | button-quiet | Standalone | `131:628` | matches |
 | input-field | Standalone | `131:782` | matches. “Value” starts at (18, 31) in both. |
 | segmented | Standalone | `131:799` | matches. Cloud begins at x 167 in both images. Both text runs pass. |
 | card | Standalone | `131:805` | matches |
-| banner | Standalone | `131:807` | Subtitle is 182 vs 186 pt wide. Width unexplained, accepted. |
-| list-row | Standalone | `131:818` | “Notifications” is 88 vs 90 pt wide. Width unexplained, accepted. |
-| list-row-two-lines | Standalone | `131:829` | built; no reference PNG (2026-12-13 budget) |
-| metric-tile | Standalone | `131:841` | “Efficiency” is 61 vs 63 pt wide. Width unexplained, accepted. Accepted D-L6 styling adds a 6 pt Recovery dot at (95, 49) and specifies Carbon delta ink #151515 vs Figma Recovery #24A567. |
-| stage-row | Standalone | `131:851` | built; no reference PNG (2026-12-13 budget) |
-| macro-row | Standalone | `131:858` | built; no reference PNG (2026-12-13 budget) |
-| notification | Standalone | `131:863` | built; no reference PNG (2026-12-13 budget) |
-| ruler | Standalone | `131:871` | built; no reference PNG (2026-12-13 budget) |
+| banner | Standalone | `131:807` | matches after D-L33. Subtitle width is 186 pt in both. |
+| list-row | Standalone | `131:818` | matches after D-L33. Label width is 90 pt in both. |
+| list-row-two-lines | Standalone | `131:829` | Accepted Inter outlines and Recovery tint compositing. Title and subtitle ink now start at y 14 and 35 in both panes. The tile samples #E0F2EA against #E0F2E9 at (19, 28). |
+| metric-tile | Standalone | `131:841` | Differs. In the final capture “+2% vs. 7d” has the correct spacing. The % after 97 ends at x 49 (Figma 47), and the delta starts at x 106 (Figma 108). The remaining ink-width differences follow D-L33. D-L6 accounts for Carbon delta text and the 6 pt Recovery dot. |
+| stage-row | Standalone | `131:851` | Accepted Inter outlines. The duration now starts at x 245 against 246 and the percentage at x 305 in both panes. The dot and track align. |
+| macro-row | Standalone | `131:858` | Accepted Inter outlines and ink width. The amount now starts at (274, 4) in both panes. It spans 52 pt against 54 pt. The track and fill align. |
+| notification | Standalone | `131:863` | Accepted Float shadow and text rendering. With the shadow offset removed from the crop, the 36 pt icon starts at (12, 14) in both. The face is #FEFEFE against #FCFCFC and the body ink ends 2 pt farther right. The native Float masks the interior shadow. |
+| ruler | Standalone | `131:871` | Accepted compositing. The band samples #F6C4B6 against #F6C4B7 on both sides of the needle. The code uses the specified 82/255 Strain opacity over Cloud. Geometry matches. |
 | score-ring | Standalone | `131:876` | matches |
 | dial | Standalone | `131:881` | matches |
-| trend | Standalone | `131:887` | built; no reference PNG (2026-12-13 budget) |
-| bars | Standalone | `131:891` | built; no reference PNG (2026-12-13 budget) |
-| week-day | Standalone | `131:904` | built; no reference PNG (2026-12-13 budget) |
-| sheet-header | Standalone | `131:910` | built; no reference PNG (2026-12-13 budget) |
+| trend | Standalone | `131:887` | Matches. The straight trace and endpoint pass the contour check. |
+| bars | Standalone | `131:891` | Matches. All bars, including the spacing, heights and Sleep fill, pass. |
+| week-day | Standalone | `131:904` | Matches. The 8 pt activity dot now uses Volt #D1FA38 in both panes. |
+| sheet-header | Standalone | `131:910` | Accepted Inter outline differences. The title ink begins at (23, 33) in both. Its right and bottom edges differ by 1 pt, but individual glyph contours exceed tolerance. The grabber and close button align. |
 | sleep-dial | Standalone | `138:1857` | Accepted Wake shadow falloff. The canvas contour differs by 2 pt at (241, 169) and up to 3 pt at (247, 162). The violet fill ends at y 134 in both. All six text runs pass. |
-| empty-state | Standalone | `144:3515` | built; no reference PNG (2026-12-13 budget) |
-| announcement-card | Standalone | `157:1769` | built; no reference PNG (2026-12-13 budget) |
-| feature-row | Standalone | `157:1780` | built; no reference PNG (2026-12-13 budget) |
+| empty-state | Standalone | `144:3515` | Accepted Inter outlines on the title and two body lines. The info glyph now uses Muted #6C6C73 in both panes. The action label aligns. |
+| announcement-card | Standalone | `157:1769` | Accepted paragraph and glyph rasterization. The second body line starts at y 72 against 74 with the specified 18 pt line height. Both panes wrap at the same word. Icon, close control and link retain their positions within 1 pt. |
+| feature-row | Standalone | `157:1780` | Accepted Inter outline differences. The title ink begins at (66, 21) against (67, 21), and the detail at (67, 43) against (67, 44). The circle and text block align within 1 pt. Individual glyph contours differ. |
 
 - At one pixel per point, the comparator measures the four ink edges of each text run with a 1 pt tolerance. One dominant core ink per run must match exactly, sampled before downsampling the 3× attachment. For the tiny “%”, the 1× reference has no opaque pixel. Node 131:849 supplies its expected #6C6C73.
 - Local paint coverage places antialiased shape edges. Each visible canvas contour must have a corresponding edge within 1 pt in both directions.
@@ -193,40 +193,88 @@ The review repeated the glyph-path measurement with Figma’s explicit tracking 
 
 **Text-width residuals: unexplained, accepted.** Individual tracking changes can reach individual widths. None of the tested bundled faces or tracking settings reproduces all seven runs. The older Inter comparison fits the outlines more closely, but the master PNG cannot establish the font revision. Automatic optical sizing explains 3.24 pt on the banner and only 0.47 pt on the select title. The implementation uses the D-L16 bundled faces and the read’s zero tracking. [Figma type table](figma/type.md) · [Typeface decision D-L16](decisions.md)
 
-### Slug report
+### Component slug report
 
-“Previous” records the preceding English bundle with the dominant-ink check. “Round 4” uses the lead’s fresh capture. Counts cover each entire slug, including every variant in a set. A dash means the Figma PNG is unread.
+Counts are diagnostics per complete slug. The first two numeric columns preserve the two historical Slice 2 runs. A dash means that the master was unavailable then. The last column describes the Slice 3 round 5 result.
 
-| Slug | Swift component | Previous | Round 4 | Remaining difference |
-|---|---|---:|---:|---|
-| tab-bar | `DirectionTabBar` | 59 | 56 | 17 geometry, 4 flat fills, 1 missing region and 34 extra regions. All 16 text runs pass. |
-| circle-button | `DirectionCircleButton` | 16 | 16 | Lower disk at y 53 is 2–3 channel levels darker. Set corner now matches. Exact disk filter unavailable. |
-| progress | `DirectionOnboardingProgress` | 0 | 0 | matches |
-| toggle | `DirectionToggleStyle` | 6 | 6 | On differs by one level per channel at (55, 52). Off differs by one red and green level at (110, 49). Six geometry and missing-region diagnostics reflect the thumb shadows. |
-| select-row | `DirectionSelectRow` | 12 | 12 | Title ink is 83 vs 86 pt and supporting ink is 91 vs 93 pt. Vertical edges are within 1 pt. Widths unexplained, accepted. |
-| chip | `DirectionFilterChip` | 0 | 0 | matches |
-| button-primary | `DirectionPrimaryButton` | 0 | 0 | matches |
-| button-secondary | `DirectionSecondaryButton` | 1 | 1 | Centred label is 181 vs 185 pt wide. Width unexplained, accepted. |
-| button-dark | `DirectionDarkButton` | 1 | 1 | Centred label is 136 vs 139 pt wide. Width unexplained, accepted. |
-| button-quiet | `DirectionQuietButton` | 0 | 0 | matches |
-| input-field | `DirectionLabeledField` | 0 | 0 | matches |
-| segmented | `DirectionSegmentedSwitch` | 1 | 0 | matches. Cloud begins at x 167 in both. |
-| card | `DirectionCard` | 0 | 0 | matches |
-| banner | `DirectionBannerRow` | 1 | 1 | Subtitle is 182 vs 186 pt wide. Width unexplained, accepted. |
-| list-row | `DirectionSettingsRow` | 1 | 1 | “Notifications” is 88 vs 90 pt wide. Width unexplained, accepted. |
-| list-row-two-lines | `DirectionSettingsRow` | — | — | built; no reference PNG (2026-12-13 budget) |
-| metric-tile | `DirectionMetricTile` | 3 | 3 | “Efficiency” is 61 vs 63 pt wide. Width unexplained, accepted. D-L6 adds a 6 pt Recovery dot at (95, 49) and specifies Carbon delta ink #151515 vs Figma Recovery #24A567. |
-| stage-row | `DirectionStageRow` | — | — | built; no reference PNG (2026-12-13 budget) |
-| macro-row | `DirectionMacroRow` | — | — | built; no reference PNG (2026-12-13 budget) |
-| notification | `DirectionNotificationPreview` | — | — | built; no reference PNG (2026-12-13 budget) |
-| ruler | `DirectionRulerGauge` | — | — | built; no reference PNG (2026-12-13 budget) |
-| score-ring | `DirectionScoreRing` | 0 | 0 | matches |
-| dial | `DirectionLoadDial` | 0 | 0 | matches |
-| trend | `DirectionTrend` | — | — | built; no reference PNG (2026-12-13 budget) |
-| bars | `DirectionBars` | — | — | built; no reference PNG (2026-12-13 budget) |
-| week-day | `DirectionWeekDay` | — | — | built; no reference PNG (2026-12-13 budget) |
-| sheet-header | `DirectionSheetHeader` | — | — | built; no reference PNG (2026-12-13 budget) |
-| sleep-dial | `DirectionSleepDial` | 2 | 1 | Violet ends at y 134 in both. The sole diagnostic is the canvas contour at the Wake shadow, 2–3 pt apart locally. |
-| empty-state | `DirectionEmptyState` | — | — | built; no reference PNG (2026-12-13 budget) |
-| announcement-card | `DirectionAnnouncementCard` | — | — | built; no reference PNG (2026-12-13 budget) |
-| feature-row | `DirectionFeatureRow` | — | — | built; no reference PNG (2026-12-13 budget) |
+| Slug | Swift component | Slice 2 previous | Slice 2 round 4 | Slice 3 round 5 | Current result |
+|---|---|---:|---:|---:|---|
+| tab-bar | `DirectionTabBar` | 59 | 56 | 56 | Accepted glass and shadow compositing across all four selected states. |
+| circle-button | `DirectionCircleButton` | 16 | 16 | 16 | Accepted shadow beneath each translucent disk. |
+| progress | `DirectionOnboardingProgress` | 0 | 0 | 0 | Matches. |
+| toggle | `DirectionToggleStyle` | 6 | 6 | 6 | Accepted baked thumb-shadow approximation on both tracks. |
+| select-row | `DirectionSelectRow` | 12 | 12 | 0 | Matches. |
+| chip | `DirectionFilterChip` | 0 | 0 | 0 | Matches. |
+| button-primary | `DirectionPrimaryButton` | 0 | 0 | 0 | Matches. |
+| button-secondary | `DirectionSecondaryButton` | 1 | 1 | 0 | Matches. |
+| button-dark | `DirectionDarkButton` | 1 | 1 | 0 | Matches. |
+| button-quiet | `DirectionQuietButton` | 0 | 0 | 0 | Matches. |
+| input-field | `DirectionLabeledField` | 0 | 0 | 0 | Matches. |
+| segmented | `DirectionSegmentedSwitch` | 1 | 0 | 0 | Matches. |
+| card | `DirectionCard` | 0 | 0 | 0 | Matches. |
+| banner | `DirectionBannerRow` | 1 | 1 | 0 | Matches. |
+| list-row | `DirectionSettingsRow` | 1 | 1 | 0 | Matches. |
+| list-row-two-lines | `DirectionSettingsRow` | — | — | 16 | Accepted Inter outlines and Recovery tint compositing. |
+| metric-tile | `DirectionMetricTile` | 3 | 3 | 4 | Accepted D-L6 Carbon delta and Recovery dot, plus D-L33 percent and delta text edges. |
+| stage-row | `DirectionStageRow` | — | — | 5 | Accepted Inter outlines. Value anchors are within 1 pt. |
+| macro-row | `DirectionMacroRow` | — | — | 11 | Accepted Inter outlines and ink width. The amount’s leading edge matches. |
+| notification | `DirectionNotificationPreview` | — | — | 28 | Accepted Float shadow and text rendering. See the measured variant row above. |
+| ruler | `DirectionRulerGauge` | — | — | 2 | Accepted compositing. See the measured variant row above. |
+| score-ring | `DirectionScoreRing` | 0 | 0 | 0 | Matches. |
+| dial | `DirectionLoadDial` | 0 | 0 | 0 | Matches. |
+| trend | `DirectionTrend` | — | — | 0 | Matches. |
+| bars | `DirectionBars` | — | — | 0 | Matches. All bars, including the spacing, heights and Sleep fill, pass. |
+| week-day | `DirectionWeekDay` | — | — | 0 | Matches. |
+| sheet-header | `DirectionSheetHeader` | — | — | 8 | Accepted Inter outline differences. See the measured variant row above. |
+| sleep-dial | `DirectionSleepDial` | 2 | 1 | 1 | Accepted shadow falloff around the Wake handle. |
+| empty-state | `DirectionEmptyState` | — | — | 25 | Accepted Inter outlines. The info glyph tint matches. |
+| announcement-card | `DirectionAnnouncementCard` | — | — | 33 | Accepted paragraph and glyph rasterization. See the measured variant row above. |
+| feature-row | `DirectionFeatureRow` | — | — | 11 | Accepted Inter outline differences. See the measured variant row above. |
+
+## Slice 3 · Tabs
+
+**4 of 22 screen captures match** the specified check, all four Specimen token strips. **0 of 10 default app screens** pass the Figma comparison. The other eight captures are AX3 tab views compared with their language’s default frame to assess reflow. Figma supplies no AX3 master. The final round 5 captures are from iPhone 15 Pro at 1179 × 2556 px. All 22 screen verdicts are unchanged from round 4. Each pair shows the reference on the left. The status bar and home indicator are masked. [English inventory and dimensions](../../../build/scratch/s3-en-5-compare/png-inventory.tsv) · [German inventory and dimensions](../../../build/scratch/s3-de-5-compare/png-inventory.tsv)
+
+| Screen | Node | Default | AX3 |
+|---|---|---|---|
+| Today EN | `116:494` | Differs. Sleep’s % is whole at x 85 and the duration begins at x 110 in both panes. My Focus now covers the top of the dock as drawn. Recovery lighting and Focus delta styling differ. [today-en-default.png](../../../build/scratch/s3-en-5-compare/today-en-default/side-by-side.png) | Reflows. The briefing wraps, scores stack, and the HRV line clears the Recovery card bottom. [today-en-ax3.png](../../../build/scratch/s3-en-5-compare/today-en-ax3/side-by-side.png) |
+| Today DE | `148:1649` | Differs. Date, Schlaf score, % and duration fit. Mein Fokus now covers the dock. Recovery lighting and delta styling differ as in EN. [today-de-default.png](../../../build/scratch/s3-de-5-compare/today-de-default/side-by-side.png) | Reflows. Morgen-Briefing wraps at word boundaries. Erholung and its HRV line fit above the dock. [today-de-ax3.png](../../../build/scratch/s3-de-5-compare/today-de-ax3/side-by-side.png) |
+| Train EN | `116:770` | Differs. Step fill is 45 × 10 pt in both panes. Activity rows align. Numeral widths, curve, bar edges, glyphs and dock glass differ slightly. [train-en-default.png](../../../build/scratch/s3-en-5-compare/train-en-default/side-by-side.png) | Reflows. Both goals have bottom padding. Active time bars span the card and the 12% state dot clears the digits. [train-en-ax3.png](../../../build/scratch/s3-en-5-compare/train-en-ax3/side-by-side.png) |
+| Train DE | `148:1774` | Differs. Both activity names, “5,0 km”, “7 Tage” and the comparison delta fit. Same rendering differences as EN. [train-de-default.png](../../../build/scratch/s3-de-5-compare/train-de-default/side-by-side.png) | Reflows. Schritte, Aktive Zeit, ZIEL 10.000 and ZIEL 150 min are visible above the dock. [train-de-ax3.png](../../../build/scratch/s3-de-5-compare/train-de-ax3/side-by-side.png) |
+| Fuel EN | `116:1024` | Differs. The three kcal pills now start within 1 pt and end at the same x. Macro track colours match. Text, icon outlines and glass retain rendering differences. [fuel-en-default.png](../../../build/scratch/s3-en-5-compare/fuel-en-default/side-by-side.png) | Reflows. All three balance columns share the title’s leading inset. The first two macro amounts fit above the dock. [fuel-en-ax3.png](../../../build/scratch/s3-en-5-compare/fuel-en-ax3/side-by-side.png) |
+| Fuel DE | `148:1864` | Differs. All three meals and four shortcut labels fit. The kcal pills align within 1 pt. Same rendering differences as EN. [fuel-de-default.png](../../../build/scratch/s3-de-5-compare/fuel-de-default/side-by-side.png) | Reflows. Gegessen, Verbraucht and Übrig align with Tagesbilanz. The dock covers the carbohydrate amount at the initial scroll position. [fuel-de-ax3.png](../../../build/scratch/s3-de-5-compare/fuel-de-ax3/side-by-side.png) |
+| Health EN | `116:1295` | Differs. Focus and timeline chevrons now share their reference x anchors. Both heart-plot endpoints now start at the reference height. Stroke, type and glass differences remain. [health-en-default.png](../../../build/scratch/s3-en-5-compare/health-en-default/side-by-side.png) | Reflows. All five chips fit in two columns. The HRV line and its centred delta dot fit above the dock. [health-en-ax3.png](../../../build/scratch/s3-en-5-compare/health-en-ax3/side-by-side.png) |
+| Health DE | `148:1958` | Differs. “Ruhepuls”, “7h 32m” and Messverlauf fit. Both endpoint heights match. Stroke, type and glass differ as in EN. [health-de-default.png](../../../build/scratch/s3-de-5-compare/health-de-default/side-by-side.png) | Reflows. All five chip labels and the HRV reading clear the dock. The next Ruhepuls row continues behind it. [health-de-ax3.png](../../../build/scratch/s3-de-5-compare/health-de-ax3/side-by-side.png) |
+| Quick Add EN | `125:483` | Differs. The native sheet begins at y 290. Its insets, dim and material shift the field, tiles and Recent rows. The Hairline divider is present. [quick-add-en-default.png](../../../build/scratch/s3-en-5-compare/quick-add-en-default/side-by-side.png) | Default capture only. |
+| Quick Add DE | `148:2092` | Differs. Same native sheet differences. All six actions and both Recent rows fit. The placeholder includes the ellipsis drawn in the reference. [quick-add-de-default.png](../../../build/scratch/s3-de-5-compare/quick-add-de-default/side-by-side.png) | Default capture only. |
+| Specimen EN | Token strip | Matches all ten samples. [specimen-en-default.png](../../../build/scratch/s3-en-5-compare/specimen-en-default/side-by-side.png) | Matches all ten samples. “Inter variable” wraps cleanly. [specimen-en-ax3.png](../../../build/scratch/s3-en-5-compare/specimen-en-ax3/side-by-side.png) |
+| Specimen DE | Token strip | Matches all ten samples. [specimen-de-default.png](../../../build/scratch/s3-de-5-compare/specimen-de-default/side-by-side.png) | Matches all ten samples. The Debug caption wraps cleanly. [specimen-de-ax3.png](../../../build/scratch/s3-de-5-compare/specimen-de-ax3/side-by-side.png) |
+
+### German and AX3 fit
+
+All four AX3 tabs keep the initials inside the 38 pt avatar. A single dock shows four whole English labels in one row or four whole German labels in two rows. DirectionTabBar caps label type at xxxLarge. All eight AX3 tab attachments are byte-identical to round 4. The visible German default text fits, including the Sleep percent that was clipped in round 3. Scrolling content passes behind the pinned dock. These captures show the initial scroll position only. [English pairs and differences](../../../build/scratch/s3-en-5-compare) · [German pairs and differences](../../../build/scratch/s3-de-5-compare)
+
+### Remaining screen differences
+
+- **Today and Health fixes verified in EN and DE.** My Focus now paints in front of the dock. At (343, 780) both panes are white. The HRV and resting-heart-rate endpoint ink now begins at y 321 and 412 in both panes. The remaining endpoint and chevron outline differences follow the shared vector strokes.
+- **Accepted · All tabs.** Inter glyph widths and antialiasing vary under D-L33. Local icon and chart strokes, bar edges, dock blur and shadows differ. The Figma device frame also rounds the lower screen corners. On Today, the range stroke matches #FFD4C7, but the blurred Recovery light at (140, 340) samples #6FD74B against #66CE4F. D-L6 specifies the Carbon delta and Recovery dot in My Focus. Fuel’s exact-colour kcal spans begin at x 267, 266 and 268 against 266, 265 and 267. Each top is within 1 pt. All three macro interiors match.
+- **Accepted · Quick Add.** The native floating sheet occupies (8, 290, 377, 554) against (0, 290, 393, 562). The narrower sheet scales its contents. The Recent divider samples #E4E4E8 at y 732 against 751. Native dimming gives #CCCCCC against #ABABAB at (90, 175), and the sheet material gives #E5E5E7 against #EBEBEE at (180, 746).
+- **Accepted · AX3.** Larger type, stacked cards, two-column chips and the taller German dock are intentional accessibility layouts. Each language uses its own default-size frame as the reference. [English measurements](../../../build/scratch/s3-en-5-compare/screen-samples.tsv) · [German measurements](../../../build/scratch/s3-de-5-compare/screen-samples.tsv)
+
+### Text widths after D-L33
+
+Ink widths in points, remeasured on the final 1× component pairs. The comparator tests each ink edge with a 1 pt tolerance.
+
+| Run | Before · static 18 | After D-L33 · variable, opsz 14 | Figma |
+|---|---:|---:|---:|
+| Connect another device | 181 | 185 | 185 |
+| Sign in with Apple | 136 | 139 | 139 |
+| Recommended for a 07:10 wake-up. | 182 | 186 | 186 |
+| Notifications | 88 | 90 | 90 |
+| Efficiency | 61 | 61 | 63 |
+| Option title | 83 | 85 | 86 |
+| Supporting line | 91 | 92 | 93 |
+
+### Component results
+
+**17 of 31 component sets match.** All 31 have references. Of the 12 newer masters, Bars, Trend and Week Day pass. The 14 remaining sets have 222 diagnostics, all in the accepted classes recorded above. All 56 variants are represented. Every side-by-side was visually reviewed. The slug report gives the strict comparator count. On the newly available text-bearing masters the comparator pairs individual glyph regions, so a joined stroke can produce several diagnostics for one text run. Round 4 had 15 passing sets and 228 diagnostics. Every previous pass held. Macro Row alone increased from 9 to 11 diagnostics as the corrected leading anchor shifted the narrower glyph run 2 pt left. The two-line List Row fell from 21 to 16 and Stage Row from 6 to 5. Empty State’s icon tint is corrected despite the unchanged 25 text diagnostics. The Notification comparison uses the 329 × 64 pt node at (18, 12) within its 365 × 100 px shadow export. [Per-slug results](../../../build/direction-shots/components/summary.txt) · [Pairs, differences and diagnostic reports](../../../build/direction-shots/components)

@@ -70,6 +70,9 @@ extension View { func directionText(_ style: DirectionTextStyle) -> some View } 
 struct DirectionSpecimen: View   // Debug specimen shown by the root until slice 3; verbatim text only
 ```
 
+The Inter setting uses the bundled variable Inter 4 descriptor. Optical size follows Dynamic Type within 14–32 pt.
+The bundled 18 pt faces provide the fallback (D-A9).
+
 The specimen starts with the **colour strip**: the ten `DirectionColorToken.allCases` as 30 × 30 pt squares, 4 pt
 apart, the first at x = 22 pt, on a `cloud` ground, as the first element under the safe area. The compare script finds
 it and checks each square's centre colour against the token hex.

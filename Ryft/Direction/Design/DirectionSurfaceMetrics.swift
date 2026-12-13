@@ -15,6 +15,8 @@ enum DirectionSurfaceMetrics {
     static let sleepTint = DirectionColor.sleep.opacity(41.0 / 255)
     static let settingsTile: CGFloat = 32
     static let settingsIcon: CGFloat = 18
+    static let settingsTextTop: CGFloat = 11 // 131:836
+    static let settingsTitleSlot: CGFloat = 32 - 11 // 131:836/837
     static let recoveryTint = DirectionColor.recovery.opacity(36.0 / 255)
     static let valueChevronGap: CGFloat = 6
 
@@ -30,10 +32,13 @@ enum DirectionSurfaceMetrics {
     static let stageLabelColumn: CGFloat = 74
     static let stageTrackHeight: CGFloat = 6
     static let stageValuesColumn: CGFloat = 105
-    static let stagePercentColumn: CGFloat = 45
+    static let stageDurationColumn: CGFloat = 304 - 245
+    static let stagePercentWidth: CGFloat = 329 - 304
+    static let stagePercentColumn: CGFloat = 45 // spacing in the stacked accessibility layout
     static let macroLabelColumn: CGFloat = 66
     static let macroTrackHeight: CGFloat = 9
     static let macroValueColumn: CGFloat = 87
+    static let macroAmountWidth: CGFloat = 329 - 273 // 131:862
 
     // Notification 131:863.
     static let notificationHeight: CGFloat = 64

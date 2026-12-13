@@ -1,16 +1,20 @@
 #if DEBUG
 import SwiftUI
 
-struct DirectionBannerRow: View {
-    private let icon: DirectionIcon
+struct DirectionBannerRow<Icon: View>: View {
+    private let icon: Icon
     private let tint: Color
     private let tile: Color
     private let title: String
     private let subtitle: String
     private let action: () -> Void
 
-    init(_ title: String, subtitle: String, icon: DirectionIcon, tint: Color, tile: Color, action: @escaping () -> Void) {
-        self.icon = icon
+    init(_ title: String, subtitle: String, icon: DirectionIcon, tint: Color, tile: Color, action: @escaping () -> Void) where Icon == DirectionIconView {
+        self.init(title, subtitle: subtitle, tint: tint, tile: tile, action: action) { DirectionIconView(icon) }
+    }
+
+    init(_ title: String, subtitle: String, tint: Color, tile: Color, action: @escaping () -> Void, @ViewBuilder icon: () -> Icon) {
+        self.icon = icon()
         self.tint = tint
         self.tile = tile
         self.title = title
@@ -21,7 +25,7 @@ struct DirectionBannerRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: DirectionSurfaceMetrics.tileGap) {
-                DirectionIconView(icon)
+                icon
                     .foregroundStyle(tint)
                     .frame(width: DirectionSurfaceMetrics.bannerTile, height: DirectionSurfaceMetrics.bannerTile)
                     .background(tile, in: RoundedRectangle(cornerRadius: DirectionRadius.iconTileLarge, style: .circular))

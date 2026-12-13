@@ -21,6 +21,7 @@ private struct DirectionRowTrack: View {
 
 struct DirectionStageRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .caption) private var percentWidth = DirectionSurfaceMetrics.stagePercentWidth
     private let title: LocalizedStringKey
     private let duration: String
     private let percentage: String
@@ -66,8 +67,11 @@ struct DirectionStageRow: View {
     private var values: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             Text(String(duration)).directionText(.captionMedium)
+                .frame(minWidth: typeSize.isAccessibilitySize ? nil : DirectionSurfaceMetrics.stageDurationColumn, alignment: .leading)
             Text(String(percentage)).directionText(.caption).foregroundStyle(DirectionColor.muted)
-                .frame(minWidth: DirectionSurfaceMetrics.stagePercentColumn, alignment: .trailing)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(width: typeSize.isAccessibilitySize ? nil : percentWidth, alignment: .leading)
+                .frame(minWidth: typeSize.isAccessibilitySize ? DirectionSurfaceMetrics.stagePercentColumn : nil, alignment: .trailing)
         }
     }
 }
@@ -76,12 +80,14 @@ struct DirectionMacroRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     private let title: LocalizedStringKey
     private let amount: String
+    private let amountMinWidth: CGFloat
     private let fraction: CGFloat
     private let tint: Color
 
-    init(_ title: LocalizedStringKey, amount: String, fraction: CGFloat, tint: Color) {
+    init(_ title: LocalizedStringKey, amount: String, fraction: CGFloat, tint: Color, amountMinWidth: CGFloat = 0) {
         self.title = title
         self.amount = amount
+        self.amountMinWidth = amountMinWidth
         self.fraction = fraction
         self.tint = tint
     }
@@ -99,7 +105,8 @@ struct DirectionMacroRow: View {
                 HStack(spacing: 0) {
                     label.frame(minWidth: DirectionSurfaceMetrics.macroLabelColumn, alignment: .leading)
                     track
-                    value.frame(minWidth: DirectionSurfaceMetrics.macroValueColumn, alignment: .trailing)
+                    value.frame(minWidth: amountMinWidth, alignment: .leading)
+                        .frame(minWidth: DirectionSurfaceMetrics.macroValueColumn, alignment: .trailing)
                 }
             }
         }

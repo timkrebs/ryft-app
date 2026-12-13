@@ -78,3 +78,30 @@ Open:
 - 12 component screenshots, under 2026-12-13's Figma budget (D-L30). Their components are built and stay "reference
   unread" until then.
 - The text-width difference of 2–4 pt against Figma's Inter. It doesn't occur with the default System typeface.
+
+## Slice 3 · Tabs (2026-12-12/13)
+
+Done (local commit, not pushed):
+- The prototype root now opens the app: Today in the `device` scenario, the four tabs with the glass tab bar, and Quick
+  Add as a system sheet over any tab. Its "Log meal" opens Fuel (Figma tap read). The specimen moved behind a
+  "Specimen" row in the shake controls.
+- Inter as the variable font (D-A9), registered at runtime for the prototype only, with optical size fixed at 14
+  (D-L33, measured against 48 Figma runs). Text that slice 2 accepted as 2–4 pt narrow is now within 0–2 pt; 5
+  component sets that differed now match.
+- Fixtures from the frames in `Ryft/Direction/Mock/`, frozen day 2026-12-12. 16 new prototype string keys (D-L29).
+- Figma, 2026-12-13: calls #199–#216. The 12 remaining component screenshots and the tap reads of the four tabs and
+  Quick Add.
+- Compare (`compare.md`): 17 of 31 component sets match. The 10 default app screens differ only for accepted reasons:
+  Inter rendering, glass and shadows (D-L21), vectors (D-L14), D-L6 deltas, the iOS 26 floating sheet. German and AX3
+  are checked for fit.
+- Reviews: code-reviewer and ui-validator, nothing blocking. The 13 should-fix findings and the nits are fixed, except
+  one nit that is kept on purpose (`review.md`).
+
+Verified on the simulator only: captures (iPhone 15 Pro), hosted tests and the Unit plan (iPhone 17 Pro). The device
+build succeeds; the owner's iPhone is the acceptance test.
+
+Open:
+- Not built yet: onboarding (slice 6, so the app starts in the tabs), Profile behind the avatar (slice 5), detail
+  pages behind the cards and Quick Add's Start workout / Add activity (slice 4), Add sleep (slice 7). The README lists
+  every inert control.
+- Scenarios other than `device` show `device`'s content until slices 7–9.

@@ -52,6 +52,14 @@ D-L14.
   - Its SwiftData models are those of `3514b601`: the only change under `Persistence/` is a removed helper function.
   - So "Open the current app" opens the owner's existing store. There is no schema downgrade, which entry.md R3 feared.
 
+- **D-A9. The Direction prototype uses variable Inter 4.** The static 18 pt optical cut makes small text narrower
+  than the Figma runs. When Inter is selected in Debug, the prototype registers `DirectionInterVariable.ttf` for
+  the process and uses the descriptor from that file. The weight follows the style and optical size follows the
+  Dynamic Type point size, clamped to 14–32. The static cuts remain bundled for the app, and the prototype uses
+  the existing 18 pt cuts if the variable font is unavailable. The variable font's license is bundled verbatim as
+  `DirectionInter-OFL.txt` so both it and the app's `Inter-OFL.txt` have distinct bundle paths.
+  - **Refined by D-L33:** optical size is fixed at 14, not the point size.
+
 ## Lead (slice 1, 2026-12-12)
 
 - **D-L19. One file names `UserDefaults`.**
@@ -184,6 +192,37 @@ D-L14.
     German check.
 - **D-L32. The chip's hit area.** It measured 43.99999999999997 pt, a floating-point remainder of 44. Codex added one
   display pixel to the hit frame, so the 44 pt minimum holds without loosening the test; the drawn capsule stays 32.
+
+## Lead (slice 3, 2026-12-12)
+
+- **D-L33. Inter's optical size is fixed at 14 (refines D-A9).**
+  - D-A9 as briefed set `opsz` to the point size, clamped to 14–32. The first slice 3 capture showed that this fixes
+    small text but narrows large text against Figma: the ring's "82" went from 42 to 39 pt (Figma 42), the dial's "17"
+    from 34 to 31 (Figma 34), and Today's title from 90 to 84 (Figma 90). The static 18 pt cut had matched those.
+  - Codex measured 48 runs (glyph-path width with the style's tracking against Figma ink at 1x;
+    `build/scratch/optical-fit/report.md`) under six models. Max / mean absolute error in pt:
+    `opsz` = size 6.47 / 1.43; **`opsz` fixed 14: 3.62 / 1.07**; `opsz` 18: 4.24 / 1.69; static 18 pt cut: 4.22 / 1.69;
+    `opsz` = min(size, 18): 4.04 / 1.18; min(size, 20): 4.23 / 1.22. An Inter 3.015 control fits best (1.60 / 0.86),
+    but it is not the font the head architect staged.
+  - Decision: `opsz` 14, the variable font's default instance, at every size; `wght` from the style. This is most
+    likely what Figma does: it uses the default instance unless optical size is set by hand.
+  - No Inter 4 model fits every run within 1 pt (e.g. "Option title" 16 pt is 83.4 against 86). The residuals stay
+    "unexplained, accepted" in `compare.md`; Figma's ink measure includes more antialiased edge than Core Text's
+    glyph bounds, so part of the gap is the measure.
+  - For the head architect: if the residual matters, the Inter revision Figma renders with is the open question
+    (3.x has no `opsz` axis and fits better).
+- **D-L34. Quick Add stays a system sheet.** On iOS 26 and later, a system sheet at a custom height floats with 8 pt
+  side and bottom insets and draws the system dim. The detent puts the sheet's top edge at y 290, as drawn. The insets,
+  the dim and the material are system chrome, and `compare.md` records them as accepted. The owner prompt asks for the
+  system sheet, so no custom overlay.
+- **D-L35. The tab bar at accessibility sizes.** It stays one glass bar. The labels are capped at `.xxxLarge` and
+  never break inside a word, and the bar takes two rows at most (German at AX3). The content's bottom inset follows
+  the bar's measured height.
+- **D-L36. Taps of slice 3** come from the tab reads (#212–#216): tab switches and Quick Add, and Quick Add's "Log meal"
+  opens Fuel. The avatar (Profile, slice 5), the cards (detail pages, slice 4), Start workout and Add activity (Select
+  activity, slice 4) and Add sleep (slice 7) stay inert until their slices. Quick Add's Dim and Close lead to Today in
+  Figma; the prototype closes the sheet over the tab it opened from, as the owner prompt asks ("Quick Add as a sheet
+  over any tab").
 
 ## Lead (slice 0, 2026-12-12)
 

@@ -30,32 +30,16 @@ struct DirectionTabBar<Backdrop: View>: View {
 
     var body: some View {
         HStack(spacing: DirectionControlMetrics.quickAddGap) {
-            HStack(spacing: DirectionControlMetrics.tabGap) {
-                ForEach(DirectionTab.allCases, id: \.self) { tab in
-                    Button { active = tab } label: {
-                        VStack(spacing: DirectionControlMetrics.tabLabelGap) {
-                            tab.icon
-                                .background {
-                                    if tab == .today, active == tab {
-                                        DirectionIconShape(icon: .home).fill()
-                                    }
-                                }
-                                .accessibilityHidden(true)
-                            tab.label.directionText(active == tab ? .smallStrong : .smallMedium)
-                        }
-                        .padding(.top, DirectionControlMetrics.tabIconTop)
-                        .frame(minWidth: DirectionHeight.hitArea, maxWidth: .infinity, minHeight: DirectionControlMetrics.tabItemHeight, alignment: .top)
-                        .background(active == tab ? DirectionControlMetrics.activeTab : .clear, in: Capsule(style: .circular))
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(tab.label)
-                    .accessibilityAddTraits(active == tab ? .isSelected : [])
+            ViewThatFits(in: .horizontal) {
+                tabRow(DirectionTab.allCases)
+                VStack(spacing: DirectionControlMetrics.tabGap) {
+                    tabRow([.today, .train])
+                    tabRow([.fuel, .health])
                 }
             }
             .padding(.horizontal, DirectionControlMetrics.tabInsetX)
             .padding(.vertical, DirectionControlMetrics.tabInsetY)
-            .directionGlass(backdrop: backdrop, in: Capsule(style: .circular), shadowUnderFill: true)
+            .directionGlass(backdrop: backdrop, in: RoundedRectangle(cornerRadius: DirectionHeight.tabBar / 2, style: .circular), shadowUnderFill: true)
 
             Button(action: quickAdd) {
                 DirectionIconView(.plus, size: DirectionControlMetrics.quickAddIcon)
@@ -68,9 +52,40 @@ struct DirectionTabBar<Backdrop: View>: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("direction.quick-add")
             .accessibilityLabel(Text("quick_add", tableName: "Direction"))
         }
         .foregroundStyle(DirectionColor.carbon)
+    }
+
+    private func tabRow(_ tabs: [DirectionTab]) -> some View {
+        HStack(spacing: DirectionControlMetrics.tabGap) {
+            ForEach(tabs, id: \.self) { tab in
+                Button { active = tab } label: {
+                    VStack(spacing: DirectionControlMetrics.tabLabelGap) {
+                        tab.icon
+                            .background {
+                                if tab == .today, active == tab {
+                                    DirectionIconShape(icon: .home).fill()
+                                }
+                            }
+                            .accessibilityHidden(true)
+                        tab.label.directionText(active == tab ? .smallStrong : .smallMedium)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                    .padding(.top, DirectionControlMetrics.tabIconTop)
+                    .frame(minWidth: DirectionHeight.hitArea, minHeight: DirectionControlMetrics.tabItemHeight, alignment: .top)
+                    .frame(maxWidth: .infinity)
+                    .background(active == tab ? DirectionControlMetrics.activeTab : .clear, in: Capsule(style: .circular))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("direction.tab.\(tab.rawValue)")
+                .accessibilityLabel(tab.label)
+                .accessibilityAddTraits(active == tab ? .isSelected : [])
+            }
+        }
     }
 }
 

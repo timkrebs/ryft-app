@@ -2,15 +2,14 @@
 // It extends no window class, so the current app's windows never change.
 //
 // It never takes the first responder from a text field. It claims the first responder only when no text input in its
-// window holds it: when it appears, when the root re-arms it after the controls sheet's dismissal has ended (the
-// sheet's `onDismiss`, whether by Done or a swipe), and after the keyboard hides. While a text field is typing, a shake
+// window holds it: when it appears, after a shell sheet dismisses, and after the keyboard hides. While a text field is typing, a shake
 // reaches that field's responder chain (the system's Undo), not this one.
 #if DEBUG
 import SwiftUI
 import UIKit
 
 struct DirectionShakeResponder: UIViewControllerRepresentable {
-    /// Bumped by the root from the controls sheet's `onDismiss`; each new value claims the first responder again.
+    /// Bumped by the root from the shell sheet's `onDismiss`; each new value claims the first responder again.
     let rearm: Int
     let onShake: () -> Void
 

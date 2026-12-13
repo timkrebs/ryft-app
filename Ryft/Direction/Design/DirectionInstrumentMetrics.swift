@@ -47,6 +47,9 @@ enum DirectionInstrumentMetrics {
     static let trendVerticalInset: CGFloat = 4
     static let trendStroke: CGFloat = 1.5
     static let trendDotRadius: CGFloat = 2.4
+    // Standalone polyline 131:888: its stroke spans two pixels, the endpoint spans five.
+    static let straightTrendStroke: CGFloat = 2
+    static let straightTrendDotRadius: CGFloat = 2.5
 
     // Bars 131:891–903 and Week day 131:904–908.
     static let barsSize = CGSize(width: 70, height: 30)

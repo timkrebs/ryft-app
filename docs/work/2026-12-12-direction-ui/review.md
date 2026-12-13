@@ -138,3 +138,28 @@ review finding is recorded below. Round 4 used the existing English capture for 
 | UV4 | ui-validator | toggle Off: thumb shadow `#BFBFC5` against `#B4B4BC`; the PNG gives the value. | should-fix | Fitted the Off thumb shadow to the saved PNG. The isolated native render now samples #B4B4BC at (110, 49), previously #BFBFC5. |
 | UV5 | ui-validator | The announcement card's VoiceOver drops "New" and the link text. | should-fix | Combined badge, title, detail and link inside the open button label. The hosted test checks those texts and both open and dismiss actions. |
 | L1 | lead | Round 3 hand-traced the Train glyph inside `DirectionTabBar`, against D-A7. | should-fix | Train SVG 6ebaa4c07ba70e6b is absent from the saved assets. direction-icons.py generates DirectionGlyph.trainTab from the round 3 trace with nodes 131:547 and 131:566 named in the output. |
+
+## Slice 3 · Tabs (2026-12-12/13)
+
+Two reviewers, read-only and in parallel, on the uncommitted slice 3 diff (code-reviewer) and on the round 3 captures
+(ui-validator). Neither found a blocking issue. Fixes by Codex (tasks 5 and 6), verified by the lead's build, hosted
+tests and recapture.
+
+| # | Reviewer | Finding | Severity | Fix |
+|---|---|---|---|---|
+| CR1 | code-reviewer | After Quick Add opens and closes, the shake responder has lost first responder, so a shake does nothing and Reset / "Open the current app" are unreachable. A shake while Quick Add is open sets `showsControls` under a presented sheet. | should-fix | Root and shell share one sheet presenter: a shake replaces Quick Add with the controls, and every dismissal re-arms the responder. Hosted test `DirectionShellTests.quickAddShakeResponder()`. |
+| CR2 | code-reviewer | `DirectionShellTests` built a scenario store on `.standard` defaults. | should-fix | A throwaway defaults suite. |
+| CR3 | code-reviewer | `NSArray` cache keys hash by count, so every key shares a bucket. | nit | String keys (`weight/size`). |
+| CR4 | code-reviewer | `DirectionInterVariable` lacks a `Sendable` story for strict concurrency. | nit | `@unchecked Sendable`, with the reason. |
+| CR5 | code-reviewer | Hidden tabs keep scroll views live, so the status-bar tap-to-top does nothing. | nit | Hidden tabs are `scrollDisabled`; position is kept. |
+| CR6 | code-reviewer | `journalHeadlines` compared fixture constants with themselves. | nit | Removed; `deviceReadoutFormats()` checks the formatted values. |
+| CR7 | code-reviewer | The glass backdrop renders a second copy of the content. | nit | Not changed: it is how D-L7/D-L21 build glass without a system material; drawing cost only. |
+| UV1 | ui-validator | AX3: Train's goal/target lines and Today's HRV line sit on the card's bottom edge (fixed heights). | should-fix | Text-holding heights are minimums with the frame's padding. |
+| UV2 | ui-validator | AX3: Fuel's Daily balance columns sit 3 pt left of the title; the title nearly touches "Eaten". | should-fix | Columns align to the 18 pt content edge. |
+| UV3 | ui-validator | AX3: Train's Active time bars fill about 40% of the card. | should-fix | Bars span the inner width. |
+| UV4 | ui-validator | AX3 German: the tab bar stacks four capsules over about 40% of the screen. | should-fix | One bar, label size capped at accessibility sizes, at most two rows. |
+| UV5 | ui-validator | AX3: delta dots sit below the text midline and touch the digits. | nit | Centred on the first line with a 4 pt gap. |
+| UV6 | ui-validator | Quick Add: the frame's divider between the two Recent rows is missing. | nit | Drawn from the read if present (task 6 report). |
+| C1 | compare | Today's Sleep `%` clipped and the duration 7 pt left; Fuel's kcal pills 2 pt right; Health's chevrons 2 pt off; AX3 avatar initials overhang. | should-fix | Fixed from the reads; initials capped at `.xxxLarge` inside the 38 pt avatar. |
+| L1 | lead | D-A9's `opsz` = size narrowed titles and scores by up to 6.5 pt. | should-fix | D-L33: `opsz` fixed 14. |
+| L2 | lead (Unit plan) | `ReduceMotionScanTests` failed: "Log meal"'s tab switch used `withTransaction(transaction)` with a prebuilt transaction, which the scan can't read. | blocking | `withTransaction(\.disablesAnimations, reduceMotion) { … }`; the scan and every Direction suite pass (104 tests). |

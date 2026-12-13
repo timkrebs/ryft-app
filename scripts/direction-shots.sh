@@ -31,12 +31,6 @@ for lang in en de; do
     xcrun simctl shutdown "$sim"
 done
 sh scripts/export-ui-shots.sh "$work/images" "$work/en.xcresult" "$work/de.xcresult"
-for lang in en de; do
-    for size in default ax3; do
-        image="$work/images/specimen-$lang-$size.png"
-        [ -s "$image" ] || { echo "Missing $image" >&2; exit 1; }
-    done
-done
 python3 - "$work/images" <<'PYTHON'
 from pathlib import Path
 import struct
@@ -46,7 +40,9 @@ import runpy
 
 sizes = runpy.run_path("scripts/direction-compare.py")["component_sizes"]()
 images = Path(sys.argv[1])
-expected = {f"specimen-{lang}-{size}.png": (1179, 2556) for lang in ("en", "de") for size in ("default", "ax3")}
+expected = {f"{screen}-{lang}-{size}.png": (1179, 2556)
+            for screen in ("specimen", "today", "train", "fuel", "health", "quick-add") for lang in ("en", "de")
+            for size in (("default",) if screen == "quick-add" else ("default", "ax3"))}
 expected.update({f"component-{slug}.png": (3*w, 3*h) for slug, (w, h) in sizes.items()})
 for name, dimensions in expected.items():
     path = images / name
@@ -57,6 +53,8 @@ for name, dimensions in expected.items():
 PYTHON
 mkdir -p "$out/components"
 # Replace only the named attachments, after both languages succeeded.
-cp "$work/images/"/specimen-*.png "$out/"
+for screen in specimen today train fuel health quick-add; do
+    cp "$work/images/$screen-"*.png "$out/"
+done
 cp "$work/images/"/component-*.png "$out/components/"
 echo "Direction screenshots exported to $out"

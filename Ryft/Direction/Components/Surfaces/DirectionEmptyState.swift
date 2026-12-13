@@ -20,6 +20,7 @@ struct DirectionEmptyState: View {
         return DirectionCard {
             VStack(spacing: 0) {
                 DirectionIconView(icon, size: DirectionSurfaceMetrics.emptyIcon)
+                    .foregroundStyle(DirectionColor.muted)
                     .frame(width: DirectionSurfaceMetrics.emptyDisc, height: DirectionSurfaceMetrics.emptyDisc)
                     .background(DirectionColor.cloud, in: Circle())
                     .accessibilityHidden(true)

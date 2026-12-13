@@ -59,9 +59,14 @@ struct DirectionControlsSheet: View {
                     Text(verbatim: "Typeface")
                 }
             } footer: {
-                Text(verbatim: "Debug builds only. These choices last until RYFT closes.")
+                Text(verbatim: "Debug builds only. These choices last until RYFT closes. Both start options open Today until onboarding arrives in slice 6.")
             }
             Section {
+                NavigationLink {
+                    DirectionSpecimen()
+                } label: {
+                    Text(verbatim: "Specimen")
+                }
                 Button(role: .destructive) {
                     store.reset()
                 } label: {
