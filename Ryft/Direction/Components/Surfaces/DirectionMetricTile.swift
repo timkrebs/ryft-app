@@ -30,14 +30,17 @@ struct DirectionMetricTile: View {
     private let unit: String
     private let delta: String
     private let state: DirectionMetricState?
+    private let stateLabel: LocalizedStringKey?
 
-    init(_ title: LocalizedStringKey, icon: DirectionIcon, value: String, unit: String, delta: String, state: DirectionMetricState?) {
+    init(_ title: LocalizedStringKey, icon: DirectionIcon, value: String, unit: String, delta: String, state: DirectionMetricState?,
+         stateLabel: LocalizedStringKey? = nil) {
         self.title = title
         self.icon = icon
         self.value = value
         self.unit = unit
         self.delta = delta
         self.state = state
+        self.stateLabel = stateLabel ?? state?.label
     }
 
     var body: some View {
@@ -82,7 +85,7 @@ struct DirectionMetricTile: View {
             Text(String(delta)).directionText(.smallMedium).foregroundStyle(state == nil ? DirectionColor.muted : DirectionColor.carbon)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityValue(state.map { Text($0.label, tableName: "Direction") } ?? Text(String()))
+        .accessibilityValue(stateLabel.map { Text($0, tableName: "Direction") } ?? Text(String()))
     }
 }
 

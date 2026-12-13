@@ -58,6 +58,8 @@ struct DirectionQuickAdd: View {
                 } else if action == .startWorkout || action == .addActivity {
                     Button { open(.selectActivity) } label: { tile(action) }.buttonStyle(.plain)
                         .accessibilityIdentifier(action == .startWorkout ? "direction.quick.start" : "direction.quick.activity")
+                } else if action == .addSleep {
+                    tile(action).directionRoute(.addSleep, id: "direction.quick.sleep")
                 } else {
                     tile(action)
                 }

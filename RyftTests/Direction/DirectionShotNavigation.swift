@@ -59,6 +59,9 @@ extension DirectionShot.Screen {
         case .nutritionScore: ["tab.fuel", "fuel.balance"]
         case .nutritionQuality: ["tab.fuel", "fuel.balance", "nutrition.score"]
         case .ryftAge: ["tab.health", "health.trends"]
+        case .morningCheckIn: ["noDevice.banner"]
+        case .addSleep, .enteredSleep: ["noDevice.sleep"]
+        case .noDeviceHealth: ["tab.health"]
         case .profile: profile
         case .profileMore: profile + ["profile.more"]
         case .ryftPlus: profile + ["profile.plus"]
@@ -69,6 +72,9 @@ extension DirectionShot.Screen {
     private var heading: String.LocalizationValue? {
         if let profileRoute { return String.LocalizationValue(profileRoute.rawValue) }
         return switch self {
+        case .morningCheckIn: "morning_check_in"
+        case .addSleep: "add_sleep"
+        case .enteredSleep: "sleep"
         case .recoveryDetail: "recovery"
         case .sleepDetail: "sleep"
         case .trainLoad: "training_load"

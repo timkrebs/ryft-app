@@ -355,6 +355,15 @@ D-L14.
   - In German, the onboarding headings and subtitles take their natural height: a heading that needs one line fewer
     than in English doesn't leave an empty line behind it. English is unchanged.
 
+## Slice 7 · No device
+
+- The six outgoing tap reads are in `figma/frames/139-*.interactions.md` (calls #261–266). Both entry forms are full-height covers under D-L37. Their Save buttons target checked-in Today. Both Close buttons and Skip today target morning Today, including from a reopened entry or Quick Add over another journal.
+- Morning Today’s own Today tab and Health’s Today tab both target checked-in Today. Selecting the no-device scenario in the debug controls starts its Today surface with a fresh navigation stack. Onboarding 7b still passes through Notifications and All set under D-L50.
+- Entry selections live in the scenario store. Switching tabs or reopening an entry retains them. Reset restores the drawn selections. Readiness, its range, and all figures after Save come directly from the destination fixture.
+- Bedtime and Wake in Add sleep are readouts. The frame mentions typing a time but supplies no interaction or editor. The existing dial takes the 260 pt diameter drawn in 139:1395 and retains its 30 pt stroke and 44 pt handle targets.
+
+- **D-L59. Morning Readiness keeps the card padding (UV-a).** In 139:1258 the English explanation uses 334 pt of ink inside a 329 pt content area. Keep the 18 pt side insets and let the sentence wrap to two lines.
+
 ## Lead (slice 0, 2026-12-12)
 
 - **D-L1. Inputs and setup.**

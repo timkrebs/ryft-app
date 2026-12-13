@@ -21,8 +21,8 @@ enum DirectionSleepClock {
 
     static func duration(from bedtime: Int, to wake: Int) -> Int { wrapped(wrapped(wake) - wrapped(bedtime)) }
 
-    static func point(_ angle: Double, radius: CGFloat) -> CGPoint {
-        let center = DirectionInstrumentMetrics.sleepDiameter / 2
+    static func point(_ angle: Double, radius: CGFloat, diameter: CGFloat = DirectionInstrumentMetrics.sleepDiameter) -> CGPoint {
+        let center = diameter / 2
         let offset = offset(angle, radius: radius)
         return CGPoint(x: center + offset.width, y: center + offset.height)
     }
@@ -32,11 +32,11 @@ enum DirectionSleepClock {
     }
 
     /// Keep the full square accessibility frames inside the dial and apart, even for coincident times.
-    static func hitOffset(time: Int, other: Int, isBedtime: Bool) -> CGSize {
+    static func hitOffset(time: Int, other: Int, isBedtime: Bool, diameter: CGFloat = DirectionInstrumentMetrics.sleepDiameter) -> CGSize {
         let side = DirectionHeight.hitArea
-        let limit = (DirectionInstrumentMetrics.sleepDiameter - side) / 2
+        let limit = (diameter - side) / 2
         func target(_ minutes: Int) -> CGSize {
-            let position = offset(radians(minutes), radius: DirectionInstrumentMetrics.sleepRadius)
+            let position = offset(radians(minutes), radius: (diameter - DirectionInstrumentMetrics.sleepTrack) / 2)
             return CGSize(width: min(limit, max(-limit, position.width)), height: min(limit, max(-limit, position.height)))
         }
         let here = target(time)
@@ -71,9 +71,13 @@ struct DirectionSleepDial: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
 
+    private let diameter: CGFloat
+    private var radius: CGFloat { (diameter - DirectionInstrumentMetrics.sleepTrack) / 2 }
+    private var radialInset: CGFloat { (diameter - DirectionInstrumentMetrics.sleepDiameter) / 2 }
     private let inBed: Bool
 
-    init(bedtime: Binding<Int>, wake: Binding<Int>, inBed: Bool = false) {
+    init(bedtime: Binding<Int>, wake: Binding<Int>, inBed: Bool = false, diameter: CGFloat = DirectionInstrumentMetrics.sleepDiameter) {
+        self.diameter = diameter
         self.inBed = inBed
         _bedtime = bedtime
         _wake = wake
@@ -82,13 +86,13 @@ struct DirectionSleepDial: View {
     var body: some View {
         VStack(spacing: DirectionInstrumentMetrics.sleepTextGap) {
             ZStack {
-                face.frame(width: DirectionInstrumentMetrics.sleepDiameter, height: DirectionInstrumentMetrics.sleepDiameter)
+                face.frame(width: diameter, height: diameter)
                 ForEach([0, 6, 12, 18], id: \.self) { hour in
                     let angle = DirectionSleepClock.radians(hour * 60)
                     Text(Double(hour), format: .number.servedPrecision(.integerLength(2)).locale(locale))
                         .directionText(.smallMedium)
                         .foregroundStyle(DirectionColor.muted)
-                        .offset(DirectionSleepClock.offset(angle, radius: DirectionInstrumentMetrics.clockLabelRadius))
+                        .offset(DirectionSleepClock.offset(angle, radius: DirectionInstrumentMetrics.clockLabelRadius + radialInset))
                         .accessibilityHidden(true)
                 }
                 if typeSize <= .large { summary }
@@ -117,23 +121,26 @@ struct DirectionSleepDial: View {
         Canvas { context, size in
             let center = CGPoint(x: size.width / 2, y: size.height / 2)
             let stroke = StrokeStyle(lineWidth: DirectionInstrumentMetrics.sleepTrack, lineCap: .round)
-            context.stroke(DirectionInstrumentMetrics.sleepTrackPath, with: .color(DirectionColor.cloud), style: stroke)
+            let scale = radius / DirectionInstrumentMetrics.sleepRadius
+            let origin = diameter / 2 - DirectionInstrumentMetrics.sleepDiameter / 2 * scale
+            let transform = CGAffineTransform(translationX: origin, y: origin).scaledBy(x: scale, y: scale)
+            context.stroke(DirectionInstrumentMetrics.sleepTrackPath.applying(transform), with: .color(DirectionColor.cloud), style: stroke)
             let start = DirectionSleepClock.radians(bedtime) - .pi / 2
             let sweep = DirectionSleepClock.radians(DirectionSleepClock.duration(from: bedtime, to: wake))
             if sweep > 0 {
                 var arc = Path()
-                arc.addArc(center: center, radius: DirectionInstrumentMetrics.sleepRadius,
+                arc.addArc(center: center, radius: radius,
                            startAngle: .radians(start), endAngle: .radians(start + sweep), clockwise: false)
                 context.stroke(arc, with: .color(DirectionColor.sleep), style: stroke)
             }
             for hour in 0..<24 {
                 let major = hour.isMultiple(of: 6)
                 let angle = DirectionSleepClock.radians(hour * 60)
-                let outer = DirectionInstrumentMetrics.tickRadius
+                let outer = DirectionInstrumentMetrics.tickRadius + radialInset
                 let length = major ? DirectionInstrumentMetrics.majorTick : DirectionInstrumentMetrics.minorTick
                 var tick = Path()
-                tick.move(to: DirectionSleepClock.point(angle, radius: outer))
-                tick.addLine(to: DirectionSleepClock.point(angle, radius: outer - length))
+                tick.move(to: DirectionSleepClock.point(angle, radius: outer, diameter: diameter))
+                tick.addLine(to: DirectionSleepClock.point(angle, radius: outer - length, diameter: diameter))
                 context.stroke(tick, with: .color(major ? DirectionColor.muted : DirectionColor.inactive),
                                style: StrokeStyle(lineWidth: DirectionInstrumentMetrics.tickStroke, lineCap: .round))
             }
@@ -143,9 +150,8 @@ struct DirectionSleepDial: View {
 
     private func handle(_ time: Binding<Int>, other: Int, isBedtime: Bool) -> some View {
         let angle = DirectionSleepClock.radians(time.wrappedValue)
-        let radius = DirectionInstrumentMetrics.sleepRadius
         let diskOffset = DirectionSleepClock.offset(angle, radius: radius)
-        let hitOffset = DirectionSleepClock.hitOffset(time: time.wrappedValue, other: other, isBedtime: isBedtime)
+        let hitOffset = DirectionSleepClock.hitOffset(time: time.wrappedValue, other: other, isBedtime: isBedtime, diameter: diameter)
         return ZStack {
             DirectionIconView(isBedtime ? .moon : .sun, size: DirectionInstrumentMetrics.handleIcon)
                 .foregroundStyle(DirectionColor.carbon)
@@ -154,10 +160,10 @@ struct DirectionSleepDial: View {
                 .offset(diskOffset)
                 .accessibilityHidden(true)
                 .allowsHitTesting(false)
-            DirectionSleepHandle(time: time, label: isBedtime ? "bedtime" : "wake", space: dialSpace)
+            DirectionSleepHandle(time: time, label: isBedtime ? "bedtime" : "wake", space: dialSpace, diameter: diameter)
                 .offset(hitOffset)
         }
-        .frame(width: DirectionInstrumentMetrics.sleepDiameter, height: DirectionInstrumentMetrics.sleepDiameter)
+        .frame(width: diameter, height: diameter)
     }
 
     @ViewBuilder private func handleDisk(isBedtime: Bool) -> some View {
@@ -178,12 +184,14 @@ struct DirectionSleepDial: View {
 struct DirectionSleepHandle: View {
     @Binding var time: Int
     let label: LocalizedStringKey
+    let diameter: CGFloat
     let space: Namespace.ID
     @GestureState private var initialTime: Int?
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(time: Binding<Int>, label: LocalizedStringKey, space: Namespace.ID) {
+    init(time: Binding<Int>, label: LocalizedStringKey, space: Namespace.ID, diameter: CGFloat = DirectionInstrumentMetrics.sleepDiameter) {
+        self.diameter = diameter
         _time = time
         self.label = label
         self.space = space
@@ -198,7 +206,7 @@ struct DirectionSleepHandle: View {
                     if start == nil { start = time }
                 }
                 .onChanged { drag in
-                    Self.dragChanged($time, initial: initialTime ?? time, from: drag.startLocation, to: drag.location)
+                    Self.dragChanged($time, initial: initialTime ?? time, from: drag.startLocation, to: drag.location, diameter: diameter)
                 })
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(label, tableName: "Direction"))
@@ -214,9 +222,10 @@ struct DirectionSleepHandle: View {
             .transaction { if reduceMotion { $0.animation = nil } }
     }
 
-    static func dragChanged(_ time: Binding<Int>, initial: Int, from start: CGPoint, to location: CGPoint) {
+    static func dragChanged(_ time: Binding<Int>, initial: Int, from start: CGPoint, to location: CGPoint,
+                            diameter: CGFloat = DirectionInstrumentMetrics.sleepDiameter) {
         func angle(at point: CGPoint) -> Double {
-            let center = DirectionInstrumentMetrics.sleepDiameter / 2
+            let center = diameter / 2
             return atan2(point.x - center, center - point.y)
         }
         time.wrappedValue = DirectionSleepClock.draggedMinutes(initial, from: angle(at: start), to: angle(at: location))

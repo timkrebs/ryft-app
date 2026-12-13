@@ -22,7 +22,8 @@ screens="specimen today train fuel health quick-add recovery-detail sleep-detail
 effort nutrition-score nutrition-quality ryft-age profile profile-more ryft-plus body-baselines goal account notifications
 units-display training journal bedtime-wake devices-sync advanced apple-health privacy-data whats-new how-ryft-scores help-feedback legal-text
 onboarding-welcome onboarding-account onboarding-consent onboarding-goal onboarding-about-you onboarding-wear
-onboarding-direct onboarding-no-device onboarding-apple-health onboarding-connected onboarding-notifications onboarding-all-set"
+onboarding-direct onboarding-no-device onboarding-apple-health onboarding-connected onboarding-notifications onboarding-all-set
+no-device-morning morning-check-in add-sleep no-device-checked-in entered-sleep no-device-health"
 for lang in en de; do
     case "$lang" in en) region=US ;; de) region=DE ;; esac
     xcrun simctl boot "$sim"
@@ -47,7 +48,7 @@ sizes = runpy.run_path("scripts/direction-compare.py")["component_sizes"]()
 images = Path(sys.argv[1])
 expected = {f"{screen}-{lang}-{size}.png": (1179, 2556)
             for screen in sys.argv[2].split() for lang in ("en", "de")
-            for size in (("default", "ax3") if screen in ("specimen", "today", "train", "fuel", "health") else ("default",))}
+            for size in (("default", "ax3") if screen in ("specimen", "today", "train", "fuel", "health", "no-device-morning", "no-device-checked-in", "no-device-health") else ("default",))}
 expected.update({f"component-{slug}.png": (3*w, 3*h) for slug, (w, h) in sizes.items()})
 for name, dimensions in expected.items():
     path = images / name
@@ -61,7 +62,7 @@ mkdir -p "$out/components"
 for screen in $screens; do
     for lang in en de; do
         cp "$work/images/$screen-$lang-default.png" "$out/"
-        case "$screen" in specimen|today|train|fuel|health) cp "$work/images/$screen-$lang-ax3.png" "$out/" ;; esac
+        case "$screen" in specimen|today|train|fuel|health|no-device-morning|no-device-checked-in|no-device-health) cp "$work/images/$screen-$lang-ax3.png" "$out/" ;; esac
     done
 done
 cp "$work/images/"/component-*.png "$out/components/"

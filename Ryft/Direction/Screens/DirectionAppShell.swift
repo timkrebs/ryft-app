@@ -45,7 +45,7 @@ private struct DirectionTabShell: View {
             let quickAddHeight = sheetHeight(device: device)
             ZStack(alignment: .bottom) {
                 ForEach(DirectionTab.allCases, id: \.self) { tab in
-                    stack(tab)
+                    stack(tab, bottomInset: device.safeAreaInsets.bottom)
                         .onPreferenceChange(DirectionDetailBounds.self) { detailBounds[tab] = $0 }
                         .contentMargins(.bottom, barHeight + DirectionTodayMetrics.tabBottom + DirectionSpacing.cardGap, for: .scrollContent)
                         .scrollDisabled(active != tab)
@@ -53,15 +53,19 @@ private struct DirectionTabShell: View {
                         .allowsHitTesting(active == tab)
                         .accessibilityHidden(active != tab)
                 }
-                DirectionTabBar(active: Binding(get: { active }, set: select), backdrop: glassBackdrop(width: size.width)) {
-                    if cover == nil, pendingCover == nil, sheet == nil { sheet = .quickAdd }
-                }
+                if paths[active]?.last?.profilePage == nil {
+                    DirectionTabBar(active: Binding(get: { active }, set: select), backdrop: glassBackdrop(width: size.width)) {
+                        if cover == nil, pendingCover == nil, sheet == nil {
+                            withTransaction(\.disablesAnimations, reduceMotion) { sheet = .quickAdd }
+                        }
+                    }
                     .overlay { focusCardCutout.blendMode(.destinationOut) }
                     .compositingGroup()
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
                     .padding(.leading, DirectionSpacing.cardPadding)
                     .padding(.trailing, DirectionTodayMetrics.tabTrailing)
                     .padding(.bottom, DirectionTodayMetrics.tabBottom)
+                }
             }
             .coordinateSpace(name: "DirectionShell")
             .ignoresSafeArea(.container, edges: .bottom)
@@ -83,6 +87,18 @@ private struct DirectionTabShell: View {
                     .environment(\.directionLogOut) {
                         withTransaction(\.disablesAnimations, reduceMotion) {
                             loggingOut = true
+                            cover = nil
+                        }
+                    }
+                    .environment(\.directionFinishEntry) { saved in
+                        withTransaction(\.disablesAnimations, reduceMotion) {
+                            if store.usesNoDeviceFrames {
+                                paths[.today] = []
+                            } else {
+                                paths.removeAll()
+                            }
+                            store.returnFromNoDeviceEntry(saved: saved)
+                            active = .today
                             cover = nil
                         }
                     }
@@ -108,7 +124,10 @@ private struct DirectionTabShell: View {
     }
 
     private func select(_ tab: DirectionTab) {
-        if active == tab { resetPath(tab) }
+        if tab == .today, store.scenario == .noDevice, active == .health || active == .today {
+            store.scenario = .noDeviceCheckedIn
+        }
+        if active == tab || (tab == .today && store.usesNoDeviceFrames) { resetPath(tab) }
         active = tab
     }
 
@@ -119,12 +138,14 @@ private struct DirectionTabShell: View {
     private func sheetDismissed() {
         shakeRearm += 1
         if let pendingCover {
-            cover = pendingCover
-            self.pendingCover = nil
+            withTransaction(\.disablesAnimations, reduceMotion) {
+                cover = pendingCover
+                self.pendingCover = nil
+            }
         }
     }
 
-    private func stack(_ tab: DirectionTab) -> some View {
+    private func stack(_ tab: DirectionTab, bottomInset: CGFloat) -> some View {
         let path = Binding(get: { paths[tab, default: []] }, set: { paths[tab] = $0 })
         return NavigationStack(path: path) {
             page(tab)
@@ -132,9 +153,19 @@ private struct DirectionTabShell: View {
                 .toolbar(.hidden, for: .navigationBar)
                 .containerBackground(.clear, for: .navigation)
                 .navigationDestination(for: DirectionRoute.self) { route in
-                    route.page
+                    route.page { profileRoute in
+                        withTransaction(\.disablesAnimations, reduceMotion) {
+                            switch profileRoute {
+                            case .appleHealth: paths[tab, default: []].append(.appleHealth)
+                            case .advanced: paths[tab, default: []].append(.advanced)
+                            default: break
+                            }
+                        }
+                    }
+                        .environment(store.profile)
                         .environment(\.directionDetailRoute, route)
-                        .padding(.top, -DirectionTodayMetrics.headerLift)
+                        .padding(.top, route.profilePage == nil ? -DirectionTodayMetrics.headerLift : 0)
+                        .padding(.bottom, route.profilePage == nil ? 0 : bottomInset)
                         .background { DirectionBackSwipe().allowsHitTesting(false) }
                         .toolbar(.hidden, for: .navigationBar)
                 }
@@ -142,7 +173,7 @@ private struct DirectionTabShell: View {
         .environment(\.directionOpen) { route in
             guard sheet == nil, cover == nil, pendingCover == nil else { return }
             if route.isCover {
-                cover = route
+                withTransaction(\.disablesAnimations, reduceMotion) { cover = route }
             } else {
                 withTransaction(\.disablesAnimations, reduceMotion) { paths[tab, default: []].append(route) }
             }
@@ -158,8 +189,10 @@ private struct DirectionTabShell: View {
             }
         }
             .environment(\.directionOpen) { route in
-                pendingCover = route
-                sheet = nil
+                withTransaction(\.disablesAnimations, reduceMotion) {
+                    pendingCover = route
+                    sheet = nil
+                }
             }
             .background {
                 DirectionShakeResponder(rearm: 0) { sheet = .controls }
@@ -181,15 +214,16 @@ private struct DirectionTabShell: View {
     }
 
     @ViewBuilder private func pageContent(_ tab: DirectionTab) -> some View {
-        if tab == .today {
+        if tab == .today && !store.usesNoDeviceFrames {
             DirectionToday(fixture: fixture)
         } else {
             DirectionTabPage(tab, fixture: fixture) {
                 switch tab {
                 case .train: DirectionTrain(fixture: fixture)
                 case .fuel: DirectionFuel(fixture: fixture.fuel)
-                case .health: DirectionHealth(fixture: fixture, selected: $healthMetric)
-                case .today: EmptyView()
+                case .health:
+                    if store.usesNoDeviceFrames { DirectionNoDeviceHealth() } else { DirectionHealth(fixture: fixture, selected: $healthMetric) }
+                case .today: DirectionNoDeviceToday(checkedIn: store.scenario == .noDeviceCheckedIn)
                 }
             }
         }
@@ -198,7 +232,7 @@ private struct DirectionTabShell: View {
     // In the Today frame the last card paints above the dock, including its shadow and Quick Add.
     // A taller page scrolls behind the controls. The cutout affects paint only.
     @ViewBuilder private var focusCardCutout: some View {
-        if active == .today, let todayBounds = pageBounds[.today], !todayBounds.isEmpty {
+        if !store.usesNoDeviceFrames, active == .today, let todayBounds = pageBounds[.today], !todayBounds.isEmpty {
             GeometryReader { surface in
                 let dock = surface.frame(in: .named("DirectionShell"))
                 if todayBounds.height <= dock.minY + DirectionTodayMetrics.headerLift + DirectionTodayMetrics.focusDockOverlap {

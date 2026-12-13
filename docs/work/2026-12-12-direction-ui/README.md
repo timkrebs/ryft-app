@@ -18,9 +18,9 @@ The avatar at the top of any tab opens **Profile** full screen; **×** returns t
 
 The first launch opens Welcome. Shake and choose **Reset the prototype** or **Start → Onboarding** to begin again. At **What do you wear?**, Continue follows the Garmin and Apple Health screens. **I don’t have a device** takes the shorter route to Notifications. **Open Today** finishes either route. Later launches open Today. **Profile → Log out** returns to Welcome for this run.
 
-## Not yet built
+## No device
 
-After **I don’t have a device**, Today shows the device fixtures until the No device screens arrive in slice 7.
+After **I don’t have a device**, finish Notifications and All set to open morning Today. Its check-in banner and Sleep card open the two entry forms. Save either entry to see the checked-in Today fixture. Close and Skip today return to morning Today. The three answers and sleep controls retain their selections in memory until a prototype reset.
 
 ## Inert controls
 
@@ -48,7 +48,10 @@ After **I don’t have a device**, Today shows the device fixtures until the No 
 | Today | Strain and My Focus / HRV | The tap read supplies no destination. |
 | Fuel | Breakfast, Lunch and Dinner rows, Scan, Search, Add food and AI log | The tap read supplies no destination. |
 | Health | My Focus heading and chevron, Sleep row in Measurement timeline | The tap read supplies no destination. |
-| Quick Add | Add sleep | Opens No device · Add sleep in slice 7. |
+| Add sleep | Bedtime and Wake time tiles | No typed-time editor is drawn. Drag either dial handle or adjust it with VoiceOver. |
+| No-device Today | Morning Readiness, Strain, checked-in banner | Readouts. Only the checked-in Readiness card reopens the check-in. |
+| No-device Sleep detail | Sleep need, sleep debt, consistency and unavailable measurements | Readouts. The duration card opens Add sleep. |
+| No-device Health | Entry trends, unavailable measurements and RYFT Age | Readouts. Add a device opens Devices and sync. |
 | Quick Add | Describe a meal or workout, Send, Scan barcode, Journal, both Recent rows and their + controls | The tap read supplies no destination. |
 | Recovery detail | Briefing | The frame supplies no destination. |
 | Sleep detail | Bedtime recommendation and chevron | The frame supplies no destination. |

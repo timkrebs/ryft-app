@@ -264,3 +264,10 @@
 | 257 | 2026-12-13 06:46:57 | 2026-12-13 07:46:57 | get_interaction_context | 132:1154 | 9 · Connected prototype taps | frames/132-1154.interactions.md | ok |
 | 258 | 2026-12-13 06:47:06 | 2026-12-13 07:47:06 | get_interaction_context | 132:1212 | 10 · Notifications prototype taps | frames/132-1212.interactions.md | ok |
 | 259 | 2026-12-13 06:47:16 | 2026-12-13 07:47:16 | get_interaction_context | 132:1262 | 11 · All set prototype taps | frames/132-1262.interactions.md | ok |
+| 260 | 2026-12-13 10:15 | 2026-12-13 11:15 | create_session | Direction | Slice 7 interaction reads | — | ok |
+| 261 | 2026-12-13 10:15 | 2026-12-13 11:15 | get_interaction_context | 139:1231 | No-device prototype taps | frames/139-1231.interactions.md | ok |
+| 262 | 2026-12-13 10:15 | 2026-12-13 11:15 | get_interaction_context | 139:1318 | No-device prototype taps | frames/139-1318.interactions.md | ok |
+| 263 | 2026-12-13 10:15 | 2026-12-13 11:15 | get_interaction_context | 139:1376 | No-device prototype taps | frames/139-1376.interactions.md | ok |
+| 264 | 2026-12-13 10:15 | 2026-12-13 11:15 | get_interaction_context | 139:1468 | No-device prototype taps | frames/139-1468.interactions.md | ok |
+| 265 | 2026-12-13 10:15 | 2026-12-13 11:15 | get_interaction_context | 139:1547 | No-device prototype taps | frames/139-1547.interactions.md | ok |
+| 266 | 2026-12-13 10:15 | 2026-12-13 11:15 | get_interaction_context | 139:1636 | No-device prototype taps | frames/139-1636.interactions.md | ok |

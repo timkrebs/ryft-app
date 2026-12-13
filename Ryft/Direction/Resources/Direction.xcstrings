@@ -8618,6 +8618,23 @@
         }
       }
     },
+    "sleep_quality_ok" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
     "sleep_score" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10083,6 +10100,23 @@
         }
       }
     },
+    "unavailable_readout" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "—"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "—"
+          }
+        }
+      }
+    },
     "unit_bpm" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10174,7 +10208,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Umfasst alles oben"
+            "value" : "Schaltet alles oben frei"
           }
         },
         "en" : {

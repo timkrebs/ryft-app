@@ -2,20 +2,24 @@
 import SwiftUI
 
 struct DirectionBannerRow<Icon: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let icon: Icon
     private let tint: Color
     private let tile: Color
     private let showsChevron: Bool
+    private let stateDot: Color?
     private let title: String
     private let subtitle: String
-    private let action: () -> Void
+    private let action: (() -> Void)?
 
     init(_ title: String, subtitle: String, icon: DirectionIcon, tint: Color, tile: Color,
-         showsChevron: Bool = true, action: @escaping () -> Void) where Icon == DirectionIconView {
-        self.init(title, subtitle: subtitle, tint: tint, tile: tile, showsChevron: showsChevron, action: action) { DirectionIconView(icon) }
+         showsChevron: Bool = true, stateDot: Color? = nil, action: (() -> Void)?) where Icon == DirectionIconView {
+        self.init(title, subtitle: subtitle, tint: tint, tile: tile, showsChevron: showsChevron, stateDot: stateDot, action: action) { DirectionIconView(icon) }
     }
 
-    init(_ title: String, subtitle: String, tint: Color, tile: Color, showsChevron: Bool = true, action: @escaping () -> Void, @ViewBuilder icon: () -> Icon) {
+    init(_ title: String, subtitle: String, tint: Color, tile: Color, showsChevron: Bool = true,
+         stateDot: Color? = nil, action: (() -> Void)?, @ViewBuilder icon: () -> Icon) {
+        self.stateDot = stateDot
         self.showsChevron = showsChevron
         self.icon = icon()
         self.tint = tint
@@ -26,28 +30,40 @@ struct DirectionBannerRow<Icon: View>: View {
     }
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: DirectionSurfaceMetrics.tileGap) {
-                icon
-                    .foregroundStyle(tint)
-                    .frame(width: DirectionSurfaceMetrics.bannerTile, height: DirectionSurfaceMetrics.bannerTile)
-                    .background(tile, in: RoundedRectangle(cornerRadius: DirectionRadius.iconTileLarge, style: .circular))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
-                    Text(String(title)).directionText(.bodyMStrong)
-                    Text(String(subtitle)).directionText(.small).foregroundStyle(DirectionColor.muted)
-                }
-                .padding(.top, DirectionSurfaceMetrics.bannerTextInset)
-                .frame(maxWidth: .infinity, minHeight: DirectionSurfaceMetrics.bannerTile, alignment: .topLeading)
-                if showsChevron { DirectionIconView(.right).accessibilityHidden(true) }
-            }
-            .foregroundStyle(DirectionColor.carbon)
-            .padding(DirectionSpacing.cardGap)
-            .frame(minHeight: DirectionSurfaceMetrics.bannerHeight)
-            .background(DirectionColor.pure, in: RoundedRectangle(cornerRadius: DirectionRadius.banner, style: .circular))
-            .contentShape(Rectangle())
+        if let action {
+            Button(action: action) { row }.buttonStyle(.plain)
+        } else {
+            row.accessibilityElement(children: .combine)
         }
-        .buttonStyle(.plain)
+    }
+
+    private var row: some View {
+        HStack(spacing: DirectionSurfaceMetrics.tileGap) {
+            icon
+                .foregroundStyle(tint)
+                .frame(width: DirectionSurfaceMetrics.bannerTile, height: DirectionSurfaceMetrics.bannerTile)
+                .background(tile, in: RoundedRectangle(cornerRadius: DirectionRadius.iconTileLarge, style: .circular))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
+                if let stateDot {
+                    HStack(alignment: typeSize.isAccessibilitySize ? .firstTextBaseline : .center, spacing: DirectionControlMetrics.dotGap) {
+                        DirectionStateDot(stateDot, alignedTo: .bodyMStrong)
+                        Text(String(title)).directionText(.bodyMStrong)
+                    }
+                } else {
+                    Text(String(title)).directionText(.bodyMStrong)
+                }
+                Text(String(subtitle)).directionText(.small).foregroundStyle(DirectionColor.muted)
+            }
+            .padding(.top, DirectionSurfaceMetrics.bannerTextInset)
+            .frame(maxWidth: .infinity, minHeight: DirectionSurfaceMetrics.bannerTile, alignment: .topLeading)
+            if showsChevron { DirectionIconView(.right).accessibilityHidden(true) }
+        }
+        .foregroundStyle(DirectionColor.carbon)
+        .padding(DirectionSpacing.cardGap)
+        .frame(minHeight: DirectionSurfaceMetrics.bannerHeight)
+        .background(DirectionColor.pure, in: RoundedRectangle(cornerRadius: DirectionRadius.banner, style: .circular))
+        .contentShape(Rectangle())
     }
 }
 

@@ -63,6 +63,13 @@ final class DirectionScenarioStore {
     var scenario: DirectionScenario
     private(set) var start: DirectionStart
     var typeface: DirectionTypeface
+    var noDeviceEntry = DirectionNoDeviceEntry()
+
+    var usesNoDeviceFrames: Bool { scenario == .noDevice || scenario == .noDeviceCheckedIn }
+
+    func returnFromNoDeviceEntry(saved: Bool) {
+        scenario = saved ? .noDeviceCheckedIn : .noDevice
+    }
 
     private(set) var onboarding: DirectionOnboardingState
     let profile = DirectionProfileStore()
@@ -83,6 +90,15 @@ final class DirectionScenarioStore {
         defaults.bool(forKey: DirectionDefaults.onboardedKey) == true ? .app : .onboarding
     }
 
+    func selectScenario(_ selection: DirectionScenario, beforeNavigationReset: () -> Void = {}) {
+        guard selection != scenario else { return }
+        if usesNoDeviceFrames || selection == .noDevice || selection == .noDeviceCheckedIn {
+            beforeNavigationReset()
+            resetGeneration += 1
+        }
+        scenario = selection
+    }
+
     func selectStart(_ selection: DirectionStart) {
         if selection == .onboarding { onboarding = DirectionOnboardingState() }
         start = selection
@@ -100,6 +116,7 @@ final class DirectionScenarioStore {
     func reset() {
         defaults.reset()
         resetGeneration += 1
+        noDeviceEntry = DirectionNoDeviceEntry()
         profile.settings = DirectionProfilePreferences()
         scenario = .device
         selectStart(Self.firstStart(defaults))

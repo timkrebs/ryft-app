@@ -228,6 +228,10 @@
       "en": "Apple, Google",
       "de": "Apple, Google"
     },
+    "sleep_quality_ok": {
+      "en": "OK",
+      "de": "OK"
+    },
     "sleep_time_range": {
       "en": "%1$@ – %2$@",
       "de": "%1$@ – %2$@"
@@ -279,6 +283,10 @@
     "trends": {
       "en": "Trends",
       "de": "Trends"
+    },
+    "unavailable_readout": {
+      "en": "—",
+      "de": "—"
     },
     "unit_bpm": {
       "en": "bpm",

@@ -176,6 +176,38 @@ struct DirectionShellTests {
         }
     }
 
+    @Test("Selecting No device in the presented controls dismisses the sheet and replaces the old destination")
+    func scenarioFromControls() async throws {
+        let store = DirectionScenarioStore(options: .init(scenario: .device, start: .app), defaults: .standard)
+        try await withKeyWindow(MountedShell(store: store)) { window in
+            try await DirectionShot.Screen.sleepDetail.open(in: window)
+            try await window.wait("the shell owns shake focus") { responder(in: window.host)?.isFirstResponder == true }
+            let shake = try #require(responder(in: window.host))
+            shake.motionEnded(.motionShake, with: nil)
+            try await window.wait("controls finished presenting") {
+                guard let controls = window.host.presentedViewController else { return false }
+                return !controls.isBeingPresented && controls.transitionCoordinator == nil
+                    && window.presentedNodes()?.contains { $0.label == "Done" } == true
+            }
+            let done = try #require(window.presentedNodes()?.first { $0.label == "Done" })
+            let generation = store.resetGeneration
+            var generationAtDismissal: Int?
+            // HostedWindow cannot select a native menu item. Drive the picker's binding and dismiss through the sheet's Done action.
+            let selection = DirectionControlsSheet.scenarioSelection(for: store) {
+                generationAtDismissal = store.resetGeneration
+                #expect(store.scenario == .device)
+                #expect(done.activate())
+            }
+            selection.wrappedValue = .noDevice
+            #expect(generationAtDismissal == generation)
+            #expect(store.resetGeneration == generation + 1)
+            try await window.wait("controls dismissed and morning Today visible") {
+                store.scenario == .noDevice && window.presentedView == nil
+                    && window.nodes().contains { $0.identifier == "direction.noDevice.banner" }
+            }
+        }
+    }
+
     private func metric(_ key: String.LocalizationValue, in window: HostedWindow) -> HostedWindow.Node? {
         let name = String(localized: key, table: "Direction")
         return window.nodes().first { $0.label == name && $0.traits.contains(.button) }

@@ -37,7 +37,7 @@ struct DirectionControlsSheet: View {
     private var controls: some View {
         Form {
             Section {
-                Picker(selection: $store.scenario) {
+                Picker(selection: Self.scenarioSelection(for: store, dismiss: { dismiss() })) {
                     ForEach(DirectionScenario.allCases, id: \.self) { scenario in
                         Text(verbatim: scenario.rawValue).tag(scenario)
                     }
@@ -87,6 +87,10 @@ struct DirectionControlsSheet: View {
             }
         }
         .environment(\.defaultMinListRowHeight, DirectionControlsMetrics.minimumTarget)
+    }
+
+    static func scenarioSelection(for store: DirectionScenarioStore, dismiss: @escaping () -> Void) -> Binding<DirectionScenario> {
+        Binding(get: { store.scenario }, set: { store.selectScenario($0, beforeNavigationReset: dismiss) })
     }
 
     private static func title(_ start: DirectionStart) -> String {

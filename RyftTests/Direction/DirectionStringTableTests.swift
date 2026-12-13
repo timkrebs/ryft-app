@@ -236,7 +236,7 @@ struct DirectionStringTableTests {
         #expect(catalog["sourceLanguage"] as? String == "en")
         let keys = Set(try Self.catalogStrings().keys)
         let expected = try Self.expectedKeys()
-        #expect(keys.count == 604, "the catalog holds \(keys.count) keys")
+        #expect(keys.count == 606, "the catalog holds \(keys.count) keys")
         #expect(keys.subtracting(expected).sorted().isEmpty, "keys absent from both sources: \(keys.subtracting(expected).sorted())")
         #expect(expected.subtracting(keys).sorted().isEmpty, "keys missing from the catalog: \(expected.subtracting(keys).sorted())")
     }

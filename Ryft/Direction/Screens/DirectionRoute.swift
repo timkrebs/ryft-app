@@ -5,16 +5,29 @@ enum DirectionRoute: String, Hashable, Identifiable, CaseIterable {
     case recoveryDetail, sleepDetail, trainLoad, ryftAge, nutritionScore, nutritionQuality
     case muscleGroups, selectActivity, effort, profile
 
+    case morningCheckIn, addSleep, enteredSleep, devices, advanced, appleHealth
+
+    var profilePage: DirectionProfileRoute? {
+        switch self {
+        case .devices: .devices
+        case .advanced: .advanced
+        case .appleHealth: .appleHealth
+        default: nil
+        }
+    }
+
     var id: Self { self }
 
     var isCover: Bool {
         switch self {
-        case .muscleGroups, .selectActivity, .effort, .profile: true
+        case .muscleGroups, .selectActivity, .effort, .profile, .morningCheckIn, .addSleep: true
         default: false
         }
     }
 
-    @ViewBuilder var page: some View {
+    var page: some View { page(pushProfile: { _ in }) }
+
+    @ViewBuilder func page(pushProfile: @escaping (DirectionProfileRoute) -> Void) -> some View {
         switch self {
         case .recoveryDetail: DirectionRecoveryDetail()
         case .sleepDetail: DirectionSleepDetail()
@@ -26,6 +39,11 @@ enum DirectionRoute: String, Hashable, Identifiable, CaseIterable {
         case .selectActivity: DirectionSelectActivity()
         case .effort: DirectionEffort()
         case .profile: DirectionProfile()
+        case .morningCheckIn: DirectionMorningCheckIn()
+        case .addSleep: DirectionAddSleep()
+        case .enteredSleep: DirectionEnteredSleep()
+        case .devices, .advanced, .appleHealth:
+            if let profilePage { DirectionProfilePage(profilePage, push: pushProfile) }
         }
     }
 }
@@ -56,6 +74,17 @@ private struct DirectionRouteButton: ViewModifier {
 extension View {
     func directionRoute(_ route: DirectionRoute, id: String) -> some View {
         modifier(DirectionRouteButton(route: route, identifier: id))
+    }
+}
+
+private enum DirectionFinishEntryKey: EnvironmentKey {
+    static let defaultValue: (Bool) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+    var directionFinishEntry: (Bool) -> Void {
+        get { self[DirectionFinishEntryKey.self] }
+        set { self[DirectionFinishEntryKey.self] = newValue }
     }
 }
 

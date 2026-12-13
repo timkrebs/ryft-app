@@ -16,7 +16,6 @@ GERMAN = {
     "continue_with_google": "Mit Google anmelden",
     "outdoor_ride": "Outdoor-Rad",
     "outdoor_run": "Outdoor-Lauf",
-    "unlocks_everything_above": "Umfasst alles oben",
     "nothing_logged_yet": "Noch nichts erfasst",
     "by_continuing_you_agree_to_the_terms_and_the": "Mit der Anmeldung stimmst du den Bedingungen und der Datenschutzerklärung zu.",
     "max_heart_rate_188_bpm_sleep_need_7h_45m": "Max. Puls %1$@ bpm · Schlafbedarf %2$@",

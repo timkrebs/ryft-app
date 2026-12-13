@@ -55,12 +55,12 @@ column; `—` = not read yet.
 | 43 | 9 · Connected | `132:1154` | Onboarding | 6 | read · #142/#143 |
 | 44 | 10 · Notifications | `132:1212` | Onboarding | 6 | read · #144/#145 |
 | 45 | 11 · All set | `132:1262` | Onboarding | 6 | read · #146/#147 |
-| 46 | No device · Today (morning) | `139:1231` | No device · Loading and other states | 7 | read · #149/#150 |
-| 47 | No device · Morning check-in | `139:1318` | No device · Loading and other states | 7 | read · #151/#152 |
-| 48 | No device · Add sleep | `139:1376` | No device · Loading and other states | 7 | read · #153/#154 |
-| 49 | No device · Today (checked in) | `139:1468` | No device · Loading and other states | 7 | read · #155/#156 |
-| 50 | No device · Sleep detail | `139:1547` | No device · Loading and other states | 7 | read · #157/#158 |
-| 51 | No device · Health | `139:1636` | No device · Loading and other states | 7 | read · #159/#160 |
+| 46 | No device · Today (morning) | `139:1231` | No device · Loading and other states | 7 | read · #149/#150 · [taps #261](frames/139-1231.interactions.md) |
+| 47 | No device · Morning check-in | `139:1318` | No device · Loading and other states | 7 | read · #151/#152 · [taps #262](frames/139-1318.interactions.md) |
+| 48 | No device · Add sleep | `139:1376` | No device · Loading and other states | 7 | read · #153/#154 · [taps #263](frames/139-1376.interactions.md) |
+| 49 | No device · Today (checked in) | `139:1468` | No device · Loading and other states | 7 | read · #155/#156 · [taps #264](frames/139-1468.interactions.md) |
+| 50 | No device · Sleep detail | `139:1547` | No device · Loading and other states | 7 | read · #157/#158 · [taps #265](frames/139-1547.interactions.md) |
+| 51 | No device · Health | `139:1636` | No device · Loading and other states | 7 | read · #159/#160 · [taps #266](frames/139-1636.interactions.md) |
 | 52 | Today · Loading | `137:1033` | No device · Loading and other states | 8 | read · #161/#162 |
 | 53 | Train · Loading | `137:1205` | No device · Loading and other states | 8 | read · #163/#164 |
 | 54 | Fuel · Loading | `137:1342` | No device · Loading and other states | 8 | read · #165/#166 |

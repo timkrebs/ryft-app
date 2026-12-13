@@ -255,3 +255,33 @@ the fix round with the gate, the Direction suites, `PresentedRootTests`, `Reduce
 | CX6 | Codex | Tab bar and Quick Add glass sampled a static backdrop. | fixed | They sample the active tab's content at its scroll offset; the dock moved on all four tab roots, within the glass class. |
 | CX7 | Codex | Train's comparison caption was a fixed string. | fixed | The period comes from the fixture through a catalog format (EN, DE); the catalog is regenerated (604 keys). DE „+12 % ggü. 7 T. davor“ fits. |
 | CX8 | Codex | The tab labels are capped below AX3. | kept | Kept under D-L35. |
+
+## Slice 7 · No device
+
+The code-reviewer covered the no-device flow and its hosted tests. The ui-validator findings were checked against the round-2 captures on iPhone 15 Pro, iOS 27.2. The lead’s final gate passed lint, style, the strict build, all Direction suites, PresentedRootTests, ReduceMotionScanTests and the device Debug build. [Final Direction test result](../../../build/scratch/s7-direction-final.xcresult) · [Round-2 frame comparisons and German captures](compare.md#slice-7--no-device)
+
+| ID | Finding and fix | Verification |
+|---|---|---|
+| CR1 | Quick Add could leave a device destination on another tab. Saving or closing Add sleep clears all tab paths when the scenario class changes. | `sleepDestinations` passed. It saves from device Health’s RYFT Age, revisits the no-device Health root and checks the Close return to morning Today. |
+| CR2 | Changing scenario could replace the shell under the open controls. The picker requests dismissal before changing scenario. | `scenarioFromControls` passed. It opens controls over device Sleep, drives the picker’s binding, checks the old scenario and generation at dismissal, then checks the increment and the visible morning root. |
+| CR3 | Direct drag calls missed swapped accessibility bindings on the sleep dial. Exercise the hosted Bedtime increment and Wake decrement. | `dial` passed. Each action moves only its own time and updates the tiles and duration (450 → 445 → 440 min). |
+| CR4 / UV3 | The 40 pt soreness and sleep-quality capsules now have a 44 pt outer hit area. | `onboardingAndCheckIn` and `sleepDestinations` passed. All seven hosted button frames measure at least 44 × 44 pt. `everyUseNamesTheTable` also passed after the localized chip use was corrected. |
+| CR5 | Replaced fixture self-comparisons with assertions on the checked-in Readiness accessibility node. | `onboardingAndCheckIn` passed with both 68 and the localized 61–75 range in the announcement. |
+| UV-a | D-L59 retains the morning card padding. | The 334 pt English explanation wraps to two lines in its 329 pt content area. |
+| UV-b | Kept native subtitle wrapping across widths and Dynamic Type sizes. | Both layouts allow 349 pt. The first line measures 330 pt in the frame and 318 pt in the capture, which keeps “a range.” together. |
+| UV-c | Top-aligned headings next to pills and raised Quality and Consistency. | Readiness, Quality and Consistency match at y = 248, 522 and 472 pt. Strain starts at 552 vs 553 pt on both Today screens. Its bottom ink edge matches. |
+| UV-d | Lowered the inline morning Sleep title 2 pt and subtitle 3 pt. | Both lines now match the frame at y = 461 and 483 pt. |
+| UV1 | Stacked the Estimate pill below the Readiness heading at accessibility sizes. | Both German AX3 Today captures show “Bereitschaft” and “Schätzung” intact. |
+| UV2 | Restored the card’s bottom inset when the German Add sleep action stacks. | The German default capture has 42 px (14 pt) below “Schlaf eintragen”. |
+| UI nits | Aligned the AX3 saved-state dot to the first line, added space between AX3 Health values and charts, and restored the German device-row translation. | The dot sits beside “Check-in”. Health shows gaps of 16 pt after “68” and 14 pt after “7h 40m”. German default Health reads “Schaltet alles oben frei”. All six German default screens fit. |
+| L-R | Lead revert check — the fix round’s shell identity (`.id(store.resetGeneration)` and the `reset()` increment) was reverted locally. | `resetMountedShell` and both `resetFromControls` cases failed on their reset assertions with timeouts “Today at its fixture root” and “Today selected with the fixture briefing”. The lead restored the change and left the revert uncommitted. |
+| L-U | Unit plan on iPhone 15 Pro before the last two-test fix had six failures outside the slice. D-L28 records the known device-type failures. | `TodaySheetsRyftTests.fitsAndReaches` ×2, `RyftNavigationTests.theKeyboardLeavesTheDockedBarAlone` ×2, `NocturneGateSweepHostedTests.promptAnswersPinnedOrInline` and `ImportNocturneTests.ax3`. The two in-slice failures, `everyUseNamesTheTable` and `scenarioFromControls`, were fixed. All Direction suites then passed. |
+
+### Files in this slice
+
+- **Screens** under `Ryft/Direction/Screens/` — `NoDevice/DirectionNoDeviceToday.swift`, `NoDevice/DirectionMorningCheckIn.swift`, `NoDevice/DirectionAddSleep.swift`, `NoDevice/DirectionEnteredSleep.swift`, `NoDevice/DirectionNoDeviceHealth.swift`, `DirectionAppShell.swift`, `DirectionRoute.swift`, `QuickAdd/DirectionQuickAdd.swift`.
+- **Type, state and fixtures** under `Ryft/Direction/` — `Design/DirectionTextStyle.swift`, `Scenario/DirectionScenario.swift`, `Controls/DirectionControlsSheet.swift`, `Mock/DirectionNoDeviceFixtures.swift`.
+- **Shared components** under `Ryft/Direction/Components/` — `Controls/DirectionFilterChip.swift`, `Instruments/DirectionSleepDial.swift`, `Surfaces/DirectionBannerRow.swift`, `Surfaces/DirectionMetricTile.swift`.
+- **Strings** — `scripts/direction-strings.py`, `scripts/direction-strings-extra.json`, `Ryft/Direction/Resources/Direction.xcstrings`.
+- **Tests and captures** — `RyftTests/Direction/DirectionNoDeviceFlowTests.swift`, `DirectionShellTests.swift`, `DirectionScreenshotTests.swift`, `DirectionShotNavigation.swift`, `DirectionStringTableTests.swift` in the same folder, `scripts/direction-shots.sh`, `scripts/direction-compare.py`.
+- **Slice docs** — `README.md`, `decisions.md`, `compare.md`, `review.md`, `figma/frames.md`, `figma/calls.md` and the six `figma/frames/139-*.interactions.md` files.

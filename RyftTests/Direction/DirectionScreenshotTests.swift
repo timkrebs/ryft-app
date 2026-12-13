@@ -60,9 +60,24 @@ enum DirectionShot {
         case onboardingNotifications = "onboarding-notifications"
         case onboardingAllSet = "onboarding-all-set"
 
+        case noDeviceMorning = "no-device-morning"
+        case morningCheckIn = "morning-check-in"
+        case addSleep = "add-sleep"
+        case noDeviceCheckedIn = "no-device-checked-in"
+        case enteredSleep = "entered-sleep"
+        case noDeviceHealth = "no-device-health"
+
+        var scenario: DirectionScenario {
+            switch self {
+            case .noDeviceMorning, .morningCheckIn, .addSleep: .noDevice
+            case .noDeviceCheckedIn, .enteredSleep, .noDeviceHealth: .noDeviceCheckedIn
+            default: .device
+            }
+        }
+
         var capturesAX3: Bool {
             switch self {
-            case .specimen, .today, .train, .fuel, .health: true
+            case .specimen, .today, .train, .fuel, .health, .noDeviceMorning, .noDeviceCheckedIn, .noDeviceHealth: true
             default: false
             }
         }
@@ -154,7 +169,8 @@ enum DirectionShotRenderer {
         default:
             let route = screen.onboardingRoute
             let start: DirectionStart = route == nil ? .app : .onboarding
-            DirectionRoot(defaults: defaults, arguments: DirectionShot.launchArguments + [DirectionLaunchOptions.startArgument, start.rawValue],
+            DirectionRoot(defaults: defaults, arguments: DirectionShot.launchArguments + [DirectionLaunchOptions.startArgument, start.rawValue,
+                                                                                          DirectionLaunchOptions.scenarioArgument, screen.scenario.rawValue],
                           showsQuickAdd: screen == .quickAdd, onboardingPath: route?.initialPath ?? [])
                 .environment(\.directionProfileEntry, screen.profileEntry)
         }
@@ -217,7 +233,8 @@ enum DirectionShotRenderer {
         window.layoutIfNeeded()
         try await selectTab()
 
-        let capturesCover = [.muscleGroups, .selectActivity, .effort].contains(shot.screen) || shot.screen.activationPath.first == "profile.avatar"
+        let capturesCover = [.muscleGroups, .selectActivity, .effort, .morningCheckIn, .addSleep].contains(shot.screen)
+            || shot.screen.activationPath.first == "profile.avatar"
         func presented() -> UIViewController? {
             let first = host.presentedViewController
             return shot.screen == .ryftPlus ? first?.presentedViewController : first
@@ -347,7 +364,10 @@ struct DirectionShotNameTests {
                  "how-ryft-scores", "help-feedback", "legal-text",
                  "onboarding-welcome", "onboarding-account", "onboarding-consent", "onboarding-goal",
                  "onboarding-about-you", "onboarding-wear", "onboarding-direct", "onboarding-no-device",
-                 "onboarding-apple-health", "onboarding-connected", "onboarding-notifications", "onboarding-all-set"].map { "\($0)-\(language)-default" })
+                 "onboarding-apple-health", "onboarding-connected", "onboarding-notifications", "onboarding-all-set"].map { "\($0)-\(language)-default" } +
+                ["no-device-morning-\(language)-default", "no-device-morning-\(language)-ax3", "morning-check-in-\(language)-default",
+                 "add-sleep-\(language)-default", "no-device-checked-in-\(language)-default", "no-device-checked-in-\(language)-ax3",
+                 "entered-sleep-\(language)-default", "no-device-health-\(language)-default", "no-device-health-\(language)-ax3"])
         }
     }
 

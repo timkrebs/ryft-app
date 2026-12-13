@@ -199,6 +199,7 @@ enum DirectionTextStyle: String, CaseIterable {
 
 private struct DirectionTextModifier: ViewModifier {
     let style: DirectionTextStyle
+    let frameLineHeight: CGFloat?
     @Environment(\.directionTypeface) private var typeface
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -207,7 +208,7 @@ private struct DirectionTextModifier: ViewModifier {
         let styled = content
             .font(style.font(typeface, scaledSize: size))
             .tracking(style.tracking(atSize: size))
-        if let line = style.lineHeight(atSize: size) {
+        if let line = frameLineHeight.map({ $0 * size / style.size }) ?? style.lineHeight(atSize: size) {
             if #available(iOS 26.0, *) {
                 styled.lineHeight(.exact(points: line))
             } else {
@@ -225,8 +226,8 @@ private struct DirectionTextModifier: ViewModifier {
 extension View {
     /// A Direction text style: its font in the environment's typeface, its tracking and its fixed line height, all
     /// scaled with Dynamic Type.
-    func directionText(_ style: DirectionTextStyle) -> some View {
-        modifier(DirectionTextModifier(style: style))
+    func directionText(_ style: DirectionTextStyle, lineHeight: CGFloat? = nil) -> some View {
+        modifier(DirectionTextModifier(style: style, frameLineHeight: lineHeight))
     }
 }
 

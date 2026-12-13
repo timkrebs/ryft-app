@@ -880,7 +880,10 @@ def main():
                     "onboarding-apple-health-en-default": "132-1088",
                     "onboarding-connected-en-default": "132-1154",
                     "onboarding-notifications-en-default": "132-1212",
-                    "onboarding-all-set-en-default": "132-1262"}
+                    "onboarding-all-set-en-default": "132-1262",
+                    "no-device-morning-en-default": "139-1231", "morning-check-in-en-default": "139-1318",
+                    "add-sleep-en-default": "139-1376", "no-device-checked-in-en-default": "139-1468",
+                    "entered-sleep-en-default": "139-1547", "no-device-health-en-default": "139-1636"}
     if args.capture and not args.reference and not args.component and args.capture.stem in screen_nodes:
         frames = Path(__file__).resolve().parents[1] / "docs/work/2026-12-12-direction-ui/figma/frames"
         args.reference = frames / (screen_nodes[args.capture.stem] + ".png")
