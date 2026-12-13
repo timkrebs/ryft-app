@@ -428,3 +428,13 @@ Each image strip shows Figma, the English default, the German default and, where
 **Round 3 to round 5.** Across 25 state frames, 69 of 72 PNGs match exactly. English Calibrating AX3 resolves the overlap. German Calibrating AX3 and both defaults retain their original bytes. The two additional differences are confined to native header controls. German Loading Muscles reverts to round 2 at two pixels. English Sign-in Error changes by one level at one pixel. [Round-to-round hashes](../../../build/scratch/s8-compare-r5/r3-r5.tsv) · [Changed header pixels](../../../build/scratch/s8-compare-r5/other-differences.tsv)
 
 **Capture impact of the round-2 code changes.** Busy now retries at zero. Re-selecting Today and replacing an in-flight timer also affect interactive journeys. The 96-shot matrix in each language holds the clock and captures each page on arrival. These changes do not alter any drawn initial state. No additional still captures are required for these findings. The lead verified the strict round-3 build. The combined hosted run is tracked separately.
+
+## Slice 9 · Announcements
+
+Both final bundles passed. The strict comparator returned FAIL on every mapped comparison. Each report lists its individual colour and geometry findings, including native text rasterization, rounded display corners and region pairings. Coordinates below are in points unless marked native pixels.
+
+
+| Surface | Measured result | Strict report |
+|---|---|---|
+| Announcement | EN and DE match the white card at (14,232), 365 × 130 pt, with a 10 pt gap before the scores. Both descriptions wrap to two lines. Residuals include Inter contours and the existing Today Recovery gradient (#106B3C → #0E6638 at 116,376 in EN). | [EN](../../../build/scratch/s9-shots/compare/announcement-en-default/report.txt) · [DE](../../../build/scratch/s9-shots/compare/announcement-de-default/report.txt) |
+| What’s new | EN and DE sheet tops match y 418. Native floating chrome insets each side 8 pt. The feature group measures (23,510,347,219) against (16,514,361,228), and Continue measures (23,748,347,54) against (16,762,361,56). Ground dimming matches #ABABAB at (90,175). Sheet material samples #E5E5E7 against #EBEBED at (20,500). The system-sheet scaling follows D-L34. All German descriptions fit. | [EN](../../../build/scratch/s9-shots/compare/whats-new-sheet-en-default/report.txt) · [DE](../../../build/scratch/s9-shots/compare/whats-new-sheet-de-default/report.txt) |

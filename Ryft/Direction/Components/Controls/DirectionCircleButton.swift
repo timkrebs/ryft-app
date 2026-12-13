@@ -1,7 +1,12 @@
 #if DEBUG
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var directionSheetHitArea = DirectionHeight.hitArea
+}
+
 struct DirectionCircleButton<Backdrop: View>: View {
+    @Environment(\.directionSheetHitArea) private var hitArea
     private let icon: DirectionIcon
     private let label: LocalizedStringKey
     private let backdrop: Backdrop?
@@ -44,7 +49,7 @@ struct DirectionCircleButton<Backdrop: View>: View {
                     }
                 }
                 .foregroundStyle(DirectionColor.carbon)
-                .frame(minWidth: DirectionHeight.hitArea, minHeight: DirectionHeight.hitArea)
+                .frame(minWidth: hitArea, minHeight: hitArea)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

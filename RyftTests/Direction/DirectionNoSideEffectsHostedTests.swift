@@ -164,6 +164,8 @@ struct DirectionNoSideEffectsHostedTests {
                     switch scenario {
                     case .signedOut: window.node(DirectionDetailFormat.text("please_sign_in_again")) != nil
                     case .signInError: window.nodes().contains { $0.label.contains(DirectionDetailFormat.text("sign_in_didn_t_complete")) }
+                    case .whatsNew where start == .app:
+                        window.presentedNodes()?.contains { $0.identifier == "direction.whatsNew.continue" } == true
                     default: window.nodes().contains { $0.identifier == (start == .onboarding ? "direction.onboarding.welcome" : "direction.tab.today") }
                     }
                 }

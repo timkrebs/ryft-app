@@ -2,12 +2,13 @@
 import SwiftUI
 
 struct DirectionSheetHeader: View {
+    @Environment(\.directionSheetHitArea) private var hitArea
     private let title: LocalizedStringKey
-    private let subtitle: LocalizedStringKey?
+    private let subtitle: Text?
     private let closeLabel: LocalizedStringKey
     private let close: () -> Void
 
-    init(_ title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil, closeLabel: LocalizedStringKey = "close", close: @escaping () -> Void) {
+    init(_ title: LocalizedStringKey, subtitle: Text? = nil, closeLabel: LocalizedStringKey = "close", close: @escaping () -> Void) {
         self.title = title
         self.subtitle = subtitle
         self.closeLabel = closeLabel
@@ -15,7 +16,7 @@ struct DirectionSheetHeader: View {
     }
 
     var body: some View {
-        let hitOutset = (DirectionHeight.hitArea - DirectionControlMetrics.closeDiameter) / 2
+        let hitOutset = (hitArea - DirectionControlMetrics.closeDiameter) / 2
         HStack(alignment: .top, spacing: DirectionSpacing.controlPadding) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(title, tableName: "Direction").directionText(.titleSheet)
@@ -24,7 +25,7 @@ struct DirectionSheetHeader: View {
                     .frame(minHeight: subtitle == nil ? nil : DirectionQuickAddMetrics.subtitleSlot, alignment: .topLeading)
                     .accessibilityAddTraits(.isHeader)
                 if let subtitle {
-                    Text(subtitle, tableName: "Direction").directionText(.label).foregroundStyle(DirectionColor.muted)
+                    subtitle.directionText(.label).foregroundStyle(DirectionColor.muted)
                 }
             }
             .padding(.top, hitOutset)

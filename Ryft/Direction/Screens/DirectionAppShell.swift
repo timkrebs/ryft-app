@@ -2,7 +2,7 @@
 import SwiftUI
 
 enum DirectionShellSheet: Hashable, Identifiable {
-    case quickAdd, controls
+    case quickAdd, controls, whatsNew
     var id: Self { self }
 }
 
@@ -42,7 +42,11 @@ private struct DirectionTabShell: View {
         GeometryReader { device in
             // Resolve the presenter's geometry here. The sheet evaluates its detent and backdrop in its own layout pass.
             let size = device.size
-            let quickAddHeight = sheetHeight(device: device)
+            let showsWhatsNew = presentedSheet.wrappedValue == .whatsNew
+            let drawnHeight = showsWhatsNew ? DirectionAnnouncementMetrics.sheetHeight : DirectionQuickAddMetrics.height
+            let inset: CGFloat = if #available(iOS 26, *) { DirectionQuickAddMetrics.floatingInset } else { 0 }
+            let scale = size.width > 2 * inset ? (size.width - 2 * inset) / size.width : 1
+            let height = (drawnHeight - inset) / scale - device.safeAreaInsets.bottom
             ZStack(alignment: .bottom) {
                 ForEach(DirectionTab.allCases, id: \.self) { tab in
                     stack(tab, bottomInset: device.safeAreaInsets.bottom)
@@ -51,7 +55,7 @@ private struct DirectionTabShell: View {
                         .scrollDisabled(active != tab)
                         .opacity(active == tab ? 1 : 0)
                         .allowsHitTesting(active == tab)
-                        .accessibilityHidden(active != tab)
+                        .accessibilityHidden(active != tab || showsWhatsNew)
                 }
                 if paths[active]?.last?.profilePage == nil {
                     DirectionTabBar(active: Binding(get: { active }, set: select), backdrop: glassBackdrop(width: size.width)) {
@@ -65,6 +69,16 @@ private struct DirectionTabShell: View {
                     .padding(.leading, DirectionSpacing.cardPadding)
                     .padding(.trailing, DirectionTodayMetrics.tabTrailing)
                     .padding(.bottom, DirectionTodayMetrics.tabBottom)
+                    .accessibilityHidden(true, isEnabled: showsWhatsNew)
+                }
+                if showsWhatsNew {
+                    Button(action: dismissWhatsNew) {
+                        DirectionQuickAddMetrics.dim.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("close", tableName: "Direction"))
+                    .accessibilityIdentifier("direction.whatsNew.ground")
+                    .ignoresSafeArea()
                 }
             }
             .coordinateSpace(name: "DirectionShell")
@@ -110,17 +124,35 @@ private struct DirectionTabShell: View {
                     .environment(\.directionTypeface, typeface)
                     .directionPresented()
             }
-            .sheet(item: $sheet, onDismiss: sheetDismissed) { item in
+            .sheet(item: presentedSheet, onDismiss: sheetDismissed) { item in
                 Group {
                     switch item {
-                    case .quickAdd: quickAdd(size: size, height: quickAddHeight)
+                    case .quickAdd: quickAdd.directionSheet(height: height, backdrop: sheetBackdrop(size: size, height: height))
+                    case .whatsNew:
+                        DirectionWhatsNewSheet(close: dismissWhatsNew)
+                            .modifier(DirectionShakeControls(store: store))
+                            .directionSheet(height: height, backdrop: sheetBackdrop(size: size, height: height))
+                            .presentationBackgroundInteraction(.enabled)
                     case .controls: DirectionControlsSheet(store: store)
                     }
                 }
+                .environment(\.directionSheetHitArea, ceil(DirectionHeight.hitArea / scale))
                 .environment(\.directionTypeface, typeface)
                 .directionPresented()
             }
         }
+    }
+
+    private var presentedSheet: Binding<DirectionShellSheet?> {
+        guard sheet == nil, store.showsWhatsNew else { return $sheet }
+        return Binding(get: { store.showsWhatsNew ? .whatsNew : nil }, set: { item in
+            if item == nil { dismissWhatsNew() }
+        })
+    }
+
+    private func dismissWhatsNew() {
+        guard store.showsWhatsNew else { return }
+        withTransaction(\.disablesAnimations, reduceMotion) { store.scenario = .device }
     }
 
     private func select(_ tab: DirectionTab) {
@@ -187,7 +219,7 @@ private struct DirectionTabShell: View {
         }
     }
 
-    private func quickAdd(size: CGSize, height: CGFloat) -> some View {
+    private var quickAdd: some View {
         DirectionQuickAdd(fixture: fixture) {
             withTransaction(\.disablesAnimations, reduceMotion) {
                 active = .fuel
@@ -205,12 +237,6 @@ private struct DirectionTabShell: View {
                 DirectionShakeResponder(rearm: 0) { sheet = .controls }
                     .accessibilityHidden(true)
                     .allowsHitTesting(false)
-            }
-            .presentationDetents([.height(height)])
-            .presentationDragIndicator(.hidden)
-            .presentationCornerRadius(DirectionQuickAddMetrics.corner)
-            .presentationBackground {
-                Color.clear.directionEffect(.sheet, backdrop: sheetBackdrop(size: size, height: height), in: Rectangle())
             }
     }
 
@@ -281,7 +307,7 @@ private struct DirectionTabShell: View {
         } else if store.scenario == .empty, let journal = DirectionEmptyJournal(rawValue: tab.rawValue) {
             DirectionTabPage(tab, fixture: fixture) { DirectionEmptyTab(tab: journal) { store.scenario = .device } }
         } else if tab == .today && !store.usesNoDeviceFrames {
-            DirectionToday(fixture: fixture, scenario: store.scenario) { store.retryLoading(.today) }
+            DirectionToday(fixture: fixture, store: store)
         } else {
             DirectionTabPage(tab, fixture: fixture) {
                 switch tab {
@@ -328,16 +354,6 @@ private struct DirectionTabShell: View {
         }
     }
 
-    private func sheetHeight(device: GeometryProxy) -> CGFloat {
-        var height = DirectionQuickAddMetrics.height
-        if #available(iOS 26, *) {
-            let inset = DirectionQuickAddMetrics.floatingInset
-            let scale = (device.size.width - 2 * inset) / max(device.size.width, 1)
-            if scale > 0 { height = (height - inset) / scale }
-        }
-        return height - device.safeAreaInsets.bottom
-    }
-
     private func sheetBackdrop(size: CGSize, height: CGFloat) -> some View {
         let outset = DirectionEffect.sheet.backdropOutset
         let top = size.height - height
@@ -372,8 +388,21 @@ private struct DirectionTabShell: View {
             }
         }
         .clipped()
+        // Sample only the paint. The duplicate page has no routing environment.
+        .accessibilityElement(children: .ignore)
         .accessibilityHidden(true)
         .allowsHitTesting(false)
+    }
+}
+
+private extension View {
+    func directionSheet(height: CGFloat, backdrop: some View) -> some View {
+        presentationDetents([.height(height)])
+            .presentationDragIndicator(.hidden)
+            .presentationCornerRadius(DirectionQuickAddMetrics.corner)
+            .presentationBackground {
+                Color.clear.directionEffect(.sheet, backdrop: backdrop, in: Rectangle())
+            }
     }
 }
 

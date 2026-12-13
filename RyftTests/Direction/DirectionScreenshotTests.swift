@@ -92,6 +92,8 @@ enum DirectionShot {
         case busy
         case signedOut = "signed-out"
         case signInError = "sign-in-error"
+        case announcement
+        case whatsNewSheet = "whats-new-sheet"
 
         var scenario: DirectionScenario {
             switch self {
@@ -107,6 +109,8 @@ enum DirectionShot {
             case .busy: .busy
             case .signedOut: .signedOut
             case .signInError: .signInError
+            case .announcement: .announcement
+            case .whatsNewSheet: .whatsNew
             default: .device
             }
         }
@@ -115,7 +119,7 @@ enum DirectionShot {
             switch self {
             case .specimen, .today, .train, .fuel, .health, .noDeviceMorning, .noDeviceCheckedIn, .noDeviceHealth: true
             case .loadingToday, .loadingTrain, .loadingFuel, .loadingHealth, .calibratingToday,
-                 .offlineToday, .emptyTrain, .emptyFuel, .emptyHealth, .syncError, .busy: true
+                 .offlineToday, .emptyTrain, .emptyFuel, .emptyHealth, .syncError, .busy, .announcement: true
             default: false
             }
         }
@@ -278,7 +282,7 @@ enum DirectionShotRenderer {
             return shot.screen == .ryftPlus ? first?.presentedViewController : first
         }
         // Until the layout has stopped moving (a few run-loop turns, as the hosted tests wait), not for a fixed time.
-        if shot.screen == .quickAdd || capturesCover {
+        if shot.screen == .quickAdd || shot.screen == .whatsNewSheet || capturesCover {
             try await HostedSettling.until("the requested presentation to finish", polls: 120) {
                 guard let sheet = presented() else { return false }
                 return sheet.viewIfLoaded?.window === window && !sheet.isBeingPresented
@@ -406,7 +410,8 @@ struct DirectionShotNameTests {
                 ["no-device-morning-\(language)-default", "no-device-morning-\(language)-ax3", "morning-check-in-\(language)-default",
                  "add-sleep-\(language)-default", "no-device-checked-in-\(language)-default", "no-device-checked-in-\(language)-ax3",
                  "entered-sleep-\(language)-default", "no-device-health-\(language)-default", "no-device-health-\(language)-ax3"]
-            #expect(names == existing + stateNames(language))
+            let announcements = ["announcement-\(language)-default", "announcement-\(language)-ax3", "whats-new-sheet-\(language)-default"]
+            #expect(names == existing + stateNames(language) + announcements)
         }
     }
 

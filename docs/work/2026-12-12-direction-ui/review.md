@@ -362,3 +362,11 @@ The lead’s strict round-5 build and both 96-case screenshot runs passed. All 2
 - `RyftTests/Direction/` — `DirectionNoSideEffectsHostedTests.swift`, `DirectionStateFlowTests.swift`, `DirectionStateTimingTests.swift`, `DirectionScreenshotTests.swift`, `DirectionShotNavigation.swift`, `DirectionStringTableTests.swift`.
 - `scripts/` — `direction-compare.py`, `direction-shots.sh`, `direction-strings-extra.json`.
 - Slice documentation — `README.md`, `decisions.md`, `compare.md`, `review.md`, `figma/frames.md`, `figma/calls.md`. The sixteen rows 61–76 each add a TSX, Markdown context and PNG under `figma/frames/`. Fourteen also add an interaction Markdown file. [Artifact paths for each numbered call](figma/calls.md)
+
+## Slice 9 · Writer review
+
+- Stale state (class 2) has regression coverage for closing the card, reselecting its scenario, starting a fresh store over the same defaults and opening the sheet from a different tab.
+- Visible copy and controls (class 10) have tests for the two card actions, the score displacement, the sheet exits and their hit areas. The German copy and measured line breaks are recorded in [compare.md](compare.md). Execution of the hosted cases and the native image comparison await the lead's simulator under D-L57.
+- Consent, account switching, once-only delivery, offline queues, failed requests, rollout flags, secrets/logging and version allocation (classes 1 and 3–9) are not applicable. The two presentations read local fixtures and use in-memory state. The release identifier comes from the existing profile fixture.
+
+The writer type-checked the Direction sources, flow tests and capture changes against the iOS simulator SDK with warnings treated as errors. A local execution of the scenario store passed all 14 visibility cases, same-run dismissal, fresh-run restoration and the empty-defaults check.

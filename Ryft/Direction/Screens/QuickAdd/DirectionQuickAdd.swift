@@ -16,7 +16,7 @@ struct DirectionQuickAdd: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                DirectionSheetHeader("quick_add", subtitle: "log_a_workout_a_meal_or_a_note") { dismiss() }
+                DirectionSheetHeader("quick_add", subtitle: Text("log_a_workout_a_meal_or_a_note", tableName: "Direction")) { dismiss() }
                 VStack(alignment: .leading, spacing: 0) {
                     field.padding(.top, DirectionQuickAddMetrics.fieldTop)
                     tiles.padding(.top, DirectionSpacing.cardPadding)

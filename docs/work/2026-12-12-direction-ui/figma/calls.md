@@ -318,3 +318,14 @@
 | 311 | 2026-12-13 12:44:36 | 2026-12-13 13:44:36 | get_interaction_context | 144:2882 | Slice 8 action destination | frames/144-2882.interactions.md | ok |
 | 312 | 2026-12-13 12:44:45 | 2026-12-13 13:44:45 | get_interaction_context | 144:2950 | Slice 8 action destination | frames/144-2950.interactions.md | ok |
 | 313 | 2026-12-13 12:44:55 | 2026-12-13 13:44:55 | get_interaction_context | 144:3057 | Slice 8 action destination | frames/144-3057.interactions.md | ok |
+| 314 | 2026-12-13 15:52:54 | 2026-12-13 16:52:54 | create_session | Direction | Slice 9 announcement reads | — | ok |
+| 315 | 2026-12-13 15:53:08 | 2026-12-13 16:53:08 | get_design_context | 157:1782 | Slice 9 layout | frames/157-1782.tsx, frames/157-1782.md | ok |
+| 316 | 2026-12-13 15:53:19 | 2026-12-13 16:53:19 | get_screenshot | 157:1782 | Slice 9 capture | frames/157-1782.png | ok |
+| 317 | 2026-12-13 15:53:29 | 2026-12-13 16:53:29 | get_interaction_context | 157:1782 | Slice 9 taps | frames/157-1782.interactions.md | ok |
+| 318 | 2026-12-13 15:53:38 | 2026-12-13 16:53:38 | get_design_context | 157:1948 | Slice 9 layout | frames/157-1948.tsx, frames/157-1948.md | ok |
+| 319 | 2026-12-13 15:53:49 | 2026-12-13 16:53:49 | get_screenshot | 157:1948 | Slice 9 capture | frames/157-1948.png | ok |
+| 320 | 2026-12-13 15:53:59 | 2026-12-13 16:53:59 | get_interaction_context | 157:1948 | Slice 9 taps | frames/157-1948.interactions.md | ok |
+| 321 | 2026-12-13 15:54:08 | 2026-12-13 16:54:08 | get_design_context | 157:2137 | Slice 9 layout | frames/157-2137.tsx, frames/157-2137.md | ok |
+| 322 | 2026-12-13 15:54:19 | 2026-12-13 16:54:19 | get_screenshot | 157:2137 | Slice 9 capture | frames/157-2137.png | ok |
+| 323 | 2026-12-13 15:54:28 | 2026-12-13 16:54:28 | get_design_context | 157:2265 | Slice 9 layout | frames/157-2265.tsx, frames/157-2265.md | ok |
+| 324 | 2026-12-13 15:54:40 | 2026-12-13 16:54:40 | get_screenshot | 157:2265 | Slice 9 capture | frames/157-2265.png | ok |

@@ -1,26 +1,24 @@
 #if DEBUG
 import SwiftUI
 
-/// The scroll content of 116:494. The shell owns the scroll view so tabs keep their positions.
+/// The scroll content of 116:494 and its scenario variants. The shell owns the scroll view so tabs keep their positions.
 struct DirectionToday: View {
     @Environment(\.locale) private var locale
     @Environment(\.directionOpen) private var open
-    private let fixture: DirectionDeviceFixtures
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private let scenario: DirectionScenario
-    private let retry: () -> Void
-
-    init(fixture: DirectionDeviceFixtures, scenario: DirectionScenario = .device, retry: @escaping () -> Void = {}) {
-        self.scenario = scenario
-        self.retry = retry
-        self.fixture = fixture
-    }
+    let fixture: DirectionDeviceFixtures
+    let store: DirectionScenarioStore
+    private var scenario: DirectionScenario { store.scenario }
 
     var body: some View {
         DirectionTabPage(.today, fixture: fixture, status: [.calibrating, .offline, .syncError].contains(scenario) ? scenario : nil) {
             VStack(spacing: DirectionSpacing.cardGap) {
                 briefing
+                if store.showsAnnouncement {
+                    DirectionAnnouncementCard("bedtime_and_wake", badge: "new", detail: "set_when_you_want_to_go_to_bed_and_when_you_get_up",
+                                              link: "take_a_look", open: { open(.bedtime) }, close: store.dismissAnnouncement)
+                }
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: DirectionSpacing.cardGap))
                     : AnyLayout(HStackLayout(alignment: .top, spacing: DirectionSpacing.cardGap))
                 layout {
@@ -55,7 +53,8 @@ struct DirectionToday: View {
             DirectionBannerRow(DirectionDetailFormat.text(scenario == .offline ? "you_re_offline" : "couldn_t_update"),
                                subtitle: DirectionDetailFormat.text(subtitle),
                                icon: .info, tint: scenario == .offline ? DirectionColor.muted : DirectionColor.carbon, tile: DirectionColor.cloud,
-                               stateDot: DirectionStateFixtures.tint(scenario), action: scenario == .syncError ? retry : { open(.recoveryDetail) })
+                               stateDot: DirectionStateFixtures.tint(scenario),
+                               action: scenario == .syncError ? { store.retryLoading(.today) } : { open(.recoveryDetail) })
         default:
             DirectionBannerRow(DirectionDetailFormat.text("morning_briefing"), subtitle: DirectionDetailFormat.text("recovery_is_high_great_day_for_a_workout"),
                                tint: DirectionColor.strain, tile: DirectionQuickAddMetrics.warmTile, action: { open(.recoveryDetail) }) {
@@ -111,7 +110,7 @@ struct DirectionToday: View {
 }
 
 #Preview {
-    ScrollView { DirectionToday(fixture: .device) }
+    ScrollView { DirectionToday(fixture: .device, store: DirectionScenarioStore(options: .init(scenario: .announcement), defaults: .standard)) }
         .background(DirectionColor.cloud)
         .directionPresented(typeface: .inter)
 }

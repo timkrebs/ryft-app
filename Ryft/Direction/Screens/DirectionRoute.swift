@@ -5,10 +5,11 @@ enum DirectionRoute: String, Hashable, Identifiable, CaseIterable {
     case recoveryDetail, sleepDetail, trainLoad, ryftAge, nutritionScore, nutritionQuality
     case muscleGroups, selectActivity, effort, profile
 
-    case morningCheckIn, addSleep, enteredSleep, devices, advanced, appleHealth
+    case morningCheckIn, addSleep, enteredSleep, bedtime, devices, advanced, appleHealth
 
     var profilePage: DirectionProfileRoute? {
         switch self {
+        case .bedtime: .bedtime
         case .devices: .devices
         case .advanced: .advanced
         case .appleHealth: .appleHealth
@@ -42,7 +43,7 @@ enum DirectionRoute: String, Hashable, Identifiable, CaseIterable {
         case .morningCheckIn: DirectionMorningCheckIn()
         case .addSleep: DirectionAddSleep()
         case .enteredSleep: DirectionEnteredSleep()
-        case .devices, .advanced, .appleHealth:
+        case .bedtime, .devices, .advanced, .appleHealth:
             if let profilePage { DirectionProfilePage(profilePage, push: pushProfile) }
         }
     }

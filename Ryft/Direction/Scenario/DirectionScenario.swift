@@ -71,6 +71,16 @@ final class DirectionScenarioStore {
     var typeface: DirectionTypeface
     var noDeviceEntry = DirectionNoDeviceEntry()
 
+    private var announcementDismissed = false
+    var showsAnnouncement: Bool { scenario == .announcement && !announcementDismissed }
+    var showsWhatsNew: Bool { scenario == .whatsNew }
+
+    func dismissAnnouncement() {
+        guard showsAnnouncement else { return }
+        announcementDismissed = true
+        scenario = .device
+    }
+
     var usesNoDeviceFrames: Bool { scenario == .noDevice || scenario == .noDeviceCheckedIn }
 
     func returnFromNoDeviceEntry(saved: Bool) {
@@ -101,8 +111,10 @@ final class DirectionScenarioStore {
     func selectScenario(_ selection: DirectionScenario, beforeNavigationReset: () -> Void = {}) {
         guard selection != scenario else { return }
         let resetsTabs = usesNoDeviceFrames || selection == .noDevice || selection == .noDeviceCheckedIn
-        if resetsTabs || selection == .signInError || selection == .signedOut { beforeNavigationReset() }
-        if resetsTabs { resetGeneration += 1 }
+        let opensToday = selection == .announcement || selection == .whatsNew
+        if resetsTabs || opensToday || selection == .signInError || selection == .signedOut { beforeNavigationReset() }
+        if resetsTabs || opensToday { resetGeneration += 1 }
+        if opensToday { start = .app }
         if selection == .signInError {
             onboarding = DirectionOnboardingState(path: [.account])
             start = .onboarding
@@ -138,6 +150,7 @@ final class DirectionScenarioStore {
     func reset() {
         defaults.reset()
         resetGeneration += 1
+        announcementDismissed = false
         noDeviceEntry = DirectionNoDeviceEntry()
         profile.settings = DirectionProfilePreferences()
         scenario = .device

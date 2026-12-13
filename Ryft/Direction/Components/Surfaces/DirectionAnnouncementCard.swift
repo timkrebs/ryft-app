@@ -60,9 +60,11 @@ struct DirectionAnnouncementCard: View {
                 .accessibilityElement(children: .combine)
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("direction.announcement.open")
 
             DirectionCircleButton(closeLabel: closeLabel, diameter: DirectionSurfaceMetrics.announcementClose,
                                   iconSize: DirectionSurfaceMetrics.smallIcon, fill: DirectionColor.cloud, action: close)
+                .accessibilityIdentifier("direction.announcement.close")
                 .padding(.trailing, DirectionSpacing.cardPadding - outset)
                 .padding(.top, DirectionSurfaceMetrics.closeTopInset - outset)
         }

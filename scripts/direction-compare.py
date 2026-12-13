@@ -896,7 +896,9 @@ def main():
                     "empty-activity-en-default": "144-3009", "empty-health-en-default": "144-3057",
                     "sync-error-en-default": "144-3102", "page-error-en-default": "144-3250",
                     "busy-en-default": "144-3306", "signed-out-en-default": "144-3361",
-                    "sign-in-error-en-default": "144-3388"}
+                    "sign-in-error-en-default": "144-3388",
+                    "announcement-en-default": "157-1782", "announcement-de-default": "157-2137",
+                    "whats-new-sheet-en-default": "157-1948", "whats-new-sheet-de-default": "157-2265"}
     if args.capture and not args.reference and not args.component and args.capture.stem in screen_nodes:
         frames = Path(__file__).resolve().parents[1] / "docs/work/2026-12-12-direction-ui/figma/frames"
         args.reference = frames / (screen_nodes[args.capture.stem] + ".png")

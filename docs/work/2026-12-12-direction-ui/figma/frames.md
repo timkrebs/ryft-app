@@ -86,8 +86,8 @@ column; `—` = not read yet.
 | 74 | Error · Busy | `144:3306` | States · Loading, empty, error | 8 | read · #300/#301 · [taps #302](frames/144-3306.interactions.md) |
 | 75 | Error · Signed out | `144:3361` | States · Loading, empty, error | 8 | read · #303/#304 · [taps #305](frames/144-3361.interactions.md) |
 | 76 | Onboarding 2 · Sign-in error | `144:3388` | States · Loading, empty, error | 8 | read · #306/#307 · [taps #308](frames/144-3388.interactions.md) |
-| 77 | Today · Announcement | `157:1782` | Announcements | 9 | — |
-| 78 | Today · What's new | `157:1948` | Announcements | 9 | — |
+| 77 | Today · Announcement | `157:1782` | Announcements | 9 | read · #315/#316 · [taps #317](frames/157-1782.interactions.md) |
+| 78 | Today · What's new | `157:1948` | Announcements | 9 | read · #318/#319 · [taps #320](frames/157-1948.interactions.md) |
 
 The section counts match the owner prompt: Onboarding 12; App 7 + 10 = 17; Profile pages 16; No device · Loading and
 other states 12; States 19; Announcements 2 = 78.
@@ -105,8 +105,8 @@ Compared like the English ones (owner prompt, Verification 4), in the slice of t
 | G5 | Quick Add (DE) | `148:2092` | `125:483` | 3 | read · #61/#62 |
 | G6 | Sleep detail (DE) | `148:2353` | `125:761` | 4 | read · #81/#82 |
 | G7 | Recovery detail (DE) | `148:2495` | `133:841` | 4 | read · #83/#84 |
-| G8 | Today · Announcement (DE) | `157:2137` | `157:1782` | 9 | — |
-| G9 | Today · What's new (DE) | `157:2265` | `157:1948` | 9 | — |
+| G8 | Today · Announcement (DE) | `157:2137` | `157:1782` | 9 | read · #321/#322 |
+| G9 | Today · What's new (DE) | `157:2265` | `157:1948` | 9 | read · #323/#324 |
 
 ## Sections
 
