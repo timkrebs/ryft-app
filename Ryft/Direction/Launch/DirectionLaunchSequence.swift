@@ -1,13 +1,31 @@
 #if DEBUG
 import Foundation
 import Observation
+import SwiftUI
 
 enum DirectionLaunchPhase: Equatable {
     case appearance(Double), hold, handoff(Double), finished
 
     static let appearanceTime = Duration.milliseconds(350)
     static let holdEnd = appearanceTime + .milliseconds(600)
-    static let end = holdEnd + .milliseconds(500)
+    static let handoffTime = Duration.milliseconds(500)
+    static let end = holdEnd + handoffTime
+
+    var duration: Duration {
+        switch self {
+        case .handoff: Self.handoffTime
+        case .appearance, .hold, .finished: Self.appearanceTime
+        }
+    }
+
+    var animation: Animation? {
+        let seconds = duration / .seconds(1)
+        return switch self {
+        case .appearance: .easeOut(duration: seconds)
+        case .handoff: .easeInOut(duration: seconds)
+        case .hold, .finished: nil
+        }
+    }
 
     var appearance: Double {
         if case let .appearance(progress) = self { return progress }

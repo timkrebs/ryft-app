@@ -1,4 +1,5 @@
 #if DEBUG
+import SwiftUI
 import Testing
 @testable import Ryft
 
@@ -29,6 +30,22 @@ struct DirectionLaunchSequenceTests {
         let registrations = clock.registrations
         await launch.play(clock: clock.clock)
         #expect(launch.phase == .finished && clock.registrations == registrations)
+    }
+
+    @Test("The tile eases out on appearance and eases in and out on handoff")
+    func animationCurves() throws {
+        let appearance = DirectionLaunchPhase.appearance(1)
+        let handoff = DirectionLaunchPhase.handoff(0)
+        #expect(appearance.duration == .milliseconds(350))
+        #expect(handoff.duration == .milliseconds(500))
+        #expect(DirectionLaunchPhase.hold.duration == .milliseconds(350))
+        #expect(DirectionLaunchPhase.finished.duration == .milliseconds(350))
+        #expect(appearance.animation == Animation.easeOut(duration: 0.35))
+        #expect(handoff.animation == Animation.easeInOut(duration: 0.5))
+
+        let source = try DirectionSources.file("Ryft/Direction/Root/DirectionLaunchOverlay.swift").bare
+        #expect(try DirectionSources.matches(#"\.animation\(reduceMotion \? nil : phase\.animation,"#, in: source).count == 2)
+        #expect(!source.contains(".linear(duration:"))
     }
 
     @Test("Welcome fades in place, while Today and its loading state use the mounted Quick Add target")

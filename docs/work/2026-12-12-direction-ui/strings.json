@@ -1,6 +1,6 @@
 {
- "about": "Export of the Figma variable collection 'Strings' (modes English and Deutsch) of the page 'RYFT · Direction', 2026-12-12. 527 entries, checked against Figma by checksum. Keys are the Figma variable names. Keys ending in _tile are shorter forms for tiles. Entries that contain sample values (numbers, times, dates) show the wording and the German number format; build them from fixture values with format strings.",
- "count": 527,
+ "about": "Export of the Figma variable collection 'Strings' (modes English and Deutsch) of the page 'RYFT · Direction', 2026-12-13. 531 entries: 527 checked against Figma by checksum on 2026-12-12, the four strings of the Welcome pages 2 and 3 added on 2026-12-13. Keys are the Figma variable names. Keys ending in _tile are shorter forms for tiles. Entries that contain sample values (numbers, times, dates) show the wording and the German number format; build them from fixture values with format strings.",
+ "count": 531,
  "strings": {
   "12_vs_prior_7d": {
    "en": "+12% vs. prior 7d",
@@ -942,6 +942,10 @@
    "en": "Log out",
    "de": "Abmelden"
   },
+  "log_workouts_and_meals_in_seconds_ryft_sets_": {
+   "en": "Log workouts and meals in seconds. RYFT sets them against your recovery and your targets.",
+   "de": "Logge Workouts und Mahlzeiten in Sekunden. RYFT setzt sie ins Verhältnis zu deiner Erholung und deinen Zielen."
+  },
   "log_workouts_and_track_your_strength": {
    "en": "Log workouts and track your strength.",
    "de": "Workouts loggen und Kraft verfolgen."
@@ -1526,6 +1530,10 @@
    "en": "Search activities",
    "de": "Aktivitäten suchen"
   },
+  "see_how_long_and_how_well_you_slept_and_when": {
+   "en": "See how long and how well you slept, and when to go to bed for the morning you want.",
+   "de": "Sieh, wie lange und wie gut du geschlafen hast und wann du für deinen Morgen ins Bett solltest."
+  },
   "select_activity": {
    "en": "Select activity",
    "de": "Aktivität wählen"
@@ -1858,6 +1866,10 @@
    "en": "Train",
    "de": "Training"
   },
+  "train_and_eat_for_the_day_you_have": {
+   "en": "Train and eat for\nthe day you have.",
+   "de": "Trainiere und iss\npassend zum Tag."
+  },
   "training_load": {
    "en": "Training load",
    "de": "Trainingsbelastung"
@@ -1889,6 +1901,10 @@
   "two_or_three_sentences_on_your_day_written_b": {
    "en": "Two or three sentences on your day. Written by AI.",
    "de": "Zwei, drei Sätze zum Tag. Von KI geschrieben."
+  },
+  "understand_your_nights": {
+   "en": "Understand\nyour nights.",
+   "de": "Verstehe\ndeine Nächte."
   },
   "units": {
    "en": "Units",

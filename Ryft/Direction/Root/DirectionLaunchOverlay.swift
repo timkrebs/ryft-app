@@ -23,15 +23,14 @@ struct DirectionLaunchOverlay: View {
                 let landing = bounds.map { CGPoint(x: $0.midX, y: $0.midY) } ?? center
                 let phase = sequence.phase
                 let travel = phase.travel(hasTarget: bounds != nil, reduceMotion: reduceMotion)
-                let duration = phase.handoff > 0 ? DirectionLaunchPhase.end - DirectionLaunchPhase.holdEnd : DirectionLaunchPhase.appearanceTime
-                let seconds = duration / .seconds(1)
+                let seconds = phase.duration / .seconds(1)
                 DirectionPageBackground()
                     .directionFade(1 - phase.handoff, duration: seconds)
-                    .animation(reduceMotion ? nil : .linear(duration: seconds), value: phase)
+                    .animation(reduceMotion ? nil : phase.animation, value: phase)
                 tile(phase, travel: travel, targetSize: bounds?.width ?? DirectionHeight.quickAdd)
                     .directionFade(phase.tileOpacity(travel: travel), duration: seconds)
                     .position(x: mix(center.x, landing.x, travel), y: mix(center.y, landing.y, travel))
-                    .animation(reduceMotion ? nil : .linear(duration: seconds), value: phase)
+                    .animation(reduceMotion ? nil : phase.animation, value: phase)
             }
         }
         .ignoresSafeArea()

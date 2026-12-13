@@ -225,7 +225,7 @@ struct DirectionStringTableTests {
         let extra = try json("scripts/direction-strings-extra.json")
         let exported = Set(try #require(source["strings"] as? [String: Any]).keys)
         let prototype = Set(try #require(extra["strings"] as? [String: Any]).keys)
-        #expect(exported.count == 527)
+        #expect(exported.count == 531)
         #expect(exported.isDisjoint(with: prototype))
         return exported.union(prototype)
     }

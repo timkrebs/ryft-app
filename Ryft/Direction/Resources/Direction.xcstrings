@@ -5025,7 +5025,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erfasse Training und Mahlzeiten in Sekunden. RYFT zeigt dir, wie sie zu deiner Erholung und deinen Zielen passen."
+            "value" : "Logge Workouts und Mahlzeiten in Sekunden. RYFT setzt sie ins Verhältnis zu deiner Erholung und deinen Zielen."
           }
         },
         "en" : {
@@ -8335,7 +8335,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sieh, wie lange und wie gut du geschlafen hast und wann du ins Bett gehen solltest, um morgens wie gewünscht aufzustehen."
+            "value" : "Sieh, wie lange und wie gut du geschlafen hast und wann du für deinen Morgen ins Bett solltest."
           }
         },
         "en" : {
@@ -10062,7 +10062,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Training und Ernährung\nfür deinen Tag."
+            "value" : "Trainiere und iss\npassend zum Tag."
           }
         },
         "en" : {

@@ -541,4 +541,18 @@ The findings and answers are in `entry.md` → "Security and privacy review". Th
 - **Missing v7 inputs.** The available handover and string export were v6 (527 keys), and the prompt was v1. The [owner’s follow-up](owner-followup-2026-12-13.md) supplies the launch timing and icon strings. The [second Welcome read and two new pages](figma/frames.md) supply the fixture pictures, measurements, English copy and headline breaks. The four German carousel translations in `scripts/direction-strings-extra.json` are **to be replaced by strings.json v7**. When the owner delivers the revised inputs, commit v7 and the v2 prompt, reconcile duplicate extra keys, and regenerate `Direction.xcstrings`.
 - **App icon page and artwork.** The owner authorized one undrawn page under Profile → Units and display → Display. It uses the Profile back header, three one-line Radio select rows with 40 pt previews and one muted Label/paragraph. The head architect rendered the three opaque PNGs from the SVGs for frames `168:2327`, `168:2332` and `168:2337`. All six originals are pinned in the [checksum manifest](figma/app-icon/SHA256SUMS). The OS owns the active choice, including after a refusal. [Owner’s verification steps](README.md#app-icon)
 - **Integration before main — update ADR 0031 §5.** The owner’s 2026-12-13 follow-up replaces the pixel R with the three wordmark exports on this branch. `make icon` now validates and copies those exports to the three sets and their previews. The pixel-R renderer and the mark SVG check remain available. `AppIconTests` replaces the pixel-grid assertions with export hashes and appearance mapping, retaining dimension, opacity and sRGB checks. The owner enables Include All App Icon Assets for both configurations in Xcode.
+- **v7 inputs committed (slice 10, 2026-12-13).** Codex copied the owner's `handover.md` v7, `strings.json` (531
+  keys) and `owner-prompt.md` v2 from the main checkout with `cp -p`; `cmp` passed for all four inputs. sha256:
+  - `8e0e321b65f58acfa5a2b3bbf27093b57bf64be8f1c35e41626364dbe055fa68  handover.md`
+  - `1df2fadc1c92a739fced879853a01d6a099c34179e94e898bd9b76a44b1df94a  strings.json`
+  - `3916599a9dc5ceaedd5f92d1181c312b239e2ff22a6158da5a6070eb560b155f  owner-prompt.md`
+  - `cb001abb515dc7a3c5afb9ff544b5bfe8fbea91cd066dabdaef68728ffa923c7  icons.json` (unchanged)
+  - The four carousel keys left `scripts/direction-strings-extra.json`, so the owner's table wins. Three German values
+    changed in `Direction.xcstrings` (`understand_your_nights` already matched); no key added or removed, no English
+    change. The five app-icon strings stay in the extra file: they are not in Figma.
+- **D-L60. Launch curves follow v7 §5.** Codex had built the launch before v7 was on disk, with linear curves. The
+  appearance now eases out over 0.35 s and the hand-off eases in and out over 0.5 s; durations, sides (64 → 112 → 56),
+  radius 25 and the 74 pt wordmark already matched. `DirectionLaunchSequenceTests.animationCurves` fails on the linear
+  curves. The overlay takes taps and hides the root from VoiceOver for the 1.45 s it plays; the root is mounted from the
+  first frame, so it is not delayed. Kept.
 - The carousel uses a 44 pt horizontal swipe threshold. A predominantly vertical gesture can scroll larger text. The 220 ms page transition cross-fades with Reduce Motion. The launch uses the existing wordmark outline and the bounds of the mounted Quick Add button, including on loading Today. The root and its loading clock start independently of the overlay.

@@ -13,7 +13,7 @@ I have chosen a new design for the app. Before it is integrated, I want to hold 
 `docs/work/2026-12-12-direction-ui/`
 - `owner-prompt.md`: this text.
 - `handover.md`: the design handover. Tokens, type table, components, every screen with its Figma node ID, the no-device logic, the state rules.
-- `strings.json`: the Figma collection "Strings", 527 keys, English and German.
+- `strings.json`: the Figma collection "Strings", 531 keys, English and German.
 - `icons.json`: the 61 icons of the design as SVG path markup.
 
 ## Standing of this branch
@@ -40,9 +40,10 @@ Changed, as little as possible:
 - the app's root (`RyftApp.swift` and, if needed, the root view) for the `#if DEBUG` switch described under ENTRY
 - one Debug row in the current app's Profile, next to the existing Debug rows, that opens the prototype
 - `Makefile` (new targets), `scripts/lint-strings.py` and `scripts/sync-strings.py` (so the new catalog is checked like the others)
+- the three images of the `AppIcon` set and the colour of the system launch screen (see LAUNCH AND APP ICON); no other key in `Info.plist`
 - a source-scanning gate test, only to exclude `Ryft/Direction/` and `RyftTests/Direction/`, with a comment that names this instruction. Never loosen a gate for any other folder.
 
-Nothing else. Not `Networking/`, `Sync/`, `Health/`, `Persistence/`, `Auth/`, `Design/`, `Features/` (except that one Debug row), `Resources/Localizable.xcstrings`, `Info.plist`, `RyftWidgets`, `CHANGELOG.md`.
+Nothing else. Not `Networking/`, `Sync/`, `Health/`, `Persistence/`, `Auth/`, `Design/`, `Features/` (except that one Debug row), `Resources/Localizable.xcstrings`, the rest of `Info.plist`, `RyftWidgets`, `CHANGELOG.md`.
 
 The prototype is self-contained. It does not import views from `Ryft/Design` or `Ryft/Features`; they belong to the other designs. Copying an approach is fine.
 
@@ -50,7 +51,7 @@ The prototype is self-contained. It does not import views from `Ryft/Design` or 
 
 Figma file `MAChpyOXAIV6loMbRtzZx4` (https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4), read through the Figma MCP server. Read only; never write to the file.
 
-- Page **"RYFT · Direction"**: 78 screens, each 393 × 852, in seven sections (Onboarding 12, App · Tabs and details 7, App · Train, Fuel, Health, Profile 10, Profile pages 16, No device · Loading and other states 12, States · Loading, empty, error 19, Announcements 2), plus nine German example frames (names end in "(DE)"). Node IDs are in `handover.md` §5.
+- Page **"RYFT · Direction"**: 83 screens, each 393 × 852, in eight sections (Onboarding 14, App · Tabs and details 7, App · Train, Fuel, Health, Profile 10, Profile pages 16, No device · Loading and other states 12, States · Loading, empty, error 19, Announcements 2, Launch and app icon 3), plus nine German example frames (names end in "(DE)"), the app icon sheet and three 1024 px icon export frames. Node IDs are in `handover.md` §5.
 - Page **"RYFT · Direction · Components"**: 56 components (`handover.md` §4).
 - Variables: collection "RYFT Direction" (nine colours, one mode) and the unbound grey `#C9C9CF`. Text styles "Direction/*". Effect styles "Direction/Glass", "Direction/Float", "Direction/Sheet".
 - Ignore every other page, including "Design System" and "Ryft Redesign (Light)", which belong to ADR 0031.
@@ -58,7 +59,7 @@ Figma file `MAChpyOXAIV6loMbRtzZx4` (https://www.figma.com/design/MAChpyOXAIV6lo
 Rules for reading:
 - Read every value from Figma. Never eyeball a size, gap, radius, colour or type setting. `handover.md` is the index and the summary; where it and Figma differ, Figma wins and the difference goes into `decisions.md`.
 - Figma allows about 200 tool calls a day and 10 a minute. Per frame: one `get_design_context` and one `get_screenshot` (`maxDimension` 2556, so the frame comes at 3x). Per component group: the same. Save what you read under `docs/work/2026-12-12-direction-ui/figma/frames/<node>.*` and `figma/components/<name>.*`, keep an index in `figma/frames.md`, and log every call in `figma/calls.md`. Nothing is fetched twice.
-- 78 screens are 156 calls, before components and the German frames. That is more than one day. When the limit is reached, go on with work that needs no new read (fixtures, the scenario switch, strings, tests) and resume reading the next day. Do not build a screen whose frame you have not read.
+- 83 screens are 166 calls, before components and the German frames. That is more than one day. When the limit is reached, go on with work that needs no new read (fixtures, the scenario switch, strings, tests) and resume reading the next day. Do not build a screen whose frame you have not read.
 - The strings and the icons are already exported (`strings.json`, `icons.json`); do not spend calls on them.
 
 ## What 1:1 means
@@ -115,9 +116,15 @@ Fixtures live under `Ryft/Direction/Mock/`. Every number on a screen is a fixtur
 
 The first start begins with onboarding and ends on Today (`device` after 7a, `noDevice` after 7b). Later starts open the app.
 
+## Launch and app icon
+
+- **Launch sequence.** On a cold start the prototype plays the sequence drawn in "Launch 1" to "Launch 3" with the timings in `handover.md` §5: the icon tile appears in the centre, then travels to the Quick Add position and becomes that button while Today fades in. It is an overlay on `DirectionRoot` and never delays it; if Today is not ready, the tile lands on the loading state. With Reduce Motion the tile and Today cross-fade without movement. When the first start opens onboarding instead of Today, the tile fades out in place over the Welcome screen.
+- **System launch screen.** Set its colour to Cloud on this branch, so nothing flashes before the first frame. This is the only `Info.plist` change allowed.
+- **App icon.** Replace the three images of the `AppIcon` set (default, dark, tinted) with 1024 px exports of the frames "AppIcon · Default 1024", "AppIcon · Dark 1024" and "AppIcon · Tinted 1024". If a check or the icon generator (`make icon`) pins the icon, change the generator's inputs on this branch; do not bypass the check.
+
 ## What works
 
-- **Navigation** as in the Figma prototype: the four tabs, Quick Add as a sheet over any tab, the avatar opens Profile as a sheet, Profile rows open their pages, cards open their detail pages, the onboarding sequence with its branch at "What do you wear", the no-device flow (Today → Morning check-in → Today checked in; Add sleep), the announcement card (opens its target, close removes it) and the "What's new" sheet. Read the connections from Figma where the handover does not name them. Detail pages are pushed and the system back swipe works. Sheets use the system sheet with the look of "Direction/Sheet" and the height drawn.
+- **Navigation** as in the Figma prototype: the Welcome carousel (three pages, changed by swiping, the dots follow), the four tabs, Quick Add as a sheet over any tab, the avatar opens Profile as a sheet, Profile rows open their pages, cards open their detail pages, the onboarding sequence with its branch at "What do you wear", the no-device flow (Today → Morning check-in → Today checked in; Add sleep), the announcement card (opens its target, close removes it) and the "What's new" sheet. Read the connections from Figma where the handover does not name them. Detail pages are pushed and the system back swipe works. Sheets use the system sheet with the look of "Direction/Sheet" and the height drawn.
 - **Controls** hold their state in memory: select rows, toggles, the segmented switch, filter chips, the effort ruler, the three check-in questions, the sleep dial (dragging a handle changes bedtime, wake time and the duration between them; that is the user's own entry, not a score).
 - **A transition that is drawn works.** The values after it are the fixture values of the target frame.
 - **A control whose target is not drawn does nothing.** Do not invent a screen, a dialog or a text. List these controls in the README.
@@ -151,12 +158,12 @@ The first start begins with onboarding and ends on Today (`device` after 7a, `no
 ## Order (one slice each, pushed when it passes)
 
 0. **Read and plan.** `entry.md`; `plan.md`; the components and the token, type and effect values read from Figma and saved; `figma/frames.md`. No app code.
-1. **Foundation.** Tokens, type scale with the typeface switch, effects (glass, sheet), the icon set from `icons.json`, the wordmark, the string catalog, `DirectionRoot` with the Debug switch, the controls sheet, the scenario store, the no-side-effects tests, `make direction-shots` and the compare script.
+1. **Foundation.** Tokens, type scale with the typeface switch, effects (glass, sheet), the icon set from `icons.json`, the wordmark, the string catalog, `DirectionRoot` with the Debug switch, the controls sheet, the scenario store, the launch sequence, the app icon, the no-side-effects tests, `make direction-shots` and the compare script.
 2. **Components.** All 56, each with previews and a capture against its Figma component.
 3. **Tabs.** Today, Train, Fuel, Health, the tab bar, Quick Add.
 4. **Details.** Recovery detail, Sleep detail, Train · Load, Muscle groups, Select activity, Effort, Nutrition score, Nutrition · Quality, RYFT Age.
 5. **Profile.** Profile, Profile · More, RYFT Plus and the 16 pages.
-6. **Onboarding.** The 12 screens.
+6. **Onboarding.** The 14 frames: twelve steps, the Welcome carousel with its three pages.
 7. **No device.** The six screens and the check-in and Add sleep flows.
 8. **States.** Loading (4 tabs, 5 detail pages, 4 sheets), calibrating, offline, the five empty and the five error states.
 9. **Announcements.** The card and the sheet, as scenarios. Not the mechanism behind them; that is integration.
@@ -177,7 +184,7 @@ Use the fleet as `docs/AGENT_FLEET.md` describes, with its model routing. Whiche
 Stop only when a step needs me. Print the exact steps, record them in the README, and continue with everything that does not depend on them:
 
 - anything that needs Xcode's interface: a target membership, an asset catalog or resource that the synchronized folder does not pick up, a build setting
-- anything that would change signing, the bundle ID, entitlements, capabilities or `Info.plist`
+- anything that would change signing, the bundle ID, entitlements, capabilities or `Info.plist` (other than the launch screen colour)
 - a write outside the paths listed above that you cannot avoid
 
 ## Finish

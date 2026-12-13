@@ -1,7 +1,7 @@
 # RYFT · Direction: design handover for the iOS app
 
-**Status:** prototype v6 · 2026-12-12 · owner: Tim Krebs
-**Figma:** https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4 · pages `RYFT · Direction` (78 screens in seven sections plus nine German example screens, clickable) and `RYFT · Direction · Components` (56 components, variants counted singly)
+**Status:** prototype v7 · 2026-12-13 · owner: Tim Krebs
+**Figma:** https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4 · pages `RYFT · Direction` (83 screens in eight sections plus nine German example screens, clickable; an app icon sheet with three export frames) and `RYFT · Direction · Components` (56 components, variants counted singly)
 **Build instruction:** `docs/DIRECTION_UI_BUILD_PROMPT.md` in the claude.ai Project; in the app repository the same text is `docs/work/2026-12-12-direction-ui/owner-prompt.md`, next to this file (`handover.md`), `strings.json` and `icons.json` (the 61 icons of the design as SVG path markup, checked against Figma by checksum).
 **Structure source:** `docs/STRUCTURE_HANDOVER.md` (2026-11-27). Its decisions are kept: no units, location or newsletter step in onboarding, no paywall after onboarding, Profile as a sheet behind the avatar, Quick log with six actions.
 **Reference:** the 42 screenshots of 2026-11-27 were used for the screen inventory only. Layouts, copy, illustrations and the mascot are RYFT's own.
@@ -17,6 +17,7 @@ All numbers in the screens are sample data.
 5. **No invite-code step in onboarding.** Testers are already invited through TestFlight, so the step is removed. This departs from STRUCTURE_HANDOVER §4, step 3. Account leads straight to Consent.
 6. **Announcements are part of the design.** An announcement card on Today and a "What's new" sheet are drawn (§5, Announcements). How they are switched and cleaned up at integration is a proposal, see §6.
 7. **The design is implemented 1:1 as drawn in Figma.**
+8. **Launch animation, app icon and the full Welcome carousel are part of the design** (requested 2026-12-13; §5, Launch and app icon). The icon drawn is the Carbon wordmark on Volt; two alternatives are on the sheet and are not chosen.
 
 ## 1. Tokens
 
@@ -73,7 +74,7 @@ Scores are plain numerals. No dot-matrix numerals and no dot charts (user feedba
 
 ## 3. Strings, English and German
 
-Variable collection `Strings` with the modes **English** and **Deutsch**: 527 string variables, bound to about 1,230 text layers. Switching the mode on a section or a frame switches its language; the section `Deutsch · Beispiel (Modus Deutsch)` shows seven screens in German and the section `Announcements` two more. The whole collection is exported as `strings.json` (key, English, German; checked against Figma by checksum on 2026-12-12). The variable names (for example `morning_check_in`) are a starting point for the keys in a string catalog.
+Variable collection `Strings` with the modes **English** and **Deutsch**: 531 string variables, bound to about 1,270 text layers. Switching the mode on a section or a frame switches its language; the section `Deutsch · Beispiel (Modus Deutsch)` shows seven screens in German and the section `Announcements` two more. The whole collection is exported as `strings.json` (key, English, German; 527 entries checked against Figma by checksum on 2026-12-12, the four strings of the Welcome pages 2 and 3 added on 2026-12-13). The variable names (for example `morning_check_in`) are a starting point for the keys in a string catalog.
 
 - German uses "du". Tabs: Heute, Training, Ernährung, Gesundheit. Recovery = Erholung, Strain = Belastung, Readiness = Bereitschaft, Quick Add = Schnell-Log, What's new = Neuigkeiten.
 - Where the same English string needs a shorter German form in a tile, a second variable ends in `_tile`.
@@ -116,15 +117,17 @@ Instances are used for the tab bar, all buttons, circle buttons, progress, toggl
 
 ## 5. Screens
 
-Flow starting points in Figma: **Onboarding**, **App** (Today), **No device** (Today, morning), **Loading** (Today · Loading, moves on by itself after 1.6 s), **Deutsch**, **Announcement card** and **What's new sheet**.
+Flow starting points in Figma: **Onboarding**, **App** (Today), **No device** (Today, morning), **Loading** (Today · Loading, moves on by itself after 1.6 s), **Deutsch**, **Announcement card**, **What's new sheet** and **Launch**.
 
 ### Onboarding (`140:1321`)
 
-Twelve screens. The numbers are the frame names in Figma; they no longer match the step numbers in STRUCTURE_HANDOVER §4.
+Fourteen frames for twelve steps: the Welcome carousel has three pages. The numbers are the frame names in Figma; they no longer match the step numbers in STRUCTURE_HANDOVER §4.
 
 | Screen | Node | State |
 |---|---|---|
-| 1 · Welcome | `132:591` | restyle `WelcomeView`; one of three pages drawn |
+| 1 · Welcome (1 of 3) | `132:591` | restyle `WelcomeView`. Readiness: "Know what your body is ready for." |
+| 1 · Welcome (2 of 3) | `167:1873` | Sleep: "Understand your nights." |
+| 1 · Welcome (3 of 3) | `167:1947` | Train and fuel: "Train and eat for the day you have." |
 | 2 · Account | `132:653` | Apple and Google only; leads to Consent |
 | 3 · Consent | `132:749` | exists; legal text unchanged from the app |
 | 4 · Goal | `132:795` | new; profile field and `API.md` entry |
@@ -136,6 +139,8 @@ Twelve screens. The numbers are the frame names in Figma; they no longer match t
 | 9 · Connected | `132:1154` | new; counts from `TrackerCheck` |
 | 10 · Notifications | `132:1212` | new |
 | 11 · All set | `132:1262` | new |
+
+The Welcome carousel: one layout, three pages. Per page the picture (one coloured score card, two tiles, one banner), the headline and the text change; the wordmark, the dots and both buttons stay in place. The active dot is the 18 pt Carbon bar, the others are 6 pt grey. The pages change by swiping; nothing advances by itself. "Get started" and "I have an account" are on every page and lead to Account.
 
 ### App (`140:1322`, `140:1323`)
 
@@ -217,9 +222,29 @@ Two temporary surfaces. Both are drawn in English and, as a clone in Deutsch mod
 - The entries of the sheet are the same as on Profile → What's new (`138:1667`), which keeps them readable later.
 - The sample announcement ("Bedtime and wake") and the three sheet entries are placeholders.
 
+### Launch and app icon (`168:1877`)
+
+| Frame | Node | What it shows |
+|---|---|---|
+| Launch 1 · System launch screen | `168:1878` | What iOS shows before the app runs: the Cloud ground, nothing else |
+| Launch 2 · Mark | `168:2026` | The app icon as a 112 pt tile in the centre: Volt, radius 25, the Carbon wordmark 74 pt wide |
+| Launch 3 · Hand-off to Today | `168:2174` | Today is in place and the tile has become the Quick Add button (56 pt circle at its position in the tab bar, the plus in place of the wordmark) |
+| App icon · Overview | `168:2342` | The icon in its three appearances, at small sizes, on a light and a dark home screen, and two alternatives |
+| AppIcon · Default, Dark, Tinted 1024 | `168:2327`, `168:2332`, `168:2337` | Export frames, 1024 × 1024, full squares without rounded corners |
+
+Launch sequence, as linked in Figma (flow **Launch**):
+
+1. The tile fades in and grows from 64 to 112 pt: 0.35 s, ease out.
+2. It holds for 0.6 s.
+3. It moves to the Quick Add position and shrinks to the 56 pt circle while Today fades in; the wordmark fades out and the plus fades in: 0.5 s, ease in and out.
+
+Rules: the sequence is an overlay on the root and never delays it; if Today is not ready, the tile lands on the loading state. It plays on a cold start only. With Reduce Motion the tile and Today cross-fade without movement. The system launch screen is the Cloud colour, so there is no flash before the first frame.
+
+App icon: the wordmark "RYFT" (Unbounded Bold, as a vector, 67 % of the tile width, centred) in Carbon on Volt. Dark appearance: Volt wordmark on Carbon. Tinted appearance: white wordmark on Carbon, for iOS to tint. Two layers (ground, wordmark), so a layered icon can be built from the same parts.
+
 The German example section `148:1648` holds the seven tab and detail screens in Deutsch mode.
 
-Not drawn: the other two Welcome pages, loading and error states for every remaining page (the patterns above apply), the coach's Why sheet and status switch, Log meal, Scan barcode, workout recording, Dynamic Type sizes, an announcement card on tabs other than Today.
+Not drawn: loading and error states for every remaining page (the patterns above apply), the coach's Why sheet and status switch, Log meal, Scan barcode, workout recording, Dynamic Type sizes, an announcement card on tabs other than Today.
 
 ## 6. The UI-only build and the integration after it
 
