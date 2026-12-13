@@ -18,14 +18,16 @@ struct DirectionTrain: View {
                 summary(active: true)
             }
             activities
+                .directionRoute(.effort, id: "direction.train.activity")
             performance
+                .directionRoute(.trainLoad, id: "direction.train.strain")
         }
     }
 
     private func summary(active: Bool) -> some View {
         let title: LocalizedStringKey = active ? "active_time" : "steps"
-        let percent = DirectionDeviceFixtures.percent(active ? train.activePercent : train.stepPercent)
-        let stepGoal = DirectionDeviceFixtures.integer(train.stepGoal, locale: DirectionDeviceFixtures.languageLocale(locale))
+        let percent = DirectionDeviceFixtures.percent(active ? train.activePercent : train.stepPercent, locale: locale)
+        let stepGoal = DirectionDeviceFixtures.integer(train.stepGoal, locale: locale)
         let goal = active ? String.localizedStringWithFormat(String(localized: "target_150_min", table: "Direction"), train.minuteGoal.formatted())
             : String.localizedStringWithFormat(String(localized: "goal_10_000", table: "Direction"), stepGoal)
         return DirectionCard {
@@ -38,7 +40,7 @@ struct DirectionTrain: View {
                 }
                 .frame(minHeight: DirectionTrainMetrics.titleSlot, alignment: .top)
                 HStack(alignment: .firstTextBaseline, spacing: DirectionTrainMetrics.minuteUnitGap) {
-                    Text(String(DirectionDeviceFixtures.integer(active ? train.activeMinutes : train.steps))).directionText(.scoreM)
+                    Text(String(DirectionDeviceFixtures.integer(active ? train.activeMinutes : train.steps, locale: locale))).directionText(.scoreM)
                     if active { Text(String(UnitDuration.minutes.symbol)).directionText(.label).foregroundStyle(DirectionColor.muted) }
                 }
                 .padding(.leading, -DirectionStroke.hairline)
@@ -108,7 +110,7 @@ struct DirectionTrain: View {
     }
 
     private func activityRow(strength: Bool) -> some View {
-        let distance = train.runDistance.formatted(.number.served(digits: 1).locale(DirectionDeviceFixtures.languageLocale(locale)))
+        let distance = train.runDistance.formatted(.number.served(digits: 1).locale(locale))
         let title = strength ? String(localized: "strength_upper_body", table: "Direction")
             : String.localizedStringWithFormat(String(localized: "run_5_0_km", table: "Direction"), distance)
         let detail = strength ? String.localizedStringWithFormat(String(localized: "strength_session_detail", table: "Direction"),
@@ -144,8 +146,8 @@ struct DirectionTrain: View {
     }
 
     private var performance: some View {
-        let value = train.performance.formatted(.number.served(digits: 1).locale(DirectionDeviceFixtures.readoutLocale))
-        let delta = train.performanceDelta.formatted(.percent.scale(1).sign(strategy: .always()).locale(DirectionDeviceFixtures.languageLocale(locale)))
+        let value = train.performance.formatted(.number.served(digits: 1).locale(locale))
+        let delta = train.performanceDelta.formatted(.percent.scale(1).sign(strategy: .always()).locale(locale))
         let period = String.localizedStringWithFormat(String(localized: "last_7_days", table: "Direction"), fixture.comparisonDays)
         return DirectionCard {
             VStack(alignment: .leading, spacing: 0) {

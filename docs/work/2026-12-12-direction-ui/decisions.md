@@ -224,6 +224,43 @@ D-L14.
   Figma; the prototype closes the sheet over the tab it opened from, as the owner prompt asks ("Quick Add as a sheet
   over any tab").
 
+## Lead (slice 4, 2026-12-13)
+
+- **D-L37. Three of the nine detail pages are covers, not pushes.** The brief says "each pushed from its card". The
+  interaction reads of batch 8 (#218–#226) say otherwise for three of them, and the plan's rule is that the read wins.
+  - Figma's `SLIDE_IN` (Recovery detail, Sleep detail, Train · Load, RYFT Age, Nutrition score, Nutrition · Quality,
+    and Effort inside Select activity) is a push in the tab's own `NavigationStack(path:)`. The system back swipe works,
+    and the drawn Back circle button pops. Train · Load's left button is named "Calendar" in Figma but goes back to
+    Train with `SLIDE_IN RIGHT`, so it pops too.
+  - Figma's `MOVE_IN TOP` on a full-height frame with a Close button (Muscle groups, Select activity, and Effort from
+    Train's activity card) is a `.fullScreenCover`, which is what the frames draw: no sheet chrome, no dimmed page
+    behind. Close dismisses; there is no back swipe there, as in the frame.
+  - Effort's Close, Save and Skip lead to Train in Figma from both entry paths, so they dismiss the cover and select the
+    Train tab at its root.
+  - Quick Add's Start workout and Add activity dismiss the sheet first and present Select activity after the dismissal,
+    so there is never a sheet and a cover at once.
+  - The pushed pages show the tab bar, as drawn. A tab tap selects the tab; a tap on the current tab pops it to its root
+    (Figma: "Hit Today" → Today).
+- **D-L38. Every number follows the current locale.** The first RYFT Age capture showed German decimals in English, and
+  the German Recovery and Sleep pages showed "14.2" as their German frames still draw it. The owner prompt's "Numbers
+  and dates" rule wins over the German frames' sample values, so English shows "28.4" and German "28,4" and "14,2".
+  - It also gives German percentages their locale's space ("82 %"), so the German tab captures of slice 3 changed
+    there. Every German capture still fits.
+- **D-L42. Today's dock glass after slice 4.** Slice 4 moved Today's glow into the page and keyed the dock's cutout on
+  geometry, so a push and a back swipe no longer drop them. The dock's blurred backdrop now samples slightly different
+  pixels (9,652 of the 1x pixels around the dock against slice 3 round 5). The layout is unchanged and the Focus card is
+  white again. The difference is in the accepted glass class (D-L21).
+- **D-L39. Effort labels.** The `Direction` table has a label and a line only for 7 ("Hard", the drawn value). At other
+  values the page shows the number and "of 10" and no label, rather than an invented one. VoiceOver names the value at
+  every step. Filled steps 8–10 take step 7's opacity, the last one the frame draws.
+- **D-L40. The body figures' two greys stay literal.** `#D6D6DC` and `#E7E7EC` (D-L25) are the SVGs' own fills for the
+  figure's outline and inactive groups, not tokens in the Figma collection. They stay in `Design/Generated/`, which the
+  literal scan allows. The three state colours are the tokens Recovery `#24A567` (Fresh), Sleep `#7862E9`
+  (Recovering) and Strain `#FF6334` (Loaded), read from `133:1231/1234/1237`, each at the group opacity of the SVG.
+- **D-L41. Figma budget, slice 4.** Ten calls, #217–#226 on 2026-12-13: one `create_session` and nine
+  `get_interaction_context` reads, one per detail frame. Together with #199–#216 that makes 28 calls today, which
+  leaves about 172 for the slices after this one.
+
 ## Lead (slice 0, 2026-12-12)
 
 - **D-L1. Inputs and setup.**

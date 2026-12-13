@@ -17,6 +17,22 @@ enum DirectionShot {
     enum Screen: String, CaseIterable, Sendable {
         case specimen, today, train, fuel, health
         case quickAdd = "quick-add"
+        case recoveryDetail = "recovery-detail"
+        case sleepDetail = "sleep-detail"
+        case trainLoad = "train-load"
+        case muscleGroups = "muscle-groups"
+        case selectActivity = "select-activity"
+        case effort
+        case nutritionScore = "nutrition-score"
+        case nutritionQuality = "nutrition-quality"
+        case ryftAge = "ryft-age"
+
+        var capturesAX3: Bool {
+            switch self {
+            case .specimen, .today, .train, .fuel, .health: true
+            default: false
+            }
+        }
     }
 
     enum TextSize: String, Sendable {
@@ -58,9 +74,9 @@ enum DirectionShot {
     static let typeface = DirectionTypeface.inter
     static let launchArguments = ["RYFT", DirectionLaunchOptions.fontArgument, typeface.rawValue]
 
-    /// Quick Add has default captures. The tab and the specimen also exercise AX3.
+    /// The four journals and the specimen also exercise AX3.
     nonisolated static let shots: [Shot] = Screen.allCases.flatMap { screen in
-        let sizes: [TextSize] = screen == .quickAdd ? [.standard] : [.standard, .ax3]
+        let sizes: [TextSize] = screen.capturesAX3 ? [.standard, .ax3] : [.standard]
         return sizes.map { Shot(screen: screen, size: $0) }
     }
 }
@@ -102,26 +118,23 @@ enum DirectionShotRenderer {
     @ViewBuilder private static func screen(_ screen: DirectionShot.Screen, defaults: DirectionDefaults) -> some View {
         switch screen {
         case .specimen: DirectionSpecimen().directionPresented(typeface: DirectionShot.typeface)
-        case .today, .train, .fuel, .health, .quickAdd:
+        default:
             DirectionRoot(defaults: defaults, arguments: DirectionShot.launchArguments, showsQuickAdd: screen == .quickAdd)
         }
     }
 
-    static func render(_ shot: DirectionShot.Shot, defaults: DirectionDefaults, in scene: UIWindowScene) async throws -> Capture {
+    static func render(_ shot: DirectionShot.Shot, defaults: DirectionDefaults, locale: Locale, in scene: UIWindowScene) async throws -> Capture {
         let root = screen(shot.screen, defaults: defaults).environment(\.dynamicTypeSize, shot.size.dynamicType)
+            .environment(\.locale, locale)
         let frame = CGRect(origin: .zero, size: DirectionShot.size)
-        if let tab = DirectionTab(rawValue: shot.screen.rawValue), tab != .today {
+        if !shot.screen.activationPath.isEmpty {
             var capture: Capture?
             try await HostedWindow.run(width: frame.width, height: frame.height, bottomInset: 0,
                                        typeSize: shot.size.dynamicType, category: shot.size.category, Color.clear) { hosted in
                 hosted.window.overrideUserInterfaceStyle = .light
                 hosted.host.rootView = AnyView(Color.clear)
                 capture = try await draw(shot, root: AnyView(root), window: hosted.window, host: hosted.host) {
-                    let identifier = "direction.tab.\(tab.rawValue)"
-                    try await hosted.wait(identifier) { hosted.nodes().contains { $0.identifier == identifier } }
-                    let button = try #require(hosted.nodes().first { $0.identifier == identifier })
-                    try #require(button.activate())
-                    try await hosted.wait("selected \(identifier)") { hosted.nodes().contains { $0.identifier == identifier && $0.isSelected } }
+                    try await shot.screen.open(in: hosted)
                 }
             }
             return try #require(capture)
@@ -163,12 +176,25 @@ enum DirectionShotRenderer {
         window.layoutIfNeeded()
         try await selectTab()
 
+        let capturesCover = [.muscleGroups, .selectActivity, .effort].contains(shot.screen)
         // Until the layout has stopped moving (a few run-loop turns, as the hosted tests wait), not for a fixed time.
-        if shot.screen == .quickAdd {
-            try await HostedSettling.until("the Quick Add sheet to finish presenting", polls: 120) {
+        if shot.screen == .quickAdd || capturesCover {
+            try await HostedSettling.until("the requested presentation to finish", polls: 120) {
                 guard let sheet = host.presentedViewController else { return false }
                 return sheet.viewIfLoaded?.window === window && !sheet.isBeingPresented
             }
+        }
+        // A full-screen presentation has its own safe area. UIKit can remove the presenting host from the window.
+        let visible = capturesCover ? try #require(host.presentedViewController) : host
+        if capturesCover {
+            window.layoutIfNeeded()
+            let current = visible.view.safeAreaInsets
+            let extra = visible.additionalSafeAreaInsets
+            visible.additionalSafeAreaInsets = UIEdgeInsets(top: extra.top + wanted.top - current.top,
+                                                           left: extra.left + wanted.left - current.left,
+                                                           bottom: extra.bottom + wanted.bottom - current.bottom,
+                                                           right: extra.right + wanted.right - current.right)
+            window.layoutIfNeeded()
         }
         try await HostedSettling.untilQuiet(movingSamples: 120, sample: { sample(window) })
 
@@ -180,7 +206,7 @@ enum DirectionShotRenderer {
         let image = UIGraphicsImageRenderer(bounds: frame, format: format).image { _ in
             window.drawHierarchy(in: frame, afterScreenUpdates: true)
         }
-        return Capture(image: image, safeArea: host.view.safeAreaInsets)
+        return Capture(image: image, safeArea: visible.view.safeAreaInsets)
     }
 
     /// Keep a full-size hosting view throughout. Move it behind a screen-sized window in whole-point
@@ -268,7 +294,9 @@ struct DirectionShotNameTests {
             #expect(names == ["specimen-\(language)-default", "specimen-\(language)-ax3", "today-\(language)-default",
                               "today-\(language)-ax3", "train-\(language)-default", "train-\(language)-ax3",
                               "fuel-\(language)-default", "fuel-\(language)-ax3", "health-\(language)-default",
-                              "health-\(language)-ax3", "quick-add-\(language)-default"])
+                              "health-\(language)-ax3", "quick-add-\(language)-default"] +
+                ["recovery-detail", "sleep-detail", "train-load", "muscle-groups", "select-activity", "effort",
+                 "nutrition-score", "nutrition-quality", "ryft-age"].map { "\($0)-\(language)-default" })
         }
     }
 
@@ -299,7 +327,8 @@ struct DirectionShotFormatTests {
         let suite = try #require(UserDefaults(suiteName: name))
         defer { suite.removePersistentDomain(forName: name) }
         let shot = DirectionShot.Shot(screen: .specimen, size: .standard)
-        let capture = try await DirectionShotRenderer.render(shot, defaults: DirectionDefaults(store: suite), in: scene)
+        let locale = Locale(identifier: "en_US")
+        let capture = try await DirectionShotRenderer.render(shot, defaults: DirectionDefaults(store: suite), locale: locale, in: scene)
         let image = capture.image
 
         // The format: 8 bits per channel, sRGB, in the image and in the PNG that is attached.
@@ -390,7 +419,8 @@ struct DirectionScreenshotTests {
         let suite = try #require(UserDefaults(suiteName: suiteName))
         defer { suite.removePersistentDomain(forName: suiteName) }
 
-        let capture = try await DirectionShotRenderer.render(shot, defaults: DirectionDefaults(store: suite), in: scene)
+        let locale = Locale(identifier: language == "de" ? "de_DE" : "en_US")
+        let capture = try await DirectionShotRenderer.render(shot, defaults: DirectionDefaults(store: suite), locale: locale, in: scene)
         let image = capture.image
         #expect(image.size == DirectionShot.size, "\(image.size)")
         #expect(image.scale == DirectionShot.scale, "\(image.scale)")

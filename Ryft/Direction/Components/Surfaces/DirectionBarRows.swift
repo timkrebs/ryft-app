@@ -23,12 +23,14 @@ struct DirectionStageRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .caption) private var percentWidth = DirectionSurfaceMetrics.stagePercentWidth
     private let title: LocalizedStringKey
+    private let trailingPercentColumn: CGFloat?
     private let duration: String
     private let percentage: String
     private let fraction: CGFloat
     private let tint: Color
 
-    init(_ title: LocalizedStringKey, duration: String, percentage: String, fraction: CGFloat, tint: Color) {
+    init(_ title: LocalizedStringKey, duration: String, percentage: String, fraction: CGFloat, tint: Color, trailingPercentColumn: CGFloat? = nil) {
+        self.trailingPercentColumn = trailingPercentColumn
         self.title = title
         self.duration = duration
         self.percentage = percentage
@@ -67,11 +69,23 @@ struct DirectionStageRow: View {
     private var values: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             Text(String(duration)).directionText(.captionMedium)
-                .frame(minWidth: typeSize.isAccessibilitySize ? nil : DirectionSurfaceMetrics.stageDurationColumn, alignment: .leading)
-            Text(String(percentage)).directionText(.caption).foregroundStyle(DirectionColor.muted)
-                .fixedSize(horizontal: true, vertical: false)
-                .frame(width: typeSize.isAccessibilitySize ? nil : percentWidth, alignment: .leading)
-                .frame(minWidth: typeSize.isAccessibilitySize ? DirectionSurfaceMetrics.stagePercentColumn : nil, alignment: .trailing)
+                .frame(minWidth: typeSize.isAccessibilitySize ? nil : DirectionSurfaceMetrics.stageDurationColumn,
+                       alignment: trailingPercentColumn == nil ? .leading : .trailing)
+            let percent = Text(String(percentage)).directionText(.caption).foregroundStyle(DirectionColor.muted)
+            if typeSize.isAccessibilitySize || trailingPercentColumn != nil {
+                percent.fixedSize()
+                    .offset(x: typeSize.isAccessibilitySize ? 0 : DirectionDetailMetrics.stagePercentOutset)
+                    .frame(minWidth: typeSize.isAccessibilitySize ? DirectionSurfaceMetrics.stagePercentColumn : trailingPercentColumn, alignment: .trailing)
+            } else {
+                // Reserve the master's slot. Wider localized runs can grow beyond it.
+                percent.fixedSize().hidden()
+                    .padding(.trailing, -DirectionSurfaceMetrics.stagePercentFit)
+                    .frame(minWidth: percentWidth)
+                    .overlay(alignment: .leading) {
+                        percent.lineLimit(1).allowsTightening(true)
+                            .minimumScaleFactor(percentWidth / (percentWidth + DirectionSurfaceMetrics.stagePercentFit))
+                    }
+            }
         }
     }
 }

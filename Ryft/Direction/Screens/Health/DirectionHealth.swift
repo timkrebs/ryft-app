@@ -19,6 +19,7 @@ enum DirectionFocusMetric: String, CaseIterable {
 }
 
 struct DirectionHealth: View {
+    @Environment(\.locale) private var locale
     private let fixture: DirectionDeviceFixtures
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var selected = DirectionFocusMetric.hrv
@@ -89,7 +90,7 @@ struct DirectionHealth: View {
         let value = (hrv ? fixture.hrv : health.restingHeartRate).formatted()
         let unit = hrv ? UnitDuration.milliseconds.symbol : String(localized: "unit_bpm", table: "Direction")
         let bpm = health.heartRateDelta.formatted().replacingOccurrences(of: "-", with: "−")
-        let signed = hrv ? fixture.signedDelta
+        let signed = hrv ? fixture.signedDelta(locale: locale)
             : String.localizedStringWithFormat(String(localized: "heart_rate_bpm", table: "Direction"), bpm)
         let delta = String.localizedStringWithFormat(String(localized: "delta_vs_days", table: "Direction"), signed, fixture.comparisonDays.formatted())
         return VStack(alignment: .leading, spacing: 0) {
@@ -132,7 +133,7 @@ struct DirectionHealth: View {
                         .accessibilityHidden(true)
                     Text("sleep", tableName: "Direction").directionText(.labelMedium)
                     Spacer(minLength: 0)
-                    Text(String(fixture.durationLabel))
+                    Text(String(fixture.durationLabel(locale: locale)))
                         .directionText(.label).foregroundStyle(DirectionColor.muted)
                     DirectionIconView(.right).accessibilityHidden(true)
                 }

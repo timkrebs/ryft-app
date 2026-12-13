@@ -2,6 +2,7 @@
 import SwiftUI
 
 struct DirectionHealthTiles: View {
+    @Environment(\.locale) private var locale
     private let fixture: DirectionDeviceFixtures
     @Environment(\.dynamicTypeSize) private var typeSize
     private var health: DirectionHealthFixture { fixture.health }
@@ -11,11 +12,12 @@ struct DirectionHealthTiles: View {
     var body: some View {
         let column = GridItem(.flexible(), spacing: DirectionSpacing.cardGap)
         LazyVGrid(columns: Array(repeating: column, count: typeSize.isAccessibilitySize ? 1 : 2), spacing: DirectionSpacing.cardGap) {
-            let duration = fixture.durationLabel
-            metric(.sleep, value: duration, change: DirectionDeviceFixtures.percent(fixture.sleepScore)) {
+            let duration = fixture.durationLabel(locale: locale)
+            metric(.sleep, value: duration, change: DirectionDeviceFixtures.percent(fixture.sleepScore, locale: locale)) {
                 bars(.sleep, heights: health.sleepBars, value: duration)
             }
-            let oxygen = DirectionDeviceFixtures.percent(health.oxygenPercent)
+            .directionRoute(.sleepDetail, id: "direction.health.sleep")
+            let oxygen = DirectionDeviceFixtures.percent(health.oxygenPercent, locale: locale)
             metric(.spo2, value: oxygen, change: nil) {
                 bars(.spo2, heights: health.oxygenBars, value: oxygen)
             }
@@ -27,11 +29,12 @@ struct DirectionHealthTiles: View {
                                size: DirectionHealthMetrics.temperaturePlot)
             }
             trends
+                .directionRoute(.ryftAge, id: "direction.health.trends")
         }
     }
 
     private func celsius(_ temperature: Double) -> String {
-        let value = temperature.formatted(.number.served(digits: 1).locale(DirectionDeviceFixtures.readoutLocale))
+        let value = temperature.formatted(.number.served(digits: 1).locale(locale))
             .replacingOccurrences(of: "-", with: "−")
         return String.localizedStringWithFormat(String(localized: "temperature_celsius", table: "Direction"), value)
     }

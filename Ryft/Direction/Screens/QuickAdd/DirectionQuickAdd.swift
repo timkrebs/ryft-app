@@ -3,6 +3,7 @@ import SwiftUI
 
 struct DirectionQuickAdd: View {
     private let fixture: DirectionDeviceFixtures
+    @Environment(\.directionOpen) private var open
     private let logMeal: () -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -54,6 +55,9 @@ struct DirectionQuickAdd: View {
                 if action == .logMeal {
                     Button(action: logMeal) { tile(action) }
                         .buttonStyle(.plain)
+                } else if action == .startWorkout || action == .addActivity {
+                    Button { open(.selectActivity) } label: { tile(action) }.buttonStyle(.plain)
+                        .accessibilityIdentifier(action == .startWorkout ? "direction.quick.start" : "direction.quick.activity")
                 } else {
                     tile(action)
                 }

@@ -4,23 +4,26 @@ import SwiftUI
 struct DirectionSettingsRow: View {
     enum DirectionAccessory {
         case chevron(() -> Void)
+        case contribution(String, Color)
         case toggle(Binding<Bool>)
     }
 
     private let title: LocalizedStringKey
     private let subtitle: String?
     private let value: LocalizedStringKey?
+    private let formattedValue: String?
     private let icon: DirectionIcon
     private let tint: Color
     private let tile: Color
     private let accessory: DirectionAccessory
 
     init(_ title: LocalizedStringKey, icon: DirectionIcon, subtitle: String? = nil, value: LocalizedStringKey? = nil,
-         tint: Color = DirectionColor.carbon, tile: Color = DirectionColor.cloud, accessory: DirectionAccessory) {
+         formattedValue: String? = nil, tint: Color = DirectionColor.carbon, tile: Color = DirectionColor.cloud, accessory: DirectionAccessory) {
         self.title = title
         self.icon = icon
         self.subtitle = subtitle
         self.value = value
+        self.formattedValue = formattedValue
         self.tint = tint
         self.tile = tile
         self.accessory = accessory
@@ -47,6 +50,13 @@ struct DirectionSettingsRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+        case let .contribution(delta, color):
+            HStack {
+                label
+                DirectionDetailState(delta, tint: color, style: .cardTitle)
+                    .padding(.trailing, DirectionDetailMetrics.cardInset - DirectionSpacing.cardPadding)
+                    .offset(y: -DirectionDetailMetrics.ageFactorLift)
+            }.accessibilityElement(children: .combine)
         case let .toggle(isOn):
             Toggle(isOn: isOn) { label }
                 .toggleStyle(DirectionToggleStyle())
@@ -67,7 +77,11 @@ struct DirectionSettingsRow: View {
             }
             .padding(.vertical, subtitle == nil ? 0 : DirectionSurfaceMetrics.settingsTextTop)
             .frame(maxWidth: .infinity, minHeight: subtitle == nil ? nil : DirectionHeight.listRowTwoLines, alignment: .topLeading)
-            if let value { Text(value, tableName: "Direction").directionText(.bodyM).foregroundStyle(DirectionColor.muted) }
+            if let formattedValue {
+                Text(String(formattedValue)).directionText(.bodyM).foregroundStyle(DirectionColor.muted)
+            } else if let value {
+                Text(value, tableName: "Direction").directionText(.bodyM).foregroundStyle(DirectionColor.muted)
+            }
         }
     }
 }

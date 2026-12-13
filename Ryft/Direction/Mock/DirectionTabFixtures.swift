@@ -37,11 +37,6 @@ struct DirectionFuelFixture {
     let eaten = 1845
     let burned = 2382
     let remaining = 537
-    let macros: [(title: LocalizedStringKey, grams: Int, goal: Int, fill: CGFloat, tint: Color)] = [
-        ("protein", 112, 160, 123.2 / 176, DirectionColor.strain),
-        ("carbs", 198, 260, 134.031 / 176, DirectionColor.carbon),
-        ("fat", 64, 90, 125.156 / 176, DirectionFuelMetrics.fat),
-    ]
     let meals = [
         DirectionMealFixture(title: "breakfast", foods: "greek_yogurt_berries_oats", kcal: 420,
                              badgeMinWidth: DirectionFuelMetrics.breakfastBadgeWidth, icon: .bowl),
@@ -50,6 +45,16 @@ struct DirectionFuelFixture {
         DirectionMealFixture(title: "dinner", foods: "salmon_rice_broccoli", kcal: 785,
                              badgeMinWidth: DirectionFuelMetrics.dinnerBadgeWidth, icon: .bowl),
     ]
+
+    let macros: [(title: LocalizedStringKey, grams: Int, goal: Int, fill: CGFloat, tint: Color)]
+
+    init(fatTint: Color = DirectionFuelMetrics.fat) {
+        macros = [
+            ("protein", 112, 160, 123.2 / 176, DirectionColor.strain),
+            ("carbs", 198, 260, 134.031 / 176, DirectionColor.carbon),
+            ("fat", 64, 90, 125.156 / 176, fatTint),
+        ]
+    }
 }
 
 struct DirectionHealthFixture {

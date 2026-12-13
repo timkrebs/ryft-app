@@ -12,9 +12,15 @@ struct DirectionFilterChip: View {
     private let dotLabel: LocalizedStringKey
     private let action: () -> Void
 
+    private let frameWidth: CGFloat?
+    private let dotColor: Color?
+    private let large: Bool
     private let focusIcon: AnyView?
 
     init(_ title: LocalizedStringKey, state: DirectionChipState, dotLabel: LocalizedStringKey = "recovery", action: @escaping () -> Void) {
+        frameWidth = nil
+        dotColor = state == .dot ? DirectionColor.recovery : nil
+        large = false
         focusIcon = nil
         self.title = title
         self.state = state
@@ -27,7 +33,21 @@ struct DirectionFilterChip: View {
         state = selected ? .active : .normal
         dotLabel = title
         self.action = action
+        frameWidth = nil
+        dotColor = nil
+        large = false
         self.focusIcon = AnyView(focusIcon())
+    }
+
+    init(_ title: LocalizedStringKey, selected: Bool, width: CGFloat, dot: Color? = nil, large: Bool = false, action: @escaping () -> Void) {
+        self.title = title
+        state = selected ? .active : .normal
+        dotLabel = title
+        dotColor = dot
+        frameWidth = width
+        self.large = large
+        self.action = action
+        focusIcon = nil
     }
 
     var body: some View {
@@ -52,24 +72,27 @@ struct DirectionFilterChip: View {
 
     private var standardChip: some View {
         HStack(spacing: DirectionControlMetrics.dotGap) {
-            if state == .dot {
-                Circle().fill(DirectionColor.recovery)
+            if let dotColor {
+                Circle().fill(dotColor)
                     .frame(width: DirectionControlMetrics.dot, height: DirectionControlMetrics.dot)
                     .accessibilityHidden(true)
             }
-            Text(title, tableName: "Direction").directionText(.labelMedium)
-                .foregroundStyle(state == .active ? DirectionColor.pure : DirectionColor.carbon)
+            Text(title, tableName: "Direction").directionText(large ? .bodyMMedium : .labelMedium)
+                .foregroundStyle(state == .active && dotColor == nil ? DirectionColor.pure : DirectionColor.carbon)
         }
-        .padding(.horizontal, state == .dot ? DirectionControlMetrics.dotChipInset : DirectionControlMetrics.chipInset)
-        .frame(minWidth: state == .dot ? DirectionControlMetrics.dotChipWidth : DirectionControlMetrics.chipWidth,
-               minHeight: DirectionHeight.chip, alignment: .leading)
-        .background(state == .active ? DirectionColor.carbon : DirectionColor.pure, in: Capsule(style: .circular))
+        .padding(.horizontal, dotColor != nil ? DirectionControlMetrics.dotChipInset : DirectionControlMetrics.chipInset)
+        .frame(minWidth: frameWidth ?? (state == .dot ? DirectionControlMetrics.dotChipWidth : DirectionControlMetrics.chipWidth),
+               minHeight: large ? DirectionCoverMetrics.chipHeight : DirectionHeight.chip, alignment: frameWidth == nil ? .leading : .center)
+        .background(state == .active && dotColor == nil ? DirectionColor.carbon : DirectionColor.pure, in: Capsule(style: .circular))
         .overlay {
-            if state != .active { Capsule(style: .circular).strokeBorder(DirectionColor.hairline, lineWidth: DirectionStroke.hairline) }
+            if state != .active || dotColor != nil {
+                Capsule(style: .circular).strokeBorder(state == .active ? DirectionColor.carbon : DirectionColor.hairline,
+                                                      lineWidth: state == .active ? DirectionStroke.selected : DirectionStroke.hairline)
+            }
         }
         .frame(minWidth: DirectionHeight.hitArea, minHeight: DirectionHeight.hitArea)
         // Avoid losing a fraction of a point when UIKit converts the target to screen coordinates.
-        .padding(.bottom, 1 / displayScale)
+        .padding(.bottom, frameWidth == nil ? 1 / displayScale : 0)
         .contentShape(Rectangle())
     }
 }

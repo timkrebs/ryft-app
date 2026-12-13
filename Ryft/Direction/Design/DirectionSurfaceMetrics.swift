@@ -17,6 +17,7 @@ enum DirectionSurfaceMetrics {
     static let settingsIcon: CGFloat = 18
     static let settingsTextTop: CGFloat = 11 // 131:836
     static let settingsTitleSlot: CGFloat = 32 - 11 // 131:836/837
+    static let factorTileOpacity = 36.0 / 255 // 134:1206, 1214, 1222
     static let recoveryTint = DirectionColor.recovery.opacity(36.0 / 255)
     static let valueChevronGap: CGFloat = 6
 
@@ -34,6 +35,8 @@ enum DirectionSurfaceMetrics {
     static let stageValuesColumn: CGFloat = 105
     static let stageDurationColumn: CGFloat = 304 - 245
     static let stagePercentWidth: CGFloat = 329 - 304
+    // 131:856–857: the native Inter run needs up to 2 pt of tightening inside the 25 pt slot.
+    static let stagePercentFit: CGFloat = 2
     static let stagePercentColumn: CGFloat = 45 // spacing in the stacked accessibility layout
     static let macroLabelColumn: CGFloat = 66
     static let macroTrackHeight: CGFloat = 9

@@ -41,8 +41,9 @@ import runpy
 sizes = runpy.run_path("scripts/direction-compare.py")["component_sizes"]()
 images = Path(sys.argv[1])
 expected = {f"{screen}-{lang}-{size}.png": (1179, 2556)
-            for screen in ("specimen", "today", "train", "fuel", "health", "quick-add") for lang in ("en", "de")
-            for size in (("default",) if screen == "quick-add" else ("default", "ax3"))}
+            for screen in ("specimen", "today", "train", "fuel", "health", "quick-add", "recovery-detail", "sleep-detail",
+                           "train-load", "muscle-groups", "select-activity", "effort", "nutrition-score", "nutrition-quality", "ryft-age") for lang in ("en", "de")
+            for size in (("default", "ax3") if screen in ("specimen", "today", "train", "fuel", "health") else ("default",))}
 expected.update({f"component-{slug}.png": (3*w, 3*h) for slug, (w, h) in sizes.items()})
 for name, dimensions in expected.items():
     path = images / name
@@ -53,7 +54,7 @@ for name, dimensions in expected.items():
 PYTHON
 mkdir -p "$out/components"
 # Replace only the named attachments, after both languages succeeded.
-for screen in specimen today train fuel health quick-add; do
+for screen in specimen today train fuel health quick-add recovery-detail sleep-detail train-load muscle-groups select-activity effort nutrition-score nutrition-quality ryft-age; do
     cp "$work/images/$screen-"*.png "$out/"
 done
 cp "$work/images/"/component-*.png "$out/components/"

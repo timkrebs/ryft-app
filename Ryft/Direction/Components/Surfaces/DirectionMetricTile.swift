@@ -29,9 +29,9 @@ struct DirectionMetricTile: View {
     private let value: String
     private let unit: String
     private let delta: String
-    private let state: DirectionMetricState
+    private let state: DirectionMetricState?
 
-    init(_ title: LocalizedStringKey, icon: DirectionIcon, value: String, unit: String, delta: String, state: DirectionMetricState) {
+    init(_ title: LocalizedStringKey, icon: DirectionIcon, value: String, unit: String, delta: String, state: DirectionMetricState?) {
         self.title = title
         self.icon = icon
         self.value = value
@@ -48,14 +48,16 @@ struct DirectionMetricTile: View {
                     Text(title, tableName: "Direction").directionText(.labelStrong)
                 }
                 ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: DirectionSurfaceMetrics.unitGap) {
+                    HStack(alignment: .firstTextBaseline, spacing: 0) {
                         measurement.fixedSize()
-                        Spacer(minLength: 0)
-                        change.fixedSize()
+                        if !delta.isEmpty {
+                            Spacer(minLength: DirectionSurfaceMetrics.unitGap)
+                            change.fixedSize()
+                        }
                     }
                     VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
                         measurement
-                        change
+                        if !delta.isEmpty { change }
                     }
                 }
             }
@@ -70,19 +72,17 @@ struct DirectionMetricTile: View {
     private var measurement: some View {
         HStack(alignment: .firstTextBaseline, spacing: DirectionSurfaceMetrics.unitGap) {
             Text(String(value)).directionText(.headline)
-            Text(String(unit)).directionText(.small).foregroundStyle(DirectionColor.muted)
+            if !unit.isEmpty { Text(String(unit)).directionText(.small).foregroundStyle(DirectionColor.muted) }
         }
     }
 
     private var change: some View {
         HStack(spacing: DirectionControlMetrics.dotGap) {
-            Circle().fill(state.color.color)
-                .frame(width: DirectionControlMetrics.dot, height: DirectionControlMetrics.dot)
-                .accessibilityHidden(true)
-            Text(String(delta)).directionText(.smallMedium).foregroundStyle(DirectionColor.carbon)
+            if let state { DirectionStateDot(state.color.color, alignedTo: .smallMedium) }
+            Text(String(delta)).directionText(.smallMedium).foregroundStyle(state == nil ? DirectionColor.muted : DirectionColor.carbon)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityValue(Text(state.label, tableName: "Direction"))
+        .accessibilityValue(state.map { Text($0.label, tableName: "Direction") } ?? Text(String()))
     }
 }
 

@@ -12,13 +12,33 @@
       "en": "Back",
       "de": "Zurück"
     },
+    "body_back": {
+      "en": "Muscle groups, back view",
+      "de": "Muskelgruppen, Rückansicht"
+    },
+    "body_front": {
+      "en": "Muscle groups, front view",
+      "de": "Muskelgruppen, Vorderansicht"
+    },
     "calendar": {
       "en": "Calendar",
       "de": "Kalender"
     },
+    "cardio": {
+      "en": "Cardio",
+      "de": "Kardio"
+    },
     "close": {
       "en": "Close",
       "de": "Schließen"
+    },
+    "compact_hours_minutes": {
+      "en": "%1$@h %2$@m",
+      "de": "%1$@h %2$@m"
+    },
+    "compact_minutes": {
+      "en": "%1$@m",
+      "de": "%1$@m"
     },
     "delta_vs_days": {
       "en": "%1$@ vs. %2$@d",
@@ -56,13 +76,37 @@
       "en": "%1$@ / %2$@ g",
       "de": "%1$@ / %2$@ g"
     },
+    "next_day": {
+      "en": "Next day",
+      "de": "Nächster Tag"
+    },
+    "omega_3": {
+      "en": "Omega-3",
+      "de": "Omega-3"
+    },
+    "optimal_load_range": {
+      "en": "Optimal %1$@ – %2$@",
+      "de": "Optimal %1$@ – %2$@"
+    },
     "option_title": {
       "en": "Option title",
       "de": "Optionstitel"
     },
+    "oxygen_uptake_unit": {
+      "en": "ml/kg/min",
+      "de": "ml/kg/min"
+    },
+    "per_minute": {
+      "en": "/min",
+      "de": "/min"
+    },
     "percent_range": {
       "en": "%1$@ – %2$@",
       "de": "%1$@ – %2$@"
+    },
+    "previous_day": {
+      "en": "Previous day",
+      "de": "Vorheriger Tag"
     },
     "protein": {
       "en": "Protein",
@@ -76,6 +120,10 @@
       "en": "%1$@ · %2$@ min · %3$@ /km",
       "de": "%1$@ · %2$@ min · %3$@ /km"
     },
+    "ryft_age": {
+      "en": "RYFT Age",
+      "de": "RYFT Age"
+    },
     "ryft_monogram": {
       "en": "R",
       "de": "R"
@@ -88,9 +136,17 @@
       "en": "Share",
       "de": "Teilen"
     },
+    "sort_muscles": {
+      "en": "Sort muscles",
+      "de": "Muskeln sortieren"
+    },
     "spo2": {
       "en": "SpO₂",
       "de": "SpO₂"
+    },
+    "stage_total_duration": {
+      "en": "%1$@h %2$@m",
+      "de": "%1$@ h %2$@ min"
     },
     "step_of_total": {
       "en": "Step %1$@ of %2$@",
@@ -120,9 +176,21 @@
       "en": "bpm",
       "de": "bpm"
     },
+    "unit_h": {
+      "en": "h",
+      "de": "h"
+    },
+    "unit_kcal": {
+      "en": "kcal",
+      "de": "kcal"
+    },
     "value": {
       "en": "Value",
       "de": "Wert"
+    },
+    "vo2_max": {
+      "en": "VO₂ max",
+      "de": "VO₂max"
     },
     "workout_minutes_rpe": {
       "en": "%1$@ min · RPE %2$@",

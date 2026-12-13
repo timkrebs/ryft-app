@@ -27,15 +27,7 @@ struct DirectionTabPage<Content: View>: View {
         Group {
             if #available(iOS 26, *) { scroll.scrollEdgeEffectHidden(true, for: .top) } else { scroll }
         }
-        .background {
-            DirectionColor.cloud.overlay(alignment: .topLeading) {
-                Ellipse().fill(DirectionColor.pure)
-                    .frame(width: DirectionTodayMetrics.lightSize.width, height: DirectionTodayMetrics.lightSize.height)
-                    .blur(radius: DirectionTodayMetrics.lightBlur)
-                    .offset(x: DirectionTodayMetrics.lightOrigin.x, y: DirectionTodayMetrics.lightOrigin.y)
-            }
-            .ignoresSafeArea()
-        }
+        .background { DirectionPageBackground() }
     }
 
     private var header: some View {
@@ -56,6 +48,17 @@ struct DirectionTabPage<Content: View>: View {
     }
 }
 
+struct DirectionPageBackground: View {
+    var body: some View {
+        DirectionColor.cloud.overlay(alignment: .topLeading) {
+            Ellipse().fill(DirectionColor.pure)
+                .frame(width: DirectionTodayMetrics.lightSize.width, height: DirectionTodayMetrics.lightSize.height)
+                .blur(radius: DirectionTodayMetrics.lightBlur)
+                .offset(x: DirectionTodayMetrics.lightOrigin.x, y: DirectionTodayMetrics.lightOrigin.y)
+        }.ignoresSafeArea()
+    }
+}
+
 struct DirectionProfileAvatar: View {
     var body: some View {
         Text("avatar_initials", tableName: "Direction").directionText(.captionStrong)
@@ -68,29 +71,6 @@ struct DirectionProfileAvatar: View {
     }
 }
 
-struct DirectionStateDot: View {
-    private let tint: Color
-    private let style: DirectionTextStyle
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.directionTypeface) private var typeface
-
-    init(_ tint: Color, alignedTo style: DirectionTextStyle) {
-        self.tint = tint
-        self.style = style
-    }
-
-    var body: some View {
-        let dot = Circle().fill(tint)
-            .frame(width: DirectionControlMetrics.dot, height: DirectionControlMetrics.dot)
-            .accessibilityHidden(true)
-        if typeSize.isAccessibilitySize {
-            let font = style.uiFont(typeface, scaledSize: style.scaledSize(for: typeSize))
-            dot.alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + font.capHeight / 2 }
-        } else {
-            dot
-        }
-    }
-}
 struct DirectionJournalBadge: View {
     private let value: String
     @Environment(\.dynamicTypeSize) private var typeSize

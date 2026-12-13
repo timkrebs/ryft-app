@@ -23,18 +23,10 @@ enum DirectionSurfaceSample {
     }
 
     static func metric(_ state: DirectionMetricState) -> some View {
-        let percent = NumberFormatter()
-        percent.numberStyle = .percent
-        let signed = 2.formatted(.percent.scale(1).sign(strategy: .always()).locale(DirectionDeviceFixtures.readoutLocale))
-        let delta = String.localizedStringWithFormat(String(localized: "delta_vs_days", table: "Direction"), signed, 7.formatted())
-        return DirectionMetricTile("efficiency", icon: .gauge, value: 97.formatted(), unit: percent.percentSymbol, delta: delta, state: state)
+        DirectionMetricSample(state: state)
     }
 
-    static var stage: some View {
-        let duration = Duration.seconds(104 * 60).formatted(.units(allowed: [.hours, .minutes], width: .narrow))
-        return DirectionStageRow("rem", duration: duration, percentage: 23.formatted(.percent.scale(1)),
-                                 fraction: 69 / 150, tint: DirectionColor.sleep)
-    }
+    static var stage: some View { DirectionStageSample() }
 
     static var macro: some View {
         let target = Measurement(value: 160, unit: UnitMass.grams)
@@ -47,6 +39,29 @@ enum DirectionSurfaceSample {
         let message = String.localizedStringWithFormat(String(localized: "82_a_good_day_for_a_hard_session", table: "Direction"), Int64(82))
         return DirectionNotificationPreview("recovery_is_ready", message: message, time: "now",
                                           monogram: String(localized: "ryft_monogram", table: "Direction"))
+    }
+}
+
+private struct DirectionMetricSample: View {
+    let state: DirectionMetricState
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        let percent = NumberFormatter()
+        percent.locale = locale
+        percent.numberStyle = .percent
+        let signed = DirectionDetailFormat.percentChange(2, locale: locale)
+        let delta = String.localizedStringWithFormat(String(localized: "delta_vs_days", table: "Direction"), signed, 7.formatted())
+        return DirectionMetricTile("efficiency", icon: .gauge, value: 97.formatted(), unit: percent.percentSymbol, delta: delta, state: state)
+    }
+}
+
+private struct DirectionStageSample: View {
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        DirectionStageRow("rem", duration: DirectionDetailFormat.duration(minutes: 104, locale: locale),
+                          percentage: DirectionDeviceFixtures.percent(23, locale: locale), fraction: 69 / 150, tint: DirectionColor.sleep)
     }
 }
 

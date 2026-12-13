@@ -40,16 +40,13 @@ struct DirectionDeviceFixtures {
         }
     }
 
-    // Both language frames use the same compact notation for dashboard values.
-    static let readoutLocale = Locale(identifier: "en_US")
-
-    static func languageLocale(_ locale: Locale) -> Locale {
-        locale.language.languageCode == .german ? Locale(identifier: "de_DE") : readoutLocale
+    static func dateLocale(_ locale: Locale) -> Locale {
+        Locale(identifier: locale.language.languageCode == .german ? "de_DE" : "en_US")
     }
 
     func dateLabel(locale: Locale) -> String {
         let formatter = DateFormatter()
-        formatter.locale = Self.languageLocale(locale)
+        formatter.locale = Self.dateLocale(locale)
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.timeZone = .gmt
         formatter.dateFormat = locale.language.languageCode == .german ? "EEE, d. MMM" : "EEE, MMM d"
@@ -64,17 +61,17 @@ struct DirectionDeviceFixtures {
         return date.formatted(.verbatim(format, locale: .current, timeZone: .gmt, calendar: calendar))
     }
 
-    var durationLabel: String {
-        sleepDuration.formatted(.units(allowed: [.hours, .minutes], width: .narrow).locale(Self.readoutLocale))
+    func durationLabel(locale: Locale) -> String {
+        DirectionDetailFormat.duration(minutes: Int(sleepDuration.components.seconds / 60), locale: locale)
     }
 
-    var signedDelta: String { delta.formatted(.percent.scale(1).sign(strategy: .always()).locale(Self.readoutLocale)) }
+    func signedDelta(locale: Locale) -> String { DirectionDetailFormat.percentChange(delta, locale: locale) }
 
-    static func integer(_ value: Int, locale: Locale = readoutLocale) -> String {
+    static func integer(_ value: Int, locale: Locale) -> String {
         value.formatted(IntegerFormatStyle<Int>(locale: locale))
     }
 
-    static func percent(_ value: Int) -> String { value.formatted(.percent.scale(1).locale(readoutLocale)) }
+    static func percent(_ value: Int, locale: Locale) -> String { value.formatted(.percent.scale(1).locale(locale)) }
 }
 
 enum DirectionSleepStage: Int, CaseIterable {

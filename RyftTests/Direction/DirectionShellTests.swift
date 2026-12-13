@@ -132,9 +132,15 @@ struct DirectionShellTests {
         let fixture = DirectionDeviceFixtures.device
         #expect(fixture.dateLabel(locale: Locale(identifier: "en_DE")) == "Sat, Dec 12")
         #expect(fixture.dateLabel(locale: Locale(identifier: "de_US")) == "Sa., 12. Dez.")
-        #expect(fixture.signedDelta == "+9%")
-        #expect(DirectionDeviceFixtures.percent(fixture.sleepScore) == "91%")
-        #expect(fixture.durationLabel == "7h 32m")
+        let english = Locale(identifier: "en_US")
+        let german = Locale(identifier: "de_DE")
+        #expect(fixture.signedDelta(locale: english) == "+9%")
+        #expect(DirectionDeviceFixtures.percent(fixture.sleepScore, locale: english) == "91%")
+        #expect(fixture.durationLabel(locale: english) == "7h 32m")
+        #expect(DirectionDetailFormat.decimal(DirectionAgeFixture().age, locale: english) == "28.4")
+        #expect(DirectionDetailFormat.decimal(DirectionAgeFixture().age, locale: german) == "28,4")
+        #expect(DirectionRecoveryFixture(locale: german).respiration.value == "14,2")
+        #expect(DirectionRecoveryFixture(locale: german).skinTempTile.value == "−0,2")
     }
 
     @Test("Specimen opens from the Debug controls")

@@ -163,3 +163,29 @@ tests and recapture.
 | C1 | compare | Today's Sleep `%` clipped and the duration 7 pt left; Fuel's kcal pills 2 pt right; Health's chevrons 2 pt off; AX3 avatar initials overhang. | should-fix | Fixed from the reads; initials capped at `.xxxLarge` inside the 38 pt avatar. |
 | L1 | lead | D-A9's `opsz` = size narrowed titles and scores by up to 6.5 pt. | should-fix | D-L33: `opsz` fixed 14. |
 | L2 | lead (Unit plan) | `ReduceMotionScanTests` failed: "Log meal"'s tab switch used `withTransaction(transaction)` with a prebuilt transaction, which the scan can't read. | blocking | `withTransaction(\.disablesAnimations, reduceMotion) { … }`; the scan and every Direction suite pass (104 tests). |
+
+## Slice 4 · Details (2026-12-13)
+
+Two reviewers, read-only and in parallel: the code-reviewer on the uncommitted slice 4 diff, the ui-validator on the
+first capture round (`build/scratch/s4-{en,de}-images`). Codex's compare (`compare.md` → Slice 4) found the same
+items and more. Neither reviewer found a blocking code issue; the ui-validator found three visible ones. All were sent
+to Codex in one task (`briefs/slice-4-codex-3-fixes.md`) and verified by the lead's gate, hosted tests and recapture.
+
+| # | Reviewer | Finding | Severity | Fix |
+|---|---|---|---|---|
+| CR1 | code-reviewer | Today's glow, focus cutout and dock backdrop keyed on an empty Today path: they vanish during a push and jump back after a back swipe. | should-fix | Today owns its glow; cutout and backdrop follow page geometry (task 3). The Focus shadow regressed to `#F8F8F8` and is restored in task 4. |
+| CR2 | code-reviewer | The new tests had not been run (trap 8). | should-fix | The lead ran them on the simulator: `DirectionDetailNavigationTests`, `DirectionPresentedRootTests` and the scans pass. |
+| CR3 | code-reviewer | The Effort push inside Select activity animates with Reduce Motion on. | nit | `withTransaction(\.disablesAnimations, reduceMotion)`. |
+| CR4 | code-reviewer | A shell-wide `.transaction` changed slice 3's Quick Add and tab animations. | nit | Limited to path changes. |
+| CR5 | code-reviewer | Effort's `paths[.train] = []` branch untested. | nit | `saveFromLoadReturnsToTrainRoot`. |
+| CR6 | code-reviewer | Effort's `DragGesture(minimumDistance: 0)` steals vertical scrolls; at values other than 7 VoiceOver reads only a number. | nit | Horizontal-only drag, tap kept; VoiceOver says "n of 10" at every value (D-L39). |
+| UV1 | ui-validator | Sleep debt tile wraps to two lines (88 pt against 76), EN and DE. | blocking | MetricTile omits an empty unit; one line in 76 pt. |
+| UV2 | ui-validator | Muscle groups: the row's state dot sits on the subtitle line, not centred. | blocking | Centred on the row, as drawn. |
+| UV3 | ui-validator | RYFT Age shows German decimals in English. | blocking | Every number follows the current locale (D-L38). |
+| UV4 | ui-validator | Pushed pages 4 pt low; ghost text at the top of RYFT Age and Nutrition score; Load units "hr"/"kCal"; a dot on Nutrition · Quality's zero row. | should-fix | Fixed in task 3. The 4 pt shift had also moved the tabs; restored. |
+| C1 | compare | Stage Row's % clips; Recovery card captions not white (D-L6 exception); Fat `#B9B9C2` instead of `#C9C9CF`; search glyph and date pill 2 pt off; Nutrition rows 2–3 pt high; RYFT Age "years" weight. | should-fix | Fixed in task 3, confirmed by compare round 2. |
+| C2 | compare (round 2) | 2–5 pt offsets left on Recovery, Sleep, Train · Load, Nutrition score and Quality, RYFT Age and Stage Row; Today's Focus shadow `#F8F8F8`. | should-fix | Task 4; round 3 confirms each within 1 pt, Focus white again, Today's Sleep card pixel-identical to slice 3. |
+| C3 | compare (round 3) | Train · Load's freshness percentages at 12 pt, the frame's 11 pt. | should-fix | Lead: `DirectionDetailHeading(noteStyle:)`, `.small` there; round 4 measures 11 pt. |
+| C4 | compare (round 3) | Today's dock glass differs from slice 3 round 5 (9,652 1x pixels, EN and DE). | accepted | Looked at by the lead: same layout, slightly different glass shading under the dock after the cutout change (D-L21 class, D-L42). |
+| L1 | lead (Unit plan) | `DirectionComponentCatalogTests.previews()`: `DirectionStateDot.swift`, moved into `Components/` in task 1, had no `#Preview`. | blocking | Preview added with the three state tokens. |
+| L2 | lead (Unit plan) | `RyftNavigationTests.theKeyboardLeavesTheDockedBarAlone` failed in the full plan. | flaky | Passes alone (7/7). An app test this branch doesn't touch; another hosted test's keyboard (trap 13, D-L28). |

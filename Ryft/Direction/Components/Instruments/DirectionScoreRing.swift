@@ -4,11 +4,15 @@ import SwiftUI
 struct DirectionScoreRing: View {
     @ScaledMetric(relativeTo: .largeTitle) private var diameter = DirectionInstrumentMetrics.scoreDiameter
     private let label: LocalizedStringKey
+    private let state: String?
     private let score: Int
     private let fraction: Double
     private let tint: Color
 
-    init(_ label: LocalizedStringKey, score: Int, fraction: Double, tint: Color) {
+    init(_ label: LocalizedStringKey, score: Int, fraction: Double, tint: Color, state: String? = nil) {
+        self.state = state
+        let size = state == nil ? DirectionInstrumentMetrics.scoreDiameter : DirectionDetailMetrics.nutritionDiameter
+        _diameter = ScaledMetric(wrappedValue: size, relativeTo: .largeTitle)
         self.label = label
         self.score = score
         self.fraction = Self.clampedFraction(fraction)
@@ -30,12 +34,16 @@ struct DirectionScoreRing: View {
                 }
             }
             .frame(width: diameter, height: diameter)
-            Text(String(score.formatted())).directionText(.scoreM)
-                .foregroundStyle(DirectionColor.carbon).offset(y: DirectionInstrumentMetrics.numeralOffset)
+            VStack(spacing: 0) {
+                Text(String(score.formatted())).directionText(.scoreM)
+                if let state { DirectionDetailState(state, tint: DirectionColor.recovery, style: .caption) }
+            }
+            .foregroundStyle(DirectionColor.carbon)
+            .offset(y: state == nil ? DirectionInstrumentMetrics.numeralOffset : DirectionDetailMetrics.nutritionNumberOffset)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(label, tableName: "Direction"))
-        .accessibilityValue(Text(String(score.formatted())))
+        .accessibilityValue(Text(String([score.formatted(), state].compactMap { $0 }.joined(separator: " "))))
     }
 }
 

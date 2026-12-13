@@ -12,6 +12,10 @@ struct DirectionAppShell: View {
     @Binding private var sheet: DirectionShellSheet?
     private let onSheetDismiss: () -> Void
     @State private var active = DirectionTab.today
+    @State private var paths: [DirectionTab: [DirectionRoute]] = [:]
+    @State private var cover: DirectionRoute?
+    @State private var pendingCover: DirectionRoute?
+    @State private var detailBounds: [DirectionTab: [DirectionRoute: CGRect]] = [:]
     @State private var todayBounds: CGRect = .zero
     @State private var barHeight = DirectionHeight.tabBar
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -27,14 +31,15 @@ struct DirectionAppShell: View {
         GeometryReader { device in
             ZStack(alignment: .bottom) {
                 ForEach(DirectionTab.allCases, id: \.self) { tab in
-                    page(tab)
+                    stack(tab)
+                        .onPreferenceChange(DirectionDetailBounds.self) { detailBounds[tab] = $0 }
                         .contentMargins(.bottom, barHeight + DirectionTodayMetrics.tabBottom + DirectionSpacing.cardGap, for: .scrollContent)
                         .scrollDisabled(active != tab)
                         .opacity(active == tab ? 1 : 0)
                         .allowsHitTesting(active == tab)
                         .accessibilityHidden(active != tab)
                 }
-                DirectionTabBar(active: $active, backdrop: glassBackdrop(width: device.size.width)) { sheet = .quickAdd }
+                DirectionTabBar(active: Binding(get: { active }, set: select), backdrop: glassBackdrop(width: device.size.width)) { sheet = .quickAdd }
                     .overlay { focusCardCutout.blendMode(.destinationOut) }
                     .compositingGroup()
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
@@ -43,21 +48,19 @@ struct DirectionAppShell: View {
                     .padding(.bottom, DirectionTodayMetrics.tabBottom)
             }
             .coordinateSpace(name: "DirectionShell")
-            .padding(.top, -DirectionTodayMetrics.headerLift)
             .ignoresSafeArea(.container, edges: .bottom)
-            .background(alignment: .topLeading) {
-                DirectionColor.cloud
-                    .overlay(alignment: .topLeading) {
-                        if active == .today {
-                            Ellipse().fill(DirectionColor.pure)
-                                .frame(width: DirectionTodayMetrics.lightSize.width, height: DirectionTodayMetrics.lightSize.height)
-                                .blur(radius: DirectionTodayMetrics.lightBlur)
-                                .offset(x: DirectionTodayMetrics.lightOrigin.x, y: DirectionTodayMetrics.lightOrigin.y)
-                        }
+            .background(DirectionColor.cloud.ignoresSafeArea())
+            .fullScreenCover(item: $cover, onDismiss: onSheetDismiss) { route in
+                route.page
+                    .environment(\.directionFinishEffort) {
+                        resetPath(.train)
+                        active = .train
+                        cover = nil
                     }
-                    .ignoresSafeArea()
+                    .environment(\.directionTypeface, typeface)
+                    .directionPresented()
             }
-            .sheet(item: $sheet, onDismiss: onSheetDismiss) { item in
+            .sheet(item: $sheet, onDismiss: sheetDismissed) { item in
                 Group {
                     switch item {
                     case .quickAdd: quickAdd(device: device)
@@ -70,14 +73,60 @@ struct DirectionAppShell: View {
         }
     }
 
+    private func select(_ tab: DirectionTab) {
+        if active == tab { resetPath(tab) }
+        active = tab
+    }
+
+    private func resetPath(_ tab: DirectionTab) {
+        withTransaction(\.disablesAnimations, reduceMotion) { paths[tab] = [] }
+    }
+
+    private func sheetDismissed() {
+        onSheetDismiss()
+        if let pendingCover {
+            cover = pendingCover
+            self.pendingCover = nil
+        }
+    }
+
+    private func stack(_ tab: DirectionTab) -> some View {
+        let path = Binding(get: { paths[tab, default: []] }, set: { paths[tab] = $0 })
+        return NavigationStack(path: path) {
+            page(tab)
+                .padding(.top, -DirectionTodayMetrics.headerLift)
+                .toolbar(.hidden, for: .navigationBar)
+                .containerBackground(.clear, for: .navigation)
+                .navigationDestination(for: DirectionRoute.self) { route in
+                    route.page
+                        .environment(\.directionDetailRoute, route)
+                        .padding(.top, -DirectionTodayMetrics.headerLift)
+                        .background { DirectionBackSwipe().allowsHitTesting(false) }
+                        .toolbar(.hidden, for: .navigationBar)
+                }
+        }
+        .environment(\.directionOpen) { route in
+            if route.isCover {
+                cover = route
+            } else {
+                withTransaction(\.disablesAnimations, reduceMotion) { paths[tab, default: []].append(route) }
+            }
+        }
+    }
+
     private func quickAdd(device: GeometryProxy) -> some View {
         let height = sheetHeight(device: device)
         return DirectionQuickAdd(fixture: fixture) {
             withTransaction(\.disablesAnimations, reduceMotion) {
                 active = .fuel
+                paths[.fuel] = []
                 sheet = nil
             }
         }
+            .environment(\.directionOpen) { route in
+                pendingCover = route
+                sheet = nil
+            }
             .background {
                 DirectionShakeResponder(rearm: 0) { sheet = .controls }
                     .accessibilityHidden(true)
@@ -98,11 +147,10 @@ struct DirectionAppShell: View {
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("DirectionShell")) } action: { todayBounds = $0 }
             }
             .scrollIndicators(.hidden)
-            if #available(iOS 26, *) {
-                scroll.scrollEdgeEffectHidden(true, for: .top)
-            } else {
-                scroll
+            Group {
+                if #available(iOS 26, *) { scroll.scrollEdgeEffectHidden(true, for: .top) } else { scroll }
             }
+            .background { DirectionPageBackground() }
         } else {
             DirectionTabPage(tab, fixture: fixture) {
                 switch tab {
@@ -121,13 +169,19 @@ struct DirectionAppShell: View {
         if active == .today, !todayBounds.isEmpty {
             GeometryReader { surface in
                 let dock = surface.frame(in: .named("DirectionShell"))
-                if todayBounds.height <= dock.minY + DirectionTodayMetrics.focusDockOverlap {
-                    let bottom = min(todayBounds.maxY, todayBounds.height) - dock.minY
+                if todayBounds.height <= dock.minY + DirectionTodayMetrics.headerLift + DirectionTodayMetrics.focusDockOverlap {
+                    let bottom = min(todayBounds.maxY, todayBounds.height - DirectionTodayMetrics.headerLift) - dock.minY
                     let inset = DirectionSpacing.cardPadding
                     let rect = CGRect(x: todayBounds.minX + inset - dock.minX, y: bottom - DirectionTodayMetrics.focusHeight,
                                       width: todayBounds.width - 2 * inset, height: DirectionTodayMetrics.focusHeight)
-                    Path(roundedRect: rect, cornerRadius: DirectionRadius.card)
-                        .fill(DirectionColor.pure)
+                    let card = Path(roundedRect: rect, cornerRadius: DirectionRadius.card)
+                    if let edge = detailBounds[.today]?.values.map(\.minX).min() {
+                        // Clip horizontally at the moving destination, including the shadow above the dock.
+                        let visible = CGRect(x: rect.minX, y: rect.minY, width: max(0, edge - dock.minX - rect.minX), height: rect.height)
+                        card.intersection(Path(visible)).fill(DirectionColor.pure)
+                    } else {
+                        card.fill(DirectionColor.pure)
+                    }
                 }
             }
             .allowsHitTesting(false)
@@ -154,20 +208,38 @@ struct DirectionAppShell: View {
 
     private func sheetBackdrop(device: GeometryProxy, height: CGFloat) -> some View {
         let outset = DirectionEffect.sheet.backdropOutset
-        let top = device.size.height + DirectionTodayMetrics.headerLift - height
+        let top = device.size.height - height
         return backdrop(width: device.size.width, origin: CGPoint(x: -outset, y: top - outset))
             .overlay(DirectionQuickAddMetrics.dim)
     }
 
     private func backdrop(width: CGFloat, origin: CGPoint) -> some View {
         DirectionColor.cloud.overlay(alignment: .topLeading) {
-            if active == .today {
-                DirectionToday(fixture: fixture)
-                    .frame(width: width)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .offset(x: -origin.x, y: todayBounds.minY - origin.y)
+            ZStack(alignment: .topLeading) {
+                if active == .today {
+                    DirectionToday(fixture: fixture)
+                        .frame(width: width)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .offset(x: todayBounds.minX - origin.x, y: todayBounds.minY - origin.y)
+                }
+                // During a swipe, each destination covers only its visible part of the sampled surface.
+                ForEach(DirectionRoute.allCases) { route in
+                    if let bounds = detailBounds[active]?[route] {
+                        DirectionColor.cloud
+                            .frame(width: width)
+                            .overlay(alignment: .topLeading) {
+                                route.page
+                                    .environment(\.directionDetailBackdrop, true)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .offset(y: bounds.minY - origin.y)
+                            }
+                            .clipped()
+                            .offset(x: bounds.minX - origin.x)
+                    }
+                }
             }
         }
+        .clipped()
         .accessibilityHidden(true)
         .allowsHitTesting(false)
     }

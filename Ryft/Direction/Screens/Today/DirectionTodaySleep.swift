@@ -2,10 +2,13 @@
 import SwiftUI
 
 struct DirectionTodaySleep: View {
+    @Environment(\.locale) private var locale
     let fixture: DirectionDeviceFixtures
+    private let detail: Bool
     @ScaledMetric(relativeTo: .caption2) private var step = DirectionTodayMetrics.stageStep
 
-    init(fixture: DirectionDeviceFixtures) {
+    init(fixture: DirectionDeviceFixtures, detail: Bool = false) {
+        self.detail = detail
         self.fixture = fixture
     }
 
@@ -13,17 +16,16 @@ struct DirectionTodaySleep: View {
         DirectionCard {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("sleep", tableName: "Direction").directionText(.cardTitle)
+                    Text(detail ? "sleep_score" : "sleep", tableName: "Direction").directionText(.cardTitle)
                     Spacer(minLength: DirectionSpacing.cardGap)
-                    Text(String(String.localizedStringWithFormat(String(localized: "bed_by_22_50", table: "Direction"), fixture.clock(fixture.bedBy))))
-                        .directionText(.caption).foregroundStyle(DirectionColor.muted)
+                    Text(String(subtitle)).directionText(.caption).foregroundStyle(DirectionColor.muted)
                 }
                 .padding(.trailing, DirectionTodayMetrics.bedtimeTrailing - DirectionTodayMetrics.sleepTrailing)
                 .frame(minHeight: DirectionTodayMetrics.sleepTitleSlot, alignment: .top)
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
                     DirectionTodayScore(value: fixture.sleepScore, style: .scoreL, numeralWidth: DirectionTodayMetrics.sleepNumeralWidth,
                                         unitWidth: DirectionTodayMetrics.sleepUnitWidth)
-                    Text(String(fixture.durationLabel)).directionText(.bodyM).foregroundStyle(DirectionColor.muted)
+                    Text(String(fixture.durationLabel(locale: locale))).directionText(.bodyM).foregroundStyle(DirectionColor.muted)
                 }
                 .padding(.leading, -DirectionTodayMetrics.scoreOutset)
                 .frame(minHeight: DirectionTodayMetrics.sleepScoreSlot, alignment: .topLeading)
@@ -35,6 +37,13 @@ struct DirectionTodaySleep: View {
             .frame(minHeight: DirectionTodayMetrics.sleepHeight, alignment: .topLeading)
         }
         .contentShape(Rectangle())
+    }
+
+    private var subtitle: String {
+        if detail, let first = fixture.sleepTicks.first, let last = fixture.sleepTicks.last {
+            return DirectionDetailFormat.text("percent_range", fixture.clock(first), fixture.clock(last))
+        }
+        return DirectionDetailFormat.text("bed_by_22_50", fixture.clock(fixture.bedBy))
     }
 
     private var stages: some View {
@@ -60,7 +69,7 @@ struct DirectionTodaySleep: View {
         .foregroundStyle(DirectionColor.muted)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("sleep_stages", tableName: "Direction"))
-        .accessibilityValue(Text(String(fixture.durationLabel)))
+        .accessibilityValue(Text(String(fixture.durationLabel(locale: locale))))
     }
 
     private var plot: some View {
@@ -103,7 +112,7 @@ struct DirectionTodaySleep: View {
     }
 }
 
-private extension DirectionSleepStage {
+extension DirectionSleepStage {
     var label: LocalizedStringKey {
         switch self {
         case .awake: "awake"

@@ -105,3 +105,30 @@ Open:
   pages behind the cards and Quick Add's Start workout / Add activity (slice 4), Add sleep (slice 7). The README lists
   every inert control.
 - Scenarios other than `device` show `device`'s content until slices 7–9.
+
+## Slice 4 · Details (2026-12-13)
+
+Done (local commit, not pushed):
+- The nine detail pages under `Ryft/Direction/Screens/Details/`, with fixtures from their frames. Codex wrote them in
+  three tasks: the pushed pages, then the covers, then the review fixes.
+- Navigation from the Figma tap reads (calls #217–#226, D-L37):
+  - Six pages are pushed in each tab's own stack, with the system back swipe: Recovery detail, Sleep detail,
+    Train · Load, RYFT Age, Nutrition score and Nutrition · Quality.
+  - Three are full-screen covers: Muscle groups, Select activity and Effort.
+  - Quick Add's Start workout and Add activity open Select activity, and its Most frequent rows open Effort.
+  - Effort's Close, Save and Skip end on Train.
+- Muscle groups is built with the generated body figures and the state colours from the frame's tokens (D-L40). It is
+  compared like any other screen.
+- State held in memory: the Effort ruler (tap and horizontal drag, adjustable for VoiceOver), the Select activity
+  chips, and Muscle groups' segmented switch and chips.
+- Every number follows the current locale (D-L38). 13 new prototype string keys (D-L29).
+- Reviews: the code-reviewer and the ui-validator, plus Codex's compare. All 16 findings were fixed in one task and
+  checked again on new captures (`review.md`).
+
+Verified on the simulator only: the captures (iPhone 15 Pro, iOS 27.2), the hosted navigation tests and the Unit plan.
+The Debug device build succeeds, and the owner's iPhone is the acceptance test.
+
+Open:
+- Still inert: Profile (slice 5), Add sleep (slice 7), and the detail pages' controls whose target is not drawn (see
+  the README).
+- Effort has a label only for 7 (D-L39).

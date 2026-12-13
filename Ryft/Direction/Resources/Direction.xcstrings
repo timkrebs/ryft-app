@@ -1472,6 +1472,40 @@
         }
       }
     },
+    "body_back" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muskelgruppen, Rückansicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muscle groups, back view"
+          }
+        }
+      }
+    },
+    "body_front" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muskelgruppen, Vorderansicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muscle groups, front view"
+          }
+        }
+      }
+    },
     "both_are_two_taps_away_in_profile" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1710,6 +1744,23 @@
         }
       }
     },
+    "cardio" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kardio"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cardio"
+          }
+        }
+      }
+    },
     "cards_type_and_colour_reworked" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1910,6 +1961,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Compact"
+          }
+        }
+      }
+    },
+    "compact_hours_minutes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@h %2$@m"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@h %2$@m"
+          }
+        }
+      }
+    },
+    "compact_minutes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@m"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@m"
           }
         }
       }
@@ -5410,6 +5495,23 @@
         }
       }
     },
+    "next_day" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächster Tag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next day"
+          }
+        }
+      }
+    },
     "next_update_in_6_days" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5923,6 +6025,23 @@
         }
       }
     },
+    "omega_3" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omega-3"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omega-3"
+          }
+        }
+      }
+    },
     "on" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6004,6 +6123,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open Today"
+          }
+        }
+      }
+    },
+    "optimal_load_range" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optimal %1$@ – %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optimal %1$@ – %2$@"
           }
         }
       }
@@ -6144,6 +6280,23 @@
         }
       }
     },
+    "oxygen_uptake_unit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ml/kg/min"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ml/kg/min"
+          }
+        }
+      }
+    },
     "peaking" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6174,6 +6327,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "per day"
+          }
+        }
+      }
+    },
+    "per_minute" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "/min"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "/min"
           }
         }
       }
@@ -6293,6 +6463,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prepare for an event"
+          }
+        }
+      }
+    },
+    "previous_day" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorheriger Tag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous day"
           }
         }
       }
@@ -7207,6 +7394,23 @@
         }
       }
     },
+    "ryft_age" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Age"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Age"
+          }
+        }
+      }
+    },
     "ryft_is_busy_right_now" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8091,6 +8295,23 @@
         }
       }
     },
+    "sort_muscles" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muskeln sortieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort muscles"
+          }
+        }
+      }
+    },
     "sounds_and_banners_are_managed_in_ios_settin" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8155,6 +8376,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stable"
+          }
+        }
+      }
+    },
+    "stage_total_duration" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ h %2$@ min"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@h %2$@m"
           }
         }
       }
@@ -9403,6 +9641,40 @@
         }
       }
     },
+    "unit_h" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "h"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "h"
+          }
+        }
+      }
+    },
+    "unit_kcal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kcal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kcal"
+          }
+        }
+      }
+    },
     "units" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9671,6 +9943,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "View all metrics"
+          }
+        }
+      }
+    },
+    "vo2_max" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO₂max"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VO₂ max"
           }
         }
       }

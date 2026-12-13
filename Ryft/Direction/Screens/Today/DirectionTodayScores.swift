@@ -2,6 +2,7 @@
 import SwiftUI
 
 struct DirectionTodayScores: View {
+    @Environment(\.locale) private var locale
     private let fixture: DirectionDeviceFixtures
     @Environment(\.dynamicTypeSize) private var typeSize
     private let recovery: Bool
@@ -73,7 +74,8 @@ struct DirectionTodayScores: View {
     }
 
     private var delta: String {
-        String.localizedStringWithFormat(String(localized: "delta_vs_days", table: "Direction"), fixture.signedDelta, fixture.comparisonDays.formatted())
+        String.localizedStringWithFormat(String(localized: "delta_vs_days", table: "Direction"),
+                                         fixture.signedDelta(locale: locale), fixture.comparisonDays.formatted())
     }
 
     private var hrvPlot: some View {
@@ -91,7 +93,7 @@ struct DirectionTodayScores: View {
     private var optimalRange: some View {
         let range = fixture.optimalRange
         let formatted = String.localizedStringWithFormat(String(localized: "percent_range", table: "Direction"), range.lowerBound.formatted(),
-                                                         DirectionDeviceFixtures.percent(range.upperBound))
+                                                         DirectionDeviceFixtures.percent(range.upperBound, locale: locale))
         return VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
             Text(String(formatted)).directionText(.bodyMStrong)
                 .padding(.leading, DirectionTodayMetrics.rangeNumberInset)
@@ -117,13 +119,16 @@ struct DirectionTodayScores: View {
 }
 
 struct DirectionTodayScore: View {
+    @Environment(\.locale) private var locale
     let value: Int
     let style: DirectionTextStyle
 
     @ScaledMetric private var numeralWidth: CGFloat
     @ScaledMetric private var unitWidth: CGFloat
+    private let unitLift: CGFloat
 
-    init(value: Int, style: DirectionTextStyle, numeralWidth: CGFloat, unitWidth: CGFloat = 0) {
+    init(value: Int, style: DirectionTextStyle, numeralWidth: CGFloat, unitWidth: CGFloat = 0, unitLift: CGFloat = 0) {
+        self.unitLift = unitLift
         _numeralWidth = ScaledMetric(wrappedValue: numeralWidth, relativeTo: .largeTitle)
         _unitWidth = ScaledMetric(wrappedValue: unitWidth, relativeTo: .subheadline)
         self.value = value
@@ -138,9 +143,10 @@ struct DirectionTodayScore: View {
             Text(String(NumberFormatter().percentSymbol)).directionText(.cardTitle)
                 .fixedSize(horizontal: true, vertical: false)
                 .frame(minWidth: unitWidth, alignment: .leading)
+                .offset(y: -unitLift)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(String(DirectionDeviceFixtures.percent(value))))
+        .accessibilityLabel(Text(String(DirectionDeviceFixtures.percent(value, locale: locale))))
     }
 }
 #endif

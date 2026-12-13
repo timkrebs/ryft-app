@@ -221,3 +221,13 @@
 | 214 | 2026-12-12 23:09:20 | 2026-12-13 00:09:20 | get_interaction_context | 116:1024 | Fuel prototype taps | frames/116-1024.interactions.md | ok |
 | 215 | 2026-12-12 23:09:31 | 2026-12-13 00:09:31 | get_interaction_context | 116:1295 | Health prototype taps | frames/116-1295.interactions.md | ok |
 | 216 | 2026-12-12 23:09:42 | 2026-12-13 00:09:42 | get_interaction_context | 125:483 | Quick Add prototype taps | frames/125-483.interactions.md | ok |
+| 217 | 2026-12-13 00:23:03 | 2026-12-13 01:23:03 | create_session | — | Start batch 8 | — | ok |
+| 218 | 2026-12-13 00:23:11 | 2026-12-13 01:23:11 | get_interaction_context | 133:841 | Recovery detail prototype taps | frames/133-841.interactions.md | ok |
+| 219 | 2026-12-13 00:23:16 | 2026-12-13 01:23:16 | get_interaction_context | 125:761 | Sleep detail prototype taps | frames/125-761.interactions.md | ok |
+| 220 | 2026-12-13 00:23:26 | 2026-12-13 01:23:26 | get_interaction_context | 133:956 | Train · Load prototype taps | frames/133-956.interactions.md | ok |
+| 221 | 2026-12-13 00:23:36 | 2026-12-13 01:23:36 | get_interaction_context | 133:1101 | Muscle groups prototype taps | frames/133-1101.interactions.md | ok |
+| 222 | 2026-12-13 00:23:46 | 2026-12-13 01:23:46 | get_interaction_context | 133:1278 | Select activity prototype taps | frames/133-1278.interactions.md | ok |
+| 223 | 2026-12-13 00:23:55 | 2026-12-13 01:23:55 | get_interaction_context | 133:1415 | Effort prototype taps | frames/133-1415.interactions.md | ok |
+| 224 | 2026-12-13 00:24:06 | 2026-12-13 01:24:06 | get_interaction_context | 134:914 | Nutrition score prototype taps | frames/134-914.interactions.md | ok |
+| 225 | 2026-12-13 00:24:16 | 2026-12-13 01:24:16 | get_interaction_context | 134:1024 | Nutrition · Quality prototype taps | frames/134-1024.interactions.md | ok |
+| 226 | 2026-12-13 00:24:26 | 2026-12-13 01:24:26 | get_interaction_context | 134:1165 | RYFT Age prototype taps | frames/134-1165.interactions.md | ok |

@@ -3,13 +3,19 @@ import SwiftUI
 
 struct DirectionLoadDial: View {
     @ScaledMetric(relativeTo: .largeTitle) private var diameter = DirectionInstrumentMetrics.loadDiameter
+    private let tint: Color
+    private let compact: Bool
     private let label: LocalizedStringKey
     private let value: String
     private let position: Double
     private let domain: ClosedRange<Double>
     private let optimal: ClosedRange<Double>
 
-    init(_ label: LocalizedStringKey, value: String, position: Double, domain: ClosedRange<Double>, optimal: ClosedRange<Double>) {
+    init(_ label: LocalizedStringKey, value: String, position: Double, domain: ClosedRange<Double>, optimal: ClosedRange<Double>,
+         tint: Color = DirectionColor.strain, compact: Bool = false) {
+        self.tint = tint
+        self.compact = compact
+        _diameter = ScaledMetric(wrappedValue: compact ? DirectionDetailMetrics.loadDiameter : DirectionInstrumentMetrics.loadDiameter, relativeTo: .largeTitle)
         self.label = label
         self.value = value
         self.position = position
@@ -37,12 +43,12 @@ struct DirectionLoadDial: View {
                     context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round))
                 }
                 arc(domain.lowerBound, domain.upperBound, DirectionColor.hairline)
-                arc(optimal.lowerBound, optimal.upperBound, DirectionColor.strain.opacity(DirectionInstrumentMetrics.optimalOpacity))
-                arc(domain.lowerBound, position, DirectionColor.strain)
+                arc(optimal.lowerBound, optimal.upperBound, tint.opacity(DirectionInstrumentMetrics.optimalOpacity))
+                arc(domain.lowerBound, position, tint)
             }
             .frame(width: diameter, height: diameter)
-            Text(String(value)).directionText(.scoreM).foregroundStyle(DirectionColor.carbon)
-                .offset(y: DirectionInstrumentMetrics.numeralOffset)
+            Text(String(value)).directionText(compact ? .scoreS : .scoreM).foregroundStyle(DirectionColor.carbon)
+                .offset(y: compact ? DirectionDetailMetrics.loadNumberOffset : DirectionInstrumentMetrics.numeralOffset)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(label, tableName: "Direction"))

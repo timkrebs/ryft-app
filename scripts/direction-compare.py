@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare a 3x Direction capture with a bordered Figma reference, in 1 pt pixels.
 
-For a default Today or Quick Add capture, its filename selects the saved EN/DE frame.
+Default capture filenames select the corresponding saved frame where a reference exists.
 --status-band and --home-band exclude rows at the top and bottom respectively.
 The defaults cover the frame's time/status glyphs and its bottom home indicator.
 The visual difference retains all in-band differences, including type and AA.
@@ -831,7 +831,13 @@ def main():
                     "train-en-default": "116-770", "train-de-default": "148-1774",
                     "fuel-en-default": "116-1024", "fuel-de-default": "148-1864",
                     "health-en-default": "116-1295", "health-de-default": "148-1958",
-                    "quick-add-en-default": "125-483", "quick-add-de-default": "148-2092"}
+                    "quick-add-en-default": "125-483", "quick-add-de-default": "148-2092",
+                    "recovery-detail-en-default": "133-841", "recovery-detail-de-default": "148-2495",
+                    "sleep-detail-en-default": "125-761", "sleep-detail-de-default": "148-2353",
+                    "train-load-en-default": "133-956", "muscle-groups-en-default": "133-1101",
+                    "select-activity-en-default": "133-1278", "effort-en-default": "133-1415",
+                    "nutrition-score-en-default": "134-914", "nutrition-quality-en-default": "134-1024",
+                    "ryft-age-en-default": "134-1165"}
     if args.capture and not args.reference and not args.component and args.capture.stem in screen_nodes:
         frames = Path(__file__).resolve().parents[1] / "docs/work/2026-12-12-direction-ui/figma/frames"
         args.reference = frames / (screen_nodes[args.capture.stem] + ".png")

@@ -2,6 +2,7 @@
 import SwiftUI
 
 struct DirectionFuel: View {
+    @Environment(\.locale) private var locale
     private let fixture: DirectionFuelFixture
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -10,6 +11,7 @@ struct DirectionFuel: View {
     var body: some View {
         VStack(spacing: DirectionSpacing.cardGap) {
             balance
+                .directionRoute(.nutritionScore, id: "direction.fuel.balance")
             meals
             shortcuts
         }
@@ -52,7 +54,7 @@ struct DirectionFuel: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title, tableName: "Direction").directionText(.small).foregroundStyle(DirectionColor.muted)
                 .frame(minHeight: DirectionTodayMetrics.dateHeight - DirectionStroke.hairline, alignment: .topLeading)
-            Text(String(DirectionDeviceFixtures.integer(value))).directionText(.scoreS)
+            Text(String(DirectionDeviceFixtures.integer(value, locale: locale))).directionText(.scoreS)
                 .padding(.leading, typeSize.isAccessibilitySize ? 0 : -DirectionStroke.hairline)
         }
         .padding(.leading, first || typeSize.isAccessibilitySize ? DirectionTodayMetrics.cardInset : DirectionSpacing.cardPadding)
@@ -67,7 +69,7 @@ struct DirectionFuel: View {
     }
 
     private func energy(_ kcal: Int) -> String {
-        String.localizedStringWithFormat(String(localized: "energy_kcal", table: "Direction"), DirectionDeviceFixtures.integer(kcal))
+        String.localizedStringWithFormat(String(localized: "energy_kcal", table: "Direction"), DirectionDeviceFixtures.integer(kcal, locale: locale))
     }
 
     private var meals: some View {

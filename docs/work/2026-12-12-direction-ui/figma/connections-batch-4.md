@@ -44,3 +44,55 @@ All 34 taps use `ON_CLICK` and `NAVIGATE_TO`. The two dismissal layers on Quick 
 | [Quick Add](frames/125-483.interactions.md) | Add activity (`131:506`) | Select activity (`133:1278`) |
 | [Quick Add](frames/125-483.interactions.md) | Log meal (`131:513`) | Fuel (`116:1024`) |
 | [Quick Add](frames/125-483.interactions.md) | Add sleep (`131:534`) | No device · Add sleep (`139:1376`) |
+
+## Detail pages (batch 8)
+
+All 45 taps use `ON_CLICK`. Back and Close layers navigate to the specific frames listed below.
+
+| Frame | Source layer | Action | Destination frame | Transition type | Direction |
+|---|---|---|---|---|---|
+| [Recovery detail](frames/133-841.interactions.md) | Back (`133:852`) | `NAVIGATE_TO` | Today (`116:494`) | `SLIDE_IN` | `RIGHT` |
+| [Recovery detail](frames/133-841.interactions.md) | Hit Today (`140:1372`) | `NAVIGATE_TO` | Today (`116:494`) | `DISSOLVE` | — |
+| [Recovery detail](frames/133-841.interactions.md) | Hit Train (`140:1373`) | `NAVIGATE_TO` | Train (`116:770`) | `DISSOLVE` | — |
+| [Recovery detail](frames/133-841.interactions.md) | Hit Fuel (`140:1374`) | `NAVIGATE_TO` | Fuel (`116:1024`) | `DISSOLVE` | — |
+| [Recovery detail](frames/133-841.interactions.md) | Hit Health (`140:1375`) | `NAVIGATE_TO` | Health (`116:1295`) | `DISSOLVE` | — |
+| [Recovery detail](frames/133-841.interactions.md) | Hit Quick Add (`140:1380`) | `NAVIGATE_TO` | Quick Add (`125:483`) | `MOVE_IN` | `TOP` |
+| [Sleep detail](frames/125-761.interactions.md) | Back (`125:956`) | `NAVIGATE_TO` | Today (`116:494`) | `SLIDE_IN` | `RIGHT` |
+| [Sleep detail](frames/125-761.interactions.md) | Hit Today (`140:1362`) | `NAVIGATE_TO` | Today (`116:494`) | `DISSOLVE` | — |
+| [Sleep detail](frames/125-761.interactions.md) | Hit Train (`140:1363`) | `NAVIGATE_TO` | Train (`116:770`) | `DISSOLVE` | — |
+| [Sleep detail](frames/125-761.interactions.md) | Hit Fuel (`140:1364`) | `NAVIGATE_TO` | Fuel (`116:1024`) | `DISSOLVE` | — |
+| [Sleep detail](frames/125-761.interactions.md) | Hit Health (`140:1365`) | `NAVIGATE_TO` | Health (`116:1295`) | `DISSOLVE` | — |
+| [Sleep detail](frames/125-761.interactions.md) | Hit Quick Add (`140:1370`) | `NAVIGATE_TO` | Quick Add (`125:483`) | `MOVE_IN` | `TOP` |
+| [Train · Load](frames/133-956.interactions.md) | Calendar (`133:967`) | `NAVIGATE_TO` | Train (`116:770`) | `SLIDE_IN` | `RIGHT` |
+| [Train · Load](frames/133-956.interactions.md) | Muscular load (`133:994`) | `NAVIGATE_TO` | Muscle groups (`133:1101`) | `MOVE_IN` | `TOP` |
+| [Train · Load](frames/133-956.interactions.md) | Muscle freshness (`133:1057`) | `NAVIGATE_TO` | Muscle groups (`133:1101`) | `MOVE_IN` | `TOP` |
+| [Train · Load](frames/133-956.interactions.md) | Hit Today (`140:1382`) | `NAVIGATE_TO` | Today (`116:494`) | `DISSOLVE` | — |
+| [Train · Load](frames/133-956.interactions.md) | Hit Train (`140:1383`) | `NAVIGATE_TO` | Train (`116:770`) | `DISSOLVE` | — |
+| [Train · Load](frames/133-956.interactions.md) | Hit Fuel (`140:1384`) | `NAVIGATE_TO` | Fuel (`116:1024`) | `DISSOLVE` | — |
+| [Train · Load](frames/133-956.interactions.md) | Hit Health (`140:1385`) | `NAVIGATE_TO` | Health (`116:1295`) | `DISSOLVE` | — |
+| [Train · Load](frames/133-956.interactions.md) | Hit Quick Add (`140:1390`) | `NAVIGATE_TO` | Quick Add (`125:483`) | `MOVE_IN` | `TOP` |
+| [Muscle groups](frames/133-1101.interactions.md) | Close (`133:1112`) | `NAVIGATE_TO` | Train · Load (`133:956`) | `MOVE_OUT` | `BOTTOM` |
+| [Select activity](frames/133-1278.interactions.md) | Close (`133:1289`) | `NAVIGATE_TO` | Today (`116:494`) | `MOVE_OUT` | `BOTTOM` |
+| [Select activity](frames/133-1278.interactions.md) | Most frequent (`133:1306`) | `NAVIGATE_TO` | Effort (`133:1415`) | `SLIDE_IN` | `LEFT` |
+| [Effort](frames/133-1415.interactions.md) | Close (`133:1426`) | `NAVIGATE_TO` | Train (`116:770`) | `MOVE_OUT` | `BOTTOM` |
+| [Effort](frames/133-1415.interactions.md) | CTA (`133:1451`) | `NAVIGATE_TO` | Train (`116:770`) | `MOVE_OUT` | `BOTTOM` |
+| [Effort](frames/133-1415.interactions.md) | Quiet (`133:1454`) | `NAVIGATE_TO` | Train (`116:770`) | `MOVE_OUT` | `BOTTOM` |
+| [Nutrition score](frames/134-914.interactions.md) | Back (`134:925`) | `NAVIGATE_TO` | Fuel (`116:1024`) | `SLIDE_IN` | `RIGHT` |
+| [Nutrition score](frames/134-914.interactions.md) | Nutrition score (`134:938`) | `NAVIGATE_TO` | Nutrition · Quality (`134:1024`) | `SLIDE_IN` | `LEFT` |
+| [Nutrition score](frames/134-914.interactions.md) | Hit Today (`140:1392`) | `NAVIGATE_TO` | Today (`116:494`) | `DISSOLVE` | — |
+| [Nutrition score](frames/134-914.interactions.md) | Hit Train (`140:1393`) | `NAVIGATE_TO` | Train (`116:770`) | `DISSOLVE` | — |
+| [Nutrition score](frames/134-914.interactions.md) | Hit Fuel (`140:1394`) | `NAVIGATE_TO` | Fuel (`116:1024`) | `DISSOLVE` | — |
+| [Nutrition score](frames/134-914.interactions.md) | Hit Health (`140:1395`) | `NAVIGATE_TO` | Health (`116:1295`) | `DISSOLVE` | — |
+| [Nutrition score](frames/134-914.interactions.md) | Hit Quick Add (`140:1400`) | `NAVIGATE_TO` | Quick Add (`125:483`) | `MOVE_IN` | `TOP` |
+| [Nutrition · Quality](frames/134-1024.interactions.md) | Back (`134:1035`) | `NAVIGATE_TO` | Nutrition score (`134:914`) | `SLIDE_IN` | `RIGHT` |
+| [Nutrition · Quality](frames/134-1024.interactions.md) | Hit Today (`140:1402`) | `NAVIGATE_TO` | Today (`116:494`) | `DISSOLVE` | — |
+| [Nutrition · Quality](frames/134-1024.interactions.md) | Hit Train (`140:1403`) | `NAVIGATE_TO` | Train (`116:770`) | `DISSOLVE` | — |
+| [Nutrition · Quality](frames/134-1024.interactions.md) | Hit Fuel (`140:1404`) | `NAVIGATE_TO` | Fuel (`116:1024`) | `DISSOLVE` | — |
+| [Nutrition · Quality](frames/134-1024.interactions.md) | Hit Health (`140:1405`) | `NAVIGATE_TO` | Health (`116:1295`) | `DISSOLVE` | — |
+| [Nutrition · Quality](frames/134-1024.interactions.md) | Hit Quick Add (`140:1410`) | `NAVIGATE_TO` | Quick Add (`125:483`) | `MOVE_IN` | `TOP` |
+| [RYFT Age](frames/134-1165.interactions.md) | Back (`134:1176`) | `NAVIGATE_TO` | Health (`116:1295`) | `SLIDE_IN` | `RIGHT` |
+| [RYFT Age](frames/134-1165.interactions.md) | Hit Today (`140:1412`) | `NAVIGATE_TO` | Today (`116:494`) | `DISSOLVE` | — |
+| [RYFT Age](frames/134-1165.interactions.md) | Hit Train (`140:1413`) | `NAVIGATE_TO` | Train (`116:770`) | `DISSOLVE` | — |
+| [RYFT Age](frames/134-1165.interactions.md) | Hit Fuel (`140:1414`) | `NAVIGATE_TO` | Fuel (`116:1024`) | `DISSOLVE` | — |
+| [RYFT Age](frames/134-1165.interactions.md) | Hit Health (`140:1415`) | `NAVIGATE_TO` | Health (`116:1295`) | `DISSOLVE` | — |
+| [RYFT Age](frames/134-1165.interactions.md) | Hit Quick Add (`140:1420`) | `NAVIGATE_TO` | Quick Add (`125:483`) | `MOVE_IN` | `TOP` |

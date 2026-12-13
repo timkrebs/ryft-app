@@ -4,6 +4,7 @@ import SwiftUI
 /// The scroll content of 116:494. The shell owns the scroll view so tabs keep their positions.
 struct DirectionToday: View {
     @Environment(\.locale) private var locale
+    @Environment(\.directionOpen) private var open
     private let fixture: DirectionDeviceFixtures
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -17,16 +18,19 @@ struct DirectionToday: View {
             VStack(spacing: DirectionSpacing.cardGap) {
                 DirectionBannerRow(String(localized: "morning_briefing", table: "Direction"),
                                    subtitle: String(localized: "recovery_is_high_great_day_for_a_workout", table: "Direction"),
-                                   tint: DirectionColor.strain, tile: DirectionQuickAddMetrics.warmTile, action: {}) {
+                                   tint: DirectionColor.strain, tile: DirectionQuickAddMetrics.warmTile, action: { open(.recoveryDetail) }) {
                     DirectionGlyph.sunrise.frame(width: DirectionControlMetrics.circleIcon, height: DirectionControlMetrics.circleIcon)
                 }
+                .accessibilityIdentifier("direction.today.briefing")
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: DirectionSpacing.cardGap))
                     : AnyLayout(HStackLayout(alignment: .top, spacing: DirectionSpacing.cardGap))
                 layout {
                     DirectionTodayScores(fixture: fixture, recovery: true)
+                        .directionRoute(.recoveryDetail, id: "direction.today.recovery")
                     DirectionTodayScores(fixture: fixture, recovery: false)
                 }
                 DirectionTodaySleep(fixture: fixture)
+                    .directionRoute(.sleepDetail, id: "direction.today.sleep")
                 focus
             }
         }
@@ -93,7 +97,7 @@ struct DirectionToday: View {
             HStack(spacing: DirectionControlMetrics.dotGap) {
                 Circle().fill(DirectionColor.recovery)
                     .frame(width: DirectionControlMetrics.dot, height: DirectionControlMetrics.dot).accessibilityHidden(true)
-                Text(String(fixture.signedDelta)).directionText(.small)
+                Text(String(fixture.signedDelta(locale: locale))).directionText(.small)
             }
         }
     }

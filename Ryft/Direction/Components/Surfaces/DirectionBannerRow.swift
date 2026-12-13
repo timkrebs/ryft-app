@@ -5,15 +5,18 @@ struct DirectionBannerRow<Icon: View>: View {
     private let icon: Icon
     private let tint: Color
     private let tile: Color
+    private let showsChevron: Bool
     private let title: String
     private let subtitle: String
     private let action: () -> Void
 
-    init(_ title: String, subtitle: String, icon: DirectionIcon, tint: Color, tile: Color, action: @escaping () -> Void) where Icon == DirectionIconView {
-        self.init(title, subtitle: subtitle, tint: tint, tile: tile, action: action) { DirectionIconView(icon) }
+    init(_ title: String, subtitle: String, icon: DirectionIcon, tint: Color, tile: Color,
+         showsChevron: Bool = true, action: @escaping () -> Void) where Icon == DirectionIconView {
+        self.init(title, subtitle: subtitle, tint: tint, tile: tile, showsChevron: showsChevron, action: action) { DirectionIconView(icon) }
     }
 
-    init(_ title: String, subtitle: String, tint: Color, tile: Color, action: @escaping () -> Void, @ViewBuilder icon: () -> Icon) {
+    init(_ title: String, subtitle: String, tint: Color, tile: Color, showsChevron: Bool = true, action: @escaping () -> Void, @ViewBuilder icon: () -> Icon) {
+        self.showsChevron = showsChevron
         self.icon = icon()
         self.tint = tint
         self.tile = tile
@@ -36,7 +39,7 @@ struct DirectionBannerRow<Icon: View>: View {
                 }
                 .padding(.top, DirectionSurfaceMetrics.bannerTextInset)
                 .frame(maxWidth: .infinity, minHeight: DirectionSurfaceMetrics.bannerTile, alignment: .topLeading)
-                DirectionIconView(.right).accessibilityHidden(true)
+                if showsChevron { DirectionIconView(.right).accessibilityHidden(true) }
             }
             .foregroundStyle(DirectionColor.carbon)
             .padding(DirectionSpacing.cardGap)
