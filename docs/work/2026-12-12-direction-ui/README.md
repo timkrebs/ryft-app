@@ -2,55 +2,93 @@
 
 ## Getting it on the iPhone
 
-Open `Ryft.xcodeproj` from this worktree. Select the **Ryft** scheme, set Run to **Debug** in Edit Scheme, pick the iPhone as the destination, and choose **Run**. Xcode installs over the RYFT app already on the phone because the bundle ID is the same. A side-by-side installation would require a different bundle ID in Signing & Capabilities. This worktree uses the existing ID.
+1. Open `Ryft.xcodeproj` from this worktree. Pick the **Ryft** scheme.
+2. In **Edit Scheme → Run**, use **Debug**. Select your iPhone as the destination and choose **Run**.
 
-## Using the prototype
+Xcode installs over RYFT because both builds use `dev.timkrebs.ryft`. If you are replacing a TestFlight build,
+install over one no newer than this branch’s starting `main` (`3514b601`). A newer build may have already
+upgraded the data on your phone. Use a side-by-side installation in that case.
 
-Shake the iPhone to open the controls. Choose a scenario, start location, or typeface (System or Inter). Open **Specimen** to inspect the design components or **Reset the prototype** to restore the defaults. **Open the current app** takes you back to RYFT. In that app, use **Profile → Debug** to return to the prototype.
+For a separate installation, select the **Ryft** target in Xcode and open **Signing & Capabilities**. In the
+**Debug** configuration, append something like `.direction` to **Bundle Identifier**. Enable **Automatically
+manage signing** and let Xcode create a profile. Keep the Release identifier as it is and leave your local signing
+change out of the commit. The separate build of the current app cannot reach your existing account. App Groups,
+push, Sign in with Apple and HealthKit need to be set up for the new App ID. The prototype uses sample data and
+needs none of those capabilities.
 
-Tap a tab to switch journals. **+** opens Quick Add over the current tab. **Log meal** opens Fuel and dismisses Quick Add. Close, tapping the dimmed area, or swiping down returns to the current tab. In Health, tap a focus chip to change the selection. The measurements below show the frozen fixture.
+- **Open the current app** launches the branch’s Debug build. Keep `Config/Debug.xcconfig` on the production
+  settings so your account and uploads reach the right service. Debug can register a development push token.
+- While Direction is open, health uploads, sync and score updates wait. The backlog and any pending account wipe
+  or privacy cleanup run on the next normal launch. A long pause can expire your session. Pushes and reminders
+  can still arrive and open Direction.
+- Share files to RYFT after reopening the current app. A CSV shared while Direction is open can remain in RYFT’s
+  Inbox.
+- After an iPhone restart, unlock before opening RYFT. If it says it started before unlock, close it and reopen.
+- Save **Resume my RYFT workout** for the current app. Using it from Siri, Shortcuts, Spotlight or the Action
+  Button while Direction is open can crash the prototype.
+- If Direction stops with “Direction prototype made a request”, report it. For the phone check, turn on
+  **Settings → Privacy & Security → App Privacy Report** before opening Direction. Check for no RYFT network
+  domains during the session. In Xcode’s console, filter to subsystem `dev.timkrebs.ryft`. Direction’s own logs
+  use `dev.timkrebs.ryft.direction`. Background and reopen Direction, then switch to the current app and check
+  that you are still signed in. [Device acceptance and risks](entry.md#readme-notes-carry-into-readmemd-at-finish)
 
-In the **Announcement** scenario, tap the Today card to open **Bedtime and wake**, or close the card to dismiss it for this run. In **What’s new**, tap **Continue**, close the sheet, or tap the dimmed area to return to Today.
+## Using it
 
-Each tab remembers its detail page. Tap the selected tab to return to its journal, or use the upper-left button or the system back swipe to go back one page.
+Shake to open the controls. Pick a **Scenario**, **Start** (**App** or **Onboarding**) and **Typeface**
+(**System** or **Inter**). **Specimen** shows the components. **Reset the prototype** restores its defaults.
+To return to RYFT, tap **Open the current app → Close now**, then reopen RYFT. To return to Direction,
+choose **Profile → Debug → Open the Direction prototype**, close RYFT and reopen it.
 
-The avatar at the top of any tab opens **Profile** full screen; **×** returns to that tab. Scroll, or tap **General**, to reach Data, Resources and Legal; tap **Data** to go back up. Each row opens its page; go back with the upper-left button or the back swipe. The **RYFT Plus** banner opens the Plus page; ×, **Continue** and **Restore purchases** return to Profile and buy nothing. Switches, choices and the bedtime dial keep what you set until the app is closed or you choose **Reset the prototype**. None of them changes your iPhone's settings, language, account or Apple Health.
+### Navigation
 
-## Onboarding
+Tap a tab to switch journals. **+** opens Quick Add over that tab. **Log meal** opens Fuel. Close, tapping the
+dimmed area or swiping down returns to the current tab. In Health, the focus chips change the selection and the
+measurements keep their sample values. Each tab remembers its detail page. Tap the active tab to return to its
+journal, or use Back or the system back swipe to go back one page.
 
-The first launch opens Welcome. Shake and choose **Reset the prototype** or **Start → Onboarding** to begin again. At **What do you wear?**, Continue follows the Garmin and Apple Health screens. **I don’t have a device** takes the shorter route to Notifications. **Open Today** finishes either route. Later launches open Today. **Profile → Log out** returns to Welcome for this run.
+The avatar opens **Profile**. Tap **×** to return. Scroll or tap **General** to reach Data, Resources and Legal.
+**Data** scrolls back up. The rows open their pages. The **RYFT Plus** banner opens Plus. **×**, **Continue** and
+**Restore purchases** return to Profile without a purchase. Switches, choices and the bedtime dial use sample data
+and hold their changes until you close or reset the prototype.
 
-Swipe Welcome left or right to see Recovery, Sleep and Strain. Both buttons open Account on all three pages. VoiceOver users can adjust the page indicator. With Reduce Motion the pages cross-fade.
+In **Announcement**, the Today card opens **Bedtime and wake**. Close dismisses the card for this run.
+In **What’s new**, **Continue**, Close or tapping the dimmed area returns to Today.
 
-On a cold start, the Volt tile appears for 0.35 s, holds for 0.6 s, then hands off to Today’s Quick Add in 0.5 s. It can land while Today still shows placeholders. Over onboarding it fades out at the centre. Foregrounding or resetting the prototype does not replay it.
+### Onboarding and launch
 
-## App icon
+First launch opens Welcome. Swipe to see Recovery, Sleep and Train and Fuel. Both buttons open Account on each
+page. VoiceOver can adjust the page indicator. Reduce Motion cross-fades the pages. Sign in with Apple and
+Continue with Google advance the preview to Consent using sample data.
 
-**Picker status — built, not verified.** To enable the alternate icons in Xcode, the owner sets:
+At **What do you wear?**, **Continue** follows Garmin and Apple Health. **I don’t have a device** goes straight
+to Notifications. **Open Today** finishes either route. Later launches go to Today. **Start → Onboarding**,
+**Reset the prototype** or **Profile → Log out** brings back Welcome.
 
-target Ryft → Build Settings → "Include All App Icon Assets" = Yes, for Debug and Release
+On a cold start, the Volt tile fades in for 0.35 seconds, holds for 0.6 seconds and eases into Quick Add over
+0.5 seconds, even if Today is still loading. Over Welcome it fades out in place. Reduce Motion uses a cross-fade.
+Returning from the background or resetting leaves launch playback finished.
 
-Open **Profile → Units and display → Display → App icon**. Choose **Default**, **Dark** or **Tinted**, acknowledge the system confirmation if it appears, then check the icon on the Home Screen. Reopen the picker to see the active choice. iOS controls whether the App icon row is available.
+### No device
 
-The head architect supplied the square, opaque, 1024 × 1024 sRGB exports for Default (`168:2327`), Dark (`168:2332`) and Tinted (`168:2337`). `make icon` checks the originals and installs them into the app icon and picker preview sets. The App icon picker is the one Profile page the owner still needs to have drawn. [Originals and SHA-256 checksums](figma/app-icon/SHA256SUMS)
+After the shorter onboarding route, morning Today offers check-in and Add sleep. Saving either form opens the
+checked-in view. Close and **Skip today** return to morning Today. The three answers and sleep controls keep their
+selections until you reset the prototype.
 
-**Simulator verification for this follow-up is pending.** CoreSimulator refused the connection. The carousel’s English comparisons, German clipping checks, VoiceOver interaction and live launch handoff still need a simulator run. The deterministic clock, icon artwork checks and picker tests with a fake iOS client ran on the Mac host. The Profile navigation test type-checked against the iOS Simulator SDK. Its supported and unsupported cases still need a simulator run. Device verification of the system launch screen and Home Screen icon selection is also pending.
+### States
 
-## No device
+Choose **Start → App** and **loading**. The placeholders show for 1.6 seconds on a page’s first visit. A completed
+page shows its content on return. Reduce Motion keeps the placeholders still.
 
-After **I don’t have a device**, finish Notifications and All set to open morning Today. Its check-in banner and Sleep card open the two entry forms. Save either entry to see the checked-in Today fixture. Close and Skip today return to morning Today. The three answers and sleep controls retain their selections in memory until a prototype reset.
-
-## States
-
-Choose **Start → App** and then **loading**. Each journal, detail or cover with a loading frame shows its placeholders for 1.6 seconds on its first visit. Revisiting a finished page shows its content immediately. Reduce Motion keeps the placeholders still.
-
-Choose **calibrating**, **offline**, **syncError** or **busy** on Today. Tap the sync-error banner to retry. Busy counts down from 30 and retries Today through its loading screen at zero, keeping the signed-in tabs available. Choose **pageError** and open Recovery. **Try again** opens Recovery’s loading frame. The Details card on both error pages shows the request ID above **Copy details**.
-
-Choose **empty** on the page you want to inspect. On Train, **Start workout** opens Select activity. On Fuel, **Log meal** opens the populated Fuel journal. On Health, **Check devices** opens Devices and sync. From Today, open Sleep to try **Sync now**, or open **Quick Add → Start workout** to see the no-results search. **Use Other** opens Effort. **Close** on no results returns to Today.
-
-Choose **signedOut** to see the session-ended page. Either sign-in button opens Today. **signInError** opens onboarding Account with the error message. Back opens Welcome and either provider opens Consent. Sign-in error deliberately keeps the onboarding start even if the launch requested App.
-
-Close on loading Profile or Select activity returns to Today. Close on loading Muscle groups returns to Train · Load. On loading RYFT Plus, Close, **Loading prices…** and **Restore purchases** all return to Profile.
+- **Calibrating**, **offline**, **syncError** and **busy** show on Today. Tap the sync-error banner to retry. Busy
+  counts down from 30, then retries Today and keeps the tabs available. With **pageError**, open Recovery and tap
+  **Try again** to see it load. Both error Details cards show the request ID.
+- **Empty** shows the selected page’s empty state. Train opens Select activity, Fuel’s **Log meal** opens populated
+  Fuel, and Health’s **Check devices** opens Devices and sync. Today’s Sleep page offers **Sync now**. From
+  **Quick Add → Start workout**, **Use Other** opens Effort and **Close** returns to Today.
+- **Signed out** shows the session-ended page. Either provider opens Today. **Sign-in error** starts at onboarding
+  Account even if **Start** is App. Back returns to Welcome and either provider opens Consent.
+- On loading Profile or Select activity, Close returns to Today. From loading Muscle groups it returns to
+  Train · Load. On loading RYFT Plus, Close, **Loading prices…** and **Restore purchases** return to Profile.
 
 ## Inert controls
 
@@ -101,3 +139,54 @@ Close on loading Profile or Select activity returns to Today. Close on loading M
 | Detail loading frames | Nutrition calendar, Age info, Train · Load More and Edit | The frames supply no content for these controls. |
 
 [Tap destinations for tabs, Quick Add and details](figma/connections-batch-4.md#tabs-and-quick-add-batch-7)
+
+## The comparison in numbers
+
+All 83 drawn screens were compared. The earlier reviews recorded 11 matching and 72 with remaining differences.
+All nine German example frames were compared and have differences. These include native text, shadows, glass,
+system sheets and the state dots. The undrawn App icon page was checked against the components. Of 31 component
+comparisons, 17 match and 14 have accepted differences. In this session, 236 of 241 captures were byte-identical
+to the previous set and five changed. [Full comparison and reasons](compare.md#slice-10--the-full-set-2026-12-13)
+
+## The decisions to look at first
+
+- Try it locally on your iPhone before deciding whether to push. [D-A0](decisions.md#head-architect-2026-12-12)
+- Statuses and changes use Carbon text with a small coloured dot for legibility. [D-L6](decisions.md#lead-slice-0-2026-12-12)
+- Sign in with Apple is a replica that advances onboarding. [D-L9](decisions.md#lead-slice-0-2026-12-12)
+- Resume Workout can crash Direction. The shortcut guard needs to move before integration. [D-L10](decisions.md#lead-slice-0-2026-12-12)
+- The prototype uses its own Volt colour. [D-L12](decisions.md#lead-slice-0-2026-12-12)
+- Saved vector artwork supplies the wordmark, body figures and extra icons. [D-L14](decisions.md#lead-slice-0-2026-12-12)
+- The tile eases out as it appears and eases in and out as it hands off to Today. [D-L60](decisions.md#owner-follow-up--2026-12-13)
+
+## Verified on the simulator only
+
+On the iPhone 15 Pro simulator with iOS 27.2, we captured the full 241-PNG set, including the English and German
+Welcome pages and the launch stills. All three German Welcome pages fit. The scoped test run covered carousel
+accessibility, Profile navigation and the launch clock. The Debug build for iPhone succeeded.
+
+On your iPhone, check the system launch screen colour and the live launch movement, timing and Reduce Motion
+fade. Try the Welcome swipe, the back swipe and a real drag on the bedtime dial. Check the shake controls
+and haptics, and confirm the Dark and Tinted Home Screen icons below. Run the privacy and return-to-RYFT checks
+from the installation section. [Gate and remaining checks](../../status/2026-12-12-direction-ui.md)
+
+<a id="app-icon"></a>
+
+## The app icon
+
+**Built into the app, device test pending.** Commit `270cc357` enabled **Include All App Icon Assets** for
+Debug and Release. The built app’s `CFBundleAlternateIcons` lists `AppIconDark` and `AppIconTinted`, and
+`Assets.car` contains all three sets.
+
+Open **Profile → Units and display → Display → App icon**. Choose **Default**, **Dark** or **Tinted** and
+acknowledge iOS’s confirmation if it appears. Check the icon on the Home Screen, then reopen the picker to
+check the selected choice. iOS controls whether the row is available.
+[Original artwork and checksums](figma/app-icon/SHA256SUMS)
+
+## The integration items
+
+- Move the Resume Workout guard ahead of the shared Train coordinator so the shortcut can exit before it opens a store. [D-L10](decisions.md#lead-slice-0-2026-12-12)
+- Exclude the Direction string catalog and font from Release unless they become production resources. [D-L13](decisions.md#lead-slice-0-2026-12-12) · [Direction font](decisions.md#head-architect-2026-12-12)
+- Revisit the tab-label cap at `.xxxLarge` with larger accessibility text. [D-L35](decisions.md#lead-slice-3-2026-12-12)
+- Carry over and verify the shared hosted-window queue change with the normal app’s test suite. [Slice 8 round 2 review](review.md#round-2-findings)
+- Update ADR 0031 §5 to replace the pixel R with the approved wordmark icons. [Owner follow-up decision](decisions.md#owner-follow-up--2026-12-13)
+- Review the Cloud `UILaunchScreen` colour for Release. The current plist setting applies to both build configurations. [Launch follow-up](owner-followup-2026-12-13.md#3-launch-sequence) · [App plist](../../../Ryft/Info.plist)

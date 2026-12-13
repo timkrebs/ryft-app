@@ -1,7 +1,59 @@
-# Status: the Direction prototype (`feat/direction-ui`, local only)
+# Direction prototype status · 2026-12-13
 
-No PR: the owner's instruction of 2026-12-12 (D-A0) holds every push until he has tried the prototype on his iPhone.
-Work folder: `docs/work/2026-12-12-direction-ui/`.
+Branch `feat/direction-ui` is local only. There is no PR. The owner will decide whether to push after trying the
+prototype on the iPhone. [D-A0](../work/2026-12-12-direction-ui/decisions.md#head-architect-2026-12-12)
+
+## Done
+
+| Work | Commit | Subject |
+|---|---|---|
+| Slice 0 | `2a40cb1bab2437381db2120ae9f9a135991742f8` | docs: the Direction prototype, slice 0 (read and plan) |
+| Slice 1 | `54a4b15138bf010c46072fcbc89d507467cd3b49` | design: the Direction prototype, slice 1 (foundation) |
+| Slice 2 | `9a6eaea8d669a3e63f3bc29e02adb62ffdcfd318` | design: the Direction prototype, slice 2 (components) |
+| Slice 3 | `be50df2546f104be3f2d0c22bcc790ec184ab1f2` | design: the Direction prototype, slice 3 (tabs) |
+| Slice 4 | `acbeb17760c0cc3bc5a64270404d6665b82e8210` | design: the Direction prototype, slice 4 (details) |
+| Slice 5 | `4c7fd698a48684ef007f7858a4193ec0cce2c6f0` | design: the Direction prototype, slice 5 (profile) |
+| Slice 6 | `5d51683ea57676b9bc82da1f373484fd45448ac6` | design: the Direction prototype, slice 6 (onboarding) |
+| Review fixes | `1e7cdc96f6805b14a80064c3680759a19dbebb50` | design: the Direction prototype, fixes from the review of slices 1–5 |
+| Slice 7 | `4f2a5457a0fb3c61dcd8b9cbd3a61e180a5cf3da` | design: the Direction prototype, slice 7 (no device) |
+| Slice 8 | `5239b4e8a83fbe2cc8936be430940cbe06a382e1` | design: the Direction prototype, slice 8 (states) |
+| Slice 9 | `290381f568a9ab195bdb457942b0af30b506e36e` | design: the Direction prototype, slice 9 (announcements) |
+| Owner follow-up | `939d98d02a8883a5c6177f0c4d91de3995aafeca` | design: the Direction prototype, Welcome carousel, app icon and launch |
+| Owner’s Xcode step | `270cc357717bb76d2ebb4ddcec44c270fae7cfa9` | build: include all app icon assets (the owner's Xcode step) |
+| Slice 10 | `c94d8ba865fb5a01e54c9787f642bbe394992ebc` | design: the Direction prototype, v7 inputs, strings and launch curves |
+| Slice 10 handoff docs | this commit | Comparison, iPhone instructions and status |
+
+## Verified
+
+- **Gate on `c94d8ba8`.** `make lint` exited 0. `make style` exited 0 with pre-existing warnings outside
+  Direction. Strict build-for-testing ended with `TEST BUILD SUCCEEDED`. The strict Debug build for iPhone ended
+  with `BUILD SUCCEEDED`.
+- **Simulator only.** The scoped gate passed 277 tests in 38 suites on iPhone 15 Pro, iOS 27.2. It covered all
+  Direction suites plus `PresentedRootTests`, `ReduceMotionScanTests`, `AppIconTests` and `HostedWindowTests`.
+  [Scoped result](../../build/scratch/s10-unit-scoped.xcresult)
+- **Captures.** The same simulator produced 241 PNGs, including the Welcome carousel in English and German and the
+  launch stills. Of those, 236 match the pre-session baseline byte for byte and five changed. Each German Welcome
+  page has two headline lines and three subtitle lines, and all text fits.
+  [Full comparison](../work/2026-12-12-direction-ui/compare.md#slice-10--the-full-set-2026-12-13) · [Capture results](../../build/scratch/s10-shots/results.md)
+- **Device.** The Debug device build succeeded. Physical iPhone acceptance is pending.
+- **Code review.** No blocking findings. Finding 1 was fixed with a `DirectionSources` check for both overlay
+  call sites. The phase owns the duration and the test keeps just the needed expectations.
+
+## Open
+
+- The full Unit plan exceeded the tool’s 20-minute limit and was stopped. The passing scoped run is the verified
+  result for this commit.
+- The Slice 10 UI validation review is pending. [Comparison](../work/2026-12-12-direction-ui/compare.md#slice-10--the-full-set-2026-12-13)
+- The production integration tasks are recorded for later. [Integration items](../work/2026-12-12-direction-ui/README.md#the-integration-items)
+
+## Blocked on the owner
+
+- Run the device acceptance pass. Check launch colour, motion and timing, Reduce Motion, Home Screen icon switching
+  to Dark and Tinted, swipe feel, haptics, shake and the return to the current app. Check the App Privacy Report
+  during the prototype session. [iPhone steps](../work/2026-12-12-direction-ui/README.md)
+- Decide whether to push after the iPhone pass. [D-A0](../work/2026-12-12-direction-ui/decisions.md#head-architect-2026-12-12)
+
+## History by slice
 
 ## Slice 0 · Read and plan (2026-12-12)
 
@@ -183,3 +235,8 @@ The Debug device build succeeds, and the owner's iPhone is the acceptance test.
 Open:
 - After "I don't have a device", Today shows the device fixtures until the No device screens arrive in slice 7.
 - All set's current-step dot isn't announced by VoiceOver (`review.md` UV5).
+
+- Slice 7 · `4f2a5457` · design: the Direction prototype, slice 7 (no device)
+- Slice 8 · `5239b4e8` · design: the Direction prototype, slice 8 (states)
+- Slice 9 · `290381f5` · design: the Direction prototype, slice 9 (announcements)
+- Owner follow-up · `939d98d0` · design: the Direction prototype, Welcome carousel, app icon and launch

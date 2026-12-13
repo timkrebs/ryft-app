@@ -483,3 +483,150 @@ SHA-256 matched 183 of 192 earlier screens and all 31 components (214/223). Quic
 | Secrets and logs | Tested. The existing Direction isolation scan passed against the changed sources. |
 | Version numbers | Not applicable. The follow-up defines no migration, model or policy version. |
 | What the user reads | Catalog coverage and the four English frame strings checked. Hosted tests cover both buttons on every page, the adjustable value, its fixed position and the 44 pt hit area. The icon navigation test checks the active choice, selected trait and row height. The five icon strings use the owner’s English and German. Both language captures succeeded; the measured visual review is above. |
+
+## Slice 10 · The full set (2026-12-13)
+
+**83 screens compared** (11 matching, 72 with remaining differences, 0 not compared). **9 German example frames compared**
+(0 matching, 9 with remaining differences, 0 not compared). **1 additional App icon page** is undrawn and was checked
+against the components. The three icon export frames supply the artwork for that page.
+
+The table carries forward the screen-level judgments from the earlier sections. Matching includes explicit matches
+with accepted rendering notes. The reason shown first is the main one for the screen count.
+
+| Primary reason | Screens | German examples |
+|---|---:|---:|
+| Text, glyphs and local number formatting | 30 | 2 |
+| Glass, shadows and colour blends | 17 | 5 |
+| State treatment (D-L6) | 17 | 0 |
+| Native sheet presentation | 3 | 2 |
+| Layout or added control | 2 | 0 |
+| Launch still details | 3 | 0 |
+
+| Screen | Node | Capture name | Result | Where |
+|---|---|---|---|---|
+| 1 · Welcome (1 of 3) | `132:591` | `onboarding-welcome-en-default.png` | State treatment · D-L6 dot, tint and text wrapping | [Owner follow-up](#owner-follow-up--2026-12-13) |
+| 1 · Welcome (2 of 3) | `167:1873` | `onboarding-welcome-sleep-en-default.png` | Text and glyphs · Inter contours and icon tint. Percent ink now starts at the frame’s x116. | [Owner follow-up](#owner-follow-up--2026-12-13) · [Slice 10 report](../../../build/scratch/s10-shots/compare/onboarding-welcome-sleep-en-default/report.txt) |
+| 1 · Welcome (3 of 3) | `167:1947` | `onboarding-welcome-strain-en-default.png` | Text and glyphs · native Inter score contours | [Owner follow-up](#owner-follow-up--2026-12-13) |
+| 2 · Account | `132:653` | `onboarding-account-en-default.png` | Text and glyphs · 2 pt shorter captions and shared shield stroke | [Slice 6](#slice-6) |
+| 3 · Consent | `132:749` | `onboarding-consent-en-default.png` | matching | [Slice 6](#slice-6) |
+| 4 · Goal | `132:795` | `onboarding-goal-en-default.png` | Text and glyphs · D-L33 heading ink sits 2 pt lower | [Slice 6](#slice-6) |
+| 5 · About you | `132:850` | `onboarding-about-you-en-default.png` | Text and glyphs · Inter estimate ends 2 pt earlier | [Slice 6](#slice-6) |
+| 6 · What do you wear | `132:898` | `onboarding-wear-en-default.png` | State treatment · D-L6 Carbon captions and 6 pt dots | [Slice 6](#slice-6) |
+| 7a · Direct connection | `132:962` | `onboarding-direct-en-default.png` | Text and glyphs · heavier shared watch stroke and Inter captions | [Slice 6](#slice-6) |
+| 7b · No device | `132:1028` | `onboarding-no-device-en-default.png` | Text and glyphs · Inter heading and captions, plus icon tint | [Slice 6](#slice-6) |
+| 8 · Apple Health | `132:1088` | `onboarding-apple-health-en-default.png` | Glass and shadows · D-L21 outer shadow and switches, plus subtitle ink | [Slice 6](#slice-6) |
+| 9 · Connected | `132:1154` | `onboarding-connected-en-default.png` | Text and glyphs · shared check stroke and heart tint | [Slice 6](#slice-6) |
+| 10 · Notifications | `132:1212` | `onboarding-notifications-en-default.png` | Glass and shadows · D-L21 float material, plus bell and Inter outlines | [Slice 6](#slice-6) |
+| 11 · All set | `132:1262` | `onboarding-all-set-en-default.png` | Text and glyphs · Inter heading width and shared completion check | [Slice 6](#slice-6) |
+| Today | `116:494` | `today-en-default.png` | Glass and shadows · D-L21 Recovery glow and dock, plus D-L6 Focus dot | [Slice 3](#slice-3--tabs) |
+| Recovery detail | `133:841` | `recovery-detail-en-default.png` | Glass and shadows · Recovery blur and tints, plus D-L6 states and D-L33 date ink | [Slice 4](#slice-4) |
+| Sleep detail | `125:761` | `sleep-detail-en-default.png` | State treatment · Stable uses D-L6. The change gap shifts the dots. | [Slice 4](#slice-4) · [Slice 5](#slice-5--profile) |
+| Quick Add | `125:483` | `quick-add-en-default.png` | Native sheet · D-L34 inset and dimming, D-L21 material | [Slice 3](#slice-3--tabs) |
+| Train | `116:770` | `train-en-default.png` | Glass and shadows · D-L21 dock and chart strokes | [Slice 3](#slice-3--tabs) |
+| Train · Load | `133:956` | `train-load-en-default.png` | Text and glyphs · dial captions and numeral widths (D-L33), plus state-dot offsets | [Slice 4](#slice-4) |
+| Muscle groups | `133:1101` | `muscle-groups-en-default.png` | State treatment · D-L6 smaller list dots, plus composited tints | [Slice 4](#slice-4) |
+| Select activity | `133:1278` | `select-activity-en-default.png` | Glass and shadows · D-L21 search glass and Recovery tint | [Slice 4](#slice-4) |
+| Effort | `133:1415` | `effort-en-default.png` | Text and glyphs · D-L33 question ink and small ruler tint differences | [Slice 4](#slice-4) |
+| Fuel | `116:1024` | `fuel-en-default.png` | Glass and shadows · D-L21 dock and native icon and bar edges | [Slice 3](#slice-3--tabs) |
+| Nutrition score | `134:914` | `nutrition-score-en-default.png` | State treatment · D-L6 Good dot and D-L33 energy-note ink | [Slice 4](#slice-4) |
+| Nutrition · Quality | `134:1024` | `nutrition-quality-en-default.png` | State treatment · D-L6 contributor and Deficit dots, plus trend-dot spacing | [Slice 4](#slice-4) |
+| Health | `116:1295` | `health-en-default.png` | Glass and shadows · D-L21 dock and native chart strokes | [Slice 3](#slice-3--tabs) |
+| RYFT Age | `134:1165` | `ryft-age-en-default.png` | State treatment · D-L6 VO₂ dot, plus factor spacing and D-L33 score ink | [Slice 4](#slice-4) |
+| Profile | `134:1268` | `profile-en-default.png` | State treatment · D-L6 sync and On, plus D-L33 banner ink | [Slice 5](#slice-5--profile) |
+| Profile · More | `134:1384` | `profile-more-en-default.png` | Layout · D-L44 pinned header, plus the D-L6 Connected dot | [Slice 5](#slice-5--profile) |
+| RYFT Plus | `134:1505` | `ryft-plus-en-default.png` | matching | [Slice 5](#slice-5--profile) |
+| Body and baselines | `138:1122` | `body-baselines-en-default.png` | matching | [Slice 5](#slice-5--profile) |
+| Goal | `138:1175` | `goal-en-default.png` | matching | [Slice 5](#slice-5--profile) |
+| Account | `138:1217` | `account-en-default.png` | Glass and shadows · shared cover glass and type after the email ink fix | [Slice 5](#slice-5--profile) |
+| Notifications | `138:1261` | `notifications-en-default.png` | matching | [Slice 5](#slice-5--profile) |
+| Units and display | `138:1306` | `units-display-en-default.png` | Added control · owner follow-up adds the App icon row and divider | [Owner follow-up](#owner-follow-up--2026-12-13) |
+| Training | `138:1338` | `training-en-default.png` | matching | [Slice 5](#slice-5--profile) |
+| Journal | `138:1374` | `journal-en-default.png` | matching | [Slice 5](#slice-5--profile) |
+| Bedtime and wake (Sleep dial) | `138:1425` | `bedtime-wake-en-default.png` | Glass and shadows · D-L21 Wake handle shadow | [Slice 5](#slice-5--profile) |
+| Devices and sync | `138:1508` | `devices-sync-en-default.png` | matching | [Slice 5](#slice-5--profile) |
+| Advanced | `144:3458` | `advanced-en-default.png` | Text and glyphs · D-L33 note width and D-L21 thumb shadow | [Slice 5](#slice-5--profile) |
+| Apple Health | `138:1576` | `apple-health-en-default.png` | matching | [Slice 5](#slice-5--profile) |
+| Privacy and data | `138:1623` | `privacy-data-en-default.png` | State treatment · D-L6 Granted dot and Carbon ink | [Slice 5](#slice-5--profile) |
+| What’s new | `138:1667` | `whats-new-en-default.png` | matching | [Slice 5](#slice-5--profile) |
+| How RYFT scores | `138:1698` | `how-ryft-scores-en-default.png` | Glass and shadows · Recovery tint differs by one blue level | [Slice 5](#slice-5--profile) |
+| Help and feedback | `138:1769` | `help-feedback-en-default.png` | Text and glyphs · D-L33 header ink and fixture request ID | [Slice 5](#slice-5--profile) |
+| Legal text | `138:1827` | `legal-text-en-default.png` | matching | [Slice 5](#slice-5--profile) |
+| No device · Today (morning) | `139:1231` | `no-device-morning-en-default.png` | State treatment · D-L6 dots, D-L59 two-line copy and composited icon tint | [Slice 7](#slice-7--no-device) |
+| No device · Morning check-in | `139:1318` | `morning-check-in-en-default.png` | Text and glyphs · native subtitle wrapping keeps “a range.” together | [Slice 7](#slice-7--no-device) |
+| No device · Add sleep | `139:1376` | `add-sleep-en-default.png` | Native sheet · corners and text rasterization | [Slice 7](#slice-7--no-device) |
+| No device · Today (checked in) | `139:1468` | `no-device-checked-in-en-default.png` | State treatment · D-L6 saved-state and Estimate dots, plus saved icon tint | [Slice 7](#slice-7--no-device) |
+| No device · Sleep detail | `139:1547` | `entered-sleep-en-default.png` | State treatment · D-L6 dots and translucent bar tint | [Slice 7](#slice-7--no-device) |
+| No device · Health | `139:1636` | `no-device-health-en-default.png` | State treatment · D-L6 Needs a device dot, plus glass and glyph edges | [Slice 7](#slice-7--no-device) |
+| Today · Loading | `137:1033` | `loading-today-en-default.png` | Glass and shadows · native glass and glyph edges, with card anchors aligned | [Slice 8](#slice-8--states) |
+| Train · Loading | `137:1205` | `loading-train-en-default.png` | Glass and shadows · native glass and glyph edges, with activity placeholders held | [Slice 8](#slice-8--states) |
+| Fuel · Loading | `137:1342` | `loading-fuel-en-default.png` | Glass and shadows · native glass and glyph edges, with balance and dividers aligned | [Slice 8](#slice-8--states) |
+| Health · Loading | `137:1501` | `loading-health-en-default.png` | Glass and shadows · native glass and glyph edges, with Focus placeholders aligned | [Slice 8](#slice-8--states) |
+| Recovery detail · Loading | `144:1322` | `loading-recovery-en-default.png` | Text and glyphs · shared glyph and region pairing differences | [Slice 8](#slice-8--states) |
+| Sleep detail · Loading | `144:1480` | `loading-sleep-en-default.png` | Text and glyphs · native contours, with all four stage tracks aligned | [Slice 8](#slice-8--states) |
+| Train · Load · Loading | `144:1690` | `loading-train-load-en-default.png` | Text and glyphs · Cardio ink starts 1 pt lower | [Slice 8](#slice-8--states) |
+| Nutrition score · Loading | `144:1901` | `loading-nutrition-en-default.png` | Text and glyphs · native contours and region pairings, with target anchors aligned | [Slice 8](#slice-8--states) |
+| RYFT Age · Loading | `144:2054` | `loading-age-en-default.png` | Text and glyphs · update ink ends 1 pt higher | [Slice 8](#slice-8--states) |
+| Select activity · Loading | `144:2197` | `loading-activity-en-default.png` | Text and glyphs · native glyph contours and region pairings | [Slice 8](#slice-8--states) |
+| Muscle groups · Loading | `144:2372` | `loading-muscles-en-default.png` | Text and glyphs · native header and segment glyph rasterization | [Slice 8](#slice-8--states) |
+| Profile · Loading | `144:2569` | `loading-profile-en-default.png` | Text and glyphs · native contours and region pairings, with identity and Plus aligned | [Slice 8](#slice-8--states) |
+| RYFT Plus · Loading (prices) | `144:2739` | `loading-plus-en-default.png` | Text and glyphs · native contours, with plan borders and placeholder action fill aligned | [Slice 8](#slice-8--states) |
+| Today · Calibrating | `137:1701` | `calibrating-today-en-default.png` | State treatment · D-L6 Calibrating dot and count ink edge | [Slice 8](#slice-8--states) |
+| Today · Offline | `137:1857` | `offline-today-en-default.png` | State treatment · D-L6 banner dot and shared Recovery glow | [Slice 8](#slice-8--states) |
+| Train · Empty | `144:2815` | `empty-train-en-default.png` | Glass and shadows · native dock and glyph edges, with card and action aligned | [Slice 8](#slice-8--states) |
+| Fuel · Empty | `144:2882` | `empty-fuel-en-default.png` | Text and glyphs · first meal ink starts 1 pt lower | [Slice 8](#slice-8--states) |
+| Sleep detail · No data | `144:2950` | `empty-sleep-en-default.png` | Text and glyphs · shared contour and region differences, with action ink aligned | [Slice 8](#slice-8--states) |
+| Select activity · No results | `144:3009` | `empty-activity-en-default.png` | Text and glyphs · native contours, with search and clear glyph anchors checked | [Slice 8](#slice-8--states) |
+| Health · Empty | `144:3057` | `empty-health-en-default.png` | Text and glyphs · heading ink starts 1 pt higher | [Slice 8](#slice-8--states) |
+| Today · Sync error | `144:3102` | `sync-error-en-default.png` | State treatment · D-L6 error and HRV dots, plus shared Recovery glow | [Slice 8](#slice-8--states) |
+| Recovery detail · Error | `144:3250` | `page-error-en-default.png` | Text and glyphs · native contours, with both cards and request ID anchor aligned | [Slice 8](#slice-8--states) |
+| Error · Busy | `144:3306` | `busy-en-default.png` | Text and glyphs · second line’s ink starts 2 pt higher | [Slice 8](#slice-8--states) |
+| Error · Signed out | `144:3361` | `signed-out-en-default.png` | Text and glyphs · title ink starts 1 pt lower | [Slice 8](#slice-8--states) |
+| Onboarding 2 · Sign-in error | `144:3388` | `sign-in-error-en-default.png` | State treatment · D-L6 dot moves the title ink right | [Slice 8](#slice-8--states) |
+| Today · Announcement | `157:1782` | `announcement-en-default.png` | Glass and shadows · Today Recovery gradient and native Inter outlines | [Slice 9](#slice-9--announcements) |
+| Today · What’s new | `157:1948` | `whats-new-sheet-en-default.png` | Native sheet · D-L34 8 pt side insets, content scaling and material | [Slice 9](#slice-9--announcements) |
+| Launch 1 · System launch screen | `168:1878` | `launch-start-en-default.png` | Launch still · Cloud with tile invisible. Highlight differs. Check the system colour and motion on device. | [Owner follow-up](#owner-follow-up--2026-12-13) · [Slice 10 report](../../../build/scratch/s10-shots/compare/launch-start-en-default/report.txt) |
+| Launch 2 · Mark | `168:2026` | `launch-mark-en-default.png` | Launch still · centred 112 pt Volt tile. Wordmark ink and highlight differ. Check the motion on device. | [Owner follow-up](#owner-follow-up--2026-12-13) · [Slice 10 report](../../../build/scratch/s10-shots/compare/launch-mark-en-default/report.txt) |
+| Launch 3 · Hand-off to Today | `168:2174` | `launch-handoff-en-default.png` | Launch still · 56 pt Quick Add disk and plus on Today. Volt starts 1 pt lower and the dock shadow differs. Check the motion on device. | [Owner follow-up](#owner-follow-up--2026-12-13) · [Slice 10 report](../../../build/scratch/s10-shots/compare/launch-handoff-en-default/report.txt) |
+| Today (DE) | `148:1649` | `today-de-default.png` | Glass and shadows · D-L21 dock and Recovery glow, D-L6 Focus and D-L38 percent spacing | [Slice 3](#slice-3--tabs) |
+| Train (DE) | `148:1774` | `train-de-default.png` | Text and glyphs · D-L38 formatting and approved Train copy, plus dock glass | [Slice 3](#slice-3--tabs) |
+| Fuel (DE) | `148:1864` | `fuel-de-default.png` | Glass and shadows · D-L21 dock and chart edges, plus D-L38 separators | [Slice 3](#slice-3--tabs) |
+| Health (DE) | `148:1958` | `health-de-default.png` | Glass and shadows · D-L21 dock and chart strokes, plus D-L38 numbers | [Slice 3](#slice-3--tabs) |
+| Quick Add (DE) | `148:2092` | `quick-add-de-default.png` | Native sheet · D-L34 insets and Recent divider, D-L21 material | [Slice 3](#slice-3--tabs) |
+| Sleep detail (DE) | `148:2353` | `sleep-detail-de-default.png` | Text and glyphs · D-L38 percent spaces and change-dot offsets, with stage tracks aligned | [Slice 4](#slice-4) · [Slice 5](#slice-5--profile) |
+| Recovery detail (DE) | `148:2495` | `recovery-detail-de-default.png` | Glass and shadows · green score-card edge, with the fourteen bars aligned | [Slice 4](#slice-4) |
+| Today · Announcement (DE) | `157:2137` | `announcement-de-default.png` | Glass and shadows · Today Recovery gradient and native Inter outlines | [Slice 9](#slice-9--announcements) |
+| Today · What’s new (DE) | `157:2265` | `whats-new-sheet-de-default.png` | Native sheet · D-L34 side insets, content scaling and material | [Slice 9](#slice-9--announcements) |
+| Profile · App icon | — | `app-icon-{en,de}-default.png` | undrawn, checked against the components (owner follow-up) | [Owner follow-up](#owner-follow-up--2026-12-13) |
+
+### Components
+
+All 31 indexed sets and masters have PNGs in [the component reference folder](figma/components/). The
+[component slug report](#component-slug-report) records a comparison for each, and
+[Slice 3](#component-results) records 17 matching sets and 14 with accepted differences. The six sets in
+[the index](figma/components.md) cover 31 variants, and the 25 standalone masters bring the total to 56.
+The 12 references missing at Slice 2 were compared by Slice 3. **Zero remain not compared (Figma budget).**
+
+### This session’s captures
+
+The 241 PNGs include 210 screen captures and 31 component captures. Compared with the pre-session baseline,
+236 are byte-identical, five changed, none are new and none are missing. All components and all six launch stills
+are byte-identical. The German indicator moved up 85 native pixels on every Welcome page. The three pages share
+one height set by the tallest page’s copy. The shorter Train and Fuel headline went from three lines to two.
+
+| Changed PNG | What changed |
+|---|---|
+| `loading-muscles-de-default.png` | Two header pixels changed by one RGB level. Rendering noise. |
+| `onboarding-welcome-de-default.png` | Shared indicator moved up. The copy stayed in place. |
+| `onboarding-welcome-sleep-de-default.png` | The percent sign moved 4 pt right, the subtitle uses the owner’s shorter German copy, and the shared indicator moved up. |
+| `onboarding-welcome-sleep-en-default.png` | Only the percent-sign pixels changed. The left edge moves from x112 to x116, matching the Figma x-position. |
+| `onboarding-welcome-strain-de-default.png` | The new German headline takes two lines, its subtitle was reworded, and the shared indicator moved up. |
+
+All three German Welcome pages have two headline lines and three subtitle lines. The copy, illustration labels
+and buttons fit without clipping. [Slice 10 measurements, reports and pair folder](../../../build/scratch/s10-shots/results.md)
+
+Code review found no blocking issues. Finding 1 was fixed with a `DirectionSources` check for both overlay
+call sites. The phase now owns its duration, and the redundant test expectations were removed.
+
+ui-validator (slice 10, changed captures only): no blocking findings. Nits: the German Sleep subtitle ends with a one-word line (solltest.), the owner's wording, kept; the English Sleep percent ink is 12 × 11 against 10 × 11 pt, Inter antialiasing at 15 pt, kept. Confirmed: German fit on all three Welcome pages; wordmark, dots and buttons share one position per language; the German dots moved up 85 px native to the English position; loading-muscles-de's two pixels are corner antialiasing.
+
+Slice 10 cleanup removed earlier evidence under `build/scratch/`. The older links above remain as a record of where it was captured.
