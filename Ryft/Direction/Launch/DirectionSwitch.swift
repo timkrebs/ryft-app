@@ -16,16 +16,16 @@ enum DirectionSwitch {
     /// Decides from the top down:
     /// 1. `-RyftDirection 1|0` (YES/NO, true/false): that value. Any other value decides nothing here.
     /// 2. Any `-Direction…` argument: on.
-    /// 3. Any other argument after argv[0]: off. This is the harness rule (entry.md R7, decision O1): every UI test,
+    /// 3. Any remaining non-system argument: off. This is the harness rule (entry.md R7, decision O1): every UI test,
     ///    `scripts/screenshots.sh`, `ui-shots` and `-RyftScreen` capture passes arguments (`-demoMode YES`), and they must
-    ///    keep the current app. If someone adds scheme arguments in Xcode, Run opens the current app.
+    ///    keep the current app.
     /// 4. The stored `direction.prototype`, if present.
     /// 5. `branchDefault`.
     ///
     /// `arguments` is the whole argument vector as `ProcessInfo.processInfo.arguments` gives it: argv[0], the executable,
     /// first, and it is never read as an argument. A test passes an executable path first too.
     static func isOn(arguments: [String], defaults: DirectionDefaults) -> Bool {
-        let launch = Array(arguments.dropFirst())
+        let launch = appArguments(arguments.dropFirst())
         if let index = launch.firstIndex(of: overrideArgument), index + 1 < launch.count,
            let value = boolValue(launch[index + 1]) {
             return value
@@ -46,6 +46,22 @@ enum DirectionSwitch {
         case "0", "no", "false": return false
         default: return nil
         }
+    }
+
+    /// Xcode and UIKit supply defaults as key/value pairs. Neither part participates in the launch decision.
+    private static func appArguments(_ arguments: ArraySlice<String>) -> [String] {
+        let systemKeys: Set<String> = ["-AppleLanguages", "-AppleLocale", "-AppleTextDirection", "-NSDoubleLocalizedStrings",
+                                       "-NSShowNonLocalizedStrings", "-UIPreferredContentSizeCategoryName"]
+        var result: [String] = []
+        var iterator = arguments.makeIterator()
+        while let argument = iterator.next() {
+            if systemKeys.contains(argument) || argument.hasPrefix("-com.apple.") {
+                _ = iterator.next()
+            } else {
+                result.append(argument)
+            }
+        }
+        return result
     }
 
     /// The arguments that are neither a Direction argument nor the value that follows one.

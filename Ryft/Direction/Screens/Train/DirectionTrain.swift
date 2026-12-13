@@ -147,7 +147,6 @@ struct DirectionTrain: View {
 
     private var performance: some View {
         let value = train.performance.formatted(.number.served(digits: 1).locale(locale))
-        let delta = train.performanceDelta.formatted(.percent.scale(1).sign(strategy: .always()).locale(locale))
         let period = String.localizedStringWithFormat(String(localized: "last_7_days", table: "Direction"), fixture.comparisonDays)
         return DirectionCard {
             VStack(alignment: .leading, spacing: 0) {
@@ -165,7 +164,7 @@ struct DirectionTrain: View {
                     Text(String(value)).directionText(.scoreL)
                     HStack(alignment: typeSize.isAccessibilitySize ? .firstTextBaseline : .center, spacing: DirectionControlMetrics.tickGap) {
                         DirectionStateDot(DirectionColor.recovery, alignedTo: .captionMedium)
-                        Text(String(String.localizedStringWithFormat(String(localized: "12_vs_prior_7d", table: "Direction"), delta)))
+                        Text(String(fixture.performanceCaption(locale: locale)))
                             .directionText(.captionMedium)
                     }
                 }
@@ -206,6 +205,7 @@ private struct DirectionWeekAxis: Layout {
 
 #Preview {
     DirectionTabPage(.train, fixture: .device) { DirectionTrain(fixture: .device) }
+        .directionTabScroll()
         .directionPresented(typeface: .inter)
 }
 #endif

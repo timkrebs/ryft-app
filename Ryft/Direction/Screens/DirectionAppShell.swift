@@ -7,7 +7,17 @@ enum DirectionShellSheet: Hashable, Identifiable {
 }
 
 struct DirectionAppShell: View {
-    private let store: DirectionScenarioStore
+    let store: DirectionScenarioStore
+    @Binding var sheet: DirectionShellSheet?
+
+    var body: some View {
+        DirectionTabShell(store: store, sheet: $sheet)
+            .id(store.resetGeneration)
+    }
+}
+
+private struct DirectionTabShell: View {
+    let store: DirectionScenarioStore
     private var fixture: DirectionDeviceFixtures { DirectionDeviceFixtures.content(for: store.scenario) }
     @Binding private var sheet: DirectionShellSheet?
     @State private var shakeRearm = 0
@@ -17,7 +27,8 @@ struct DirectionAppShell: View {
     @State private var loggingOut = false
     @State private var pendingCover: DirectionRoute?
     @State private var detailBounds: [DirectionTab: [DirectionRoute: CGRect]] = [:]
-    @State private var todayBounds: CGRect = .zero
+    @State private var pageBounds: [DirectionTab: CGRect] = [:]
+    @State private var healthMetric = DirectionFocusMetric.hrv
     @State private var barHeight = DirectionHeight.tabBar
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.directionTypeface) private var typeface
@@ -66,6 +77,8 @@ struct DirectionAppShell: View {
                 if loggingOut { store.selectStart(.onboarding) }
             }) { route in
                 route.page
+                    .modifier(DirectionShakeControls(store: store))
+                    .environment(store)
                     .environment(store.profile)
                     .environment(\.directionLogOut) {
                         withTransaction(\.disablesAnimations, reduceMotion) {
@@ -161,24 +174,22 @@ struct DirectionAppShell: View {
             }
     }
 
-    @ViewBuilder private func page(_ tab: DirectionTab) -> some View {
+    private func page(_ tab: DirectionTab) -> some View {
+        pageContent(tab)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("DirectionShell")) } action: { pageBounds[tab] = $0 }
+            .directionTabScroll()
+    }
+
+    @ViewBuilder private func pageContent(_ tab: DirectionTab) -> some View {
         if tab == .today {
-            let scroll = ScrollView {
-                DirectionToday(fixture: fixture)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("DirectionShell")) } action: { todayBounds = $0 }
-            }
-            .scrollIndicators(.hidden)
-            Group {
-                if #available(iOS 26, *) { scroll.scrollEdgeEffectHidden(true, for: .top) } else { scroll }
-            }
-            .background { DirectionPageBackground() }
+            DirectionToday(fixture: fixture)
         } else {
             DirectionTabPage(tab, fixture: fixture) {
                 switch tab {
                 case .train: DirectionTrain(fixture: fixture)
                 case .fuel: DirectionFuel(fixture: fixture.fuel)
-                case .health: DirectionHealth(fixture: fixture)
-                case .today: EmptyView() // Handled above.
+                case .health: DirectionHealth(fixture: fixture, selected: $healthMetric)
+                case .today: EmptyView()
                 }
             }
         }
@@ -187,7 +198,7 @@ struct DirectionAppShell: View {
     // In the Today frame the last card paints above the dock, including its shadow and Quick Add.
     // A taller page scrolls behind the controls. The cutout affects paint only.
     @ViewBuilder private var focusCardCutout: some View {
-        if active == .today, !todayBounds.isEmpty {
+        if active == .today, let todayBounds = pageBounds[.today], !todayBounds.isEmpty {
             GeometryReader { surface in
                 let dock = surface.frame(in: .named("DirectionShell"))
                 if todayBounds.height <= dock.minY + DirectionTodayMetrics.headerLift + DirectionTodayMetrics.focusDockOverlap {
@@ -237,11 +248,11 @@ struct DirectionAppShell: View {
     private func backdrop(width: CGFloat, origin: CGPoint) -> some View {
         DirectionColor.cloud.overlay(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
-                if active == .today {
-                    DirectionToday(fixture: fixture)
-                        .frame(width: width)
+                if let bounds = pageBounds[active] {
+                    pageContent(active)
+                        .frame(width: bounds.width)
                         .fixedSize(horizontal: false, vertical: true)
-                        .offset(x: todayBounds.minX - origin.x, y: todayBounds.minY - origin.y)
+                        .offset(x: bounds.minX - origin.x, y: bounds.minY - origin.y)
                 }
                 // During a swipe, each destination covers only its visible part of the sampled surface.
                 ForEach(DirectionRoute.allCases) { route in

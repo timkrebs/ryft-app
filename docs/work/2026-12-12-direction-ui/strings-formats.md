@@ -6,7 +6,7 @@ Pass 64-bit integers for `lld` and strings for `@`. A plural substitution binds 
 
 | Keys | Decision |
 |---|---|
-| `12_vs_prior_7d` | Pass the complete signed percentage from a locale-aware percent formatter as `%1$@`. The formatter supplies the sign, the percent symbol and its spacing. The comparison window is one fixed week in both languages, spelled “7d” and “Vorwoche”. |
+| `12_vs_prior_7d` | Pass the complete signed percentage from a locale-aware percent formatter as `%1$@`. The formatter supplies the sign, the percent symbol and its spacing. The fixture supplies the comparison window in days as `%2$@` in both languages. |
 | `2_6_years_younger_than_your_calendar_age` | Pass the formatted age difference and a separate integer for agreement. Use 1 when the formatter displays the whole number one, otherwise 0. This preserves decimal commas and gives “1 Jahr” and “2,6 Jahre”. |
 | `23_10_06_50_good`, `fresh_9_sets_in_7_days`, `loaded_14_sets_in_7_days`, `recovering_6_sets_in_7_days` | Pass a localized status. The three set summaries independently inflect the sets and days. |
 | `bedtime_within_35_min_on_5_of_7_nights` | The total nights control the noun. German puts the time tolerance last and uses ±. |

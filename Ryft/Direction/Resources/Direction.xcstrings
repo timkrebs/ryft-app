@@ -7,13 +7,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ ggü. Vorwoche"
+            "value" : "%1$@ ggü. %2$@ T. davor"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ vs. prior 7d"
+            "value" : "%1$@ vs. prior %2$@d"
           }
         }
       }

@@ -22,10 +22,13 @@ struct DirectionHealth: View {
     @Environment(\.locale) private var locale
     private let fixture: DirectionDeviceFixtures
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var selected = DirectionFocusMetric.hrv
+    @Binding private var selected: DirectionFocusMetric
     private var health: DirectionHealthFixture { fixture.health }
 
-    init(fixture: DirectionDeviceFixtures) { self.fixture = fixture }
+    init(fixture: DirectionDeviceFixtures, selected: Binding<DirectionFocusMetric>) {
+        self.fixture = fixture
+        _selected = selected
+    }
 
     var body: some View {
         VStack(spacing: DirectionSpacing.cardGap) {
@@ -149,7 +152,9 @@ struct DirectionHealth: View {
 }
 
 #Preview {
-    DirectionTabPage(.health, fixture: .device) { DirectionHealth(fixture: .device) }
+    @Previewable @State var selected = DirectionFocusMetric.hrv
+    DirectionTabPage(.health, fixture: .device) { DirectionHealth(fixture: .device, selected: $selected) }
+        .directionTabScroll()
         .directionPresented(typeface: .inter)
 }
 #endif

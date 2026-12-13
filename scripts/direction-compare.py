@@ -331,10 +331,11 @@ def flatten_shape_edges(pixels, w):
 @dataclass(frozen=True)
 class Region:
     box: tuple  # x, y, width, height
-    color: Optional[int]  # Uniform fill or rule colour; strokes have geometry only.
+    color: int  # Uniform surface paint or the dominant stroke ink.
     sample: tuple  # Centre of a uniform interior patch, when available.
 
     canvas_edges: Optional[set] = None
+    stroke_edges: Optional[set] = None
 
     @property
     def kind(self):
@@ -342,7 +343,7 @@ class Region:
             return "canvas"
         if self.sample:
             return "fill"
-        return "stroke" if self.color is None else "rule"
+        return "stroke" if self.stroke_edges is not None else "rule"
 
 
 def regions(image, top, bottom, canvas=None, original=None):
@@ -486,7 +487,13 @@ def stroke_regions(pixels, labels, surfaces, w, top):
                 skipped.append(bounds(ink))
                 continue
             ink = measured
-        result.append(Region(bounds(ink), None, ()))
+        points = {(i % w, i // w + top) for i in ink}
+        contour = {(x, y) for x, y in points if any(neighbor not in points for neighbor in
+                   ((x-1, y), (x+1, y), (x, y-1), (x, y+1)))}
+        # Prefer the highest-coverage ink over antialiased edge shades.
+        counts = Counter(pixels[i] for i in ink)
+        color = max(counts, key=lambda c: (min((channel_distance(c, g) for g in grounds), default=0), counts[c], c))
+        result.append(Region(bounds(ink), color, (), stroke_edges=contour))
     return result, skipped
 
 
@@ -536,17 +543,18 @@ def compare(capture, reference, top, bottom, windows=(), canvas=None, native_cap
         a, b = expected[i], actual[j]
         used.add(i)
         paired.add(j)
-        if a.kind == "canvas":
-            for points, other in ((a.canvas_edges, b.canvas_edges), (b.canvas_edges, a.canvas_edges)):
+        if a.kind != "canvas" and distance > 1:
+            errors.append(f"Geometry (x, y, w, h): expected {a.box}, found {b.box}")
+        elif a.kind in ("canvas", "stroke"):
+            left, right = (a.canvas_edges, b.canvas_edges) if a.kind == "canvas" else (a.stroke_edges, b.stroke_edges)
+            for points, other in ((left, right), (right, left)):
                 unmatched = next(((x, y) for x, y in sorted(points) if not any(
                     (x+dx, y+dy) in other for dy in (-1, 0, 1) for dx in (-1, 0, 1))), None)
                 if unmatched:
-                    errors.append(f"Canvas contour exceeds 1 pt at {unmatched}")
+                    errors.append(f"{a.kind.title()} contour exceeds 1 pt at {unmatched}")
                     break
-        elif distance > 1:
-            errors.append(f"Geometry (x, y, w, h): expected {a.box}, found {b.box}")
-        if a.kind == "rule" and a.color != b.color:
-            errors.append(f"Rule colour at {a.box}: expected #{a.color:06X}, found #{b.color:06X}")
+        if a.kind in ("rule", "stroke") and a.color != b.color:
+            errors.append(f"{a.kind.title()} colour at {a.box}: expected #{a.color:06X}, found #{b.color:06X}")
         if a.sample:
             # Follow an accepted translation to the corresponding interior.
             x = a.sample[0] + b.box[0] - a.box[0]
@@ -746,8 +754,21 @@ class ComparisonTests(unittest.TestCase):
                 image.box(8+i+offset, 8+i, 1, 1, ink)
             return image
         reference = diagonal(0, 0x343434)
-        self.assertFalse(compare(diagonal(1, 0x282828), reference, 0, 0)[0])
+        self.assertFalse(compare(diagonal(1, 0x343434), reference, 0, 0)[0])
+        self.assertTrue(compare(diagonal(1, 0x282828), reference, 0, 0)[0])
         self.assertTrue(compare(diagonal(2, 0x343434), reference, 0, 0)[0])
+
+    def test_reversed_recolored_stroke(self):
+        def diagonal(color, reverse):
+            image = Image.solid(32, 32, 0xFFFFFF)
+            for i in range(20):
+                image.box(6+i, 6+(19-i if reverse else i), 1, 1, color)
+            return image
+        reference = diagonal(0, False)
+        for color, reverse in ((0, True), (0xFF0000, False), (0xFF0000, True)):
+            errors, _ = compare(diagonal(color, reverse), reference, 0, 0)
+            self.assertEqual(any("Stroke contour" in error for error in errors), reverse)
+            self.assertEqual(any("Stroke colour" in error for error in errors), color != 0)
 
     def test_bands(self):
         capture = self.example()

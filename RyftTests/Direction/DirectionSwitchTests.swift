@@ -64,7 +64,10 @@ struct DirectionSwitchTests {
             Row(step: "3", arguments: [exe, "-demoMode", "YES"], stored: nil, expected: false),
             Row(step: "3", arguments: [exe, "-demoMode", "YES"], stored: false, expected: false),
             Row(step: "3", arguments: [exe, "-RyftScreen", "today"], stored: true, expected: false),
-            Row(step: "3", arguments: [exe, "-AppleLanguages", "(de)"], stored: nil, expected: false),
+            Row(step: "3", arguments: [exe, "-AppleLanguages", "(de)", "-demoMode", "YES"], stored: true, expected: false),
+            Row(step: "4", arguments: [exe, "-AppleLanguages", "(de)"], stored: true, expected: true),
+            Row(step: "4", arguments: [exe, "-com.apple.example", "-DirectionFont"], stored: false, expected: false),
+            Row(step: "5", arguments: [exe, "-AppleLanguages", "(de)"], stored: nil, expected: true),
             // 4. The stored setting, when no argument decides.
             Row(step: "4", arguments: [exe], stored: false, expected: false),
             Row(step: "4", arguments: [exe], stored: true, expected: true),

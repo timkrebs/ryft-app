@@ -3,9 +3,6 @@ import SwiftUI
 
 struct DirectionOnboarding: View {
     private let store: DirectionScenarioStore
-    @State private var controls = false
-    @State private var shakeRearm = 0
-    @Environment(\.directionTypeface) private var typeface
 
     init(store: DirectionScenarioStore) {
         self.store = store
@@ -22,15 +19,7 @@ struct DirectionOnboarding: View {
                 }
         }
         .id(ObjectIdentifier(state))
-        .background {
-            DirectionShakeResponder(rearm: shakeRearm) { controls = true }
-                .allowsHitTesting(false).accessibilityHidden(true)
-        }
-        .sheet(isPresented: $controls, onDismiss: { shakeRearm += 1 }) {
-            DirectionControlsSheet(store: store)
-                .environment(\.directionTypeface, typeface)
-                .directionPresented()
-        }
+        .modifier(DirectionShakeControls(store: store))
     }
 
     private func page(_ route: DirectionOnboardingRoute) -> some View {

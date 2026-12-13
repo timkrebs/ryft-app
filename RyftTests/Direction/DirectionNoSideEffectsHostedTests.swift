@@ -7,9 +7,7 @@ import UIKit
 import UserNotifications
 @testable import Ryft
 
-/// A `URLProtocol` that only listens. `canInit` records the request's host and answers `false`, so the request goes on to whoever
-/// would have served it and no other suite is disturbed. It is this test's own recorder, not the asserting tripwire
-/// (`DirectionNetworkTripwire`, entry.md §2.3), which stays out of the shared test process.
+/// Blocks requests observed during the smoke check and records only their hosts.
 final class DirectionRequestRecorder: URLProtocol {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var recorded: [String] = []
@@ -18,18 +16,29 @@ final class DirectionRequestRecorder: URLProtocol {
         lock.withLock { recorded = [] }
     }
 
-    /// The host of every request the registry was asked about since `reset`, in order.
+    /// Hosts observed since the start of this check, in order.
     static var hosts: [String] {
         lock.withLock { recorded }
     }
 
+    struct UnexpectedRequests: Error, Equatable {
+        let hosts: [String]
+    }
+
+    static func checkNoRequests() throws {
+        let observed = hosts
+        if !observed.isEmpty { throw UnexpectedRequests(hosts: observed) }
+    }
+
     override static func canInit(with request: URLRequest) -> Bool {
-        lock.withLock { recorded.append(request.url?.host ?? request.url?.absoluteString ?? "") }
-        return false
+        lock.withLock { recorded.append(request.url?.host ?? "<no host>") }
+        return true
     }
 
     override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func startLoading() {}
+    override func startLoading() {
+        client?.urlProtocol(self, didFailWithError: URLError(.resourceUnavailable))
+    }
     override func stopLoading() {}
 }
 
@@ -40,8 +49,7 @@ final class DirectionRequestRecorder: URLProtocol {
 /// What it does: renders `DirectionHostApp.root(defaults:arguments:)` in a `HostedWindow` for every scenario (alternating the two
 /// starts and the two typefaces, so each scenario, each start and each typeface is rendered), drives the scene phase through
 /// inactive, active, background and active, shows the controls sheet and uses its two buttons, and then checks that
-/// (a) a recording `URLProtocol` saw no request to the build's `RyftAPIURL`, `RyftIngestURL` or `RyftSupabaseURL`, to `*.posthog.com`,
-/// `*.sentry.io`, `ryftlab.de` or `figma.com` (where the design's assets live); (b) the injected defaults suite holds only `direction.` keys (and none at all after a render, which
+/// (a) the blocking URL protocol saw no requests; (b) the injected defaults suite holds only `direction.` keys (and none at all after a render, which
 /// writes nothing); (c) `UIApplication.shortcutItems` and `isRegisteredForRemoteNotifications` are unchanged; (d) the pending
 /// notification requests are unchanged.
 ///
@@ -52,8 +60,6 @@ final class DirectionRequestRecorder: URLProtocol {
 ///   attributed to the prototype: (a), (c) and (d) can only show that the effects they look for are absent, never that no `.shared`
 ///   object was built. (d) could in principle be disturbed by a suite that schedules a notification; none does today (the
 ///   notification centre appears in `SyncCoordinatorTests` only as a delegate holder).
-/// - Unwatched hosts are not checked: only the hosts listed in `watchedHosts()` are. A request to any other address passes (a)
-///   unseen. T4 bans the ways to write one (`URLSession`, `contentsOf:`, `URL(string:`, an `https://` literal); this test does not.
 /// - It does not show Keychain, SwiftData, file, HealthKit, StoreKit or Live Activity effects at all.
 /// - Rendering does not run a background task, a push or an intent: that is T3 and T9.
 @MainActor
@@ -62,21 +68,6 @@ struct DirectionNoSideEffectsHostedTests {
     private static let exe = "RYFT"
 
     // MARK: what is watched
-
-    /// The hosts the app talks to: this build's three platform URLs, and the SDKs' and the web catalog's domains.
-    static func watchedHosts() -> [String] {
-        let keys = ["RyftAPIURL", "RyftIngestURL", "RyftSupabaseURL"]
-        let configured = keys.compactMap { key in
-            (Bundle.main.object(forInfoDictionaryKey: key) as? String).flatMap { URL(string: $0)?.host }
-        }
-        // All three must be configured in this build: with one missing, its host would silently drop out of what is watched.
-        #expect(configured.count == 3, "only \(configured.count) of RyftAPIURL, RyftIngestURL and RyftSupabaseURL have a host in this build")
-        return configured + ["posthog.com", "sentry.io", "ryftlab.de", "figma.com"]
-    }
-
-    static func isWatched(_ host: String, in watched: [String]) -> Bool {
-        watched.contains { host == $0 || host.hasSuffix("." + $0) }
-    }
 
     /// What the process shows from outside that a prototype launch must leave as it was.
     struct Observed: Equatable {
@@ -143,6 +134,19 @@ struct DirectionNoSideEffectsHostedTests {
         [exe, "-DirectionScenario", scenario.rawValue, "-DirectionStart", start.rawValue, "-DirectionFont", typeface.rawValue]
     }
 
+    /// Observe only while this test owns the shared hosted window.
+    private static func withQuietWindow(_ body: (HostedWindow) async throws -> Void) async throws {
+        try await HostedWindow.run(width: 393, height: 852, Color.clear) { window in
+            DirectionRequestRecorder.reset()
+            do {
+                try #require(URLProtocol.registerClass(DirectionRequestRecorder.self))
+                defer { URLProtocol.unregisterClass(DirectionRequestRecorder.self) }
+                try await body(window)
+            }
+            try DirectionRequestRecorder.checkNoRequests()
+        }
+    }
+
     // MARK: the smoke check
 
     @Test("Every scenario, both starts and both typefaces render with none of the effects the test can see")
@@ -150,13 +154,9 @@ struct DirectionNoSideEffectsHostedTests {
         let suite = try TestDefaults()
         defer { suite.remove() }
         let before = await Self.observe()
-        let watched = Self.watchedHosts()
-        DirectionRequestRecorder.reset()
-        URLProtocol.registerClass(DirectionRequestRecorder.self)
-        defer { URLProtocol.unregisterClass(DirectionRequestRecorder.self) }
 
         var rendered: [(scenario: String, start: String, face: String)] = []
-        try await HostedWindow.run(width: 393, height: 852, Color.clear) { window in
+        try await Self.withQuietWindow { window in
             for (index, scenario) in DirectionScenario.allCases.enumerated() {
                 // Each scenario twice, in different starts and typefaces, so every scenario, start and typeface is rendered.
                 let starts = [DirectionStart.onboarding, .app], faces = DirectionTypeface.allCases
@@ -172,14 +172,11 @@ struct DirectionNoSideEffectsHostedTests {
             }
         }
         let after = await Self.observe()
-        URLProtocol.unregisterClass(DirectionRequestRecorder.self)
 
         #expect(rendered.count == DirectionScenario.allCases.count * 2, "rendered \(rendered)")
         #expect(Set(rendered.map(\.scenario)) == Set(DirectionScenario.allCases.map(\.rawValue)))
         #expect(Set(rendered.map(\.start)) == ["onboarding", "app"])
         #expect(Set(rendered.map(\.face)) == ["system", "inter"])
-        let requests = DirectionRequestRecorder.hosts.filter { Self.isWatched($0, in: watched) }
-        #expect(requests.isEmpty, "requests to watched hosts: \(requests)")
         #expect(suite.keys.allSatisfy { $0.hasPrefix("direction.") }, "the suite holds \(suite.keys.sorted())")
         #expect(suite.keys.isEmpty, "rendering wrote \(suite.keys.sorted()): only a user's action may write")
         #expect(after == before, "the process changed: \(before) → \(after)")
@@ -190,14 +187,10 @@ struct DirectionNoSideEffectsHostedTests {
         let suite = try TestDefaults()
         defer { suite.remove() }
         let before = await Self.observe()
-        let watched = Self.watchedHosts()
-        DirectionRequestRecorder.reset()
-        URLProtocol.registerClass(DirectionRequestRecorder.self)
-        defer { URLProtocol.unregisterClass(DirectionRequestRecorder.self) }
 
         let driver = PhaseDriver()
-        let root = DirectionHostApp.root(defaults: suite.defaults, arguments: [Self.exe, "-DirectionScenario", "offline"])
-        try await HostedWindow.run(width: 393, height: 852, Color.clear) { window in
+        try await Self.withQuietWindow { window in
+            let root = DirectionHostApp.root(defaults: suite.defaults, arguments: [Self.exe, "-DirectionScenario", "offline"])
             try await Self.show(PhasedRoot(driver: driver, root: root), in: window)
             for phase in [ScenePhase.active, .background, .active] {
                 driver.phase = phase
@@ -210,9 +203,7 @@ struct DirectionNoSideEffectsHostedTests {
             }
         }
         let after = await Self.observe()
-        URLProtocol.unregisterClass(DirectionRequestRecorder.self)
 
-        #expect(DirectionRequestRecorder.hosts.filter { Self.isWatched($0, in: watched) }.isEmpty)
         #expect(suite.keys.isEmpty, "a scene phase wrote \(suite.keys.sorted())")
         #expect(after == before, "the process changed: \(before) → \(after)")
     }
@@ -282,27 +273,24 @@ struct DirectionNoSideEffectsHostedTests {
 
     // MARK: the recorder itself
 
-    @Test("Control: the recorder records the host of a request and never takes one over")
-    func recorderRecordsAndDeclines() throws {
+    @Test("A request to an unrelated host is blocked and fails the quiet-network check")
+    func recorderBlocksUnrelatedHost() async throws {
         DirectionRequestRecorder.reset()
-        let url = try #require(URL(string: "https://api.ryftlab.de/v1/me?token=secret"))
-        #expect(DirectionRequestRecorder.canInit(with: URLRequest(url: url)) == false, "it must decline, so others are undisturbed")
-        #expect(DirectionRequestRecorder.hosts == ["api.ryftlab.de"], "\(DirectionRequestRecorder.hosts)")
-        DirectionRequestRecorder.reset()
-        #expect(DirectionRequestRecorder.hosts.isEmpty)
-    }
-
-    @Test("Control: watched hosts are matched by domain, not by substring")
-    func watchedMatching() {
-        let watched = ["api.example.test", "posthog.com", "sentry.io", "ryftlab.de", "figma.com"]
-        for host in ["api.example.test", "eu.posthog.com", "o123.ingest.sentry.io", "ryftlab.de", "www.ryftlab.de", "figma.com",
-                     "s3-alpha.figma.com"] {
-            #expect(Self.isWatched(host, in: watched), "\(host)")
+        defer { DirectionRequestRecorder.reset() }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [DirectionRequestRecorder.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        let url = try #require(URL(string: "https://unrelated.invalid/control"))
+        do {
+            _ = try await session.data(from: url)
+            Issue.record("The recorder allowed the request to complete")
+        } catch let error as URLError {
+            #expect(error.code == .resourceUnavailable)
         }
-        for host in ["example.test", "notposthog.com", "sentry.io.evil.test", "ryftlab.de.test", "apple.com", "notfigma.com", ""] {
-            #expect(!Self.isWatched(host, in: watched), "\(host)")
-        }
-        #expect(Self.watchedHosts().suffix(4) == ["posthog.com", "sentry.io", "ryftlab.de", "figma.com"])
+        let hosts = DirectionRequestRecorder.hosts
+        #expect(Set(hosts) == ["unrelated.invalid"])
+        #expect(throws: DirectionRequestRecorder.UnexpectedRequests(hosts: hosts)) { try DirectionRequestRecorder.checkNoRequests() }
     }
 }
 #endif

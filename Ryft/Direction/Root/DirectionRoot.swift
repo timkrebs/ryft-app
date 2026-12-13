@@ -23,10 +23,15 @@ struct DirectionRoot: View {
     ///   - showsQuickAdd: opens the sheet on first appearance for previews and captures.
     init(defaults: DirectionDefaults = .standard, arguments: [String] = ProcessInfo.processInfo.arguments, showsQuickAdd: Bool = false,
          onboardingPath: [DirectionOnboardingRoute] = []) {
+        let store = DirectionScenarioStore(options: .parse(arguments), defaults: defaults, onboardingPath: onboardingPath)
+        self.init(defaults: defaults, arguments: arguments, store: store, showsQuickAdd: showsQuickAdd)
+    }
+
+    init(defaults: DirectionDefaults, arguments: [String], store: DirectionScenarioStore, showsQuickAdd: Bool = false) {
         self.defaults = defaults
         self.arguments = arguments
         _sheet = State(initialValue: showsQuickAdd ? .quickAdd : nil)
-        _store = State(initialValue: DirectionScenarioStore(options: .parse(arguments), defaults: defaults, onboardingPath: onboardingPath))
+        _store = State(initialValue: store)
         // A root that iOS creates again later shows what the process's first `.active` found, and never reads again.
         _startedBeforeUnlock = State(initialValue: DirectionUnlockCheck.recorded(for: defaults) == false)
     }

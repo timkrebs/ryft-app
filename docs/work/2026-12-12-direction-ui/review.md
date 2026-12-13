@@ -238,3 +238,20 @@ hosted tests and compare round 2.
 | UV5 | ui-validator | All set's filled "Tonight" dot isn't announced as current. | nit, open | The rows read in order; no drawn state to name. Left for integration. |
 | UV6 | ui-validator | Welcome's `%` came from the system locale, not the environment's. | nit | The environment locale. |
 | L3 | lead (Unit plan) | Full plan on the iPhone 17 Pro: `RyftNavigationTests.theKeyboardLeavesTheDockedBarAlone`, `ProfileSubpagesHostedTests.reportBarLines` and `ImportNocturneTests.ax3` failed; nothing in `Direction`. | flaky | All three classes pass alone. App tests this branch doesn't touch; parallel hosted load and another test's keyboard (trap 13, D-L28; slice 4 L2). |
+
+## Codex review of slices 1–5 (head architect)
+
+The head architect had Codex review slices 1–5 and fix eight findings in the worktree (2026-12-13). The lead verified
+the fix round with the gate, the Direction suites, `PresentedRootTests`, `ReduceMotionScanTests` and a re-capture
+(`build/scratch/fixes-{en,de}-compare`, compare.md → Slice 3).
+
+| # | Reviewer | Finding | Status | Fix |
+|---|---|---|---|---|
+| CX1 | Codex | The launch switch read system and Xcode arguments (`-AppleLanguages`, `-AppleLocale`, `-com.apple.*`) as its own. | fixed | Ignored with their values; `DirectionSwitchTests`. |
+| CX2 | Codex | The no-network test passed when a request went to a host it didn't list. | fixed | The recorder blocks and records every request; the test fails on any host, with a control test on an unrelated host. |
+| CX3 | Codex | `direction-compare.py` dropped stroke contours and ink colour. | fixed | Kept; a negative self-test, 16 self-tests pass. |
+| CX4 | Codex | Shake didn't open the controls from full-screen covers. | fixed | Shake opens them from Profile and its pages, Effort and RYFT Plus. |
+| CX5 | Codex | Reset left the shell's state (tab, paths, Health's selection). | fixed | A fresh shell identity per Reset; tests through a mounted root. The gate found both new tests red (the Temp chip was looked up before it reached the accessibility tree; the app case walked onboarding with an ambiguous Continue); Codex fixed the tests in two rounds of the same task, green on the simulator. |
+| CX6 | Codex | Tab bar and Quick Add glass sampled a static backdrop. | fixed | They sample the active tab's content at its scroll offset; the dock moved on all four tab roots, within the glass class. |
+| CX7 | Codex | Train's comparison caption was a fixed string. | fixed | The period comes from the fixture through a catalog format (EN, DE); the catalog is regenerated (604 keys). DE „+12 % ggü. 7 T. davor“ fits. |
+| CX8 | Codex | The tab labels are capped below AX3. | kept | Kept under D-L35. |

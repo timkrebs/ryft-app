@@ -514,3 +514,8 @@ The findings and answers are in `entry.md` → "Security and privacy review". Th
 - D-S1 → D-L9.
 - B1 → D-L10.
 - S2, S3, S4, S5, N1, N2 and N3 are accepted as the reviewer proposed.
+
+## Slice 1–5 review corrections
+
+- Train’s `12_vs_prior_7d` now reads “%1$@ ggü. %2$@ T. davor” in German. The fixture supplies the day count,
+  so the caption also describes comparisons longer or shorter than the original “Vorwoche”.

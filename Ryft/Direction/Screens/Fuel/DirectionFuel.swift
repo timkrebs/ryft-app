@@ -149,6 +149,7 @@ struct DirectionFuel: View {
 
 #Preview {
     DirectionTabPage(.fuel, fixture: .device) { DirectionFuel(fixture: DirectionDeviceFixtures.device.fuel) }
+        .directionTabScroll()
         .directionPresented(typeface: .inter)
 }
 #endif

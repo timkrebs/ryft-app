@@ -66,6 +66,7 @@ final class DirectionScenarioStore {
 
     private(set) var onboarding: DirectionOnboardingState
     let profile = DirectionProfileStore()
+    private(set) var resetGeneration = 0
 
     @ObservationIgnored private let defaults: DirectionDefaults
 
@@ -98,6 +99,7 @@ final class DirectionScenarioStore {
     /// apply.
     func reset() {
         defaults.reset()
+        resetGeneration += 1
         profile.settings = DirectionProfilePreferences()
         scenario = .device
         selectStart(Self.firstStart(defaults))

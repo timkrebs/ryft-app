@@ -1,7 +1,17 @@
 #if DEBUG
 import SwiftUI
 
-/// Scroll container for the three device journals. The shell keeps each mounted across tab changes.
+extension View {
+    func directionTabScroll() -> some View {
+        let scroll = ScrollView { self }.scrollIndicators(.hidden)
+        return Group {
+            if #available(iOS 26, *) { scroll.scrollEdgeEffectHidden(true, for: .top) } else { scroll }
+        }
+        .background { DirectionPageBackground() }
+    }
+}
+
+/// The three journal roots share this layout in the scroll view and behind the glass.
 struct DirectionTabPage<Content: View>: View {
     private let tab: DirectionTab
     @Environment(\.locale) private var locale
@@ -15,19 +25,12 @@ struct DirectionTabPage<Content: View>: View {
     }
 
     var body: some View {
-        let scroll = ScrollView {
-            VStack(spacing: 0) {
-                header
-                content
-            }
-            .foregroundStyle(DirectionColor.carbon)
-            .padding(.horizontal, DirectionSpacing.cardPadding)
+        VStack(spacing: 0) {
+            header
+            content
         }
-        .scrollIndicators(.hidden)
-        Group {
-            if #available(iOS 26, *) { scroll.scrollEdgeEffectHidden(true, for: .top) } else { scroll }
-        }
-        .background { DirectionPageBackground() }
+        .foregroundStyle(DirectionColor.carbon)
+        .padding(.horizontal, DirectionSpacing.cardPadding)
     }
 
     private var header: some View {

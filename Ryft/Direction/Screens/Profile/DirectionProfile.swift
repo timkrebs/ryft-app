@@ -30,6 +30,7 @@ struct DirectionProfile: View {
 }
 
 private struct DirectionProfileContent: View {
+    @Environment(DirectionScenarioStore.self) private var scenario
     @Environment(DirectionProfileStore.self) private var store
     @Environment(\.directionLogOut) private var logOut
     @Environment(\.dismiss) private var dismiss
@@ -79,6 +80,7 @@ private struct DirectionProfileContent: View {
         }
         .fullScreenCover(isPresented: $plus) {
             DirectionRyftPlus()
+                .modifier(DirectionShakeControls(store: scenario))
                 .environment(store)
                 .environment(\.directionTypeface, typeface)
                 .directionPresented()
@@ -219,6 +221,7 @@ private struct DirectionProfileContent: View {
 }
 
 #Preview {
-    DirectionProfile().environment(DirectionProfileStore()).directionPresented(typeface: .inter)
+    let scenario = DirectionScenarioStore(options: .init(), defaults: .standard)
+    DirectionProfile().environment(scenario).environment(scenario.profile).directionPresented(typeface: .inter)
 }
 #endif

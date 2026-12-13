@@ -4,13 +4,18 @@
       "en": "+12% vs. prior 7d",
       "de": "+12 % ggü. Vorwoche"
     },
-    "en": "%1$@ vs. prior 7d",
-    "de": "%1$@ ggü. Vorwoche",
+    "en": "%1$@ vs. prior %2$@d",
+    "de": "%1$@ ggü. %2$@ T. davor",
     "arguments": [
       {
         "name": "change",
         "type": "@",
         "meaning": "Signed percentage from the locale's percent formatter, including the percent sign"
+      },
+      {
+        "name": "days",
+        "type": "@",
+        "meaning": "Locale-formatted number of days in the fixture comparison period"
       }
     ]
   },

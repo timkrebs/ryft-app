@@ -14,7 +14,7 @@ struct DirectionDeviceFixtures {
     let optimalRange = 64...91
     let hrv = 68
     let delta = 9
-    let comparisonDays = 7
+    var comparisonDays = 7
     let sleepScore = 91
     let sleepDuration = Duration.seconds(7 * 3600 + 32 * 60)
     let bedBy = DateComponents(hour: 22, minute: 50)
@@ -63,6 +63,12 @@ struct DirectionDeviceFixtures {
 
     func durationLabel(locale: Locale) -> String {
         DirectionDetailFormat.duration(minutes: Int(sleepDuration.components.seconds / 60), locale: locale)
+    }
+
+    func performanceCaption(locale: Locale) -> String {
+        let format = Bundle.main.localizedString(forKey: "12_vs_prior_7d", value: nil, table: "Direction", localizations: [locale.language])
+        return String(format: format, locale: locale, DirectionDetailFormat.percentChange(train.performanceDelta, locale: locale),
+                      Self.integer(comparisonDays, locale: locale))
     }
 
     func signedDelta(locale: Locale) -> String { DirectionDetailFormat.percentChange(delta, locale: locale) }
