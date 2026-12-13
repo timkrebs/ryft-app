@@ -10,14 +10,16 @@ struct DirectionSelectRow: View {
     private let subtitle: LocalizedStringKey?
     private let subtitleDot: Color?
     private let kind: DirectionSelectKind
+    private let preview: Image?
     private let selected: Bool
     private let action: () -> Void
 
     init(_ title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil, subtitleDot: Color? = nil,
-         kind: DirectionSelectKind, selected: Bool, action: @escaping () -> Void) {
+         kind: DirectionSelectKind, selected: Bool, preview: Image? = nil, action: @escaping () -> Void) {
         self.title = title
         self.subtitle = subtitle
         self.subtitleDot = subtitleDot
+        self.preview = preview
         self.kind = kind
         self.selected = selected
         self.action = action
@@ -27,6 +29,12 @@ struct DirectionSelectRow: View {
         let row = RoundedRectangle(cornerRadius: DirectionRadius.selectRow, style: .circular)
         Button(action: action) {
             HStack(spacing: DirectionSpacing.controlPadding) {
+                if let preview {
+                    preview.resizable().scaledToFit()
+                        .frame(width: DirectionSurfaceMetrics.featureTile, height: DirectionSurfaceMetrics.featureTile)
+                        .clipShape(RoundedRectangle(cornerRadius: DirectionSurfaceMetrics.notificationIconRadius, style: .circular))
+                        .accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: DirectionControlMetrics.supportingGap) {
                     Text(title, tableName: "Direction").directionText(.button)
                         .foregroundStyle(DirectionColor.carbon)

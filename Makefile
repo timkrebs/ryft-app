@@ -21,7 +21,6 @@ test: config
 # Both SVG marks compile the geometry the app draws.
 MARK_SOURCES := Ryft/Design/RyftMark.swift Ryft/Design/Ryft/RyftPixelR.swift
 ICON_SOURCES := scripts/icon-spec.swift Ryft/Design/Ryft/RyftPixelR.swift
-ICON_PREVIEW := build/icon-preview
 
 .build/render-icon: scripts/render-icon.swift $(ICON_SOURCES)
 	mkdir -p .build
@@ -31,14 +30,9 @@ ICON_PREVIEW := build/icon-preview
 	mkdir -p .build
 	swiftc -parse-as-library -o $@ $^
 
-# The app icon (Ryft light, ADR 0031 §5): the pixel R from RyftPixelR.cells, 90 px cells (360 x 450 px, 43.9 % of the
-# tile's height), centred at (332, 287) on a full-bleed 1024 px square. Light is RyftInk on RyftPaper, Dark RyftPaper on
-# RyftInk, Tinted white on black; written as the three 1024 PNGs into the asset catalog, plus each scaled to 180, 120,
-# 60 and 40 px into build/icon-preview/ for review. No fonts needed. The tool reads the colours from
-# Ryft/Assets.xcassets, so it runs from the repo root. RyftTests/AppIconTests.swift checks the committed PNGs.
-icon: .build/render-icon
-	mkdir -p $(ICON_PREVIEW)
-	.build/render-icon --previews $(ICON_PREVIEW)
+# The Direction branch ships the owner's opaque Figma exports (2026-12-13).
+icon:
+	sh scripts/direction-app-icons.sh
 
 # Generate design/ryft-mark.svg and design/ryft-r.svg.
 mark-svg: .build/mark-svg

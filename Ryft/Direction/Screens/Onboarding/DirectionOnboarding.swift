@@ -46,7 +46,7 @@ struct DirectionOnboardingPage: View {
             ScrollView {
                 VStack(spacing: 0) {
                     if route == .welcome {
-                        DirectionOnboardingWelcome()
+                        DirectionOnboardingWelcome(state: state)
                     } else {
                         header
                         intro

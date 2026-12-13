@@ -85,12 +85,13 @@ enum DirectionOnboardingMetrics {
     static let sampleHeight: CGFloat = 160
     static let recoveryRadius: CGFloat = 28
     static let recoveryTitleSlot: CGFloat = 20
+    static let sleepPercentCorrection: CGFloat = 4 // 167:1873 percent ink starts at x116; the numeral layout puts it at x112.
     static let recoveryPercentInset: CGFloat = 32 // 132:607 at y66 relative to the score at y34.
     static let recoveryScoreSlot: CGFloat = 78 // Score at y34, bars at y112.
     static let recoveryTextInset: CGFloat = 14
     static let barSize = CGSize(width: 118, height: 32)
     static let barWidth: CGFloat = 5
-    static let barFill = DirectionColor.pure.opacity(217.0 / 255)
+    static let barOpacity = 217.0 / 255
     static let compactHeight: CGFloat = 75
     static let ringSize: CGFloat = 44
     static let ringStroke: CGFloat = 6
@@ -99,7 +100,11 @@ enum DirectionOnboardingMetrics {
     static let summaryRadius: CGFloat = 22
     static let summaryGlyph: CGFloat = 20
     static let summaryTileFill = DirectionColor.volt.opacity(128.0 / 255)
+    static let welcomeSwipeDistance: CGFloat = 44
     static let welcomeInset: CGFloat = 28
+    // 132:642, 167:1923 and 167:1997 share the title, subtitle and dot origins.
+    static let welcomeTitleSlot: CGFloat = 88
+    static let welcomeSubtitleSlot: CGFloat = 95 // y506 to the start of the dot's 44 pt hit area
     static let pageDot: CGFloat = 6
     static let activeDot: CGFloat = 18
 }

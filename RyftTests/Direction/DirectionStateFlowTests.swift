@@ -24,18 +24,15 @@ struct DirectionStateFlowTests {
     func calibratingScoreSpacingAtAX3(_ language: String) async throws {
         let suite = try DirectionTestDefaults()
         defer { suite.remove() }
-        let store = DirectionShot.Screen.calibratingToday.captureStore(options: .init(scenario: .calibrating, start: .app, typeface: .inter),
-                                                                      defaults: suite.defaults)
-        let root = DirectionRoot(defaults: suite.defaults, arguments: DirectionShot.launchArguments, store: store)
+        let options = DirectionLaunchOptions(scenario: .calibrating, start: .app, typeface: .inter)
+        let store = DirectionShot.Screen.calibratingToday.captureStore(options: options, defaults: suite.defaults)
+        let root = DirectionRoot(defaults: suite.defaults, arguments: DirectionShot.launchArguments, store: store,
+                                 launch: DirectionLaunchSequence(still: .finished))
             .environment(\.locale, Locale(identifier: language))
         let expectedUnit = language == "en_US" ? "of 7 nights" : "von 7 Nächten"
         let size = DirectionShot.TextSize.ax3
         try await HostedWindow.run(width: 393, height: 852, bottomInset: 0, typeSize: size.dynamicType, category: size.category, root) { window in
-            let id = "direction.today.recovery"
-            try await window.wait(id) { window.nodes().contains { $0.identifier == id && !$0.frame.isEmpty } }
-            let recovery = try #require(window.nodes().first { $0.identifier == id })
-            try #require(recovery.label.contains(expectedUnit), "Rendered Recovery label: \(recovery.label)")
-            let card = recovery.frame
+            let (card, dockTop) = try await recoveryAboveDock(in: window, expectedUnit: expectedUnit)
             let pixels = try WindowPixels(window)
             let content = card.insetBy(dx: DirectionSpacing.controlPadding, dy: 0)
             // Identify the bar row by sampling the centers of its three Carbon and four Cloud capsules.
@@ -54,16 +51,61 @@ struct DirectionStateFlowTests {
             let countInk = try #require(pixels.box(in: count) { $0.r < 0.6 })
             // The Muted unit is distinguishable from Carbon and Cloud even within the bar band.
             let throughBars = CGRect(x: content.minX, y: card.minY, width: content.width, height: bottom - card.minY)
-            let unitInk = try #require(pixels.box(in: throughBars) {
-                abs($0.r - 108.0 / 255) < 0.01 && abs($0.b - 115.0 / 255) < 0.01 && $0.b - $0.r > 0.015
-            })
+            func isMuted(_ pixel: WindowPixels.RGBA) -> Bool {
+                abs(pixel.r - 108.0 / 255) < 0.01 && abs(pixel.b - 115.0 / 255) < 0.01 && pixel.b - pixel.r > 0.015
+            }
+            let unitInk = try #require(pixels.box(in: throughBars, where: isMuted))
             let clearance = top - max(countInk.maxY, unitInk.maxY)
             #expect(clearance >= 13, "\(expectedUnit) to bars: \(clearance) pt")
 
-            let footer = CGRect(x: content.minX, y: bottom, width: content.width, height: card.maxY - bottom)
-            let footerInk = try #require(pixels.box(in: footer) { $0.r < 0.6 })
-            #expect(card.maxY - footerInk.maxY >= 18, "Caption to card bottom: \(card.maxY - footerInk.maxY) pt")
+            // Measure the painted card edge. A button's VoiceOver frame can enclose its combined labels.
+            // Below the bars, every row of this white card has exposed fill until the gap above Strain.
+            try #require(bottom < dockTop)
+            let cardRows = Int(ceil(bottom * pixels.scale))..<Int(dockTop * pixels.scale)
+            let edge = try #require(cardRows.first { row in
+                let y = (CGFloat(row) + 0.5) / pixels.scale
+                return [content.midX, content.maxX - DirectionRadius.card, content.minX + DirectionRadius.card].allSatisfy {
+                    let p = pixels.at($0, y)
+                    return abs(p.r - 242.0 / 255) < 0.04 && p.b > p.r
+                }
+            }, "No card-to-cloud edge above dock at \(dockTop), Recovery frame \(card)")
+            let cardBottom = CGFloat(edge) / pixels.scale
+            let footer = CGRect(x: content.minX, y: bottom, width: content.width, height: cardBottom - bottom)
+            let footerInk = try #require(pixels.box(in: footer, where: isMuted))
+            #expect(cardBottom - footerInk.maxY >= 18, "Caption to painted card bottom: \(cardBottom - footerInk.maxY) pt")
         }
+    }
+
+    private func recoveryAboveDock(in window: HostedWindow, expectedUnit: String) async throws -> (CGRect, CGFloat) {
+        @MainActor func node(_ id: String) -> HostedWindow.Node? { window.nodes().first { $0.identifier == id } }
+        let id = "direction.today.recovery"
+        try await window.wait("Recovery and the dock are laid out") {
+            node(id)?.frame.isEmpty == false && node("direction.tab.today")?.frame.isEmpty == false && node("direction.quick-add") != nil
+        }
+        let recovery = try #require(node(id))
+        try #require(recovery.label.contains(expectedUnit), "Rendered Recovery label: \(recovery.label)")
+        let tab = try #require(node("direction.tab.today"))
+        let quickAdd = try #require(node("direction.quick-add"))
+        let dockTop = min(tab.frame.minY - DirectionControlMetrics.tabInsetY, quickAdd.frame.minY)
+        // Save the original measurement if its last row contains dark ink, so the exact overlap can be identified.
+        let original = recovery.frame.insetBy(dx: DirectionSpacing.controlPadding, dy: 0)
+        let strip = CGRect(x: original.minX, y: original.maxY - 1, width: original.width, height: 1)
+        if let ink = try WindowPixels(window).box(in: strip, where: { $0.r < 0.6 }) {
+            let image = UIGraphicsImageRenderer(bounds: window.window.bounds).image { _ in
+                window.window.drawHierarchy(in: window.window.bounds, afterScreenUpdates: true)
+            }
+            Attachment.record(image, named: "Recovery edge \(strip), dark pixels \(ink), dock top \(dockTop)", as: .png)
+        }
+        if recovery.frame.maxY + DirectionSpacing.cardGap >= dockTop {
+            let scroll = try #require(window.pageScrollView())
+            var offset = scroll.contentOffset
+            let midpoint = (window.window.safeAreaInsets.top + dockTop) / 2
+            offset.y += ceil(recovery.frame.midY - midpoint)
+            scroll.setContentOffset(offset, animated: false)
+            try await window.wait("the whole footer is above the dock") { node(id).map { $0.frame.maxY + DirectionSpacing.cardGap < dockTop } == true }
+        }
+        let card = try #require(node(id)).frame
+        return (card, dockTop)
     }
 
     @Test("The state-flow defaults isolate writes from other cases and the app")

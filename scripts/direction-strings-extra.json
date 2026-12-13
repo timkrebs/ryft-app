@@ -8,6 +8,22 @@
       "en": "padel",
       "de": "padel"
     },
+    "app_icon": {
+      "en": "App icon",
+      "de": "App-Icon"
+    },
+    "app_icon_dark": {
+      "en": "Dark",
+      "de": "Dunkel"
+    },
+    "app_icon_default": {
+      "en": "Default",
+      "de": "Standard"
+    },
+    "app_icon_tinted": {
+      "en": "Tinted",
+      "de": "Getönt"
+    },
     "apple_health": {
       "en": "Apple Health",
       "de": "Apple Health"
@@ -36,6 +52,10 @@
       "en": "Cardio",
       "de": "Kardio"
     },
+    "changes_the_icon_on_your_home_screen": {
+      "en": "Changes the icon on your Home Screen.",
+      "de": "Ändert das Icon auf deinem Home-Bildschirm."
+    },
     "close": {
       "en": "Close",
       "de": "Schließen"
@@ -51,10 +71,6 @@
     "delta_vs_days": {
       "en": "%1$@ vs. %2$@d",
       "de": "%1$@ vs. %2$@d"
-    },
-    "last_sync_delta_vs_days": {
-      "en": "%1$@ vs. %2$@d",
-      "de": "%1$@ ggü. %2$@ T."
     },
     "energy_kcal": {
       "en": "%1$@ kcal",
@@ -87,6 +103,14 @@
     "label": {
       "en": "Label",
       "de": "Beschriftung"
+    },
+    "last_sync_delta_vs_days": {
+      "en": "%1$@ vs. %2$@d",
+      "de": "%1$@ ggü. %2$@ T."
+    },
+    "log_workouts_and_meals_in_seconds_ryft_sets_": {
+      "en": "Log workouts and meals in seconds. RYFT sets them against your recovery and your targets.",
+      "de": "Erfasse Training und Mahlzeiten in Sekunden. RYFT zeigt dir, wie sie zu deiner Erholung und deinen Zielen passen."
     },
     "macro_grams": {
       "en": "%1$@ / %2$@ g",
@@ -228,6 +252,10 @@
       "en": "Europe/Berlin",
       "de": "Europe/Berlin"
     },
+    "see_how_long_and_how_well_you_slept_and_when": {
+      "en": "See how long and how well you slept, and when to go to bed for the morning you want.",
+      "de": "Sieh, wie lange und wie gut du geschlafen hast und wann du ins Bett gehen solltest, um morgens wie gewünscht aufzustehen."
+    },
     "settings": {
       "en": "Settings",
       "de": "Einstellungen"
@@ -288,6 +316,10 @@
       "en": "%1$@ °C",
       "de": "%1$@ °C"
     },
+    "train_and_eat_for_the_day_you_have": {
+      "en": "Train and eat for\nthe day you have.",
+      "de": "Training und Ernährung\nfür deinen Tag."
+    },
     "training": {
       "en": "Training",
       "de": "Training"
@@ -299,6 +331,10 @@
     "unavailable_readout": {
       "en": "—",
       "de": "—"
+    },
+    "understand_your_nights": {
+      "en": "Understand\nyour nights.",
+      "de": "Verstehe\ndeine Nächte."
     },
     "unit_bpm": {
       "en": "bpm",
@@ -323,6 +359,10 @@
     "weight_kg": {
       "en": "%1$@ kg",
       "de": "%1$@ kg"
+    },
+    "welcome_page_position": {
+      "en": "Page %1$lld of %2$lld",
+      "de": "Seite %1$lld von %2$lld"
     },
     "workout_minutes_rpe": {
       "en": "%1$@ min · RPE %2$@",

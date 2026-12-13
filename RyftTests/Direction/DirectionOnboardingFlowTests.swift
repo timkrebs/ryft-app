@@ -45,6 +45,111 @@ struct DirectionOnboardingFlowTests {
         #expect(state.path.last == .aboutYou)
     }
 
+    @Test("Welcome swipes stop at both ends and ignore short or predominantly vertical drags")
+    func welcomeSwipeBounds() {
+        let state = DirectionOnboardingState()
+        for delta in [CGSize(width: 90, height: 0), CGSize(width: -43, height: 0), CGSize(width: -60, height: 70)] {
+            state.swipeWelcome(delta)
+            #expect(state.welcomePage == .recovery)
+        }
+        for expected in [DirectionWelcomePage.sleep, .strain, .strain] {
+            state.swipeWelcome(CGSize(width: -44, height: 15))
+            #expect(state.welcomePage == expected)
+        }
+        for expected in [DirectionWelcomePage.sleep, .recovery, .recovery] {
+            state.swipeWelcome(CGSize(width: 44, height: 15))
+            #expect(state.welcomePage == expected)
+        }
+    }
+
+    @Test("Both Welcome buttons open Account on each page", arguments: DirectionWelcomePage.allCases, [false, true])
+    func welcomeButtons(page: DirectionWelcomePage, alternate: Bool) async throws {
+        let domain = try SuiteDefaults()
+        defer { domain.remove() }
+        let store = DirectionScenarioStore(options: .parse([]), defaults: domain.defaults)
+        store.onboarding.welcomePage = page
+        let key: String.LocalizationValue = alternate ? "i_have_an_account" : "get_started"
+        let label = String(localized: key, table: "Direction")
+        try await HostedWindow.run(width: 393, height: 852, DirectionOnboarding(store: store).directionPresented()) { window in
+            try await window.wait("Welcome button") { window.nodes().contains { $0.label == label && $0.traits.contains(.button) } }
+            let button = try #require(window.nodes().first { $0.label == label && $0.traits.contains(.button) })
+            #expect(button.frame.height >= 44 && button.activate())
+            try await window.wait("Account destination") { window.nodes().contains { $0.identifier == "direction.onboarding.account" } }
+            #expect(store.onboarding.path == [.account])
+        }
+    }
+
+    @Test("One adjustable page indicator stays in place and announces each bounded page")
+    func welcomePageIndicator() async throws {
+        let state = DirectionOnboardingState()
+        try await HostedWindow.run(width: 393, height: 852, DirectionOnboardingWelcome(state: state).directionPresented()) { window in
+            @MainActor func indicators() -> [HostedWindow.Node] { window.nodes().filter { $0.identifier == "direction.welcome.pages" } }
+            try await window.wait("Welcome dots") { indicators().count == 1 }
+            let initial = try #require(indicators().first).frame
+            #expect(initial.width >= 44 && initial.height >= 44)
+            for (forward, expected) in [(true, DirectionWelcomePage.sleep), (true, .strain), (true, .strain), (false, .sleep), (false, .recovery)] {
+                let dots = try #require(indicators().first)
+                #expect(dots.isAdjustable)
+                if forward { dots.increment() } else { dots.decrement() }
+                try await window.wait("Announced page") {
+                    let matches = indicators()
+                    return matches.count == 1 && matches.first?.value == expected.positionLabel(locale: .current) && state.welcomePage == expected
+                }
+                #expect(indicators().first?.frame == initial)
+            }
+        }
+    }
+
+    @Test("A cold root mounts loading Today and Quick Add before the launch finishes")
+    func launchWhileLoading() async throws {
+        let suite = try SuiteDefaults()
+        defer { suite.remove() }
+        let clock = DirectionTestClock()
+        let store = DirectionScenarioStore(options: .init(scenario: .loading, start: .app), defaults: suite.defaults, clock: clock.clock)
+        let sequence = DirectionLaunchSequence()
+        let root = DirectionRoot(defaults: suite.defaults, arguments: [], store: store, launch: sequence, launchClock: clock.clock)
+        try await HostedWindow.run(width: 393, height: 852, root) { window in
+            try await window.wait("Launch and loading Today are both mounted") { clock.registrations == 2 }
+            #expect(sequence.phase == .appearance(1))
+            clock.advance(by: .milliseconds(1450))
+            try await window.wait("Handoff before the loading deadline") { sequence.phase == .finished }
+            #expect(store.timing.isLoading(.today))
+            try await window.wait("Loading Today and Quick Add are accessible after handoff") {
+                let nodes = window.nodes()
+                return nodes.contains { $0.identifier == "direction.loading.today" } && nodes.contains { $0.identifier == "direction.quick-add" }
+            }
+        }
+    }
+
+    private struct TouchTarget: UIViewRepresentable {
+        let button: UIButton
+
+        func makeUIView(context: Context) -> UIButton { button }
+        func updateUIView(_ view: UIButton, context: Context) {}
+    }
+
+    @Test("Launch intercepts touches until the full handoff ends")
+    func launchHitTesting() async throws {
+        let button = UIButton()
+        let launch = DirectionLaunchSequence()
+        let clock = DirectionTestClock()
+        let view = TouchTarget(button: button).frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay { DirectionLaunchOverlay(sequence: launch, clock: clock.clock, target: nil) }
+        try await HostedWindow.run(width: 393, height: 852, view) { window in
+            @MainActor func hitsButton() -> Bool {
+                let center = button.convert(CGPoint(x: button.bounds.midX, y: button.bounds.midY), to: window.window)
+                return window.window.hitTest(center, with: nil)?.isDescendant(of: button) == true
+            }
+            try await window.wait("touch target mounted under launch") { clock.registrations == 1 && button.window != nil && !button.bounds.isEmpty }
+            #expect(!hitsButton())
+            clock.advance(by: DirectionLaunchPhase.holdEnd)
+            try await window.wait("handoff in progress") { launch.phase == .handoff(1) }
+            #expect(!hitsButton())
+            clock.advance(by: DirectionLaunchPhase.end - DirectionLaunchPhase.holdEnd)
+            try await window.wait("touch reaches the underlying button") { launch.phase == .finished && hitsButton() }
+        }
+    }
+
     @Test("Repeated taps belong to the screen that supplied the button")
     func doubleTap() {
         let wear = DirectionOnboardingState(path: DirectionOnboardingRoute.wear.initialPath)

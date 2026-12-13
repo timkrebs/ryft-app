@@ -20,6 +20,22 @@ The avatar at the top of any tab opens **Profile** full screen; **×** returns t
 
 The first launch opens Welcome. Shake and choose **Reset the prototype** or **Start → Onboarding** to begin again. At **What do you wear?**, Continue follows the Garmin and Apple Health screens. **I don’t have a device** takes the shorter route to Notifications. **Open Today** finishes either route. Later launches open Today. **Profile → Log out** returns to Welcome for this run.
 
+Swipe Welcome left or right to see Recovery, Sleep and Strain. Both buttons open Account on all three pages. VoiceOver users can adjust the page indicator. With Reduce Motion the pages cross-fade.
+
+On a cold start, the Volt tile appears for 0.35 s, holds for 0.6 s, then hands off to Today’s Quick Add in 0.5 s. It can land while Today still shows placeholders. Over onboarding it fades out at the centre. Foregrounding or resetting the prototype does not replay it.
+
+## App icon
+
+**Picker status — built, not verified.** To enable the alternate icons in Xcode, the owner sets:
+
+target Ryft → Build Settings → "Include All App Icon Assets" = Yes, for Debug and Release
+
+Open **Profile → Units and display → Display → App icon**. Choose **Default**, **Dark** or **Tinted**, acknowledge the system confirmation if it appears, then check the icon on the Home Screen. Reopen the picker to see the active choice. iOS controls whether the App icon row is available.
+
+The head architect supplied the square, opaque, 1024 × 1024 sRGB exports for Default (`168:2327`), Dark (`168:2332`) and Tinted (`168:2337`). `make icon` checks the originals and installs them into the app icon and picker preview sets. The App icon picker is the one Profile page the owner still needs to have drawn. [Originals and SHA-256 checksums](figma/app-icon/SHA256SUMS)
+
+**Simulator verification for this follow-up is pending.** CoreSimulator refused the connection. The carousel’s English comparisons, German clipping checks, VoiceOver interaction and live launch handoff still need a simulator run. The deterministic clock, icon artwork checks and picker tests with a fake iOS client ran on the Mac host. The Profile navigation test type-checked against the iOS Simulator SDK. Its supported and unsupported cases still need a simulator run. Device verification of the system launch screen and Home Screen icon selection is also pending.
+
 ## No device
 
 After **I don’t have a device**, finish Notifications and All set to open morning Today. Its check-in banner and Sleep card open the two entry forms. Save either entry to see the checked-in Today fixture. Close and Skip today return to morning Today. The three answers and sleep controls retain their selections in memory until a prototype reset.
@@ -41,7 +57,6 @@ Close on loading Profile or Select activity returns to Today. Close on loading M
 | Screen | Control | Reason |
 | --- | --- | --- |
 | Profile | Rate RYFT | The frame supplies no destination. |
-| Welcome | Page dots | The frame draws one page. |
 | Onboarding Account | Terms and Privacy Policy line | The frame supplies no destination. |
 | Consent | Read the privacy policy | The frame supplies no destination. |
 | About you | Birth year, Sex, Weight, Units | The frame supplies values and no editor. |

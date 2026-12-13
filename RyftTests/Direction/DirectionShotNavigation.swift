@@ -5,9 +5,22 @@ import Testing
 
 extension DirectionShot.Screen {
     @MainActor func captureStore(options: DirectionLaunchOptions, defaults: DirectionDefaults) -> DirectionScenarioStore {
-        let store = DirectionScenarioStore(options: options, defaults: defaults, onboardingPath: onboardingRoute?.initialPath ?? [], clock: .held)
+        let profile = self == .appIcon ? DirectionProfileStore(iconClient: DirectionTestAppIconClient()) : nil
+        let store = DirectionScenarioStore(options: options, defaults: defaults, onboardingPath: onboardingRoute?.initialPath ?? [],
+                                           clock: .held, profile: profile)
+        if self == .welcomeSleep { store.onboarding.welcomePage = .sleep }
+        if self == .welcomeStrain { store.onboarding.welcomePage = .strain }
         if let loadingScreen { store.retryLoading(loadingScreen) }
         return store
+    }
+
+    var launchPhase: DirectionLaunchPhase {
+        switch self {
+        case .launchStart: .appearance(0)
+        case .launchMark: .hold
+        case .launchHandoff: .handoff(1)
+        default: .finished
+        }
     }
 
     var baseScreen: Self? {
@@ -50,6 +63,7 @@ extension DirectionShot.Screen {
     }
 
     var onboardingRoute: DirectionOnboardingRoute? {
+        if self == .welcomeSleep || self == .welcomeStrain { return .welcome }
         if self == .signInError { return .account }
         let prefix = "onboarding-"
         guard rawValue.hasPrefix(prefix) else { return nil }
@@ -63,6 +77,7 @@ extension DirectionShot.Screen {
         case .account: .account
         case .notifications: .notifications
         case .unitsDisplay: .units
+        case .appIcon: .appIcon
         case .training: .training
         case .journal: .journal
         case .bedtimeWake: .bedtime
@@ -82,6 +97,7 @@ extension DirectionShot.Screen {
         guard let route = profileRoute else { return .top }
         return switch route {
         case .advanced: .path([.devices, .advanced])
+        case .appIcon: .path([.units, .appIcon])
         case .devices, .appleHealth, .privacy, .whatsNew, .scores, .help, .legal: .path([route])
         default: .top
         }

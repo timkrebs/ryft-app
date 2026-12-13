@@ -431,10 +431,55 @@ Each image strip shows Figma, the English default, the German default and, where
 
 ## Slice 9 · Announcements
 
-Both final bundles passed. The strict comparator returned FAIL on every mapped comparison. Each report lists its individual colour and geometry findings, including native text rasterization, rounded display corners and region pairings. Coordinates below are in points unless marked native pixels.
+Both final bundles passed. All 210 screen PNGs are 1179 × 2556. All 31 component PNGs passed their individual 3× dimension checks. The strict comparator returned FAIL on every mapped comparison. Each report lists its individual colour and geometry findings, including native text rasterization, rounded display corners and region pairings. Coordinates below are in points unless marked native pixels.
 
 
 | Surface | Measured result | Strict report |
 |---|---|---|
 | Announcement | EN and DE match the white card at (14,232), 365 × 130 pt, with a 10 pt gap before the scores. Both descriptions wrap to two lines. Residuals include Inter contours and the existing Today Recovery gradient (#106B3C → #0E6638 at 116,376 in EN). | [EN](../../../build/scratch/s9-shots/compare/announcement-en-default/report.txt) · [DE](../../../build/scratch/s9-shots/compare/announcement-de-default/report.txt) |
 | What’s new | EN and DE sheet tops match y 418. Native floating chrome insets each side 8 pt. The feature group measures (23,510,347,219) against (16,514,361,228), and Continue measures (23,748,347,54) against (16,762,361,56). Ground dimming matches #ABABAB at (90,175). Sheet material samples #E5E5E7 against #EBEBED at (20,500). The system-sheet scaling follows D-L34. All German descriptions fit. | [EN](../../../build/scratch/s9-shots/compare/whats-new-sheet-en-default/report.txt) · [DE](../../../build/scratch/s9-shots/compare/whats-new-sheet-de-default/report.txt) |
+
+## Owner follow-up · 2026-12-13
+
+| Surface | Measured result | Strict report |
+|---|---|---|
+| Welcome · Recovery | The EN active indicator matches at y 620. D-L6 adds a 6 pt status dot and shifts the summary title 12 pt. The sun tile rounds #E7FC9B → #E8FD9B. The native subtitle wraps differently from the drawing. German fits in three lines. | [EN](../../../build/scratch/s9-shots/compare/onboarding-welcome-en-default/report.txt) |
+| Welcome · Sleep | The violet score tile, both compact tiles, buttons and second indicator align. The white % ink starts at (112,206) against (116,205). DirectionWelcomePicture.swift positions it after the variable-width numeral; the Sleep-only 4 pt correction moves it to x116 (**fixed, re-capture pending (lead)**). German headline and subtitle fit on two and three lines. | [EN](../../../build/scratch/s9-shots/compare/onboarding-welcome-sleep-en-default/report.txt) |
+| Welcome · Strain | The orange tile and the third indicator align. In the score the EN “12.4” uses native Inter glyph contours (e.g. the upper glyph region starts at x123 against 124). The German headline and subtitle each use three lines and remain separate. | [EN](../../../build/scratch/s9-shots/compare/onboarding-welcome-strain-en-default/report.txt) |
+| Launch · Start | Cloud #F2F2F4 fills the field and the initial tile is invisible. The native blurred highlight contour measures (108,48,285,86) against (98,48,295,95); at (190,90) #F7F7F8 becomes #F6F6F8. | [EN](../../../build/scratch/s9-shots/compare/launch-start-en-default/report.txt) |
+| Launch · Mark | The centered 112 pt tile matches; the solid Volt sample spans (141,370,111,112) in both images. Solid Carbon wordmark ink is 74 × 16 pt against 73 × 16. The ground retains the Start blur difference. | [EN](../../../build/scratch/s9-shots/compare/launch-mark-en-default/report.txt) |
+| Launch · Handoff | The Volt Quick Add disk lands at x321, width 56; full Volt ink begins at y780 against 779. The visible Today retains its gradient and dock-shadow differences; the bright dock edge reaches y770 against 774. | [EN](../../../build/scratch/s9-shots/compare/launch-handoff-en-default/report.txt) |
+| Profile · App icon | EN and DE fit, including the German caption on one line. Against Goal, the same Select row has 56 pt height, 8 pt gaps, a 24 pt radio and the Button text style. The selected radio occupies the same x position and differs by 160 pt vertically between the first App icon and third Goal row. Each icon preview is 40 pt. Carbon #151515, Pure #FFFFFF, Cloud #F2F2F4, Muted #6C6C73 and inactive #C9C9CF occur in both captures. | [EN](../../../build/direction-shots/app-icon-en-default.png) · [DE](../../../build/direction-shots/app-icon-de-default.png) · [Goal](../../../build/direction-shots/goal-en-default.png) |
+
+All three German Welcome pages show their complete heading, illustration labels, subtitle and both buttons, with no visible ellipsis or overflow. German uses the tallest page to position the common indicator. The English frames are the geometry references for Welcome.
+
+### Earlier captures
+
+SHA-256 matched 183 of 192 earlier screens and all 31 components (214/223). Quick Add and the ordinary Today captures retained their bytes. The table lists every changed earlier PNG. For German changes without a German frame, the linked report uses the corresponding English layout; translated glyph widths contribute to its findings. [Complete hashes](../../../build/scratch/s9-shots/hashes.tsv) · [Native changed-pixel bounds and maximum channel deltas](../../../build/scratch/s9-shots/deltas.txt)
+
+| Earlier PNG | Difference from slice 8 | Reference comparison |
+|---|---|---|
+| `loading-muscles-de-default.png` | 2 native pixels at (123,270) and (1043,224) changed by one channel level. No measurable movement. Consistent with native header-control rasterization; the images cannot attribute this to a particular modifier. | [DE](../../../build/scratch/s9-shots/compare/loading-muscles-de-default/report.txt) |
+| `loading-muscles-en-default.png` | 2 native pixels at (123,270) and (1043,224) changed by one channel level. No measurable movement. Consistent with native header-control rasterization; the images cannot attribute this to a particular modifier. | [EN](../../../build/scratch/s9-shots/compare/loading-muscles-en-default/report.txt) |
+| `onboarding-welcome-de-default.png` | Carousel copy layout and indicator spacing changed. Subtitle ink still occupies three lines at y510–567. The indicator sample moved from y620 to 649 to accommodate the tallest German page. | [DE](../../../build/scratch/s9-shots/compare/onboarding-welcome-de-default/report.txt) |
+| `onboarding-welcome-en-default.png` | Carousel copy layout and indicator spacing changed. Subtitle ink still occupies three lines at y510–567. The selected indicator still begins at y620; the change is horizontal spacing and subtitle wrapping. | [EN](../../../build/scratch/s9-shots/compare/onboarding-welcome-en-default/report.txt) |
+| `select-activity-de-default.png` | 1 native pixel at (123,270) changed by one channel level. No measurable movement. Consistent with native header-control rasterization; the images cannot attribute this to a particular modifier. | [DE](../../../build/scratch/s9-shots/compare/select-activity-de-default/report.txt) |
+| `select-activity-en-default.png` | 1 native pixel at (123,270) changed by one channel level. No measurable movement. Consistent with native header-control rasterization; the images cannot attribute this to a particular modifier. | [EN](../../../build/scratch/s9-shots/compare/select-activity-en-default/report.txt) |
+| `sign-in-error-en-default.png` | 1 native pixel at (123,270) changed by one channel level. No measurable movement. Consistent with native header-control rasterization; the images cannot attribute this to a particular modifier. | [EN](../../../build/scratch/s9-shots/compare/sign-in-error-en-default/report.txt) |
+| `units-display-de-default.png` | The new App icon row and divider extend the Display group by one 52 pt row. Changes occupy native rows 941–1163; the upper settings retain their positions. | [DE](../../../build/scratch/s9-shots/compare/units-display-de-default/report.txt) |
+| `units-display-en-default.png` | The new App icon row and divider extend the Display group by one 52 pt row. Changes occupy native rows 941–1163; the upper settings retain their positions. | [EN](../../../build/scratch/s9-shots/compare/units-display-en-default/report.txt) |
+
+### Review against the app CI brief
+
+| Review class | Disposition for this follow-up |
+|---|---|
+| Consent and withdrawal | Not applicable. The pictures use existing local fixtures. |
+| Stale state | Tested. A second playback request during the first leaves the active clock registration intact. The icon picker reads iOS after selection and on foregrounding. |
+| Account switch | Not applicable. The follow-up introduces no account-scoped data. |
+| Once only | Tested. A second playback request after completion also leaves the clock registration count intact. Repeated taps during an icon change issue one request. |
+| Offline queue | Not applicable. The follow-up queues no network operations. |
+| Failure paths | Tested. Cancelling the owning task leaves a recreated root immediately visible. A fake icon refusal preserves the choice reported by the OS and releases the picker for another selection. |
+| Flags, rollouts and config | The App icon entry follows iOS alternate-icon support. The hosted navigation test covers both capabilities. Building both alternate sets requires the owner’s Xcode setting. |
+| Secrets and logs | Tested. The existing Direction isolation scan passed against the changed sources. |
+| Version numbers | Not applicable. The follow-up defines no migration, model or policy version. |
+| What the user reads | Catalog coverage and the four English frame strings checked. Hosted tests cover both buttons on every page, the adjustable value, its fixed position and the 44 pt hit area. The icon navigation test checks the active choice, selected trait and row height. The five icon strings use the owner’s English and German. Both language captures succeeded; the measured visual review is above. |

@@ -1173,6 +1173,74 @@
         }
       }
     },
+    "app_icon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App-Icon"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App icon"
+          }
+        }
+      }
+    },
+    "app_icon_dark" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dunkel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dark"
+          }
+        }
+      }
+    },
+    "app_icon_default" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default"
+          }
+        }
+      }
+    },
+    "app_icon_tinted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Getönt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinted"
+          }
+        }
+      }
+    },
     "apple_health" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1842,6 +1910,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Change what RYFT can read in the Health app under Sharing → Apps."
+          }
+        }
+      }
+    },
+    "changes_the_icon_on_your_home_screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ändert das Icon auf deinem Home-Bildschirm."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes the icon on your Home Screen."
           }
         }
       }
@@ -4930,6 +5015,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Log out"
+          }
+        }
+      }
+    },
+    "log_workouts_and_meals_in_seconds_ryft_sets_" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfasse Training und Mahlzeiten in Sekunden. RYFT zeigt dir, wie sie zu deiner Erholung und deinen Zielen passen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log workouts and meals in seconds. RYFT sets them against your recovery and your targets."
           }
         }
       }
@@ -8227,6 +8329,23 @@
         }
       }
     },
+    "see_how_long_and_how_well_you_slept_and_when" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sieh, wie lange und wie gut du geschlafen hast und wann du ins Bett gehen solltest, um morgens wie gewünscht aufzustehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See how long and how well you slept, and when to go to bed for the morning you want."
+          }
+        }
+      }
+    },
     "select_activity" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9937,6 +10056,23 @@
         }
       }
     },
+    "train_and_eat_for_the_day_you_have" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training und Ernährung\nfür deinen Tag."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Train and eat for\nthe day you have."
+          }
+        }
+      }
+    },
     "training" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10164,6 +10300,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "—"
+          }
+        }
+      }
+    },
+    "understand_your_nights" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verstehe\ndeine Nächte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Understand\nyour nights."
           }
         }
       }
@@ -10640,6 +10793,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ kg"
+          }
+        }
+      }
+    },
+    "welcome_page_position" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seite %1$lld von %2$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page %1$lld of %2$lld"
           }
         }
       }

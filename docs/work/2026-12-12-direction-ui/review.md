@@ -370,3 +370,9 @@ The lead’s strict round-5 build and both 96-case screenshot runs passed. All 2
 - Consent, account switching, once-only delivery, offline queues, failed requests, rollout flags, secrets/logging and version allocation (classes 1 and 3–9) are not applicable. The two presentations read local fixtures and use in-memory state. The release identifier comes from the existing profile fixture.
 
 The writer type-checked the Direction sources, flow tests and capture changes against the iOS simulator SDK with warnings treated as errors. A local execution of the scenario store passed all 14 visibility cases, same-run dismissal, fresh-run restoration and the empty-defaults check.
+
+### Lead gate round 1
+
+Profile failed with the shell mounted alone, and failing screenshots froze launch at `.finished`. The fix scopes accessibility hiding to the tabs and dock and removes the painted page copy’s controls from VoiceOver. The announcement journey checks that exactly one card can push Bedtime and wake. Close now compensates for sheet scale. The launch clock tests, source scans and strict Unit build passed. Profile, detail and announcement journeys await a simulator rerun. [All failures, pixel-test repairs and changed files](lead-gate-round-1.md)
+
+[Lead gate round 2](lead-gate-round-1.md#lead-gate-round-2) records the simulator timeouts, launch fixes and AX3 measurements.

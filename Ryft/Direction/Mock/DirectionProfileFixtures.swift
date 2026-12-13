@@ -3,6 +3,7 @@ import SwiftUI
 
 enum DirectionProfileRoute: String, Hashable {
     case body = "body_and_baselines", goal, account, notifications, units = "units_and_display"
+    case appIcon = "app_icon"
     case training, journal = "journal_tile", bedtime = "bedtime_and_wake"
     case devices = "devices_and_sync", appleHealth = "apple_health", privacy = "privacy_and_data", whatsNew = "what_s_new"
     case scores = "how_ryft_scores", help = "help_and_feedback", legal = "privacy_policy", advanced

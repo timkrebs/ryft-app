@@ -43,7 +43,9 @@ column; `—` = not read yet.
 | 31 | How RYFT scores | `138:1698` | Profile pages | 5 | read · #118/#119 |
 | 32 | Help and feedback | `138:1769` | Profile pages | 5 | read · #120/#121 |
 | 33 | Legal text | `138:1827` | Profile pages | 5 | read · #122/#123 |
-| 34 | 1 · Welcome | `132:591` | Onboarding | 6 | read · #124/#125 |
+| 34 | 1 · Welcome (1 of 3) | `132:591` | Onboarding | 6 + follow-up | original #124/#125 · [second read #327/#328](frames/132-591-v2.tsx) · [taps and swipe #329](frames/132-591-v2.interactions.md) |
+| 34b | 1 · Welcome (2 of 3) | `167:1873` | Onboarding | follow-up | [read #330/#331](frames/167-1873.tsx) |
+| 34c | 1 · Welcome (3 of 3) | `167:1947` | Onboarding | follow-up | [read #332/#333](frames/167-1947.tsx) |
 | 35 | 2 · Account | `132:653` | Onboarding | 6 | read · #126/#127 |
 | 36 | 3 · Consent | `132:749` | Onboarding | 6 | read · #128/#129 |
 | 37 | 4 · Goal | `132:795` | Onboarding | 6 | read · #130/#131 |
@@ -123,3 +125,16 @@ Compared like the English ones (owner prompt, Verification 4), in the slice of t
 
 The handover names the two App sections together, so the App rows say "App"; which of the two holds a frame is
 recorded when the frame is read.
+
+## Launch and app icon
+
+[Section metadata, 168:1877, call #326](frames/168-1877.metadata.md). The screen screenshots include the 8 pt device border. Icon screenshots are 1024 px squares.
+
+| Frame | Node | Context | Screenshot | Interaction |
+|---|---|---|---|---|
+| Launch 1 · System launch screen | `168:1878` | [#334](frames/168-1878.tsx) | [#335](frames/168-1878.png) | [#336](frames/168-1878.interactions.md) |
+| Launch 2 · Mark | `168:2026` | [#337](frames/168-2026.tsx) | [#338](frames/168-2026.png) | |
+| Launch 3 · Hand-off to Today | `168:2174` | [#339](frames/168-2174.tsx) | [#340](frames/168-2174.png) | |
+| AppIcon · Default 1024 | `168:2327` | [#341](frames/168-2327.tsx) | [#342](frames/168-2327.png) | |
+| AppIcon · Dark 1024 | `168:2332` | [#343](frames/168-2332.tsx) | [#344](frames/168-2332.png) | |
+| AppIcon · Tinted 1024 | `168:2337` | [#345](frames/168-2337.tsx) | [#346](frames/168-2337.png) | |

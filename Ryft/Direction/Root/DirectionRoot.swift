@@ -7,6 +7,8 @@ import SwiftUI
 
 struct DirectionRoot: View {
     private let defaults: DirectionDefaults
+    private let launch: DirectionLaunchSequence
+    private let launchClock: DirectionStateClock
     private let arguments: [String]
     @State private var store: DirectionScenarioStore
     @State private var sheet: DirectionShellSheet?
@@ -15,19 +17,30 @@ struct DirectionRoot: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
+    /// The app window owns the system icon client and the process-wide cold launch.
+    init() {
+        let arguments = ProcessInfo.processInfo.arguments
+        let store = DirectionScenarioStore(options: .parse(arguments), defaults: .standard,
+                                           profile: DirectionProfileStore(iconClient: DirectionSystemAppIcons()))
+        self.init(defaults: .standard, arguments: arguments, store: store, launch: .process)
+    }
+
     /// - Parameters:
     ///   - defaults: the prototype's stored settings; `.standard` in the app, a suite of its own in a test.
     ///   - arguments: the whole argument vector as `ProcessInfo.processInfo.arguments` gives it, argv[0] (the executable)
     ///     first. `DirectionSwitch.isOn` and `DirectionLaunchOptions.parse` both skip argv[0]; a test passes an executable
     ///     path first.
     ///   - showsQuickAdd: opens the sheet on first appearance for previews and captures.
-    init(defaults: DirectionDefaults = .standard, arguments: [String] = ProcessInfo.processInfo.arguments, showsQuickAdd: Bool = false,
+    init(defaults: DirectionDefaults = .standard, arguments: [String], showsQuickAdd: Bool = false,
          onboardingPath: [DirectionOnboardingRoute] = []) {
         let store = DirectionScenarioStore(options: .parse(arguments), defaults: defaults, onboardingPath: onboardingPath, clock: DirectionStateClock.launch)
         self.init(defaults: defaults, arguments: arguments, store: store, showsQuickAdd: showsQuickAdd)
     }
 
-    init(defaults: DirectionDefaults, arguments: [String], store: DirectionScenarioStore, showsQuickAdd: Bool = false) {
+    init(defaults: DirectionDefaults, arguments: [String], store: DirectionScenarioStore, showsQuickAdd: Bool = false,
+         launch: DirectionLaunchSequence? = nil, launchClock: DirectionStateClock = .launch) {
+        self.launch = launch ?? DirectionLaunchSequence(still: .finished)
+        self.launchClock = launchClock
         self.defaults = defaults
         self.arguments = arguments
         _sheet = State(initialValue: showsQuickAdd ? .quickAdd : nil)
@@ -55,10 +68,15 @@ struct DirectionRoot: View {
                 } else if store.start == .onboarding {
                     DirectionOnboarding(store: store).transition(.opacity)
                 } else {
-                    DirectionAppShell(store: store, sheet: $sheet).transition(.opacity)
+                    DirectionAppShell(store: store, sheet: $sheet, launchFinished: launch.phase == .finished).transition(.opacity)
                 }
             }
             .animation(reduceMotion ? nil : .easeInOut, value: store.start)
+            .allowsHitTesting(launch.phase == .finished)
+            .accessibilityHidden(true, isEnabled: launch.phase != .finished)
+            .overlayPreferenceValue(DirectionQuickAddAnchor.self) { target in
+                DirectionLaunchOverlay(sequence: launch, clock: launchClock, target: store.start == .app ? target : nil)
+            }
             .onChange(of: store.start) { sheet = nil }
         }
     }

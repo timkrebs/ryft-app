@@ -52,6 +52,7 @@ struct DirectionTabBar<Backdrop: View>: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .anchorPreference(key: DirectionQuickAddAnchor.self, value: .bounds) { $0 }
             .accessibilityIdentifier("direction.quick-add")
             .accessibilityLabel(Text("quick_add", tableName: "Direction"))
         }

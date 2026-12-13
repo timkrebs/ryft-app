@@ -28,6 +28,7 @@ extension View {
 
 struct DirectionProfilePage: View {
     @Environment(DirectionProfileStore.self) private var store
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) var locale
@@ -59,6 +60,9 @@ struct DirectionProfilePage: View {
             }
         }
         .directionCoverSurface()
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, route == .appIcon || route == .units { store.appIcons.refresh() }
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -68,6 +72,7 @@ struct DirectionProfilePage: View {
         case .account: account
         case .notifications: notifications
         case .units: units
+        case .appIcon: appIcon
         case .training: training
         case .journal: journal
         case .bedtime: bedtime
@@ -188,7 +193,29 @@ struct DirectionProfilePage: View {
         }
         group("display") {
             toggle("large_numbers", \.largeNumbers, detail: DirectionDetailFormat.text("on_today_sleep_and_train"))
+                .directionProfileDivider(after: store.appIcons.isSupported)
+            if store.appIcons.isSupported {
+                DirectionSettingsRow("app_icon", value: store.appIcons.active.map { .init($0.titleKey) }, accessory: .chevron { push(.appIcon) })
+                    .accessibilityIdentifier("direction.profile.row.app_icon")
+            }
         }.padding(.top, metrics.detailSectionGap)
+    }
+
+    private var appIcon: some View {
+        VStack(alignment: .leading, spacing: DirectionOnboardingMetrics.rowGap) {
+            ForEach(DirectionAppIconChoice.allCases, id: \.self) { choice in
+                DirectionSelectRow(.init(choice.titleKey), kind: .radio, selected: store.appIcons.active == choice,
+                                   preview: Image(choice.previewName)) {
+                    Task { await store.appIcons.select(choice) }
+                }
+                .disabled(store.appIcons.isChanging)
+                .accessibilityIdentifier("direction.profile.icon." + choice.rawValue)
+            }
+            Text("changes_the_icon_on_your_home_screen", tableName: "Direction").directionText(.labelParagraph)
+                .foregroundStyle(DirectionColor.muted)
+                .padding(metrics.textInset)
+        }
+        .padding(.horizontal, DirectionSpacing.controlPadding - DirectionSpacing.cardPadding)
     }
 
     private var training: some View {
@@ -232,6 +259,7 @@ struct DirectionProfilePage: View {
 #Preview("Goal") { DirectionProfilePage(.goal).environment(DirectionProfileStore()).directionPresented() }
 #Preview("Account") { DirectionProfilePage(.account).environment(DirectionProfileStore()).directionPresented() }
 #Preview("Notifications") { DirectionProfilePage(.notifications).environment(DirectionProfileStore()).directionPresented() }
+#Preview("App icon") { DirectionProfilePage(.appIcon).environment(DirectionProfileStore()).directionPresented() }
 #Preview("Units and display") { DirectionProfilePage(.units).environment(DirectionProfileStore()).directionPresented() }
 #Preview("Training") { DirectionProfilePage(.training).environment(DirectionProfileStore()).directionPresented() }
 #Preview("Journal") { DirectionProfilePage(.journal).environment(DirectionProfileStore()).directionPresented() }

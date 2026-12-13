@@ -9,9 +9,10 @@ enum DirectionShellSheet: Hashable, Identifiable {
 struct DirectionAppShell: View {
     let store: DirectionScenarioStore
     @Binding var sheet: DirectionShellSheet?
+    var launchFinished = true
 
     var body: some View {
-        DirectionTabShell(store: store, sheet: $sheet)
+        DirectionTabShell(store: store, sheet: $sheet, launchFinished: launchFinished)
             .id(store.resetGeneration)
     }
 }
@@ -33,7 +34,10 @@ private struct DirectionTabShell: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.directionTypeface) private var typeface
 
-    init(store: DirectionScenarioStore, sheet: Binding<DirectionShellSheet?>) {
+    let launchFinished: Bool
+
+    init(store: DirectionScenarioStore, sheet: Binding<DirectionShellSheet?>, launchFinished: Bool) {
+        self.launchFinished = launchFinished
         self.store = store
         _sheet = sheet
     }
@@ -144,6 +148,7 @@ private struct DirectionTabShell: View {
     }
 
     private var presentedSheet: Binding<DirectionShellSheet?> {
+        guard launchFinished else { return .constant(nil) }
         guard sheet == nil, store.showsWhatsNew else { return $sheet }
         return Binding(get: { store.showsWhatsNew ? .whatsNew : nil }, set: { item in
             if item == nil { dismissWhatsNew() }

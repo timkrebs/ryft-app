@@ -35,6 +35,7 @@ enum DirectionShot {
         case account
         case notifications
         case unitsDisplay = "units-display"
+        case appIcon = "app-icon"
         case training
         case journal
         case bedtimeWake = "bedtime-wake"
@@ -48,6 +49,11 @@ enum DirectionShot {
         case legalText = "legal-text"
 
         case onboardingWelcome = "onboarding-welcome"
+        case welcomeSleep = "onboarding-welcome-sleep"
+        case welcomeStrain = "onboarding-welcome-strain"
+        case launchStart = "launch-start"
+        case launchMark = "launch-mark"
+        case launchHandoff = "launch-handoff"
         case onboardingAccount = "onboarding-account"
         case onboardingConsent = "onboarding-consent"
         case onboardingGoal = "onboarding-goal"
@@ -213,7 +219,8 @@ enum DirectionShotRenderer {
             let start: DirectionStart = route == nil ? .app : .onboarding
             let options = DirectionLaunchOptions(scenario: screen.scenario, start: start, typeface: DirectionShot.typeface)
             let store = screen.captureStore(options: options, defaults: defaults)
-            DirectionRoot(defaults: defaults, arguments: DirectionShot.launchArguments, store: store, showsQuickAdd: screen == .quickAdd)
+            DirectionRoot(defaults: defaults, arguments: DirectionShot.launchArguments, store: store, showsQuickAdd: screen == .quickAdd,
+                          launch: DirectionLaunchSequence(still: screen.launchPhase))
                 .environment(\.directionProfileEntry, screen.profileEntry)
         }
     }
@@ -401,10 +408,11 @@ struct DirectionShotNameTests {
                               "health-\(language)-ax3", "quick-add-\(language)-default"] +
                 ["recovery-detail", "sleep-detail", "train-load", "muscle-groups", "select-activity", "effort",
                  "nutrition-score", "nutrition-quality", "ryft-age",
-                 "profile", "profile-more", "ryft-plus", "body-baselines", "goal", "account", "notifications", "units-display",
+                 "profile", "profile-more", "ryft-plus", "body-baselines", "goal", "account", "notifications", "units-display", "app-icon",
                  "training", "journal", "bedtime-wake", "devices-sync", "advanced", "apple-health", "privacy-data", "whats-new",
                  "how-ryft-scores", "help-feedback", "legal-text",
-                 "onboarding-welcome", "onboarding-account", "onboarding-consent", "onboarding-goal",
+                 "onboarding-welcome", "onboarding-welcome-sleep", "onboarding-welcome-strain", "launch-start", "launch-mark", "launch-handoff",
+                 "onboarding-account", "onboarding-consent", "onboarding-goal",
                  "onboarding-about-you", "onboarding-wear", "onboarding-direct", "onboarding-no-device",
                  "onboarding-apple-health", "onboarding-connected", "onboarding-notifications", "onboarding-all-set"].map { "\($0)-\(language)-default" } +
                 ["no-device-morning-\(language)-default", "no-device-morning-\(language)-ax3", "morning-check-in-\(language)-default",

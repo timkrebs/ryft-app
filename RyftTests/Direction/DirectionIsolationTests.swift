@@ -30,6 +30,18 @@ enum DirectionIsolationRules {
     }
 
     static let defaultsFile = "Ryft/Direction/Launch/DirectionDefaults.swift"
+    static let iconFile = "Ryft/Direction/Screens/Profile/DirectionSystemAppIcons.swift"
+    // Owner follow-up §2 permits exactly these two reads and this setter on the shared application.
+    static let iconAdapter = """
+    struct DirectionSystemAppIcons: DirectionAppIconClient {
+        var supportsAlternates: Bool { UIApplication.shared.supportsAlternateIcons }
+        var activeName: String? { UIApplication.shared.alternateIconName }
+
+        func request(_ name: String?) async throws {
+            try await UIApplication.shared.setAlternateIconName(name)
+        }
+    }
+    """
     static let logFile = "Ryft/Direction/Launch/DirectionLog.swift"
 
     static let allowedImports: Set<String> = ["SwiftUI", "Foundation", "UIKit", "Charts", "Observation", "CoreGraphics", "CoreText", "os"]
@@ -112,8 +124,13 @@ enum DirectionIsolationRules {
             add("uses \(call) outside the Inter font allowlist")
         }
 
-        for (label, pattern) in banned where try DirectionSources.contains(pattern, in: bare) {
-            add("uses \(label)")
+        var outsideIconAdapter = bare
+        if path == iconFile, let allowed = bare.range(of: iconAdapter) {
+            outsideIconAdapter.removeSubrange(allowed)
+        }
+        for (label, pattern) in banned {
+            let code = ["UIApplication", "UIApplication.shared", "setAlternateIconName"].contains(label) ? outsideIconAdapter : bare
+            if try DirectionSources.contains(pattern, in: code) { add("uses \(label)") }
         }
         if try DirectionSources.contains(#"group\.dev\.timkrebs\.ryft"#, in: code) { add("names the App Group ID (group.dev.timkrebs.ryft)") }
         // A URL spelled out: a request needs no URLSession in the prototype's own text to leave through another door.
@@ -648,6 +665,35 @@ struct DirectionIsolationTests {
                 expected: ""),
         Planted(label: "the standard defaults", snippet: "let d: DirectionDefaults = .standard", expected: ""),
     ]
+
+    @Test("Only the app window initializer uses the system icon adapter")
+    func systemIconsAtAppEntry() throws {
+        let adapter = "DirectionSystemAppIcons"
+        let users = try DirectionSources.direction().filter { $0.path != DirectionIsolationRules.iconFile && $0.bare.contains(adapter) }
+        let root = try #require(users.first)
+        try #require(users.map(\.path) == ["Ryft/Direction/Root/DirectionRoot.swift"])
+        let entry = try #require(try DirectionSources.slice(in: root.text, startingAt: #"\binit\(\)"#))
+        #expect(entry.bare.contains(adapter))
+        #expect(root.bare.components(separatedBy: adapter).count == 2)
+    }
+
+    @Test("The app-icon exception is limited to the exact UIKit adapter in its own file")
+    func appIconException() throws {
+        let adapter = DirectionIsolationRules.iconAdapter
+        let path = DirectionIsolationRules.iconFile
+        @MainActor func problems(_ source: String, in file: String) throws -> [String] {
+            try DirectionIsolationRules.violations(path: file, text: Self.wrapped(source), context: Self.control)
+        }
+        #expect(try problems(adapter, in: path).isEmpty)
+        #expect(try problems(adapter, in: Self.plantedPath).contains { $0.contains("uses setAlternateIconName") })
+        for (extra, expected) in [("UIApplication.shared.alternateIconName", "uses UIApplication.shared"),
+                                  ("app.setAlternateIconName(nil)", "uses setAlternateIconName"),
+                                  ("UIApplication.shared.open(url)", "uses .open("), ("URLSession.shared", "uses URLSession")] {
+            #expect(try problems(adapter + "\n" + extra, in: path).contains { $0.contains(expected) })
+        }
+        let changed = adapter.replacingOccurrences(of: "shared.alternateIconName", with: "shared.shortcutItems")
+        #expect(try problems(changed, in: path).contains { $0.contains("uses shortcutItems") })
+    }
 
     @Test("Control: the allowed forms pass", arguments: allowed)
     func allowedFormsPass(_ planted: Planted) throws {

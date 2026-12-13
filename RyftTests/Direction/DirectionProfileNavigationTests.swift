@@ -193,6 +193,37 @@ struct DirectionProfileNavigationTests {
         try await waitForParent()
     }
 
+    @Test("Units and display hides App icon without OS support and otherwise pushes the live picker", arguments: [false, true])
+    func appIconRow(supported: Bool) async throws {
+        let client = DirectionTestAppIconClient(supported: supported, activeName: "AppIconDark")
+        let profile = DirectionProfileStore(iconClient: client)
+        let suite = try DirectionTestDefaults()
+        defer { suite.remove() }
+        let scenario = DirectionScenarioStore(options: .init(start: .app), defaults: suite.defaults, profile: profile)
+        let root = DirectionRoot(defaults: suite.defaults, arguments: [], store: scenario)
+            .environment(\.directionProfileEntry, .path([.units]))
+        try await HostedWindow.run(width: 393, height: 852, root) { window in
+            try await tap("direction.profile.avatar", in: window)
+            try await waitForPage(.units, depth: 1, in: window)
+            let row = "direction.profile.row.app_icon"
+            #expect((node(row, in: window) != nil) == supported)
+            guard supported else { return }
+            let dark = String(localized: "app_icon_dark", table: "Direction")
+            #expect(try #require(node(row, in: window)).label.contains(dark))
+            try await tap(row, in: window)
+            try await waitForPage(.appIcon, depth: 2, in: window)
+            let darkRow = try #require(node("direction.profile.icon.AppIconDark", in: window))
+            #expect(darkRow.isSelected && darkRow.frame.height >= 44)
+            try await tap("direction.profile.icon.AppIconTinted", in: window)
+            try await window.wait("Tinted selected") { node("direction.profile.icon.AppIconTinted", in: window)?.isSelected == true }
+            #expect(client.requests == ["AppIconTinted"])
+            try await button("back", in: window)
+            try await waitForPage(.units, depth: 1, in: window)
+            let tinted = String(localized: "app_icon_tinted", table: "Direction")
+            #expect(try #require(node(row, in: window)).label.contains(tinted))
+        }
+    }
+
     @Test func resetRestoresFrameValues() throws {
         let suite = "direction.profile.reset." + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))

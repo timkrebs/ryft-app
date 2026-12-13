@@ -88,13 +88,14 @@ final class DirectionScenarioStore {
     }
 
     private(set) var onboarding: DirectionOnboardingState
-    let profile = DirectionProfileStore()
+    let profile: DirectionProfileStore
     private(set) var resetGeneration = 0
 
     @ObservationIgnored private let defaults: DirectionDefaults
 
     init(options: DirectionLaunchOptions, defaults: DirectionDefaults, onboardingPath: [DirectionOnboardingRoute] = [],
-         clock: DirectionStateClock = .live) {
+         clock: DirectionStateClock = .live, profile: DirectionProfileStore? = nil) {
+        self.profile = profile ?? DirectionProfileStore()
         timing = DirectionStateTiming(clock: clock)
         onboarding = DirectionOnboardingState(path: options.scenario == .signInError && onboardingPath.isEmpty ? [.account] : onboardingPath)
         self.defaults = defaults

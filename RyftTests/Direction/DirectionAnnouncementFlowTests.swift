@@ -64,6 +64,30 @@ struct DirectionAnnouncementFlowTests {
         #expect(suite.keys.isEmpty)
     }
 
+    @Test("Cold-start sheet requests wait through the handoff", arguments: [DirectionShellSheet.whatsNew, .quickAdd])
+    func coldStartSheet(_ sheet: DirectionShellSheet) async throws {
+        let suite = try DirectionTestDefaults()
+        defer { suite.remove() }
+        let clock = DirectionTestClock()
+        let launch = DirectionLaunchSequence()
+        let options = DirectionLaunchOptions(scenario: sheet == .whatsNew ? .whatsNew : .device, start: .app)
+        let store = DirectionScenarioStore(options: options, defaults: suite.defaults)
+        let root = DirectionRoot(defaults: suite.defaults, arguments: [], store: store, showsQuickAdd: sheet == .quickAdd,
+                                 launch: launch, launchClock: clock.clock)
+        try await HostedWindow.run(width: 393, height: 852, root) { window in
+            try await window.wait("launch appeared") { clock.registrations == 1 }
+            #expect(window.host.presentedViewController == nil)
+            clock.advance(by: DirectionLaunchPhase.holdEnd)
+            try await window.wait("handoff started") { launch.phase == .handoff(1) }
+            #expect(window.host.presentedViewController == nil)
+            clock.advance(by: DirectionLaunchPhase.end - DirectionLaunchPhase.holdEnd)
+            let id = sheet == .whatsNew ? "direction.whatsNew.continue" : "direction.quick.activity"
+            try await window.wait("requested sheet appeared after launch") {
+                launch.phase == .finished && window.presentedNodes()?.contains { $0.identifier == id } == true
+            }
+        }
+    }
+
     enum Exit: CaseIterable { case close, next, ground }
 
     @Test("Close, Continue and the dimmed ground each dismiss the sheet to Today", arguments: Exit.allCases)

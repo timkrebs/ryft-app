@@ -13,9 +13,19 @@ struct DirectionSurfaceTests {
             .directionPresented(typeface: .inter)
             .environment(\.dynamicTypeSize, .large)
         let renderer = ImageRenderer(content: tile)
-        renderer.scale = 3
-        let image = try #require(renderer.uiImage)
-        let pixels = try #require(DirectionPixels(image))
+        // Draw the tile into sRGB directly. The image provider can time out on its first GPU pipeline under load.
+        var bitmap: CGImage?
+        renderer.render(rasterizationScale: 3) { size, draw in
+            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+                  let context = CGContext(data: nil, width: Int(ceil(size.width * 3)), height: Int(ceil(size.height * 3)),
+                                          bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return }
+            context.scaleBy(x: 3, y: 3)
+            draw(context)
+            bitmap = context.makeImage()
+        }
+        let image = try #require(bitmap)
+        let pixels = try #require(DirectionPixels(UIImage(cgImage: image)))
         // In the trailing half of the value row only the dot and delta can draw ink.
         var dotXs: Set<Int> = []
         var dotYs: Set<Int> = []

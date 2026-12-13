@@ -1,5 +1,10 @@
 #if DEBUG
+import CoreGraphics
 import Observation
+
+enum DirectionWelcomePage: Int, CaseIterable {
+    case recovery, sleep, strain
+}
 
 enum DirectionOnboardingRoute: String, Hashable, CaseIterable {
     case welcome, account, consent, goal, aboutYou = "about-you", wear, direct
@@ -43,6 +48,8 @@ enum DirectionWearable: String, CaseIterable {
 @Observable
 final class DirectionOnboardingState {
     var path: [DirectionOnboardingRoute]
+    var welcomePage = DirectionWelcomePage.recovery
+
     var processHealth = true
     var anonymousUsage = false
     var goal = DirectionProfileGoal.event
@@ -50,6 +57,17 @@ final class DirectionOnboardingState {
 
     init(path: [DirectionOnboardingRoute] = []) {
         self.path = path
+    }
+
+    func swipeWelcome(_ delta: CGSize) {
+        guard abs(delta.width) >= DirectionOnboardingMetrics.welcomeSwipeDistance, abs(delta.width) > abs(delta.height) else { return }
+        turnWelcomePage(forward: delta.width < 0)
+    }
+
+    func turnWelcomePage(forward: Bool) {
+        if let next = DirectionWelcomePage(rawValue: welcomePage.rawValue + (forward ? 1 : -1)) {
+            welcomePage = next
+        }
     }
 
     func back() {

@@ -9,10 +9,18 @@ enum DirectionOnboardingFixtures {
     // The colored strokes in 132:623 and 132:629 start at twelve o’clock.
     static let sleepArc: CGFloat = 0.91
     static let strainArc: CGFloat = 0.58
-    static let bars: [(x: CGFloat, height: CGFloat)] = [
-        (0, 10), (9, 11), (19, 10), (28, 14), (38, 13), (47, 18), (57, 16),
-        (66, 21), (75, 19), (85, 24), (94, 22), (104, 27), (113, 32),
-    ]
+    static let efficiency = 94
+    static let wakeTime = 7 * 60 + 10
+
+    static func bars(for page: DirectionWelcomePage) -> [(x: CGFloat, height: CGFloat)] {
+        let positions: [CGFloat] = [0, 9, 19, 28, 38, 47, 57, 66, 75, 85, 94, 104, 113]
+        let heights: [CGFloat] = switch page {
+        case .recovery: [10, 11, 10, 14, 13, 18, 16, 21, 19, 24, 22, 27, 32]
+        case .sleep: [14, 18, 12, 20, 16, 22, 15, 24, 19, 26, 21, 28, 30]
+        case .strain: [8, 12, 10, 16, 9, 20, 14, 24, 11, 18, 26, 22, 30]
+        }
+        return Array(zip(positions, heights))
+    }
 
     // 132:850 shares the frozen values from Body and baselines.
     static let birthYear = DirectionProfileFixtures.birthYear

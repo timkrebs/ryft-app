@@ -121,7 +121,7 @@
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
-		<string>Background</string>
+		<string>DirectionCloud</string>
 	</dict>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>

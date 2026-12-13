@@ -77,8 +77,22 @@ struct DirectionNoSideEffectsHostedTests {
         var standardDirectionKeys: Set<String>
     }
 
-    static func observe() async -> Observed {
-        let pending = await UNUserNotificationCenter.current().pendingNotificationRequests().map(\.identifier).sorted()
+    @MainActor
+    private final class PendingRequests {
+        private(set) var identifiers: [String]?
+
+        init() {
+            UNUserNotificationCenter.current().getPendingNotificationRequests { @Sendable [weak self] requests in
+                let names = requests.map(\.identifier).sorted()
+                Task { @MainActor [weak self] in self?.identifiers = names }
+            }
+        }
+    }
+
+    static func observe() async throws -> Observed {
+        let requests = PendingRequests()
+        try await HostedSettling.until("notification service returned pending request identifiers", polls: 200) { requests.identifiers != nil }
+        let pending = try #require(requests.identifiers)
         let standard = UserDefaults.standard.dictionaryRepresentation().keys.filter { $0.hasPrefix("direction.") }
         return Observed(shortcutTypes: (UIApplication.shared.shortcutItems ?? []).map(\.type),
                         registeredForRemoteNotifications: UIApplication.shared.isRegisteredForRemoteNotifications,
@@ -126,10 +140,9 @@ struct DirectionNoSideEffectsHostedTests {
 
     /// Observe only while this test owns the shared hosted window.
     private static func withQuietWindow(_ body: (HostedWindow) async throws -> Void) async throws {
-        // Start the process reads while queuing. Complete the baseline before mounting either root.
-        let baseline = Task { await observe() }
+        // A simulator service may never reply. Its reads must finish outside shared window ownership.
+        let before = try await observe()
         try await HostedWindow.run(width: 393, height: 852, Color.clear) { window in
-            _ = await baseline.value
             DirectionRequestRecorder.reset()
             do {
                 try #require(URLProtocol.registerClass(DirectionRequestRecorder.self))
@@ -138,8 +151,7 @@ struct DirectionNoSideEffectsHostedTests {
             }
             try DirectionRequestRecorder.checkNoRequests()
         }
-        let before = await baseline.value
-        let after = await observe()
+        let after = try await observe()
         #expect(after == before, "the process changed: \(before) → \(after)")
     }
 
