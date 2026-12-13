@@ -67,10 +67,46 @@ enum DirectionShot {
         case enteredSleep = "entered-sleep"
         case noDeviceHealth = "no-device-health"
 
+        case loadingToday = "loading-today"
+        case loadingTrain = "loading-train"
+        case loadingFuel = "loading-fuel"
+        case loadingHealth = "loading-health"
+        case calibratingToday = "calibrating-today"
+        case offlineToday = "offline-today"
+        case loadingRecovery = "loading-recovery"
+        case loadingSleep = "loading-sleep"
+        case loadingTrainLoad = "loading-train-load"
+        case loadingNutrition = "loading-nutrition"
+        case loadingAge = "loading-age"
+        case loadingActivity = "loading-activity"
+        case loadingMuscles = "loading-muscles"
+        case loadingProfile = "loading-profile"
+        case loadingPlus = "loading-plus"
+        case emptyTrain = "empty-train"
+        case emptyFuel = "empty-fuel"
+        case emptySleep = "empty-sleep"
+        case emptyActivity = "empty-activity"
+        case emptyHealth = "empty-health"
+        case syncError = "sync-error"
+        case pageError = "page-error"
+        case busy
+        case signedOut = "signed-out"
+        case signInError = "sign-in-error"
+
         var scenario: DirectionScenario {
             switch self {
             case .noDeviceMorning, .morningCheckIn, .addSleep: .noDevice
             case .noDeviceCheckedIn, .enteredSleep, .noDeviceHealth: .noDeviceCheckedIn
+            case .loadingToday, .loadingTrain, .loadingFuel, .loadingHealth, .loadingRecovery, .loadingSleep, .loadingTrainLoad,
+                 .loadingNutrition, .loadingAge, .loadingActivity, .loadingMuscles, .loadingProfile, .loadingPlus: .loading
+            case .calibratingToday: .calibrating
+            case .offlineToday: .offline
+            case .emptyTrain, .emptyFuel, .emptySleep, .emptyActivity, .emptyHealth: .empty
+            case .syncError: .syncError
+            case .pageError: .pageError
+            case .busy: .busy
+            case .signedOut: .signedOut
+            case .signInError: .signInError
             default: .device
             }
         }
@@ -78,6 +114,8 @@ enum DirectionShot {
         var capturesAX3: Bool {
             switch self {
             case .specimen, .today, .train, .fuel, .health, .noDeviceMorning, .noDeviceCheckedIn, .noDeviceHealth: true
+            case .loadingToday, .loadingTrain, .loadingFuel, .loadingHealth, .calibratingToday,
+                 .offlineToday, .emptyTrain, .emptyFuel, .emptyHealth, .syncError, .busy: true
             default: false
             }
         }
@@ -169,9 +207,9 @@ enum DirectionShotRenderer {
         default:
             let route = screen.onboardingRoute
             let start: DirectionStart = route == nil ? .app : .onboarding
-            DirectionRoot(defaults: defaults, arguments: DirectionShot.launchArguments + [DirectionLaunchOptions.startArgument, start.rawValue,
-                                                                                          DirectionLaunchOptions.scenarioArgument, screen.scenario.rawValue],
-                          showsQuickAdd: screen == .quickAdd, onboardingPath: route?.initialPath ?? [])
+            let options = DirectionLaunchOptions(scenario: screen.scenario, start: start, typeface: DirectionShot.typeface)
+            let store = screen.captureStore(options: options, defaults: defaults)
+            DirectionRoot(defaults: defaults, arguments: DirectionShot.launchArguments, store: store, showsQuickAdd: screen == .quickAdd)
                 .environment(\.directionProfileEntry, screen.profileEntry)
         }
     }
@@ -353,7 +391,7 @@ struct DirectionShotNameTests {
     func names() {
         for language in ["en", "de"] {
             let names = DirectionShot.shots.map { $0.name(language: language) }
-            #expect(names == ["specimen-\(language)-default", "specimen-\(language)-ax3", "today-\(language)-default",
+            let existing = ["specimen-\(language)-default", "specimen-\(language)-ax3", "today-\(language)-default",
                               "today-\(language)-ax3", "train-\(language)-default", "train-\(language)-ax3",
                               "fuel-\(language)-default", "fuel-\(language)-ax3", "health-\(language)-default",
                               "health-\(language)-ax3", "quick-add-\(language)-default"] +
@@ -367,7 +405,26 @@ struct DirectionShotNameTests {
                  "onboarding-apple-health", "onboarding-connected", "onboarding-notifications", "onboarding-all-set"].map { "\($0)-\(language)-default" } +
                 ["no-device-morning-\(language)-default", "no-device-morning-\(language)-ax3", "morning-check-in-\(language)-default",
                  "add-sleep-\(language)-default", "no-device-checked-in-\(language)-default", "no-device-checked-in-\(language)-ax3",
-                 "entered-sleep-\(language)-default", "no-device-health-\(language)-default", "no-device-health-\(language)-ax3"])
+                 "entered-sleep-\(language)-default", "no-device-health-\(language)-default", "no-device-health-\(language)-ax3"]
+            #expect(names == existing + stateNames(language))
+        }
+    }
+
+    private func stateNames(_ language: String) -> [String] {
+        let pages = [
+            "loading-today", "loading-train", "loading-fuel", "loading-health", "calibrating-today",
+            "offline-today", "loading-recovery", "loading-sleep", "loading-train-load", "loading-nutrition",
+            "loading-age", "loading-activity", "loading-muscles", "loading-profile", "loading-plus",
+            "empty-train", "empty-fuel", "empty-sleep", "empty-activity", "empty-health",
+            "sync-error", "page-error", "busy", "signed-out", "sign-in-error",
+        ]
+        let journals: Set<String> = [
+            "loading-today", "loading-train", "loading-fuel", "loading-health", "calibrating-today",
+            "offline-today", "empty-train", "empty-fuel", "empty-health", "sync-error",
+            "busy",
+        ]
+        return pages.flatMap { name in
+            (journals.contains(name) ? ["default", "ax3"] : ["default"]).map { "\(name)-\(language)-\($0)" }
         }
     }
 

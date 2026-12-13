@@ -13,12 +13,14 @@ extension View {
 
 /// The three journal roots share this layout in the scroll view and behind the glass.
 struct DirectionTabPage<Content: View>: View {
+    private let status: DirectionScenario?
     private let tab: DirectionTab
     @Environment(\.locale) private var locale
     private let fixture: DirectionDeviceFixtures
     private let content: Content
 
-    init(_ tab: DirectionTab, fixture: DirectionDeviceFixtures, @ViewBuilder content: () -> Content) {
+    init(_ tab: DirectionTab, fixture: DirectionDeviceFixtures, status: DirectionScenario? = nil, @ViewBuilder content: () -> Content) {
+        self.status = status
         self.tab = tab
         self.fixture = fixture
         self.content = content()
@@ -41,7 +43,12 @@ struct DirectionTabPage<Content: View>: View {
                 DirectionProfileAvatar()
             }
             .padding(.trailing, DirectionTodayMetrics.avatarInset)
-            Text(String(fixture.dateLabel(locale: locale))).directionText(.label).foregroundStyle(DirectionColor.muted)
+            Group {
+                if let status {
+                    DirectionDetailState(DirectionStateFixtures.status(status, locale: locale), tint: DirectionStateFixtures.tint(status),
+                                         style: .label, spacing: DirectionStateMetrics.statusGap)
+                } else { Text(String(fixture.dateLabel(locale: locale))).directionText(.label).foregroundStyle(DirectionColor.muted) }
+            }
                 .padding(.top, DirectionTodayMetrics.headerGap)
                 .frame(minHeight: DirectionTodayMetrics.dateHeight, alignment: .topLeading)
             tab.label.directionText(.titleScreen).accessibilityAddTraits(.isHeader)

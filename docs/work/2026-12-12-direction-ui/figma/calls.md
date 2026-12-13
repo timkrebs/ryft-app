@@ -271,3 +271,50 @@
 | 264 | 2026-12-13 10:15 | 2026-12-13 11:15 | get_interaction_context | 139:1468 | No-device prototype taps | frames/139-1468.interactions.md | ok |
 | 265 | 2026-12-13 10:15 | 2026-12-13 11:15 | get_interaction_context | 139:1547 | No-device prototype taps | frames/139-1547.interactions.md | ok |
 | 266 | 2026-12-13 10:15 | 2026-12-13 11:15 | get_interaction_context | 139:1636 | No-device prototype taps | frames/139-1636.interactions.md | ok |
+| 267 | 2026-12-13 12:35:33 | 2026-12-13 13:35:33 | create_session | Direction | Slice 8 state reads | — | ok |
+| 268 | 2026-12-13 12:36:16 | 2026-12-13 13:36:16 | get_design_context | 144:1901 | Slice 8 state layout | frames/144-1901.tsx, frames/144-1901.md | ok |
+| 269 | 2026-12-13 12:36:27 | 2026-12-13 13:36:27 | get_screenshot | 144:1901 | Slice 8 state capture | frames/144-1901.png | ok |
+| 270 | 2026-12-13 12:36:40 | 2026-12-13 13:36:40 | get_design_context | 144:2054 | Slice 8 state layout | frames/144-2054.tsx, frames/144-2054.md | ok |
+| 271 | 2026-12-13 12:36:50 | 2026-12-13 13:36:50 | get_screenshot | 144:2054 | Slice 8 state capture | frames/144-2054.png | ok |
+| 272 | 2026-12-13 12:37:03 | 2026-12-13 13:37:03 | get_design_context | 144:2197 | Slice 8 state layout | frames/144-2197.tsx, frames/144-2197.md | ok |
+| 273 | 2026-12-13 12:37:12 | 2026-12-13 13:37:12 | get_screenshot | 144:2197 | Slice 8 state capture | frames/144-2197.png | ok |
+| 274 | 2026-12-13 12:37:22 | 2026-12-13 13:37:22 | get_interaction_context | 144:2197 | Slice 8 state taps | frames/144-2197.interactions.md | ok |
+| 275 | 2026-12-13 12:37:34 | 2026-12-13 13:37:34 | get_design_context | 144:2372 | Slice 8 state layout | frames/144-2372.tsx, frames/144-2372.md | ok |
+| 276 | 2026-12-13 12:37:46 | 2026-12-13 13:37:46 | get_screenshot | 144:2372 | Slice 8 state capture | frames/144-2372.png | ok |
+| 277 | 2026-12-13 12:37:56 | 2026-12-13 13:37:56 | get_interaction_context | 144:2372 | Slice 8 state taps | frames/144-2372.interactions.md | ok |
+| 278 | 2026-12-13 12:38:08 | 2026-12-13 13:38:08 | get_design_context | 144:2569 | Slice 8 state layout | frames/144-2569.tsx, frames/144-2569.md | ok |
+| 279 | 2026-12-13 12:38:17 | 2026-12-13 13:38:17 | get_screenshot | 144:2569 | Slice 8 state capture | frames/144-2569.png | ok |
+| 280 | 2026-12-13 12:38:27 | 2026-12-13 13:38:27 | get_interaction_context | 144:2569 | Slice 8 state taps | frames/144-2569.interactions.md | ok |
+| 281 | 2026-12-13 12:38:39 | 2026-12-13 13:38:39 | get_design_context | 144:2739 | Slice 8 state layout | frames/144-2739.tsx, frames/144-2739.md | ok |
+| 282 | 2026-12-13 12:38:49 | 2026-12-13 13:38:49 | get_screenshot | 144:2739 | Slice 8 state capture | frames/144-2739.png | ok |
+| 283 | 2026-12-13 12:39:00 | 2026-12-13 13:39:00 | get_interaction_context | 144:2739 | Slice 8 state taps | frames/144-2739.interactions.md | ok |
+| 284 | 2026-12-13 12:39:12 | 2026-12-13 13:39:12 | get_design_context | 144:2815 | Slice 8 state layout | frames/144-2815.tsx, frames/144-2815.md | ok |
+| 285 | 2026-12-13 12:39:22 | 2026-12-13 13:39:22 | get_screenshot | 144:2815 | Slice 8 state capture | frames/144-2815.png | ok |
+| 286 | 2026-12-13 12:39:35 | 2026-12-13 13:39:35 | get_design_context | 144:2882 | Slice 8 state layout | frames/144-2882.tsx, frames/144-2882.md | ok |
+| 287 | 2026-12-13 12:39:46 | 2026-12-13 13:39:46 | get_screenshot | 144:2882 | Slice 8 state capture | frames/144-2882.png | ok |
+| 288 | 2026-12-13 12:39:58 | 2026-12-13 13:39:58 | get_design_context | 144:2950 | Slice 8 state layout | frames/144-2950.tsx, frames/144-2950.md | ok |
+| 289 | 2026-12-13 12:40:09 | 2026-12-13 13:40:09 | get_screenshot | 144:2950 | Slice 8 state capture | frames/144-2950.png | ok |
+| 290 | 2026-12-13 12:40:22 | 2026-12-13 13:40:22 | get_design_context | 144:3009 | Slice 8 state layout | frames/144-3009.tsx, frames/144-3009.md | ok |
+| 291 | 2026-12-13 12:40:32 | 2026-12-13 13:40:32 | get_screenshot | 144:3009 | Slice 8 state capture | frames/144-3009.png | ok |
+| 292 | 2026-12-13 12:40:42 | 2026-12-13 13:40:42 | get_interaction_context | 144:3009 | Slice 8 state taps | frames/144-3009.interactions.md | ok |
+| 293 | 2026-12-13 12:40:54 | 2026-12-13 13:40:54 | get_design_context | 144:3057 | Slice 8 state layout | frames/144-3057.tsx, frames/144-3057.md | ok |
+| 294 | 2026-12-13 12:41:04 | 2026-12-13 13:41:04 | get_screenshot | 144:3057 | Slice 8 state capture | frames/144-3057.png | ok |
+| 295 | 2026-12-13 12:41:16 | 2026-12-13 13:41:16 | get_design_context | 144:3102 | Slice 8 state layout | frames/144-3102.tsx, frames/144-3102.md | ok |
+| 296 | 2026-12-13 12:41:27 | 2026-12-13 13:41:27 | get_screenshot | 144:3102 | Slice 8 state capture | frames/144-3102.png | ok |
+| 297 | 2026-12-13 12:41:40 | 2026-12-13 13:41:40 | get_design_context | 144:3250 | Slice 8 state layout | frames/144-3250.tsx, frames/144-3250.md | ok |
+| 298 | 2026-12-13 12:41:51 | 2026-12-13 13:41:51 | get_screenshot | 144:3250 | Slice 8 state capture | frames/144-3250.png | ok |
+| 299 | 2026-12-13 12:42:01 | 2026-12-13 13:42:01 | get_interaction_context | 144:3250 | Slice 8 state taps | frames/144-3250.interactions.md | ok |
+| 300 | 2026-12-13 12:42:14 | 2026-12-13 13:42:14 | get_design_context | 144:3306 | Slice 8 state layout | frames/144-3306.tsx, frames/144-3306.md | ok |
+| 301 | 2026-12-13 12:42:25 | 2026-12-13 13:42:25 | get_screenshot | 144:3306 | Slice 8 state capture | frames/144-3306.png | ok |
+| 302 | 2026-12-13 12:42:35 | 2026-12-13 13:42:35 | get_interaction_context | 144:3306 | Slice 8 state taps | frames/144-3306.interactions.md | ok |
+| 303 | 2026-12-13 12:42:47 | 2026-12-13 13:42:47 | get_design_context | 144:3361 | Slice 8 state layout | frames/144-3361.tsx, frames/144-3361.md | ok |
+| 304 | 2026-12-13 12:42:58 | 2026-12-13 13:42:58 | get_screenshot | 144:3361 | Slice 8 state capture | frames/144-3361.png | ok |
+| 305 | 2026-12-13 12:43:08 | 2026-12-13 13:43:08 | get_interaction_context | 144:3361 | Slice 8 state taps | frames/144-3361.interactions.md | ok |
+| 306 | 2026-12-13 12:43:20 | 2026-12-13 13:43:20 | get_design_context | 144:3388 | Slice 8 state layout | frames/144-3388.tsx, frames/144-3388.md | ok |
+| 307 | 2026-12-13 12:43:30 | 2026-12-13 13:43:30 | get_screenshot | 144:3388 | Slice 8 state capture | frames/144-3388.png | ok |
+| 308 | 2026-12-13 12:43:40 | 2026-12-13 13:43:40 | get_interaction_context | 144:3388 | Slice 8 state taps | frames/144-3388.interactions.md | ok |
+| 309 | 2026-12-13 12:44:17 | 2026-12-13 13:44:17 | get_interaction_context | 144:3102 | Slice 8 action destination | frames/144-3102.interactions.md | ok |
+| 310 | 2026-12-13 12:44:26 | 2026-12-13 13:44:26 | get_interaction_context | 144:2815 | Slice 8 action destination | frames/144-2815.interactions.md | ok |
+| 311 | 2026-12-13 12:44:36 | 2026-12-13 13:44:36 | get_interaction_context | 144:2882 | Slice 8 action destination | frames/144-2882.interactions.md | ok |
+| 312 | 2026-12-13 12:44:45 | 2026-12-13 13:44:45 | get_interaction_context | 144:2950 | Slice 8 action destination | frames/144-2950.interactions.md | ok |
+| 313 | 2026-12-13 12:44:55 | 2026-12-13 13:44:55 | get_interaction_context | 144:3057 | Slice 8 action destination | frames/144-3057.interactions.md | ok |

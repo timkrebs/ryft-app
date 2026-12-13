@@ -45,7 +45,7 @@ extension DirectionProfilePage {
             iconRow("contact_support", icon: .note, formattedValue: String(localized: "profile_support_email", table: "Direction", locale: locale))
         }
         group("diagnostics") {
-            DirectionSettingsRow("request_id", value: "profile_request_id", accessory: .readout).directionProfileDivider()
+            DirectionSettingsRow("request_id", formattedValue: DirectionStateFixtures.formattedID, accessory: .readout).directionProfileDivider()
             DirectionSettingsRow("share_sync_log", accessory: .chevron {})
         }.padding(.top, metrics.detailSectionGap)
         note("include_the_request_id_when_you_write_to_us")

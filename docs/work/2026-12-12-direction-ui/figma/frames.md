@@ -70,22 +70,22 @@ column; `—` = not read yet.
 | 58 | Recovery detail · Loading | `144:1322` | States · Loading, empty, error | 8 | read · #173/#174 |
 | 59 | Sleep detail · Loading | `144:1480` | States · Loading, empty, error | 8 | read · #175/#176 |
 | 60 | Train · Load · Loading | `144:1690` | States · Loading, empty, error | 8 | read · #177/#178 |
-| 61 | Nutrition score · Loading | `144:1901` | States · Loading, empty, error | 8 | — |
-| 62 | RYFT Age · Loading | `144:2054` | States · Loading, empty, error | 8 | — |
-| 63 | Select activity · Loading | `144:2197` | States · Loading, empty, error | 8 | — |
-| 64 | Muscle groups · Loading | `144:2372` | States · Loading, empty, error | 8 | — |
-| 65 | Profile · Loading | `144:2569` | States · Loading, empty, error | 8 | — |
-| 66 | RYFT Plus · Loading (prices) | `144:2739` | States · Loading, empty, error | 8 | — |
-| 67 | Train · Empty | `144:2815` | States · Loading, empty, error | 8 | — |
-| 68 | Fuel · Empty | `144:2882` | States · Loading, empty, error | 8 | — |
-| 69 | Sleep detail · No data | `144:2950` | States · Loading, empty, error | 8 | — |
-| 70 | Select activity · No results | `144:3009` | States · Loading, empty, error | 8 | — |
-| 71 | Health · Empty | `144:3057` | States · Loading, empty, error | 8 | — |
-| 72 | Today · Sync error | `144:3102` | States · Loading, empty, error | 8 | — |
-| 73 | Recovery detail · Error | `144:3250` | States · Loading, empty, error | 8 | — |
-| 74 | Error · Busy | `144:3306` | States · Loading, empty, error | 8 | — |
-| 75 | Error · Signed out | `144:3361` | States · Loading, empty, error | 8 | — |
-| 76 | Onboarding 2 · Sign-in error | `144:3388` | States · Loading, empty, error | 8 | — |
+| 61 | Nutrition score · Loading | `144:1901` | States · Loading, empty, error | 8 | read · #268/#269 |
+| 62 | RYFT Age · Loading | `144:2054` | States · Loading, empty, error | 8 | read · #270/#271 |
+| 63 | Select activity · Loading | `144:2197` | States · Loading, empty, error | 8 | read · #272/#273 · [taps #274](frames/144-2197.interactions.md) |
+| 64 | Muscle groups · Loading | `144:2372` | States · Loading, empty, error | 8 | read · #275/#276 · [taps #277](frames/144-2372.interactions.md) |
+| 65 | Profile · Loading | `144:2569` | States · Loading, empty, error | 8 | read · #278/#279 · [taps #280](frames/144-2569.interactions.md) |
+| 66 | RYFT Plus · Loading (prices) | `144:2739` | States · Loading, empty, error | 8 | read · #281/#282 · [taps #283](frames/144-2739.interactions.md) |
+| 67 | Train · Empty | `144:2815` | States · Loading, empty, error | 8 | read · #284/#285 · [taps #310](frames/144-2815.interactions.md) |
+| 68 | Fuel · Empty | `144:2882` | States · Loading, empty, error | 8 | read · #286/#287 · [taps #311](frames/144-2882.interactions.md) |
+| 69 | Sleep detail · No data | `144:2950` | States · Loading, empty, error | 8 | read · #288/#289 · [taps #312](frames/144-2950.interactions.md) |
+| 70 | Select activity · No results | `144:3009` | States · Loading, empty, error | 8 | read · #290/#291 · [taps #292](frames/144-3009.interactions.md) |
+| 71 | Health · Empty | `144:3057` | States · Loading, empty, error | 8 | read · #293/#294 · [taps #313](frames/144-3057.interactions.md) |
+| 72 | Today · Sync error | `144:3102` | States · Loading, empty, error | 8 | read · #295/#296 · [taps #309](frames/144-3102.interactions.md) |
+| 73 | Recovery detail · Error | `144:3250` | States · Loading, empty, error | 8 | read · #297/#298 · [taps #299](frames/144-3250.interactions.md) |
+| 74 | Error · Busy | `144:3306` | States · Loading, empty, error | 8 | read · #300/#301 · [taps #302](frames/144-3306.interactions.md) |
+| 75 | Error · Signed out | `144:3361` | States · Loading, empty, error | 8 | read · #303/#304 · [taps #305](frames/144-3361.interactions.md) |
+| 76 | Onboarding 2 · Sign-in error | `144:3388` | States · Loading, empty, error | 8 | read · #306/#307 · [taps #308](frames/144-3388.interactions.md) |
 | 77 | Today · Announcement | `157:1782` | Announcements | 9 | — |
 | 78 | Today · What's new | `157:1948` | Announcements | 9 | — |
 

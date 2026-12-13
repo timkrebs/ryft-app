@@ -4,7 +4,53 @@ import Testing
 @testable import Ryft
 
 extension DirectionShot.Screen {
+    @MainActor func captureStore(options: DirectionLaunchOptions, defaults: DirectionDefaults) -> DirectionScenarioStore {
+        let store = DirectionScenarioStore(options: options, defaults: defaults, onboardingPath: onboardingRoute?.initialPath ?? [], clock: .held)
+        if let loadingScreen { store.retryLoading(loadingScreen) }
+        return store
+    }
+
+    var baseScreen: Self? {
+        switch self {
+        case .loadingToday, .calibratingToday, .offlineToday, .syncError, .busy, .signedOut: .today
+        case .loadingTrain, .emptyTrain: .train
+        case .loadingFuel, .emptyFuel: .fuel
+        case .loadingHealth, .emptyHealth: .health
+        case .loadingRecovery, .pageError: .recoveryDetail
+        case .loadingSleep, .emptySleep: .sleepDetail
+        case .loadingTrainLoad: .trainLoad
+        case .loadingNutrition: .nutritionScore
+        case .loadingAge: .ryftAge
+        case .loadingActivity, .emptyActivity: .selectActivity
+        case .loadingMuscles: .muscleGroups
+        case .loadingProfile: .profile
+        case .loadingPlus: .ryftPlus
+        case .signInError: .onboardingAccount
+        default: nil
+        }
+    }
+
+    var loadingScreen: DirectionLoadingScreen? {
+        switch self {
+        case .loadingToday: .today
+        case .loadingTrain: .train
+        case .loadingFuel: .fuel
+        case .loadingHealth: .health
+        case .loadingRecovery: .recoveryDetail
+        case .loadingSleep: .sleepDetail
+        case .loadingTrainLoad: .trainLoad
+        case .loadingNutrition: .nutritionScore
+        case .loadingAge: .ryftAge
+        case .loadingActivity: .selectActivity
+        case .loadingMuscles: .muscleGroups
+        case .loadingProfile: .profile
+        case .loadingPlus: .ryftPlus
+        default: nil
+        }
+    }
+
     var onboardingRoute: DirectionOnboardingRoute? {
+        if self == .signInError { return .account }
         let prefix = "onboarding-"
         guard rawValue.hasPrefix(prefix) else { return nil }
         return DirectionOnboardingRoute(rawValue: String(rawValue.dropFirst(prefix.count)))
@@ -42,6 +88,7 @@ extension DirectionShot.Screen {
     }
 
     var activationPath: [String] {
+        if let baseScreen { return baseScreen.activationPath }
         let profile = ["profile.avatar"]
         if let route = profileRoute {
             if case .path = profileEntry { return profile }
@@ -70,6 +117,7 @@ extension DirectionShot.Screen {
     }
 
     private var heading: String.LocalizationValue? {
+        if let baseScreen { return baseScreen.heading }
         if let profileRoute { return String.LocalizationValue(profileRoute.rawValue) }
         return switch self {
         case .morningCheckIn: "morning_check_in"
@@ -108,7 +156,11 @@ extension DirectionShot.Screen {
                     return controller.viewIfLoaded?.window === window.window && !controller.isBeingPresented && controller.transitionCoordinator == nil
                 }
             } else if step == "profile.plus" {
-                try await window.wait("Plus cover") { nodes().contains { $0.identifier == "direction.plus.yearly" } }
+                try await window.wait("Plus cover") {
+                    nodes().contains { node in
+                        self == .loadingPlus ? node.label == DirectionDetailFormat.text("loading_prices") : node.identifier == "direction.plus.yearly"
+                    }
+                }
             } else if step.hasPrefix("tab.") {
                 try await window.wait("selected " + step) { nodes().contains { $0.identifier == id && $0.isSelected } }
             }

@@ -2,22 +2,33 @@
 import SwiftUI
 
 struct DirectionRyftPlus: View {
+    @Environment(DirectionScenarioStore.self) private var scenario: DirectionScenarioStore?
+    private var loading: Bool { scenario?.scenario == .loading && scenario?.timing.isLoading(.ryftPlus) == true }
+
     @Environment(DirectionProfileStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let metrics = DirectionProfileMetrics.self
 
     var body: some View {
-        VStack(spacing: metrics.contentTop) {
+        let timing = loading ? scenario?.timing : nil
+        return VStack(spacing: metrics.contentTop) {
             DirectionCoverHeader(close: close)
             GeometryReader { viewport in
                 ScrollView {
                     VStack(spacing: 0) {
                         intro
                         features.padding(.top, metrics.plusFeatureGap)
-                        HStack(spacing: metrics.planGap) {
-                            plan(yearly: true)
-                            plan(yearly: false)
+                        Group {
+                            if loading {
+                                DirectionSkeleton(screen: .ryftPlus)
+                                    .padding(.horizontal, DirectionSpacing.cardPadding - DirectionSpacing.controlPadding)
+                            } else {
+                                HStack(spacing: metrics.planGap) {
+                                    plan(yearly: true)
+                                    plan(yearly: false)
+                                }
+                            }
                         }.padding(.top, metrics.planTop)
                         Text("renews_until_cancelled_terms_privacy_policy", tableName: "Direction")
                             .directionText(.caption).foregroundStyle(DirectionColor.muted)
@@ -26,7 +37,12 @@ struct DirectionRyftPlus: View {
                             .frame(minHeight: DirectionHeight.hitArea)
                             .padding(.top, metrics.actionsGap)
                         Spacer(minLength: metrics.planTop)
-                        DirectionPrimaryButton("continue", action: close)
+                        if loading {
+                            DirectionActionButton(title: "loading_prices", fill: DirectionStateMetrics.loadingPriceFill,
+                                                  ink: DirectionStateMetrics.loadingPriceInk, action: close)
+                        } else {
+                            DirectionPrimaryButton("continue", action: close)
+                        }
                         DirectionQuietButton("restore_purchases", action: close).padding(.top, metrics.actionsGap)
                     }
                     .padding(.horizontal, DirectionSpacing.controlPadding)
@@ -36,6 +52,7 @@ struct DirectionRyftPlus: View {
             }
         }
         .directionCoverSurface()
+        .task(id: timing.map(ObjectIdentifier.init)) { await timing?.appear(.ryftPlus) }
     }
 
     private func close() {

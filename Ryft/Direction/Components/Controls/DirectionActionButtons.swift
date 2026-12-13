@@ -1,7 +1,7 @@
 #if DEBUG
 import SwiftUI
 
-private struct DirectionActionButton: View {
+struct DirectionActionButton: View {
     let title: LocalizedStringKey
     let fill: Color
     let ink: Color

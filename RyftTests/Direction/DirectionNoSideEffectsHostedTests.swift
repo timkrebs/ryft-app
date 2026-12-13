@@ -85,30 +85,12 @@ struct DirectionNoSideEffectsHostedTests {
                         pendingNotifications: pending, standardDirectionKeys: Set(standard))
     }
 
-    /// A suite of this test's own, and the keys it holds.
-    private final class TestDefaults {
-        let name: String
-        let store: UserDefaults
-        var defaults: DirectionDefaults { DirectionDefaults(store: store) }
-
-        init() throws {
-            let name = "ryft.test.direction.hosted.\(UUID().uuidString)"
-            self.name = name
-            store = try #require(UserDefaults(suiteName: name))
-        }
-
-        var keys: Set<String> { Set((store.persistentDomain(forName: name) ?? [:]).keys) }
-
-        func remove() {
-            store.removePersistentDomain(forName: name)
-        }
-    }
-
     /// Drives `DirectionRoot`'s `scenePhase` from outside, as the system would.
     @MainActor
     @Observable
     final class PhaseDriver {
         var phase: ScenePhase = .inactive
+        var applied: ScenePhase?
     }
 
     private struct PhasedRoot: View {
@@ -116,18 +98,26 @@ struct DirectionNoSideEffectsHostedTests {
         let root: DirectionRoot
 
         var body: some View {
-            root.environment(\.scenePhase, driver.phase)
+            root.background { PhaseProbe(driver: driver) }
+                .environment(\.scenePhase, driver.phase)
         }
     }
 
-    /// Puts `view` in the window and gives SwiftUI a few run-loop turns to lay it out and run what it starts on appearance.
-    private static func show(_ view: some View, in window: HostedWindow) async throws {
-        window.host.rootView = AnyView(view)
-        var polls = 0
-        try await window.wait("the prototype's root draws something", timeout: .seconds(10)) {
-            polls += 1
-            return polls > 3 && !window.nodes().isEmpty
+    private struct PhaseProbe: View {
+        @Environment(\.scenePhase) private var phase
+        let driver: PhaseDriver
+
+        var body: some View {
+            Color.clear.accessibilityHidden(true)
+                .onChange(of: phase, initial: true) { _, value in driver.applied = value }
         }
+    }
+
+    /// Wait for this particular mount so an old accessibility tree cannot satisfy a new render.
+    private static func show(_ view: some View, in window: HostedWindow) async throws {
+        var appeared = false
+        window.host.rootView = AnyView(view.onAppear { appeared = true }.id(UUID()))
+        try await window.wait("the new root appears and draws content") { appeared && !window.nodes().isEmpty }
     }
 
     private static func arguments(_ scenario: DirectionScenario, _ start: DirectionStart, _ typeface: DirectionTypeface) -> [String] {
@@ -136,7 +126,10 @@ struct DirectionNoSideEffectsHostedTests {
 
     /// Observe only while this test owns the shared hosted window.
     private static func withQuietWindow(_ body: (HostedWindow) async throws -> Void) async throws {
+        // Start the process reads while queuing. Complete the baseline before mounting either root.
+        let baseline = Task { await observe() }
         try await HostedWindow.run(width: 393, height: 852, Color.clear) { window in
+            _ = await baseline.value
             DirectionRequestRecorder.reset()
             do {
                 try #require(URLProtocol.registerClass(DirectionRequestRecorder.self))
@@ -145,72 +138,68 @@ struct DirectionNoSideEffectsHostedTests {
             }
             try DirectionRequestRecorder.checkNoRequests()
         }
+        let before = await baseline.value
+        let after = await observe()
+        #expect(after == before, "the process changed: \(before) → \(after)")
     }
 
     // MARK: the smoke check
 
-    @Test("Every scenario, both starts and both typefaces render with none of the effects the test can see")
-    func everyScenarioRendersQuietly() async throws {
-        let suite = try TestDefaults()
+    @Test("Each scenario renders quietly from both starts and with both typefaces", arguments: DirectionScenario.allCases)
+    func everyScenarioRendersQuietly(_ scenario: DirectionScenario) async throws {
+        let suite = try DirectionTestDefaults()
         defer { suite.remove() }
-        let before = await Self.observe()
-
-        var rendered: [(scenario: String, start: String, face: String)] = []
+        let index = try #require(DirectionScenario.allCases.firstIndex(of: scenario))
+        let starts: [DirectionStart] = index.isMultiple(of: 2) ? [.onboarding, .app] : [.app, .onboarding]
+        let faces: [DirectionTypeface] = (index / 2).isMultiple(of: 2) ? [.system, .inter] : [.inter, .system]
+        var rendered: [(start: DirectionStart, face: DirectionTypeface)] = []
         try await Self.withQuietWindow { window in
-            for (index, scenario) in DirectionScenario.allCases.enumerated() {
-                // Each scenario twice, in different starts and typefaces, so every scenario, start and typeface is rendered.
-                let starts = [DirectionStart.onboarding, .app], faces = DirectionTypeface.allCases
-                let pairs = [(starts[index % 2], faces[(index / 2) % 2]), (starts[(index + 1) % 2], faces[(index / 2 + 1) % 2])]
-                for (start, face) in pairs {
-                    let arguments = Self.arguments(scenario, start, face)
-                    let root = DirectionHostApp.root(defaults: suite.defaults, arguments: arguments)
-                    try await Self.show(root.id(arguments), in: window)
-                    let marker = start == .onboarding ? "direction.onboarding.welcome" : "direction.tab.today"
-                    try await window.wait("the requested start") { window.nodes().contains { $0.identifier == marker } }
-                    rendered.append((scenario.rawValue, start.rawValue, face.rawValue))
+            for (start, face) in zip(starts, faces) {
+                let arguments = Self.arguments(scenario, start, face)
+                let root = DirectionStateClock.$launch.withValue(.held) {
+                    DirectionHostApp.root(defaults: suite.defaults, arguments: arguments)
                 }
+                try await Self.show(root, in: window)
+                try await window.wait("the requested scenario and start") {
+                    switch scenario {
+                    case .signedOut: window.node(DirectionDetailFormat.text("please_sign_in_again")) != nil
+                    case .signInError: window.nodes().contains { $0.label.contains(DirectionDetailFormat.text("sign_in_didn_t_complete")) }
+                    default: window.nodes().contains { $0.identifier == (start == .onboarding ? "direction.onboarding.welcome" : "direction.tab.today") }
+                    }
+                }
+                rendered.append((start, face))
             }
         }
-        let after = await Self.observe()
 
-        #expect(rendered.count == DirectionScenario.allCases.count * 2, "rendered \(rendered)")
-        #expect(Set(rendered.map(\.scenario)) == Set(DirectionScenario.allCases.map(\.rawValue)))
-        #expect(Set(rendered.map(\.start)) == ["onboarding", "app"])
-        #expect(Set(rendered.map(\.face)) == ["system", "inter"])
+        #expect(Set(rendered.map(\.start)) == Set(DirectionStart.allCases))
+        #expect(Set(rendered.map(\.face)) == Set(DirectionTypeface.allCases))
         #expect(suite.keys.allSatisfy { $0.hasPrefix("direction.") }, "the suite holds \(suite.keys.sorted())")
         #expect(suite.keys.isEmpty, "rendering wrote \(suite.keys.sorted()): only a user's action may write")
-        #expect(after == before, "the process changed: \(before) → \(after)")
     }
 
     @Test("The scene phase going inactive, active, background and active again starts nothing")
     func scenePhasesAreQuiet() async throws {
-        let suite = try TestDefaults()
+        let suite = try DirectionTestDefaults()
         defer { suite.remove() }
-        let before = await Self.observe()
 
         let driver = PhaseDriver()
         try await Self.withQuietWindow { window in
             let root = DirectionHostApp.root(defaults: suite.defaults, arguments: [Self.exe, "-DirectionScenario", "offline"])
             try await Self.show(PhasedRoot(driver: driver, root: root), in: window)
+            try await window.wait("initial inactive phase") { driver.applied == .inactive }
             for phase in [ScenePhase.active, .background, .active] {
                 driver.phase = phase
-                var polls = 0
-                try await window.wait("the \(phase) phase to be applied", timeout: .seconds(5)) {
-                    polls += 1
-                    return polls > 3
-                }
+                try await window.wait("the \(phase) phase to be applied") { driver.applied == phase }
                 #expect(!window.nodes().isEmpty, "nothing on screen in \(phase)")
             }
         }
-        let after = await Self.observe()
 
         #expect(suite.keys.isEmpty, "a scene phase wrote \(suite.keys.sorted())")
-        #expect(after == before, "the process changed: \(before) → \(after)")
     }
 
     @Test("Finding S3: a launch the switch reads as off, once the phone is unlocked, shows only the relaunch note and writes nothing")
     func startedBeforeUnlockShowsOnlyTheNote() async throws {
-        let suite = try TestDefaults()
+        let suite = try DirectionTestDefaults()
         defer { suite.remove() }
         // A harness-style argument turns the switch off, which is what a stored `false` unreadable before the first unlock turns
         // into once it can be read.
@@ -240,7 +229,7 @@ struct DirectionNoSideEffectsHostedTests {
 
     @Test("Reset the prototype, from the controls, removes the prototype's own keys and nothing else")
     func resetFromTheControls() async throws {
-        let suite = try TestDefaults()
+        let suite = try DirectionTestDefaults()
         defer { suite.remove() }
         suite.defaults.set(true, forKey: DirectionDefaults.onboardedKey)
         suite.defaults.set(false, forKey: DirectionDefaults.prototypeKey)
@@ -258,7 +247,7 @@ struct DirectionNoSideEffectsHostedTests {
 
     @Test("Open the current app writes direction.prototype = false and no other key, then asks for a relaunch")
     func openTheCurrentAppFromTheControls() async throws {
-        let suite = try TestDefaults()
+        let suite = try DirectionTestDefaults()
         defer { suite.remove() }
         let store = DirectionScenarioStore(options: DirectionLaunchOptions(), defaults: suite.defaults)
         try await Self.controlsWindow(store: store) { window in
@@ -291,6 +280,26 @@ struct DirectionNoSideEffectsHostedTests {
         let hosts = DirectionRequestRecorder.hosts
         #expect(Set(hosts) == ["unrelated.invalid"])
         #expect(throws: DirectionRequestRecorder.UnexpectedRequests(hosts: hosts)) { try DirectionRequestRecorder.checkNoRequests() }
+    }
+}
+
+/// A suite of this test's own, and the keys it holds.
+@MainActor
+final class DirectionTestDefaults {
+    let name: String
+    let store: UserDefaults
+    var defaults: DirectionDefaults { DirectionDefaults(store: store) }
+
+    init() throws {
+        let name = "ryft.test.direction.hosted.\(UUID().uuidString)"
+        self.name = name
+        store = try #require(UserDefaults(suiteName: name))
+    }
+
+    var keys: Set<String> { Set((store.persistentDomain(forName: name) ?? [:]).keys) }
+
+    func remove() {
+        store.removePersistentDomain(forName: name)
     }
 }
 #endif

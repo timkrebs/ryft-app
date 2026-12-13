@@ -31,6 +31,8 @@ struct DirectionDetailBounds: PreferenceKey {
 
 struct DirectionDetailPage<Content: View>: View {
     private let title: LocalizedStringKey
+    private let back: (() -> Void)?
+    private let statusTint: Color?
     private let date: String?
     private let section: LocalizedStringKey?
     private let calendarBack: Bool
@@ -41,9 +43,11 @@ struct DirectionDetailPage<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
 
-    init(_ title: LocalizedStringKey, date: String? = nil, section: LocalizedStringKey? = nil,
-         calendarBack: Bool = false, trailing: DirectionIcon? = nil, @ViewBuilder content: () -> Content) {
+    init(_ title: LocalizedStringKey, date: String? = nil, statusTint: Color? = nil, section: LocalizedStringKey? = nil,
+         calendarBack: Bool = false, trailing: DirectionIcon? = nil, back: (() -> Void)? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
+        self.back = back
+        self.statusTint = statusTint
         self.date = date
         self.section = section
         self.calendarBack = calendarBack
@@ -87,7 +91,7 @@ struct DirectionDetailPage<Content: View>: View {
                 if section != nil { Text(title, tableName: "Direction").directionText(.button) }
                 HStack {
                     DirectionCircleButton(calendarBack ? .calendar : .left, label: calendarBack ? "calendar" : "back", backdrop: DirectionColor.cloud) {
-                        withTransaction(\.disablesAnimations, reduceMotion) { dismiss() }
+                        withTransaction(\.disablesAnimations, reduceMotion) { if let back { back() } else { dismiss() } }
                     }
                     Spacer()
                     if let trailing {
@@ -97,7 +101,11 @@ struct DirectionDetailPage<Content: View>: View {
                 }
             }
             if let date {
-                Text(String(date)).directionText(.label).foregroundStyle(DirectionColor.muted)
+                Group {
+                    if let statusTint {
+                        DirectionDetailState(date, tint: statusTint, style: .label, spacing: DirectionStateMetrics.statusGap)
+                    } else { Text(String(date)).directionText(.label).foregroundStyle(DirectionColor.muted) }
+                }
                     .padding(.top, DirectionDetailMetrics.dateInset)
                     .padding(.leading, DirectionTodayMetrics.titleInset)
                 Text(title, tableName: "Direction").directionText(.titleScreen)

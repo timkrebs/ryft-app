@@ -4,6 +4,10 @@
       "en": "Completed",
       "de": "Abgeschlossen"
     },
+    "activity_search_sample": {
+      "en": "padel",
+      "de": "padel"
+    },
     "apple_health": {
       "en": "Apple Health",
       "de": "Apple Health"
@@ -47,6 +51,10 @@
     "delta_vs_days": {
       "en": "%1$@ vs. %2$@d",
       "de": "%1$@ vs. %2$@d"
+    },
+    "last_sync_delta_vs_days": {
+      "en": "%1$@ vs. %2$@d",
+      "de": "%1$@ ggü. %2$@ T."
     },
     "energy_kcal": {
       "en": "%1$@ kcal",
@@ -161,8 +169,8 @@
       "de": "RYFT %1$@"
     },
     "profile_request_id": {
-      "en": "a81f…c2",
-      "de": "a81f…c2"
+      "en": "%1$@",
+      "de": "%1$@"
     },
     "profile_scores": {
       "en": "Scores",
@@ -187,6 +195,10 @@
     "protein": {
       "en": "Protein",
       "de": "Protein"
+    },
+    "recorded_sleep_summary": {
+      "en": "%1$@ · %2$@ %%",
+      "de": "%1$@ · %2$@ %%"
     },
     "rem": {
       "en": "REM",

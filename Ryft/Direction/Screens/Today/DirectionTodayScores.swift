@@ -7,7 +7,10 @@ struct DirectionTodayScores: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     private let recovery: Bool
 
-    init(fixture: DirectionDeviceFixtures, recovery: Bool) {
+    private let comparison: String.LocalizationValue
+
+    init(fixture: DirectionDeviceFixtures, recovery: Bool, comparison: String.LocalizationValue = "delta_vs_days") {
+        self.comparison = comparison
         self.fixture = fixture
         self.recovery = recovery
     }
@@ -74,7 +77,7 @@ struct DirectionTodayScores: View {
     }
 
     private var delta: String {
-        String.localizedStringWithFormat(String(localized: "delta_vs_days", table: "Direction"),
+        String.localizedStringWithFormat(String(localized: comparison, table: "Direction"),
                                          fixture.signedDelta(locale: locale), fixture.comparisonDays.formatted())
     }
 

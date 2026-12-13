@@ -2,6 +2,9 @@
 import SwiftUI
 
 struct DirectionSelectActivity: View {
+    var noResults = false
+    var close: (() -> Void)?
+
     private let fixture = DirectionActivityFixture()
     private let metrics = DirectionCoverMetrics.self
     @State private var path: [DirectionRoute] = []
@@ -14,10 +17,13 @@ struct DirectionSelectActivity: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: 0) {
-                    DirectionCoverHeader(fixture.title) { dismiss() }
+                    DirectionCoverHeader(fixture.title) { if let close { close() } else { dismiss() } }
                     chips
-                    groups
-                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("activity-cover")).minY } action: { listOrigin = $0 }
+                    if noResults {
+                        emptyResult.padding(.top, DirectionStateMetrics.resultsGap)
+                    } else {
+                        groups.onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("activity-cover")).minY } action: { listOrigin = $0 }
+                    }
                 }
                 .padding(.bottom, metrics.searchHeight + metrics.searchBottom)
             }
@@ -35,12 +41,19 @@ struct DirectionSelectActivity: View {
         }
     }
 
+    private var emptyResult: some View {
+        let title = DirectionDetailFormat.text("nothing_called_padel", DirectionStateFixtures.query)
+        return DirectionEmptyState(title: Text(String(title)), message: Text("try_another_word_or_log_it_as_other", tableName: "Direction"),
+                                  icon: .search, layout: .results, onGround: true,
+                                  action: ("use_other", { withTransaction(\.disablesAnimations, reduceMotion) { path.append(.effort) } }))
+    }
+
     private var chips: some View {
         ScrollView(.horizontal) {
             HStack(spacing: metrics.filterGap) {
                 ForEach(fixture.chips.indices, id: \.self) { index in
                     let item = fixture.chips[index]
-                    DirectionFilterChip(item.title, selected: selected == index, width: item.width, large: true) { selected = index }
+                    DirectionFilterChip(item.title, selected: selected == index, width: item.width, large: true) { if !noResults { selected = index } }
                 }
             }.padding(.horizontal, DirectionSpacing.controlPadding)
         }.scrollIndicators(.hidden).padding(.top, metrics.filterTop)
@@ -81,10 +94,16 @@ struct DirectionSelectActivity: View {
     private var search: some View {
         Button {} label: {
             HStack(spacing: metrics.searchGap) {
-                DirectionIconView(.search, size: DirectionControlMetrics.circleIcon).accessibilityHidden(true)
-                Text(fixture.search, tableName: "Direction").directionText(.bodyL)
+                DirectionIconView(.search, size: DirectionControlMetrics.circleIcon)
+                    .foregroundStyle(noResults ? DirectionColor.carbon : DirectionColor.muted).accessibilityHidden(true)
+                if noResults {
+                    Text(String(DirectionStateFixtures.query)).directionText(.bodyL).foregroundStyle(DirectionColor.carbon)
+                    Spacer()
+                    DirectionIconView(.x, size: DirectionControlMetrics.circleIcon).accessibilityHidden(true)
+                } else { Text(fixture.search, tableName: "Direction").directionText(.bodyL) }
             }
-            .padding(.horizontal, metrics.searchInset)
+            .padding(.leading, metrics.searchInset)
+            .padding(.trailing, noResults ? DirectionSpacing.controlPadding : metrics.searchInset)
             .frame(maxWidth: .infinity, minHeight: metrics.searchHeight, alignment: .leading)
             .contentShape(Capsule())
         }
@@ -92,10 +111,12 @@ struct DirectionSelectActivity: View {
         .directionEffect(metrics.search, backdrop: GeometryReader { proxy in
             let origin = proxy.frame(in: .named("activity-cover")).origin
             DirectionColor.cloud.overlay(alignment: .topLeading) {
-                groups
-                    .frame(width: proxy.size.width - 2 * metrics.search.backdropOutset + 2 * DirectionSpacing.controlPadding)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .offset(x: -origin.x, y: listOrigin - origin.y)
+                if !noResults {
+                    groups
+                        .frame(width: proxy.size.width - 2 * metrics.search.backdropOutset + 2 * DirectionSpacing.controlPadding)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .offset(x: -origin.x, y: listOrigin - origin.y)
+                }
             }.allowsHitTesting(false).accessibilityHidden(true)
         }, in: Capsule())
         .padding(.horizontal, DirectionSpacing.controlPadding).padding(.bottom, metrics.searchBottom)

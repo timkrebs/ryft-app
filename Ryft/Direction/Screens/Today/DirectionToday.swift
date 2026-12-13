@@ -8,24 +8,29 @@ struct DirectionToday: View {
     private let fixture: DirectionDeviceFixtures
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(fixture: DirectionDeviceFixtures) {
+    private let scenario: DirectionScenario
+    private let retry: () -> Void
+
+    init(fixture: DirectionDeviceFixtures, scenario: DirectionScenario = .device, retry: @escaping () -> Void = {}) {
+        self.scenario = scenario
+        self.retry = retry
         self.fixture = fixture
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
+        DirectionTabPage(.today, fixture: fixture, status: [.calibrating, .offline, .syncError].contains(scenario) ? scenario : nil) {
             VStack(spacing: DirectionSpacing.cardGap) {
-                DirectionBannerRow(String(localized: "morning_briefing", table: "Direction"),
-                                   subtitle: String(localized: "recovery_is_high_great_day_for_a_workout", table: "Direction"),
-                                   tint: DirectionColor.strain, tile: DirectionQuickAddMetrics.warmTile, action: { open(.recoveryDetail) }) {
-                    DirectionGlyph.sunrise.frame(width: DirectionControlMetrics.circleIcon, height: DirectionControlMetrics.circleIcon)
-                }
-                .accessibilityIdentifier("direction.today.briefing")
+                briefing
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: DirectionSpacing.cardGap))
                     : AnyLayout(HStackLayout(alignment: .top, spacing: DirectionSpacing.cardGap))
                 layout {
-                    DirectionTodayScores(fixture: fixture, recovery: true)
+                    Group {
+                        switch scenario {
+                        case .calibrating: DirectionCalibratingScore()
+                        case .offline, .syncError: DirectionTodayScores(fixture: fixture, recovery: true, comparison: "last_sync_delta_vs_days")
+                        default: DirectionTodayScores(fixture: fixture, recovery: true)
+                        }
+                    }
                         .directionRoute(.recoveryDetail, id: "direction.today.recovery")
                     DirectionTodayScores(fixture: fixture, recovery: false)
                 }
@@ -34,27 +39,29 @@ struct DirectionToday: View {
                 focus
             }
         }
-        .padding(.horizontal, DirectionSpacing.cardPadding)
-        .foregroundStyle(DirectionColor.carbon)
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                DirectionWordmark()
-                    .frame(width: DirectionWordmark.size.width, height: DirectionWordmark.size.height)
-                    .accessibilityHidden(true)
-                Spacer()
-                DirectionProfileAvatar()
+    @ViewBuilder private var briefing: some View {
+        switch scenario {
+        case .calibrating:
+            DirectionBannerRow(DirectionDetailFormat.text("building_your_baseline"),
+                               subtitle: DirectionDetailFormat.text("recovery_appears_after_7_nights", DirectionStateFixtures.nights),
+                               tint: DirectionColor.strain, tile: DirectionQuickAddMetrics.warmTile, action: { open(.recoveryDetail) }) {
+                DirectionGlyph.sunrise.frame(width: DirectionControlMetrics.circleIcon, height: DirectionControlMetrics.circleIcon)
             }
-            .padding(.trailing, DirectionTodayMetrics.avatarInset)
-            Text(String(fixture.dateLabel(locale: locale))).directionText(.label).foregroundStyle(DirectionColor.muted)
-                .padding(.top, DirectionTodayMetrics.headerGap)
-                .frame(minHeight: DirectionTodayMetrics.dateHeight, alignment: .topLeading)
-            Text("today", tableName: "Direction").directionText(.titleScreen).accessibilityAddTraits(.isHeader)
+        case .offline, .syncError:
+            let subtitle: String.LocalizationValue = scenario == .offline
+                ? "showing_your_last_sync_ryft_retries_on_its_o" : "showing_your_last_sync_tap_to_try_again"
+            DirectionBannerRow(DirectionDetailFormat.text(scenario == .offline ? "you_re_offline" : "couldn_t_update"),
+                               subtitle: DirectionDetailFormat.text(subtitle),
+                               icon: .info, tint: scenario == .offline ? DirectionColor.muted : DirectionColor.carbon, tile: DirectionColor.cloud,
+                               stateDot: DirectionStateFixtures.tint(scenario), action: scenario == .syncError ? retry : { open(.recoveryDetail) })
+        default:
+            DirectionBannerRow(DirectionDetailFormat.text("morning_briefing"), subtitle: DirectionDetailFormat.text("recovery_is_high_great_day_for_a_workout"),
+                               tint: DirectionColor.strain, tile: DirectionQuickAddMetrics.warmTile, action: { open(.recoveryDetail) }) {
+                DirectionGlyph.sunrise.frame(width: DirectionControlMetrics.circleIcon, height: DirectionControlMetrics.circleIcon)
+            }.accessibilityIdentifier("direction.today.briefing")
         }
-        .padding(.leading, DirectionTodayMetrics.titleInset)
-        .frame(minHeight: DirectionTodayMetrics.headerHeight, alignment: .topLeading)
     }
 
     private var focus: some View {

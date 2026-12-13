@@ -80,7 +80,7 @@ private struct DirectionTabShell: View {
                 shakeRearm += 1
                 if loggingOut { store.selectStart(.onboarding) }
             }) { route in
-                route.page
+                statePage(route, visible: true)
                     .modifier(DirectionShakeControls(store: store))
                     .environment(store)
                     .environment(store.profile)
@@ -127,7 +127,14 @@ private struct DirectionTabShell: View {
         if tab == .today, store.scenario == .noDevice, active == .health || active == .today {
             store.scenario = .noDeviceCheckedIn
         }
-        if active == tab || (tab == .today && store.usesNoDeviceFrames) { resetPath(tab) }
+        let leavesState: Bool = switch store.scenario {
+        case .busy, .calibrating, .offline, .syncError: active == .today && tab != active
+        case .empty: active != .today || paths[active]?.last == .sleepDetail
+        case .pageError: paths[active]?.last == .recoveryDetail
+        default: false
+        }
+        if leavesState { store.scenario = .device }
+        if leavesState || active == tab || (tab == .today && store.usesNoDeviceFrames) { resetPath(tab) }
         active = tab
     }
 
@@ -153,7 +160,7 @@ private struct DirectionTabShell: View {
                 .toolbar(.hidden, for: .navigationBar)
                 .containerBackground(.clear, for: .navigation)
                 .navigationDestination(for: DirectionRoute.self) { route in
-                    route.page { profileRoute in
+                    statePage(route, visible: tab == active && paths[tab]?.last == route) { profileRoute in
                         withTransaction(\.disablesAnimations, reduceMotion) {
                             switch profileRoute {
                             case .appleHealth: paths[tab, default: []].append(.appleHealth)
@@ -208,14 +215,73 @@ private struct DirectionTabShell: View {
     }
 
     private func page(_ tab: DirectionTab) -> some View {
-        pageContent(tab)
+        let timing = store.timing
+        let busy = tab == active && tab == .today && store.scenario == .busy
+        let loading = loadingTab(tab)
+        return pageContent(tab)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("DirectionShell")) } action: { pageBounds[tab] = $0 }
             .directionTabScroll()
+            .task(id: busy ? ObjectIdentifier(timing) : nil) {
+                guard busy else { return }
+                await timing.countDown()
+                if timing.secondsRemaining == 0, !Task.isCancelled, store.timing === timing, store.scenario == .busy {
+                    store.retryLoading(.today)
+                }
+            }
+            .task(id: loading == nil ? nil : ObjectIdentifier(timing)) {
+                if let loading { await timing.appear(loading) }
+            }
+    }
+
+    private func loadingTab(_ tab: DirectionTab) -> DirectionLoadingScreen? {
+        guard store.scenario == .loading, tab == active, paths[tab, default: []].isEmpty,
+              cover == nil, sheet == nil else { return nil }
+        return DirectionLoadingScreen(rawValue: tab.rawValue)
+    }
+
+    @ViewBuilder private func statePage(_ route: DirectionRoute, visible: Bool, push: @escaping (DirectionProfileRoute) -> Void = { _ in }) -> some View {
+        if store.scenario == .loading, let screen = DirectionLoadingScreen(rawValue: route.rawValue), store.timing.isLoading(screen) {
+            let timing = store.timing
+            DirectionLoadingPage(screen: screen) {
+                withTransaction(\.disablesAnimations, reduceMotion) {
+                    if route == .selectActivity || route == .profile {
+                        paths[.today] = []
+                        active = .today
+                    }
+                    cover = nil
+                }
+            }
+            .task(id: visible ? ObjectIdentifier(timing) : nil) { if visible { await timing.appear(screen) } }
+        } else if route == .recoveryDetail && store.scenario == .pageError {
+            DirectionRecoveryError(back: returnToToday) { store.retryLoading(.recoveryDetail) }
+        } else if route == .sleepDetail && store.scenario == .empty {
+            DirectionEmptySleep(back: returnToToday) { store.retryLoading(.sleepDetail) }
+        } else if route == .selectActivity && store.scenario == .empty {
+            DirectionSelectActivity(noResults: true) {
+                withTransaction(\.disablesAnimations, reduceMotion) {
+                    returnToToday()
+                    cover = nil
+                }
+            }
+        } else { route.page(pushProfile: push) }
+    }
+
+    private func returnToToday() {
+        store.scenario = .device
+        paths[active] = []
+        paths[.today] = []
+        active = .today
     }
 
     @ViewBuilder private func pageContent(_ tab: DirectionTab) -> some View {
-        if tab == .today && !store.usesNoDeviceFrames {
-            DirectionToday(fixture: fixture)
+        if store.scenario == .loading, let screen = DirectionLoadingScreen(rawValue: tab.rawValue), store.timing.isLoading(screen) {
+            DirectionTabPage(tab, fixture: fixture, status: .loading) { DirectionSkeleton(screen: screen) }
+        } else if store.scenario == .busy && tab == .today {
+            DirectionTabPage(.today, fixture: fixture) { DirectionBusy(timing: store.timing) }
+        } else if store.scenario == .empty, let journal = DirectionEmptyJournal(rawValue: tab.rawValue) {
+            DirectionTabPage(tab, fixture: fixture) { DirectionEmptyTab(tab: journal) { store.scenario = .device } }
+        } else if tab == .today && !store.usesNoDeviceFrames {
+            DirectionToday(fixture: fixture, scenario: store.scenario) { store.retryLoading(.today) }
         } else {
             DirectionTabPage(tab, fixture: fixture) {
                 switch tab {
@@ -232,7 +298,7 @@ private struct DirectionTabShell: View {
     // In the Today frame the last card paints above the dock, including its shadow and Quick Add.
     // A taller page scrolls behind the controls. The cutout affects paint only.
     @ViewBuilder private var focusCardCutout: some View {
-        if !store.usesNoDeviceFrames, active == .today, let todayBounds = pageBounds[.today], !todayBounds.isEmpty {
+        if !store.usesNoDeviceFrames, store.scenario != .busy, active == .today, let todayBounds = pageBounds[.today], !todayBounds.isEmpty {
             GeometryReader { surface in
                 let dock = surface.frame(in: .named("DirectionShell"))
                 if todayBounds.height <= dock.minY + DirectionTodayMetrics.headerLift + DirectionTodayMetrics.focusDockOverlap {
@@ -294,7 +360,7 @@ private struct DirectionTabShell: View {
                         DirectionColor.cloud
                             .frame(width: width)
                             .overlay(alignment: .topLeading) {
-                                route.page
+                                statePage(route, visible: false)
                                     .environment(\.directionDetailBackdrop, true)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .offset(y: bounds.minY - origin.y)

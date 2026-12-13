@@ -528,3 +528,10 @@ The findings and answers are in `entry.md` → "Security and privacy review". Th
 
 - Train’s `12_vs_prior_7d` now reads “%1$@ ggü. %2$@ T. davor” in German. The fixture supplies the day count,
   so the caption also describes comparisons longer or shorter than the original “Vorwoche”.
+
+## Slice 8 · State frames
+
+- D-L6 applies to the complete updating, calibrating, offline and sync-error status lines. Each keeps its localized sentence together and uses Carbon text with a state dot. The source values and dots for the first seven loading frames are recorded in [batch 5](figma/batch-5.md).
+- Loading deadlines start when the corresponding screen first becomes visible in a scenario. Each uses 1,600 milliseconds of monotonic time. The glass backdrop and inactive tab stacks draw the same frame without starting its deadline. A retry starts a fresh deadline for the named destination.
+- The Figma screenshots define the resting placeholders. Live loading moves a highlight across the measured shapes for the loading interval. Reduce Motion and injected capture clocks use the resting drawing. The typography uses the shared D-L33 optical size and the sheets use the D-L37 full-height presentation.
+- Details is the name of the card in the Recovery error and Busy reads. It contains Request ID and Copy details. Neither interaction read assigns Copy details an action. The Busy read has no retry target. At zero the prototype retries Today through the same loading path as the sync-error banner, keeping the signed-in shell. [Recovery](figma/frames/144-3250.interactions.md) · [Busy](figma/frames/144-3306.interactions.md)

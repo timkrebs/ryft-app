@@ -80,6 +80,7 @@ private struct DirectionProfileContent: View {
         }
         .fullScreenCover(isPresented: $plus) {
             DirectionRyftPlus()
+                .environment(scenario)
                 .modifier(DirectionShakeControls(store: scenario))
                 .environment(store)
                 .environment(\.directionTypeface, typeface)

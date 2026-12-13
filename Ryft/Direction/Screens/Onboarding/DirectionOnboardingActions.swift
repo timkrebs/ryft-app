@@ -66,6 +66,13 @@ extension DirectionOnboardingPage {
     @ViewBuilder var actions: some View {
         if route == .account {
             VStack(spacing: metrics.rowGap) {
+                if store.scenario == .signInError {
+                    DirectionBannerRow(DirectionDetailFormat.text("sign_in_didn_t_complete"),
+                                       subtitle: DirectionDetailFormat.text("nothing_was_created_please_try_again"),
+                                       icon: .info, tint: DirectionColor.carbon, tile: DirectionColor.cloud,
+                                       showsChevron: false, stateDot: DirectionColor.strain, action: nil)
+                        .padding(.bottom, metrics.rowGap)
+                }
                 DirectionDarkButton(route.primary) { forward() }
                 alternateButton
                 caption("by_continuing_you_agree_to_the_terms_and_the", height: metrics.twoLineCaptionSlot)
@@ -102,7 +109,10 @@ extension DirectionOnboardingPage {
     }
 
     private func forward(alternate: Bool = false) {
-        withTransaction(\.disablesAnimations, reduceMotion) { state.advance(from: route, alternate: alternate) }
+        withTransaction(\.disablesAnimations, reduceMotion) {
+            if route == .account, store.scenario == .signInError { store.scenario = .device }
+            state.advance(from: route, alternate: alternate)
+        }
     }
 
     private func caption(_ title: String, height: CGFloat) -> some View {

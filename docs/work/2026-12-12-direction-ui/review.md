@@ -285,3 +285,80 @@ The code-reviewer covered the no-device flow and its hosted tests. The ui-valida
 - **Strings** — `scripts/direction-strings.py`, `scripts/direction-strings-extra.json`, `Ryft/Direction/Resources/Direction.xcstrings`.
 - **Tests and captures** — `RyftTests/Direction/DirectionNoDeviceFlowTests.swift`, `DirectionShellTests.swift`, `DirectionScreenshotTests.swift`, `DirectionShotNavigation.swift`, `DirectionStringTableTests.swift` in the same folder, `scripts/direction-shots.sh`, `scripts/direction-compare.py`.
 - **Slice docs** — `README.md`, `decisions.md`, `compare.md`, `review.md`, `figma/frames.md`, `figma/calls.md` and the six `figma/frames/139-*.interactions.md` files.
+
+## Slice 8 · States
+
+The read ledger contains 47 unique calls, with a peak of six in any rolling minute. All 25 reference PNGs have the same 409 × 868 delivery size, including the 8 pt border around the 393 × 852 frame. The saved design contexts supply the layout measurements. The per-frame capture names and source calls are in [compare.md](compare.md#slice-8--states).
+
+| Review class | Coverage |
+| --- | --- |
+| 1 · Consent and withdrawal | Outside this slice. Sign-in and Consent are local prototype routes. |
+| 2 · Stale state | Both completion orders passed in `staleCompletion`. Each scenario owns its deadlines. |
+| 3 · Account switch | Both provider cases in `signInAgain` returned to device Today in the lead’s first hosted run. The revised `busyAtZero` checks the local Today retry and continued sign-in. |
+| 4 · Once only | Outside this slice. The first-appearance timing test passed for all 13 loading destinations. |
+| 5 · Offline queue | Outside this slice. Offline reads the frozen last-sync fixture. |
+| 6 · Failure paths | The three retry journeys, the Details card assertions and the elapsed-time countdown passed on the lead’s simulator. |
+| 7 · Flags and config | The Debug-only, switch and launch-argument tests passed. The clock used at launch defaults to live. The hosted smoke test injects a held clock when building the same root. |
+| 8 · Secrets and logs | The isolation suite passed. The request ID comes from a fixture. The state views use local routing and introduce no logging, external sign-in, purchase or clipboard calls. |
+| 9 · Version numbers | Outside this slice. |
+| 10 · What the user reads | The round-3 catalog contains 609 English and German keys. All 25 hosted content checks passed. Inspected 25 German default and 11 German AX3 captures. Round 2 confirms that empty Fuel at AX3 now shows Frühstück and Hinzufügen intact on separate lines. Checked the state actions’ 44 pt hit areas, the request ID and the spoken countdown. [Measured comparisons and recaptures](compare.md#slice-8--states) |
+
+The lead’s round-2 strict build ended with `TEST BUILD SUCCEEDED`. Both 96-case screenshot runs passed on iPhone 15 Pro, iOS 27.2. The 223 published images include 31 component PNGs. The nine visual fixes landed. The combined hosted run recorded two 60.000 s failures, in `everyScenarioRendersQuietly(_:)` and `scenePhasesAreQuiet()`. The isolated smoke suite passed. [Per-frame evidence and 151 baseline comparisons](compare.md#slice-8--states)
+
+### Round 2 findings
+
+| Finding | Fix | Verification | Capture impact |
+|---|---|---|---|
+| CR1 | At zero Busy retries Today. Its six drawn targets are the avatar and dock controls. None is a retry. The cancelled or superseded countdown cannot initiate a retry. | `busyAtZero` advances the virtual clock 30 s, checks Today’s skeleton, advances 1,600 ms and checks the briefing and selected tab. Hosted rerun needed. [Interaction read](figma/frames/144-3306.interactions.md) | Live Busy changes at zero. The still is held at 30 s. |
+| CR2 | Replaced the 13 loading-only frame assertions with 13 full loading journeys. Each opens the destination, inspects the visible skeleton, advances 1,600 ms, reads a content-specific accessibility element, leaves and returns. | `loadingVisits(_:)` checks the returned content and that the clock received no new sleep registration. The lead’s serial run passed eight journeys. Four tab cases timed out looking for retained controls to disappear, and Recovery matched the briefing text on Today after the pop. Round 5 checks the selected tab with its root content and identifies Recovery by its “What moved it” heading. The revised tests passed strict type-checking and await the hosted rerun. [Round-4 case results](../../../build/scratch/s8-r5/r4d-tests.json) | Tests only. |
+| CR3 | Tab, pushed destination, cover and nested Plus loading tasks key their work on the visible timing object. A fresh timer for the same visible screen now starts. | `replacesVisibleDeadline(_:)` replaces the timer halfway through a load on Today, Recovery and Plus and checks the old and new deadlines separately. Hosted rerun needed. | A retry during a live load can change when content appears. The captures use held clocks. |
+| CR4 | The injected test clock keeps independent continuations. Advancing resumes due waiters and cancellation removes and resumes only its own waiter. | `independentSleepers()`, the 13 `firstAppearance(_:)` cases and `busyCountdown()` passed on macOS with the same timing sources. | Tests only. |
+| CR5 | Re-selecting Today retains Calibrating, Offline, Sync Error and Busy. Leaving Today still returns to device. | `reselectToday(_:)` activates both tab buttons and checks both outcomes for all four scenarios. Hosted rerun needed. | Changes a tab re-tap after arrival. |
+| CR6 | Each state-flow case creates a UUID-named defaults domain for its store and root and removes the domain after use. | `flowDefaultsAreIsolated()` drives the store’s switch action and checks that only its assigned suite received the write. Hosted rerun needed. | Tests only. |
+| CR7 | The empty journal view accepts Train, Fuel and Health through its own three-case type. The shell handles Today through its usual path. | `emptyJournals()` checks the mapping against every tab. The exhaustive switch contains no Today fallback. | Same three rendered journals. |
+| Timeout | The shared `HostedWindow` admission loop let a new caller overtake a sleeping waiter. Both `HostedWindow.run` and `automationAroundAWindow` now acquire the same queue and release ownership directly to the oldest waiter. Cancellation removes a waiter without opening another window. The two smoke checks start their process baseline while queuing and complete it before rendering. The smoke tests now wait for the actual mount and observed scene phase instead of consuming a fixed number of polls. | The [admission replay](../../../build/scratch/s8-compare-r2/admission-replay.tsv) admitted the new arrival first under the old loop and the queued caller first after the fix. `queuedWindowGoesFirst()` and `cancelledWindowWaiter()` passed with the replacement. The two smoke tests still render the real root and check requests, defaults, shortcuts and notifications. The lead confirmed both smoke tests passed under combined load on the round-4 tree. | Test scheduling only. |
+| Sign-in error | Documented the intentional onboarding start for both launch-start values. | The screenshot and the smoke test’s route assertion both cover the Account error. | Documentation only. |
+
+The Unit plan sets `defaultTestExecutionTimeAllowance` to 60 s and enables test timeouts. Its parallel width is four and its test ordering is random. The allowance includes setup and time waiting for the single hosted window. The isolated first scenario took 39.941 s, subsequent scenarios 0.231–0.621 s, and the isolated phase check 0.393 s. In the combined run two state-frame cases took 13.49 s and 22.54 s, including their queue time. Other hosted suites continued to complete while the smoke tests waited. The former 25 ms polling loop gave the next case in a suite an opportunity to reacquire the window before a queued test woke. Slice 8 added repeated window acquisitions for 25 frame cases and the state journeys. The timeout attachments contained no stack samples, so the exact split between cold setup and queue time is unavailable. [Unit plan](../../../TestPlans/Unit.xctestplan) · [Combined and isolated timings](../../../build/scratch/s8-compare-r2/hosted-timings.tsv) · [Portable clock and admission tests](../../../build/scratch/s8-compare-r2/clock-tests.log)
+
+The post-fix app and changed iOS test sources type-checked with warnings treated as errors. The portable run passed 46 tests across eight suites, including the isolation, catalog, literal, presentation, Debug-only and Reduce Motion scans. [Source test log](../../../build/scratch/s8-compare-r2/source-tests.log)
+
+Local `make style` exited 0. Local `make lint` stopped at the CI cleanup lock fixture when the sandbox denied `/bin/ps`. All preceding recipe commands exited 0. The seven commands following the fixture also exited 0 when run separately. The built-in exercise comparison reported its normal skip because the platform checkout is absent. [Make recipe exit codes](../../../build/scratch/s8-compare-r2/lint-commands.tsv) · [Remaining lint commands](../../../build/scratch/s8-compare-r2/lint-after.tsv)
+
+### Round 3 visual findings
+
+| Finding | Fix or disposition | Verification | Capture impact |
+|---|---|---|---|
+| UV1 · Calibration count | Round 4 confines the 76 pt count slot to the default frame. At scaled sizes one VStack measures the text, a 13 pt gap and the bars together. | Verified in round 5. English AX3 clears the count by 76 native pixels (25⅓ pt), up from a 4⅔ pt overlap. German clears it by 93 px (31 pt). Both meet the 13 pt criterion. [Native pixel measurements](../../../build/scratch/s8-compare-r5/ax3-spacing.tsv) · [English AX3](../../../build/scratch/s8-compare-r5/calibrating-today-en-ax3.png) · [German AX3](../../../build/scratch/s8-compare-r5/calibrating-today-de-ax3.png) | Only English Calibrating AX3 changed. German AX3 and both defaults match round 3 byte for byte. |
+| UV2 · Calibration footer | The AX card adds 18 pt of bottom padding inside its 180 pt minimum height. | Round-5 caption-to-edge clearance is 57 px (19 pt) in English and 75 px (25 pt) in German. [Native pixel measurements](../../../build/scratch/s8-compare-r5/ax3-spacing.tsv) | Both AX3 footers meet the 18 pt criterion. |
+| German HRV comparison | The last-sync Recovery card uses “+9 % ggü. 7 T.”. | The complete comparison fits on one line, including the final period, in all four German captures. [Offline default](../../../build/scratch/s8-compare-r3/offline-today-de-default-hrv.png) · [Offline AX3](../../../build/scratch/s8-compare-r3/offline-today-de-ax3-hrv.png) · [Sync Error default](../../../build/scratch/s8-compare-r3/sync-error-de-default-hrv.png) · [Sync Error AX3](../../../build/scratch/s8-compare-r3/sync-error-de-ax3-hrv.png) | German Offline Today and Sync Error, default and AX3. |
+| Banner apostrophes | Retained the straight apostrophe in “You're offline” and the curly apostrophe in “Couldn’t update”. | Both catalog entries match their respective frame reads. [Offline](figma/frames/137-1857.tsx) · [Sync Error](figma/frames/144-3102.tsx) | None. |
+| Wrapped status dot · Loggen · Copy details | Retained the shared status-line layout to preserve earlier captures. “Loggen” fits the frame width. Copy details is intentionally inert. | [State interaction notes](README.md#states) | None. |
+
+The lead’s strict round-5 build and both 96-case screenshot runs passed. All 223 attachments were verified and published. All 151 earlier captures match the baseline exactly. Three of the 72 state captures changed from round 3. English Calibrating AX3 gained clearance. German Loading Muscles and English Sign-in Error vary by one level at two and one native header pixels respectively. The lead also confirmed both hosted AX3 spacing cases passed on the round-4 tree. [Inventory](../../../build/scratch/s8-compare-r5/inventory.tsv) · [Baseline](../../../build/scratch/s8-compare-r5/regressions.tsv) · [Round-to-round comparison](../../../build/scratch/s8-compare-r5/r3-r5.tsv)
+
+### Files changed in round 2
+
+- `Ryft/Direction/Screens/` — `DirectionAppShell.swift`, `Profile/DirectionRyftPlus.swift`, `States/DirectionEmptyTab.swift`.
+- `RyftTests/Direction/` — `DirectionStateFlowTests.swift`, `DirectionLoadingFlowTests.swift`, `DirectionStateTimingTests.swift`, `DirectionNoSideEffectsHostedTests.swift`, `DirectionHostedWindowAdmissionTests.swift`.
+- `RyftTests/HostedAccessibility.swift` — the shared admission bug affected both window entry points.
+- Slice notes — `README.md`, `decisions.md`, `compare.md`, `review.md`.
+
+### Files changed during capture verification
+
+- Design and components — `DirectionLoadingMetrics.swift`, `DirectionStateMetrics.swift`, `DirectionActionButtons.swift`, `DirectionEmptyState.swift`.
+- State and shared screens — `DirectionCalibratingScore.swift`, `DirectionEmptySleep.swift`, `DirectionEmptyTab.swift`, `DirectionErrorPages.swift`, `DirectionSkeleton.swift`, `DirectionRyftPlus.swift`, `DirectionSelectActivity.swift`, `DirectionToday.swift`.
+- Root, clock and smoke test — `DirectionRoot.swift`, `DirectionStateTiming.swift`, `DirectionNoSideEffectsHostedTests.swift`.
+- Catalog source and verification notes — `scripts/direction-strings-extra.json` (restored the earlier key order), `compare.md`, `review.md`.
+
+### Files in slice 8
+
+- `Ryft/Direction/Design/` — `DirectionLoadingMetrics.swift`, `DirectionStateMetrics.swift`, `DirectionStateMessageMetrics.swift`.
+- `Ryft/Direction/Scenario/` — `DirectionScenario.swift`, `DirectionStateTiming.swift`.
+- `Ryft/Direction/Mock/` — `DirectionDeviceFixtures.swift`, `DirectionStateFixtures.swift`, `DirectionTimingFixtures.swift`.
+- `Ryft/Direction/` — `Root/DirectionRoot.swift`, `Components/Controls/DirectionActionButtons.swift`, `Components/Surfaces/DirectionEmptyState.swift`, `Resources/Direction.xcstrings`.
+- `Ryft/Direction/Screens/States/` — `DirectionSkeleton.swift`, `DirectionLoadingPage.swift`, `DirectionCalibratingScore.swift`, `DirectionEmptyTab.swift`, `DirectionEmptySleep.swift`, `DirectionErrorPages.swift`.
+- `Ryft/Direction/Screens/` — `DirectionAppShell.swift`, `DirectionTabPage.swift`, `Today/DirectionToday.swift`, `Details/DirectionDetailPage.swift`, `Details/SelectActivity/DirectionSelectActivity.swift`, `Onboarding/DirectionOnboarding.swift`, `Onboarding/DirectionOnboardingActions.swift`, `Profile/DirectionProfile.swift`, `Profile/DirectionProfileResourcePages.swift`, `Profile/DirectionRyftPlus.swift`.
+- `RyftTests/Direction/` — `DirectionNoSideEffectsHostedTests.swift`, `DirectionStateFlowTests.swift`, `DirectionStateTimingTests.swift`, `DirectionScreenshotTests.swift`, `DirectionShotNavigation.swift`, `DirectionStringTableTests.swift`.
+- `scripts/` — `direction-compare.py`, `direction-shots.sh`, `direction-strings-extra.json`.
+- Slice documentation — `README.md`, `decisions.md`, `compare.md`, `review.md`, `figma/frames.md`, `figma/calls.md`. The sixteen rows 61–76 each add a TSX, Markdown context and PNG under `figma/frames/`. Fourteen also add an interaction Markdown file. [Artifact paths for each numbered call](figma/calls.md)

@@ -23,7 +23,12 @@ effort nutrition-score nutrition-quality ryft-age profile profile-more ryft-plus
 units-display training journal bedtime-wake devices-sync advanced apple-health privacy-data whats-new how-ryft-scores help-feedback legal-text
 onboarding-welcome onboarding-account onboarding-consent onboarding-goal onboarding-about-you onboarding-wear
 onboarding-direct onboarding-no-device onboarding-apple-health onboarding-connected onboarding-notifications onboarding-all-set
-no-device-morning morning-check-in add-sleep no-device-checked-in entered-sleep no-device-health"
+no-device-morning morning-check-in add-sleep no-device-checked-in entered-sleep no-device-health
+loading-today loading-train loading-fuel loading-health calibrating-today offline-today
+loading-recovery loading-sleep loading-train-load loading-nutrition loading-age loading-activity
+loading-muscles loading-profile loading-plus empty-train empty-fuel empty-sleep
+empty-activity empty-health sync-error page-error busy signed-out
+sign-in-error"
 for lang in en de; do
     case "$lang" in en) region=US ;; de) region=DE ;; esac
     xcrun simctl boot "$sim"
@@ -48,7 +53,7 @@ sizes = runpy.run_path("scripts/direction-compare.py")["component_sizes"]()
 images = Path(sys.argv[1])
 expected = {f"{screen}-{lang}-{size}.png": (1179, 2556)
             for screen in sys.argv[2].split() for lang in ("en", "de")
-            for size in (("default", "ax3") if screen in ("specimen", "today", "train", "fuel", "health", "no-device-morning", "no-device-checked-in", "no-device-health") else ("default",))}
+            for size in (("default", "ax3") if screen in ("specimen", "today", "train", "fuel", "health", "no-device-morning", "no-device-checked-in", "no-device-health", "loading-today", "loading-train", "loading-fuel", "loading-health", "calibrating-today", "offline-today", "empty-train", "empty-fuel", "empty-health", "sync-error", "busy") else ("default",))}
 expected.update({f"component-{slug}.png": (3*w, 3*h) for slug, (w, h) in sizes.items()})
 for name, dimensions in expected.items():
     path = images / name
@@ -62,7 +67,7 @@ mkdir -p "$out/components"
 for screen in $screens; do
     for lang in en de; do
         cp "$work/images/$screen-$lang-default.png" "$out/"
-        case "$screen" in specimen|today|train|fuel|health|no-device-morning|no-device-checked-in|no-device-health) cp "$work/images/$screen-$lang-ax3.png" "$out/" ;; esac
+        case "$screen" in specimen|today|train|fuel|health|no-device-morning|no-device-checked-in|no-device-health|loading-today|loading-train|loading-fuel|loading-health|calibrating-today|offline-today|empty-train|empty-fuel|empty-health|sync-error|busy) cp "$work/images/$screen-$lang-ax3.png" "$out/" ;; esac
     done
 done
 cp "$work/images/"/component-*.png "$out/components/"

@@ -883,7 +883,20 @@ def main():
                     "onboarding-all-set-en-default": "132-1262",
                     "no-device-morning-en-default": "139-1231", "morning-check-in-en-default": "139-1318",
                     "add-sleep-en-default": "139-1376", "no-device-checked-in-en-default": "139-1468",
-                    "entered-sleep-en-default": "139-1547", "no-device-health-en-default": "139-1636"}
+                    "entered-sleep-en-default": "139-1547", "no-device-health-en-default": "139-1636",
+                    "loading-today-en-default": "137-1033", "loading-train-en-default": "137-1205",
+                    "loading-fuel-en-default": "137-1342", "loading-health-en-default": "137-1501",
+                    "calibrating-today-en-default": "137-1701", "offline-today-en-default": "137-1857",
+                    "loading-recovery-en-default": "144-1322", "loading-sleep-en-default": "144-1480",
+                    "loading-train-load-en-default": "144-1690", "loading-nutrition-en-default": "144-1901",
+                    "loading-age-en-default": "144-2054", "loading-activity-en-default": "144-2197",
+                    "loading-muscles-en-default": "144-2372", "loading-profile-en-default": "144-2569",
+                    "loading-plus-en-default": "144-2739", "empty-train-en-default": "144-2815",
+                    "empty-fuel-en-default": "144-2882", "empty-sleep-en-default": "144-2950",
+                    "empty-activity-en-default": "144-3009", "empty-health-en-default": "144-3057",
+                    "sync-error-en-default": "144-3102", "page-error-en-default": "144-3250",
+                    "busy-en-default": "144-3306", "signed-out-en-default": "144-3361",
+                    "sign-in-error-en-default": "144-3388"}
     if args.capture and not args.reference and not args.component and args.capture.stem in screen_nodes:
         frames = Path(__file__).resolve().parents[1] / "docs/work/2026-12-12-direction-ui/figma/frames"
         args.reference = frames / (screen_nodes[args.capture.stem] + ".png")

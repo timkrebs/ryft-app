@@ -23,7 +23,7 @@ struct DirectionRoot: View {
     ///   - showsQuickAdd: opens the sheet on first appearance for previews and captures.
     init(defaults: DirectionDefaults = .standard, arguments: [String] = ProcessInfo.processInfo.arguments, showsQuickAdd: Bool = false,
          onboardingPath: [DirectionOnboardingRoute] = []) {
-        let store = DirectionScenarioStore(options: .parse(arguments), defaults: defaults, onboardingPath: onboardingPath)
+        let store = DirectionScenarioStore(options: .parse(arguments), defaults: defaults, onboardingPath: onboardingPath, clock: DirectionStateClock.launch)
         self.init(defaults: defaults, arguments: arguments, store: store, showsQuickAdd: showsQuickAdd)
     }
 
@@ -38,6 +38,7 @@ struct DirectionRoot: View {
 
     var body: some View {
         content
+            .environment(store)
             .onChange(of: scenePhase, initial: true) { _, phase in
                 readSwitchOnFirstActive(phase)
             }
@@ -49,7 +50,9 @@ struct DirectionRoot: View {
             DirectionRelaunchNote(reason: .startedBeforeUnlock)
         } else {
             ZStack {
-                if store.start == .onboarding {
+                if store.scenario == .signedOut {
+                    DirectionSignedOut(signIn: store.signInAgain).modifier(DirectionShakeControls(store: store))
+                } else if store.start == .onboarding {
                     DirectionOnboarding(store: store).transition(.opacity)
                 } else {
                     DirectionAppShell(store: store, sheet: $sheet).transition(.opacity)

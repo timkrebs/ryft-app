@@ -60,7 +60,13 @@ struct DirectionLaunchOptions: Equatable {
 @MainActor
 @Observable
 final class DirectionScenarioStore {
-    var scenario: DirectionScenario
+    var scenario: DirectionScenario {
+        didSet {
+            if oldValue != scenario { timing = DirectionStateTiming(clock: timing.clock) }
+        }
+    }
+
+    private(set) var timing: DirectionStateTiming
     private(set) var start: DirectionStart
     var typeface: DirectionTypeface
     var noDeviceEntry = DirectionNoDeviceEntry()
@@ -77,11 +83,13 @@ final class DirectionScenarioStore {
 
     @ObservationIgnored private let defaults: DirectionDefaults
 
-    init(options: DirectionLaunchOptions, defaults: DirectionDefaults, onboardingPath: [DirectionOnboardingRoute] = []) {
-        onboarding = DirectionOnboardingState(path: onboardingPath)
+    init(options: DirectionLaunchOptions, defaults: DirectionDefaults, onboardingPath: [DirectionOnboardingRoute] = [],
+         clock: DirectionStateClock = .live) {
+        timing = DirectionStateTiming(clock: clock)
+        onboarding = DirectionOnboardingState(path: options.scenario == .signInError && onboardingPath.isEmpty ? [.account] : onboardingPath)
         self.defaults = defaults
         scenario = options.scenario ?? .device
-        start = options.start ?? Self.firstStart(defaults)
+        start = options.scenario == .signInError ? .onboarding : options.start ?? Self.firstStart(defaults)
         typeface = options.typeface ?? .system
     }
 
@@ -92,11 +100,25 @@ final class DirectionScenarioStore {
 
     func selectScenario(_ selection: DirectionScenario, beforeNavigationReset: () -> Void = {}) {
         guard selection != scenario else { return }
-        if usesNoDeviceFrames || selection == .noDevice || selection == .noDeviceCheckedIn {
-            beforeNavigationReset()
-            resetGeneration += 1
+        let resetsTabs = usesNoDeviceFrames || selection == .noDevice || selection == .noDeviceCheckedIn
+        if resetsTabs || selection == .signInError || selection == .signedOut { beforeNavigationReset() }
+        if resetsTabs { resetGeneration += 1 }
+        if selection == .signInError {
+            onboarding = DirectionOnboardingState(path: [.account])
+            start = .onboarding
         }
         scenario = selection
+    }
+
+    func retryLoading(_ screen: DirectionLoadingScreen) {
+        scenario = .loading
+        timing = DirectionStateTiming(clock: timing.clock, loadingOnly: screen)
+    }
+
+    func signInAgain() {
+        scenario = .device
+        start = .app
+        resetGeneration += 1
     }
 
     func selectStart(_ selection: DirectionStart) {

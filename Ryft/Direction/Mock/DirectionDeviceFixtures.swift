@@ -44,13 +44,13 @@ struct DirectionDeviceFixtures {
         Locale(identifier: locale.language.languageCode == .german ? "de_DE" : "en_US")
     }
 
-    func dateLabel(locale: Locale) -> String {
+    func dateLabel(locale: Locale, on date: Date? = nil) -> String {
         let formatter = DateFormatter()
         formatter.locale = Self.dateLocale(locale)
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.timeZone = .gmt
         formatter.dateFormat = locale.language.languageCode == .german ? "EEE, d. MMM" : "EEE, MMM d"
-        return formatter.string(from: day)
+        return formatter.string(from: date ?? day)
     }
 
     func clock(_ components: DateComponents) -> String {

@@ -69,7 +69,10 @@ struct DirectionOnboardingPage: View {
             if let step = route.progress { DirectionOnboardingProgress(step: step) }
             if route != .allSet {
                 DirectionCircleButton(.left, label: "back", backdrop: DirectionColor.cloud) {
-                    withTransaction(\.disablesAnimations, reduceMotion) { state.back() }
+                    withTransaction(\.disablesAnimations, reduceMotion) {
+                        if store.scenario == .signInError { store.scenario = .device }
+                        state.back()
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.leading, DirectionSpacing.cardPadding)

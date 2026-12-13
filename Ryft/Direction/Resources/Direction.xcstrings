@@ -704,6 +704,23 @@
         }
       }
     },
+    "activity_search_sample" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "padel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "padel"
+          }
+        }
+      }
+    },
     "add" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4544,6 +4561,23 @@
         }
       }
     },
+    "last_sync_delta_vs_days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ggü. %2$@ T."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ vs. %2$@d"
+          }
+        }
+      }
+    },
     "late_meal" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6796,13 +6830,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "a81f…c2"
+            "value" : "%1$@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "a81f…c2"
+            "value" : "%1$@"
           }
         }
       }
@@ -7126,6 +7160,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recommended for a %1$@ wake-up."
+          }
+        }
+      }
+    },
+    "recorded_sleep_summary" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ %%"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ %%"
           }
         }
       }
