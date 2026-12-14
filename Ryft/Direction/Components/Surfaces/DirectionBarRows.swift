@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 private struct DirectionRowTrack: View {
@@ -135,6 +134,7 @@ struct DirectionMacroRow: View {
     }
 }
 
+#if DEBUG
 #Preview {
     VStack {
         DirectionComponentSpecimen.stageRow.preview

@@ -1,0 +1,98 @@
+#if DEBUG
+import SwiftUI
+import Testing
+@testable import Ryft
+
+@MainActor
+@Suite("Direction Coming soon")
+struct DirectionComingSoonTests {
+    @Test("An absent availability input marks nothing")
+    func defaultsAreEmpty() {
+        let state = DirectionShellState(screen: .device, loading: .none, busySecondsRemaining: 0,
+                                        showsAnnouncement: false, showsWhatsNew: false, generation: 0)
+        #expect(state.comingSoon.isEmpty)
+        #expect(EnvironmentValues().directionComingSoon.isEmpty)
+        #expect(DirectionComingSoonArea(rawValue: "unknown") == nil)
+    }
+
+    @Test("Debug scenarios mark exactly the five beta exclusions")
+    func debugAreas() throws {
+        let suite = try DirectionTestDefaults()
+        defer { suite.remove() }
+
+        let store = DirectionScenarioStore(options: .init(), defaults: suite.defaults, clock: .held)
+        for scenario in DirectionScenario.allCases {
+            store.scenario = scenario
+            #expect(store.shellState.comingSoon == [.fuel, .nutrition, .plus, .ryftAge, .garmin])
+        }
+    }
+
+    @Test("Only an available card opens its route", arguments: [false, true])
+    func routeActivation(comingSoon: Bool) async throws {
+        var opened: [DirectionRoute] = []
+        let id = "direction.coming-soon.route"
+        let entry = Text("daily_balance", tableName: "Direction")
+            .frame(width: 80, height: 44)
+            .directionRoute(.nutritionScore, id: id, comingSoon: comingSoon)
+            .environment(\.directionOpen) { opened.append($0) }
+        try await HostedWindow.run(width: 393, height: 852, entry) { window in
+            try await window.wait("route card is visible") { window.nodes().contains { $0.identifier == id } }
+            let card = try #require(window.nodes().first { $0.identifier == id })
+            #expect(card.traits.contains(.button) == !comingSoon)
+            if comingSoon { #expect(card.label.hasSuffix(DirectionComingSoonTag.title(locale: .current))) }
+            #expect(card.activate() == !comingSoon)
+            if !comingSoon { try await window.wait("the route action ran") { opened == [.nutritionScore] } }
+            #expect(opened == (comingSoon ? [] : [.nutritionScore]))
+        }
+    }
+
+    @Test("Fuel remains visible and announced in both languages while its tap is blocked",
+          arguments: ["en", "de"])
+    func tabActivation(language: String) async throws {
+        let locale = Locale(identifier: language)
+        var active = DirectionTab.today
+        let tabs = DirectionTabBar(active: Binding(get: { active }, set: { active = $0 }),
+                                   backdrop: DirectionColor.cloud, comingSoon: [.fuel]) {}
+            .environment(\.locale, locale)
+        try await HostedWindow.run(width: 393, height: 852, tabs) { window in
+            let id = "direction.tab.fuel"
+            try await window.wait("Fuel tab is visible") { window.nodes().contains { $0.identifier == id } }
+            let fuel = try #require(window.nodes().first { $0.identifier == id })
+            let expected = language == "de" ? "Demnächst" : "Coming soon"
+            let fuelName = Bundle.main.localizedString(forKey: "fuel", value: nil, table: "Direction", localizations: [locale.language])
+            #expect(fuel.label == fuelName + ", " + expected)
+            #expect(fuel.frame.width >= 44 && fuel.frame.height >= 44)
+            #expect(!fuel.traits.contains(.button))
+            #expect(!fuel.activate())
+            #expect(active == .today)
+        }
+    }
+
+    @Test("A marked tab still reflects a programmatic selection")
+    func programmaticTabSelection() async throws {
+        let tabs = DirectionTabBar(active: .constant(.fuel), backdrop: DirectionColor.cloud, comingSoon: [.fuel]) {}
+        try await HostedWindow.run(width: 393, height: 852, tabs) { window in
+            try await window.wait("Fuel tab is selected") {
+                window.nodes().contains { $0.identifier == "direction.tab.fuel" && $0.isSelected }
+            }
+        }
+    }
+
+    @Test("Coming soon is in the Direction catalog in English and German")
+    func comingSoonTranslations() throws {
+        let catalog = try DirectionStringTableTests.catalogStrings()
+        let entry = try #require(catalog["coming_soon"])
+        let localizations = try #require(entry["localizations"] as? [String: [String: Any]])
+        #expect(DirectionStringTableTests.allValues(try #require(localizations["en"])) == ["Coming soon"])
+        #expect(DirectionStringTableTests.allValues(try #require(localizations["de"])) == ["Demnächst"])
+    }
+
+    @Test("Only the reviewed numeric names remain in the Direction catalog")
+    func noSampleNumbersInKeys() throws {
+        let allowed: Set<String> = ["1_what_ryft_processes", "2_why", "3_your_rights", "omega_3", "resting_heart_rate_2", "spo2", "vo2_max"]
+        let keys = try DirectionStringTableTests.catalogStrings().keys
+        let digitKeys = Set(keys.filter { $0.contains(where: \.isNumber) })
+        #expect(digitKeys == allowed, "Unexpected numeric keys: \(digitKeys.subtracting(allowed).sorted())")
+    }
+}
+#endif

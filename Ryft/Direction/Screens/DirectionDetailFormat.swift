@@ -1,0 +1,120 @@
+// How the Direction screens format their inputs: catalog copy with arguments, numbers, signed changes, durations,
+// days and clock times. Every screen formats here, with the locale it renders in; producers pass raw values.
+import SwiftUI
+
+enum DirectionDetailFormat {
+    static func text(_ key: String.LocalizationValue, _ arguments: CVarArg...) -> String {
+        String(format: String(localized: key, table: "Direction"), locale: Locale.current, arguments: arguments)
+    }
+
+    static func decimal(_ value: Double, locale: Locale) -> String {
+        value.formatted(.number.served(digits: 1).locale(locale)).replacingOccurrences(of: "-", with: "−")
+    }
+
+    static func signed(_ value: Int, locale: Locale) -> String {
+        let style = IntegerFormatStyle<Int>(locale: locale).sign(strategy: .always(includingZero: false))
+        return value.formatted(style).replacingOccurrences(of: "-", with: "−")
+    }
+
+    static func percentChange(_ value: Int, locale: Locale) -> String {
+        value.formatted(.percent.scale(1).sign(strategy: .always()).locale(locale))
+    }
+
+    static func integer(_ value: Int, locale: Locale) -> String {
+        value.formatted(IntegerFormatStyle<Int>(locale: locale))
+    }
+
+    static func percent(_ value: Int, locale: Locale) -> String { value.formatted(.percent.scale(1).locale(locale)) }
+
+    // The stage and debt rows use compact h/m unit labels in both frame languages.
+    static func duration(minutes: Int, locale: Locale, includeZeroHours: Bool = false) -> String {
+        let remainder = integer(minutes % 60, locale: locale)
+        if minutes < 60, !includeZeroHours { return text("compact_minutes", remainder) }
+        return text("compact_hours_minutes", integer(minutes / 60, locale: locale), remainder)
+    }
+
+    static func duration(_ duration: Duration, locale: Locale) -> String {
+        self.duration(minutes: Int(duration.components.seconds / 60), locale: locale)
+    }
+
+    /// The frames' dates are German or US English, whatever the region.
+    static func dateLocale(_ locale: Locale) -> Locale {
+        Locale(identifier: locale.language.languageCode == .german ? "de_DE" : "en_US")
+    }
+
+    /// "Sat, Dec 12" / "Sa., 12. Dez." The day is a calendar day in UTC, so the host's time zone never moves it.
+    static func dayLabel(_ day: Date, locale: Locale) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = dateLocale(locale)
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = .gmt
+        formatter.dateFormat = locale.language.languageCode == .german ? "EEE, d. MMM" : "EEE, MMM d"
+        return formatter.string(from: day)
+    }
+
+    /// "Dec 12" / "12. Dez." for a calendar day in UTC.
+    static func monthDay(_ day: Date, locale: Locale) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = dateLocale(locale)
+        formatter.timeZone = .gmt
+        formatter.setLocalizedDateFormatFromTemplate("MMMd")
+        return formatter.string(from: day)
+    }
+
+    /// "17 Dec 2026" / "17. Dez. 2026" with the day, "December 2026" without it.
+    static func releaseDate(_ day: Date, locale: Locale, includesDay: Bool) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = dateLocale(locale)
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = .gmt
+        formatter.dateFormat = includesDay ? (locale.language.languageCode == .german ? "d. MMM yyyy" : "d MMM yyyy") : "MMMM yyyy"
+        return formatter.string(from: day)
+    }
+
+    /// A time of day, 24-hour with two digits ("07:12"), independent of the host's time zone.
+    static func clock(_ time: DateComponents) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let midnight = Date(timeIntervalSince1970: 0)
+        let date = calendar.date(byAdding: time, to: midnight) ?? midnight
+        let format: Date.FormatString = "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)"
+        return date.formatted(.verbatim(format, locale: .current, timeZone: .gmt, calendar: calendar))
+    }
+
+    /// A time of day given in minutes after midnight.
+    static func clock(minutes: Int) -> String {
+        clock(DateComponents(hour: minutes / 60, minute: minutes % 60))
+    }
+}
+
+struct DirectionDetailMetric {
+    let title: LocalizedStringKey
+    let icon: DirectionIcon
+    let value: String
+    let unit: String
+    let delta: String
+    let state: DirectionMetricState?
+
+    // Explicit, since other files build it (ci-quality trap 12).
+    // swiftlint:disable:next unneeded_synthesized_initializer
+    init(title: LocalizedStringKey, icon: DirectionIcon, value: String, unit: String, delta: String, state: DirectionMetricState?) {
+        self.title = title
+        self.icon = icon
+        self.value = value
+        self.unit = unit
+        self.delta = delta
+        self.state = state
+    }
+
+    /// The breathing-rate tile that Recovery and Sleep share.
+    static func respiration(_ rate: Double, status: String?, locale: Locale) -> Self {
+        .init(title: "resp_rate", icon: .wind, value: DirectionDetailFormat.decimal(rate, locale: locale),
+              unit: DirectionDetailFormat.text("per_minute"), delta: status ?? "", state: status == nil ? nil : .stable)
+    }
+
+    /// Recovery's skin temperature tile: the change against the baseline, in °C.
+    static func skinTemperature(_ delta: Double, status: String?, locale: Locale) -> Self {
+        .init(title: "skin_temp", icon: .thermo, value: DirectionDetailFormat.decimal(delta, locale: locale),
+              unit: UnitTemperature.celsius.symbol, delta: status ?? "", state: status == nil ? nil : .recovery)
+    }
+}

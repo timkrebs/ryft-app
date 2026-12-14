@@ -1,11 +1,12 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionWhatsNewSheet: View {
+    /// The release the sheet announces.
+    let version: Double
     let close: () -> Void
 
     var body: some View {
-        let version = DirectionProfileFixtures.version.formatted(.number.served(digits: 1).locale(Locale(identifier: "en_US_POSIX")))
+        let version = version.formatted(.number.served(digits: 1).locale(Locale(identifier: "en_US_POSIX")))
         ScrollView {
             VStack(spacing: 0) {
                 DirectionSheetHeader("what_s_new", subtitle: Text(String(DirectionDetailFormat.text("profile_release", version))), close: close)
@@ -30,8 +31,9 @@ struct DirectionWhatsNewSheet: View {
     }
 }
 
+#if DEBUG
 #Preview {
-    DirectionRoot(arguments: ["RYFT", "-DirectionStart", "app", "-DirectionScenario", "whatsNew", "-DirectionFont", "inter"])
-        .directionPresented(typeface: .inter)
+    DirectionRoot(arguments: ["RYFT", "-DirectionStart", "app", "-DirectionScenario", "whatsNew"])
+        .directionPresented()
 }
 #endif

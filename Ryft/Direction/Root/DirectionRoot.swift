@@ -1,6 +1,6 @@
 // The Direction prototype's root (entry.md §2.2, §2.3). It builds its store from the injected defaults and launch
-// arguments, and ends with the presentation root (typeface, tint, light scheme). A shake opens the controls.
-// The first active scene phase only reads the switch again (finding S3).
+// arguments, hands the screens their inputs from it, and ends with the presentation root (tint, light scheme). A shake
+// opens the controls. The first active scene phase only reads the switch again (finding S3).
 #if DEBUG
 import Foundation
 import SwiftUI
@@ -51,11 +51,11 @@ struct DirectionRoot: View {
 
     var body: some View {
         content
-            .environment(store)
+            .environment(\.directionHostControls, .debug(store: store))
             .onChange(of: scenePhase, initial: true) { _, phase in
                 readSwitchOnFirstActive(phase)
             }
-            .directionPresented(typeface: store.typeface)
+            .directionPresented()
     }
 
     @ViewBuilder private var content: some View {
@@ -64,11 +64,17 @@ struct DirectionRoot: View {
         } else {
             ZStack {
                 if store.scenario == .signedOut {
-                    DirectionSignedOut(signIn: store.signInAgain).modifier(DirectionShakeControls(store: store))
+                    DirectionSignedOut(requestID: DirectionStateFixtures.requestID, signIn: store.signInAgain)
+                        .modifier(DirectionHostControlsModifier())
                 } else if store.start == .onboarding {
-                    DirectionOnboarding(store: store).transition(.opacity)
+                    DirectionOnboarding(data: DirectionOnboardingFixtures.data, flow: store.onboardingFlow,
+                                        signInFailed: store.scenario == .signInError, actions: store.onboardingActions())
+                        .environment(\.directionComingSoon, store.comingSoon)
+                        .transition(.opacity)
                 } else {
-                    DirectionAppShell(store: store, sheet: $sheet, launchFinished: launch.phase == .finished).transition(.opacity)
+                    DirectionAppShell(content: store.content(), state: store.shellState, sheet: $sheet, launchFinished: launch.phase == .finished,
+                                      actions: store.shellActions())
+                        .transition(.opacity)
                 }
             }
             .animation(reduceMotion ? nil : .easeInOut, value: store.start)

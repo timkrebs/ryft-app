@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionNotificationPreview: View {
@@ -45,6 +44,7 @@ struct DirectionNotificationPreview: View {
     }
 }
 
+#if DEBUG
 #Preview {
     DirectionComponentSpecimen.notification.preview
 }

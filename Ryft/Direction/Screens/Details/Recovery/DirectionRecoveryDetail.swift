@@ -1,20 +1,42 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionRecoveryDetail: View {
-    private var fixture: DirectionRecoveryFixture { DirectionRecoveryFixture(locale: locale) }
+    private let data: DirectionRecoveryData
     private let format = DirectionDetailFormat.self
     @Environment(\.locale) private var locale
 
+    init(data: DirectionRecoveryData) { self.data = data }
+
+    /// 133:841: the four drivers on their gauges, with the values formatted in the page's locale.
+    private struct Driver {
+        let title: LocalizedStringKey
+        let marks: DirectionGaugeMarks
+        let tint: Color
+        let value: String
+    }
+
+    private var drivers: [Driver] {
+        [
+            .init(title: "hrv", marks: data.hrvGauge, tint: DirectionColor.recovery,
+                  value: data.hrv.formatted() + " " + UnitDuration.milliseconds.symbol),
+            .init(title: "resting_hr", marks: data.restingGauge, tint: DirectionColor.recovery,
+                  value: format.text("heart_rate_bpm", data.restingHeartRate.formatted())),
+            .init(title: "sleep", marks: data.sleepGauge, tint: DirectionColor.sleep,
+                  value: data.sleepScore.formatted() + " " + NumberFormatter().percentSymbol),
+            .init(title: "strain_yesterday", marks: data.strainGauge, tint: DirectionColor.strain,
+                  value: format.decimal(data.strainYesterday, locale: locale)),
+        ]
+    }
+
     var body: some View {
-        DirectionDetailPage(fixture.recoveryLabel, date: format.text(fixture.todayFormat, fixture.device.dateLabel(locale: locale))) {
-            DirectionBannerRow(fixture.briefingTitle, subtitle: fixture.briefingSubtitle,
+        DirectionDetailPage("recovery", date: format.text("today_date", format.dayLabel(data.day, locale: locale))) {
+            DirectionBannerRow(data.briefingTitle, subtitle: data.briefingSubtitle,
                                icon: .sun, tint: DirectionColor.carbon, tile: DirectionDetailMetrics.sunTile, showsChevron: false) {}
             score
-            drivers
+            driverRows
             DirectionDetailPair {
-                DirectionMetricTile(fixture.respiration)
-                DirectionMetricTile(fixture.skinTempTile)
+                DirectionMetricTile(.respiration(data.respiratoryRate, status: data.respiratoryStatus, locale: locale))
+                DirectionMetricTile(.skinTemperature(data.skinTemperatureDelta, status: data.skinTemperatureStatus, locale: locale))
             }
         }
     }
@@ -23,26 +45,26 @@ struct DirectionRecoveryDetail: View {
         let size = DirectionDetailMetrics.recoveryPlot
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(fixture.recoveryLabel, tableName: "Direction").directionText(.bodyMStrong)
+                Text("recovery", tableName: "Direction").directionText(.bodyMStrong)
                 Spacer()
-                Text(String(fixture.scoreState)).directionText(.microMedium)
+                Text(String(data.scoreState)).directionText(.microMedium)
                     .padding(.horizontal, DirectionSurfaceMetrics.iconGap).padding(.vertical, DirectionSurfaceMetrics.lineGap)
                     .background(DirectionColor.pure.opacity(DirectionTodayMetrics.chipOpacity), in: Capsule())
             }
             .frame(minHeight: DirectionDetailMetrics.recoveryHeaderSlot, alignment: .top)
             DirectionDetailPair {
                 VStack(alignment: .leading, spacing: 0) {
-                    DirectionTodayScore(value: fixture.device.recovery, style: .scoreXL, numeralWidth: DirectionTodayMetrics.recoveryNumeralWidth,
+                    DirectionTodayScore(value: data.recovery, style: .scoreXL, numeralWidth: DirectionTodayMetrics.recoveryNumeralWidth,
                                         unitLift: DirectionDetailMetrics.recoveryUnitLift)
                         .padding(.leading, -DirectionTodayMetrics.scoreOutset)
                         .frame(minHeight: DirectionDetailMetrics.recoveryNumberSlot, alignment: .topLeading)
-                    Text(String(format.text(fixture.increaseFormat, fixture.increase))).directionText(.smallMedium)
+                    Text(String(format.text("increase_from_yesterday", data.increase))).directionText(.smallMedium)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(String(format.text(fixture.periodFormat, fixture.days))).directionText(.micro)
+                    Text(String(format.text("recent_day_count", data.days))).directionText(.micro)
                         .frame(minHeight: DirectionDetailMetrics.recoveryPeriodSlot, alignment: .topTrailing)
-                    DirectionBars(fixture.recoveryLabel, fractions: fixture.bars.map { $0 / size.height }, activeCount: fixture.days,
-                                  value: DirectionDeviceFixtures.percent(fixture.device.recovery, locale: locale), tint: DirectionDetailMetrics.recoveryBars,
+                    DirectionBars("recovery", fractions: data.bars.map { $0 / size.height }, activeCount: data.days,
+                                  value: format.percent(data.recovery, locale: locale), tint: DirectionDetailMetrics.recoveryBars,
                                   size: size, barWidth: DirectionDetailMetrics.recoveryBarWidth)
                 }.padding(.top, DirectionSurfaceMetrics.valueChevronGap)
             }
@@ -61,16 +83,16 @@ struct DirectionRecoveryDetail: View {
         .clipShape(RoundedRectangle(cornerRadius: DirectionRadius.card, style: .circular))
     }
 
-    private var drivers: some View {
-        let rows = fixture.drivers
+    private var driverRows: some View {
+        let rows = drivers
         let width = DirectionDetailMetrics.movedGaugeWidth
         return DirectionDetailCard(height: DirectionDetailMetrics.movedHeight) {
-            DirectionDetailHeading(fixture.whatMovedItLabel, note: fixture.rangeNote)
+            DirectionDetailHeading("what_moved_it", note: format.text("against_your_usual_range"))
                 .frame(minHeight: DirectionDetailMetrics.movedHeader, alignment: .top)
             ForEach(rows.indices, id: \.self) { index in
                 let row = rows[index]
-                let gauge = DirectionRulerGauge(row.title, value: row.value, fraction: row.needle / width,
-                                                band: (row.band.lowerBound / width)...(row.band.upperBound / width), tint: row.tint)
+                let gauge = DirectionRulerGauge(row.title, value: row.value, fraction: row.marks.needle / width,
+                                                band: (row.marks.band.lowerBound / width)...(row.marks.band.upperBound / width), tint: row.tint)
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 0) {
                         Text(row.title, tableName: "Direction").directionText(.labelMedium).fixedSize()
@@ -95,7 +117,8 @@ struct DirectionRecoveryDetail: View {
     }
 }
 
+#if DEBUG
 #Preview {
-    DirectionRecoveryDetail().directionPresented(typeface: .inter)
+    DirectionRecoveryDetail(data: DirectionDeviceFixtures.device.recoveryData).directionPresented()
 }
 #endif

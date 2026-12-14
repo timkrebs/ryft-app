@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionLoadDial: View {
@@ -56,6 +55,7 @@ struct DirectionLoadDial: View {
     }
 }
 
+#if DEBUG
 #Preview {
     DirectionComponentSpecimen.dial.preview
 }

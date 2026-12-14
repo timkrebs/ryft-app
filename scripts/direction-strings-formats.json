@@ -1,5 +1,6 @@
 {
   "12_vs_prior_7d": {
+    "key": "percent_vs_prior_days",
     "sample": {
       "en": "+12% vs. prior 7d",
       "de": "+12 % ggü. Vorwoche"
@@ -20,6 +21,7 @@
     ]
   },
   "18_foods": {
+    "key": "food_count",
     "sample": {
       "en": "18 foods",
       "de": "18 Lebensmittel"
@@ -45,6 +47,7 @@
     ]
   },
   "1_845_of_2_382_kcal": {
+    "key": "kcal_of_target",
     "sample": {
       "en": "1,845 of 2,382 kcal",
       "de": "1.845 von 2.382 kcal"
@@ -65,6 +68,7 @@
     ]
   },
   "23_10_06_50_good": {
+    "key": "sleep_interval_and_quality",
     "sample": {
       "en": "23:10 – 06:50 · Good",
       "de": "23:10 – 06:50 · Gut"
@@ -90,6 +94,7 @@
     ]
   },
   "2_6_years_younger_than_your_calendar_age": {
+    "key": "years_younger_than_calendar_age",
     "sample": {
       "en": "2.6 years younger than your calendar age",
       "de": "2,6 Jahre jünger als dein Kalenderalter"
@@ -120,6 +125,7 @@
     ]
   },
   "2_activities": {
+    "key": "activity_count",
     "sample": {
       "en": "2 activities",
       "de": "2 Aktivitäten"
@@ -145,6 +151,7 @@
     ]
   },
   "5_2_h_per_week": {
+    "key": "hours_per_week",
     "sample": {
       "en": "5.2 h per week",
       "de": "5,2 h pro Woche"
@@ -160,6 +167,7 @@
     ]
   },
   "60_min_before_bedtime": {
+    "key": "minutes_before_bedtime",
     "sample": {
       "en": "60 min before bedtime",
       "de": "60 min vor der Bettzeit"
@@ -175,6 +183,7 @@
     ]
   },
   "7_days": {
+    "key": "day_count",
     "sample": {
       "en": "7 days",
       "de": "7 Tage"
@@ -200,6 +209,7 @@
     ]
   },
   "7h_32m_on_average": {
+    "key": "duration_on_average",
     "sample": {
       "en": "7h 32m on average",
       "de": "Ø 7 h 32 min"
@@ -215,6 +225,7 @@
     ]
   },
   "7h_32m_total": {
+    "key": "duration_total",
     "sample": {
       "en": "7h 32m total",
       "de": "7 h 32 min gesamt"
@@ -230,6 +241,7 @@
     ]
   },
   "82_a_good_day_for_a_hard_session": {
+    "key": "readiness_and_recommendation",
     "sample": {
       "en": "82 % · a good day for a hard session.",
       "de": "82 % · guter Tag für eine harte Einheit."
@@ -245,6 +257,7 @@
     ]
   },
   "after_7_nights": {
+    "key": "after_nights",
     "sample": {
       "en": "After 7 nights",
       "de": "Nach 7 Nächten"
@@ -270,6 +283,7 @@
     ]
   },
   "as_of_sat_dec_12": {
+    "key": "as_of_date",
     "sample": {
       "en": "As of Sat, Dec 12",
       "de": "Stand Sa., 12. Dez."
@@ -285,6 +299,7 @@
     ]
   },
   "bed_by_22_50": {
+    "key": "bed_by_time",
     "sample": {
       "en": "Bed by 22:50",
       "de": "Ins Bett bis 22:50"
@@ -300,6 +315,7 @@
     ]
   },
   "bedtime_within_35_min_on_5_of_7_nights": {
+    "key": "bedtime_consistency",
     "sample": {
       "en": "Bedtime within 35 min on 5 of 7 nights",
       "de": "Bettzeit in 5 von 7 Nächten auf 35 min genau"
@@ -335,13 +351,19 @@
     ]
   },
   "breakfast_420_kcal": {
+    "key": "meal_type_and_energy",
     "sample": {
       "en": "Breakfast · 420 kcal",
       "de": "Frühstück · 420 kcal"
     },
-    "en": "Breakfast · %1$@ kcal",
-    "de": "Frühstück · %1$@ kcal",
+    "en": "%1$@ · %2$@ kcal",
+    "de": "%1$@ · %2$@ kcal",
     "arguments": [
+      {
+        "name": "mealType",
+        "type": "@",
+        "meaning": "Localized meal type"
+      },
       {
         "name": "energy",
         "type": "@",
@@ -350,6 +372,7 @@
     ]
   },
   "build_42_december_2026": {
+    "key": "build_and_release_month",
     "sample": {
       "en": "Build 42 · December 2026",
       "de": "Build 42 · Dezember 2026"
@@ -370,6 +393,7 @@
     ]
   },
   "calendar_age_31": {
+    "key": "calendar_age_value",
     "sample": {
       "en": "Calendar age 31",
       "de": "Kalenderalter 31"
@@ -385,6 +409,7 @@
     ]
   },
   "couldn_t_update_data_from_07_12": {
+    "key": "update_failed_last_sync",
     "sample": {
       "en": "Couldn’t update · data from 07:12",
       "de": "Nicht aktualisiert · Daten von 07:12"
@@ -400,6 +425,7 @@
     ]
   },
   "eaten_1_845_used_2_382": {
+    "key": "eaten_and_used_energy",
     "sample": {
       "en": "Eaten 1,845 · Used 2,382",
       "de": "Gegessen 1.845 · Verbraucht 2.382"
@@ -420,6 +446,7 @@
     ]
   },
   "fresh_9_sets_in_7_days": {
+    "key": "fresh_muscle_set_history",
     "sample": {
       "en": "Fresh · 9 sets in 7 days",
       "de": "Frisch · 9 Sätze in 7 Tagen"
@@ -465,6 +492,7 @@
     ]
   },
   "goal_10_000": {
+    "key": "step_goal",
     "sample": {
       "en": "GOAL 10,000",
       "de": "ZIEL 10.000"
@@ -480,6 +508,7 @@
     ]
   },
   "in_bed_by_22_50_for_a_full_night": {
+    "key": "full_night_bedtime",
     "sample": {
       "en": "In bed by 22:50 for a full night.",
       "de": "Bis 22:50 im Bett für eine volle Nacht."
@@ -495,6 +524,7 @@
     ]
   },
   "last_14_days": {
+    "key": "recent_day_count",
     "sample": {
       "en": "Last 14 days",
       "de": "Letzte 14 Tage"
@@ -520,6 +550,7 @@
     ]
   },
   "last_7_days": {
+    "key": "last_days",
     "sample": {
       "en": "Last 7 days",
       "de": "7 Tage"
@@ -545,6 +576,7 @@
     ]
   },
   "last_night_sat_dec_12": {
+    "key": "last_night_date",
     "sample": {
       "en": "Last night · Sat, Dec 12",
       "de": "Letzte Nacht · Sa., 12. Dez."
@@ -560,6 +592,7 @@
     ]
   },
   "last_sync_07_12": {
+    "key": "last_sync_time",
     "sample": {
       "en": "Last sync 07:12",
       "de": "Letzter Sync 07:12"
@@ -575,6 +608,7 @@
     ]
   },
   "last_sync_07_12_2_sources": {
+    "key": "last_sync_time_and_sources",
     "sample": {
       "en": "Last sync 07:12 · 2 sources",
       "de": "Letzter Sync 07:12 · 2 Quellen"
@@ -605,6 +639,7 @@
     ]
   },
   "loaded_14_sets_in_7_days": {
+    "key": "loaded_muscle_set_history",
     "sample": {
       "en": "Loaded · 14 sets in 7 days",
       "de": "Belastet · 14 Sätze in 7 Tagen"
@@ -650,6 +685,7 @@
     ]
   },
   "max_heart_rate_188_bpm_sleep_need_7h_45m": {
+    "key": "max_heart_rate_and_sleep_need",
     "sample": {
       "en": "Max heart rate 188 bpm · Sleep need 7h 45m",
       "de": "Max. Puls 188 · Schlafbedarf 7 h 45"
@@ -670,6 +706,7 @@
     ]
   },
   "next_update_in_6_days": {
+    "key": "days_until_next_update",
     "sample": {
       "en": "Next update in 6 days",
       "de": "Nächstes Update in 6 Tagen"
@@ -695,6 +732,7 @@
     ]
   },
   "night_3_of_7_sat_dec_12": {
+    "key": "calibration_night_and_date",
     "sample": {
       "en": "Night 3 of 7 · Sat, Dec 12",
       "de": "Nacht 3 von 7 · Sa., 12. Dez."
@@ -720,6 +758,7 @@
     ]
   },
   "nothing_called_padel": {
+    "key": "no_results_for_query",
     "sample": {
       "en": "Nothing called “padel”",
       "de": "Nichts zu „padel“ gefunden"
@@ -735,6 +774,7 @@
     ]
   },
   "of_10": {
+    "key": "of_scale_maximum",
     "sample": {
       "en": "of 10",
       "de": "von 10"
@@ -750,6 +790,7 @@
     ]
   },
   "of_10_000": {
+    "key": "of_step_goal",
     "sample": {
       "en": "of 10,000",
       "de": "von 10.000"
@@ -765,6 +806,7 @@
     ]
   },
   "of_150_min": {
+    "key": "of_minutes_target",
     "sample": {
       "en": "of 150 min",
       "de": "von 150 min"
@@ -780,6 +822,7 @@
     ]
   },
   "of_7_nights": {
+    "key": "of_nights",
     "sample": {
       "en": "of 7 nights",
       "de": "von 7 Nächten"
@@ -805,6 +848,7 @@
     ]
   },
   "offline_data_from_07_12": {
+    "key": "offline_last_sync",
     "sample": {
       "en": "Offline · data from 07:12",
       "de": "Offline · Daten von 07:12"
@@ -820,6 +864,7 @@
     ]
   },
   "range_61_75": {
+    "key": "estimate_range",
     "sample": {
       "en": "Range 61 – 75",
       "de": "Spanne 61 – 75"
@@ -840,6 +885,7 @@
     ]
   },
   "recommended_for_a_07_10_wake_up": {
+    "key": "recommended_for_wake_time",
     "sample": {
       "en": "Recommended for a 07:10 wake-up.",
       "de": "Empfohlen fürs Aufstehen um 07:10."
@@ -855,6 +901,7 @@
     ]
   },
   "recovering_6_sets_in_7_days": {
+    "key": "recovering_muscle_set_history",
     "sample": {
       "en": "Recovering · 6 sets in 7 days",
       "de": "Erholend · 6 Sätze in 7 Tagen"
@@ -900,6 +947,7 @@
     ]
   },
   "recovery_appears_after_7_nights": {
+    "key": "recovery_appears_after_nights",
     "sample": {
       "en": "Recovery appears after 7 nights.",
       "de": "Erholung erscheint nach 7 Nächten."
@@ -925,6 +973,7 @@
     ]
   },
   "request_id_a81f_c2": {
+    "key": "request_id_value",
     "sample": {
       "en": "Request ID a81f…c2",
       "de": "Request-ID a81f…c2"
@@ -940,6 +989,7 @@
     ]
   },
   "run_5_0_km": {
+    "key": "run_distance",
     "sample": {
       "en": "Run · 5.0 km",
       "de": "Lauf · 5,0 km"
@@ -970,13 +1020,19 @@
     ]
   },
   "strength_upper_body_55_min": {
+    "key": "workout_title_and_duration",
     "sample": {
       "en": "Strength · Upper Body · 55 min",
       "de": "Kraft · Oberkörper · 55 min"
     },
-    "en": "Strength · Upper Body · %1$@ min",
-    "de": "Kraft · Oberkörper · %1$@ min",
+    "en": "%1$@ · %2$@ min",
+    "de": "%1$@ · %2$@ min",
     "arguments": [
+      {
+        "name": "title",
+        "type": "@",
+        "meaning": "Localized workout title"
+      },
       {
         "name": "minutes",
         "type": "@",
@@ -985,6 +1041,7 @@
     ]
   },
   "synced_07_12_apple_health_garmin": {
+    "key": "synced_time_and_sources",
     "sample": {
       "en": "Synced 07:12 · Apple Health, Garmin",
       "de": "Sync 07:12 · Apple Health, Garmin"
@@ -1005,6 +1062,7 @@
     ]
   },
   "target_150_min": {
+    "key": "active_minutes_target",
     "sample": {
       "en": "TARGET 150 min",
       "de": "ZIEL 150 min"
@@ -1020,6 +1078,7 @@
     ]
   },
   "three_questions_about_20_seconds": {
+    "key": "three_questions_duration",
     "sample": {
       "en": "Three questions, about 20 seconds.",
       "de": "Drei Fragen, etwa 20 Sekunden."
@@ -1045,6 +1104,7 @@
     ]
   },
   "thu_dec_10": {
+    "key": "recorded_night_date",
     "sample": {
       "en": "Thu, Dec 10",
       "de": "Do., 10. Dez."
@@ -1060,6 +1120,7 @@
     ]
   },
   "today_07_12": {
+    "key": "today_time",
     "sample": {
       "en": "Today, 07:12",
       "de": "Heute, 07:12"
@@ -1075,6 +1136,7 @@
     ]
   },
   "today_dec_12": {
+    "key": "today_month_day",
     "sample": {
       "en": "Today, Dec 12",
       "de": "Heute, 12. Dez."
@@ -1090,6 +1152,7 @@
     ]
   },
   "today_sat_dec_12": {
+    "key": "today_date",
     "sample": {
       "en": "Today · Sat, Dec 12",
       "de": "Heute · Sa., 12. Dez."
@@ -1105,6 +1168,7 @@
     ]
   },
   "trying_again_in_30_seconds_you_stay_signed_i": {
+    "key": "retry_in_seconds",
     "sample": {
       "en": "Trying again in 30 seconds. You stay signed in.",
       "de": "Neuer Versuch in 30 Sekunden. Du bleibst angemeldet."
@@ -1130,6 +1194,7 @@
     ]
   },
   "up_6_from_yesterday": {
+    "key": "increase_from_yesterday",
     "sample": {
       "en": "Up 6 from yesterday",
       "de": "6 mehr als gestern"
@@ -1145,6 +1210,7 @@
     ]
   },
   "updating_last_synced_07_12": {
+    "key": "updating_last_sync",
     "sample": {
       "en": "Updating · last synced 07:12",
       "de": "Aktualisiere · letzter Sync 07:12"
@@ -1160,6 +1226,7 @@
     ]
   },
   "version_17_dec_2026": {
+    "key": "policy_version_date",
     "sample": {
       "en": "Version 17 Dec 2026",
       "de": "Version vom 17. Dez. 2026"
@@ -1175,13 +1242,19 @@
     ]
   },
   "yesterday_strength_55_min_effort_7": {
+    "key": "yesterday_workout_duration_and_effort",
     "sample": {
       "en": "Yesterday · Strength · 55 min · effort 7",
       "de": "Gestern · Kraft · 55 min · Anstrengung 7"
     },
-    "en": "Yesterday · Strength · %1$@ min · effort %2$lld",
-    "de": "Gestern · Kraft · %1$@ min · Anstrengung %2$lld",
+    "en": "Yesterday · %1$@ · %2$@ min · effort %3$lld",
+    "de": "Gestern · %1$@ · %2$@ min · Anstrengung %3$lld",
     "arguments": [
+      {
+        "name": "workoutType",
+        "type": "@",
+        "meaning": "Localized workout type"
+      },
       {
         "name": "minutes",
         "type": "@",
@@ -1195,6 +1268,7 @@
     ]
   },
   "your_scores_sharpen_over_your_first_7_nights": {
+    "key": "scores_sharpen_over_first_nights",
     "sample": {
       "en": "Your scores sharpen over your first 7 nights.",
       "de": "Deine Scores schärfen sich in 7 Nächten."

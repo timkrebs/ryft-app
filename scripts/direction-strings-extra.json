@@ -60,6 +60,10 @@
       "en": "Close",
       "de": "Schließen"
     },
+    "coming_soon": {
+      "en": "Coming soon",
+      "de": "Demnächst"
+    },
     "compact_hours_minutes": {
       "en": "%1$@h %2$@m",
       "de": "%1$@h %2$@m"

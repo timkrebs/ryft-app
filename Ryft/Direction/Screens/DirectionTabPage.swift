@@ -1,5 +1,8 @@
-#if DEBUG
 import SwiftUI
+
+extension EnvironmentValues {
+    @Entry var directionProfileInitials = ""
+}
 
 extension View {
     func directionTabScroll() -> some View {
@@ -13,16 +16,18 @@ extension View {
 
 /// The three journal roots share this layout in the scroll view and behind the glass.
 struct DirectionTabPage<Content: View>: View {
-    private let status: DirectionScenario?
+    private let status: DirectionSyncStatus?
     private let tab: DirectionTab
     @Environment(\.locale) private var locale
-    private let fixture: DirectionDeviceFixtures
+    private let day: Date
     private let content: Content
 
-    init(_ tab: DirectionTab, fixture: DirectionDeviceFixtures, status: DirectionScenario? = nil, @ViewBuilder content: () -> Content) {
+    /// - Parameters:
+    ///   - day: the calendar day under the wordmark, unless a status line replaces it.
+    init(_ tab: DirectionTab, day: Date, status: DirectionSyncStatus? = nil, @ViewBuilder content: () -> Content) {
         self.status = status
         self.tab = tab
-        self.fixture = fixture
+        self.day = day
         self.content = content()
     }
 
@@ -45,9 +50,9 @@ struct DirectionTabPage<Content: View>: View {
             .padding(.trailing, DirectionTodayMetrics.avatarInset)
             Group {
                 if let status {
-                    DirectionDetailState(DirectionStateFixtures.status(status, locale: locale), tint: DirectionStateFixtures.tint(status),
+                    DirectionDetailState(status.text(locale: locale), tint: status.tint,
                                          style: .label, spacing: DirectionStateMetrics.statusGap)
-                } else { Text(String(fixture.dateLabel(locale: locale))).directionText(.label).foregroundStyle(DirectionColor.muted) }
+                } else { Text(String(DirectionDetailFormat.dayLabel(day, locale: locale))).directionText(.label).foregroundStyle(DirectionColor.muted) }
             }
                 .padding(.top, DirectionTodayMetrics.headerGap)
                 .frame(minHeight: DirectionTodayMetrics.dateHeight, alignment: .topLeading)
@@ -70,8 +75,10 @@ struct DirectionPageBackground: View {
 }
 
 struct DirectionProfileAvatar: View {
+    @Environment(\.directionProfileInitials) private var initials
+
     var body: some View {
-        Text("avatar_initials", tableName: "Direction").directionText(.captionStrong)
+        Text(String(initials)).directionText(.captionStrong)
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(minWidth: DirectionSurfaceMetrics.bannerTile, minHeight: DirectionSurfaceMetrics.bannerTile)
             .background(DirectionTodayMetrics.avatar, in: Circle())
@@ -106,4 +113,3 @@ struct DirectionJournalBadge: View {
         .background(energy ? DirectionColor.volt : DirectionColor.cloud, in: Capsule())
     }
 }
-#endif

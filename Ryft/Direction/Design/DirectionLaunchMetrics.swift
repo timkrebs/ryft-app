@@ -1,4 +1,3 @@
-#if DEBUG
 import CoreGraphics
 
 enum DirectionLaunchMetrics {
@@ -13,4 +12,3 @@ enum DirectionLaunchMetrics {
     // DirectionWordmark's 56.08 pt view box contains 54.57 pt of visible ink.
     static let wordmarkInkWidth: CGFloat = 54.57
 }
-#endif

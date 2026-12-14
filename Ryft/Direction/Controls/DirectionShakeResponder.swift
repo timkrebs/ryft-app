@@ -8,24 +8,12 @@
 import SwiftUI
 import UIKit
 
-/// Each presented hierarchy owns its controls sheet and regains shake focus when that sheet closes.
-struct DirectionShakeControls: ViewModifier {
-    let store: DirectionScenarioStore
-    @Environment(\.directionTypeface) private var typeface
-    @State private var showsControls = false
-    @State private var rearm = 0
-
-    func body(content: Content) -> some View {
-        content
-            .background {
-                DirectionShakeResponder(rearm: rearm) { showsControls = true }
-                    .allowsHitTesting(false).accessibilityHidden(true)
-            }
-            .sheet(isPresented: $showsControls, onDismiss: { rearm += 1 }) {
-                DirectionControlsSheet(store: store)
-                    .environment(\.directionTypeface, typeface)
-                    .directionPresented()
-            }
+extension DirectionHostControls {
+    /// The prototype's controls: a shake responder behind each presented hierarchy, and the scenario sheet. Each
+    /// hierarchy owns its sheet and regains shake focus when that sheet closes (`DirectionHostControlsModifier`).
+    @MainActor static func debug(store: DirectionScenarioStore) -> DirectionHostControls {
+        DirectionHostControls(detector: { rearm, open in AnyView(DirectionShakeResponder(rearm: rearm, onShake: open)) },
+                              content: { AnyView(DirectionControlsSheet(store: store)) })
     }
 }
 

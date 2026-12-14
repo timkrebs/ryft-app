@@ -1,4 +1,3 @@
-#if DEBUG
 import CoreGraphics
 
 struct DirectionStateMessageMetrics {
@@ -28,4 +27,3 @@ extension DirectionStateMetrics {
     static let busyInitialFill: CGFloat = 84 / 240
     static let busyTrackGap: CGFloat = 187 - 164
 }
-#endif

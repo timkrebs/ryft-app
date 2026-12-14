@@ -1,16 +1,24 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionOnboarding: View {
-    private let store: DirectionScenarioStore
+    private let data: DirectionOnboardingData
+    @Binding private var flow: DirectionOnboardingFlow
+    private let signInFailed: Bool
+    private let actions: DirectionOnboardingActions
 
-    init(store: DirectionScenarioStore) {
-        self.store = store
+    /// - Parameters:
+    ///   - flow: where the onboarding is and what was chosen; its `run` starts it again at its first page.
+    ///   - signInFailed: the account page shows that the last sign-in didn't complete.
+    init(data: DirectionOnboardingData, flow: Binding<DirectionOnboardingFlow>, signInFailed: Bool = false,
+         actions: DirectionOnboardingActions = DirectionOnboardingActions()) {
+        self.data = data
+        _flow = flow
+        self.signInFailed = signInFailed
+        self.actions = actions
     }
 
     var body: some View {
-        @Bindable var state = store.onboarding
-        NavigationStack(path: $state.path) {
+        NavigationStack(path: $flow.path) {
             page(.welcome)
                 .navigationDestination(for: DirectionOnboardingRoute.self) { route in
                     page(route).background {
@@ -18,27 +26,35 @@ struct DirectionOnboarding: View {
                     }
                 }
         }
-        .id(ObjectIdentifier(state))
-        .modifier(DirectionShakeControls(store: store))
+        .id(flow.run)
+        .modifier(DirectionHostControlsModifier())
     }
 
     private func page(_ route: DirectionOnboardingRoute) -> some View {
-        DirectionOnboardingPage(route: route, store: store)
+        DirectionOnboardingPage(route: route, data: data, flow: $flow, signInFailed: signInFailed, handlers: actions)
             .toolbar(.hidden, for: .navigationBar)
     }
 }
 
 struct DirectionOnboardingPage: View {
     let route: DirectionOnboardingRoute
-    let store: DirectionScenarioStore
-    var state: DirectionOnboardingState { store.onboarding }
+    let data: DirectionOnboardingData
+    @Binding var flow: DirectionOnboardingFlow
+    let signInFailed: Bool
+    /// What finishing and moving on from a failed sign-in do (`actions` is the page's buttons).
+    let handlers: DirectionOnboardingActions
     let metrics = DirectionOnboardingMetrics.self
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.locale) var locale
+    @Environment(\.directionComingSoon) var comingSoon
 
-    init(route: DirectionOnboardingRoute, store: DirectionScenarioStore) {
+    init(route: DirectionOnboardingRoute, data: DirectionOnboardingData, flow: Binding<DirectionOnboardingFlow>, signInFailed: Bool,
+         handlers: DirectionOnboardingActions) {
         self.route = route
-        self.store = store
+        self.data = data
+        _flow = flow
+        self.signInFailed = signInFailed
+        self.handlers = handlers
     }
 
     var body: some View {
@@ -46,7 +62,7 @@ struct DirectionOnboardingPage: View {
             ScrollView {
                 VStack(spacing: 0) {
                     if route == .welcome {
-                        DirectionOnboardingWelcome(state: state)
+                        DirectionOnboardingWelcome(data: data, flow: $flow)
                     } else {
                         header
                         intro
@@ -70,8 +86,8 @@ struct DirectionOnboardingPage: View {
             if route != .allSet {
                 DirectionCircleButton(.left, label: "back", backdrop: DirectionColor.cloud) {
                     withTransaction(\.disablesAnimations, reduceMotion) {
-                        if store.scenario == .signInError { store.scenario = .device }
-                        state.back()
+                        if signInFailed { handlers.clearSignInError() }
+                        flow.back()
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -135,30 +151,30 @@ struct DirectionOnboardingPage: View {
     @ViewBuilder private var details: some View {
         switch route {
         case .welcome: EmptyView()
-        case .account: rows(DirectionOnboardingFixtures.promises)
-        case .consent, .goal, .aboutYou, .wear: DirectionOnboardingChoices(route: route, state: state)
-        case .direct: rows(DirectionOnboardingFixtures.garmin)
-        case .noDevice: rows(DirectionOnboardingFixtures.noDevice)
+        case .account: rows(data.promises)
+        case .consent, .goal, .aboutYou, .wear: DirectionOnboardingChoices(route: route, data: data, flow: $flow)
+        case .direct: rows(data.garmin)
+        case .noDevice: rows(data.noDevice)
         case .appleHealth: DirectionOnboardingHealth()
         case .connected:
-            rows(DirectionOnboardingFixtures.connected)
-            Text(String(DirectionDetailFormat.text("your_scores_sharpen_over_your_first_7_nights", DirectionOnboardingFixtures.nights)))
+            rows(data.connected)
+            Text(String(DirectionDetailFormat.text("scores_sharpen_over_first_nights", data.nights)))
                 .directionText(.labelParagraph).foregroundStyle(DirectionColor.muted)
                 .multilineTextAlignment(.center).padding(.horizontal, metrics.subtitleInset - DirectionSpacing.controlPadding)
                 .padding(.top, DirectionSpacing.controlPadding)
         case .notifications:
             VStack(spacing: metrics.sampleGap) {
-                ForEach(DirectionOnboardingFixtures.notifications.indices, id: \.self) { index in
-                    let sample = DirectionOnboardingFixtures.notifications[index]
+                ForEach(data.notifications.indices, id: \.self) { index in
+                    let sample = data.notifications[index]
                     DirectionNotificationPreview(sample.title, message: sample.message, time: "now",
                                                  monogram: DirectionDetailFormat.text("ryft_monogram"), monogramTop: metrics.notificationMonogramTop)
                 }
             }.padding(.horizontal, DirectionSpacing.controlPadding)
-        case .allSet: DirectionOnboardingTimeline()
+        case .allSet: DirectionOnboardingTimeline(timeline: data.timeline)
         }
     }
 
-    private func rows(_ items: [DirectionOnboardingFixtures.DirectionRow]) -> some View {
+    private func rows(_ items: [DirectionOnboardingRow]) -> some View {
         DirectionCard {
             VStack(spacing: 0) {
                 ForEach(items.indices, id: \.self) { index in
@@ -172,4 +188,3 @@ struct DirectionOnboardingPage: View {
         }
     }
 }
-#endif

@@ -1,4 +1,3 @@
-#if DEBUG
 import CoreGraphics
 
 enum DirectionNoDeviceMetrics {
@@ -61,4 +60,3 @@ enum DirectionNoDeviceMetrics {
     static let morningReadinessHeadingSlot: CGFloat = 32 // 139:1258
     static let benefitRowHeight: CGFloat = 24 // 139:1283, 139:1287
 }
-#endif

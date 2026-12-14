@@ -184,41 +184,34 @@ struct DirectionTypeTests {
         }
     }
 
-    // MARK: the typeface switch
+    // MARK: the system face
 
-    @Test("The typeface switch has two values, system and inter, and the environment defaults to system")
-    func typefaceSwitch() {
-        #expect(DirectionTypeface.allCases == [.system, .inter])
-        #expect(DirectionTypeface.system.rawValue == "system")
-        #expect(DirectionTypeface.inter.rawValue == "inter")
-        #expect(EnvironmentValues().directionTypeface == .system)
+    @Test("Direction is light, and every style is the system face at its size and weight")
+    func systemFace() {
         #expect(DirectionTheme.colorScheme == .light)
-    }
-
-    @Test("Every style builds a font in both typefaces")
-    func fontsBuild() {
         for style in DirectionTextStyle.allCases {
-            for typeface in DirectionTypeface.allCases { _ = style.font(typeface) }
+            _ = style.font()
+            let face = style.uiFont(scaledSize: style.size)
+            #expect(face.familyName == UIFont.systemFont(ofSize: style.size).familyName, "\(style.rawValue): \(face.familyName)")
+            #expect(face.pointSize == style.size, "\(style.rawValue): \(face.pointSize) pt")
         }
     }
 
     // MARK: drawn
 
     /// The size of `text` set in `style`, as a hosting controller lays it out.
-    static func size(of text: String, _ style: DirectionTextStyle, typeface: DirectionTypeface = .system, at size: DynamicTypeSize = .large)
-        -> CGSize {
-        let view = Text(verbatim: text).directionText(style).fixedSize()
-            .environment(\.directionTypeface, typeface).environment(\.dynamicTypeSize, size)
+    static func size(of text: String, _ style: DirectionTextStyle, at size: DynamicTypeSize = .large) -> CGSize {
+        let view = Text(verbatim: text).directionText(style).fixedSize().environment(\.dynamicTypeSize, size)
         let host = UIHostingController(rootView: view)
         return host.sizeThatFits(in: CGSize(width: 2_000, height: 2_000))
     }
 
-    @Test("Every style gets taller at accessibility 3 than at Large, in both typefaces", arguments: DirectionTypeface.allCases)
-    func scalesWithDynamicType(_ typeface: DirectionTypeface) {
+    @Test("Every style gets taller at accessibility 3 than at Large")
+    func scalesWithDynamicType() {
         for style in DirectionTextStyle.allCases {
-            let large = Self.size(of: "Hxg", style, typeface: typeface, at: .large).height
-            let accessible = Self.size(of: "Hxg", style, typeface: typeface, at: .accessibility3).height
-            #expect(accessible > large * 1.2, "\(style.rawValue) (\(typeface)): \(large) pt at Large, \(accessible) pt at AX3")
+            let large = Self.size(of: "Hxg", style, at: .large).height
+            let accessible = Self.size(of: "Hxg", style, at: .accessibility3).height
+            #expect(accessible > large * 1.2, "\(style.rawValue): \(large) pt at Large, \(accessible) pt at AX3")
         }
     }
 

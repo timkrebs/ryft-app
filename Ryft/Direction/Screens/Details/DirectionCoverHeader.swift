@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionCoverHeader: View {
@@ -37,4 +36,3 @@ extension View {
             .background { DirectionPageBackground() }
     }
 }
-#endif

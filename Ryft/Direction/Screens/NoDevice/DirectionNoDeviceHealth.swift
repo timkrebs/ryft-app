@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 private typealias Metrics = DirectionNoDeviceMetrics
@@ -7,12 +6,14 @@ struct DirectionNoDeviceHealth: View {
     @Environment(\.directionOpen) private var open
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
-    private let fixture = DirectionNoDeviceFixtures.self
+    private let data: DirectionNoDeviceData
+
+    init(data: DirectionNoDeviceData) { self.data = data }
 
     var body: some View {
         VStack(spacing: DirectionSpacing.cardGap) {
             DirectionDetailCard(height: Metrics.entriesHeight) {
-                DirectionDetailHeading("from_your_entries", note: DirectionDetailFormat.text("last_7_days", fixture.nights))
+                DirectionDetailHeading("from_your_entries", note: DirectionDetailFormat.text("last_days", data.nights))
                     .frame(minHeight: Metrics.entriesHeadingSlot, alignment: .top)
                 if typeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.tileGap) {
@@ -39,8 +40,8 @@ struct DirectionNoDeviceHealth: View {
     }
 
     private func metric(sleep: Bool) -> some View {
-        let duration = DirectionDetailFormat.duration(minutes: fixture.asleep, locale: locale)
-        let value = sleep ? duration : fixture.readiness.formatted()
+        let duration = DirectionDetailFormat.duration(minutes: data.asleep, locale: locale)
+        let value = sleep ? duration : data.readiness.formatted()
         return VStack(alignment: .leading, spacing: 0) {
             Text(sleep ? "sleep" : "readiness_estimate", tableName: "Direction").directionText(.labelMedium)
             ViewThatFits(in: .horizontal) {
@@ -62,12 +63,12 @@ struct DirectionNoDeviceHealth: View {
 
     @ViewBuilder private func chart(sleep: Bool, value: String) -> some View {
         if sleep {
-            DirectionBars("sleep", fractions: fixture.healthBars.map { $0 / Metrics.healthBars.height }, activeCount: fixture.nights,
+            DirectionBars("sleep", fractions: data.healthBars.map { $0 / Metrics.healthBars.height }, activeCount: data.nights,
                           value: value, tint: DirectionColor.sleep, size: Metrics.healthBars,
                           barWidth: DirectionDetailMetrics.recoveryBarWidth, radius: Metrics.barRadius)
                 .padding(.top, DirectionOnboardingMetrics.smallGap)
         } else {
-            DirectionTrend("readiness_estimate", samples: fixture.trend, value: value, tint: DirectionColor.carbon, size: Metrics.healthTrend,
+            DirectionTrend("readiness_estimate", samples: data.trend, value: value, tint: DirectionColor.carbon, size: Metrics.healthTrend,
                            line: .straight)
         }
     }
@@ -127,8 +128,12 @@ struct DirectionUnavailableMetrics: View {
     }
 }
 
+#if DEBUG
 #Preview("No-device Health") {
-    DirectionTabPage(.health, fixture: .device) { DirectionNoDeviceHealth() }.directionTabScroll().directionPresented()
+    DirectionTabPage(.health, day: DirectionDeviceFixtures.device.day) { DirectionNoDeviceHealth(data: DirectionNoDeviceFixtures.data) }
+        .directionTabScroll()
+        .environment(\.directionProfileInitials, DirectionProfileFixtures.data.initials)
+        .directionPresented()
 }
 
 #Preview("Needs a device") { DirectionUnavailableMetrics(health: false).directionPresented() }

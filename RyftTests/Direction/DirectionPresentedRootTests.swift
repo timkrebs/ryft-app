@@ -3,9 +3,9 @@ import Testing
 
 /// The mirror of `PresentedRootTests.everyPresentationHasIt` for the prototype (docs/work/2026-12-12-direction-ui/entry.md §4.1, O2).
 /// That gate excludes `Ryft/Direction/` (owner prompt → "Where you may write"), because the app's `presentedRoot()` installs
-/// Nocturne's tint and toggle style and cannot carry the prototype's typeface switch. This test keeps the gate's intent for the
-/// prototype: every `.sheet`, `.fullScreenCover` and `.popover` content closure in `Ryft/Direction/` ends with
-/// `.directionPresented()` (the light scheme, the typeface environment and the Direction tint), and never with the app's
+/// Nocturne's tint and toggle style, which Direction doesn't use. This test keeps the gate's intent for Direction: every `.sheet`,
+/// `.fullScreenCover` and `.popover` content closure in `Ryft/Direction/` ends with `.directionPresented()` (the light scheme and
+/// the Direction tint), and never with the app's
 /// `.presentedRoot()`.
 ///
 /// It reuses `PresentationScan`, whose `hasPresentedRoot` is "contains `.presentedRoot()`". So the source is rewritten first: the

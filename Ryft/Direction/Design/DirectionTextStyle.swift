@@ -1,8 +1,7 @@
-// The Direction prototype's text styles (handover §2, figma/type.md): every `Direction/*` style of the Figma file,
-// set in the system face or, through the typeface switch, in the bundled Inter 4 variable font (D-A9). Each
-// style scales with Dynamic Type relative to the `Font.TextStyle` whose default size is nearest to its own. The
-// wordmark (Unbounded Bold 17) is a vector (`DirectionWordmark`), not a style.
-#if DEBUG
+// The Direction text styles (handover §2, figma/type.md): every `Direction/*` style of the Figma file, set in the
+// system face (the owner's decision, Direction F1). Each style scales with Dynamic Type relative to the
+// `Font.TextStyle` whose default size is nearest to its own. The wordmark (Unbounded Bold 17) is a vector
+// (`DirectionWordmark`), not a style.
 import SwiftUI
 import UIKit
 
@@ -121,23 +120,11 @@ enum DirectionTextStyle: String, CaseIterable {
         }
     }
 
-    /// The 18 pt optical cut registered through `UIAppFonts` for fallback (D-L16).
-    var interPostScriptName: String {
-        switch weight {
-        case .medium: "Inter18pt-Medium"
-        case .semibold: "Inter18pt-SemiBold"
-        default: "Inter18pt-Regular"
-        }
-    }
-
     /// Low level: the font alone, at the app's current Dynamic Type size. It sets no tracking and no line height, and it
     /// ignores a view-local `dynamicTypeSize`. Views use `directionText(_:)`, which does all three. Kept for the type
     /// table's tests and for a place that needs a `Font` value only.
-    func font(_ typeface: DirectionTypeface) -> Font {
-        if typeface == .inter, DirectionInterVariable.bundled == nil, Self.isInterAvailable {
-            return .custom(interPostScriptName, size: size, relativeTo: relativeTo)
-        }
-        return font(typeface, scaledSize: metrics.scaledValue(for: size))
+    func font() -> Font {
+        font(scaledSize: metrics.scaledValue(for: size))
     }
 
     // MARK: scaling
@@ -158,18 +145,12 @@ enum DirectionTextStyle: String, CaseIterable {
     }
 
     /// A fixed-size font at an already scaled size: what `directionText(_:)` sets.
-    func font(_ typeface: DirectionTypeface, scaledSize: CGFloat) -> Font {
-        if typeface == .inter {
-            return Font(uiFont(typeface, scaledSize: scaledSize))
-        }
-        return .system(size: scaledSize, weight: weight)
+    func font(scaledSize: CGFloat) -> Font {
+        .system(size: scaledSize, weight: weight)
     }
 
     /// The UIKit face at a scaled size, for its natural line height.
-    func uiFont(_ typeface: DirectionTypeface, scaledSize: CGFloat) -> UIFont {
-        if typeface == .inter, let face = interFont(scaledSize: scaledSize, variable: DirectionInterVariable.bundled) {
-            return face
-        }
+    func uiFont(scaledSize: CGFloat) -> UIFont {
         let uiWeight: UIFont.Weight = switch weight {
         case .medium: .medium
         case .semibold: .semibold
@@ -178,35 +159,20 @@ enum DirectionTextStyle: String, CaseIterable {
         return .systemFont(ofSize: scaledSize, weight: uiWeight)
     }
 
-    func interFont(scaledSize: CGFloat, variable: DirectionInterVariable?) -> UIFont? {
-        guard let variable else { return UIFont(name: interPostScriptName, size: scaledSize) }
-        let axisWeight: Int = switch weight {
-        case .medium: 500
-        case .semibold: 600
-        case .bold: 700
-        default: 400
-        }
-        return variable.font(weight: axisWeight, scaledSize: scaledSize) as UIFont
-    }
-
     private var metrics: UIFontMetrics {
         UIFontMetrics(forTextStyle: relativeTo.directionUIKitStyle)
     }
-
-    /// False if the Inter files are not registered; Inter then falls back to the system face at the same size.
-    static let isInterAvailable = UIFont(name: "Inter18pt-Regular", size: 12) != nil
 }
 
 private struct DirectionTextModifier: ViewModifier {
     let style: DirectionTextStyle
     let frameLineHeight: CGFloat?
-    @Environment(\.directionTypeface) private var typeface
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     func body(content: Content) -> some View {
         let size = style.scaledSize(for: dynamicTypeSize)
         let styled = content
-            .font(style.font(typeface, scaledSize: size))
+            .font(style.font(scaledSize: size))
             .tracking(style.tracking(atSize: size))
         if let line = frameLineHeight.map({ $0 * size / style.size }) ?? style.lineHeight(atSize: size) {
             if #available(iOS 26.0, *) {
@@ -214,7 +180,7 @@ private struct DirectionTextModifier: ViewModifier {
             } else {
                 // Before iOS 26: the extra leading between lines, and half of it above the first and below the last
                 // line, so every line box is `line` high, as in Figma. Padding, not a frame: the height still grows.
-                let extra = max(0, line - style.uiFont(typeface, scaledSize: size).lineHeight)
+                let extra = max(0, line - style.uiFont(scaledSize: size).lineHeight)
                 styled.lineSpacing(extra).padding(.vertical, extra / 2)
             }
         } else {
@@ -224,8 +190,7 @@ private struct DirectionTextModifier: ViewModifier {
 }
 
 extension View {
-    /// A Direction text style: its font in the environment's typeface, its tracking and its fixed line height, all
-    /// scaled with Dynamic Type.
+    /// A Direction text style: its font, its tracking and its fixed line height, all scaled with Dynamic Type.
     func directionText(_ style: DirectionTextStyle, lineHeight: CGFloat? = nil) -> some View {
         modifier(DirectionTextModifier(style: style, frameLineHeight: lineHeight))
     }
@@ -269,6 +234,7 @@ extension DynamicTypeSize {
     }
 }
 
+#if DEBUG
 #Preview("Direction type") {
     ScrollView {
         VStack(alignment: .leading, spacing: 6) {
@@ -283,7 +249,7 @@ extension DynamicTypeSize {
     .directionPresented()
 }
 
-#Preview("Direction type · Inter · AX3") {
+#Preview("Direction type · AX3") {
     VStack(alignment: .leading, spacing: 6) {
         Text(verbatim: "Direction/Title/Large wraps onto a second line at 34").directionText(.titleLarge)
         Text(verbatim: "Direction/Body/L paragraph keeps its 22 pt line when it wraps over several lines.")
@@ -291,7 +257,6 @@ extension DynamicTypeSize {
     }
     .padding(.horizontal, DirectionSpacing.titlePadding)
     .foregroundStyle(DirectionColor.carbon)
-    .environment(\.directionTypeface, .inter)
     .dynamicTypeSize(.accessibility3)
     .directionPresented()
 }

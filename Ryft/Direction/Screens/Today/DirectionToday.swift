@@ -1,38 +1,57 @@
-#if DEBUG
 import SwiftUI
 
-/// The scroll content of 116:494 and its scenario variants. The shell owns the scroll view so tabs keep their positions.
+/// The scroll content of 116:494 and its state variants. The shell owns the scroll view so tabs keep their positions.
 struct DirectionToday: View {
     @Environment(\.locale) private var locale
     @Environment(\.directionOpen) private var open
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    let fixture: DirectionDeviceFixtures
-    let store: DirectionScenarioStore
-    private var scenario: DirectionScenario { store.scenario }
+    private let data: DirectionTodayData
+    private let states: DirectionStateData
+    private let state: DirectionScreenState
+    private let showsAnnouncement: Bool
+    private let actions: DirectionTodayActions
+
+    init(data: DirectionTodayData, states: DirectionStateData, state: DirectionScreenState, showsAnnouncement: Bool = false,
+         actions: DirectionTodayActions = DirectionTodayActions()) {
+        self.data = data
+        self.states = states
+        self.state = state
+        self.showsAnnouncement = showsAnnouncement
+        self.actions = actions
+    }
+
+    private var status: DirectionSyncStatus? {
+        switch state {
+        case .calibrating: .calibrating(night: states.calibrationNight, nights: states.calibrationNights, day: data.day)
+        case .offline: .offline(lastSync: states.lastSync)
+        case .syncError: .syncError(lastSync: states.lastSync)
+        default: nil
+        }
+    }
 
     var body: some View {
-        DirectionTabPage(.today, fixture: fixture, status: [.calibrating, .offline, .syncError].contains(scenario) ? scenario : nil) {
+        DirectionTabPage(.today, day: data.day, status: status) {
             VStack(spacing: DirectionSpacing.cardGap) {
                 briefing
-                if store.showsAnnouncement {
+                if showsAnnouncement {
                     DirectionAnnouncementCard("bedtime_and_wake", badge: "new", detail: "set_when_you_want_to_go_to_bed_and_when_you_get_up",
-                                              link: "take_a_look", open: { open(.bedtime) }, close: store.dismissAnnouncement)
+                                              link: "take_a_look", open: { open(.bedtime) }, close: actions.dismissAnnouncement)
                 }
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: DirectionSpacing.cardGap))
                     : AnyLayout(HStackLayout(alignment: .top, spacing: DirectionSpacing.cardGap))
                 layout {
                     Group {
-                        switch scenario {
-                        case .calibrating: DirectionCalibratingScore()
-                        case .offline, .syncError: DirectionTodayScores(fixture: fixture, recovery: true, comparison: "last_sync_delta_vs_days")
-                        default: DirectionTodayScores(fixture: fixture, recovery: true)
+                        switch state {
+                        case .calibrating: DirectionCalibratingScore(night: states.calibrationNight, nights: states.calibrationNights)
+                        case .offline, .syncError: DirectionTodayScores(data: data, recovery: true, comparison: "last_sync_delta_vs_days")
+                        default: DirectionTodayScores(data: data, recovery: true)
                         }
                     }
                         .directionRoute(.recoveryDetail, id: "direction.today.recovery")
-                    DirectionTodayScores(fixture: fixture, recovery: false)
+                    DirectionTodayScores(data: data, recovery: false)
                 }
-                DirectionTodaySleep(fixture: fixture)
+                DirectionTodaySleep(night: data.night)
                     .directionRoute(.sleepDetail, id: "direction.today.sleep")
                 focus
             }
@@ -40,23 +59,23 @@ struct DirectionToday: View {
     }
 
     @ViewBuilder private var briefing: some View {
-        switch scenario {
+        switch state {
         case .calibrating:
             DirectionBannerRow(DirectionDetailFormat.text("building_your_baseline"),
-                               subtitle: DirectionDetailFormat.text("recovery_appears_after_7_nights", DirectionStateFixtures.nights),
+                               subtitle: DirectionDetailFormat.text("recovery_appears_after_nights", states.calibrationNights),
                                tint: DirectionColor.strain, tile: DirectionQuickAddMetrics.warmTile, action: { open(.recoveryDetail) }) {
                 DirectionGlyph.sunrise.frame(width: DirectionControlMetrics.circleIcon, height: DirectionControlMetrics.circleIcon)
             }
         case .offline, .syncError:
-            let subtitle: String.LocalizationValue = scenario == .offline
+            let subtitle: String.LocalizationValue = state == .offline
                 ? "showing_your_last_sync_ryft_retries_on_its_o" : "showing_your_last_sync_tap_to_try_again"
-            DirectionBannerRow(DirectionDetailFormat.text(scenario == .offline ? "you_re_offline" : "couldn_t_update"),
+            DirectionBannerRow(DirectionDetailFormat.text(state == .offline ? "you_re_offline" : "couldn_t_update"),
                                subtitle: DirectionDetailFormat.text(subtitle),
-                               icon: .info, tint: scenario == .offline ? DirectionColor.muted : DirectionColor.carbon, tile: DirectionColor.cloud,
-                               stateDot: DirectionStateFixtures.tint(scenario),
-                               action: scenario == .syncError ? { store.retryLoading(.today) } : { open(.recoveryDetail) })
+                               icon: .info, tint: state == .offline ? DirectionColor.muted : DirectionColor.carbon, tile: DirectionColor.cloud,
+                               stateDot: status?.tint,
+                               action: state == .syncError ? actions.retry : { open(.recoveryDetail) })
         default:
-            DirectionBannerRow(DirectionDetailFormat.text("morning_briefing"), subtitle: DirectionDetailFormat.text("recovery_is_high_great_day_for_a_workout"),
+            DirectionBannerRow(DirectionDetailFormat.text("morning_briefing"), subtitle: data.briefingSubtitle,
                                tint: DirectionColor.strain, tile: DirectionQuickAddMetrics.warmTile, action: { open(.recoveryDetail) }) {
                 DirectionGlyph.sunrise.frame(width: DirectionControlMetrics.circleIcon, height: DirectionControlMetrics.circleIcon)
             }.accessibilityIdentifier("direction.today.briefing")
@@ -98,20 +117,24 @@ struct DirectionToday: View {
 
     private var hrvMeasurement: some View {
         HStack(alignment: .firstTextBaseline, spacing: DirectionSurfaceMetrics.unitGap) {
-            Text(String(fixture.hrv.formatted())).directionText(.cardTitle)
+            Text(String(data.hrv.formatted())).directionText(.cardTitle)
             Text(String(UnitDuration.milliseconds.symbol)).directionText(.small)
             HStack(spacing: DirectionControlMetrics.dotGap) {
                 Circle().fill(DirectionColor.recovery)
                     .frame(width: DirectionControlMetrics.dot, height: DirectionControlMetrics.dot).accessibilityHidden(true)
-                Text(String(fixture.signedDelta(locale: locale))).directionText(.small)
+                Text(String(DirectionDetailFormat.percentChange(data.hrvDelta, locale: locale))).directionText(.small)
             }
         }
     }
 }
 
+#if DEBUG
 #Preview {
-    ScrollView { DirectionToday(fixture: .device, store: DirectionScenarioStore(options: .init(scenario: .announcement), defaults: .standard)) }
+    ScrollView {
+        DirectionToday(data: DirectionDeviceFixtures.device.today, states: DirectionStateFixtures.data, state: .device, showsAnnouncement: true)
+    }
         .background(DirectionColor.cloud)
-        .directionPresented(typeface: .inter)
+        .environment(\.directionProfileInitials, DirectionProfileFixtures.data.initials)
+        .directionPresented()
 }
 #endif

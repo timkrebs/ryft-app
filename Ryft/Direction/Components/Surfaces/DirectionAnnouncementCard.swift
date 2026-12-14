@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionAnnouncementCard: View {
@@ -71,6 +70,7 @@ struct DirectionAnnouncementCard: View {
     }
 }
 
+#if DEBUG
 #Preview {
     DirectionComponentSpecimen.announcementCard.preview
 }

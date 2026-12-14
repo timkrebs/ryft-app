@@ -1,36 +1,66 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionTrainLoad: View {
     @Environment(\.locale) private var locale
-    private var fixture: DirectionLoadFixture { DirectionLoadFixture(locale: locale) }
+    private let data: DirectionLoadData
     private let format = DirectionDetailFormat.self
     private let metrics = DirectionDetailMetrics.self
 
+    init(data: DirectionLoadData) { self.data = data }
+
     var body: some View {
-        DirectionDetailPage(fixture.trainLabel, section: fixture.trainingLoadLabel, calendarBack: true, trailing: .more) {
+        DirectionDetailPage("train", section: "training_load", calendarBack: true, trailing: .more) {
             DirectionDetailPair {
-                dial(fixture.cardio)
-                dial(fixture.muscular).directionRoute(.muscleGroups, id: "direction.load.muscular")
+                dial(data.cardio)
+                dial(data.muscular).directionRoute(.muscleGroups, id: "direction.load.muscular")
             }
-            section(fixture.cardioLabel) {
+            section("cardio") {
                 DirectionDetailPair {
-                    DirectionMetricTile(fixture.activeTimeTile)
-                    DirectionMetricTile(fixture.activeEnergyTile)
+                    DirectionMetricTile(activeTimeTile)
+                    DirectionMetricTile(activeEnergyTile)
                 }
                 DirectionDetailPair {
-                    DirectionMetricTile(fixture.vo2MaxTile)
-                    DirectionMetricTile(fixture.hrRecoveryTile)
+                    DirectionMetricTile(vo2MaxTile)
+                    DirectionMetricTile(hrRecoveryTile)
                 }
             }
-            section(fixture.strengthLabel) {
+            section("strength") {
                 DirectionDetailPair {
-                    DirectionMetricTile(fixture.totalSetsTile)
-                    DirectionMetricTile(fixture.volumeTile)
+                    DirectionMetricTile(totalSetsTile)
+                    DirectionMetricTile(volumeTile)
                 }
             }
             freshness.directionRoute(.muscleGroups, id: "direction.load.freshness")
         }
+    }
+
+    private var activeTimeTile: DirectionDetailMetric {
+        .init(title: "active_time", icon: .clock, value: data.activeTime.formatted(.time(pattern: .hourMinute)),
+              unit: format.text("unit_h"), delta: format.percentChange(data.timeDelta, locale: locale), state: .recovery)
+    }
+
+    private var activeEnergyTile: DirectionDetailMetric {
+        .init(title: "active_energy", icon: .flame, value: format.integer(data.activeEnergy, locale: locale),
+              unit: format.text("unit_kcal"), delta: format.percentChange(data.energyDelta, locale: locale), state: .recovery)
+    }
+
+    private var vo2MaxTile: DirectionDetailMetric {
+        .init(title: "vo2_max", icon: .wind, value: data.vo2.formatted(), unit: format.text("oxygen_uptake_unit"), delta: "", state: nil)
+    }
+
+    private var hrRecoveryTile: DirectionDetailMetric {
+        .init(title: "hr_recovery", icon: .heart, value: data.hrRecovery.formatted(), unit: format.text("unit_bpm"),
+              delta: format.signed(data.hrDelta, locale: locale), state: .recovery)
+    }
+
+    private var totalSetsTile: DirectionDetailMetric {
+        .init(title: "total_sets", icon: .dumbbell, value: data.sets.formatted(), unit: "",
+              delta: format.text("day_count", data.comparisonDays), state: nil)
+    }
+
+    private var volumeTile: DirectionDetailMetric {
+        .init(title: "volume", icon: .chart, value: format.integer(data.volume, locale: locale), unit: UnitMass.kilograms.symbol,
+              delta: format.percentChange(data.volumeDelta, locale: locale), state: .recovery)
     }
 
     private func section(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
@@ -38,7 +68,7 @@ struct DirectionTrainLoad: View {
             HStack {
                 Text(title, tableName: "Direction").directionText(.titleSection).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Text(fixture.editLabel, tableName: "Direction").directionText(.label).foregroundStyle(DirectionColor.muted)
+                Text("edit", tableName: "Direction").directionText(.label).foregroundStyle(DirectionColor.muted)
                     .padding(.leading, DirectionSurfaceMetrics.tileGap)
                     .frame(minWidth: DirectionHeight.hitArea, minHeight: DirectionHeight.hitArea, alignment: .trailing)
                     .contentShape(Rectangle())
@@ -50,21 +80,21 @@ struct DirectionTrainLoad: View {
         }
     }
 
-    private func dial(_ data: DirectionLoadFixture.DirectionDial) -> some View {
+    private func dial(_ dial: DirectionLoadDialData) -> some View {
         DirectionCard {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
-                        Text(data.title, tableName: "Direction").directionText(.labelStrong)
+                        Text(dial.title, tableName: "Direction").directionText(.labelStrong)
                         Spacer()
                         DirectionIconView(.right, size: DirectionSurfaceMetrics.smallIcon).foregroundStyle(DirectionColor.inactive).accessibilityHidden(true)
                     }
-                    DirectionDetailState(format.text(data.state), tint: data.tint, style: .cardTitle)
+                    DirectionDetailState(format.text(dial.state), tint: dial.tint, style: .cardTitle)
                 }.frame(minHeight: metrics.loadTop - metrics.cardTop, alignment: .top)
                 VStack(spacing: 0) {
-                    DirectionLoadDial(data.title, value: data.value.formatted(), position: data.position, domain: 0...1,
-                                      optimal: data.band, tint: data.tint, compact: true)
-                    Text(String(format.text(fixture.optimalLoadRangeFormat, data.optimal.lowerBound.formatted(), data.optimal.upperBound.formatted())))
+                    DirectionLoadDial(dial.title, value: dial.value.formatted(), position: dial.position, domain: 0...1,
+                                      optimal: dial.band, tint: dial.tint, compact: true)
+                    Text(String(format.text("optimal_load_range", dial.optimal.lowerBound.formatted(), dial.optimal.upperBound.formatted())))
                         .directionText(.small).foregroundStyle(DirectionColor.muted)
                         .padding(.top, metrics.loadCaptionTop - metrics.loadDiameter)
                 }
@@ -78,7 +108,7 @@ struct DirectionTrainLoad: View {
     private var freshness: some View {
         DirectionDetailCard(height: metrics.freshnessHeight) {
             HStack {
-                Text(fixture.muscleFreshnessLabel, tableName: "Direction").directionText(.cardTitle)
+                Text("muscle_freshness", tableName: "Direction").directionText(.cardTitle)
                 Spacer()
                 DirectionIconView(.right, size: DirectionSurfaceMetrics.smallIcon).foregroundStyle(DirectionColor.inactive).accessibilityHidden(true)
             }.padding(.bottom, DirectionSurfaceMetrics.tileGap)
@@ -86,10 +116,10 @@ struct DirectionTrainLoad: View {
                 ForEach([0, 2], id: \.self) { first in
                     GridRow {
                         ForEach(first..<(first + 2), id: \.self) { index in
-                            let row = fixture.freshness[index]
+                            let row = data.freshness[index]
                             let value = row.percent.formatted() + " " + NumberFormatter().percentSymbol
                             VStack(spacing: 0) {
-                                // 133:1063 / 133:1068: the percentages are Inter Regular 11 (Direction/Small).
+                                // 133:1063 / 133:1068: the percentages are Direction/Small.
                                 DirectionDetailHeading(row.title, note: value, style: .labelMedium, noteStyle: .small)
                                 DirectionRulerGauge(row.title, value: value, fraction: CGFloat(row.percent) / 100, tint: row.tint, indicator: .fill)
                             }
@@ -102,7 +132,8 @@ struct DirectionTrainLoad: View {
     }
 }
 
+#if DEBUG
 #Preview {
-    DirectionTrainLoad().directionPresented(typeface: .inter)
+    DirectionTrainLoad(data: DirectionDeviceFixtures.device.loadData).directionPresented()
 }
 #endif

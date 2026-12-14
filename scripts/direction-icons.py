@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile the Direction SVG sources into Debug-only Swift geometry."""
+"""Compile the Direction SVG sources into Swift geometry for the Direction view layer."""
 import argparse
 import json
 import math
@@ -14,7 +14,7 @@ OUTPUT = ROOT / "Ryft/Direction/Design/Generated"
 NUMBER = re.compile(r"[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?")
 SEPARATORS = re.compile(r"[ \t\r\n,]*")
 ARITY = dict(M=2, L=2, H=1, V=1, C=6, S=4, Q=4, A=7)
-HEADER = "// Regenerate with make direction-icons.\n#if DEBUG\nimport SwiftUI\n\n"
+HEADER = "// Regenerate with make direction-icons.\nimport SwiftUI\n\n"
 
 
 def num(value):
@@ -331,7 +331,7 @@ def main():
                 path.unlink()
     for name, generate in generators.items():
         file = OUTPUT / (name + ".swift")
-        expected = (HEADER + "\n".join(generate()) + "\n#endif\n").encode()
+        expected = (HEADER + "\n".join(generate()) + "\n").encode()
         if not file.exists() or file.read_bytes() != expected:
             if args.check:
                 stale.append(name)

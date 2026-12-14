@@ -11,7 +11,9 @@ struct DirectionShellTests {
         let suite = "direction.shell.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let root = DirectionRoot(defaults: DirectionDefaults(store: defaults), arguments: ["RYFT", "-DirectionStart", "app"])
+        let settings = DirectionDefaults(store: defaults)
+        let store = DirectionScenarioStore(options: .init(start: .app), defaults: settings, comingSoon: [])
+        let root = DirectionRoot(defaults: settings, arguments: [], store: store)
         try await HostedWindow.run(width: 393, height: 852, root) { window in
             @MainActor func tab(_ name: String) -> HostedWindow.Node? {
                 window.nodes().first { $0.identifier == "direction.tab.\(name)" }
@@ -61,7 +63,9 @@ struct DirectionShellTests {
         let suite = "direction.shell.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let root = DirectionRoot(defaults: DirectionDefaults(store: defaults), arguments: ["RYFT", "-DirectionStart", "app"])
+        let settings = DirectionDefaults(store: defaults)
+        let store = DirectionScenarioStore(options: .init(start: .app), defaults: settings, comingSoon: [])
+        let root = DirectionRoot(defaults: settings, arguments: [], store: store)
         try await HostedWindow.run(width: 393, height: 852, root) { window in
             try await window.wait("Today selected") {
                 window.nodes().contains { $0.identifier == "direction.tab.today" && $0.isSelected }
@@ -116,7 +120,7 @@ struct DirectionShellTests {
         defer { defaults.removePersistentDomain(forName: suite) }
         let settings = DirectionDefaults(store: defaults)
         let arguments = ["RYFT", "-DirectionStart", "app"]
-        let store = DirectionScenarioStore(options: .parse(arguments), defaults: settings)
+        let store = DirectionScenarioStore(options: .parse(arguments), defaults: settings, comingSoon: [])
         let root = DirectionRoot(defaults: settings, arguments: arguments, store: store)
         try await withKeyWindow(root) { window in try await body(window, store) }
     }
@@ -169,10 +173,9 @@ struct DirectionShellTests {
     // The app removes its shell at Welcome. Keeping it mounted makes stale tab state observable after Reset.
     private struct MountedShell: View {
         let store: DirectionScenarioStore
-        @State private var sheet: DirectionShellSheet?
 
         var body: some View {
-            DirectionAppShell(store: store, sheet: $sheet).directionPresented()
+            DirectionScenarioShell(store: store).directionPresented()
         }
     }
 
@@ -232,7 +235,7 @@ struct DirectionShellTests {
         let suite = "direction.shell.reset." + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let store = DirectionScenarioStore(options: .init(start: .app), defaults: DirectionDefaults(store: defaults))
+        let store = DirectionScenarioStore(options: .init(start: .app), defaults: DirectionDefaults(store: defaults), comingSoon: [])
         try await withKeyWindow(MountedShell(store: store)) { window in
             try await selectTemperature(in: window)
             try await DirectionShot.Screen.ryftAge.open(in: window)
@@ -285,27 +288,40 @@ struct DirectionShellTests {
         }
     }
 
-    @Test("Train uses the fixture comparison period in both languages")
+    @Test("Train uses the input's comparison period in both languages")
     func trainComparisonCaption() {
-        let fixture = DirectionDeviceFixtures(comparisonDays: 14)
-        #expect(fixture.performanceCaption(locale: Locale(identifier: "en_US")) == "+12% vs. prior 14d")
-        #expect(fixture.performanceCaption(locale: Locale(identifier: "de_DE")) == "+12\u{00A0}% ggü. 14 T. davor")
+        let train = DirectionDeviceFixtures(comparisonDays: 14).trainData
+        #expect(train.comparisonDays == 14)
+        #expect(DirectionTrain.performanceCaption(train.performanceDelta, days: train.comparisonDays, locale: Locale(identifier: "en_US"))
+            == "+12% vs. prior 14d")
+        #expect(DirectionTrain.performanceCaption(train.performanceDelta, days: train.comparisonDays, locale: Locale(identifier: "de_DE"))
+            == "+12\u{00A0}% ggü. 14 T. davor")
     }
 
     @Test("Device dates follow the tab language across regions and compact values keep their frame notation")
     func deviceReadoutFormats() {
-        let fixture = DirectionDeviceFixtures.device
-        #expect(fixture.dateLabel(locale: Locale(identifier: "en_DE")) == "Sat, Dec 12")
-        #expect(fixture.dateLabel(locale: Locale(identifier: "de_US")) == "Sa., 12. Dez.")
+        let today = DirectionDeviceFixtures.device.today
+        let format = DirectionDetailFormat.self
+        #expect(format.dayLabel(today.day, locale: Locale(identifier: "en_DE")) == "Sat, Dec 12")
+        #expect(format.dayLabel(today.day, locale: Locale(identifier: "de_US")) == "Sa., 12. Dez.")
         let english = Locale(identifier: "en_US")
         let german = Locale(identifier: "de_DE")
-        #expect(fixture.signedDelta(locale: english) == "+9%")
-        #expect(DirectionDeviceFixtures.percent(fixture.sleepScore, locale: english) == "91%")
-        #expect(fixture.durationLabel(locale: english) == "7h 32m")
-        #expect(DirectionDetailFormat.decimal(DirectionAgeFixture().age, locale: english) == "28.4")
-        #expect(DirectionDetailFormat.decimal(DirectionAgeFixture().age, locale: german) == "28,4")
-        #expect(DirectionRecoveryFixture(locale: german).respiration.value == "14,2")
-        #expect(DirectionRecoveryFixture(locale: german).skinTempTile.value == "−0,2")
+        #expect(format.percentChange(today.hrvDelta, locale: english) == "+9%")
+        #expect(format.percent(today.night.score, locale: english) == "91%")
+        #expect(format.duration(today.night.duration, locale: english) == "7h 32m")
+        #expect(format.decimal(DirectionDeviceFixtures.device.ageData.age, locale: english) == "28.4")
+        #expect(format.decimal(DirectionDeviceFixtures.device.ageData.age, locale: german) == "28,4")
+        let recovery = DirectionDeviceFixtures.device.recoveryData
+        #expect(DirectionDetailMetric.respiration(recovery.respiratoryRate, status: recovery.respiratoryStatus, locale: german).value == "14,2")
+        #expect(DirectionDetailMetric.skinTemperature(recovery.skinTemperatureDelta, status: recovery.skinTemperatureStatus, locale: german).value == "−0,2")
+    }
+
+    @Test("A clock time is 24-hour with two digits, whatever the host's time zone")
+    func clockTimes() {
+        #expect(DirectionDetailFormat.clock(DateComponents(hour: 7, minute: 12)) == "07:12")
+        #expect(DirectionDetailFormat.clock(DateComponents(hour: 23, minute: 38)) == "23:38")
+        #expect(DirectionDetailFormat.clock(minutes: 22 * 60 + 50) == "22:50")
+        #expect(DirectionDetailFormat.clock(minutes: 0) == "00:00")
     }
 
     @Test("Specimen opens from the Debug controls")

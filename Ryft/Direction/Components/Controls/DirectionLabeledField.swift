@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionLabeledField: View {
@@ -57,6 +56,7 @@ struct DirectionLabeledField: View {
     }
 }
 
+#if DEBUG
 #Preview {
     DirectionComponentSpecimen.inputField.preview
 }

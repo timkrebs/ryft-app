@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 enum DirectionFocusMetric: String, CaseIterable {
@@ -20,13 +19,12 @@ enum DirectionFocusMetric: String, CaseIterable {
 
 struct DirectionHealth: View {
     @Environment(\.locale) private var locale
-    private let fixture: DirectionDeviceFixtures
+    private let health: DirectionHealthData
     @Environment(\.dynamicTypeSize) private var typeSize
     @Binding private var selected: DirectionFocusMetric
-    private var health: DirectionHealthFixture { fixture.health }
 
-    init(fixture: DirectionDeviceFixtures, selected: Binding<DirectionFocusMetric>) {
-        self.fixture = fixture
+    init(data: DirectionHealthData, selected: Binding<DirectionFocusMetric>) {
+        health = data
         _selected = selected
     }
 
@@ -34,7 +32,7 @@ struct DirectionHealth: View {
         VStack(spacing: DirectionSpacing.cardGap) {
             focus
             heart
-            DirectionHealthTiles(fixture: fixture)
+            DirectionHealthTiles(data: health)
             timeline
         }
     }
@@ -90,12 +88,12 @@ struct DirectionHealth: View {
     private func heartRow(hrv: Bool) -> some View {
         let metric: DirectionFocusMetric = hrv ? .hrv : .rhr
         let title: LocalizedStringKey = hrv ? "hrv" : "resting_heart_rate"
-        let value = (hrv ? fixture.hrv : health.restingHeartRate).formatted()
+        let value = (hrv ? health.hrv : health.restingHeartRate).formatted()
         let unit = hrv ? UnitDuration.milliseconds.symbol : String(localized: "unit_bpm", table: "Direction")
         let bpm = health.heartRateDelta.formatted().replacingOccurrences(of: "-", with: "−")
-        let signed = hrv ? fixture.signedDelta(locale: locale)
+        let signed = hrv ? DirectionDetailFormat.percentChange(health.hrvDelta, locale: locale)
             : String.localizedStringWithFormat(String(localized: "heart_rate_bpm", table: "Direction"), bpm)
-        let delta = String.localizedStringWithFormat(String(localized: "delta_vs_days", table: "Direction"), signed, fixture.comparisonDays.formatted())
+        let delta = String.localizedStringWithFormat(String(localized: "delta_vs_days", table: "Direction"), signed, health.comparisonDays.formatted())
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: DirectionSurfaceMetrics.iconGap) {
                 metric.icon(size: DirectionSurfaceMetrics.smallIcon, measurement: true).accessibilityHidden(true)
@@ -136,7 +134,7 @@ struct DirectionHealth: View {
                         .accessibilityHidden(true)
                     Text("sleep", tableName: "Direction").directionText(.labelMedium)
                     Spacer(minLength: 0)
-                    Text(String(fixture.durationLabel(locale: locale)))
+                    Text(String(DirectionDetailFormat.duration(health.sleepDuration, locale: locale)))
                         .directionText(.label).foregroundStyle(DirectionColor.muted)
                     DirectionIconView(.right).accessibilityHidden(true)
                 }
@@ -151,10 +149,14 @@ struct DirectionHealth: View {
     }
 }
 
+#if DEBUG
 #Preview {
     @Previewable @State var selected = DirectionFocusMetric.hrv
-    DirectionTabPage(.health, fixture: .device) { DirectionHealth(fixture: .device, selected: $selected) }
+    DirectionTabPage(.health, day: DirectionDeviceFixtures.device.day) {
+        DirectionHealth(data: DirectionDeviceFixtures.device.healthData, selected: $selected)
+    }
         .directionTabScroll()
-        .directionPresented(typeface: .inter)
+        .environment(\.directionProfileInitials, DirectionProfileFixtures.data.initials)
+        .directionPresented()
 }
 #endif

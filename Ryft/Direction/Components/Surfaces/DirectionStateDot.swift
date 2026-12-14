@@ -1,11 +1,9 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionStateDot: View {
     private let tint: Color
     private let style: DirectionTextStyle
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.directionTypeface) private var typeface
 
     init(_ tint: Color, alignedTo style: DirectionTextStyle) {
         self.tint = tint
@@ -17,7 +15,7 @@ struct DirectionStateDot: View {
             .frame(width: DirectionControlMetrics.dot, height: DirectionControlMetrics.dot)
             .accessibilityHidden(true)
         if typeSize.isAccessibilitySize {
-            let font = style.uiFont(typeface, scaledSize: style.scaledSize(for: typeSize))
+            let font = style.uiFont(scaledSize: style.scaledSize(for: typeSize))
             dot.alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + font.capHeight / 2 }
         } else {
             dot
@@ -47,6 +45,7 @@ struct DirectionDetailState: View {
     }
 }
 
+#if DEBUG
 #Preview {
     VStack(alignment: .leading, spacing: DirectionControlMetrics.dotGap) {
         DirectionDetailState(68.formatted(), tint: DirectionColor.recovery, style: .label)

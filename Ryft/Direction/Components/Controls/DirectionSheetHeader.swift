@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionSheetHeader: View {
@@ -44,6 +43,7 @@ struct DirectionSheetHeader: View {
     }
 }
 
+#if DEBUG
 #Preview {
     DirectionComponentSpecimen.sheetHeader.preview
 }

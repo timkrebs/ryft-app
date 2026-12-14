@@ -25,36 +25,30 @@ struct DirectionTrainFixture {
     ]
 }
 
-struct DirectionMealFixture {
-    let title: LocalizedStringKey
-    let foods: LocalizedStringKey
-    let kcal: Int
-    let badgeMinWidth: CGFloat
-    let icon: DirectionIcon
-}
-
 struct DirectionFuelFixture {
     let eaten = 1845
     let burned = 2382
     let remaining = 537
     let meals = [
-        DirectionMealFixture(title: "breakfast", foods: "greek_yogurt_berries_oats", kcal: 420,
-                             badgeMinWidth: DirectionFuelMetrics.breakfastBadgeWidth, icon: .bowl),
-        DirectionMealFixture(title: "lunch", foods: "chicken_bowl_quinoa_vegetables", kcal: 640,
-                             badgeMinWidth: DirectionFuelMetrics.lunchBadgeWidth, icon: .fork),
-        DirectionMealFixture(title: "dinner", foods: "salmon_rice_broccoli", kcal: 785,
-                             badgeMinWidth: DirectionFuelMetrics.dinnerBadgeWidth, icon: .bowl),
+        DirectionMeal(title: "breakfast", foods: "greek_yogurt_berries_oats", kcal: 420,
+                      badgeMinWidth: DirectionFuelMetrics.breakfastBadgeWidth, icon: .bowl),
+        DirectionMeal(title: "lunch", foods: "chicken_bowl_quinoa_vegetables", kcal: 640,
+                      badgeMinWidth: DirectionFuelMetrics.lunchBadgeWidth, icon: .fork),
+        DirectionMeal(title: "dinner", foods: "salmon_rice_broccoli", kcal: 785,
+                      badgeMinWidth: DirectionFuelMetrics.dinnerBadgeWidth, icon: .bowl),
     ]
 
-    let macros: [(title: LocalizedStringKey, grams: Int, goal: Int, fill: CGFloat, tint: Color)]
+    let macros: [DirectionMacro]
 
     init(fatTint: Color = DirectionFuelMetrics.fat) {
         macros = [
-            ("protein", 112, 160, 123.2 / 176, DirectionColor.strain),
-            ("carbs", 198, 260, 134.031 / 176, DirectionColor.carbon),
-            ("fat", 64, 90, 125.156 / 176, fatTint),
+            DirectionMacro(title: "protein", grams: 112, goal: 160, fill: 123.2 / 176, tint: DirectionColor.strain),
+            DirectionMacro(title: "carbs", grams: 198, goal: 260, fill: 134.031 / 176, tint: DirectionColor.carbon),
+            DirectionMacro(title: "fat", grams: 64, goal: 90, fill: 125.156 / 176, tint: fatTint),
         ]
     }
+
+    var data: DirectionFuelData { DirectionFuelData(eaten: eaten, burned: burned, remaining: remaining, meals: meals, macros: macros) }
 }
 
 struct DirectionHealthFixture {

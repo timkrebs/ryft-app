@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 enum DirectionControlMetrics {
@@ -78,4 +77,3 @@ enum DirectionControlMetrics {
     static let circleIcon: CGFloat = 20 // 131:632 and 131:913
     static let closeDiameter: CGFloat = 36
 }
-#endif

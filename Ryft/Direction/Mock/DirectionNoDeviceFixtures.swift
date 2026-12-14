@@ -30,30 +30,21 @@ enum DirectionNoDeviceFixtures {
     // 139:1657.svg, ordinates measured upwards from the baseline.
     static let trend: [Double] = [0, 6, 4, 16, 10, 24, 20]
 
-    static var rangeLabel: String { DirectionDetailFormat.text("range_61_75", range.lowerBound, range.upperBound) }
-    static var times: String { DirectionDetailFormat.text("sleep_time_range", DirectionProfileFixtures.clock(bedtime), DirectionProfileFixtures.clock(wake)) }
-    static var sleepSummary: String {
-        DirectionDetailFormat.text("23_10_06_50_good", DirectionProfileFixtures.clock(bedtime), DirectionProfileFixtures.clock(wake),
-                                   DirectionDetailFormat.text("good"))
+    /// What the entry forms open with.
+    static var entry: DirectionNoDeviceEntry {
+        DirectionNoDeviceEntry(sleep: sleepRating, rested: restedRating, soreness: soreness, quality: quality, bedtime: bedtime, wake: wake)
     }
 
-    static var consistency: String { DirectionDetailFormat.text("bedtime_within_35_min_on_5_of_7_nights", windowMinutes.formatted(), consistentNights, nights) }
-}
-
-enum DirectionSoreness: String, CaseIterable {
-    case none, little = "a_little", lot = "a_lot"
-}
-
-enum DirectionSleepQuality: String, CaseIterable {
-    case poor, ok = "sleep_quality_ok", good, great
-}
-
-struct DirectionNoDeviceEntry {
-    var sleep = DirectionNoDeviceFixtures.sleepRating
-    var rested = DirectionNoDeviceFixtures.restedRating
-    var soreness = DirectionNoDeviceFixtures.soreness
-    var quality = DirectionNoDeviceFixtures.quality
-    var bedtime = DirectionNoDeviceFixtures.bedtime
-    var wake = DirectionNoDeviceFixtures.wake
+    static var data: DirectionNoDeviceData {
+        let device = DirectionDeviceFixtures.device
+        return DirectionNoDeviceData(day: device.day, checkInSeconds: seconds, ratings: ratings, readiness: readiness,
+                                     readinessEstimate: DirectionDetailFormat.text("moderate_to_high"), range: range,
+                                     morningBand: morningBand, checkedBand: checkedBand, needle: needle, consistencyFill: consistencyFill,
+                                     bedtime: bedtime, wake: wake, asleep: asleep, quality: quality, need: need, debt: debt,
+                                     windowMinutes: windowMinutes, consistentNights: consistentNights, nights: nights, days: days,
+                                     sleepBars: sleepBars, healthBars: healthBars, trend: trend,
+                                     workoutType: DirectionDetailFormat.text("strength"), workoutMinutes: device.workoutMinutes,
+                                     exertion: device.exertion)
+    }
 }
 #endif

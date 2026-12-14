@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionActionButton: View {
@@ -27,15 +26,30 @@ struct DirectionActionButton: View {
 
 struct DirectionPrimaryButton: View {
     private let title: LocalizedStringKey
+    private let comingSoon: Bool
     private let action: () -> Void
 
-    init(_ title: LocalizedStringKey, action: @escaping () -> Void) {
+    init(_ title: LocalizedStringKey, comingSoon: Bool = false, action: @escaping () -> Void) {
         self.title = title
+        self.comingSoon = comingSoon
         self.action = action
     }
 
     var body: some View {
-        DirectionActionButton(title: title, fill: DirectionColor.volt, ink: DirectionColor.carbon, action: action)
+        if comingSoon {
+            VStack(spacing: DirectionControlMetrics.tickGap) {
+                Text(title, tableName: "Direction").directionText(.button)
+                DirectionComingSoonTag()
+            }
+            .padding(.horizontal, DirectionSpacing.controlPadding)
+            .padding(.vertical, DirectionControlMetrics.tickGap)
+            .frame(minWidth: DirectionHeight.hitArea, maxWidth: .infinity, minHeight: DirectionHeight.primaryButton)
+            .multilineTextAlignment(.center)
+            .background(DirectionControlMetrics.activeTab, in: Capsule())
+            .accessibilityElement(children: .combine)
+        } else {
+            DirectionActionButton(title: title, fill: DirectionColor.volt, ink: DirectionColor.carbon, action: action)
+        }
     }
 }
 
@@ -81,6 +95,7 @@ struct DirectionQuietButton: View {
     }
 }
 
+#if DEBUG
 #Preview {
     VStack {
         DirectionComponentSpecimen.buttonPrimary.preview

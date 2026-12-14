@@ -1,5 +1,5 @@
 // The prototype's controls, opened by a shake (owner prompt → "Entry: how it runs on the iPhone"; entry.md §2.4): the
-// scenario, where it starts, the typeface, "Reset the prototype" and "Open the current app". Debug only, English,
+// scenario, where it starts, "Reset the prototype" and "Open the current app". Debug only, English,
 // verbatim, as the current app's Debug rows are; never in a string catalog. No SF Symbols.
 #if DEBUG
 import SwiftUI
@@ -54,13 +54,6 @@ struct DirectionControlsSheet: View {
                 } label: {
                     Text(verbatim: "Start")
                 }
-                Picker(selection: $store.typeface) {
-                    ForEach(DirectionTypeface.allCases, id: \.self) { typeface in
-                        Text(verbatim: Self.title(typeface)).tag(typeface)
-                    }
-                } label: {
-                    Text(verbatim: "Typeface")
-                }
             } footer: {
                 Text(verbatim: "Debug builds only. These choices last until RYFT closes.")
             }
@@ -100,12 +93,6 @@ struct DirectionControlsSheet: View {
         }
     }
 
-    private static func title(_ typeface: DirectionTypeface) -> String {
-        switch typeface {
-        case .system: return "System"
-        case .inter: return "Inter"
-        }
-    }
 }
 
 #Preview("Controls") {
@@ -113,9 +100,8 @@ struct DirectionControlsSheet: View {
         .directionPresented()
 }
 
-#Preview("Controls, Inter and offline") {
-    DirectionControlsSheet(store: DirectionScenarioStore(options: DirectionLaunchOptions(scenario: .offline, start: .app, typeface: .inter),
-                                                         defaults: .standard))
+#Preview("Controls, offline") {
+    DirectionControlsSheet(store: DirectionScenarioStore(options: DirectionLaunchOptions(scenario: .offline, start: .app), defaults: .standard))
         .directionPresented()
 }
 #endif

@@ -1,11 +1,13 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionSelectActivity: View {
-    var noResults = false
-    var close: (() -> Void)?
+    private let data: DirectionActivityData
+    private let effort: DirectionEffortData
+    /// What the search found nothing for, when `noResults`.
+    private let query: String
+    private let noResults: Bool
+    private let close: (() -> Void)?
 
-    private let fixture = DirectionActivityFixture()
     private let metrics = DirectionCoverMetrics.self
     @State private var path: [DirectionRoute] = []
     @State private var selected: Int?
@@ -13,11 +15,19 @@ struct DirectionSelectActivity: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    init(data: DirectionActivityData, effort: DirectionEffortData, query: String, noResults: Bool = false, close: (() -> Void)? = nil) {
+        self.data = data
+        self.effort = effort
+        self.query = query
+        self.noResults = noResults
+        self.close = close
+    }
+
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: 0) {
-                    DirectionCoverHeader(fixture.title) { if let close { close() } else { dismiss() } }
+                    DirectionCoverHeader("select_activity") { if let close { close() } else { dismiss() } }
                     chips
                     if noResults {
                         emptyResult.padding(.top, DirectionStateMetrics.resultsGap)
@@ -34,7 +44,7 @@ struct DirectionSelectActivity: View {
             .directionCoverSurface()
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: DirectionRoute.self) { _ in
-                DirectionEffort()
+                DirectionEffort(data: effort)
                     .toolbar(.hidden, for: .navigationBar)
                     .background { DirectionBackSwipe().allowsHitTesting(false) }
             }
@@ -42,7 +52,7 @@ struct DirectionSelectActivity: View {
     }
 
     private var emptyResult: some View {
-        let title = DirectionDetailFormat.text("nothing_called_padel", DirectionStateFixtures.query)
+        let title = DirectionDetailFormat.text("no_results_for_query", query)
         return DirectionEmptyState(title: Text(String(title)), message: Text("try_another_word_or_log_it_as_other", tableName: "Direction"),
                                   icon: .search, layout: .results, onGround: true,
                                   action: ("use_other", { withTransaction(\.disablesAnimations, reduceMotion) { path.append(.effort) } }))
@@ -51,8 +61,8 @@ struct DirectionSelectActivity: View {
     private var chips: some View {
         ScrollView(.horizontal) {
             HStack(spacing: metrics.filterGap) {
-                ForEach(fixture.chips.indices, id: \.self) { index in
-                    let item = fixture.chips[index]
+                ForEach(data.chips.indices, id: \.self) { index in
+                    let item = data.chips[index]
                     DirectionFilterChip(item.title, selected: selected == index, width: item.width, large: true) { if !noResults { selected = index } }
                 }
             }.padding(.horizontal, DirectionSpacing.controlPadding)
@@ -61,8 +71,8 @@ struct DirectionSelectActivity: View {
 
     private var groups: some View {
         VStack(spacing: 0) {
-            ForEach(fixture.groups.indices, id: \.self) { index in
-                let group = fixture.groups[index]
+            ForEach(data.groups.indices, id: \.self) { index in
+                let group = data.groups[index]
                 Text(group.title, tableName: "Direction").directionText(.labelMedium).foregroundStyle(DirectionColor.muted)
                     .padding(.leading, DirectionSpacing.titlePadding)
                     .frame(maxWidth: .infinity, minHeight: metrics.groupLabel, alignment: .topLeading)
@@ -97,10 +107,10 @@ struct DirectionSelectActivity: View {
                 DirectionIconView(.search, size: DirectionControlMetrics.circleIcon)
                     .foregroundStyle(noResults ? DirectionColor.carbon : DirectionColor.muted).accessibilityHidden(true)
                 if noResults {
-                    Text(String(DirectionStateFixtures.query)).directionText(.bodyL).foregroundStyle(DirectionColor.carbon)
+                    Text(String(query)).directionText(.bodyL).foregroundStyle(DirectionColor.carbon)
                     Spacer()
                     DirectionIconView(.x, size: DirectionControlMetrics.circleIcon).accessibilityHidden(true)
-                } else { Text(fixture.search, tableName: "Direction").directionText(.bodyL) }
+                } else { Text("search_activities", tableName: "Direction").directionText(.bodyL) }
             }
             .padding(.leading, metrics.searchInset)
             .padding(.trailing, noResults ? DirectionSpacing.controlPadding : metrics.searchInset)
@@ -123,7 +133,10 @@ struct DirectionSelectActivity: View {
     }
 }
 
+#if DEBUG
 #Preview {
-    DirectionSelectActivity().directionPresented(typeface: .inter)
+    let device = DirectionDeviceFixtures.device
+    DirectionSelectActivity(data: device.activityData, effort: device.effortData, query: DirectionStateFixtures.data.searchQuery)
+        .directionPresented()
 }
 #endif

@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionSettingsRow: View {
@@ -18,10 +17,11 @@ struct DirectionSettingsRow: View {
     private let tint: Color
     private let tile: Color
     private let accessory: DirectionAccessory
+    private let comingSoon: Bool
 
     init(_ title: LocalizedStringKey, icon: DirectionIcon? = nil, subtitle: String? = nil, value: LocalizedStringKey? = nil,
          formattedValue: String? = nil, stateDot: Color? = nil, tint: Color = DirectionColor.carbon, tile: Color = DirectionColor.cloud,
-         accessory: DirectionAccessory) {
+         accessory: DirectionAccessory, comingSoon: Bool = false) {
         self.stateDot = stateDot
         self.title = title
         self.icon = icon
@@ -31,6 +31,7 @@ struct DirectionSettingsRow: View {
         self.tint = tint
         self.tile = tile
         self.accessory = accessory
+        self.comingSoon = comingSoon
     }
 
     var body: some View {
@@ -48,16 +49,20 @@ struct DirectionSettingsRow: View {
             label.padding(.trailing, DirectionSpacing.controlPadding - DirectionSpacing.cardPadding)
                 .accessibilityElement(children: .combine)
         case let .chevron(action):
-            Button(action: action) {
-                HStack(spacing: DirectionSurfaceMetrics.valueChevronGap) {
-                    label
-                    DirectionIconView(.right, size: DirectionSurfaceMetrics.smallIcon)
-                        .foregroundStyle(DirectionColor.inactive).accessibilityHidden(true)
+            if comingSoon {
+                label.accessibilityElement(children: .combine)
+            } else {
+                Button(action: action) {
+                    HStack(spacing: DirectionSurfaceMetrics.valueChevronGap) {
+                        label
+                        DirectionIconView(.right, size: DirectionSurfaceMetrics.smallIcon)
+                            .foregroundStyle(DirectionColor.inactive).accessibilityHidden(true)
+                    }
+                    .frame(minHeight: subtitle == nil ? DirectionHeight.listRow : DirectionHeight.listRowTwoLines)
+                    .contentShape(Rectangle())
                 }
-                .frame(minHeight: subtitle == nil ? DirectionHeight.listRow : DirectionHeight.listRowTwoLines)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
         case let .contribution(delta, color):
             HStack {
                 label
@@ -84,6 +89,7 @@ struct DirectionSettingsRow: View {
                 Text(title, tableName: "Direction").directionText(.bodyLMedium)
                     .frame(minHeight: subtitle == nil ? nil : DirectionSurfaceMetrics.settingsTitleSlot, alignment: .topLeading)
                 if let subtitle { Text(String(subtitle)).directionText(.caption).foregroundStyle(DirectionColor.muted) }
+                if comingSoon, case .chevron = accessory { DirectionComingSoonTag() }
             }
             .padding(.vertical, subtitle == nil ? 0 : DirectionSurfaceMetrics.settingsTextTop)
             .frame(maxWidth: .infinity, minHeight: subtitle == nil ? nil : DirectionHeight.listRowTwoLines, alignment: .topLeading)
@@ -100,6 +106,7 @@ struct DirectionSettingsRow: View {
     }
 }
 
+#if DEBUG
 #Preview {
     VStack {
         DirectionComponentSpecimen.listRow.preview

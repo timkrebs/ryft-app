@@ -1,17 +1,17 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionRyftPlus: View {
-    @Environment(DirectionScenarioStore.self) private var scenario: DirectionScenarioStore?
-    private var loading: Bool { scenario?.scenario == .loading && scenario?.timing.isLoading(.ryftPlus) == true }
+    @Environment(\.directionLoading) private var prices
+    private var loading: Bool { prices.isLoading(.ryftPlus) }
 
-    @Environment(DirectionProfileStore.self) private var store
+    /// The features it adds and the plan chosen (the preferences' `yearly`).
+    let profile: DirectionProfileInput
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let metrics = DirectionProfileMetrics.self
 
     var body: some View {
-        let timing = loading ? scenario?.timing : nil
+        let waits = loading
         return VStack(spacing: metrics.contentTop) {
             DirectionCoverHeader(close: close)
             GeometryReader { viewport in
@@ -21,7 +21,7 @@ struct DirectionRyftPlus: View {
                         features.padding(.top, metrics.plusFeatureGap)
                         Group {
                             if loading {
-                                DirectionSkeleton(screen: .ryftPlus)
+                                DirectionSkeleton(screen: .ryftPlus, status: nil)
                                     .padding(.horizontal, DirectionSpacing.cardPadding - DirectionSpacing.controlPadding)
                             } else {
                                 HStack(spacing: metrics.planGap) {
@@ -52,7 +52,7 @@ struct DirectionRyftPlus: View {
             }
         }
         .directionCoverSurface()
-        .task(id: timing.map(ObjectIdentifier.init)) { await timing?.appear(.ryftPlus) }
+        .task(id: waits ? prices.run : nil) { if waits { await prices.appear(.ryftPlus) } }
     }
 
     private func close() {
@@ -76,7 +76,7 @@ struct DirectionRyftPlus: View {
     }
 
     private var features: some View {
-        let items = DirectionProfileFixtures.features
+        let items = profile.data.features
         return DirectionCard {
             VStack(spacing: 0) {
                 ForEach(items.indices, id: \.self) { index in
@@ -90,9 +90,9 @@ struct DirectionRyftPlus: View {
     }
 
     private func plan(yearly: Bool) -> some View {
-        let selected = store.settings.yearly == yearly
+        let selected = profile.settings.yearly == yearly
         let card = RoundedRectangle(cornerRadius: DirectionRadius.selectRow, style: .circular)
-        return Button { store.settings.yearly = yearly } label: {
+        return Button { profile.preferences.wrappedValue.yearly = yearly } label: {
             VStack(alignment: .leading, spacing: metrics.actionsGap) {
                 HStack(alignment: .top) {
                     Text(yearly ? "yearly" : "monthly", tableName: "Direction").directionText(.cardTitle)
@@ -120,7 +120,8 @@ struct DirectionRyftPlus: View {
     }
 }
 
+#if DEBUG
 #Preview {
-    DirectionRyftPlus().environment(DirectionProfileStore()).directionPresented(typeface: .inter)
+    DirectionRyftPlus(profile: DirectionProfileStore().input()).directionPresented()
 }
 #endif

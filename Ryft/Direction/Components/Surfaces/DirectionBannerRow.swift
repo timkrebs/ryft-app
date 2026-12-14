@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionBannerRow<Icon: View>: View {
@@ -67,6 +66,7 @@ struct DirectionBannerRow<Icon: View>: View {
     }
 }
 
+#if DEBUG
 #Preview {
     DirectionComponentSpecimen.banner.preview
 }

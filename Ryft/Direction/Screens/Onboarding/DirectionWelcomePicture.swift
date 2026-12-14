@@ -1,10 +1,10 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionWelcomePicture: View {
     let page: DirectionWelcomePage
+    /// The sample values the pictures draw.
+    let data: DirectionOnboardingData
     private let metrics = DirectionOnboardingMetrics.self
-    private let fixture = DirectionOnboardingFixtures.self
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -29,19 +29,19 @@ struct DirectionWelcomePicture: View {
         }
     }
 
-    private var bedtime: String { DirectionProfileFixtures.clock(fixture.bedtime) }
-    private var wake: String { DirectionProfileFixtures.clock(fixture.wakeTime) }
+    private var bedtime: String { DirectionDetailFormat.clock(minutes: data.bedtime) }
+    private var wake: String { DirectionDetailFormat.clock(minutes: data.wakeTime) }
 
     @ViewBuilder private var tiles: some View {
         switch page {
         case .recovery:
-            compact("sleep", value: fixture.sleep.formatted() + " " + percentSymbol) { ring(fixture.sleepArc, tint: DirectionColor.sleep) }
-            compact("strain", value: DirectionDetailFormat.decimal(fixture.strain, locale: locale)) { ring(fixture.strainArc, tint: DirectionColor.strain) }
+            compact("sleep", value: data.sleep.formatted() + " " + percentSymbol) { ring(data.sleepArc, tint: DirectionColor.sleep) }
+            compact("strain", value: DirectionDetailFormat.decimal(data.strain, locale: locale)) { ring(data.strainArc, tint: DirectionColor.strain) }
         case .sleep:
-            compact("efficiency", value: fixture.efficiency.formatted() + " " + percentSymbol) { glyph(.gauge) }
+            compact("efficiency", value: data.efficiency.formatted() + " " + percentSymbol) { glyph(.gauge) }
             compact("bedtime", value: bedtime) { glyph(.bed) }
         case .strain:
-            let minutes = Duration.seconds(DirectionDeviceFixtures.device.workoutMinutes * 60)
+            let minutes = Duration.seconds(data.workoutMinutes * 60)
             compact("strength", value: minutes.formatted(.units(allowed: [.minutes], width: .abbreviated).locale(locale))) { glyph(.dumbbell) }
             compact("nutrition", value: DirectionDetailFormat.text("good")) { glyph(.bowl) }
         }
@@ -57,9 +57,9 @@ struct DirectionWelcomePicture: View {
 
     private var scoreValue: String {
         switch page {
-        case .recovery: fixture.recovery.formatted()
-        case .sleep: fixture.sleep.formatted()
-        case .strain: DirectionDetailFormat.decimal(fixture.strain, locale: locale)
+        case .recovery: data.recovery.formatted()
+        case .sleep: data.sleep.formatted()
+        case .strain: DirectionDetailFormat.decimal(data.strain, locale: locale)
         }
     }
 
@@ -84,7 +84,7 @@ struct DirectionWelcomePicture: View {
             }
             .frame(minHeight: metrics.recoveryScoreSlot, alignment: .topLeading)
             Canvas { context, size in
-                for bar in fixture.bars(for: page) {
+                for bar in data.bars(for: page) {
                     let rect = CGRect(x: bar.x * size.width / metrics.barSize.width, y: size.height - bar.height,
                                       width: metrics.barWidth, height: bar.height)
                     context.fill(Path(roundedRect: rect, cornerRadius: metrics.barWidth / 2), with: .color(ink.opacity(metrics.barOpacity)))
@@ -144,7 +144,7 @@ struct DirectionWelcomePicture: View {
                 switch page {
                 case .recovery:
                     DirectionDetailState(DirectionDetailFormat.text("recovery_is_high"), tint: DirectionColor.recovery, style: .bodyMStrong)
-                case .sleep: Text(String(DirectionDetailFormat.text("bed_by_22_50", bedtime))).directionText(.bodyMStrong)
+                case .sleep: Text(String(DirectionDetailFormat.text("bed_by_time", bedtime))).directionText(.bodyMStrong)
                 case .strain: Text("quick_add", tableName: "Direction").directionText(.bodyMStrong)
                 }
                 Text(String(summaryDetail)).directionText(.small).foregroundStyle(DirectionColor.muted)
@@ -158,13 +158,14 @@ struct DirectionWelcomePicture: View {
     private var summaryDetail: String {
         switch page {
         case .recovery: DirectionDetailFormat.text("a_good_day_for_a_hard_session")
-        case .sleep: DirectionDetailFormat.text("recommended_for_a_07_10_wake_up", wake)
+        case .sleep: DirectionDetailFormat.text("recommended_for_wake_time", wake)
         case .strain: DirectionDetailFormat.text("log_a_workout_a_meal_or_a_note")
         }
     }
 }
 
+#if DEBUG
 #Preview("Welcome · Sleep") {
-    DirectionWelcomePicture(page: .sleep).directionPresented()
+    DirectionWelcomePicture(page: .sleep, data: DirectionOnboardingFixtures.data).directionPresented()
 }
 #endif

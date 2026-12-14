@@ -1,6 +1,5 @@
 // The Direction prototype's shape tokens (handover §1, checked against figma/tokens.md → "Shape and spacing in
 // context"): screen padding, radii, heights and stroke widths, in points. A height that holds text is a minimum.
-#if DEBUG
 import CoreGraphics
 
 enum DirectionSpacing {
@@ -57,4 +56,3 @@ enum DirectionStroke {
     /// An icon's stroke at 20 pt; it scales with the icon (× size / 20).
     static let icon: CGFloat = 1.6
 }
-#endif

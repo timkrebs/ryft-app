@@ -103,6 +103,17 @@ extension DirectionShot.Screen {
         }
     }
 
+    var gatedEntries: Set<DirectionComingSoonArea> {
+        if let baseScreen { return baseScreen.gatedEntries }
+        return switch self {
+        case .fuel: [.fuel]
+        case .nutritionScore, .nutritionQuality: [.fuel, .nutrition]
+        case .ryftAge: [.ryftAge]
+        case .ryftPlus: [.plus]
+        default: []
+        }
+    }
+
     var activationPath: [String] {
         if let baseScreen { return baseScreen.activationPath }
         let profile = ["profile.avatar"]

@@ -1,27 +1,30 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionRecoveryError: View {
     @Environment(\.locale) private var locale
+    let day: Date
+    let requestID: String
     var back: (() -> Void)?
     let retry: () -> Void
 
     var body: some View {
-        let date = DirectionDeviceFixtures.device.dateLabel(locale: locale)
-        DirectionDetailPage("recovery", date: DirectionDetailFormat.text("today_sat_dec_12", date), back: back) {
+        let date = DirectionDetailFormat.dayLabel(day, locale: locale)
+        DirectionDetailPage("recovery", date: DirectionDetailFormat.text("today_date", date), back: back) {
             DirectionEmptyState(title: Text("couldn_t_load_this_page", tableName: "Direction"),
                                 message: Text("something_went_wrong_on_our_side_your_data_i", tableName: "Direction"),
                                 icon: .info, layout: .error, action: ("try_again", retry))
-            DirectionRequestDetails()
+            DirectionRequestDetails(requestID: requestID)
         }
     }
 }
 
 struct DirectionRequestDetails: View {
+    let requestID: String
+
     var body: some View {
         DirectionCard {
             VStack(spacing: 0) {
-                DirectionSettingsRow("request_id", formattedValue: DirectionStateFixtures.formattedID, accessory: .readout)
+                DirectionSettingsRow("request_id", formattedValue: DirectionDetailFormat.text("profile_request_id", requestID), accessory: .readout)
                     .directionProfileDivider()
                 DirectionSettingsRow("copy_details", accessory: .chevron {})
             }
@@ -33,14 +36,17 @@ struct DirectionRequestDetails: View {
 
 struct DirectionBusy: View {
     @Environment(\.locale) private var locale
-    let timing: DirectionStateTiming
+    /// The seconds left before RYFT tries again, and the whole wait.
+    let secondsRemaining: Int
+    let totalSeconds: Int
+    let requestID: String
 
     var body: some View {
         VStack(spacing: DirectionSpacing.cardGap) {
-            let countdown = DirectionDetailFormat.text("trying_again_in_30_seconds_you_stay_signed_i", Int64(timing.secondsRemaining))
+            let countdown = DirectionDetailFormat.text("retry_in_seconds", Int64(secondsRemaining))
             DirectionEmptyState(title: Text("ryft_is_busy_right_now", tableName: "Direction"), message: message(countdown),
                                 icon: .clock, layout: .error, footer: AnyView(track))
-            DirectionRequestDetails()
+            DirectionRequestDetails(requestID: requestID)
         }
     }
 
@@ -60,7 +66,7 @@ struct DirectionBusy: View {
 
     private var track: some View {
         let initial = DirectionStateMetrics.busyInitialFill
-        let remaining = CGFloat(timing.secondsRemaining) / CGFloat(DirectionTimingFixtures.busySeconds)
+        let remaining = CGFloat(secondsRemaining) / CGFloat(totalSeconds)
         return Capsule().fill(DirectionColor.cloud)
             .overlay(alignment: .leading) {
                 GeometryReader { proxy in
@@ -73,7 +79,9 @@ struct DirectionBusy: View {
 }
 
 struct DirectionSignedOut: View {
+    let requestID: String
     let signIn: () -> Void
+
     var body: some View {
         GeometryReader { proxy in
             ScrollView {
@@ -89,7 +97,7 @@ struct DirectionSignedOut: View {
                     Spacer(minLength: DirectionSpacing.controlPadding)
                     DirectionDarkButton("sign_in_with_apple", action: signIn)
                     DirectionSecondaryButton("continue_with_google", action: signIn).padding(.top, DirectionOnboardingMetrics.rowGap)
-                    Text(String(DirectionDetailFormat.text("request_id_a81f_c2", DirectionStateFixtures.requestID))).directionText(.caption)
+                    Text(String(DirectionDetailFormat.text("request_id_value", requestID))).directionText(.caption)
                         .foregroundStyle(DirectionColor.muted).frame(minHeight: DirectionStateMetrics.signedOutIDSlot, alignment: .top)
                         .padding(.top, DirectionStateMetrics.signedOutIDTop)
                 }.padding(.top, DirectionStateMetrics.signedOutTop).padding(.horizontal, DirectionSpacing.controlPadding)
@@ -99,8 +107,14 @@ struct DirectionSignedOut: View {
     }
 }
 
-#Preview("Recovery error") { DirectionRecoveryError(retry: {}).directionPresented() }
-#Preview("Request details") { DirectionRequestDetails().directionPresented() }
-#Preview("Busy") { DirectionBusy(timing: DirectionStateTiming(clock: .live)).directionPresented() }
-#Preview("Signed out") { DirectionSignedOut(signIn: {}).directionPresented() }
+#if DEBUG
+#Preview("Recovery error") {
+    DirectionRecoveryError(day: DirectionStateFixtures.data.day, requestID: DirectionStateFixtures.data.requestID, retry: {}).directionPresented()
+}
+#Preview("Request details") { DirectionRequestDetails(requestID: DirectionStateFixtures.data.requestID).directionPresented() }
+#Preview("Busy") {
+    let states = DirectionStateFixtures.data
+    DirectionBusy(secondsRemaining: states.busySeconds, totalSeconds: states.busySeconds, requestID: states.requestID).directionPresented()
+}
+#Preview("Signed out") { DirectionSignedOut(requestID: DirectionStateFixtures.data.requestID, signIn: {}).directionPresented() }
 #endif

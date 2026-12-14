@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionFeatureRow: View {
@@ -45,6 +44,7 @@ struct DirectionFeatureRow: View {
     }
 }
 
+#if DEBUG
 #Preview {
     DirectionComponentSpecimen.featureRow.preview
 }

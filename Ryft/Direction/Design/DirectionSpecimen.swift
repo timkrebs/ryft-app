@@ -7,8 +7,6 @@
 import SwiftUI
 
 struct DirectionSpecimen: View {
-    @Environment(\.directionTypeface) private var typeface
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -19,7 +17,7 @@ struct DirectionSpecimen: View {
                             .fill(DirectionColor.carbon)
                             .frame(width: DirectionWordmark.size.width, height: DirectionWordmark.size.height)
                             .accessibilityLabel(Text(verbatim: "RYFT"))
-                        Text(verbatim: "Specimen · \(typeface == .inter ? "Inter variable" : "System")")
+                        Text(verbatim: "Specimen · System")
                             .directionText(.titleSection)
                             .accessibilityAddTraits(.isHeader)
                     }
@@ -283,11 +281,6 @@ private struct DirectionSpecimenIcons: View {
 #Preview("Direction specimen") {
     DirectionSpecimen()
         .directionPresented()
-}
-
-#Preview("Direction specimen · Inter") {
-    DirectionSpecimen()
-        .directionPresented(typeface: .inter)
 }
 
 #Preview("Direction specimen · AX3") {

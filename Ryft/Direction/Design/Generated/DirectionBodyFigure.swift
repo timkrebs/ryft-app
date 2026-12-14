@@ -1,5 +1,4 @@
 // Regenerate with make direction-icons.
-#if DEBUG
 import SwiftUI
 
 struct DirectionBodyFigure: View {
@@ -1485,4 +1484,3 @@ struct DirectionBodyFigure: View {
         return path
     }
 }
-#endif

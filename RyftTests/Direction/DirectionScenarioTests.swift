@@ -4,9 +4,9 @@ import Testing
 @testable import Ryft
 
 /// Plan criterion 7 (docs/work/2026-12-12-direction-ui/plan.md, Slice 1): the 14 scenarios of the owner prompt, the launch
-/// arguments `-DirectionScenario`, `-DirectionStart` and `-DirectionFont` (parsing, unknown values → nil), the store's defaults
-/// (the device scenario; onboarding until `direction.onboarded` is true, then the app; the system typeface) and its reset. Every
-/// store runs over a `UserDefaults` suite of its own, removed afterwards. Nothing here reads `.standard`.
+/// arguments `-DirectionScenario` and `-DirectionStart` (parsing, unknown values → nil; the retired `-DirectionFont` is read by
+/// nothing, Direction F1), the store's defaults (the device scenario; onboarding until `direction.onboarded` is true, then the
+/// app) and its reset. Every store runs over a `UserDefaults` suite of its own, removed afterwards. Nothing here reads `.standard`.
 @MainActor
 @Suite("Direction scenarios")
 struct DirectionScenarioTests {
@@ -31,10 +31,22 @@ struct DirectionScenarioTests {
         #expect(DirectionScenario.allCases.count == 14)
     }
 
-    @Test("Where the app starts, and the typeface: the names the launch arguments take")
-    func startAndTypefaceNames() {
+    @Test("Where the app starts: the names the launch argument takes")
+    func startNames() {
         #expect(DirectionStart.allCases.map(\.rawValue) == ["onboarding", "app"])
-        #expect(DirectionTypeface.allCases.map(\.rawValue) == ["system", "inter"])
+    }
+
+    @Test("Each scenario renders one screen state: the plain device screens unless it is a state of its own")
+    func screenStates() {
+        let device: [DirectionScenario] = [.device, .signedOut, .signInError, .announcement, .whatsNew]
+        for scenario in DirectionScenario.allCases {
+            let state = scenario.screenState
+            if device.contains(scenario) {
+                #expect(state == .device, "\(scenario)")
+            } else {
+                #expect("\(state)" == scenario.rawValue, "\(scenario) → \(state)")
+            }
+        }
     }
 
     // MARK: parsing
@@ -45,39 +57,32 @@ struct DirectionScenarioTests {
     func scenarioParses(_ name: String) {
         let options = DirectionLaunchOptions.parse([Self.exe, "-DirectionScenario", name])
         #expect(options.scenario?.rawValue == name)
-        #expect(options.start == nil && options.typeface == nil)
+        #expect(options.start == nil)
     }
 
     @Test("Both starts parse", arguments: ["onboarding", "app"])
     func startParses(_ name: String) {
         let options = DirectionLaunchOptions.parse([Self.exe, "-DirectionStart", name])
         #expect(options.start?.rawValue == name)
-        #expect(options.scenario == nil && options.typeface == nil)
+        #expect(options.scenario == nil)
     }
 
-    @Test("Both typefaces parse", arguments: ["system", "inter"])
-    func typefaceParses(_ name: String) {
-        let options = DirectionLaunchOptions.parse([Self.exe, "-DirectionFont", name])
-        #expect(options.typeface?.rawValue == name)
-        #expect(options.scenario == nil && options.start == nil)
-    }
-
-    @Test("All three flags together, in any order, among other arguments")
+    @Test("Both flags together, in any order, among other arguments, the retired font flag among them")
     func allFlags() {
         let one = DirectionLaunchOptions.parse([Self.exe, "-DirectionScenario", "offline", "-DirectionStart", "app", "-DirectionFont", "inter"])
         let two = DirectionLaunchOptions.parse([Self.exe, "-demoMode", "YES", "-DirectionFont", "inter", "-RyftDirection", "1",
                                                 "-DirectionStart", "app", "-AppleLanguages", "(de)", "-DirectionScenario", "offline"])
-        let expected = DirectionLaunchOptions(scenario: .offline, start: .app, typeface: .inter)
+        let expected = DirectionLaunchOptions(scenario: .offline, start: .app)
         #expect(one == expected)
         #expect(two == expected)
     }
 
-    @Test("Unknown values and a missing value are nil; arguments that aren't Direction's change nothing")
+    @Test("Unknown values and a missing value are nil; arguments that aren't Direction's, and the retired font flag, change nothing")
     func unknownValuesAreNil() {
         let cases: [[String]] = [
             [Self.exe, "-DirectionScenario", "nonsense"], [Self.exe, "-DirectionScenario", ""], [Self.exe, "-DirectionScenario"],
             [Self.exe, "-DirectionScenario", "1"], [Self.exe, "-DirectionStart", "tabs"], [Self.exe, "-DirectionStart"],
-            [Self.exe, "-DirectionFont", "helvetica"], [Self.exe, "-DirectionFont", "Inter "], [Self.exe, "-DirectionFont"],
+            [Self.exe, "-DirectionFont", "inter"], [Self.exe, "-DirectionFont", "system"], [Self.exe, "-DirectionFont"],
             [Self.exe, "-RyftDirection", "1"], [Self.exe, "-demoMode", "YES"], [Self.exe], [],
         ]
         for arguments in cases {
@@ -85,27 +90,26 @@ struct DirectionScenarioTests {
         }
     }
 
-    @Test("A bad value in one flag leaves the others alone")
+    @Test("A bad value in one flag leaves the other alone")
     func aBadValueIsLocal() {
         let options = DirectionLaunchOptions.parse([Self.exe, "-DirectionScenario", "nonsense", "-DirectionStart", "app", "-DirectionFont", "x"])
-        #expect(options == DirectionLaunchOptions(scenario: nil, start: .app, typeface: nil))
+        #expect(options == DirectionLaunchOptions(scenario: nil, start: .app))
     }
 
     @Test("The options start empty")
     func emptyOptions() {
         let options = DirectionLaunchOptions()
-        #expect(options.scenario == nil && options.start == nil && options.typeface == nil)
+        #expect(options.scenario == nil && options.start == nil)
     }
 
     // MARK: the store's defaults
 
-    @Test("Without options or stored keys: the device scenario, onboarding, the system typeface")
+    @Test("Without options or stored keys: the device scenario, onboarding")
     func defaults() throws {
         try Self.withSuite { _, defaults in
             let store = DirectionScenarioStore(options: DirectionLaunchOptions(), defaults: defaults)
             #expect(store.scenario == .device)
             #expect(store.start == .onboarding)
-            #expect(store.typeface == .system)
         }
     }
 
@@ -124,11 +128,10 @@ struct DirectionScenarioTests {
     func optionsWin() throws {
         try Self.withSuite { _, defaults in
             defaults.set(true, forKey: DirectionDefaults.onboardedKey)
-            let options = DirectionLaunchOptions(scenario: .whatsNew, start: .onboarding, typeface: .inter)
+            let options = DirectionLaunchOptions(scenario: .whatsNew, start: .onboarding)
             let store = DirectionScenarioStore(options: options, defaults: defaults)
             #expect(store.scenario == .whatsNew)
             #expect(store.start == .onboarding)
-            #expect(store.typeface == .inter)
         }
     }
 
@@ -138,7 +141,7 @@ struct DirectionScenarioTests {
             let store = DirectionScenarioStore(options: DirectionLaunchOptions(scenario: scenario), defaults: defaults)
             #expect(store.scenario == scenario)
             #expect(store.start == .onboarding)
-            #expect(store.typeface == .system)
+            #expect(store.shellState.screen == scenario.screenState)
         }
     }
 
@@ -152,7 +155,7 @@ struct DirectionScenarioTests {
             suite.removePersistentDomain(forName: name)
             if let stored { suite.set(stored, forKey: DirectionDefaults.onboardedKey) }
             let before = suite.persistentDomain(forName: name) ?? [:]
-            for options in [DirectionLaunchOptions(), DirectionLaunchOptions(scenario: .busy, start: .app, typeface: .inter)] {
+            for options in [DirectionLaunchOptions(), DirectionLaunchOptions(scenario: .busy, start: .app)] {
                 _ = DirectionScenarioStore(options: options, defaults: defaults)
             }
             let after = suite.persistentDomain(forName: name) ?? [:]
@@ -168,7 +171,7 @@ struct DirectionScenarioTests {
         let store = DirectionScenarioStore(options: DirectionLaunchOptions(), defaults: DirectionDefaults(store: suite))
         store.scenario = .offline
         store.selectStart(.app)
-        store.typeface = .inter
+        store.onboarding.advance(from: .welcome)
         #expect((suite.persistentDomain(forName: name) ?? [:]).isEmpty, "the controls' choices lasted past the process")
     }
 
@@ -180,7 +183,7 @@ struct DirectionScenarioTests {
             defaults.set(true, forKey: DirectionDefaults.onboardedKey)
             defaults.set(false, forKey: DirectionDefaults.prototypeKey)
             suite.set("kept", forKey: "planted.other")
-            let options = DirectionLaunchOptions(scenario: .syncError, start: .app, typeface: .inter)
+            let options = DirectionLaunchOptions(scenario: .syncError, start: .app)
             let store = DirectionScenarioStore(options: options, defaults: defaults)
             store.scenario = .busy
             #expect(store.start == .app)
@@ -189,7 +192,6 @@ struct DirectionScenarioTests {
 
             #expect(store.scenario == .device)
             #expect(store.start == .onboarding, "the first-start rule: onboarded was removed")
-            #expect(store.typeface == .system)
             #expect(defaults.bool(forKey: DirectionDefaults.onboardedKey) == nil)
             #expect(defaults.bool(forKey: DirectionDefaults.prototypeKey) == nil)
             #expect(suite.string(forKey: "planted.other") == "kept", "reset removed a key that is not the prototype's")
@@ -201,7 +203,7 @@ struct DirectionScenarioTests {
         try Self.withSuite { _, defaults in
             let store = DirectionScenarioStore(options: DirectionLaunchOptions(), defaults: defaults)
             store.reset()
-            #expect(store.scenario == .device && store.start == .onboarding && store.typeface == .system)
+            #expect(store.scenario == .device && store.start == .onboarding)
         }
     }
 

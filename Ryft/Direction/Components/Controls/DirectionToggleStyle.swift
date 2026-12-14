@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionToggleStyle: ToggleStyle {
@@ -40,6 +39,7 @@ struct DirectionToggleStyle: ToggleStyle {
     }
 }
 
+#if DEBUG
 #Preview {
     DirectionComponentSpecimen.toggle.preview
 }

@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 enum DirectionTrainMetrics {
@@ -93,4 +92,3 @@ enum DirectionHealthMetrics {
     static let timelineTitleSlot: CGFloat = 28
     static let timelineTile: CGFloat = 24
 }
-#endif

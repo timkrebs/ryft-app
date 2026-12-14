@@ -4,7 +4,6 @@
 //   SwiftUI's `blur(radius:)` takes the latter, so Glass blurs at 12 pt and Sheet at 15 pt (D-L7);
 // - drop shadow: Figma's blur is the CSS box-shadow blur, twice the Gaussian deviation that `shadow(radius:)` takes.
 // No system material: glass is a blurred copy of the content behind, with the fill, the edge and the shadow on top.
-#if DEBUG
 import SwiftUI
 
 struct DirectionShadow: Equatable {
@@ -186,6 +185,7 @@ struct DirectionBackdropStripes: View {
     }
 }
 
+#if DEBUG
 #Preview("Direction effects") {
     GeometryReader { proxy in
         let width = proxy.size.width
