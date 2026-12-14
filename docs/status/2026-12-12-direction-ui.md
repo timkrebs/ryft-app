@@ -1,7 +1,35 @@
-# Direction prototype status · 2026-12-13
+# Direction prototype status · 2026-12-14
 
-Branch `feat/direction-ui` is local only. There is no PR. The owner will decide whether to push after trying the
-prototype on the iPhone. [D-A0](../work/2026-12-12-direction-ui/decisions.md#head-architect-2026-12-12)
+PR: "design: the Direction prototype (Debug only) and the new app icon", from `feat/direction-ui`. The owner tested
+the whole app on his iPhone at `981bcf9d` on 2026-12-14 ("alles funktioniert, mach weiter"), which was his condition for
+the push (2026-12-12). He decided on 2026-12-14 to merge the prototype as the base. Direction becomes the app's only
+UI behind a remote flag in later PRs; this PR stays Debug-only. The merge is the owner's.
+[D-A0](../work/2026-12-12-direction-ui/decisions.md#head-architect-2026-12-12)
+
+## Slice 11 · Ready for main (2026-12-14)
+
+Done:
+- `origin/main` was still `3514b601`, so no merge was needed.
+- The system launch screen is `Background` again, as on `main`, and `DarkOnlyTests` is `main`'s. The unused
+  `DirectionCloud` colour set is removed. In the prototype, the system launch shows `Background` before the Cloud
+  overlay.
+- ADR 0031 §5 amended: the app icon is the wordmark icon (Figma `168:2327`, Dark `168:2332`, Tinted `168:2337`),
+  pinned by `make icon` and `AppIconTests`.
+- Changelog fragment `changelog.d/feat-direction-ui.md`.
+- Release (simulator, unsigned) builds; `DirectionRoot` appears 0 times in the Release binary (`strings`), and 5 times
+  in the Debug dylib.
+
+Verified on the simulator only (fresh iPhone 17 Pro, iOS 27.2): `make lint` and `make style` exit 0. The strict
+build-for-testing succeeds. 289 tests in 40 suites pass: all Direction suites, `PresentedRootTests`,
+`ReduceMotionScanTests`, `DarkOnlyTests`, `AppIconTests`, `HostedWindowTests` and `RyftNavigationTests`. On an older
+iPhone 17 Pro simulator, the keyboard test and the launch touch test failed in the same way alone. On a fresh one they
+pass, so the cause is the simulator's state.
+
+Open:
+- The Direction string catalog (`Direction.strings`, `.stringsdict`) and `DirectionInterVariable.ttf` with its licence
+  are in the Release bundle. Excluding them is an Xcode build-setting step (owner).
+- The remaining integration items in the README: the Resume Workout guard, the tab-label cap at `.xxxLarge`, and the
+  hosted-window queue change checked with the normal app's suite.
 
 ## Done
 
@@ -48,10 +76,9 @@ prototype on the iPhone. [D-A0](../work/2026-12-12-direction-ui/decisions.md#hea
 
 ## Blocked on the owner
 
-- Run the device acceptance pass. Check launch colour, motion and timing, Reduce Motion, Home Screen icon switching
-  to Dark and Tinted, swipe feel, haptics, shake and the return to the current app. Check the App Privacy Report
-  during the prototype session. [iPhone steps](../work/2026-12-12-direction-ui/README.md)
-- Decide whether to push after the iPhone pass. [D-A0](../work/2026-12-12-direction-ui/decisions.md#head-architect-2026-12-12)
+- Merge the PR.
+- In Xcode, exclude the Direction string catalog and font from Release (D-L13).
+- Done 2026-12-14: the device acceptance pass at `981bcf9d` and the decision to push.
 
 ## History by slice
 

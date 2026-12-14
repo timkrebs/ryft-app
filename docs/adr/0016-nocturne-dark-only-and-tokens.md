@@ -1,7 +1,9 @@
 # 0016 — Nocturne: dark-only, one value per token, the wordmark icon
 
 - Status: **Superseded by [ADR 0031](0031-ryft-light-system.md) (2026-12-09)**, the Ryft light system: light only,
-  new tokens and type. §4 (the icon) is superseded by ADR 0031 §5, amended 2026-12-11: the pixel R icon. ADR 0030,
+  new tokens and type. §4 (the icon) is superseded by the amendments to
+  [ADR 0031 §5](0031-ryft-light-system.md#5-logo-the-pixel-r-and-the-wordmark-ryft-owner-decision-5) on 2026-12-11
+  (the pixel R) and 2026-12-14 (the RYFT wordmark icons). ADR 0030,
   which superseded this ADR first, is itself superseded by ADR 0031; the note that follows is kept as history.
 - Earlier: superseded by [ADR 0030](0030-light-mode-follows-the-system.md) (2026-12-08). The app gets a light
   mode that follows the system appearance, every neutral token gets a Dark and a Hell value, and the values come

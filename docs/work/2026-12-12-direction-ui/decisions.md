@@ -556,4 +556,11 @@ The findings and answers are in `entry.md` → "Security and privacy review". Th
   curves. The overlay takes taps and hides the root from VoiceOver for the 1.45 s it plays; the root is mounted from the
   first frame, so it is not delayed. Kept.
 - The carousel uses a 44 pt horizontal swipe threshold. A predominantly vertical gesture can scroll larger text. The 220 ms page transition cross-fades with Reduce Motion. The launch uses the existing wordmark outline and the bounds of the mounted Quick Add button, including on loading Today. The root and its loading clock start independently of the overlay.
-- The launch screen test was re-pinned to the Direction Cloud token for this branch. Before merging to `main`, the launch colour must match the app’s first frame again. [Owner follow-up §3](owner-followup-2026-12-13.md#3-launch-sequence)
+- The launch screen test was re-pinned to the Direction Cloud token for this branch. Before merging to `main`, the launch colour must match the app’s first frame again. [Owner follow-up §3](owner-followup-2026-12-13.md#3-launch-sequence) Done 2026-12-14 (slice 11).
+
+## Ready for main · 2026-12-14
+
+- **Lead, slice 11.** The system launch colour is back to `Background` and the launch test matches `main`. The unused
+  `DirectionCloud` colour set was removed. The prototype now shows `Background` before the Direction Cloud overlay.
+- **ADR 0031 §5.** The amendment records the owner's wordmark app icons, the artwork checks and when the icon ships.
+  [ADR 0031 §5](../../adr/0031-ryft-light-system.md#5-logo-the-pixel-r-and-the-wordmark-ryft-owner-decision-5)

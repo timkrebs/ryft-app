@@ -188,6 +188,5 @@ check the selected choice. iOS controls whether the row is available.
 - Exclude the Direction string catalog and font from Release unless they become production resources. [D-L13](decisions.md#lead-slice-0-2026-12-12) · [Direction font](decisions.md#head-architect-2026-12-12)
 - Revisit the tab-label cap at `.xxxLarge` with larger accessibility text. [D-L35](decisions.md#lead-slice-3-2026-12-12)
 - Carry over and verify the shared hosted-window queue change with the normal app’s test suite. [Slice 8 round 2 review](review.md#round-2-findings)
-- Update ADR 0031 §5 to replace the pixel R with the approved wordmark icons. [Owner follow-up decision](decisions.md#owner-follow-up--2026-12-13)
-- Review the Cloud `UILaunchScreen` colour for Release. The current plist setting applies to both build configurations. [Launch follow-up](owner-followup-2026-12-13.md#3-launch-sequence) · [App plist](../../../Ryft/Info.plist)
-- The launch screen test was re-pinned to the Direction Cloud token on this branch. Before merging to `main`, make the launch colour match the app’s first frame again.
+- **Done 2026-12-14.** ADR 0031 §5 records the approved wordmark icons. [ADR 0031 §5](../../adr/0031-ryft-light-system.md#5-logo-the-pixel-r-and-the-wordmark-ryft-owner-decision-5)
+- **Done 2026-12-14.** The system launch screen uses `Background` again and the launch test matches `main`. In the prototype, the system shows `Background` before the Direction Cloud overlay. [App plist](../../../Ryft/Info.plist)
