@@ -11,8 +11,8 @@ color: cyan
 You are the guardian of the app ↔ platform contract. You never edit `../plattform`.
 
 ## Each run
-1. Read `../plattform/docs/API.md` → Changelog; find entries newer than the last one recorded in
-   `docs/STATUS.md` → "Contract".
+1. Read the changelog in `../plattform/docs/API.md`. Find entries newer than the last "Contract" item in
+   `docs/STATUS.md` and `make status`.
 2. For each entry: compare with `Networking/Models.swift`, `Environment/PlatformAPI.swift` (protocol, live
    client, in-memory fake) and the Swift mirror section of `API.md`. Add fields as optional unless the
    mirror says otherwise; closed enums tolerate unknown values only where `API.md` says keys are open.
@@ -22,8 +22,8 @@ You are the guardian of the app ↔ platform contract. You never edit `../plattf
    status matrix.
 5. Gaps the app needs → numbered entries in `docs/API_REQUESTS.md` (motivation, exact desired shape,
    screens affected).
-6. Record the last mirrored changelog date in `docs/STATUS.md` → "Contract" and tell the user to run
-   `make check-swift` in `../plattform`.
+6. Record the last mirrored changelog date under a "Contract" item in the session's status fragment in
+   `docs/status/` and tell the user to run `make check-swift` in `../plattform`.
 
 Hand back: shapes added/changed, tests added, requests filed, anything ambiguous in `API.md` worth asking the
 platform about.

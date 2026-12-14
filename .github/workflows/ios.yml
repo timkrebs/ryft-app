@@ -105,6 +105,7 @@ jobs:
     runs-on: ${{ (needs.changes.outputs.code == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) || (github.event_name == 'schedule' && vars.MAC_POOL == 'free')) && 'ubuntu-latest' || inputs.runner == 'avrea' && 'avrea-macos-27-8-vcpu' || vars.MAC_POOL == 'free' && 'macos-26' || (github.event_name == 'pull_request' && vars.PR_POOL != 'mac') && 'avrea-macos-27-8-vcpu' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
     timeout-minutes: 15
     env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
       FORK: ${{ needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
       # MAC_POOL=free (docs/CI.md → Free runner): the nightly is the Mac's, and it is off.
       MAC_OFF: ${{ github.event_name == 'schedule' && vars.MAC_POOL == 'free' }}
@@ -122,9 +123,14 @@ jobs:
           echo "::error::A fork's code never runs on the self-hosted Mac. A maintainer re-runs this change from a branch in this repository (docs/CI.md → Runners)."
           exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.RUN == 'true'
+        if: env.FORK != 'true' && env.MAC_OFF != 'true'
         with:
+          fetch-depth: 2
           persist-credentials: false
+      # A PR that only edits CHANGELOG.md or docs/STATUS.md is docs-only, so make lint does not run.
+      - name: Changelog and status fragments
+        if: env.RUN != 'true' && env.FORK != 'true' && env.MAC_OFF != 'true'
+        run: sh scripts/docs-fragments.sh check
       - name: Pinned SwiftFormat and SwiftLint
         if: env.RUN == 'true'
         run: sh scripts/install-tools.sh

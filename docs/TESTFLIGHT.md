@@ -23,8 +23,9 @@ only go up, and both paths can be mixed freely.
   select their exact build number. Review the pinned build and source commit before approving
   the `external-testflight` environment. CI distributes the existing build.
 - **A new version:** `make release BUMP=minor` (or `patch`, `major`, or `VERSION=X.Y.Z`) on a
-  clean, up-to-date `main` opens the PR `release: X.Y.Z` (`VERSION` raised, CHANGELOG's
-  Unreleased moved under it). Merge it when green; `release.yml` then tags `vX.Y.Z` and
+  clean, up-to-date `main` opens the PR `release: X.Y.Z`. It raises `VERSION`, moves the Unreleased
+  entries and changelog fragments under the new version, and folds the status fragments into
+  `docs/STATUS.md`. Merge it when green. `release.yml` then tags `vX.Y.Z` and
   uploads that merge commit to **Internal**. `DRY_RUN=1 make release BUMP=minor` shows what it would do.
   Details: `docs/CI.md` → Versions and build numbers.
 

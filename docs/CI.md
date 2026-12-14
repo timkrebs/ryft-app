@@ -440,7 +440,8 @@ The step verifies the pinned `sentry-cli` 3.8.3 via `npx` and waits for Sentry t
      `make release BUMP=patch|minor|major` (or `make release VERSION=X.Y.Z`).
      `scripts/release.sh` computes the version (it must be above `VERSION`), refuses if the
      tag `vX.Y.Z` or the branch exists, and creates `release/vX.Y.Z` with `VERSION` raised and
-     `CHANGELOG.md`'s Unreleased entries moved under `## [X.Y.Z] - <date>`. It pushes the branch
+     the Unreleased entries and changelog fragments moved under `## [X.Y.Z] - <date>`. It folds
+     the status fragments into `docs/STATUS.md`, pushes the branch
      and opens the PR `release: X.Y.Z` with your `gh` login. `DRY_RUN=1` shows the commit and the
      PR text, then puts `main` back without pushing.
   2. **Checks and merge:** the PR runs the required checks because a person opened it. A PR
@@ -455,6 +456,16 @@ The step verifies the pinned `sentry-cli` 3.8.3 via `npx` and waits for Sentry t
     in progress.
   - A hotfix from a `release/X.Y` branch isn't covered yet: `release.yml` only watches `main`.
 - `make archive` (local) reads `VERSION` and uses the same build-number script.
+
+### Changelog and status fragments
+
+Put user-visible changes in `changelog.d/<branch-slug>.md` and session updates in
+`docs/status/<yyyy-mm-dd>-<branch-slug>.md`. `make unreleased` shows the next version's changes,
+and `make status` shows the newest sessions first. `make lint` checks fragment shape and prevents
+in-place edits to `CHANGELOG.md` and `docs/STATUS.md`. For docs-only PRs, the Lint job runs the check
+in its own step. A release PR can edit both files when its branch starts with `release/` and
+`VERSION` changes. The script lists older PRs by number and warns about their in-place edits
+until they merge. Remove the list once all those PRs are merged or closed.
 
 ## TestFlight distribution (`scripts/testflight.py`)
 

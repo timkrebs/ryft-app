@@ -94,7 +94,8 @@ sequenceDiagram
 4. **Verify in parallel** — code-reviewer always; the others by trigger above. Findings go to
    `docs/work/…/review.md`; blockers go back to the owner; re-verify.
 5. **Ship** — PR per `CLAUDE.md`, CI green, screenshots + numbers; release-manager only on your go.
-6. **Close** — `docs/STATUS.md`, `CHANGELOG.md`, device-vs-simulator notes, "Needs you".
+6. **Close** — a session fragment in `docs/status/` with device and simulator notes, a fragment in `changelog.d/`
+   for user-visible changes, and "Needs you".
 
 Other flows: **Bug** → debugger (failing test first) → owner fixes → code-reviewer → PR. **Platform changed**
 → api-contract-keeper → test-engineer → PR. **Release** → release-manager pre-flight → your go → workflow.

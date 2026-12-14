@@ -1,3 +1,5 @@
+> New entries go in `changelog.d/<branch-slug>.md` (one file per PR, Keep a Changelog sections), not here. `make unreleased` shows them; `make release` folds them in. `make lint` fails a PR that edits this file.
+
 # Changelog
 
 User-visible changes to the RYFT iOS app. The format follows

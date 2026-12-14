@@ -6,9 +6,10 @@
 #   scripts/release.sh X.Y.Z                 # an explicit version, above the current one
 #   DRY_RUN=1 scripts/release.sh minor       # everything up to the push, shown, then undone
 #
-# From an up-to-date, clean `main` it creates `release/vX.Y.Z` with VERSION raised and CHANGELOG.md's Unreleased
-# entries moved under the new version, pushes it and opens the PR `release: X.Y.Z` with your own `gh` login. A PR a
-# person opens runs the required checks; one opened with a workflow's GITHUB_TOKEN would run none and never merge.
+# From an up-to-date, clean `main` it creates `release/vX.Y.Z` with VERSION raised, Unreleased entries and changelog
+# fragments under the new version, and status fragments in docs/STATUS.md. It pushes and opens `release: X.Y.Z`
+# with your own `gh` login. A PR you open runs the required checks. A workflow PR opened with GITHUB_TOKEN
+# would run no checks and could not merge.
 # After the squash merge, .github/workflows/release.yml tags vX.Y.Z on that commit and uploads it to TestFlight.
 set -eu
 cd "$(dirname "$0")/.."
@@ -90,18 +91,16 @@ trap 'exit 130' INT TERM
 git switch --quiet -c "$branch"
 made_branch=1
 printf '%s\n' "$next" > VERSION
-# Keep a Changelog: the new version's heading goes right under Unreleased, which takes everything that was there.
-awk -v heading="## [$next] - $(date +%Y-%m-%d)" '
-    { print }
-    $0 == "## [Unreleased]" { print ""; print heading }
-' CHANGELOG.md > CHANGELOG.md.tmp
-mv CHANGELOG.md.tmp CHANGELOG.md
-git add VERSION CHANGELOG.md
+sh scripts/docs-fragments.sh fold "$next" "$(date +%Y-%m-%d)"
+# Git needs the paths to exist when a previous release folded all fragments.
+mkdir -p changelog.d docs/status
+git add -A -- VERSION CHANGELOG.md docs/STATUS.md changelog.d docs/status
 git commit --quiet -m "release: $next"
 
 body=$(mktemp)
 {
-    echo "Raises \`VERSION\` from $current to $next and moves \`CHANGELOG.md\`'s Unreleased entries under [$next]."
+    echo "Raises \`VERSION\` from $current to $next and moves the Unreleased entries and the fragments under [$next]."
+    echo "Folds the status fragments into \`docs/STATUS.md\`."
     echo
     echo "After the squash merge, \`release.yml\` tags \`$tag\` on the merge commit and uploads that tag to TestFlight"
     echo "(group Internal). What to Test will be (plus anything merged before this PR):"
