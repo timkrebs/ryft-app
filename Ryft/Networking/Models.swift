@@ -488,6 +488,38 @@ struct StrainTarget: Codable, Hashable {
     let reasons: [String]
 }
 
+enum RestingSource: String, Codable, Hashable, Sendable {
+    case healthkit, estimated
+}
+
+enum EnergyPart: String, Codable, Hashable, Sendable {
+    case active, intake, resting
+}
+
+enum EnergyConfidence: String, Codable, Hashable, Sendable {
+    case high, medium, low
+}
+
+struct DayEnergy: Codable, Hashable, Sendable {
+    let intakeKcal: Int?
+    let activeKcal: Int?
+    let restingKcal: Int?
+    let restingSource: RestingSource?
+    let netKcal: Int?
+    let missing: [EnergyPart]
+    let confidence: EnergyConfidence?
+    let partialDay: Bool
+}
+
+enum HRVMetric: String, Codable, Hashable, Sendable {
+    case sdnn, rmssd
+}
+
+struct ScoreCoverage: Codable, Hashable, Sendable {
+    /// Absent on older rows. When they contain HRV, the contract interprets it as SDNN.
+    let hrvMetric: HRVMetric?
+}
+
 struct DailyScore: Codable, Identifiable, Hashable {
     let day: String // YYYY-MM-DD
     var readiness: Int?
@@ -496,6 +528,8 @@ struct DailyScore: Codable, Identifiable, Hashable {
     var strain: Double?
     var steps: Int?
     var activeKcal: Int?
+    /// The balance assembled on read from the day's energy and diary.
+    var energy: DayEnergy?
     /// Minutes of logged strength training that day.
     var strengthMin: Int?
     /// Σ reps × kg of the day's sessions.
@@ -519,6 +553,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
     /// Bedtime / wake regularity over 7 nights, 0–100.
     var sleepConsistency: Int?
     var hrvMs: Double?
+    var coverage: ScoreCoverage?
     var rhr: Double?
     var respRate: Double?
     var spo2: Double?
@@ -589,7 +624,8 @@ struct DailyScore: Codable, Identifiable, Hashable {
          baselineHrvDays: Int? = nil, baselineRhrDays: Int? = nil, calibratingReason: CalibratingReason? = nil,
          trainingLoad: TrainingLoad? = nil, vo2max: Double? = nil, vo2maxDelta7D: Double? = nil,
          hrrBpm: Double? = nil, activeMin: Int? = nil, sleepRegularity: Int? = nil, socialJetlagMin: Int? = nil,
-         athleteStatus: String? = nil, strainTarget: StrainTarget? = nil) {
+         athleteStatus: String? = nil, strainTarget: StrainTarget? = nil, energy: DayEnergy? = nil,
+         coverage: ScoreCoverage? = nil) {
         self.day = day
         self.strainTarget = strainTarget
         self.sleepRegularity = sleepRegularity
@@ -606,6 +642,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
         self.strain = strain
         self.steps = steps
         self.activeKcal = activeKcal
+        self.energy = energy
         self.strengthMin = strengthMin
         self.volumeKg = volumeKg
         self.sleepPerformance = sleepPerformance
@@ -613,6 +650,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
         self.sleepActualMin = sleepActualMin
         self.sleepDebtMin = sleepDebtMin
         self.hrvMs = hrvMs
+        self.coverage = coverage
         self.rhr = rhr
         self.respRate = respRate
         self.spo2 = spo2
@@ -641,7 +679,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
              baselineDays, calibrating, computedAt, sleepNeedBaseMin, sleepNeedStrainMin, sleepNeedDebtMin,
              sleepNeedNapMin, napMin, sleepQuality, sleepEstimated, sleepConsistency, modelVersion, scoringState,
              baselineHrvDays, baselineRhrDays, calibratingReason, trainingLoad, vo2max, vo2maxDelta7D, hrrBpm, activeMin,
-             strainTarget, sleepRegularity, socialJetlagMin
+             strainTarget, sleepRegularity, socialJetlagMin, coverage
     }
 
     /// Decoded, never encoded: the synthesized encoder writes the day cache (`CachedDay`), and a withdrawal strips these
@@ -652,6 +690,9 @@ struct DailyScore: Codable, Identifiable, Hashable {
     /// The same for the status (D332): a health value the day cache must not keep.
     private enum StatusKeys: String, CodingKey { case athleteStatus }
 
+    /// The day cache must not keep an estimate that depends on consent being current at read time.
+    private enum EnergyKeys: String, CodingKey { case energy }
+
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         day = try c.decode(String.self, forKey: .day)
@@ -661,6 +702,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
         strain = try c.decodeIfPresent(Double.self, forKey: .strain)
         steps = try c.decodeLenientInt(.steps)
         activeKcal = try c.decodeLenientInt(.activeKcal)
+        energy = try? decoder.container(keyedBy: EnergyKeys.self).decodeIfPresent(DayEnergy.self, forKey: .energy)
         strengthMin = try c.decodeLenientInt(.strengthMin)
         volumeKg = try c.decodeIfPresent(Double.self, forKey: .volumeKg)
         sleepPerformance = try c.decodeLenientInt(.sleepPerformance)
@@ -668,6 +710,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
         sleepActualMin = try c.decodeLenientInt(.sleepActualMin)
         sleepDebtMin = try c.decodeLenientInt(.sleepDebtMin)
         hrvMs = try c.decodeIfPresent(Double.self, forKey: .hrvMs)
+        coverage = try? c.decodeIfPresent(ScoreCoverage.self, forKey: .coverage)
         rhr = try c.decodeIfPresent(Double.self, forKey: .rhr)
         respRate = try c.decodeIfPresent(Double.self, forKey: .respRate)
         spo2 = try c.decodeIfPresent(Double.self, forKey: .spo2)
@@ -1672,13 +1715,25 @@ struct UserSource: Codable, Hashable, Sendable {
     let bundleId: String?
     let kinds: [SourceKind]
     let lastSeen: Date
+    /// Counts keyed by sample type as spelled on the wire. Absent on older servers.
+    let samples7D: [String: Int]?
 
-    init(name: String, bundleId: String?, kinds: [SourceKind], lastSeen: Date, origin: Origin? = .healthkit) {
+    private enum CodingKeys: String, CodingKey {
+        case origin, name, bundleId, kinds, lastSeen
+        // The shared encoder would otherwise write "samples7_d".
+        case samples7D = "samples_7d"
+    }
+
+    private enum SampleCountReadKeys: String, CodingKey { case samples7D }
+
+    init(name: String, bundleId: String?, kinds: [SourceKind], lastSeen: Date, origin: Origin? = .healthkit,
+         samples7D: [String: Int]? = nil) {
         self.origin = origin
         self.name = name
         self.bundleId = bundleId
         self.kinds = kinds
         self.lastSeen = lastSeen
+        self.samples7D = samples7D
     }
 
     init(from decoder: Decoder) throws {
@@ -1692,6 +1747,7 @@ struct UserSource: Codable, Hashable, Sendable {
         }
         kinds = try c.decodeLenientList(SourceKind.self, .kinds)
         lastSeen = try c.decode(Date.self, forKey: .lastSeen)
+        samples7D = try? decoder.container(keyedBy: SampleCountReadKeys.self).decodeIfPresent([String: Int].self, forKey: .samples7D)
     }
 }
 
