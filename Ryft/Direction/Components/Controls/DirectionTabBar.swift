@@ -26,12 +26,15 @@ enum DirectionTab: String, CaseIterable {
 
 struct DirectionTabBar<Backdrop: View>: View {
     @Binding private var active: DirectionTab
+    @Environment(\.locale) private var locale
     private let backdrop: Backdrop
+    private let comingSoon: Set<DirectionTab>
     private let quickAdd: () -> Void
 
-    init(active: Binding<DirectionTab>, backdrop: Backdrop, quickAdd: @escaping () -> Void) {
+    init(active: Binding<DirectionTab>, backdrop: Backdrop, comingSoon: Set<DirectionTab> = [], quickAdd: @escaping () -> Void) {
         _active = active
         self.backdrop = backdrop
+        self.comingSoon = comingSoon
         self.quickAdd = quickAdd
     }
 
@@ -69,31 +72,52 @@ struct DirectionTabBar<Backdrop: View>: View {
     private func tabRow(_ tabs: [DirectionTab]) -> some View {
         HStack(spacing: DirectionControlMetrics.tabGap) {
             ForEach(tabs, id: \.self) { tab in
-                Button { active = tab } label: {
-                    VStack(spacing: DirectionControlMetrics.tabLabelGap) {
-                        tab.icon
-                            .background {
-                                if tab == .today, active == tab {
-                                    DirectionIconShape(icon: .home).fill()
-                                }
-                            }
-                            .accessibilityHidden(true)
-                        tab.label.directionText(active == tab ? .smallStrong : .smallMedium)
-                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                            .fixedSize(horizontal: true, vertical: false)
-                    }
-                    .padding(.top, DirectionControlMetrics.tabIconTop)
-                    .frame(minWidth: DirectionHeight.hitArea, minHeight: DirectionControlMetrics.tabItemHeight, alignment: .top)
-                    .frame(maxWidth: .infinity)
-                    .background(active == tab ? DirectionControlMetrics.activeTab : .clear, in: Capsule(style: .circular))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("direction.tab.\(tab.rawValue)")
-                .accessibilityLabel(tab.label)
-                .accessibilityAddTraits(active == tab ? .isSelected : [])
+                tabItem(tab)
+                    .accessibilityIdentifier("direction.tab.\(tab.rawValue)")
+                    .accessibilityAddTraits(active == tab ? .isSelected : [])
             }
         }
+    }
+
+    @ViewBuilder private func tabItem(_ tab: DirectionTab) -> some View {
+        if comingSoon.contains(tab) {
+            let name = Bundle.main.localizedString(forKey: tab.rawValue, value: nil, table: "Direction", localizations: [locale.language])
+            tabFace(tab, comingSoon: true)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(String(DirectionComingSoonTag.accessibilityLabel(for: name, locale: locale))))
+        } else {
+            Button { active = tab } label: { tabFace(tab, comingSoon: false) }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tab.label)
+        }
+    }
+
+    private func tabFace(_ tab: DirectionTab, comingSoon: Bool) -> some View {
+        VStack(spacing: comingSoon ? 0 : DirectionControlMetrics.tabLabelGap) {
+            tab.icon
+                .background {
+                    if tab == .today, active == tab {
+                        DirectionIconShape(icon: .home).fill()
+                    }
+                }
+                .accessibilityHidden(true)
+            VStack(spacing: 0) {
+                tab.label.directionText(active == tab ? .smallStrong : .smallMedium)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .fixedSize(horizontal: true, vertical: false)
+                if comingSoon {
+                    // Capped like the label, and shrunk rather than spilling past its item ("Demnächst" at AX sizes).
+                    DirectionComingSoonTag().multilineTextAlignment(.center)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                }
+            }
+        }
+        .padding(.top, DirectionControlMetrics.tabIconTop)
+        .frame(minWidth: DirectionHeight.hitArea, minHeight: DirectionControlMetrics.tabItemHeight, alignment: .top)
+        .frame(maxWidth: .infinity)
+        .background(active == tab ? DirectionControlMetrics.activeTab : .clear, in: Capsule(style: .circular))
+        .contentShape(Rectangle())
     }
 }
 

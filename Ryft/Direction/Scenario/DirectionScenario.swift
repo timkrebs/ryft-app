@@ -86,6 +86,7 @@ final class DirectionScenarioStore {
     private(set) var timingRun = 0
     private(set) var start: DirectionStart
     var noDeviceEntry = DirectionNoDeviceFixtures.entry
+    var comingSoon: Set<DirectionComingSoonArea>
 
     private var announcementDismissed = false
     var showsAnnouncement: Bool { scenario == .announcement && !announcementDismissed }
@@ -111,7 +112,9 @@ final class DirectionScenarioStore {
     @ObservationIgnored private let defaults: DirectionDefaults
 
     init(options: DirectionLaunchOptions, defaults: DirectionDefaults, onboardingPath: [DirectionOnboardingRoute] = [],
-         clock: DirectionStateClock = .live, profile: DirectionProfileStore? = nil) {
+         clock: DirectionStateClock = .live, profile: DirectionProfileStore? = nil,
+         comingSoon: Set<DirectionComingSoonArea> = [.fuel, .nutrition, .plus, .ryftAge, .garmin]) {
+        self.comingSoon = comingSoon
         self.profile = profile ?? DirectionProfileStore()
         timing = DirectionStateTiming(clock: clock)
         onboarding = DirectionOnboardingFlow(path: options.scenario == .signInError && onboardingPath.isEmpty ? [.account] : onboardingPath)

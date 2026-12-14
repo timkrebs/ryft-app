@@ -55,7 +55,7 @@ struct DirectionTrainLoad: View {
 
     private var totalSetsTile: DirectionDetailMetric {
         .init(title: "total_sets", icon: .dumbbell, value: data.sets.formatted(), unit: "",
-              delta: format.text("7_days", data.comparisonDays), state: nil)
+              delta: format.text("day_count", data.comparisonDays), state: nil)
     }
 
     private var volumeTile: DirectionDetailMetric {

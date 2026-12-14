@@ -21,19 +21,19 @@ struct DirectionRyftAge: View {
             .init(title: "resting_heart_rate_2", icon: .heart, tint: DirectionColor.recovery,
                   subtitle: format.text("heart_rate_bpm", data.restingHeartRate.formatted()), delta: data.restingEffect),
             .init(title: "sleep", icon: .moon, tint: DirectionColor.sleep,
-                  subtitle: format.text("7h_32m_on_average", format.duration(data.sleepDuration, locale: locale)), delta: data.sleepEffect),
+                  subtitle: format.text("duration_on_average", format.duration(data.sleepDuration, locale: locale)), delta: data.sleepEffect),
             .init(title: "activity", icon: .run, tint: DirectionColor.strain,
-                  subtitle: format.text("5_2_h_per_week", format.decimal(data.activityHours, locale: locale)), delta: data.activityEffect),
+                  subtitle: format.text("hours_per_week", format.decimal(data.activityHours, locale: locale)), delta: data.activityEffect),
             .init(title: "vo2_max", icon: .wind, tint: DirectionColor.carbon,
                   subtitle: data.vo2.formatted() + " " + format.text("oxygen_uptake_unit"), delta: data.vo2Effect),
         ]
     }
 
     var body: some View {
-        DirectionDetailPage("ryft_age", date: format.text("as_of_sat_dec_12", format.dayLabel(data.day, locale: locale)),
+        DirectionDetailPage("ryft_age", date: format.text("as_of_date", format.dayLabel(data.day, locale: locale)),
                             trailing: .info) {
             score
-            Text(String(format.text("next_update_in_6_days", data.nextUpdate))).directionText(.caption)
+            Text(String(format.text("days_until_next_update", data.nextUpdate))).directionText(.caption)
                 .foregroundStyle(DirectionColor.muted)
                 .frame(minHeight: DirectionDetailMetrics.ageUpdateSlot, alignment: .top)
             factorRows
@@ -55,7 +55,7 @@ struct DirectionRyftAge: View {
             }
             .padding(.leading, DirectionDetailMetrics.ageScoreInset - DirectionDetailMetrics.cardInset)
             .frame(minHeight: DirectionDetailMetrics.ageNumberSlot, alignment: .topLeading)
-            DirectionDetailState(format.text("2_6_years_younger_than_your_calendar_age", format.decimal(data.younger, locale: locale), 0),
+            DirectionDetailState(format.text("years_younger_than_calendar_age", format.decimal(data.younger, locale: locale), 0),
                                  tint: DirectionColor.recovery, style: .captionMedium, spacing: DirectionDetailMetrics.ageDotGap)
                 .padding(.horizontal, DirectionSurfaceMetrics.tileGap)
                 .frame(minHeight: DirectionDetailMetrics.agePillHeight)
@@ -73,7 +73,7 @@ struct DirectionRyftAge: View {
             HStack {
                 Text(String(data.range.lowerBound.formatted())).directionText(.micro)
                 Spacer()
-                Text(String(format.text("calendar_age_31", data.calendarAge))).directionText(.microMedium)
+                Text(String(format.text("calendar_age_value", data.calendarAge))).directionText(.microMedium)
                 Spacer()
                 Text(String(data.range.upperBound.formatted())).directionText(.micro)
             }.foregroundStyle(DirectionColor.muted).padding(.top, DirectionSurfaceMetrics.iconGap)

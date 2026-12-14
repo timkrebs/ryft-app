@@ -144,7 +144,7 @@ struct DirectionWelcomePicture: View {
                 switch page {
                 case .recovery:
                     DirectionDetailState(DirectionDetailFormat.text("recovery_is_high"), tint: DirectionColor.recovery, style: .bodyMStrong)
-                case .sleep: Text(String(DirectionDetailFormat.text("bed_by_22_50", bedtime))).directionText(.bodyMStrong)
+                case .sleep: Text(String(DirectionDetailFormat.text("bed_by_time", bedtime))).directionText(.bodyMStrong)
                 case .strain: Text("quick_add", tableName: "Direction").directionText(.bodyMStrong)
                 }
                 Text(String(summaryDetail)).directionText(.small).foregroundStyle(DirectionColor.muted)
@@ -158,7 +158,7 @@ struct DirectionWelcomePicture: View {
     private var summaryDetail: String {
         switch page {
         case .recovery: DirectionDetailFormat.text("a_good_day_for_a_hard_session")
-        case .sleep: DirectionDetailFormat.text("recommended_for_a_07_10_wake_up", wake)
+        case .sleep: DirectionDetailFormat.text("recommended_for_wake_time", wake)
         case .strain: DirectionDetailFormat.text("log_a_workout_a_meal_or_a_note")
         }
     }

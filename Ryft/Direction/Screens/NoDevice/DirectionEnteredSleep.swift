@@ -10,7 +10,7 @@ struct DirectionEnteredSleep: View {
     init(data: DirectionNoDeviceData) { self.data = data }
 
     var body: some View {
-        DirectionDetailPage("sleep", date: DirectionDetailFormat.text("last_night_sat_dec_12", DirectionDetailFormat.dayLabel(data.day, locale: locale))) {
+        DirectionDetailPage("sleep", date: DirectionDetailFormat.text("last_night_date", DirectionDetailFormat.dayLabel(data.day, locale: locale))) {
             duration.directionRoute(.addSleep, id: "direction.enteredSleep.duration")
             DirectionDetailPair {
                 DirectionMetricTile("sleep_need", icon: .moon, value: DirectionDetailFormat.duration(minutes: data.need, locale: locale), unit: "",

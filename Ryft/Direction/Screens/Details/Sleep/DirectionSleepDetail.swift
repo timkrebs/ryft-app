@@ -9,9 +9,9 @@ struct DirectionSleepDetail: View {
     init(data: DirectionSleepDetailData) { self.data = data }
 
     var body: some View {
-        DirectionDetailPage("sleep", date: format.text("last_night_sat_dec_12", format.dayLabel(data.day, locale: locale))) {
-            DirectionBannerRow(format.text("bed_by_22_50", format.clock(night.bedBy)),
-                               subtitle: format.text("recommended_for_a_07_10_wake_up", format.clock(night.ticks[2])),
+        DirectionDetailPage("sleep", date: format.text("last_night_date", format.dayLabel(data.day, locale: locale))) {
+            DirectionBannerRow(format.text("bed_by_time", format.clock(night.bedBy)),
+                               subtitle: format.text("recommended_for_wake_time", format.clock(night.ticks[2])),
                                icon: .moon, tint: DirectionColor.sleep, tile: DirectionSurfaceMetrics.sleepTint) {}
             DirectionTodaySleep(night: night, detail: true)
             stages
@@ -21,7 +21,7 @@ struct DirectionSleepDetail: View {
                     DirectionMetricTile(hrvTile)
                 }
                 DirectionDetailPair {
-                    DirectionMetricTile(.respiration(data.respiratoryRate, locale: locale))
+                    DirectionMetricTile(.respiration(data.respiratoryRate, status: data.respiratoryStatus, locale: locale))
                     DirectionMetricTile(sleepDebtTile)
                 }
             }
@@ -31,7 +31,7 @@ struct DirectionSleepDetail: View {
     private var totalLabel: String {
         let minutes = Int(night.duration.components.seconds / 60)
         let duration = format.text("stage_total_duration", (minutes / 60).formatted(), (minutes % 60).formatted())
-        return format.text("7h_32m_total", duration)
+        return format.text("duration_total", duration)
     }
 
     private var efficiencyTile: DirectionDetailMetric {

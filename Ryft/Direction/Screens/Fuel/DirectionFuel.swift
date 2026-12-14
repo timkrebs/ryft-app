@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct DirectionFuel: View {
+    @Environment(\.directionComingSoon) private var comingSoon
     @Environment(\.locale) private var locale
     private let data: DirectionFuelData
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -10,7 +11,7 @@ struct DirectionFuel: View {
     var body: some View {
         VStack(spacing: DirectionSpacing.cardGap) {
             balance
-                .directionRoute(.nutritionScore, id: "direction.fuel.balance")
+                .directionRoute(.nutritionScore, id: "direction.fuel.balance", comingSoon: comingSoon.contains(.nutrition))
             meals
             shortcuts
         }
@@ -150,6 +151,7 @@ struct DirectionFuel: View {
 #Preview {
     DirectionTabPage(.fuel, day: DirectionDeviceFixtures.device.day) { DirectionFuel(data: DirectionDeviceFixtures.device.fuelData) }
         .directionTabScroll()
+        .environment(\.directionProfileInitials, DirectionProfileFixtures.data.initials)
         .directionPresented()
 }
 #endif

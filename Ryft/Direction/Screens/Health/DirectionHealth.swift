@@ -156,6 +156,7 @@ struct DirectionHealth: View {
         DirectionHealth(data: DirectionDeviceFixtures.device.healthData, selected: $selected)
     }
         .directionTabScroll()
+        .environment(\.directionProfileInitials, DirectionProfileFixtures.data.initials)
         .directionPresented()
 }
 #endif

@@ -211,14 +211,10 @@ enum DirectionShotRenderer {
         return entries
     }
 
-    @ViewBuilder private static func screen(_ screen: DirectionShot.Screen, defaults: DirectionDefaults) -> some View {
+    @ViewBuilder private static func screen(_ screen: DirectionShot.Screen, defaults: DirectionDefaults, store: DirectionScenarioStore) -> some View {
         switch screen {
         case .specimen: DirectionSpecimen().directionPresented()
         default:
-            let route = screen.onboardingRoute
-            let start: DirectionStart = route == nil ? .app : .onboarding
-            let options = DirectionLaunchOptions(scenario: screen.scenario, start: start)
-            let store = screen.captureStore(options: options, defaults: defaults)
             DirectionRoot(defaults: defaults, arguments: DirectionShot.launchArguments, store: store, showsQuickAdd: screen == .quickAdd,
                           launch: DirectionLaunchSequence(still: screen.launchPhase))
                 .environment(\.directionProfileEntry, screen.profileEntry)
@@ -226,7 +222,12 @@ enum DirectionShotRenderer {
     }
 
     static func render(_ shot: DirectionShot.Shot, defaults: DirectionDefaults, locale: Locale, in scene: UIWindowScene) async throws -> Capture {
-        let root = screen(shot.screen, defaults: defaults).environment(\.dynamicTypeSize, shot.size.dynamicType)
+        let start: DirectionStart = shot.screen.onboardingRoute == nil ? .app : .onboarding
+        let options = DirectionLaunchOptions(scenario: shot.screen.scenario, start: start)
+        let store = shot.screen.captureStore(options: options, defaults: defaults)
+        let comingSoon = store.comingSoon
+        store.comingSoon.subtract(shot.screen.gatedEntries)
+        let root = screen(shot.screen, defaults: defaults, store: store).environment(\.dynamicTypeSize, shot.size.dynamicType)
             .environment(\.locale, locale)
         let frame = CGRect(origin: .zero, size: DirectionShot.size)
         if !shot.screen.activationPath.isEmpty || shot.screen.onboardingRoute != nil {
@@ -237,6 +238,8 @@ enum DirectionShotRenderer {
                 hosted.host.rootView = AnyView(Color.clear)
                 capture = try await draw(shot, root: AnyView(root), window: hosted.window, host: hosted.host) {
                     try await shot.screen.open(in: hosted)
+                    // Walk the existing prototype destinations, then render with the beta markers restored.
+                    store.comingSoon = comingSoon
                 }
                 if shot.screen == .profileMore {
                     let y = try #require(hosted.profileDataHeadingY)
@@ -545,8 +548,7 @@ struct DirectionScreenshotTests {
             let pixels = try #require(DirectionPixels(image))
             #expect(pixels.hex(x: 3046 * 3, y: 45 * 3) == DirectionColorToken.carbon.hex)
         }
-        Attachment.record(image, named: "component-\(specimen.rawValue)", as: .png)
-    }
+        Attachment.record(image, named: "component-\(specimen.rawValue)", as: .png)    }
 
     @Test("Render and attach", arguments: DirectionShot.shots)
     func rendersAndAttaches(_ shot: DirectionShot.Shot) async throws {
@@ -570,7 +572,6 @@ struct DirectionScreenshotTests {
         #expect(image.cgImage?.bitsPerComponent == 8 && image.cgImage.map(DirectionShotRenderer.isSRGB) == true, "the capture is not 8-bit sRGB")
         #expect(abs(capture.safeArea.top - DirectionShot.safeArea.top) < 0.5, "laid out with \(capture.safeArea)")
         #expect(Set(suite.dictionaryRepresentation().keys.filter { $0.hasPrefix("direction.") }).isEmpty, "capturing wrote a direction. key")
-        Attachment.record(image, named: shot.name(language: language), as: .png)
-    }
+        Attachment.record(image, named: shot.name(language: language), as: .png)    }
 }
 #endif

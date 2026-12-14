@@ -113,7 +113,7 @@ struct DirectionDetailNavigationTests {
         try await withShell { window in
             try await DirectionShot.Screen.effort.open(in: window)
             @MainActor func scale() -> HostedWindow.Node? { window.presentedNodes()?.first { $0.identifier == "direction.effort.scale" } }
-            let maximum = String.localizedStringWithFormat(String(localized: "of_10", table: "Direction"), 10)
+            let maximum = String.localizedStringWithFormat(String(localized: "of_scale_maximum", table: "Direction"), 10)
             func announced(_ value: Int) -> String { value.formatted() + " " + maximum }
             try await window.wait("adjustable ruler at seven") { scale()?.isAdjustable == true && scale()?.value == announced(7) }
             let steps = [(true, [8, 9, 10, 10]), (false, [9, 8, 7, 6, 5, 4, 3, 2, 1, 1])]
@@ -220,7 +220,9 @@ struct DirectionDetailNavigationTests {
         let suite = "direction.details.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let root = DirectionRoot(defaults: DirectionDefaults(store: defaults), arguments: ["RYFT", "-DirectionStart", "app"])
+        let settings = DirectionDefaults(store: defaults)
+        let store = DirectionScenarioStore(options: .init(start: .app), defaults: settings, comingSoon: [])
+        let root = DirectionRoot(defaults: settings, arguments: [], store: store)
         try await HostedWindow.run(width: 393, height: 852, root, body: body)
     }
 }

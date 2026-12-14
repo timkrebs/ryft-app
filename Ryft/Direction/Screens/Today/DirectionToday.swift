@@ -62,7 +62,7 @@ struct DirectionToday: View {
         switch state {
         case .calibrating:
             DirectionBannerRow(DirectionDetailFormat.text("building_your_baseline"),
-                               subtitle: DirectionDetailFormat.text("recovery_appears_after_7_nights", states.calibrationNights),
+                               subtitle: DirectionDetailFormat.text("recovery_appears_after_nights", states.calibrationNights),
                                tint: DirectionColor.strain, tile: DirectionQuickAddMetrics.warmTile, action: { open(.recoveryDetail) }) {
                 DirectionGlyph.sunrise.frame(width: DirectionControlMetrics.circleIcon, height: DirectionControlMetrics.circleIcon)
             }
@@ -75,7 +75,7 @@ struct DirectionToday: View {
                                stateDot: status?.tint,
                                action: state == .syncError ? actions.retry : { open(.recoveryDetail) })
         default:
-            DirectionBannerRow(DirectionDetailFormat.text("morning_briefing"), subtitle: DirectionDetailFormat.text("recovery_is_high_great_day_for_a_workout"),
+            DirectionBannerRow(DirectionDetailFormat.text("morning_briefing"), subtitle: data.briefingSubtitle,
                                tint: DirectionColor.strain, tile: DirectionQuickAddMetrics.warmTile, action: { open(.recoveryDetail) }) {
                 DirectionGlyph.sunrise.frame(width: DirectionControlMetrics.circleIcon, height: DirectionControlMetrics.circleIcon)
             }.accessibilityIdentifier("direction.today.briefing")
@@ -134,6 +134,7 @@ struct DirectionToday: View {
         DirectionToday(data: DirectionDeviceFixtures.device.today, states: DirectionStateFixtures.data, state: .device, showsAnnouncement: true)
     }
         .background(DirectionColor.cloud)
+        .environment(\.directionProfileInitials, DirectionProfileFixtures.data.initials)
         .directionPresented()
 }
 #endif

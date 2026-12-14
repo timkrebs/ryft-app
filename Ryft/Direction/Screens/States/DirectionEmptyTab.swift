@@ -29,9 +29,9 @@ struct DirectionEmptyTab: View {
     @ViewBuilder private var train: some View {
         DirectionDetailPair {
             DirectionMetricTile("steps", icon: .walk, value: emptyCount.formatted(),
-                                unit: DirectionDetailFormat.text("of_10_000", trainData.stepGoal.formatted()), delta: "", state: nil)
+                                unit: DirectionDetailFormat.text("of_step_goal", trainData.stepGoal.formatted()), delta: "", state: nil)
             DirectionMetricTile("active_time", icon: .clock, value: emptyCount.formatted(),
-                                unit: DirectionDetailFormat.text("of_150_min", trainData.minuteGoal.formatted()), delta: "", state: nil)
+                                unit: DirectionDetailFormat.text("of_minutes_target", trainData.minuteGoal.formatted()), delta: "", state: nil)
         }
         DirectionEmptyState(title: Text("no_activity_yet", tableName: "Direction"),
                             message: Text("start_a_workout_or_add_one_you_did_earlier", tableName: "Direction"), icon: .dumbbell,
@@ -71,6 +71,9 @@ struct DirectionEmptyTab: View {
     let device = DirectionDeviceFixtures.device
     DirectionTabPage(.train, day: device.day) {
         DirectionEmptyTab(tab: .train, trainData: device.trainData, fuelData: device.fuelData, emptyCount: DirectionStateFixtures.data.emptyCount)
-    }.directionTabScroll().directionPresented()
+    }
+        .directionTabScroll()
+        .environment(\.directionProfileInitials, DirectionProfileFixtures.data.initials)
+        .directionPresented()
 }
 #endif

@@ -1,5 +1,9 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var directionProfileInitials = ""
+}
+
 extension View {
     func directionTabScroll() -> some View {
         let scroll = ScrollView { self }.scrollIndicators(.hidden)
@@ -71,8 +75,10 @@ struct DirectionPageBackground: View {
 }
 
 struct DirectionProfileAvatar: View {
+    @Environment(\.directionProfileInitials) private var initials
+
     var body: some View {
-        Text("avatar_initials", tableName: "Direction").directionText(.captionStrong)
+        Text(String(initials)).directionText(.captionStrong)
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(minWidth: DirectionSurfaceMetrics.bannerTile, minHeight: DirectionSurfaceMetrics.bannerTile)
             .background(DirectionTodayMetrics.avatar, in: Circle())

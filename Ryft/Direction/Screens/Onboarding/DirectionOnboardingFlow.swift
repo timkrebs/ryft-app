@@ -228,7 +228,7 @@ struct DirectionOnboardingData {
     func estimate(locale: Locale) -> String {
         let duration = DirectionDetailFormat.text("onboarding_estimate_duration", DirectionDetailFormat.integer(sleepNeed / 60, locale: locale),
                                                   DirectionDetailFormat.integer(sleepNeed % 60, locale: locale))
-        return DirectionDetailFormat.text("max_heart_rate_188_bpm_sleep_need_7h_45m", heartRate.formatted(), duration)
+        return DirectionDetailFormat.text("max_heart_rate_and_sleep_need", heartRate.formatted(), duration)
     }
 }
 

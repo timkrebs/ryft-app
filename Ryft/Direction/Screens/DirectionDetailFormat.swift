@@ -107,14 +107,14 @@ struct DirectionDetailMetric {
     }
 
     /// The breathing-rate tile that Recovery and Sleep share.
-    static func respiration(_ rate: Double, locale: Locale) -> Self {
+    static func respiration(_ rate: Double, status: String?, locale: Locale) -> Self {
         .init(title: "resp_rate", icon: .wind, value: DirectionDetailFormat.decimal(rate, locale: locale),
-              unit: DirectionDetailFormat.text("per_minute"), delta: DirectionDetailFormat.text("stable"), state: .stable)
+              unit: DirectionDetailFormat.text("per_minute"), delta: status ?? "", state: status == nil ? nil : .stable)
     }
 
     /// Recovery's skin temperature tile: the change against the baseline, in °C.
-    static func skinTemperature(_ delta: Double, locale: Locale) -> Self {
+    static func skinTemperature(_ delta: Double, status: String?, locale: Locale) -> Self {
         .init(title: "skin_temp", icon: .thermo, value: DirectionDetailFormat.decimal(delta, locale: locale),
-              unit: UnitTemperature.celsius.symbol, delta: DirectionDetailFormat.text("in_range"), state: .recovery)
+              unit: UnitTemperature.celsius.symbol, delta: status ?? "", state: status == nil ? nil : .recovery)
     }
 }

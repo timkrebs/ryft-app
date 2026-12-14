@@ -38,7 +38,7 @@ struct DirectionSkeleton: View {
                 Text("edit", tableName: "Direction").directionText(.labelMedium).foregroundStyle(DirectionColor.muted)
             }.padding(.horizontal, DirectionTodayMetrics.titleInset)
         case .ageUpdate:
-            Text(String(DirectionDetailFormat.text("next_update_in_6_days", ageNextUpdate))).directionText(.caption)
+            Text(String(DirectionDetailFormat.text("days_until_next_update", ageNextUpdate))).directionText(.caption)
                 .foregroundStyle(DirectionColor.muted)
         case .ageNote:
             Text("an_estimate_from_your_data_not_a_medical_ass", tableName: "Direction").directionText(.caption)

@@ -3,7 +3,7 @@ import SwiftUI
 extension DirectionProfilePage {
     @ViewBuilder var whatsNew: some View {
         let version = values.version.formatted(.number.served(digits: 1).locale(locale))
-        let build = DirectionDetailFormat.text("build_42_december_2026", values.build.formatted(),
+        let build = DirectionDetailFormat.text("build_and_release_month", values.build.formatted(),
                                                DirectionDetailFormat.releaseDate(values.policyDay, locale: locale, includesDay: false))
         DirectionCard {
             VStack(alignment: .leading, spacing: 0) {
@@ -53,7 +53,7 @@ extension DirectionProfilePage {
     }
 
     @ViewBuilder var legal: some View {
-        let version = DirectionDetailFormat.text("version_17_dec_2026", DirectionDetailFormat.releaseDate(values.policyDay, locale: locale, includesDay: true))
+        let version = DirectionDetailFormat.text("policy_version_date", DirectionDetailFormat.releaseDate(values.policyDay, locale: locale, includesDay: true))
         VStack(alignment: .leading, spacing: 0) {
             Text("privacy_policy", tableName: "Direction").directionText(.titleSheet)
                 .frame(minHeight: metrics.legalTitleSlot, alignment: .topLeading)

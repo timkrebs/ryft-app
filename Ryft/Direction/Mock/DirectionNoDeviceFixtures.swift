@@ -37,11 +37,13 @@ enum DirectionNoDeviceFixtures {
 
     static var data: DirectionNoDeviceData {
         let device = DirectionDeviceFixtures.device
-        return DirectionNoDeviceData(day: device.day, checkInSeconds: seconds, ratings: ratings, readiness: readiness, range: range,
+        return DirectionNoDeviceData(day: device.day, checkInSeconds: seconds, ratings: ratings, readiness: readiness,
+                                     readinessEstimate: DirectionDetailFormat.text("moderate_to_high"), range: range,
                                      morningBand: morningBand, checkedBand: checkedBand, needle: needle, consistencyFill: consistencyFill,
                                      bedtime: bedtime, wake: wake, asleep: asleep, quality: quality, need: need, debt: debt,
                                      windowMinutes: windowMinutes, consistentNights: consistentNights, nights: nights, days: days,
-                                     sleepBars: sleepBars, healthBars: healthBars, trend: trend, workoutMinutes: device.workoutMinutes,
+                                     sleepBars: sleepBars, healthBars: healthBars, trend: trend,
+                                     workoutType: DirectionDetailFormat.text("strength"), workoutMinutes: device.workoutMinutes,
                                      exertion: device.exertion)
     }
 }

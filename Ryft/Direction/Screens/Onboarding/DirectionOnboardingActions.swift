@@ -83,7 +83,7 @@ extension DirectionOnboardingPage {
                     caption("ryft_is_not_a_medical_device_and_does_not_re", height: metrics.medicalSlot)
                     DirectionPrimaryButton(route.primary) { handlers.finish() }
                 } else {
-                    DirectionPrimaryButton(route.primary) { forward() }
+                    DirectionPrimaryButton(route.primary, comingSoon: route == .direct && comingSoon.contains(.garmin)) { forward() }
                 }
                 if route == .consent {
                     DirectionQuietButton("read_the_privacy_policy") {}

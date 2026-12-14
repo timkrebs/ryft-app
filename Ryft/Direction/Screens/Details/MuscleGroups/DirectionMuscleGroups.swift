@@ -60,7 +60,7 @@ struct DirectionMuscleGroups: View {
         HStack(spacing: 0) {
             icon(.left, label: "previous_day")
             Button {} label: {
-                Text(String(DirectionDetailFormat.text("today_dec_12", DirectionDetailFormat.monthDay(data.day, locale: locale))))
+                Text(String(DirectionDetailFormat.text("today_month_day", DirectionDetailFormat.monthDay(data.day, locale: locale))))
                     .directionText(.bodyMMedium)
                     .frame(maxWidth: .infinity, minHeight: metrics.chipHeight)
                     .background(DirectionColor.pure, in: Capsule())

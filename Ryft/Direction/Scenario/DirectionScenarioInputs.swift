@@ -14,7 +14,7 @@ extension DirectionScenarioStore {
 
     var shellState: DirectionShellState {
         DirectionShellState(screen: scenario.screenState, loading: loading, busySecondsRemaining: timing.secondsRemaining,
-                            showsAnnouncement: showsAnnouncement, showsWhatsNew: showsWhatsNew, generation: resetGeneration)
+                            showsAnnouncement: showsAnnouncement, showsWhatsNew: showsWhatsNew, generation: resetGeneration, comingSoon: comingSoon)
     }
 
     /// The values and the two things a page edits: the profile's preferences and the no-device entry.

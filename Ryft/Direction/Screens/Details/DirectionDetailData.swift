@@ -35,12 +35,14 @@ struct DirectionRecoveryData {
     let strainYesterday: Double
     let strainGauge: DirectionGaugeMarks
     let respiratoryRate: Double
+    let respiratoryStatus: String?
     let skinTemperatureDelta: Double
+    let skinTemperatureStatus: String?
 
     init(day: Date, recovery: Int, briefingTitle: String, briefingSubtitle: String, scoreState: String, increase: Int, days: Int,
          bars: [CGFloat], hrv: Int, hrvGauge: DirectionGaugeMarks, restingHeartRate: Int, restingGauge: DirectionGaugeMarks,
          sleepScore: Int, sleepGauge: DirectionGaugeMarks, strainYesterday: Double, strainGauge: DirectionGaugeMarks,
-         respiratoryRate: Double, skinTemperatureDelta: Double) {
+         respiratoryRate: Double, respiratoryStatus: String?, skinTemperatureDelta: Double, skinTemperatureStatus: String?) {
         self.day = day
         self.recovery = recovery
         self.briefingTitle = briefingTitle
@@ -58,7 +60,9 @@ struct DirectionRecoveryData {
         self.strainYesterday = strainYesterday
         self.strainGauge = strainGauge
         self.respiratoryRate = respiratoryRate
+        self.respiratoryStatus = respiratoryStatus
         self.skinTemperatureDelta = skinTemperatureDelta
+        self.skinTemperatureStatus = skinTemperatureStatus
     }
 }
 
@@ -87,12 +91,13 @@ struct DirectionSleepDetailData {
     let hrv: Int
     let hrvDelta: Int
     let respiratoryRate: Double
+    let respiratoryStatus: String?
     let debtMinutes: Int
     let debtChange: Int
     let comparisonDays: Int
 
     init(day: Date, night: DirectionNightData, stages: [DirectionStageShare], efficiency: Int, efficiencyChange: Int, hrv: Int,
-         hrvDelta: Int, respiratoryRate: Double, debtMinutes: Int, debtChange: Int, comparisonDays: Int) {
+         hrvDelta: Int, respiratoryRate: Double, respiratoryStatus: String?, debtMinutes: Int, debtChange: Int, comparisonDays: Int) {
         self.day = day
         self.night = night
         self.stages = stages
@@ -101,6 +106,7 @@ struct DirectionSleepDetailData {
         self.hrv = hrv
         self.hrvDelta = hrvDelta
         self.respiratoryRate = respiratoryRate
+        self.respiratoryStatus = respiratoryStatus
         self.debtMinutes = debtMinutes
         self.debtChange = debtChange
         self.comparisonDays = comparisonDays
@@ -253,6 +259,8 @@ struct DirectionNutritionData {
     let energyBand: ClosedRange<CGFloat>
     let energyTicks: [Int]
     let foods: Int
+    let targetGoal: LocalizedStringKey
+    let dailyEnergyState: String
     let contributors: [DirectionContributor]
     let protein: Int
     let proteinDelta: Int
@@ -263,7 +271,8 @@ struct DirectionNutritionData {
 
     init(day: Date, fuel: DirectionFuelData, score: Int, scoreState: String, scoreDelta: Int, quality: Int, glucose: CGFloat,
          glucoseState: String, glucoseBand: ClosedRange<CGFloat>, targetFill: CGFloat, energy: Int, energyGauge: CGFloat,
-         energyBand: ClosedRange<CGFloat>, energyTicks: [Int], foods: Int, contributors: [DirectionContributor], protein: Int,
+         energyBand: ClosedRange<CGFloat>, energyTicks: [Int], foods: Int, targetGoal: LocalizedStringKey, dailyEnergyState: String,
+         contributors: [DirectionContributor], protein: Int,
          proteinDelta: Int, dailyEnergy: Int, mealsPerDay: Double, mealTimes: [DateComponents], comparisonDays: Int) {
         self.day = day
         self.fuel = fuel
@@ -280,6 +289,8 @@ struct DirectionNutritionData {
         self.energyBand = energyBand
         self.energyTicks = energyTicks
         self.foods = foods
+        self.targetGoal = targetGoal
+        self.dailyEnergyState = dailyEnergyState
         self.contributors = contributors
         self.protein = protein
         self.proteinDelta = proteinDelta
@@ -369,11 +380,13 @@ struct DirectionActivityData {
 struct DirectionEffortData {
     let range: ClosedRange<Int>
     let initial: Int
+    let workoutTitle: String
     let workoutMinutes: Int
 
-    init(range: ClosedRange<Int>, initial: Int, workoutMinutes: Int) {
+    init(range: ClosedRange<Int>, initial: Int, workoutTitle: String, workoutMinutes: Int) {
         self.range = range
         self.initial = initial
+        self.workoutTitle = workoutTitle
         self.workoutMinutes = workoutMinutes
     }
 }

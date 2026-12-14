@@ -29,14 +29,14 @@ struct DirectionRecoveryDetail: View {
     }
 
     var body: some View {
-        DirectionDetailPage("recovery", date: format.text("today_sat_dec_12", format.dayLabel(data.day, locale: locale))) {
+        DirectionDetailPage("recovery", date: format.text("today_date", format.dayLabel(data.day, locale: locale))) {
             DirectionBannerRow(data.briefingTitle, subtitle: data.briefingSubtitle,
                                icon: .sun, tint: DirectionColor.carbon, tile: DirectionDetailMetrics.sunTile, showsChevron: false) {}
             score
             driverRows
             DirectionDetailPair {
-                DirectionMetricTile(.respiration(data.respiratoryRate, locale: locale))
-                DirectionMetricTile(.skinTemperature(data.skinTemperatureDelta, locale: locale))
+                DirectionMetricTile(.respiration(data.respiratoryRate, status: data.respiratoryStatus, locale: locale))
+                DirectionMetricTile(.skinTemperature(data.skinTemperatureDelta, status: data.skinTemperatureStatus, locale: locale))
             }
         }
     }
@@ -58,10 +58,10 @@ struct DirectionRecoveryDetail: View {
                                         unitLift: DirectionDetailMetrics.recoveryUnitLift)
                         .padding(.leading, -DirectionTodayMetrics.scoreOutset)
                         .frame(minHeight: DirectionDetailMetrics.recoveryNumberSlot, alignment: .topLeading)
-                    Text(String(format.text("up_6_from_yesterday", data.increase))).directionText(.smallMedium)
+                    Text(String(format.text("increase_from_yesterday", data.increase))).directionText(.smallMedium)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(String(format.text("last_14_days", data.days))).directionText(.micro)
+                    Text(String(format.text("recent_day_count", data.days))).directionText(.micro)
                         .frame(minHeight: DirectionDetailMetrics.recoveryPeriodSlot, alignment: .topTrailing)
                     DirectionBars("recovery", fractions: data.bars.map { $0 / size.height }, activeCount: data.days,
                                   value: format.percent(data.recovery, locale: locale), tint: DirectionDetailMetrics.recoveryBars,

@@ -8,6 +8,7 @@ struct DirectionRecoveryFixture {
     let days = 14
     let bars: [CGFloat] = [27, 32, 29, 38, 35, 45, 33, 42, 47, 38, 45, 51, 46, 58]
     let respiratoryRate = 14.2
+    var respiratoryStatus: String { DirectionDetailFormat.text("stable") }
     // Bands and needles in the 107 pt gauges of 133:841.
     let hrvGauge = DirectionGaugeMarks(band: 59...98, needle: 107)
     let restingGauge = DirectionGaugeMarks(band: 46...85, needle: 55)
@@ -20,7 +21,8 @@ struct DirectionRecoveryFixture {
                               scoreState: DirectionDetailFormat.text("high"), increase: increase, days: days, bars: bars, hrv: device.hrv,
                               hrvGauge: hrvGauge, restingHeartRate: device.health.restingHeartRate, restingGauge: restingGauge,
                               sleepScore: device.sleepScore, sleepGauge: sleepGauge, strainYesterday: device.train.performance,
-                              strainGauge: strainGauge, respiratoryRate: respiratoryRate, skinTemperatureDelta: device.health.temperatureDelta)
+                              strainGauge: strainGauge, respiratoryRate: respiratoryRate, respiratoryStatus: respiratoryStatus,
+                              skinTemperatureDelta: device.health.temperatureDelta, skinTemperatureStatus: DirectionDetailFormat.text("in_range"))
     }
 }
 
@@ -35,9 +37,11 @@ struct DirectionSleepFixture {
     let debtChange = -25
 
     func data(_ device: DirectionDeviceFixtures) -> DirectionSleepDetailData {
-        DirectionSleepDetailData(day: device.day, night: device.night, stages: stages, efficiency: efficiency, efficiencyChange: efficiencyChange,
-                                 hrv: device.hrv, hrvDelta: device.delta, respiratoryRate: DirectionRecoveryFixture().respiratoryRate,
-                                 debtMinutes: debtMinutes, debtChange: debtChange, comparisonDays: device.comparisonDays)
+        let recovery = DirectionRecoveryFixture()
+        return DirectionSleepDetailData(day: device.day, night: device.night, stages: stages, efficiency: efficiency,
+                                        efficiencyChange: efficiencyChange, hrv: device.hrv, hrvDelta: device.delta,
+                                        respiratoryRate: recovery.respiratoryRate, respiratoryStatus: recovery.respiratoryStatus,
+                                        debtMinutes: debtMinutes, debtChange: debtChange, comparisonDays: device.comparisonDays)
     }
 }
 
@@ -116,7 +120,8 @@ struct DirectionNutritionFixture {
         DirectionNutritionData(day: day, fuel: fuel.data, score: score, scoreState: DirectionDetailFormat.text("good"), scoreDelta: scoreDelta,
                                quality: quality, glucose: glucose, glucoseState: DirectionDetailFormat.text("low"), glucoseBand: glucoseBand,
                                targetFill: targetFill, energy: energy, energyGauge: energyGauge, energyBand: energyBand, energyTicks: energyTicks,
-                               foods: foods, contributors: contributors, protein: protein, proteinDelta: proteinDelta, dailyEnergy: dailyEnergy,
+                               foods: foods, targetGoal: "maintain", dailyEnergyState: DirectionDetailFormat.text("deficit"),
+                               contributors: contributors, protein: protein, proteinDelta: proteinDelta, dailyEnergy: dailyEnergy,
                                mealsPerDay: mealsPerDay, mealTimes: mealTimes, comparisonDays: comparisonDays)
     }
 }

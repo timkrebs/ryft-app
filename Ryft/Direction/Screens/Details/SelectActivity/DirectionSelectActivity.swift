@@ -52,7 +52,7 @@ struct DirectionSelectActivity: View {
     }
 
     private var emptyResult: some View {
-        let title = DirectionDetailFormat.text("nothing_called_padel", query)
+        let title = DirectionDetailFormat.text("no_results_for_query", query)
         return DirectionEmptyState(title: Text(String(title)), message: Text("try_another_word_or_log_it_as_other", tableName: "Direction"),
                                   icon: .search, layout: .results, onGround: true,
                                   action: ("use_other", { withTransaction(\.disablesAnimations, reduceMotion) { path.append(.effort) } }))

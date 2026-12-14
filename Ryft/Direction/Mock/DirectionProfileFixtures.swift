@@ -48,7 +48,9 @@ enum DirectionProfileFixtures {
         DirectionProfileData(you: you, general: general, data: dataItems, resources: resources, legal: legal, features: features,
                              birthYear: birthYear, weight: weight, heartRate: heartRate, sleepNeed: sleepNeed, reminder: reminder,
                              windDownMinutes: windDownMinutes, syncTime: syncTime, sourceCount: sourceCount, version: version, build: build,
-                             policyDay: policyDay, healthReads: healthReads, requestID: DirectionStateFixtures.requestID)
+                             policyDay: policyDay, healthReads: healthReads, requestID: DirectionStateFixtures.requestID,
+                             deviceID: "A81F-22C0", name: "Tim K.", initials: "TK", syncSources: "Apple Health, Garmin",
+                             email: "name@example.com", timeZone: "Europe/Berlin", signInProviders: "Apple, Google")
     }
 }
 #endif

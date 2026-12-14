@@ -41,16 +41,20 @@ struct DirectionDeviceFixtures {
     }
 
     var today: DirectionTodayData {
-        DirectionTodayData(day: day, recovery: recovery, strain: strain, optimalRange: optimalRange, hrv: hrv, hrvDelta: delta,
+        DirectionTodayData(day: day, briefingSubtitle: DirectionDetailFormat.text("recovery_is_high_great_day_for_a_workout"),
+                           recovery: recovery, strain: strain, optimalRange: optimalRange, hrv: hrv, hrvDelta: delta,
                            comparisonDays: comparisonDays, hrvBars: barHeights, night: night)
     }
+
+    static var workoutTitle: String { DirectionDetailFormat.text("strength_upper_body") }
 
     var trainData: DirectionTrainData {
         DirectionTrainData(steps: train.steps, stepGoal: train.stepGoal, stepPercent: train.stepPercent, activeMinutes: train.activeMinutes,
                            minuteGoal: train.minuteGoal, activePercent: train.activePercent, activityCount: train.activityCount,
-                           strengthTime: train.strengthTime, workoutMinutes: workoutMinutes, exertion: exertion, runTime: train.runTime,
-                           runDistance: train.runDistance, runMinutes: train.runMinutes, pace: train.pace, performance: train.performance,
-                           performanceDelta: train.performanceDelta, comparisonDays: comparisonDays, week: train.week, trend: train.trend)
+                           strengthTitle: Self.workoutTitle, strengthTime: train.strengthTime, workoutMinutes: workoutMinutes, exertion: exertion,
+                           runTime: train.runTime, runDistance: train.runDistance, runMinutes: train.runMinutes, pace: train.pace,
+                           performance: train.performance, performanceDelta: train.performanceDelta,
+                           comparisonDays: comparisonDays, week: train.week, trend: train.trend)
     }
 
     var fuelData: DirectionFuelData { fuel.data }
@@ -64,7 +68,9 @@ struct DirectionDeviceFixtures {
     }
 
     var quickAdd: DirectionQuickAddData {
-        DirectionQuickAddData(workoutMinutes: workoutMinutes, exertion: exertion, breakfastEnergy: breakfastEnergy)
+        DirectionQuickAddData(workoutTitle: Self.workoutTitle, mealTitle: DirectionDetailFormat.text("greek_yogurt_berries_oats"),
+                              mealType: DirectionDetailFormat.text("breakfast"), workoutMinutes: workoutMinutes, exertion: exertion,
+                              mealEnergy: breakfastEnergy)
     }
 
     var recoveryData: DirectionRecoveryData { DirectionRecoveryFixture().data(self) }

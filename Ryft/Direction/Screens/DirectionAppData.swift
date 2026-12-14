@@ -68,17 +68,19 @@ struct DirectionShellState {
     let busySecondsRemaining: Int
     let showsAnnouncement: Bool
     let showsWhatsNew: Bool
+    let comingSoon: Set<DirectionComingSoonArea>
     /// A new value starts the tabs again at their roots.
     let generation: Int
 
     init(screen: DirectionScreenState, loading: DirectionLoading, busySecondsRemaining: Int, showsAnnouncement: Bool, showsWhatsNew: Bool,
-         generation: Int) {
+         generation: Int, comingSoon: Set<DirectionComingSoonArea> = []) {
         self.screen = screen
         self.loading = loading
         self.busySecondsRemaining = busySecondsRemaining
         self.showsAnnouncement = showsAnnouncement
         self.showsWhatsNew = showsWhatsNew
         self.generation = generation
+        self.comingSoon = comingSoon
     }
 }
 

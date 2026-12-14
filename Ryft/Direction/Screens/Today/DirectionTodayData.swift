@@ -40,6 +40,7 @@ struct DirectionNightData {
 struct DirectionTodayData {
     /// The calendar day shown, at 00:00 UTC.
     let day: Date
+    let briefingSubtitle: String
     let recovery: Int
     let strain: Int
     let optimalRange: ClosedRange<Int>
@@ -51,9 +52,10 @@ struct DirectionTodayData {
     let hrvBars: [CGFloat]
     let night: DirectionNightData
 
-    init(day: Date, recovery: Int, strain: Int, optimalRange: ClosedRange<Int>, hrv: Int, hrvDelta: Int, comparisonDays: Int,
+    init(day: Date, briefingSubtitle: String, recovery: Int, strain: Int, optimalRange: ClosedRange<Int>, hrv: Int, hrvDelta: Int, comparisonDays: Int,
          hrvBars: [CGFloat], night: DirectionNightData) {
         self.day = day
+        self.briefingSubtitle = briefingSubtitle
         self.recovery = recovery
         self.strain = strain
         self.optimalRange = optimalRange
@@ -78,14 +80,20 @@ struct DirectionTodayActions {
 
 /// The Quick Add sheet's recent entries.
 struct DirectionQuickAddData {
+    let workoutTitle: String
+    let mealTitle: String
+    let mealType: String
     let workoutMinutes: Int
     let exertion: Int
-    let breakfastEnergy: Int
+    let mealEnergy: Int
 
-    init(workoutMinutes: Int, exertion: Int, breakfastEnergy: Int) {
+    init(workoutTitle: String, mealTitle: String, mealType: String, workoutMinutes: Int, exertion: Int, mealEnergy: Int) {
+        self.workoutTitle = workoutTitle
+        self.mealTitle = mealTitle
         self.workoutMinutes = workoutMinutes
         self.exertion = exertion
-        self.breakfastEnergy = breakfastEnergy
+        self.mealType = mealType
+        self.mealEnergy = mealEnergy
     }
 }
 

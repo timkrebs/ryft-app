@@ -28,7 +28,8 @@ struct DirectionNoDeviceToday: View {
             DirectionDetailCard(height: DirectionHeight.featureRow) {
                 heading("strain", tag: "from_logged_workouts", width: Metrics.strainBadgeWidth)
                     .frame(minHeight: Metrics.strainHeadingSlot, alignment: .top)
-                Text(String(DirectionDetailFormat.text("yesterday_strength_55_min_effort_7", data.workoutMinutes.formatted(), data.exertion)))
+                Text(String(DirectionDetailFormat.text("yesterday_workout_duration_and_effort", data.workoutType,
+                                                       data.workoutMinutes.formatted(), data.exertion)))
                     .directionText(.label).foregroundStyle(DirectionColor.muted)
             }
             if checkedIn {
@@ -42,7 +43,7 @@ struct DirectionNoDeviceToday: View {
     private var banner: some View {
         DirectionBannerRow(DirectionDetailFormat.text(checkedIn ? "check_in_saved" : "morning_check_in"),
                            subtitle: checkedIn ? DirectionDetailFormat.text("your_estimate_uses_it_until_tomorrow_morning")
-                               : DirectionDetailFormat.text("three_questions_about_20_seconds", data.checkInSeconds),
+                               : DirectionDetailFormat.text("three_questions_duration", data.checkInSeconds),
                            icon: checkedIn ? .check : .sun, tint: DirectionColor.carbon,
                            tile: checkedIn ? DirectionColor.recovery.opacity(Metrics.savedTileOpacity) : DirectionDetailMetrics.sunTile,
                            showsChevron: !checkedIn, stateDot: checkedIn ? DirectionColor.recovery : nil, action: checkedIn ? nil : { open(.morningCheckIn) })
@@ -87,9 +88,9 @@ struct DirectionNoDeviceToday: View {
                                     band: data.checkedBand, tint: DirectionColor.recovery)
                     .padding(.bottom, DirectionSpacing.cardPadding)
             } else {
-                DirectionDetailState(DirectionDetailFormat.text("moderate_to_high"), tint: DirectionColor.recovery, style: .titleSheet)
+                DirectionDetailState(data.readinessEstimate, tint: DirectionColor.recovery, style: .titleSheet)
                     .frame(minHeight: Metrics.bandTitleSlot, alignment: .topLeading)
-                DirectionRulerGauge("readiness", value: DirectionDetailFormat.text("moderate_to_high"), fraction: 0,
+                DirectionRulerGauge("readiness", value: data.readinessEstimate, fraction: 0,
                                     band: data.morningBand, tint: DirectionColor.recovery, indicator: .fill)
                 ZStack {
                     Text("moderate", tableName: "Direction")

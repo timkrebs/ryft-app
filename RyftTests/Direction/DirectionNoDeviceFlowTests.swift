@@ -30,7 +30,7 @@ struct DirectionNoDeviceFlowTests {
             try await window.wait("Save returns to the checked-in frame") {
                 store.scenario == .noDeviceCheckedIn && window.presentedView == nil
             }
-            let range = DirectionDetailFormat.text("range_61_75", 61, 75)
+            let range = DirectionDetailFormat.text("estimate_range", 61, 75)
             try await window.wait("the checked-in Readiness card announces 68 and the range 61–75") {
                 guard let card = window.nodes().first(where: { $0.identifier == "direction.noDevice.readiness" }) else { return false }
                 let announced = [card.label, card.value ?? ""].joined(separator: " ")
@@ -51,7 +51,7 @@ struct DirectionNoDeviceFlowTests {
 
     @Test("Quick Add hands off to Add sleep. Save and Close return to the exact Today targets")
     func sleepDestinations() async throws {
-        let store = DirectionScenarioStore(options: .init(scenario: .device, start: .app), defaults: .standard)
+        let store = DirectionScenarioStore(options: .init(scenario: .device, start: .app), defaults: .standard, comingSoon: [])
         let root = DirectionRoot(defaults: .standard, arguments: [], store: store)
         try await HostedWindow.run(width: 393, height: 852, root) { window in
             try await DirectionShot.Screen.ryftAge.open(in: window)

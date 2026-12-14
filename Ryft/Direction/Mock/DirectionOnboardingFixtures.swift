@@ -56,15 +56,15 @@ enum DirectionOnboardingFixtures {
     static let nights: Int64 = 7
     static let bedtime = 22 * 60 + 50
     static var notifications: [DirectionNotificationSample] {
-        [.init(title: "recovery_is_ready", message: DirectionDetailFormat.text("82_a_good_day_for_a_hard_session", Int64(recovery))),
+        [.init(title: "recovery_is_ready", message: DirectionDetailFormat.text("readiness_and_recommendation", Int64(recovery))),
          .init(title: "time_to_wind_down",
-               message: DirectionDetailFormat.text("in_bed_by_22_50_for_a_full_night", DirectionDetailFormat.clock(minutes: bedtime)))]
+               message: DirectionDetailFormat.text("full_night_bedtime", DirectionDetailFormat.clock(minutes: bedtime)))]
     }
 
     static var timeline: [DirectionTimelineStep] {
         [.init(title: DirectionDetailFormat.text("tonight"), detail: "wear_your_device_to_bed"),
          .init(title: DirectionDetailFormat.text("tomorrow"), detail: "your_first_recovery_and_sleep_scores"),
-         .init(title: DirectionDetailFormat.text("after_7_nights", nights), detail: "scores_calibrated_to_your_own_baseline")]
+         .init(title: DirectionDetailFormat.text("after_nights", nights), detail: "scores_calibrated_to_your_own_baseline")]
     }
 
     static var data: DirectionOnboardingData {

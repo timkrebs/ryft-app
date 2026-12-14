@@ -8,7 +8,7 @@ struct DirectionEmptySleep: View {
     let sync: () -> Void
 
     var body: some View {
-        DirectionDetailPage("sleep", date: DirectionDetailFormat.text("last_night_sat_dec_12", DirectionDetailFormat.dayLabel(states.day, locale: locale)),
+        DirectionDetailPage("sleep", date: DirectionDetailFormat.text("last_night_date", DirectionDetailFormat.dayLabel(states.day, locale: locale)),
                             back: back) {
             DirectionEmptyState(title: Text("no_sleep_recorded", tableName: "Direction"),
                                 message: Text("your_device_has_not_synced_last_night_yet", tableName: "Direction"),
@@ -30,7 +30,7 @@ struct DirectionEmptySleep: View {
                             .background(DirectionColor.sleep.opacity(DirectionOnboardingMetrics.listTintOpacity),
                                         in: RoundedRectangle(cornerRadius: DirectionRadius.iconTileSmall))
                         VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
-                            Text(String(DirectionDetailFormat.text("thu_dec_10", date))).directionText(.bodyLMedium)
+                            Text(String(DirectionDetailFormat.text("recorded_night_date", date))).directionText(.bodyLMedium)
                             Text(String(summary)).directionText(.caption).foregroundStyle(DirectionColor.muted)
                         }
                         Spacer()

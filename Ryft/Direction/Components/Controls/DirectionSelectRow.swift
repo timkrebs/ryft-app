@@ -8,16 +8,18 @@ struct DirectionSelectRow: View {
     private let title: LocalizedStringKey
     private let subtitle: LocalizedStringKey?
     private let subtitleDot: Color?
+    private let subtitleComingSoon: Bool
     private let kind: DirectionSelectKind
     private let preview: Image?
     private let selected: Bool
     private let action: () -> Void
 
-    init(_ title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil, subtitleDot: Color? = nil,
+    init(_ title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil, subtitleDot: Color? = nil, subtitleComingSoon: Bool = false,
          kind: DirectionSelectKind, selected: Bool, preview: Image? = nil, action: @escaping () -> Void) {
         self.title = title
         self.subtitle = subtitle
         self.subtitleDot = subtitleDot
+        self.subtitleComingSoon = subtitleComingSoon
         self.preview = preview
         self.kind = kind
         self.selected = selected
@@ -43,6 +45,7 @@ struct DirectionSelectRow: View {
                             Text(subtitle, tableName: "Direction").directionText(.label)
                                 .foregroundStyle(subtitleDot == nil ? DirectionColor.muted : DirectionColor.carbon)
                         }
+                        if subtitleComingSoon { DirectionComingSoonTag() }
                     }
                 }
                 .offset(y: subtitle == nil ? DirectionControlMetrics.singleLineInkOffset : 0)

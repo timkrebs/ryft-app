@@ -20,7 +20,8 @@ struct DirectionAnnouncementFlowTests {
         let defaults = suite.defaults
         let options = DirectionLaunchOptions(scenario: .announcement, start: .app)
         for run in 1...2 {
-            let store = DirectionScenarioStore(options: options, defaults: defaults)
+            // The flow switches to Fuel and back: no Coming soon markers (DirectionComingSoonTests covers them).
+            let store = DirectionScenarioStore(options: options, defaults: defaults, comingSoon: [])
             let root = DirectionRoot(defaults: defaults, arguments: [], store: store)
             try await HostedWindow.run(width: 393, height: 852, root) { window in
                 @MainActor func node(_ id: String) -> HostedWindow.Node? { window.nodes().first { $0.identifier == "direction." + id } }
@@ -97,7 +98,7 @@ struct DirectionAnnouncementFlowTests {
         defer { suite.remove() }
         let defaults = suite.defaults
         let initial: DirectionScenario = exit == .ground ? .device : .whatsNew
-        let store = DirectionScenarioStore(options: .init(scenario: initial, start: .app), defaults: defaults)
+        let store = DirectionScenarioStore(options: .init(scenario: initial, start: .app), defaults: defaults, comingSoon: [])
         let root = DirectionRoot(defaults: defaults, arguments: [], store: store)
         try await HostedWindow.run(width: 393, height: 852, root) { window in
             if exit == .ground {

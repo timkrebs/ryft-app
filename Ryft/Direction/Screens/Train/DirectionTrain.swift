@@ -26,8 +26,8 @@ struct DirectionTrain: View {
         let title: LocalizedStringKey = active ? "active_time" : "steps"
         let percent = DirectionDetailFormat.percent(active ? train.activePercent : train.stepPercent, locale: locale)
         let stepGoal = DirectionDetailFormat.integer(train.stepGoal, locale: locale)
-        let goal = active ? String.localizedStringWithFormat(String(localized: "target_150_min", table: "Direction"), train.minuteGoal.formatted())
-            : String.localizedStringWithFormat(String(localized: "goal_10_000", table: "Direction"), stepGoal)
+        let goal = active ? String.localizedStringWithFormat(String(localized: "active_minutes_target", table: "Direction"), train.minuteGoal.formatted())
+            : String.localizedStringWithFormat(String(localized: "step_goal", table: "Direction"), stepGoal)
         return DirectionCard {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: DirectionSurfaceMetrics.unitGap) {
@@ -87,7 +87,7 @@ struct DirectionTrain: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text("today", tableName: "Direction").directionText(.cardTitle)
                     Spacer()
-                    Text(String(String.localizedStringWithFormat(String(localized: "2_activities", table: "Direction"), train.activityCount)))
+                    Text(String(String.localizedStringWithFormat(String(localized: "activity_count", table: "Direction"), train.activityCount)))
                         .directionText(.caption).foregroundStyle(DirectionColor.muted)
                 }
                 .padding(.leading, DirectionTodayMetrics.scoreOutset)
@@ -109,8 +109,8 @@ struct DirectionTrain: View {
 
     private func activityRow(strength: Bool) -> some View {
         let distance = train.runDistance.formatted(.number.served(digits: 1).locale(locale))
-        let title = strength ? String(localized: "strength_upper_body", table: "Direction")
-            : String.localizedStringWithFormat(String(localized: "run_5_0_km", table: "Direction"), distance)
+        let title = strength ? train.strengthTitle
+            : String.localizedStringWithFormat(String(localized: "run_distance", table: "Direction"), distance)
         let detail = strength ? String.localizedStringWithFormat(String(localized: "strength_session_detail", table: "Direction"),
                                                                  DirectionDetailFormat.clock(train.strengthTime), train.workoutMinutes.formatted(),
                                                                  train.exertion.formatted())
@@ -146,7 +146,7 @@ struct DirectionTrain: View {
 
     private var performance: some View {
         let value = train.performance.formatted(.number.served(digits: 1).locale(locale))
-        let period = String.localizedStringWithFormat(String(localized: "last_7_days", table: "Direction"), train.comparisonDays)
+        let period = String.localizedStringWithFormat(String(localized: "last_days", table: "Direction"), train.comparisonDays)
         return DirectionCard {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: DirectionSurfaceMetrics.unitGap) {
@@ -192,7 +192,7 @@ struct DirectionTrain: View {
 
     /// "+12% vs. prior 7d", in the frame's language.
     static func performanceCaption(_ delta: Int, days: Int, locale: Locale) -> String {
-        let format = Bundle.main.localizedString(forKey: "12_vs_prior_7d", value: nil, table: "Direction", localizations: [locale.language])
+        let format = Bundle.main.localizedString(forKey: "percent_vs_prior_days", value: nil, table: "Direction", localizations: [locale.language])
         return String(format: format, locale: locale, DirectionDetailFormat.percentChange(delta, locale: locale),
                       DirectionDetailFormat.integer(days, locale: locale))
     }
@@ -217,6 +217,7 @@ private struct DirectionWeekAxis: Layout {
 #Preview {
     DirectionTabPage(.train, day: DirectionDeviceFixtures.device.day) { DirectionTrain(data: DirectionDeviceFixtures.device.trainData) }
         .directionTabScroll()
+        .environment(\.directionProfileInitials, DirectionProfileFixtures.data.initials)
         .directionPresented()
 }
 #endif

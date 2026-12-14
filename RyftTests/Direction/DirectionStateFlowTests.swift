@@ -12,7 +12,7 @@ struct DirectionStateFlowTests {
                    defaults: DirectionTestDefaults? = nil, body: (DirectionScenarioStore, HostedWindow) async throws -> Void) async throws {
         let suite = try defaults ?? DirectionTestDefaults()
         defer { suite.remove() }
-        let store = DirectionScenarioStore(options: .init(scenario: scenario, start: .app), defaults: suite.defaults, clock: clock)
+        let store = DirectionScenarioStore(options: .init(scenario: scenario, start: .app), defaults: suite.defaults, clock: clock, comingSoon: [])
         if let loadingOnly { store.retryLoading(loadingOnly) }
         let root = DirectionRoot(defaults: suite.defaults, arguments: [], store: store)
         try await HostedWindow.run(width: 393, height: 852, root) { window in
@@ -149,7 +149,7 @@ struct DirectionStateFlowTests {
         case .emptyTrain: DirectionDetailFormat.text("no_activity_yet")
         case .emptyFuel: DirectionDetailFormat.text("nothing_logged_yet")
         case .emptySleep: DirectionDetailFormat.text("no_sleep_recorded")
-        case .emptyActivity: DirectionDetailFormat.text("nothing_called_padel", DirectionStateFixtures.data.searchQuery)
+        case .emptyActivity: DirectionDetailFormat.text("no_results_for_query", DirectionStateFixtures.data.searchQuery)
         case .emptyHealth: DirectionDetailFormat.text("your_measurements_appear_here")
         case .syncError: DirectionDetailFormat.text("couldn_t_update")
         case .pageError: DirectionDetailFormat.text("couldn_t_load_this_page")

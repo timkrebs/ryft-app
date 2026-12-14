@@ -4,6 +4,7 @@ struct DirectionOnboardingChoices: View {
     private let route: DirectionOnboardingRoute
     private let data: DirectionOnboardingData
     @Binding private var flow: DirectionOnboardingFlow
+    @Environment(\.directionComingSoon) private var comingSoon
     @Environment(\.locale) private var locale
     private let metrics = DirectionOnboardingMetrics.self
 
@@ -32,8 +33,15 @@ struct DirectionOnboardingChoices: View {
             case .aboutYou: aboutYou
             case .wear:
                 ForEach(DirectionWearable.allCases, id: \.self) { device in
-                    DirectionSelectRow(.init(device.rawValue), subtitle: device == .garmin || device == .suunto ? "direct_connection_available" : nil,
-                                       subtitleDot: DirectionColor.recovery, kind: .check, selected: flow.wearables.contains(device)) {
+                    let directComingSoon = device == .garmin && comingSoon.contains(.garmin)
+                    let subtitle: LocalizedStringKey? = switch device {
+                    case .garmin: directComingSoon ? "connect_garmin_directly" : "direct_connection_available"
+                    case .suunto: "direct_connection_available"
+                    default: nil
+                    }
+                    DirectionSelectRow(.init(device.rawValue), subtitle: subtitle,
+                                       subtitleDot: directComingSoon ? nil : DirectionColor.recovery, subtitleComingSoon: directComingSoon,
+                                       kind: .check, selected: flow.wearables.contains(device)) {
                         if flow.wearables.remove(device) == nil { flow.wearables.insert(device) }
                     }
                 }

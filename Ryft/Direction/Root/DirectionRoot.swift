@@ -69,6 +69,7 @@ struct DirectionRoot: View {
                 } else if store.start == .onboarding {
                     DirectionOnboarding(data: DirectionOnboardingFixtures.data, flow: store.onboardingFlow,
                                         signInFailed: store.scenario == .signInError, actions: store.onboardingActions())
+                        .environment(\.directionComingSoon, store.comingSoon)
                         .transition(.opacity)
                 } else {
                     DirectionAppShell(content: store.content(), state: store.shellState, sheet: $sheet, launchFinished: launch.phase == .finished,

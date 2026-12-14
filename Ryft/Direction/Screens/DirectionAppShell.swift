@@ -71,7 +71,8 @@ private struct DirectionTabShell: View {
                         .accessibilityHidden(active != tab || showsWhatsNew)
                 }
                 if paths[active]?.last?.profilePage == nil {
-                    DirectionTabBar(active: Binding(get: { active }, set: select), backdrop: glassBackdrop(width: size.width)) {
+                    DirectionTabBar(active: Binding(get: { active }, set: select), backdrop: glassBackdrop(width: size.width),
+                                    comingSoon: state.comingSoon.contains(.fuel) ? [.fuel] : []) {
                         if cover == nil, pendingCover == nil, sheet == nil {
                             withTransaction(\.disablesAnimations, reduceMotion) { sheet = .quickAdd }
                         }
@@ -156,6 +157,8 @@ private struct DirectionTabShell: View {
             }
         }
         .environment(\.directionLoading, loading)
+        .environment(\.directionProfileInitials, data.profile.initials)
+        .environment(\.directionComingSoon, state.comingSoon)
     }
 
     private var presentedSheet: Binding<DirectionShellSheet?> {

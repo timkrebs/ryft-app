@@ -131,11 +131,19 @@ struct DirectionProfileData {
     let policyDay: Date
     let healthReads: [DirectionHealthRead]
     let requestID: String
+    let deviceID: String
+    let name: String
+    let initials: String
+    let syncSources: String
+    let email: String
+    let timeZone: String
+    let signInProviders: String
 
     init(you: [DirectionProfileItem], general: [DirectionProfileItem], data: [DirectionProfileItem], resources: [DirectionProfileItem],
          legal: [DirectionProfileItem], features: [DirectionFeature], birthYear: Int, weight: Int, heartRate: Int, sleepNeed: Int, reminder: Int,
          windDownMinutes: Int, syncTime: Int, sourceCount: Int64, version: Double, build: Int, policyDay: Date, healthReads: [DirectionHealthRead],
-         requestID: String) {
+         requestID: String, deviceID: String, name: String, initials: String, syncSources: String,
+         email: String, timeZone: String, signInProviders: String) {
         self.you = you
         self.general = general
         self.data = data
@@ -155,14 +163,21 @@ struct DirectionProfileData {
         self.policyDay = policyDay
         self.healthReads = healthReads
         self.requestID = requestID
+        self.deviceID = deviceID
+        self.name = name
+        self.initials = initials
+        self.syncSources = syncSources
+        self.email = email
+        self.timeZone = timeZone
+        self.signInProviders = signInProviders
     }
 
     var syncStatus: String {
-        DirectionDetailFormat.text("synced_07_12_apple_health_garmin", DirectionDetailFormat.clock(minutes: syncTime),
-                                   String(localized: "profile_sources", table: "Direction"))
+        DirectionDetailFormat.text("synced_time_and_sources", DirectionDetailFormat.clock(minutes: syncTime),
+                                   syncSources)
     }
 
-    var lastSync: String { DirectionDetailFormat.text("last_sync_07_12_2_sources", DirectionDetailFormat.clock(minutes: syncTime), sourceCount) }
+    var lastSync: String { DirectionDetailFormat.text("last_sync_time_and_sources", DirectionDetailFormat.clock(minutes: syncTime), sourceCount) }
 }
 
 /// What every Profile page gets: the values, the preferences it edits and the app icon picker.

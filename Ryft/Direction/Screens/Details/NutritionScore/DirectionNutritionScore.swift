@@ -4,25 +4,26 @@ struct DirectionNutritionScore: View {
     private let data: DirectionNutritionData
     private let metrics = DirectionDetailMetrics.self
     private let format = DirectionDetailFormat.self
+    @Environment(\.directionComingSoon) private var comingSoon
     @Environment(\.locale) private var locale
 
     init(data: DirectionNutritionData) { self.data = data }
 
     var body: some View {
-        DirectionDetailPage("nutrition", date: format.text("today_sat_dec_12", format.dayLabel(data.day, locale: locale)),
+        DirectionDetailPage("nutrition", date: format.text("today_date", format.dayLabel(data.day, locale: locale)),
                             trailing: .calendar) {
-            score.directionRoute(.nutritionQuality, id: "direction.nutrition.score")
+            score.directionRoute(.nutritionQuality, id: "direction.nutrition.score", comingSoon: comingSoon.contains(.nutrition))
             targets
             energy
             DirectionCard {
                 VStack(spacing: 0) {
-                    DirectionSettingsRow("my_foods", icon: .book, formattedValue: format.text("18_foods", data.foods),
+                    DirectionSettingsRow("my_foods", icon: .book, formattedValue: format.text("food_count", data.foods),
                                          accessory: .chevron {})
                         .overlay(alignment: .bottom) {
                             DirectionColor.hairline.frame(height: DirectionStroke.hairline)
                                 .padding(.leading, DirectionHeight.hitArea + DirectionSpacing.cardPadding).padding(.trailing, DirectionSpacing.controlPadding)
                         }
-                    DirectionSettingsRow("daily_targets", icon: .target, value: "maintain", accessory: .chevron {})
+                    DirectionSettingsRow("daily_targets", icon: .target, value: data.targetGoal, accessory: .chevron {})
                 }
             }
         }
@@ -63,7 +64,7 @@ struct DirectionNutritionScore: View {
 
     private var targets: some View {
         let fuel = data.fuel
-        let amount = format.text("1_845_of_2_382_kcal", format.integer(fuel.eaten, locale: locale),
+        let amount = format.text("kcal_of_target", format.integer(fuel.eaten, locale: locale),
                                  format.integer(fuel.burned, locale: locale))
         return DirectionDetailCard(height: metrics.targetsHeight) {
             DirectionDetailHeading("targets", note: amount).frame(minHeight: metrics.targetsHeader, alignment: .top)
@@ -81,7 +82,7 @@ struct DirectionNutritionScore: View {
 
     private var energy: some View {
         let value = format.text("energy_kcal", format.signed(data.energy, locale: locale))
-        let note = format.text("eaten_1_845_used_2_382", format.integer(data.fuel.eaten, locale: locale),
+        let note = format.text("eaten_and_used_energy", format.integer(data.fuel.eaten, locale: locale),
                                format.integer(data.fuel.burned, locale: locale))
         return DirectionDetailCard(height: metrics.energyHeight) {
             DirectionDetailHeading("net_energy").frame(minHeight: metrics.energyHeader, alignment: .top)

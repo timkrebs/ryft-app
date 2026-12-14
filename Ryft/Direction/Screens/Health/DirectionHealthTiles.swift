@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct DirectionHealthTiles: View {
+    @Environment(\.directionComingSoon) private var comingSoon
     @Environment(\.locale) private var locale
     private let health: DirectionHealthData
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -27,7 +28,7 @@ struct DirectionHealthTiles: View {
                                size: DirectionHealthMetrics.temperaturePlot)
             }
             trends
-                .directionRoute(.ryftAge, id: "direction.health.trends")
+                .directionRoute(.ryftAge, id: "direction.health.trends", comingSoon: comingSoon.contains(.ryftAge))
         }
     }
 

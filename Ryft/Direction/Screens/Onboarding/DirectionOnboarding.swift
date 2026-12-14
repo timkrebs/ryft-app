@@ -46,6 +46,7 @@ struct DirectionOnboardingPage: View {
     let metrics = DirectionOnboardingMetrics.self
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.locale) var locale
+    @Environment(\.directionComingSoon) var comingSoon
 
     init(route: DirectionOnboardingRoute, data: DirectionOnboardingData, flow: Binding<DirectionOnboardingFlow>, signInFailed: Bool,
          handlers: DirectionOnboardingActions) {
@@ -157,7 +158,7 @@ struct DirectionOnboardingPage: View {
         case .appleHealth: DirectionOnboardingHealth()
         case .connected:
             rows(data.connected)
-            Text(String(DirectionDetailFormat.text("your_scores_sharpen_over_your_first_7_nights", data.nights)))
+            Text(String(DirectionDetailFormat.text("scores_sharpen_over_first_nights", data.nights)))
                 .directionText(.labelParagraph).foregroundStyle(DirectionColor.muted)
                 .multilineTextAlignment(.center).padding(.horizontal, metrics.subtitleInset - DirectionSpacing.controlPadding)
                 .padding(.top, DirectionSpacing.controlPadding)

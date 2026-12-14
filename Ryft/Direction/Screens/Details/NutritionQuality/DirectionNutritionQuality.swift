@@ -13,7 +13,7 @@ struct DirectionNutritionQuality: View {
         DirectionDetailPage("nutrition", section: "food_quality", trailing: .info) {
             contributors
             VStack(spacing: 0) {
-                sectionTitle("trends", note: format.text("last_7_days", data.comparisonDays))
+                sectionTitle("trends", note: format.text("last_days", data.comparisonDays))
                 VStack(spacing: metrics.sectionGap) {
                     DirectionDetailPair {
                         DirectionMetricTile(nutritionScoreTile)
@@ -46,7 +46,7 @@ struct DirectionNutritionQuality: View {
 
     private var netEnergyTile: DirectionDetailMetric {
         .init(title: "net_energy", icon: .flame, value: format.signed(data.dailyEnergy, locale: locale), unit: format.text("kcal_day"),
-              delta: format.text("deficit"), state: .stable)
+              delta: data.dailyEnergyState, state: .stable)
     }
 
     private var mealsTile: DirectionDetailMetric {

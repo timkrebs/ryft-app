@@ -33,6 +33,7 @@ private struct DirectionProfileContent: View {
     private let profile: DirectionProfileInput
     @Environment(\.directionLogOut) private var logOut
     @Environment(\.directionLoading) private var loading
+    @Environment(\.directionComingSoon) private var comingSoon
     @Environment(\.directionHostControls) private var hostControls
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -102,7 +103,7 @@ private struct DirectionProfileContent: View {
     private var overview: some View {
         VStack(spacing: 0) {
             identity
-            banner.padding(.top, DirectionSpacing.cardGap)
+            banner(comingSoon: comingSoon.contains(.plus)).padding(.top, DirectionSpacing.cardGap)
             section("you", items: data.you)
             section("general", items: data.general) { scroll(to: overviewHeight) }
             Button { scroll(to: overviewHeight) } label: {
@@ -130,11 +131,11 @@ private struct DirectionProfileContent: View {
     private var identity: some View {
         DirectionCard {
             HStack(alignment: .top, spacing: metrics.identityGap) {
-                Text("avatar_initials", tableName: "Direction").directionText(.button)
+                Text(String(data.initials)).directionText(.button)
                     .frame(minWidth: metrics.identityAvatar, minHeight: metrics.identityAvatar)
                     .background(DirectionColor.cloud, in: Circle()).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("profile_name", tableName: "Direction").directionText(.headline)
+                    Text(String(data.name)).directionText(.headline)
                         .frame(minHeight: metrics.identityNameSlot, alignment: .topLeading)
                     DirectionDetailState(data.syncStatus, tint: DirectionColor.recovery, style: .caption)
                 }
@@ -146,32 +147,49 @@ private struct DirectionProfileContent: View {
         }
     }
 
-    private var banner: some View {
-        Button {
-            withTransaction(\.disablesAnimations, reduceMotion) { plus = true }
-        } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: metrics.textInset) {
-                    HStack(spacing: DirectionSpacing.cardGap) {
-                        Text("plus", tableName: "Direction").directionText(.smallStrong)
-                            .foregroundStyle(DirectionColor.carbon)
-                            .frame(minWidth: metrics.bannerChip.width, minHeight: metrics.bannerChip.height)
-                            .background(DirectionColor.volt, in: Capsule())
-                        Text("ryft_plus", tableName: "Direction").directionText(.cardTitle)
-                    }
-                    Text("coach_note_weekly_review_and_ask", tableName: "Direction").directionText(.caption)
-                        .foregroundStyle(metrics.bannerDetailTint)
-                }
-                Spacer()
-                DirectionIconView(.right).accessibilityHidden(true)
+    private func banner(comingSoon: Bool) -> some View {
+        Group {
+            if comingSoon {
+                bannerFace(comingSoon: true)
+                    .accessibilityElement(children: .combine)
+            } else {
+                Button {
+                    withTransaction(\.disablesAnimations, reduceMotion) { plus = true }
+                } label: { bannerFace(comingSoon: false) }
+                    .buttonStyle(.plain)
             }
-            .foregroundStyle(DirectionColor.pure)
-            .padding(.leading, DirectionSpacing.controlPadding).padding(.trailing, metrics.dialGap)
-            .frame(minHeight: metrics.bannerHeight)
-            .background(DirectionColor.carbon, in: RoundedRectangle(cornerRadius: DirectionRadius.card, style: .circular))
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier("direction.profile.plus")
+    }
+
+    private func bannerFace(comingSoon: Bool) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: metrics.textInset) {
+                HStack(spacing: DirectionSpacing.cardGap) {
+                    Text("plus", tableName: "Direction").directionText(.smallStrong)
+                        .foregroundStyle(DirectionColor.carbon)
+                        .frame(minWidth: metrics.bannerChip.width, minHeight: metrics.bannerChip.height)
+                        .background(DirectionColor.volt, in: Capsule())
+                        .accessibilityHidden(comingSoon)
+                    Text("ryft_plus", tableName: "Direction").directionText(.cardTitle)
+                }
+                Text("coach_note_weekly_review_and_ask", tableName: "Direction").directionText(.caption)
+                    .foregroundStyle(metrics.bannerDetailTint)
+                if comingSoon {
+                    DirectionComingSoonTag()
+                        .padding(.horizontal, DirectionControlMetrics.dotGap)
+                        .padding(.vertical, DirectionStroke.hairline)
+                        .background(DirectionColor.cloud, in: Capsule())
+                }
+            }
+            .padding(.vertical, comingSoon ? DirectionControlMetrics.tickGap : 0)
+            Spacer()
+            if !comingSoon { DirectionIconView(.right).accessibilityHidden(true) }
+        }
+        .foregroundStyle(DirectionColor.pure)
+        .padding(.leading, DirectionSpacing.controlPadding).padding(.trailing, metrics.dialGap)
+        .frame(minHeight: metrics.bannerHeight)
+        .background(DirectionColor.carbon, in: RoundedRectangle(cornerRadius: DirectionRadius.card, style: .circular))
     }
 
     private func section(_ title: LocalizedStringKey, items: [DirectionProfileItem], first: Bool = false, action: (() -> Void)? = nil) -> some View {

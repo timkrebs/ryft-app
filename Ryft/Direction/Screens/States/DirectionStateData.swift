@@ -113,10 +113,10 @@ enum DirectionSyncStatus {
     func text(locale: Locale) -> String {
         switch self {
         case let .calibrating(night, nights, day):
-            DirectionDetailFormat.text("night_3_of_7_sat_dec_12", night, nights, DirectionDetailFormat.dayLabel(day, locale: locale))
-        case let .syncError(lastSync): DirectionDetailFormat.text("couldn_t_update_data_from_07_12", DirectionDetailFormat.clock(lastSync))
-        case let .offline(lastSync): DirectionDetailFormat.text("offline_data_from_07_12", DirectionDetailFormat.clock(lastSync))
-        case let .updating(lastSync): DirectionDetailFormat.text("updating_last_synced_07_12", DirectionDetailFormat.clock(lastSync))
+            DirectionDetailFormat.text("calibration_night_and_date", night, nights, DirectionDetailFormat.dayLabel(day, locale: locale))
+        case let .syncError(lastSync): DirectionDetailFormat.text("update_failed_last_sync", DirectionDetailFormat.clock(lastSync))
+        case let .offline(lastSync): DirectionDetailFormat.text("offline_last_sync", DirectionDetailFormat.clock(lastSync))
+        case let .updating(lastSync): DirectionDetailFormat.text("updating_last_sync", DirectionDetailFormat.clock(lastSync))
         }
     }
 }

@@ -39,7 +39,7 @@ struct DirectionEffort: View {
             Text(Self.question, tableName: "Direction").directionText(.titleLarge)
                 .accessibilityAddTraits(.isHeader)
                 .frame(minHeight: metrics.questionSlot, alignment: .top)
-            Text(String(DirectionDetailFormat.text("strength_upper_body_55_min", data.workoutMinutes.formatted())))
+            Text(String(DirectionDetailFormat.text("workout_title_and_duration", data.workoutTitle, data.workoutMinutes.formatted())))
                 .directionText(.bodyLParagraph).foregroundStyle(DirectionColor.muted)
                 .frame(minHeight: metrics.sessionSlot, alignment: .top)
             Text(String(value.formatted())).directionText(.scoreXL)
@@ -72,7 +72,7 @@ struct DirectionEffortScale: View {
     }
 
     /// "of 10": the top of the scale.
-    static func maximum(_ range: ClosedRange<Int>) -> String { DirectionDetailFormat.text("of_10", range.upperBound) }
+    static func maximum(_ range: ClosedRange<Int>) -> String { DirectionDetailFormat.text("of_scale_maximum", range.upperBound) }
 
     var body: some View {
         VStack(spacing: 0) {

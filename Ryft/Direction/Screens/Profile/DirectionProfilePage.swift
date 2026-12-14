@@ -31,6 +31,7 @@ struct DirectionProfilePage: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) var locale
+    @Environment(\.directionComingSoon) var comingSoon
     private let route: DirectionProfileRoute
     let metrics = DirectionProfileMetrics.self
     var values: DirectionProfileData { profile.data }
@@ -124,7 +125,7 @@ struct DirectionProfilePage: View {
     }
 
     private var windDown: some View {
-        toggle("wind_down_reminder", \.windDown, detail: DirectionDetailFormat.text("60_min_before_bedtime", values.windDownMinutes.formatted()))
+        toggle("wind_down_reminder", \.windDown, detail: DirectionDetailFormat.text("minutes_before_bedtime", values.windDownMinutes.formatted()))
     }
 
     private var baselines: some View {
@@ -165,10 +166,10 @@ struct DirectionProfilePage: View {
     private var account: some View {
         VStack(spacing: metrics.detailSectionGap) {
             group {
-                DirectionSettingsRow("email", formattedValue: String(localized: "sample_email", table: "Direction", locale: locale),
+                DirectionSettingsRow("email", formattedValue: values.email,
                                      accessory: .readout).directionProfileDivider()
-                DirectionSettingsRow("time_zone", value: "sample_time_zone", accessory: .chevron {}).directionProfileDivider()
-                DirectionSettingsRow("sign_in_methods", value: "sign_in_providers", accessory: .chevron {})
+                DirectionSettingsRow("time_zone", formattedValue: values.timeZone, accessory: .chevron {}).directionProfileDivider()
+                DirectionSettingsRow("sign_in_methods", formattedValue: values.signInProviders, accessory: .chevron {})
             }
             group {
                 DirectionSettingsRow("log_out", accessory: .chevron {}).directionProfileDivider()

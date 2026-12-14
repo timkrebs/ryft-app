@@ -53,3 +53,36 @@
 - **`DirectionDebugOnlyTests` is an allowlist** of `Mock/`, `Scenario/`, `Controls/`, `Root/`, `Components/Gallery/`,
   `Design/DirectionSpecimen.swift` and the five `Launch/` files. Listed: wrapped whole. Not listed: must not be wrapped whole.
   A third test fails when a listed path matches no file.
+
+## Ticket B
+
+- Rename the 59 used format keys for the value or phrase they present. The format manifest still indexes each
+  entry by its Figma export key and checks the original English and German samples. The optional `key` field
+  names the emitted entry, and the generator rejects duplicate output keys. The fixture supplies the daily
+  briefing and the sample workout and meal copy. Closed-set labels and the onboarding illustrations keep their
+  translations. The catalog has 611 keys.
+- Removed catalog keys are `activity_search_sample`, `avatar_initials`, `profile_device_id`, `profile_name`,
+  `profile_sources`, `sample_email`, `sample_time_zone`, `sat_dec_12` and `sign_in_providers`. The unreferenced
+  date entry was redundant. The other values come from fixture-backed inputs and are shown verbatim.
+- Figma has no Coming soon frame. Direction uses a small, muted, monospaced tag made from its existing
+  light-mode tokens. Marked entries remain visible with a 44 pt minimum area. They have no tap action or
+  button trait, and their VoiceOver labels end with “Coming soon” or “Demnächst”. The shell puts the
+  configured areas from `DirectionShellState` into the environment because availability applies across screens
+  and presentations. An omitted or unrecognized area leaves the entry available. The gate applies to user
+  entry points, so an already selected tab or presented destination stays available to the capture harness.
+  Account deletion, consent withdrawal and opt-out controls stay available.
+- `fuel` marks the Fuel tab and Quick Add’s Log meal, Scan barcode and recent meal entry. Diary access needs
+  its own rollout flag and is outside this beta.
+- `nutrition` marks Fuel’s Daily balance card and the Nutrition score card leading to Food quality.
+  Nutrition and food quality scores require the protected Nutrition pilot and enough data (data map §3.1).
+- `plus` marks the Profile RYFT Plus banner because the contract says the Plus routes are not served yet.
+- `ryftAge` marks the Trends tile in Health because the contract describes `/v1/age` as not served yet.
+  The age, range and factor figures are samples (data map §3.1).
+- `garmin` marks the Garmin row in Profile’s Devices and sync and the direct Garmin action in onboarding.
+  The wearable picker marks the direct-connection subtitle and keeps the Garmin checkbox selectable.
+  Direct Garmin is a later provider rollout. Apple Health remains available, including for a Garmin wearable.
+- Lead fixes after the German pass: the tab bar caps the Coming soon tag like its label and shrinks it to one line
+  ("Demnächst" overflowed at AX3); Quick Add tiles fill their grid row, so a tagged tile no longer leaves its row
+  ragged. Captures: 61 of 136 English differ from `origin/main`, all at a marker except sub-visible render noise
+  (onboarding back-button shadow, the Recovery card gradient dither); navigation tests that pass through Fuel or Plus
+  start with no markers.

@@ -26,7 +26,7 @@ struct DirectionCalibratingScore: View {
 
     @ViewBuilder private var nightProgress: some View {
         let numeral = Text(String(night.formatted())).directionText(.scoreXL)
-        let format = Bundle.main.localizedString(forKey: "of_7_nights", value: nil, table: "Direction", localizations: [locale.language])
+        let format = Bundle.main.localizedString(forKey: "of_nights", value: nil, table: "Direction", localizations: [locale.language])
         let unit = Text(String(format: format, locale: locale, nights)).directionText(.labelMedium)
             .foregroundStyle(DirectionColor.muted)
         if typeSize == .large {

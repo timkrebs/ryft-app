@@ -9,6 +9,7 @@ struct DirectionTrainData {
     let minuteGoal: Int
     let activePercent: Int
     let activityCount: Int
+    let strengthTitle: String
     let strengthTime: DateComponents
     let workoutMinutes: Int
     let exertion: Int
@@ -28,7 +29,7 @@ struct DirectionTrainData {
     // Explicit, since other files build it (ci-quality trap 12).
     // swiftlint:disable:next unneeded_synthesized_initializer
     init(steps: Int, stepGoal: Int, stepPercent: Int, activeMinutes: Int, minuteGoal: Int, activePercent: Int, activityCount: Int,
-         strengthTime: DateComponents, workoutMinutes: Int, exertion: Int, runTime: DateComponents, runDistance: Double, runMinutes: Int,
+         strengthTitle: String, strengthTime: DateComponents, workoutMinutes: Int, exertion: Int, runTime: DateComponents, runDistance: Double, runMinutes: Int,
          pace: Duration, performance: Double, performanceDelta: Int, comparisonDays: Int, week: [LocalizedStringKey], trend: [CGPoint]) {
         self.steps = steps
         self.stepGoal = stepGoal
@@ -37,6 +38,7 @@ struct DirectionTrainData {
         self.minuteGoal = minuteGoal
         self.activePercent = activePercent
         self.activityCount = activityCount
+        self.strengthTitle = strengthTitle
         self.strengthTime = strengthTime
         self.workoutMinutes = workoutMinutes
         self.exertion = exertion

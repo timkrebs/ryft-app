@@ -1,101 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "12_vs_prior_7d" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ ggü. %2$@ T. davor"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ vs. prior %2$@d"
-          }
-        }
-      }
-    },
-    "18_foods" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@foods@"
-          },
-          "substitutions" : {
-            "foods" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg Lebensmittel"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg Lebensmittel"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@foods@"
-          },
-          "substitutions" : {
-            "foods" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg food"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg foods"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "1_845_of_2_382_kcal" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ von %2$@ kcal"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ of %2$@ kcal"
-          }
-        }
-      }
-    },
     "1_what_ryft_processes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -109,145 +14,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1. What RYFT processes"
-          }
-        }
-      }
-    },
-    "23_10_06_50_good" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ – %2$@ · %3$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ – %2$@ · %3$@"
-          }
-        }
-      }
-    },
-    "2_6_years_younger_than_your_calendar_age" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ %#@years@ jünger als dein Kalenderalter"
-          },
-          "substitutions" : {
-            "years" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Jahr"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Jahre"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ %#@years@ younger than your calendar age"
-          },
-          "substitutions" : {
-            "years" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "year"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "years"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "2_activities" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@activities@"
-          },
-          "substitutions" : {
-            "activities" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg Aktivität"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg Aktivitäten"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@activities@"
-          },
-          "substitutions" : {
-            "activities" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg activity"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg activities"
-                    }
-                  }
-                }
-              }
-            }
           }
         }
       }
@@ -282,152 +48,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "3. Your rights"
-          }
-        }
-      }
-    },
-    "5_2_h_per_week" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ h pro Woche"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ h per week"
-          }
-        }
-      }
-    },
-    "60_min_before_bedtime" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ min vor der Bettzeit"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ min before bedtime"
-          }
-        }
-      }
-    },
-    "7_days" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@days@"
-          },
-          "substitutions" : {
-            "days" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg Tag"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg Tage"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@days@"
-          },
-          "substitutions" : {
-            "days" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg day"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg days"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "7h_32m_on_average" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ø %1$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ on average"
-          }
-        }
-      }
-    },
-    "7h_32m_total" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ gesamt"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ total"
-          }
-        }
-      }
-    },
-    "82_a_good_day_for_a_hard_session" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld %% · guter Tag für eine harte Einheit."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld %% · a good day for a hard session."
           }
         }
       }
@@ -653,6 +273,23 @@
         }
       }
     },
+    "active_minutes_target" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIEL %1$@ min"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TARGET %1$@ min"
+          }
+        }
+      }
+    },
     "active_time" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -704,19 +341,63 @@
         }
       }
     },
-    "activity_search_sample" : {
+    "activity_count" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "padel"
+            "value" : "%#@activities@"
+          },
+          "substitutions" : {
+            "activities" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Aktivität"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Aktivitäten"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "padel"
+            "value" : "%#@activities@"
+          },
+          "substitutions" : {
+            "activities" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg activity"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg activities"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -891,7 +572,24 @@
         }
       }
     },
-    "after_7_nights" : {
+    "after_a_workout_is_saved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach dem Speichern eines Workouts"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After a workout is saved"
+          }
+        }
+      }
+    },
+    "after_nights" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -948,23 +646,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "after_a_workout_is_saved" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nach dem Speichern eines Workouts"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "After a workout is saved"
           }
         }
       }
@@ -1258,7 +939,7 @@
         }
       }
     },
-    "as_of_sat_dec_12" : {
+    "as_of_date" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -1343,23 +1024,6 @@
         }
       }
     },
-    "avatar_initials" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TK"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TK"
-          }
-        }
-      }
-    },
     "awake" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1428,7 +1092,7 @@
         }
       }
     },
-    "bed_by_22_50" : {
+    "bed_by_time" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -1479,7 +1143,7 @@
         }
       }
     },
-    "bedtime_within_35_min_on_5_of_7_nights" : {
+    "bedtime_consistency" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -1642,24 +1306,7 @@
         }
       }
     },
-    "breakfast_420_kcal" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Frühstück · %1$@ kcal"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Breakfast · %1$@ kcal"
-          }
-        }
-      }
-    },
-    "build_42_december_2026" : {
+    "build_and_release_month" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -1795,7 +1442,7 @@
         }
       }
     },
-    "calendar_age_31" : {
+    "calendar_age_value" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -1825,6 +1472,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Calibrating"
+          }
+        }
+      }
+    },
+    "calibration_night_and_date" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nacht %1$lld von %2$lld · %3$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Night %1$lld of %2$lld · %3$@"
           }
         }
       }
@@ -2063,6 +1727,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Coach note, weekly review and Ask."
+          }
+        }
+      }
+    },
+    "coming_soon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demnächst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coming soon"
           }
         }
       }
@@ -2322,23 +2003,6 @@
         }
       }
     },
-    "couldn_t_update_data_from_07_12" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nicht aktualisiert · Daten von %1$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t update · data from %1$@"
-          }
-        }
-      }
-    },
     "cycling" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2424,6 +2088,67 @@
         }
       }
     },
+    "day_count" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@days@"
+          },
+          "substitutions" : {
+            "days" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Tag"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Tage"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@days@"
+          },
+          "substitutions" : {
+            "days" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg day"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg days"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "days_of_heart_rate" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2437,6 +2162,67 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Days of heart rate"
+          }
+        }
+      }
+    },
+    "days_until_next_update" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächstes Update in %#@days@"
+          },
+          "substitutions" : {
+            "days" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Tag"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Tagen"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next update in %#@days@"
+          },
+          "substitutions" : {
+            "days" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg day"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg days"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -2764,6 +2550,23 @@
         }
       }
     },
+    "duration_on_average" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ø %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ on average"
+          }
+        }
+      }
+    },
     "duration_stages_and_consistency" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2777,6 +2580,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Duration, stages and consistency"
+          }
+        }
+      }
+    },
+    "duration_total" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ gesamt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ total"
           }
         }
       }
@@ -2798,7 +2618,7 @@
         }
       }
     },
-    "eaten_1_845_used_2_382" : {
+    "eaten_and_used_energy" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -2930,6 +2750,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Estimate"
+          }
+        }
+      }
+    },
+    "estimate_range" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spanne %1$lld – %2$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Range %1$lld – %2$lld"
           }
         }
       }
@@ -3104,6 +2941,67 @@
         }
       }
     },
+    "food_count" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@foods@"
+          },
+          "substitutions" : {
+            "foods" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Lebensmittel"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Lebensmittel"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@foods@"
+          },
+          "substitutions" : {
+            "foods" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg food"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg foods"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "food_quality" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3172,7 +3070,7 @@
         }
       }
     },
-    "fresh_9_sets_in_7_days" : {
+    "fresh_muscle_set_history" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -3426,6 +3324,23 @@
         }
       }
     },
+    "full_night_bedtime" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bis %1$@ im Bett für eine volle Nacht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In bed by %1$@ for a full night."
+          }
+        }
+      }
+    },
     "g_day" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3541,23 +3456,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Goal"
-          }
-        }
-      }
-    },
-    "goal_10_000" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ZIEL %1$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GOAL %1$@"
           }
         }
       }
@@ -3868,6 +3766,23 @@
         }
       }
     },
+    "hours_per_week" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ h pro Woche"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ h per week"
+          }
+        }
+      }
+    },
     "how_did_you_sleep" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4106,23 +4021,6 @@
         }
       }
     },
-    "in_bed_by_22_50_for_a_full_night" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bis %1$@ im Bett für eine volle Nacht."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In bed by %1$@ for a full night."
-          }
-        }
-      }
-    },
     "in_profile_devices_and_sync" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4204,6 +4102,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Include the request ID when you write to us."
+          }
+        }
+      }
+    },
+    "increase_from_yesterday" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld mehr als gestern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up %1$lld from yesterday"
           }
         }
       }
@@ -4310,6 +4225,23 @@
         }
       }
     },
+    "kcal_of_target" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ von %2$@ kcal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ of %2$@ kcal"
+          }
+        }
+      }
+    },
     "key_measurements_for_your_goals" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4395,68 +4327,7 @@
         }
       }
     },
-    "last_14_days" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@days@"
-          },
-          "substitutions" : {
-            "days" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Letzter Tag"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Letzte %arg Tage"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@days@"
-          },
-          "substitutions" : {
-            "days" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Last %arg day"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Last %arg days"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "last_7_days" : {
+    "last_days" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -4517,7 +4388,7 @@
         }
       }
     },
-    "last_night_sat_dec_12" : {
+    "last_night_date" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -4568,7 +4439,24 @@
         }
       }
     },
-    "last_sync_07_12" : {
+    "last_sync_delta_vs_days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ggü. %2$@ T."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ vs. %2$@d"
+          }
+        }
+      }
+    },
+    "last_sync_time" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -4585,7 +4473,7 @@
         }
       }
     },
-    "last_sync_07_12_2_sources" : {
+    "last_sync_time_and_sources" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -4642,23 +4530,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "last_sync_delta_vs_days" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ ggü. %2$@ T."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ vs. %2$@d"
           }
         }
       }
@@ -4782,7 +4653,7 @@
         }
       }
     },
-    "loaded_14_sets_in_7_days" : {
+    "loaded_muscle_set_history" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -5172,7 +5043,7 @@
         }
       }
     },
-    "max_heart_rate_188_bpm_sleep_need_7h_45m" : {
+    "max_heart_rate_and_sleep_need" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -5202,6 +5073,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Meal capture"
+          }
+        }
+      }
+    },
+    "meal_type_and_energy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ kcal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ kcal"
           }
         }
       }
@@ -5270,6 +5158,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Metric · from your iPhone"
+          }
+        }
+      }
+    },
+    "minutes_before_bedtime" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ min vor der Bettzeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ min before bedtime"
           }
         }
       }
@@ -5682,84 +5587,6 @@
         }
       }
     },
-    "next_update_in_6_days" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nächstes Update in %#@days@"
-          },
-          "substitutions" : {
-            "days" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg Tag"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg Tagen"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Next update in %#@days@"
-          },
-          "substitutions" : {
-            "days" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg day"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg days"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "night_3_of_7_sat_dec_12" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nacht %1$lld von %2$lld · %3$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Night %1$lld of %2$lld · %3$@"
-          }
-        }
-      }
-    },
     "nights_of_sleep" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5790,6 +5617,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No activity yet"
+          }
+        }
+      }
+    },
+    "no_results_for_query" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts zu „%1$@“ gefunden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing called “%1$@”"
           }
         }
       }
@@ -5858,23 +5702,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not shared for advertising, ever."
-          }
-        }
-      }
-    },
-    "nothing_called_padel" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nichts zu „%1$@“ gefunden"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing called “%1$@”"
           }
         }
       }
@@ -6032,41 +5859,7 @@
         }
       }
     },
-    "of_10" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "von %1$lld"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "of %1$lld"
-          }
-        }
-      }
-    },
-    "of_10_000" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "von %1$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "of %1$@"
-          }
-        }
-      }
-    },
-    "of_150_min" : {
+    "of_minutes_target" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -6083,7 +5876,7 @@
         }
       }
     },
-    "of_7_nights" : {
+    "of_nights" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -6144,6 +5937,40 @@
         }
       }
     },
+    "of_scale_maximum" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "von %1$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "of %1$lld"
+          }
+        }
+      }
+    },
+    "of_step_goal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "von %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "of %1$@"
+          }
+        }
+      }
+    },
     "of_target" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6178,7 +6005,7 @@
         }
       }
     },
-    "offline_data_from_07_12" : {
+    "offline_last_sync" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -6569,6 +6396,23 @@
         }
       }
     },
+    "percent_vs_prior_days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ggü. %2$@ T. davor"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ vs. prior %2$@d"
+          }
+        }
+      }
+    },
     "permanent_asks_you_to_confirm" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6650,6 +6494,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Polar"
+          }
+        }
+      }
+    },
+    "policy_version_date" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version vom %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %1$@"
           }
         }
       }
@@ -6841,23 +6702,6 @@
         }
       }
     },
-    "profile_device_id" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A81F-22C0"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A81F-22C0"
-          }
-        }
-      }
-    },
     "profile_feature_flags" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6888,23 +6732,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Garmin"
-          }
-        }
-      }
-    },
-    "profile_name" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tim K."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tim K."
           }
         }
       }
@@ -6956,23 +6783,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scores"
-          }
-        }
-      }
-    },
-    "profile_sources" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apple Health, Garmin"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apple Health, Garmin"
           }
         }
       }
@@ -7113,23 +6923,6 @@
         }
       }
     },
-    "range_61_75" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Spanne %1$lld – %2$lld"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Range %1$lld – %2$lld"
-          }
-        }
-      }
-    },
     "rate_ryft" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7198,6 +6991,23 @@
         }
       }
     },
+    "readiness_and_recommendation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld %% · guter Tag für eine harte Einheit."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld %% · a good day for a hard session."
+          }
+        }
+      }
+    },
     "readiness_estimate" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7249,7 +7059,68 @@
         }
       }
     },
-    "recommended_for_a_07_10_wake_up" : {
+    "recent_day_count" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@days@"
+          },
+          "substitutions" : {
+            "days" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Letzter Tag"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Letzte %arg Tage"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@days@"
+          },
+          "substitutions" : {
+            "days" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Last %arg day"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Last %arg days"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "recommended_for_wake_time" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -7262,6 +7133,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recommended for a %1$@ wake-up."
+          }
+        }
+      }
+    },
+    "recorded_night_date" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@"
           }
         }
       }
@@ -7300,7 +7188,7 @@
         }
       }
     },
-    "recovering_6_sets_in_7_days" : {
+    "recovering_muscle_set_history" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -7418,7 +7306,7 @@
         }
       }
     },
-    "recovery_appears_after_7_nights" : {
+    "recovery_appears_after_nights" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -7683,7 +7571,7 @@
         }
       }
     },
-    "request_id_a81f_c2" : {
+    "request_id_value" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -7802,6 +7690,67 @@
         }
       }
     },
+    "retry_in_seconds" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Versuch in %#@seconds@. Du bleibst angemeldet."
+          },
+          "substitutions" : {
+            "seconds" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Sekunde"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Sekunden"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trying again in %#@seconds@. You stay signed in."
+          },
+          "substitutions" : {
+            "seconds" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg second"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg seconds"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "rhr" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7819,7 +7768,7 @@
         }
       }
     },
-    "run_5_0_km" : {
+    "run_distance" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -8091,40 +8040,6 @@
         }
       }
     },
-    "sample_email" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "name@example.com"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "name@example.com"
-          }
-        }
-      }
-    },
-    "sample_time_zone" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Europe/Berlin"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Europe/Berlin"
-          }
-        }
-      }
-    },
     "sat" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8138,23 +8053,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sat"
-          }
-        }
-      }
-    },
-    "sat_dec_12" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@"
           }
         }
       }
@@ -8274,6 +8172,67 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scores calibrated to your own baseline."
+          }
+        }
+      }
+    },
+    "scores_sharpen_over_first_nights" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Scores schärfen sich in %#@nights@."
+          },
+          "substitutions" : {
+            "nights" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Nacht"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Nächten"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your scores sharpen over your first %#@nights@."
+          },
+          "substitutions" : {
+            "nights" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg night"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg nights"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -8550,23 +8509,6 @@
         }
       }
     },
-    "sign_in_providers" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apple, Google"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apple, Google"
-          }
-        }
-      }
-    },
     "sign_in_with_apple" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8767,6 +8709,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sleep, heart rate, workouts and activity from Apple Health and connected devices, and only after you consent."
+          }
+        }
+      }
+    },
+    "sleep_interval_and_quality" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ – %2$@ · %3$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ – %2$@ · %3$@"
           }
         }
       }
@@ -9111,6 +9070,23 @@
         }
       }
     },
+    "step_goal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIEL %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GOAL %1$@"
+          }
+        }
+      }
+    },
     "step_of_total" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9277,23 +9253,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Strength · Upper Body"
-          }
-        }
-      }
-    },
-    "strength_upper_body_55_min" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kraft · Oberkörper · %1$@ min"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Strength · Upper Body · %1$@ min"
           }
         }
       }
@@ -9468,7 +9427,7 @@
         }
       }
     },
-    "synced_07_12_apple_health_garmin" : {
+    "synced_time_and_sources" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -9498,23 +9457,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Take a look"
-          }
-        }
-      }
-    },
-    "target_150_min" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ZIEL %1$@ min"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TARGET %1$@ min"
           }
         }
       }
@@ -9672,7 +9614,7 @@
         }
       }
     },
-    "three_questions_about_20_seconds" : {
+    "three_questions_duration" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -9746,23 +9688,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Thu"
-          }
-        }
-      }
-    },
-    "thu_dec_10" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@"
           }
         }
       }
@@ -9886,41 +9811,7 @@
         }
       }
     },
-    "today_07_12" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Heute, %1$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Today, %1$@"
-          }
-        }
-      }
-    },
-    "today_dec_12" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Heute, %1$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Today, %1$@"
-          }
-        }
-      }
-    },
-    "today_sat_dec_12" : {
+    "today_date" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -9933,6 +9824,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Today · %1$@"
+          }
+        }
+      }
+    },
+    "today_month_day" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute, %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today, %1$@"
+          }
+        }
+      }
+    },
+    "today_time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute, %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today, %1$@"
           }
         }
       }
@@ -10158,67 +10083,6 @@
         }
       }
     },
-    "trying_again_in_30_seconds_you_stay_signed_i" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neuer Versuch in %#@seconds@. Du bleibst angemeldet."
-          },
-          "substitutions" : {
-            "seconds" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg Sekunde"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg Sekunden"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trying again in %#@seconds@. You stay signed in."
-          },
-          "substitutions" : {
-            "seconds" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg second"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg seconds"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "tue" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10423,24 +10287,24 @@
         }
       }
     },
-    "up_6_from_yesterday" : {
+    "update_failed_last_sync" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld mehr als gestern"
+            "value" : "Nicht aktualisiert · Daten von %1$@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Up %1$lld from yesterday"
+            "value" : "Couldn’t update · data from %1$@"
           }
         }
       }
     },
-    "updating_last_synced_07_12" : {
+    "updating_last_sync" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -10572,23 +10436,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vegetables"
-          }
-        }
-      }
-    },
-    "version_17_dec_2026" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Version vom %1$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Version %1$@"
           }
         }
       }
@@ -11035,6 +10882,23 @@
         }
       }
     },
+    "workout_title_and_duration" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ min"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ min"
+          }
+        }
+      }
+    },
     "yearly" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11069,19 +10933,80 @@
         }
       }
     },
-    "yesterday_strength_55_min_effort_7" : {
+    "years_younger_than_calendar_age" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gestern · Kraft · %1$@ min · Anstrengung %2$lld"
+            "value" : "%1$@ %#@years@ jünger als dein Kalenderalter"
+          },
+          "substitutions" : {
+            "years" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Jahr"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Jahre"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yesterday · Strength · %1$@ min · effort %2$lld"
+            "value" : "%1$@ %#@years@ younger than your calendar age"
+          },
+          "substitutions" : {
+            "years" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "year"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "years"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "yesterday_workout_duration_and_effort" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestern · %1$@ · %2$@ min · Anstrengung %3$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yesterday · %1$@ · %2$@ min · effort %3$lld"
           }
         }
       }
@@ -11337,67 +11262,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your measurements appear here"
-          }
-        }
-      }
-    },
-    "your_scores_sharpen_over_your_first_7_nights" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Scores schärfen sich in %#@nights@."
-          },
-          "substitutions" : {
-            "nights" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg Nacht"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg Nächten"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your scores sharpen over your first %#@nights@."
-          },
-          "substitutions" : {
-            "nights" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg night"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg nights"
-                    }
-                  }
-                }
-              }
-            }
           }
         }
       }

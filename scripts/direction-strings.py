@@ -8,6 +8,18 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs/work/2026-12-12-direction-ui"
 CATALOG = ROOT / "Ryft/Direction/Resources/Direction.xcstrings"
 FORMATS = Path(__file__).with_name("direction-strings-formats.json")
+# Export keys with no remaining Swift consumer after the view data migration.
+DROPPED = {
+    "activity_search_sample",
+    "avatar_initials",
+    "profile_device_id",
+    "profile_name",
+    "profile_sources",
+    "sample_email",
+    "sample_time_zone",
+    "sat_dec_12",
+    "sign_in_providers",
+}
 # Reviewed German replacements. D-L18 uses source length until a frame fit is verified.
 GERMAN = {
     "couldn_t_load_this_page": "Seite nicht geladen",
@@ -75,12 +87,19 @@ def main():
             formats[key]["de"] = replacement
         else:
             source[key]["de"] = replacement
+    if unknown := DROPPED - source.keys():
+        raise ValueError(f"Dropped keys missing from the sources: {', '.join(sorted(unknown))}")
     entries = {}
     for key, pair in sorted(source.items()):
-        entries[key] = {"extractionState": "manual", "localizations": {
+        if key in DROPPED:
+            continue
+        emitted_key = formats.get(key, {}).get("key", key)
+        if emitted_key in entries:
+            raise ValueError(f"Duplicate catalog key {emitted_key!r} (from {key!r})")
+        entries[emitted_key] = {"extractionState": "manual", "localizations": {
             lang: localized(key, lang, pair[lang], formats) for lang in ("de", "en")
         }}
-    catalog = {"sourceLanguage": "en", "strings": entries, "version": "1.0"}
+    catalog = {"sourceLanguage": "en", "strings": dict(sorted(entries.items())), "version": "1.0"}
     if args.check:
         try:
             current = json.loads(CATALOG.read_bytes())

@@ -63,17 +63,39 @@ private struct DirectionRouteButton: ViewModifier {
     @Environment(\.directionOpen) private var open
     let route: DirectionRoute
     let identifier: String
+    let comingSoon: Bool
+
+    init(route: DirectionRoute, identifier: String, comingSoon: Bool) {
+        self.route = route
+        self.identifier = identifier
+        self.comingSoon = comingSoon
+    }
 
     func body(content: Content) -> some View {
-        Button { open(route) } label: { content.contentShape(Rectangle()) }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier(identifier)
+        Group {
+            if comingSoon {
+                VStack(alignment: .leading, spacing: 0) {
+                    content
+                    DirectionComingSoonTag()
+                        .padding(.horizontal, DirectionSpacing.cardPadding)
+                        .padding(.bottom, DirectionSpacing.cardGap)
+                }
+                .frame(minWidth: DirectionHeight.hitArea, minHeight: DirectionHeight.hitArea)
+                .background(DirectionColor.pure, in: RoundedRectangle(cornerRadius: DirectionRadius.banner))
+                .accessibilityElement(children: .combine)
+                .accessibilityRemoveTraits(.isButton)
+            } else {
+                Button { open(route) } label: { content.contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+            }
+        }
+        .accessibilityIdentifier(identifier)
     }
 }
 
 extension View {
-    func directionRoute(_ route: DirectionRoute, id: String) -> some View {
-        modifier(DirectionRouteButton(route: route, identifier: id))
+    func directionRoute(_ route: DirectionRoute, id: String, comingSoon: Bool = false) -> some View {
+        modifier(DirectionRouteButton(route: route, identifier: id, comingSoon: comingSoon))
     }
 }
 

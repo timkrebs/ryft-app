@@ -228,7 +228,7 @@ struct DirectionProfileNavigationTests {
         let suite = "direction.profile.reset." + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let scenario = DirectionScenarioStore(options: .parse([]), defaults: DirectionDefaults(store: defaults))
+        let scenario = DirectionScenarioStore(options: .parse([]), defaults: DirectionDefaults(store: defaults), comingSoon: [])
         let profile = scenario.profile
         for key in [\DirectionProfilePreferences.yearly, \.morning, \.windDown, \.workout, \.newData, \.largeNumbers,
                     \.autoAdvance, \.saveWorkouts, \.caffeine, \.alcohol, \.lateMeal, \.stress, \.screen, \.demoData, \.anonymousUsage] {
@@ -328,7 +328,8 @@ struct DirectionProfileNavigationTests {
         let suite = "direction.profile." + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let scenario = DirectionScenarioStore(options: .parse([]), defaults: DirectionDefaults(store: defaults))
+        // Navigation through every tab and into Plus: no Coming soon markers (DirectionComingSoonTests covers them).
+        let scenario = DirectionScenarioStore(options: .parse([]), defaults: DirectionDefaults(store: defaults), comingSoon: [])
         let shell = DirectionScenarioShell(store: scenario).directionPresented()
         try await HostedWindow.run(width: 393, height: 852, shell) { try await body($0, scenario.profile) }
     }

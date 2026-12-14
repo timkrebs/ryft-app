@@ -13,7 +13,7 @@ struct DirectionNoDeviceHealth: View {
     var body: some View {
         VStack(spacing: DirectionSpacing.cardGap) {
             DirectionDetailCard(height: Metrics.entriesHeight) {
-                DirectionDetailHeading("from_your_entries", note: DirectionDetailFormat.text("last_7_days", data.nights))
+                DirectionDetailHeading("from_your_entries", note: DirectionDetailFormat.text("last_days", data.nights))
                     .frame(minHeight: Metrics.entriesHeadingSlot, alignment: .top)
                 if typeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.tileGap) {
@@ -131,7 +131,9 @@ struct DirectionUnavailableMetrics: View {
 #if DEBUG
 #Preview("No-device Health") {
     DirectionTabPage(.health, day: DirectionDeviceFixtures.device.day) { DirectionNoDeviceHealth(data: DirectionNoDeviceFixtures.data) }
-        .directionTabScroll().directionPresented()
+        .directionTabScroll()
+        .environment(\.directionProfileInitials, DirectionProfileFixtures.data.initials)
+        .directionPresented()
 }
 
 #Preview("Needs a device") { DirectionUnavailableMetrics(health: false).directionPresented() }
