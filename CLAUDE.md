@@ -24,8 +24,12 @@ is `../ROADMAP.md`; the user pastes one milestone per session.
   - Tokens and components only from `Ryft/Direction/Design` and `Ryft/Direction/Components`; the **System** typeface;
     light scheme. Figma's Direction frames (`MAChpyOXAIV6loMbRtzZx4`, with `handover.md` v7 and `strings.json` under
     `docs/work/2026-12-12-direction-ui/`) are the visual spec.
+  - One `App` (`RyftApp`); its root switch is latched once per launch on `app.design_direction` (compiled default off)
+    until the beta. Until cutover the flag-off path stays as it is, and the light-system code (ADR 0031) gets no new
+    use.
   - `Ryft/Direction/` is views on plain inputs and action closures, with no app types; only `Ryft/DirectionLive/` maps
-    `AppState` and the models to them. Behind `app.design_direction` (compiled default off) until the beta.
+    `AppState` and the models to them, and actions to the existing write paths. No second network stack, and no
+    account state in Direction.
   - Outside the beta scope an area stays visible and says **"Coming soon"**. Figma's numbers are sample data: show what
     the API serves, keep an honest state where it doesn't, and file the gap in `docs/API_REQUESTS.md`.
   - Icon buttons are 44 pt, chips and text links get a 44 pt hit area, and text contrast is at least 4.5:1.

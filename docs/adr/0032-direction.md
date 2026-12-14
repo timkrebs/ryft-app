@@ -105,8 +105,8 @@ The system launch screen can't follow a remote flag. It stays **`Background`** u
 1. The work ships in PRs behind `app.design_direction` (off): this record, the contract decode (C), the foundation
    (F1 view data, F2 live root), then the areas (data map §5).
 2. **For the beta, the flag goes on.**
-3. **Then the old UI paths are removed in their own PRs**, for example the Nocturne screens, the light-system code
-   with `app.design_ryft`, and the launch colour's switch to Cloud (§8).
+3. **Then the old UI paths are removed in their own PRs**, for example the Nocturne screens and the light-system code
+   with `app.design_ryft`. The launch colour switches to Cloud at cutover (§8).
 
 ## Consequences
 

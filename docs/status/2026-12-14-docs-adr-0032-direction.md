@@ -13,6 +13,8 @@ Done:
 - `CLAUDE.md`'s Design rules now point to ADR 0032.
 
 Open:
+- `.claude/skills/ryft-app-conventions/SKILL.md` rule 8 still describes ADR 0030. The session's edit of the skill was
+  refused by the harness, so it needs an allowed session or the owner.
 - Step C (`feat/day-energy-decoding`), F1 and F2, then the areas, as in the data map's §5.
 
 Blocked on the owner:
