@@ -224,14 +224,18 @@ its queue short:
      running or queued `main` run. The newest run builds main's head, which contains every earlier merge; three merges
      in a row build `main` once, not three times;
    - the nightly and manual runs: a group of their own (the run id), so nothing cancels or drops them.
-2. **Drafts skip the Mac.** On a draft PR, `Changes` sets `code=false` and `contract=false`, and the required checks
-   take the Linux path below. A draft can't merge, so that green echo is safe. `ios.yml` also listens to
-   `ready_for_review`: marking the PR ready (`gh pr ready`) starts the full run, whose checks replace the draft's.
-3. **An unchanged nightly skips.** On `schedule` only, `Changes` asks `gh run list` for the head SHA of the last
-   successful scheduled `ios.yml` run on `main`. If `HEAD` is that commit, it already passed the `Full` plan:
-   `code=false`, `contract=false`, and the job log says why. If the query fails or finds nothing, the nightly builds.
-   A manual run (`workflow_dispatch`) always builds. The contract against the platform's current API.md is skipped on
-   such a night too; a manual run checks it on demand.
+2. **Drafts skip the Mac.** On a draft PR from this repository, `Changes` sets `code=false` and `contract=false`, and
+   the required checks take the Linux path below. A draft can't merge, so that green echo is safe. `ios.yml` also
+   listens to `ready_for_review`: marking the PR ready (`gh pr ready`) starts the full run, whose checks replace the
+   draft's. Until the new run's jobs exist (`Changes` takes ~15 s first), the draft's green checks still show on that
+   commit, so don't merge in the same breath as `gh pr ready`. A fork's draft takes the normal path, and the fork check
+   fails it as before.
+3. **An unchanged nightly skips the build.** On `schedule` only, `Changes` lists the successful scheduled `ios.yml`
+   runs on `main` at `HEAD` (`gh run list`, the last 30) and looks for one whose "Full test plan" step passed
+   (`gh run view --json jobs`). If there is one, that commit already passed the `Full` plan: `code=false`, and the job
+   log names the run. A nightly that only echoed (an earlier skip, or `MAC_POOL=free`) doesn't count. The contract
+   still runs (`contract=true`): it checks the platform's current API.md, which changes without the app. If a query
+   fails or finds nothing, the nightly builds. A manual run (`workflow_dispatch`) always builds.
 4. **Docs-only PRs skip the Mac.** The `Changes` job sets `code=false` when only `docs/**`, `*.md`, `LICENSE`,
    `.github/ISSUE_TEMPLATE/**`, the PR template or `CODEOWNERS` changed. Lint and Build, unit tests, UI smoke then run
    on `ubuntu-latest` with one echo step and pass in seconds. Contract does the same whenever `contract=false`. The

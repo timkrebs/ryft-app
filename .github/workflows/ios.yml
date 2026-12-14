@@ -67,11 +67,14 @@ jobs:
   # an explicit 'false' takes the Linux path. If this job fails (no outputs), the
   # jobs below still run (`!cancelled()`) and do everything, so a broken Changes job
   # can't turn a code PR's required checks into a skipped pass.
-  # Two more cases take the Linux path:
-  # - A draft PR. A draft can't merge, so its green echo is safe; marking it ready (ready_for_review) starts the full
-  #   run, whose checks replace the draft's.
-  # - A nightly whose main HEAD is the head of the last successful nightly: that commit already passed the Full plan.
-  #   If the query fails or finds nothing, it builds. Manual runs always build.
+  # Two more cases skip the Mac:
+  # - A draft PR from this repository: code=false, contract=false. A draft can't merge, so its green echo is safe;
+  #   marking it ready (ready_for_review) starts the full run, whose checks replace the draft's. A fork's draft takes
+  #   the normal path, so the fork check below still fails it.
+  # - A nightly on a main whose HEAD a successful nightly already ran the Full plan on (that step's own conclusion,
+  #   so a nightly that skipped, e.g. with MAC_POOL=free, doesn't count): code=false. The contract still runs, as it
+  #   checks the platform's current API.md, which moves without the app. If a query fails or finds nothing, it
+  #   builds. Manual runs always build.
   changes:
     name: Changes
     runs-on: ubuntu-latest
@@ -92,21 +95,31 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           EVENT: ${{ github.event_name }}
           DRAFT: ${{ github.event.pull_request.draft }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$EVENT" = "pull_request" ] && [ "$DRAFT" = "true" ]; then
+          if [ "$EVENT" = "pull_request" ] && [ "$DRAFT" = "true" ] && [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ]; then
             echo "Draft pull request: nothing builds on macOS until it is marked ready for review."
             { echo "code=false"; echo "contract=false"; } >> "$GITHUB_OUTPUT"; exit 0
           fi
           if [ "$EVENT" = "schedule" ]; then
             head="$(git rev-parse HEAD)"
-            last="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ios.yml --event schedule --branch main \
-              --status success --limit 1 --json headSha --jq '.[0].headSha // empty' 2>/dev/null)" || last=""
-            if [ -n "$last" ] && [ "$last" = "$head" ]; then
-              echo "main is still at $head, which the last successful nightly tested. Nothing to build."
-              { echo "code=false"; echo "contract=false"; } >> "$GITHUB_OUTPUT"; exit 0
+            # Successful nightlies on this commit (a month of them at most), then one whose Full plan step passed.
+            ids="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ios.yml --event schedule --branch main \
+              --status success --limit 30 --json databaseId,headSha \
+              --jq ".[] | select(.headSha == \"$head\") | .databaseId" 2>/dev/null)" || ids=""
+            tested=""
+            for id in $ids; do
+              full="$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json jobs \
+                --jq '.jobs[] | select(.name == "Build, unit tests, UI smoke") | .steps[] | select(.name == "Full test plan") | .conclusion' \
+                2>/dev/null)" || full=""
+              if [ "$full" = "success" ]; then tested="$id"; break; fi
+            done
+            if [ -n "$tested" ]; then
+              echo "main is still at $head, whose Full plan passed in nightly run $tested. Nothing to build; the contract still runs."
+              { echo "code=false"; echo "contract=true"; } >> "$GITHUB_OUTPUT"; exit 0
             fi
-            echo "main is at $head; the last successful nightly tested ${last:-nothing found}. Building."
+            echo "No successful nightly ran the Full plan on main's $head yet. Building."
           fi
           if [ "$EVENT" = "schedule" ] || [ "$EVENT" = "workflow_dispatch" ] \
              || [ -z "$BASE" ] || ! git cat-file -e "$BASE" 2>/dev/null; then
@@ -705,7 +718,7 @@ jobs:
         run: echo "::notice::MAC_POOL=free, the Mac is off, so the nightly contract check skips until it's back (docs/CI.md → Free runner)."
       - name: Nothing to check
         if: env.RUN != 'true' && env.FORK != 'true' && env.MAC_OFF != 'true'
-        run: echo "Nothing to check (Ryft/Networking/ and scripts/contract/ unchanged, a draft, or a nightly on a tested main; see Changes)."
+        run: echo "Nothing to check (Ryft/Networking/ and scripts/contract/ unchanged, or a draft; see Changes). The nightly checks the contract."
       - name: Fork pull request
         if: env.FORK == 'true'
         run: |
