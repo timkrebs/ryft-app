@@ -1,0 +1,17 @@
+# check-workflow-expressions.py must fail this: three expressions inside run: values.
+name: fail
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "${{ github.event_name }}"
+      - name: Block
+        env:
+          OK: ${{ github.sha }}
+        run: |
+          echo "$OK"
+          # a comment is expanded too: ${{ inputs.notes }}
+      - name: Folded
+        run: >
+          git tag "build/${{ steps.version.outputs.build }}"

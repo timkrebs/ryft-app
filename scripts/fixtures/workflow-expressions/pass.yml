@@ -1,0 +1,26 @@
+# check-workflow-expressions.py must pass this: expressions only in if:, with:, env: and outputs.
+name: pass
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.version.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - id: version
+        run: echo "build=1" >> "$GITHUB_OUTPUT"
+      - name: Tag
+        if: ${{ !inputs.dry_run }}
+        env:
+          RYFT_BUILD: ${{ steps.version.outputs.build }}
+        run: |
+          git tag "build/$RYFT_BUILD"
+      - run: >
+          echo "$GITHUB_EVENT_NAME"
+      - name: After
+        env:
+          X: ${{ github.run_attempt }}
+        run: echo "$X"

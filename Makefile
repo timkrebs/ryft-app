@@ -78,7 +78,7 @@ strings: build
 # the mark's SVG matches the Swift geometry (needs swiftc, i.e. macOS); no retired colour or button in the app, the widget
 # or Shared/, no misplaced amber or coral in Train, My Day, Activities and the Journal card, and Volt only in its marks
 # (scripts/check-accent-use.py, with its own self-test).
-lint: check-sentry-dsyms check-entitlements check-auth-entry check-mark-svg check-ci-warnings
+lint: check-sentry-dsyms check-entitlements check-auth-entry check-mark-svg check-ci-warnings check-workflow-expressions
 	# Every xcodebuild in the Makefile, scripts/ and the workflows builds into its own -derivedDataPath, never the global
 	# DerivedData (each make lint once left 3.9 GB there, 2026-12-11).
 	python3 scripts/check-derived-data.py
@@ -163,6 +163,16 @@ check-ci-warnings:
 	sh scripts/ci-warnings.sh scripts/fixtures/ci-warnings/storekit-sdk-only.log > /dev/null
 	if sh scripts/ci-warnings.sh scripts/fixtures/ci-warnings/repository-deprecation.log > /dev/null; then \
 		echo "ci-warnings.sh passed a log with a repository warning"; exit 1; fi
+
+# No ${{ … }} inside a run: script in the workflows and actions: values go through the step's env:. The fixtures: one
+# file passes, one fails with exactly its three expressions.
+check-workflow-expressions:
+	python3 scripts/check-workflow-expressions.py
+	python3 scripts/check-workflow-expressions.py scripts/fixtures/workflow-expressions/pass.yml > /dev/null
+	out=$$(python3 scripts/check-workflow-expressions.py scripts/fixtures/workflow-expressions/fail.yml); status=$$?; \
+		n=$$(printf '%s\n' "$$out" | grep -c 'inside run:'); \
+		if [ $$status -ne 1 ] || [ "$$n" -ne 3 ]; then \
+			printf '%s\n' "$$out"; echo "check-workflow-expressions: fail.yml gave status $$status, $$n findings (want 1, 3)"; exit 1; fi
 
 # Every key in Ryft.entitlements has a capability; no empty arrays (CLAUDE.md → signing).
 check-entitlements:
