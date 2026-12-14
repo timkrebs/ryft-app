@@ -2,6 +2,157 @@ import Foundation
 import Testing
 @testable import Ryft
 
+struct DayAndSourceDecodingTests {
+    @Test func dayEnergyDecodesOnBothDayRoutes() throws {
+        // API.md:3643–3644, the finished-day DayEnergy example.
+        let finished = """
+        { "intake_kcal": 2150, "active_kcal": 640, "resting_kcal": 1712, "resting_source": "healthkit",
+          "net_kcal": -202, "missing": [], "confidence": "high", "partial_day": false }
+        """
+        let range = #"[{"day":"2026-10-18","energy":\#(finished)}]"#
+        let days = try APIClient.jsonDecoder.decode([DailyScore].self, from: Data(range.utf8))
+        let score = try #require(days.first)
+        let energy = try #require(score.energy)
+        #expect(energy.intakeKcal == 2150)
+        #expect(energy.activeKcal == 640)
+        #expect(energy.restingKcal == 1712)
+        #expect(energy.restingSource == .healthkit)
+        #expect(energy.netKcal == -202)
+        #expect(energy.missing.isEmpty)
+        #expect(energy.confidence == .high)
+        #expect(!energy.partialDay)
+
+        // API.md:3651–3652, the ongoing-day DayEnergy example.
+        let ongoing = """
+        { "intake_kcal": null, "active_kcal": 310, "resting_kcal": 850, "resting_source": "healthkit",
+          "net_kcal": null, "missing": ["intake"], "confidence": null, "partial_day": true }
+        """
+        let detail = #"{"score":{"day":"2026-10-19","energy":\#(ongoing)},"workouts":[]}"#
+        let day = try APIClient.jsonDecoder.decode(DayDetail.self, from: Data(detail.utf8))
+        let partial = try #require(day.score.energy)
+        #expect(partial.intakeKcal == nil)
+        #expect(partial.activeKcal == 310)
+        #expect(partial.restingKcal == 850)
+        #expect(partial.restingSource == .healthkit)
+        #expect(partial.netKcal == nil)
+        #expect(partial.missing == [.intake])
+        #expect(partial.confidence == nil)
+        #expect(partial.partialDay)
+    }
+
+    @Test func olderDayHasNoEnergy() throws {
+        let json = #"{"day":"2026-10-18","active_kcal":612}"#
+        let score = try APIClient.jsonDecoder.decode(DailyScore.self, from: Data(json.utf8))
+        #expect(score.energy == nil)
+        #expect(score.activeKcal == 612)
+    }
+
+    @Test func dayCacheOmitsConsentDependentEnergy() throws {
+        let json = #"{"day":"2026-10-18","energy":{"resting_kcal":1500,"resting_source":"estimated","missing":["active","intake"],"partial_day":false}}"#
+        let score = try APIClient.jsonDecoder.decode(DailyScore.self, from: Data(json.utf8))
+        #expect(score.energy?.restingSource == .estimated)
+        let cached = try #require(WireCoding.decode(DailyScore.self, WireCoding.encode(score)))
+        #expect(cached.energy == nil)
+    }
+
+    @Test func scoreCoverageDecodesHrvMetric() throws {
+        // API.md:3312–3314, the coverage object from the DailyScore example (the rest of the example uses shorthand).
+        let coverage = """
+        { "sleep_hr_minutes": 400, "hrv_readings": 5, "sleep_source": "Garmin Connect",
+                        "hr_source_hours": { "Garmin Connect": 14, "Apple Watch": 9 }, "night_complete": true, "status": "final",
+                        "sleep_origin": "healthkit", "hrv_metric": "sdnn" }
+        """
+        let json = #"{"day":"2026-10-18","hrv_ms":58.2,"coverage":\#(coverage)}"#
+        let score = try APIClient.jsonDecoder.decode(DailyScore.self, from: Data(json.utf8))
+        #expect(score.coverage?.hrvMetric == .sdnn)
+
+        // API.md:3459–3461, the provisional ScoreCoverage example.
+        let provisional = """
+        { "sleep_hr_minutes": 170, "hrv_readings": 0, "sleep_source": "Garmin Connect",
+          "hr_source_hours": { "Garmin Connect": 3 }, "night_complete": false, "status": "provisional",
+          "sleep_origin": "healthkit", "hrv_metric": null }
+        """
+        let pending = #"{"day":"2026-10-18","coverage":\#(provisional)}"#
+        let pendingScore = try APIClient.jsonDecoder.decode(DailyScore.self, from: Data(pending.utf8))
+        let pendingCoverage = try #require(pendingScore.coverage)
+        #expect(pendingCoverage.hrvMetric == nil)
+    }
+
+    @Test func olderScoresHaveNoHrvMetric() throws {
+        let json = """
+        [{"day":"2026-10-18","hrv_ms":58.2},
+         {"day":"2026-10-19","hrv_ms":55.0,"coverage":{"hrv_readings":5}}]
+        """
+        let scores = try APIClient.jsonDecoder.decode([DailyScore].self, from: Data(json.utf8))
+        #expect(scores.first?.coverage == nil)
+        let coverage = try #require(scores.last?.coverage)
+        #expect(coverage.hrvMetric == nil)
+    }
+
+    @Test func userSourcesDecodeSampleCountsWithWireKeys() throws {
+        // API.md:1664–1680, the GET /v1/me example, with the names made synthetic (as in Fixtures/me.json).
+        // swiftlint:disable line_length
+        let json = """
+        { "id": "5f0e8c1a-6c1b-4a4e-9d55-1f1d2f6a3b7c", "name": "Alex K", "email": "alex@example.com",
+          "provider": "apple", "tz": "Europe/Berlin", "max_hr": 190, "sleep_base_min": 455,
+          "sleep_base_source": "learned", "sleep_base_learned_min": 455, "sleep_base_learned_at": "2026-10-18T02:00:04Z",
+          "notifications": { "categories": { "MORNING_SCORE": true, "SESSION_SCORED": true, "PR": false, "SYNC_STALE": true },
+                             "quiet_hours": { "from": "22:30", "to": "07:00" } },
+          "beta_access": true,
+          "consent": { "policy_version": "2026-10-20", "granted_at": "2026-10-20T09:12:44Z" },
+          "ai_consent": null, "ai_consent_revision": null,
+          "ai_consents": { "meal_photo": { "choice": null, "policy_version": null, "decided_at": null, "revision": "Yq3v9TzKmP2w" } },
+          "birth_year": 1990, "max_hr_source": "estimated", "account_hint": null,
+          "goal": null, "sex": null, "weight_kg": null, "weight_source": null, "weight_measured_at": null,
+          "sources": [ { "name": "Alex's Apple Watch", "bundle_id": "com.apple.health.81E2…", "kinds": ["energy", "hr", "hrv", "resp", "sleep", "spo2", "workout"], "last_seen": "2026-10-20T06:58:00Z",
+                         "samples_7d": { "heart_rate": 9800, "hrv_sdnn": 41, "resting_hr": 7, "respiratory_rate": 212, "spo2": 160, "vo2max": 1, "active_energy": 1893, "steps": 0 } },
+                       { "name": "Alex's iPhone", "bundle_id": "com.apple.health.3F0A…", "kinds": ["steps"], "last_seen": "2026-10-20T08:40:00Z",
+                         "samples_7d": { "heart_rate": 0, "hrv_sdnn": 0, "resting_hr": 0, "respiratory_rate": 0, "spo2": 0, "vo2max": 0, "active_energy": 0, "steps": 5230 } },
+                       { "name": "Garmin Connect", "bundle_id": "com.garmin.connect.mobile", "kinds": ["energy", "hr", "sleep", "steps", "workout"], "last_seen": "2026-10-20T03:02:00Z",
+                         "samples_7d": { "heart_rate": 9112, "hrv_sdnn": 0, "resting_hr": 7, "respiratory_rate": 0, "spo2": 0, "vo2max": 0, "active_energy": 640, "steps": 1180 } } ] }
+        """
+        // swiftlint:enable line_length
+        let user = try APIClient.jsonDecoder.decode(User.self, from: Data(json.utf8))
+        #expect(user.sources.map(\.samples7D) == [
+            ["heart_rate": 9800, "hrv_sdnn": 41, "resting_hr": 7, "respiratory_rate": 212,
+             "spo2": 160, "vo2max": 1, "active_energy": 1893, "steps": 0],
+            ["heart_rate": 0, "hrv_sdnn": 0, "resting_hr": 0, "respiratory_rate": 0,
+             "spo2": 0, "vo2max": 0, "active_energy": 0, "steps": 5230],
+            ["heart_rate": 9112, "hrv_sdnn": 0, "resting_hr": 7, "respiratory_rate": 0,
+             "spo2": 0, "vo2max": 0, "active_energy": 640, "steps": 1180],
+        ])
+        let cached = try #require(WireCoding.decode(User.self, WireCoding.encode(user)))
+        #expect(cached.sources.map(\.samples7D) == user.sources.map(\.samples7D))
+    }
+
+    @Test func olderUserSourceHasNoSampleCounts() throws {
+        let user = try Fixture.decode(User.self, "me")
+        let source = try #require(user.sources.first)
+        #expect(source.samples7D == nil)
+    }
+
+    @Test func unsupportedClosedValuesDoNotDiscardTheDay() throws {
+        let json = """
+        {"day":"2026-10-18","hrv_ms":58.2,"coverage":{"hrv_metric":"future"},
+         "energy":{"resting_source":"future","missing":["intake"],"partial_day":true}}
+        """
+        let score = try APIClient.jsonDecoder.decode(DailyScore.self, from: Data(json.utf8))
+        #expect(score.hrvMs == 58.2)
+        // An unknown value costs only its own field, not the object around it.
+        let coverage = try #require(score.coverage)
+        #expect(coverage.hrvMetric == nil)
+        let energy = try #require(score.energy)
+        #expect(energy.restingSource == nil)
+        #expect(energy.missing == [.intake])
+        #expect(energy.partialDay)
+
+        let parts = #"{"day":"2026-10-18","energy":{"missing":["future","intake"],"confidence":"future","partial_day":false}}"#
+        let lenient = try #require(try APIClient.jsonDecoder.decode(DailyScore.self, from: Data(parts.utf8)).energy)
+        #expect(lenient.missing == [.intake])
+        #expect(lenient.confidence == nil)
+    }
+}
+
 /// The fields M4 (sleep), M5 (journal) and M7 (config, push) added to the
 /// mirror, decoded from API.md's JSON examples (`Fixtures/`).
 struct MirrorDecodingTests {
