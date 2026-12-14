@@ -9,7 +9,8 @@ script through the step's `env:` and are read as quoted variables ("$RYFT_BUILD"
 expressions: they aren't shell. Comments inside a `run:` block count too, because GitHub expands those as well.
 
 Line based, no YAML library: a `run:` key (also `- run:`) starts a value that goes on while lines are blank or indented
-deeper than the key, which covers `|`, `>` and plain or quoted multi-line values.
+deeper than the key, which covers `|`, `>` and plain or quoted multi-line values. Not checked (none in this repo):
+flow-style steps (`- {run: …}`), a quoted "run" key and `run: *alias`.
 """
 import glob
 import os
@@ -49,6 +50,7 @@ def main(argv):
         glob.glob(os.path.join(ROOT, ".github/workflows/*.yml"))
         + glob.glob(os.path.join(ROOT, ".github/workflows/*.yaml"))
         + glob.glob(os.path.join(ROOT, ".github/actions/*/action.yml"))
+        + glob.glob(os.path.join(ROOT, ".github/actions/*/action.yaml"))
     )
     bad = 0
     for path in paths:

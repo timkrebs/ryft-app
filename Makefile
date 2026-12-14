@@ -1,4 +1,4 @@
-.PHONY: orbit-shots config build test icon mark-svg check-mark-svg fonts screenshots ui-shots lint check-entitlements check-auth-entry check-ci-warnings strings style format archive trackers release focused-shots shard-weights
+.PHONY: orbit-shots config build test icon mark-svg check-mark-svg fonts screenshots ui-shots lint check-entitlements check-auth-entry check-ci-warnings check-workflow-expressions strings style format archive trackers release focused-shots shard-weights
 
 # Ryft.xcodeproj is the source of truth (CLAUDE.md): change targets, capabilities
 # and packages in Xcode itself.

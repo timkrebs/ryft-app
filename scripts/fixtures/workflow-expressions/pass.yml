@@ -1,5 +1,6 @@
 # check-workflow-expressions.py must pass this: expressions only in if:, with:, env: and outputs.
 name: pass
+run-name: pass ${{ github.ref_name }}
 on: workflow_dispatch
 jobs:
   build:
@@ -24,3 +25,13 @@ jobs:
         env:
           X: ${{ github.run_attempt }}
         run: echo "$X"
+      - name: Keys after the run block, in the step's own column
+        run: |
+          echo "$Y"
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          Y: ${{ github.sha }}
+        shell: bash
+      - run: echo "$Z"
+        env:
+          Z: ${{ github.actor }}
