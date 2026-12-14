@@ -153,6 +153,11 @@ jobs:
         # distribution with Apple's cloud-managed certificate through the API key: no certificate is created or kept.
         # Real runs and dry runs both export to a file (scripts/ExportOptions.plist, destination export): "Check the
         # signed IPA" checks it and "Upload" sends that same file, so nothing unchecked reaches App Store Connect.
+        # Workflow values reach every script through env:, never as expressions in the script text
+        # (scripts/check-workflow-expressions.py, make lint).
+        env:
+          RYFT_BUILD: ${{ steps.version.outputs.build }}
+          RYFT_MARKETING: ${{ steps.version.outputs.marketing }}
         run: |
           set -o pipefail
           # Without a trusted keychain snapshot, a keychain change couldn't be undone: stop before touching anything.
@@ -165,8 +170,8 @@ jobs:
           xcodebuild archive -scheme Ryft -configuration Release -destination 'generic/platform=iOS' \
             -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
             -archivePath build/Ryft.xcarchive CODE_SIGNING_ALLOWED=NO \
-            CURRENT_PROJECT_VERSION=${{ steps.version.outputs.build }} \
-            MARKETING_VERSION=${{ steps.version.outputs.marketing }}
+            CURRENT_PROJECT_VERSION="$RYFT_BUILD" \
+            MARKETING_VERSION="$RYFT_MARKETING"
           # Release is Apple and Google sign-in only (RFT-195): an archive saying anything else stops before upload.
           sh scripts/check-release-auth-entry.sh --archive build/Ryft.xcarchive
           sh scripts/adhoc-sign-archive.sh build/Ryft.xcarchive
@@ -244,6 +249,9 @@ jobs:
         # get-task-allow) and a profile for the same identifier (scripts/check-entitlements-signed.py). Records the
         # IPA and its SHA-256, so "Upload" sends this file and nothing else. No artifact (the IPA stays on the runner
         # until "Clean up").
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          RYFT_BUILD: ${{ steps.version.outputs.build }}
         run: |
           shopt -s nullglob
           ipas=(build/export/*.ipa)
@@ -268,8 +276,8 @@ jobs:
           rm -rf "$RUNNER_TEMP/ipa"
           echo "CHECKED_IPA=$ipa" >> "$GITHUB_ENV"
           echo "CHECKED_IPA_SHA256=$sha" >> "$GITHUB_ENV"
-          if [ "${{ inputs.dry_run }}" = "true" ]; then
-            echo "::notice::Dry run: signed export OK ($(basename "$ipa"), build ${{ steps.version.outputs.build }}); nothing uploaded, no tag."
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "::notice::Dry run: signed export OK ($(basename "$ipa"), build $RYFT_BUILD); nothing uploaded, no tag."
           fi
       - name: Upload
         if: ${{ !inputs.dry_run }}
@@ -330,11 +338,12 @@ jobs:
           NOTES: ${{ inputs.notes }}
           GROUP: ${{ inputs.group }}
           EXTERNAL: ${{ inputs.external }}
+          RYFT_BUILD: ${{ steps.version.outputs.build }}
         run: |
           printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.txt"
           flags=()
           [ "$EXTERNAL" = "true" ] && flags+=(--external)
-          python3 scripts/testflight.py distribute --build "${{ steps.version.outputs.build }}" \
+          python3 scripts/testflight.py distribute --build "$RYFT_BUILD" \
             --group "$GROUP" --notes "$RUNNER_TEMP/notes.txt" "${flags[@]}"
       - name: Tag the build
         if: ${{ !inputs.dry_run }}
@@ -342,13 +351,14 @@ jobs:
         # The token reaches git through its environment config (not argv) in this step only.
         env:
           PUSH_TOKEN: ${{ github.token }}
+          RYFT_BUILD: ${{ steps.version.outputs.build }}
         run: |
           auth="$(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 | tr -d '\n')"
           echo "::add-mask::$auth"
           export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" \
                  GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
-          git tag "build/${{ steps.version.outputs.build }}"
-          git push origin "build/${{ steps.version.outputs.build }}"
+          git tag "build/$RYFT_BUILD"
+          git push origin "build/$RYFT_BUILD"
       - name: Archive logs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

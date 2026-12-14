@@ -50,8 +50,8 @@ jobs:
           fi
           last="$(git tag --list 'build/*' --sort=-creatordate | head -n1)"
           range="${last:+$last..}HEAD"
-          count="$(git rev-list --count $range)"
-          if [ "$count" -gt 0 ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          count="$(git rev-list --count "$range")"
+          if [ "$count" -gt 0 ] || [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -70,7 +70,7 @@ jobs:
               printf '%s\n' "$NOTES_INPUT"
             else
               echo "Nightly $(date -u +%Y-%m-%d) from $(git rev-parse --short HEAD)"
-              git log --no-merges --pretty='- %s' -n 30 $range
+              git log --no-merges --pretty='- %s' -n 30 "$range"
             fi
             echo "$delim"
           } >> "$GITHUB_OUTPUT"
