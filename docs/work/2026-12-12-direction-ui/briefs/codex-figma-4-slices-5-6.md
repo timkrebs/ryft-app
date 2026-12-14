@@ -6,8 +6,8 @@ If one call fails, log it and go on with the next.
 
 ## Screenshot size check (first frame only)
 In batch 3 every inline PNG came back at 409 × 868 (1x plus an 8 pt border). For **every** `get_screenshot` in this
-batch pass exactly `{"maxDimension": 2556, "enableBase64Response": true, "fileKey": "MAChpyOXAIV6loMbRtzZx4",
-"nodeId": "<node>"}` and record in the log's Purpose column the arguments you passed, plus the `width`/`height`
+batch pass exactly `{"maxDimension": 2556, "enableBase64Response": true, "nodeId": "<node>"}`, plus the Direction
+file's key (file `MAChpyOXAIV6loMbRtzZx4`), and record in the log's Purpose column the arguments you passed, plus the `width`/`height`
 and `original_width`/`original_height` that the response's JSON metadata reports, next to the size of the inline
 PNG you saved. Do not make an extra call to test this.
 

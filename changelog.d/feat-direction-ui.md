@@ -1,3 +1,3 @@
 ### Changed
-- The RYFT wordmark icon replaces the pixel R. Default ships with Dark and Tinted alternate icons when this merges, regardless of `app.design_ryft`.
-- Debug builds carry the Direction prototype under Profile → Developer. Release builds omit the prototype.
+- New app icon: the RYFT wordmark replaces the pixel R, in Light and Dark Home Screen modes, with a tintable version for Tinted icons. Unlike the screens, it is not behind `app.design_ryft` and ships when this merges.
+- Debug builds open the Direction prototype by default (`-RyftDirection 0` or its controls switch back to the current app). Release builds contain no prototype code.

@@ -564,3 +564,12 @@ The findings and answers are in `entry.md` → "Security and privacy review". Th
   `DirectionCloud` colour set was removed. The prototype now shows `Background` before the Direction Cloud overlay.
 - **ADR 0031 §5.** The amendment records the owner's wordmark app icons, the artwork checks and when the icon ships.
   [ADR 0031 §5](../../adr/0031-ryft-light-system.md#5-logo-the-pixel-r-and-the-wordmark-ryft-owner-decision-5)
+- **D-L61. The branch default stays on for the merge.** The PR review pointed out that on `main`, `DirectionSwitch.branchDefault = true`
+  makes a Debug build without launch arguments, including Xcode Run and background launches, open the prototype. Its
+  inert host runs no refresh and no silent push. Kept, because the owner set it (entry.md §2, step 5), tested the app
+  in that state on 2026-12-14 and decided that Direction becomes the only UI. Release has no prototype code. The
+  changelog fragment says so. Turning it off is a one-line change plus test T1, and it is the owner's call.
+- **D-L62. The Figma file key leaves the logged JSON.** The secret scan reads `"fileKey":"…"` as an API key (32
+  findings in slice 0's commit). The key is public on `main` in 50+ docs. Those 32 findings go into `.gitleaksignore` by
+  fingerprint, and `figma/calls.md` and the batch-4 brief no longer carry the JSON form. That keeps the squash commit
+  on `main` clean.
