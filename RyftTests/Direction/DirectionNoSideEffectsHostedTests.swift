@@ -4,7 +4,6 @@ import Observation
 import SwiftUI
 import Testing
 import UIKit
-import UserNotifications
 @testable import Ryft
 
 /// Blocks requests observed during the smoke check and records only their hosts.
@@ -50,16 +49,15 @@ final class DirectionRequestRecorder: URLProtocol {
 /// starts and the two typefaces, so each scenario, each start and each typeface is rendered), drives the scene phase through
 /// inactive, active, background and active, shows the controls sheet and uses its two buttons, and then checks that
 /// (a) the blocking URL protocol saw no requests; (b) the injected defaults suite holds only `direction.` keys (and none at all after a render, which
-/// writes nothing); (c) `UIApplication.shortcutItems` and `isRegisteredForRemoteNotifications` are unchanged; (d) the pending
-/// notification requests are unchanged.
+/// writes nothing); (c) the standard defaults gained no `direction.` key. Shortcut items, push registration and pending
+/// notifications are T4's, by source scan (see `Observed`).
 ///
 /// Blind spots, written down so nobody reads more into a green run than is in it:
 /// - A registered `URLProtocol` is consulted only by `URLSession.shared` and by sessions that did not set their own `protocolClasses`.
 ///   An SDK's or `APIClient`'s own session bypasses it, so (a) cannot see them.
 /// - The unit tests run in parallel and in random order in one process (`TestPlans/Unit.xctestplan`). Nothing process-wide can be
-///   attributed to the prototype: (a), (c) and (d) can only show that the effects they look for are absent, never that no `.shared`
-///   object was built. (d) could in principle be disturbed by a suite that schedules a notification; none does today (the
-///   notification centre appears in `SyncCoordinatorTests` only as a delegate holder).
+///   attributed to the prototype: (a) and (c) can only show that the effects they look for are absent, never that no `.shared`
+///   object was built.
 /// - It does not show Keychain, SwiftData, file, HealthKit, StoreKit or Live Activity effects at all.
 /// - Rendering does not run a background task, a push or an intent: that is T3 and T9.
 @MainActor
@@ -69,47 +67,18 @@ struct DirectionNoSideEffectsHostedTests {
 
     // MARK: what is watched
 
-    /// What the process shows from outside that a prototype launch must leave as it was.
+    /// What the process shows that a prototype launch must leave as it was: only state inside the process. T6 asks no OS daemon
+    /// (notification centre, push registration, shortcut items, background tasks) anything at run time: on freshly created CI
+    /// simulators those calls did not answer, or blocked the main actor, for minutes (2026-12-14, runs 49262290709 and
+    /// 49260922264). T4 (`DirectionIsolationTests`) owns those guarantees at compile time, the stronger proof: no `UserNotifications`
+    /// import, no `UN…` type, no push registration call, no `shortcutItems`, no `BGTaskScheduler`, no app type such as the `Notifier`
+    /// seam in `Ryft/Direction/`. F2 retires `DirectionHostApp` anyway.
     struct Observed: Equatable {
-        var shortcutTypes: [String]
-        var registeredForRemoteNotifications: Bool
-        /// `nil` when the notification centre did not answer in time (see `pendingWait`).
-        var pendingNotifications: [String]?
         var standardDirectionKeys: Set<String>
     }
 
-    @MainActor
-    private final class PendingRequests {
-        private(set) var identifiers: [String]?
-
-        init() {
-            UNUserNotificationCenter.current().getPendingNotificationRequests { @Sendable [weak self] requests in
-                let names = requests.map(\.identifier).sorted()
-                Task { @MainActor [weak self] in self?.identifiers = names }
-            }
-        }
-    }
-
-    /// (d) asserts at the seams the app owns. T4 (`DirectionIsolationTests`) fails on any `UserNotifications` import, `UN…` type,
-    /// `UNUserNotificationCenter` or app type such as the `Notifier` seam in `Ryft/Direction/`, and `DirectionHostApp.root` takes
-    /// no notifier, so the prototype cannot reach the centre. The live query below is extra evidence only. On a freshly created or
-    /// erased simulator (CI makes one per run), the centre sometimes did not answer for minutes while the main actor was free
-    /// (2026-12-14: 4 × 120 s in a row, runs 49262290709 and 49260922264). So it gets a short wait, and when it is silent the
-    /// comparison is left out and logged instead of failing the scenario on an OS daemon.
-    static let pendingWait = Duration.seconds(5)
-
-    static func observe() async throws -> Observed {
-        let requests = PendingRequests()
-        do {
-            try await HostedSettling.until("pending notification requests", polls: .max, wallLimit: pendingWait) { requests.identifiers != nil }
-        } catch is HostedWindow.HostError {
-            print("T6: the notification centre did not answer in \(pendingWait); check (d) is left out for this observation")
-        }
-        let pending = requests.identifiers
-        let standard = UserDefaults.standard.dictionaryRepresentation().keys.filter { $0.hasPrefix("direction.") }
-        return Observed(shortcutTypes: (UIApplication.shared.shortcutItems ?? []).map(\.type),
-                        registeredForRemoteNotifications: UIApplication.shared.isRegisteredForRemoteNotifications,
-                        pendingNotifications: pending, standardDirectionKeys: Set(standard))
+    static func observe() -> Observed {
+        Observed(standardDirectionKeys: Set(UserDefaults.standard.dictionaryRepresentation().keys.filter { $0.hasPrefix("direction.") }))
     }
 
     /// Drives `DirectionRoot`'s `scenePhase` from outside, as the system would.
@@ -153,8 +122,7 @@ struct DirectionNoSideEffectsHostedTests {
 
     /// Observe only while this test owns the shared hosted window.
     private static func withQuietWindow(_ body: (HostedWindow) async throws -> Void) async throws {
-        // A simulator service may never reply. Its reads must finish outside shared window ownership.
-        let before = try await observe()
+        let before = observe()
         try await HostedWindow.run(width: 393, height: 852, Color.clear) { window in
             DirectionRequestRecorder.reset()
             do {
@@ -164,14 +132,8 @@ struct DirectionNoSideEffectsHostedTests {
             }
             try DirectionRequestRecorder.checkNoRequests()
         }
-        var after = try await observe()
-        var expected = before
-        // A silent centre on either side: (d) compares nothing (see `pendingWait`); when it answers, the list must be unchanged.
-        if before.pendingNotifications == nil || after.pendingNotifications == nil {
-            expected.pendingNotifications = nil
-            after.pendingNotifications = nil
-        }
-        #expect(after == expected, "the process changed: \(before) → \(after)")
+        let after = observe()
+        #expect(after == before, "the process changed: \(before) → \(after)")
     }
 
     // MARK: the smoke check
