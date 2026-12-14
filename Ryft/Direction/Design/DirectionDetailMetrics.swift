@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 enum DirectionDetailMetrics {
@@ -84,4 +83,3 @@ enum DirectionDetailMetrics {
     static let ageNoteInset: CGFloat = 684 - 672 - 10
     static let ageShapesHeader: CGFloat = 44
 }
-#endif

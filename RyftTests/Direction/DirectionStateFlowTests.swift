@@ -24,7 +24,7 @@ struct DirectionStateFlowTests {
     func calibratingScoreSpacingAtAX3(_ language: String) async throws {
         let suite = try DirectionTestDefaults()
         defer { suite.remove() }
-        let options = DirectionLaunchOptions(scenario: .calibrating, start: .app, typeface: .inter)
+        let options = DirectionLaunchOptions(scenario: .calibrating, start: .app)
         let store = DirectionShot.Screen.calibratingToday.captureStore(options: options, defaults: suite.defaults)
         let root = DirectionRoot(defaults: suite.defaults, arguments: DirectionShot.launchArguments, store: store,
                                  launch: DirectionLaunchSequence(still: .finished))
@@ -149,7 +149,7 @@ struct DirectionStateFlowTests {
         case .emptyTrain: DirectionDetailFormat.text("no_activity_yet")
         case .emptyFuel: DirectionDetailFormat.text("nothing_logged_yet")
         case .emptySleep: DirectionDetailFormat.text("no_sleep_recorded")
-        case .emptyActivity: DirectionDetailFormat.text("nothing_called_padel", DirectionStateFixtures.query)
+        case .emptyActivity: DirectionDetailFormat.text("nothing_called_padel", DirectionStateFixtures.data.searchQuery)
         case .emptyHealth: DirectionDetailFormat.text("your_measurements_appear_here")
         case .syncError: DirectionDetailFormat.text("couldn_t_update")
         case .pageError: DirectionDetailFormat.text("couldn_t_load_this_page")

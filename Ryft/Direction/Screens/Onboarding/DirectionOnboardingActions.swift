@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 extension DirectionOnboardingRoute {
@@ -66,7 +65,7 @@ extension DirectionOnboardingPage {
     @ViewBuilder var actions: some View {
         if route == .account {
             VStack(spacing: metrics.rowGap) {
-                if store.scenario == .signInError {
+                if signInFailed {
                     DirectionBannerRow(DirectionDetailFormat.text("sign_in_didn_t_complete"),
                                        subtitle: DirectionDetailFormat.text("nothing_was_created_please_try_again"),
                                        icon: .info, tint: DirectionColor.carbon, tile: DirectionColor.cloud,
@@ -82,7 +81,7 @@ extension DirectionOnboardingPage {
             VStack(spacing: 0) {
                 if route == .allSet {
                     caption("ryft_is_not_a_medical_device_and_does_not_re", height: metrics.medicalSlot)
-                    DirectionPrimaryButton(route.primary) { store.finishOnboarding() }
+                    DirectionPrimaryButton(route.primary) { handlers.finish() }
                 } else {
                     DirectionPrimaryButton(route.primary) { forward() }
                 }
@@ -110,8 +109,8 @@ extension DirectionOnboardingPage {
 
     private func forward(alternate: Bool = false) {
         withTransaction(\.disablesAnimations, reduceMotion) {
-            if route == .account, store.scenario == .signInError { store.scenario = .device }
-            state.advance(from: route, alternate: alternate)
+            if route == .account, signInFailed { handlers.clearSignInError() }
+            flow.advance(from: route, alternate: alternate)
         }
     }
 
@@ -141,4 +140,3 @@ extension DirectionOnboardingPage {
         }
     }
 }
-#endif

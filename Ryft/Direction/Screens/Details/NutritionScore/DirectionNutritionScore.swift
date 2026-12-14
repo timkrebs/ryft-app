@@ -1,27 +1,28 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionNutritionScore: View {
-    private var fixture: DirectionNutritionFixture { DirectionNutritionFixture(locale: locale) }
+    private let data: DirectionNutritionData
     private let metrics = DirectionDetailMetrics.self
     private let format = DirectionDetailFormat.self
     @Environment(\.locale) private var locale
 
+    init(data: DirectionNutritionData) { self.data = data }
+
     var body: some View {
-        DirectionDetailPage(fixture.nutritionLabel, date: format.text(fixture.todayFormat, DirectionDeviceFixtures.device.dateLabel(locale: locale)),
+        DirectionDetailPage("nutrition", date: format.text("today_sat_dec_12", format.dayLabel(data.day, locale: locale)),
                             trailing: .calendar) {
             score.directionRoute(.nutritionQuality, id: "direction.nutrition.score")
             targets
             energy
             DirectionCard {
                 VStack(spacing: 0) {
-                    DirectionSettingsRow(fixture.myFoodsLabel, icon: .book, formattedValue: format.text(fixture.foodCountFormat, fixture.foods),
+                    DirectionSettingsRow("my_foods", icon: .book, formattedValue: format.text("18_foods", data.foods),
                                          accessory: .chevron {})
                         .overlay(alignment: .bottom) {
                             DirectionColor.hairline.frame(height: DirectionStroke.hairline)
                                 .padding(.leading, DirectionHeight.hitArea + DirectionSpacing.cardPadding).padding(.trailing, DirectionSpacing.controlPadding)
                         }
-                    DirectionSettingsRow(fixture.dailyTargetsLabel, icon: .target, value: fixture.maintainLabel, accessory: .chevron {})
+                    DirectionSettingsRow("daily_targets", icon: .target, value: "maintain", accessory: .chevron {})
                 }
             }
         }
@@ -30,26 +31,26 @@ struct DirectionNutritionScore: View {
     private var score: some View {
         DirectionCard {
             DirectionDetailPair {
-                DirectionScoreRing(fixture.nutritionScoreLabel, score: fixture.score, fraction: Double(fixture.score) / 100,
-                                   tint: DirectionColor.carbon, state: fixture.scoreState)
+                DirectionScoreRing("nutrition_score", score: data.score, fraction: Double(data.score) / 100,
+                                   tint: DirectionColor.carbon, state: data.scoreState)
                     .padding(.trailing, metrics.nutritionRingGap - DirectionSpacing.cardGap)
                 VStack(spacing: metrics.nutritionGaugeGap) {
                     VStack(spacing: metrics.nutritionLabelGap) {
                         HStack {
-                            Text(fixture.foodQualityLabel, tableName: "Direction").directionText(.labelMedium)
+                            Text("food_quality", tableName: "Direction").directionText(.labelMedium)
                             Spacer()
-                            Text(String(fixture.quality.formatted())).directionText(.labelStrong)
+                            Text(String(data.quality.formatted())).directionText(.labelStrong)
                         }
-                        DirectionRulerGauge(fixture.foodQualityLabel, value: fixture.quality.formatted(), fraction: CGFloat(fixture.quality) / 100,
+                        DirectionRulerGauge("food_quality", value: data.quality.formatted(), fraction: CGFloat(data.quality) / 100,
                                             tint: DirectionColor.carbon, indicator: .fill)
                     }
                     VStack(spacing: metrics.nutritionLabelGap) {
                         HStack {
-                            Text(fixture.glucoseImpactLabel, tableName: "Direction").directionText(.labelMedium)
+                            Text("glucose_impact", tableName: "Direction").directionText(.labelMedium)
                             Spacer()
-                            DirectionDetailState(fixture.glucoseState, tint: DirectionColor.recovery, style: .labelStrong)
+                            DirectionDetailState(data.glucoseState, tint: DirectionColor.recovery, style: .labelStrong)
                         }
-                        DirectionRulerGauge(fixture.glucoseImpactLabel, value: fixture.glucoseState, fraction: fixture.glucose, band: fixture.glucoseBand,
+                        DirectionRulerGauge("glucose_impact", value: data.glucoseState, fraction: data.glucose, band: data.glucoseBand,
                                             tint: DirectionColor.recovery)
                     }
                 }
@@ -61,16 +62,16 @@ struct DirectionNutritionScore: View {
     }
 
     private var targets: some View {
-        let fuel = fixture.fuel
-        let amount = format.text(fixture.targetEnergyFormat, DirectionDeviceFixtures.integer(fuel.eaten, locale: locale),
-                                 DirectionDeviceFixtures.integer(fuel.burned, locale: locale))
+        let fuel = data.fuel
+        let amount = format.text("1_845_of_2_382_kcal", format.integer(fuel.eaten, locale: locale),
+                                 format.integer(fuel.burned, locale: locale))
         return DirectionDetailCard(height: metrics.targetsHeight) {
-            DirectionDetailHeading(fixture.targetsLabel, note: amount).frame(minHeight: metrics.targetsHeader, alignment: .top)
-            DirectionRulerGauge(fixture.targetsLabel, value: amount, fraction: fixture.targetFill, tint: DirectionColor.carbon, indicator: .fill)
+            DirectionDetailHeading("targets", note: amount).frame(minHeight: metrics.targetsHeader, alignment: .top)
+            DirectionRulerGauge("targets", value: amount, fraction: data.targetFill, tint: DirectionColor.carbon, indicator: .fill)
             VStack(spacing: 0) {
                 ForEach(fuel.macros.indices, id: \.self) { index in
                     let macro = fuel.macros[index]
-                    DirectionMacroRow(macro.title, amount: format.text(fixture.macroGramsFormat, macro.grams.formatted(), macro.goal.formatted()),
+                    DirectionMacroRow(macro.title, amount: format.text("macro_grams", macro.grams.formatted(), macro.goal.formatted()),
                                       fraction: macro.fill, tint: macro.tint)
                         .frame(minHeight: metrics.macroRow)
                 }
@@ -79,20 +80,20 @@ struct DirectionNutritionScore: View {
     }
 
     private var energy: some View {
-        let value = format.text(fixture.energyKcalFormat, format.signed(fixture.energy, locale: locale))
-        let note = format.text(fixture.energyBalanceFormat, DirectionDeviceFixtures.integer(fixture.fuel.eaten, locale: locale),
-                               DirectionDeviceFixtures.integer(fixture.fuel.burned, locale: locale))
+        let value = format.text("energy_kcal", format.signed(data.energy, locale: locale))
+        let note = format.text("eaten_1_845_used_2_382", format.integer(data.fuel.eaten, locale: locale),
+                               format.integer(data.fuel.burned, locale: locale))
         return DirectionDetailCard(height: metrics.energyHeight) {
-            DirectionDetailHeading(fixture.netEnergyLabel).frame(minHeight: metrics.energyHeader, alignment: .top)
+            DirectionDetailHeading("net_energy").frame(minHeight: metrics.energyHeader, alignment: .top)
             HStack(alignment: .firstTextBaseline) {
                 Text(String(value)).directionText(.headline)
                 Spacer(minLength: 0)
                 Text(String(note)).directionText(.caption).foregroundStyle(DirectionColor.muted).multilineTextAlignment(.trailing)
             }.frame(minHeight: metrics.energyValueSlot, alignment: .top)
-            DirectionRulerGauge(fixture.netEnergyLabel, value: value, fraction: fixture.energyGauge, band: fixture.energyBand, tint: DirectionColor.recovery)
+            DirectionRulerGauge("net_energy", value: value, fraction: data.energyGauge, band: data.energyBand, tint: DirectionColor.recovery)
             HStack {
-                ForEach(fixture.energyTicks, id: \.self) { tick in
-                    if tick != fixture.energyTicks.first { Spacer(minLength: 0) }
+                ForEach(data.energyTicks, id: \.self) { tick in
+                    if tick != data.energyTicks.first { Spacer(minLength: 0) }
                     Text(String(format.signed(tick, locale: locale))).directionText(.micro).foregroundStyle(DirectionColor.muted)
                 }
             }.padding(.top, DirectionSurfaceMetrics.valueChevronGap)
@@ -100,7 +101,8 @@ struct DirectionNutritionScore: View {
     }
 }
 
+#if DEBUG
 #Preview {
-    DirectionNutritionScore().directionPresented(typeface: .inter)
+    DirectionNutritionScore(data: DirectionDeviceFixtures.device.nutritionData).directionPresented()
 }
 #endif

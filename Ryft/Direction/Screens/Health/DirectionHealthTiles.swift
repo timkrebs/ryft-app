@@ -1,29 +1,27 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionHealthTiles: View {
     @Environment(\.locale) private var locale
-    private let fixture: DirectionDeviceFixtures
+    private let health: DirectionHealthData
     @Environment(\.dynamicTypeSize) private var typeSize
-    private var health: DirectionHealthFixture { fixture.health }
 
-    init(fixture: DirectionDeviceFixtures) { self.fixture = fixture }
+    init(data: DirectionHealthData) { health = data }
 
     var body: some View {
         let column = GridItem(.flexible(), spacing: DirectionSpacing.cardGap)
         LazyVGrid(columns: Array(repeating: column, count: typeSize.isAccessibilitySize ? 1 : 2), spacing: DirectionSpacing.cardGap) {
-            let duration = fixture.durationLabel(locale: locale)
-            metric(.sleep, value: duration, change: DirectionDeviceFixtures.percent(fixture.sleepScore, locale: locale)) {
+            let duration = DirectionDetailFormat.duration(health.sleepDuration, locale: locale)
+            metric(.sleep, value: duration, change: DirectionDetailFormat.percent(health.sleepScore, locale: locale)) {
                 bars(.sleep, heights: health.sleepBars, value: duration)
             }
             .directionRoute(.sleepDetail, id: "direction.health.sleep")
-            let oxygen = DirectionDeviceFixtures.percent(health.oxygenPercent, locale: locale)
+            let oxygen = DirectionDetailFormat.percent(health.oxygenPercent, locale: locale)
             metric(.spo2, value: oxygen, change: nil) {
                 bars(.spo2, heights: health.oxygenBars, value: oxygen)
             }
             let temperature = celsius(health.temperature)
             let delta = String.localizedStringWithFormat(String(localized: "delta_vs_days", table: "Direction"),
-                                                         celsius(health.temperatureDelta), fixture.comparisonDays.formatted())
+                                                         celsius(health.temperatureDelta), health.comparisonDays.formatted())
             metric(.temp, value: temperature, change: delta) {
                 DirectionTrend("temp", samples: health.temperatureTrend, value: temperature, tint: DirectionColor.sleep,
                                size: DirectionHealthMetrics.temperaturePlot)
@@ -117,4 +115,3 @@ struct DirectionHealthTiles: View {
         .accessibilityElement(children: .combine)
     }
 }
-#endif

@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 enum DirectionRoute: String, Hashable, Identifiable, CaseIterable {
@@ -26,25 +25,25 @@ enum DirectionRoute: String, Hashable, Identifiable, CaseIterable {
         }
     }
 
-    var page: some View { page(pushProfile: { _ in }) }
-
-    @ViewBuilder func page(pushProfile: @escaping (DirectionProfileRoute) -> Void) -> some View {
+    /// The page this route opens, built from the shell's content.
+    @ViewBuilder func page(_ content: DirectionContent, pushProfile: @escaping (DirectionProfileRoute) -> Void = { _ in }) -> some View {
+        let data = content.data
         switch self {
-        case .recoveryDetail: DirectionRecoveryDetail()
-        case .sleepDetail: DirectionSleepDetail()
-        case .trainLoad: DirectionTrainLoad()
-        case .ryftAge: DirectionRyftAge()
-        case .nutritionScore: DirectionNutritionScore()
-        case .nutritionQuality: DirectionNutritionQuality()
-        case .muscleGroups: DirectionMuscleGroups()
-        case .selectActivity: DirectionSelectActivity()
-        case .effort: DirectionEffort()
-        case .profile: DirectionProfile()
-        case .morningCheckIn: DirectionMorningCheckIn()
-        case .addSleep: DirectionAddSleep()
-        case .enteredSleep: DirectionEnteredSleep()
+        case .recoveryDetail: DirectionRecoveryDetail(data: data.recovery)
+        case .sleepDetail: DirectionSleepDetail(data: data.sleep)
+        case .trainLoad: DirectionTrainLoad(data: data.load)
+        case .ryftAge: DirectionRyftAge(data: data.age)
+        case .nutritionScore: DirectionNutritionScore(data: data.nutrition)
+        case .nutritionQuality: DirectionNutritionQuality(data: data.nutrition)
+        case .muscleGroups: DirectionMuscleGroups(data: data.muscles)
+        case .selectActivity: DirectionSelectActivity(data: data.activities, effort: data.effort, query: data.states.searchQuery)
+        case .effort: DirectionEffort(data: data.effort)
+        case .profile: DirectionProfile(profile: content.profile)
+        case .morningCheckIn: DirectionMorningCheckIn(ratings: data.noDevice.ratings, entry: content.entry)
+        case .addSleep: DirectionAddSleep(entry: content.entry)
+        case .enteredSleep: DirectionEnteredSleep(data: data.noDevice)
         case .bedtime, .devices, .advanced, .appleHealth:
-            if let profilePage { DirectionProfilePage(profilePage, push: pushProfile) }
+            if let profilePage { DirectionProfilePage(profilePage, profile: content.profile, push: pushProfile) }
         }
     }
 }
@@ -136,4 +135,3 @@ final class DirectionBackSwipeController: UIViewController, UIGestureRecognizerD
         return navigationController.viewControllers.count > 1 && navigationController.transitionCoordinator == nil
     }
 }
-#endif

@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionTrend: View {
@@ -100,6 +99,7 @@ struct DirectionTrend: View {
     }
 }
 
+#if DEBUG
 #Preview {
     DirectionComponentSpecimen.trend.preview
 }

@@ -1,12 +1,8 @@
+// How long the prototype's loading and busy frames last, per scenario run. Debug only: the screens get which screens
+// still load (`DirectionLoading`) and report that a screen appeared; this decides when each finishes.
 #if DEBUG
 import Foundation
 import Observation
-
-enum DirectionLoadingScreen: String, CaseIterable {
-    case today, train, fuel, health
-    case recoveryDetail, sleepDetail, trainLoad, nutritionScore, ryftAge
-    case selectActivity, muscleGroups, profile, ryftPlus
-}
 
 struct DirectionStateClock {
     typealias Instant = ContinuousClock.Instant
@@ -47,6 +43,9 @@ final class DirectionStateTiming {
     }
 
     func isLoading(_ screen: DirectionLoadingScreen) -> Bool { !finished.contains(screen) }
+
+    /// The screens still loading.
+    var pending: Set<DirectionLoadingScreen> { Set(DirectionLoadingScreen.allCases).subtracting(finished) }
 
     func appear(_ screen: DirectionLoadingScreen) async {
         guard isLoading(screen), !Task.isCancelled else { return }

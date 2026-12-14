@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 extension View {
@@ -29,6 +28,7 @@ private struct DirectionFade: ViewModifier {
     }
 }
 
+#if DEBUG
 #Preview("Launch fade") {
     DirectionLaunchOverlay(sequence: DirectionLaunchSequence(still: .handoff(0.5)), clock: .live, target: nil)
         .directionPresented()

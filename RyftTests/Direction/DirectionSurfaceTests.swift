@@ -10,7 +10,7 @@ struct DirectionSurfaceTests {
     func metricDelta(_ state: DirectionMetricState) throws {
         let tile = DirectionMetricTile("efficiency", icon: .gauge, value: 97.formatted(), unit: "%", delta: "+2%", state: state)
             .frame(width: 178)
-            .directionPresented(typeface: .inter)
+            .directionPresented()
             .environment(\.dynamicTypeSize, .large)
         let renderer = ImageRenderer(content: tile)
         // Draw the tile into sRGB directly. The image provider can time out on its first GPU pipeline under load.

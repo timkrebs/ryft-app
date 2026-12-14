@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionRulerGauge: View {
@@ -53,6 +52,7 @@ struct DirectionRulerGauge: View {
     }
 }
 
+#if DEBUG
 #Preview {
     VStack {
         DirectionComponentSpecimen.ruler.preview

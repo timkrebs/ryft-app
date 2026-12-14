@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 enum DirectionChipState: CaseIterable {
@@ -116,6 +115,7 @@ struct DirectionFilterChip: View {
     }
 }
 
+#if DEBUG
 #Preview {
     DirectionComponentSpecimen.chip.preview
 }

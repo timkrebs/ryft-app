@@ -32,13 +32,13 @@ struct DirectionOnboardingFlowTests {
             (.notifications, false, .allSet), (.notifications, true, .allSet),
         ]
         for (from, alternate, to) in steps {
-            let state = DirectionOnboardingState(path: from.initialPath)
+            var state = DirectionOnboardingFlow(path: from.initialPath)
             state.advance(from: from, alternate: alternate)
             #expect(state.path == from.initialPath + [to])
             state.back()
             #expect(state.path == from.initialPath)
         }
-        let state = DirectionOnboardingState(path: DirectionOnboardingRoute.connected.initialPath)
+        var state = DirectionOnboardingFlow(path: DirectionOnboardingRoute.connected.initialPath)
         state.advance(from: .connected, alternate: true)
         #expect(state.path == DirectionOnboardingRoute.wear.initialPath)
         state.back()
@@ -47,7 +47,7 @@ struct DirectionOnboardingFlowTests {
 
     @Test("Welcome swipes stop at both ends and ignore short or predominantly vertical drags")
     func welcomeSwipeBounds() {
-        let state = DirectionOnboardingState()
+        var state = DirectionOnboardingFlow()
         for delta in [CGSize(width: 90, height: 0), CGSize(width: -43, height: 0), CGSize(width: -60, height: 70)] {
             state.swipeWelcome(delta)
             #expect(state.welcomePage == .recovery)
@@ -70,7 +70,8 @@ struct DirectionOnboardingFlowTests {
         store.onboarding.welcomePage = page
         let key: String.LocalizationValue = alternate ? "i_have_an_account" : "get_started"
         let label = String(localized: key, table: "Direction")
-        try await HostedWindow.run(width: 393, height: 852, DirectionOnboarding(store: store).directionPresented()) { window in
+        let onboarding = DirectionOnboarding(data: DirectionOnboardingFixtures.data, flow: store.onboardingFlow, actions: store.onboardingActions())
+        try await HostedWindow.run(width: 393, height: 852, onboarding.directionPresented()) { window in
             try await window.wait("Welcome button") { window.nodes().contains { $0.label == label && $0.traits.contains(.button) } }
             let button = try #require(window.nodes().first { $0.label == label && $0.traits.contains(.button) })
             #expect(button.frame.height >= 44 && button.activate())
@@ -81,8 +82,11 @@ struct DirectionOnboardingFlowTests {
 
     @Test("One adjustable page indicator stays in place and announces each bounded page")
     func welcomePageIndicator() async throws {
-        let state = DirectionOnboardingState()
-        try await HostedWindow.run(width: 393, height: 852, DirectionOnboardingWelcome(state: state).directionPresented()) { window in
+        let domain = try SuiteDefaults()
+        defer { domain.remove() }
+        let store = DirectionScenarioStore(options: .parse([]), defaults: domain.defaults)
+        let welcome = DirectionOnboardingWelcome(data: DirectionOnboardingFixtures.data, flow: store.onboardingFlow)
+        try await HostedWindow.run(width: 393, height: 852, welcome.directionPresented()) { window in
             @MainActor func indicators() -> [HostedWindow.Node] { window.nodes().filter { $0.identifier == "direction.welcome.pages" } }
             try await window.wait("Welcome dots") { indicators().count == 1 }
             let initial = try #require(indicators().first).frame
@@ -93,7 +97,8 @@ struct DirectionOnboardingFlowTests {
                 if forward { dots.increment() } else { dots.decrement() }
                 try await window.wait("Announced page") {
                     let matches = indicators()
-                    return matches.count == 1 && matches.first?.value == expected.positionLabel(locale: .current) && state.welcomePage == expected
+                    return matches.count == 1 && matches.first?.value == expected.positionLabel(locale: .current)
+                        && store.onboarding.welcomePage == expected
                 }
                 #expect(indicators().first?.frame == initial)
             }
@@ -152,12 +157,12 @@ struct DirectionOnboardingFlowTests {
 
     @Test("Repeated taps belong to the screen that supplied the button")
     func doubleTap() {
-        let wear = DirectionOnboardingState(path: DirectionOnboardingRoute.wear.initialPath)
+        var wear = DirectionOnboardingFlow(path: DirectionOnboardingRoute.wear.initialPath)
         wear.advance(from: .wear)
         wear.advance(from: .wear)
         #expect(wear.path == DirectionOnboardingRoute.direct.initialPath)
 
-        let connected = DirectionOnboardingState(path: DirectionOnboardingRoute.connected.initialPath)
+        var connected = DirectionOnboardingFlow(path: DirectionOnboardingRoute.connected.initialPath)
         connected.advance(from: .connected, alternate: true)
         connected.advance(from: .connected, alternate: true)
         #expect(connected.path == DirectionOnboardingRoute.wear.initialPath)
@@ -193,17 +198,16 @@ struct DirectionOnboardingFlowTests {
         domain.suite.set("retained", forKey: "planted.other")
         let before = domain.values
         let store = DirectionScenarioStore(options: .parse([]), defaults: domain.defaults, onboardingPath: DirectionOnboardingRoute.wear.initialPath)
-        let state = store.onboarding
-        state.advance(from: .wear, alternate: noDevice)
+        store.onboarding.advance(from: .wear, alternate: noDevice)
         if noDevice {
-            state.advance(from: .noDevice)
+            store.onboarding.advance(from: .noDevice)
         } else {
-            state.advance(from: .direct)
-            state.advance(from: .appleHealth)
-            state.advance(from: .connected)
+            store.onboarding.advance(from: .direct)
+            store.onboarding.advance(from: .appleHealth)
+            store.onboarding.advance(from: .connected)
         }
-        state.advance(from: .notifications)
-        #expect(state.path.last == .allSet)
+        store.onboarding.advance(from: .notifications)
+        #expect(store.onboarding.path.last == .allSet)
         #expect(NSDictionary(dictionary: domain.values).isEqual(to: before))
         store.finishOnboarding()
         #expect(store.start == .app)
@@ -220,21 +224,24 @@ struct DirectionOnboardingFlowTests {
         defer { domain.remove() }
         let store = DirectionScenarioStore(options: .parse([]), defaults: domain.defaults)
         for reset in [false, true] {
+            let run = store.onboarding.run
+            store.onboarding.processHealth = false
+            store.onboarding.anonymousUsage = true
+            store.onboarding.goal = .healthy
+            store.onboarding.wearables = [.oura]
+            store.onboarding.path = DirectionOnboardingRoute.wear.initialPath
+            store.onboarding.advance(from: .wear)
+            store.onboarding.back()
             let state = store.onboarding
-            state.processHealth = false
-            state.anonymousUsage = true
-            state.goal = .healthy
-            state.wearables = [.oura]
-            state.path = DirectionOnboardingRoute.wear.initialPath
-            state.advance(from: .wear)
-            state.back()
             #expect(!state.processHealth && state.anonymousUsage && state.goal == .healthy && state.wearables == [.oura])
+            #expect(state.run == run, "navigating is the same pass")
             if reset {
                 store.reset()
             } else {
                 store.selectStart(.onboarding)
             }
             #expect(store.start == .onboarding && store.onboarding.path.isEmpty)
+            #expect(store.onboarding.run == run + 1, "a restart is a new pass, so the onboarding opens at Welcome")
             #expect(store.onboarding.processHealth && !store.onboarding.anonymousUsage && store.onboarding.goal == .event)
             #expect(store.onboarding.wearables == [.appleWatch, .garmin])
             #expect(domain.values.isEmpty)

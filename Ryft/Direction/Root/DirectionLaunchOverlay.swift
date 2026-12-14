@@ -1,13 +1,6 @@
 #if DEBUG
 import SwiftUI
 
-struct DirectionQuickAddAnchor: PreferenceKey {
-    static var defaultValue: Anchor<CGRect>? { nil }
-    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
-        if let next = nextValue() { value = next }
-    }
-}
-
 struct DirectionLaunchOverlay: View {
     let sequence: DirectionLaunchSequence
     let clock: DirectionStateClock

@@ -1,17 +1,16 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionTodayScores: View {
     @Environment(\.locale) private var locale
-    private let fixture: DirectionDeviceFixtures
+    private let data: DirectionTodayData
     @Environment(\.dynamicTypeSize) private var typeSize
     private let recovery: Bool
 
     private let comparison: String.LocalizationValue
 
-    init(fixture: DirectionDeviceFixtures, recovery: Bool, comparison: String.LocalizationValue = "delta_vs_days") {
+    init(data: DirectionTodayData, recovery: Bool, comparison: String.LocalizationValue = "delta_vs_days") {
         self.comparison = comparison
-        self.fixture = fixture
+        self.data = data
         self.recovery = recovery
     }
 
@@ -33,7 +32,7 @@ struct DirectionTodayScores: View {
             }
             .padding(.top, recovery ? 0 : DirectionTodayMetrics.titleTop)
             .frame(minHeight: DirectionTodayMetrics.scoreTitleSlot, alignment: .top)
-            DirectionTodayScore(value: recovery ? fixture.recovery : fixture.strain, style: .scoreXL,
+            DirectionTodayScore(value: recovery ? data.recovery : data.strain, style: .scoreXL,
                                 numeralWidth: recovery ? DirectionTodayMetrics.recoveryNumeralWidth : DirectionTodayMetrics.strainNumeralWidth)
                 .padding(.leading, -DirectionTodayMetrics.scoreOutset)
                 .frame(minHeight: DirectionTodayMetrics.scoreSlot, alignment: .topLeading)
@@ -73,19 +72,19 @@ struct DirectionTodayScores: View {
     }
 
     private var localizedHRV: String {
-        String.localizedStringWithFormat(String(localized: "hrv_value", table: "Direction"), fixture.hrv.formatted())
+        String.localizedStringWithFormat(String(localized: "hrv_value", table: "Direction"), data.hrv.formatted())
     }
 
     private var delta: String {
         String.localizedStringWithFormat(String(localized: comparison, table: "Direction"),
-                                         fixture.signedDelta(locale: locale), fixture.comparisonDays.formatted())
+                                         DirectionDetailFormat.percentChange(data.hrvDelta, locale: locale), data.comparisonDays.formatted())
     }
 
     private var hrvPlot: some View {
         let size = DirectionTodayMetrics.barSize
         return Color.clear.frame(height: size.height)
             .overlay(alignment: .leading) {
-                DirectionBars("hrv", fractions: fixture.barHeights.map { $0 / size.height }, activeCount: fixture.barHeights.count,
+                DirectionBars("hrv", fractions: data.hrvBars.map { $0 / size.height }, activeCount: data.hrvBars.count,
                               value: localizedHRV, tint: DirectionColor.pure.opacity(0.5), size: size, barWidth: DirectionTodayMetrics.barWidth)
                     .offset(y: -DirectionTodayMetrics.barBaselineInset)
             }
@@ -94,9 +93,9 @@ struct DirectionTodayScores: View {
     }
 
     private var optimalRange: some View {
-        let range = fixture.optimalRange
+        let range = data.optimalRange
         let formatted = String.localizedStringWithFormat(String(localized: "percent_range", table: "Direction"), range.lowerBound.formatted(),
-                                                         DirectionDeviceFixtures.percent(range.upperBound, locale: locale))
+                                                         DirectionDetailFormat.percent(range.upperBound, locale: locale))
         return VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
             Text(String(formatted)).directionText(.bodyMStrong)
                 .padding(.leading, DirectionTodayMetrics.rangeNumberInset)
@@ -149,7 +148,6 @@ struct DirectionTodayScore: View {
                 .offset(y: -unitLift)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(String(DirectionDeviceFixtures.percent(value, locale: locale))))
+        .accessibilityLabel(Text(String(DirectionDetailFormat.percent(value, locale: locale))))
     }
 }
-#endif

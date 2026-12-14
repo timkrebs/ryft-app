@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionEmptyState<Message: View>: View {
@@ -81,6 +80,7 @@ struct DirectionEmptyState<Message: View>: View {
     }
 }
 
+#if DEBUG
 #Preview {
     VStack {
         DirectionComponentSpecimen.emptyState.preview

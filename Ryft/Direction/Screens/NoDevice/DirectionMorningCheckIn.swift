@@ -1,14 +1,19 @@
-#if DEBUG
 import SwiftUI
 
 private typealias Metrics = DirectionNoDeviceMetrics
 
 struct DirectionMorningCheckIn: View {
-    @Environment(DirectionScenarioStore.self) private var store
+    /// The answers each rating offers.
+    private let ratings: ClosedRange<Int>
+    @Binding private var entry: DirectionNoDeviceEntry
     @Environment(\.directionFinishEntry) private var finish
 
+    init(ratings: ClosedRange<Int>, entry: Binding<DirectionNoDeviceEntry>) {
+        self.ratings = ratings
+        _entry = entry
+    }
+
     var body: some View {
-        @Bindable var store = store
         GeometryReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -19,10 +24,10 @@ struct DirectionMorningCheckIn: View {
                         Text("your_answers_give_today_a_number_instead_of_", tableName: "Direction").directionText(.bodyLParagraph)
                             .foregroundStyle(DirectionColor.muted).frame(minHeight: Metrics.introCopySlot, alignment: .topLeading)
                     }.padding(.horizontal, DirectionSpacing.titlePadding).padding(.top, DirectionSpacing.controlPadding)
-                    rating("how_did_you_sleep", id: "sleep", low: "poorly", high: "very_well", answer: $store.noDeviceEntry.sleep)
-                    rating("how_rested_do_you_feel", id: "rested", low: "drained", high: "fresh", answer: $store.noDeviceEntry.rested)
+                    rating("how_did_you_sleep", id: "sleep", low: "poorly", high: "very_well", answer: $entry.sleep)
+                    rating("how_rested_do_you_feel", id: "rested", low: "drained", high: "fresh", answer: $entry.rested)
                     question("any_muscle_soreness")
-                    DirectionEntryChips(options: DirectionSoreness.allCases, widths: Metrics.sorenessWidths, selection: $store.noDeviceEntry.soreness)
+                    DirectionEntryChips(options: DirectionSoreness.allCases, widths: Metrics.sorenessWidths, selection: $entry.soreness)
                     Spacer(minLength: DirectionSpacing.controlPadding)
                     VStack(spacing: DirectionOnboardingMetrics.smallGap) {
                         DirectionPrimaryButton("save_check_in") { finish(true) }.accessibilityIdentifier("direction.checkIn.save")
@@ -44,7 +49,7 @@ struct DirectionMorningCheckIn: View {
         VStack(alignment: .leading, spacing: 0) {
             question(title)
             HStack(spacing: DirectionOnboardingMetrics.rowGap) {
-                ForEach(DirectionNoDeviceFixtures.ratings, id: \.self) { number in
+                ForEach(ratings, id: \.self) { number in
                     Button { answer.wrappedValue = number } label: {
                         Text(String(number.formatted())).directionText(.headline)
                             .foregroundStyle(answer.wrappedValue == number ? DirectionColor.pure : DirectionColor.carbon)
@@ -94,12 +99,14 @@ struct DirectionEntryChips<Option: RawRepresentable & Hashable>: View where Opti
     }
 }
 
+#if DEBUG
 #Preview("Morning check-in") {
-    DirectionMorningCheckIn().environment(DirectionScenarioStore(options: .init(scenario: .noDevice), defaults: .standard)).directionPresented()
+    @Previewable @State var entry = DirectionNoDeviceFixtures.entry
+    DirectionMorningCheckIn(ratings: DirectionNoDeviceFixtures.data.ratings, entry: $entry).directionPresented()
 }
 
 #Preview("Soreness") {
-    DirectionEntryChips(options: DirectionSoreness.allCases, widths: Metrics.sorenessWidths, selection: .constant(DirectionNoDeviceFixtures.soreness))
+    DirectionEntryChips(options: DirectionSoreness.allCases, widths: Metrics.sorenessWidths, selection: .constant(DirectionNoDeviceFixtures.entry.soreness))
         .directionPresented()
 }
 #endif

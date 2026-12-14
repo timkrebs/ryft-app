@@ -26,7 +26,7 @@ struct DirectionSleepDialMappingTests {
     @Test func wakeHandleDragUpdatesDuration() async throws {
         @Bindable var store = DirectionProfileStore()
         let locale = Locale.current
-        let page = DirectionProfilePage(.bedtime).environment(store).environment(\.locale, locale).directionPresented()
+        let page = DirectionProfilePage(.bedtime, profile: store.input()).environment(\.locale, locale).directionPresented()
         let summary = String(localized: "in_bed", table: "Direction")
         try await HostedWindow.run(width: 393, height: 852, page) { window in
             @MainActor func showsDuration(_ minutes: Int) -> Bool {

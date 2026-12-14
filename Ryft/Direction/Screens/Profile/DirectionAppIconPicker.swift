@@ -1,4 +1,3 @@
-#if DEBUG
 import Observation
 
 enum DirectionAppIconChoice: String, CaseIterable {
@@ -59,4 +58,3 @@ final class DirectionAppIconPicker {
         refresh()
     }
 }
-#endif

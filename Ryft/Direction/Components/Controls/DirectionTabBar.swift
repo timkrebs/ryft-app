@@ -1,5 +1,12 @@
-#if DEBUG
 import SwiftUI
+
+/// Where Quick Add sits in the tab bar: the launch tile lands on it.
+struct DirectionQuickAddAnchor: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        if let next = nextValue() { value = next }
+    }
+}
 
 enum DirectionTab: String, CaseIterable {
     case today, train, fuel, health
@@ -90,6 +97,7 @@ struct DirectionTabBar<Backdrop: View>: View {
     }
 }
 
+#if DEBUG
 #Preview {
     DirectionComponentSpecimen.tabBar.preview
 }

@@ -238,7 +238,7 @@ struct DirectionProfileNavigationTests {
         profile.settings.bedtime = 60
         profile.settings.wake = 420
         scenario.reset()
-        #expect(profile.settings == DirectionProfilePreferences())
+        #expect(profile.settings == DirectionProfileFixtures.preferences)
         #expect(profile.settings.goal == .event && profile.settings.yearly && profile.settings.windDown)
         #expect(!profile.settings.demoData && !profile.settings.anonymousUsage && profile.settings.saveWorkouts)
         #expect(profile.settings.bedtime == 1370 && profile.settings.wake == 430)
@@ -329,7 +329,7 @@ struct DirectionProfileNavigationTests {
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let scenario = DirectionScenarioStore(options: .parse([]), defaults: DirectionDefaults(store: defaults))
-        let shell = DirectionAppShell(store: scenario, sheet: .constant(nil)).directionPresented()
+        let shell = DirectionScenarioShell(store: scenario).directionPresented()
         try await HostedWindow.run(width: 393, height: 852, shell) { try await body($0, scenario.profile) }
     }
 }

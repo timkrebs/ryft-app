@@ -46,8 +46,8 @@ final class DirectionRequestRecorder: URLProtocol {
 /// of the side effects it can see. **Not proof**, and not offered as proof: the proof that the prototype never builds the app is T2,
 /// T4 and T9, which read the sources.
 ///
-/// What it does: renders `DirectionHostApp.root(defaults:arguments:)` in a `HostedWindow` for every scenario (alternating the two
-/// starts and the two typefaces, so each scenario, each start and each typeface is rendered), drives the scene phase through
+/// What it does: renders `DirectionHostApp.root(defaults:arguments:)` in a `HostedWindow` for every scenario (from both starts, so
+/// each scenario and each start is rendered), drives the scene phase through
 /// inactive, active, background and active, shows the controls sheet and uses its two buttons, and then checks that
 /// (a) the blocking URL protocol saw no requests; (b) the injected defaults suite holds only `direction.` keys (and none at all after a render, which
 /// writes nothing); (c) `UIApplication.shortcutItems` and `isRegisteredForRemoteNotifications` are unchanged; (d) the pending
@@ -134,8 +134,8 @@ struct DirectionNoSideEffectsHostedTests {
         try await window.wait("the new root appears and draws content") { appeared && !window.nodes().isEmpty }
     }
 
-    private static func arguments(_ scenario: DirectionScenario, _ start: DirectionStart, _ typeface: DirectionTypeface) -> [String] {
-        [exe, "-DirectionScenario", scenario.rawValue, "-DirectionStart", start.rawValue, "-DirectionFont", typeface.rawValue]
+    private static func arguments(_ scenario: DirectionScenario, _ start: DirectionStart) -> [String] {
+        [exe, "-DirectionScenario", scenario.rawValue, "-DirectionStart", start.rawValue]
     }
 
     /// Observe only while this test owns the shared hosted window.
@@ -157,17 +157,16 @@ struct DirectionNoSideEffectsHostedTests {
 
     // MARK: the smoke check
 
-    @Test("Each scenario renders quietly from both starts and with both typefaces", arguments: DirectionScenario.allCases)
+    @Test("Each scenario renders quietly from both starts", arguments: DirectionScenario.allCases)
     func everyScenarioRendersQuietly(_ scenario: DirectionScenario) async throws {
         let suite = try DirectionTestDefaults()
         defer { suite.remove() }
         let index = try #require(DirectionScenario.allCases.firstIndex(of: scenario))
         let starts: [DirectionStart] = index.isMultiple(of: 2) ? [.onboarding, .app] : [.app, .onboarding]
-        let faces: [DirectionTypeface] = (index / 2).isMultiple(of: 2) ? [.system, .inter] : [.inter, .system]
-        var rendered: [(start: DirectionStart, face: DirectionTypeface)] = []
+        var rendered: [DirectionStart] = []
         try await Self.withQuietWindow { window in
-            for (start, face) in zip(starts, faces) {
-                let arguments = Self.arguments(scenario, start, face)
+            for start in starts {
+                let arguments = Self.arguments(scenario, start)
                 let root = DirectionStateClock.$launch.withValue(.held) {
                     DirectionHostApp.root(defaults: suite.defaults, arguments: arguments)
                 }
@@ -181,12 +180,11 @@ struct DirectionNoSideEffectsHostedTests {
                     default: window.nodes().contains { $0.identifier == (start == .onboarding ? "direction.onboarding.welcome" : "direction.tab.today") }
                     }
                 }
-                rendered.append((start, face))
+                rendered.append(start)
             }
         }
 
-        #expect(Set(rendered.map(\.start)) == Set(DirectionStart.allCases))
-        #expect(Set(rendered.map(\.face)) == Set(DirectionTypeface.allCases))
+        #expect(Set(rendered) == Set(DirectionStart.allCases))
         #expect(suite.keys.allSatisfy { $0.hasPrefix("direction.") }, "the suite holds \(suite.keys.sorted())")
         #expect(suite.keys.isEmpty, "rendering wrote \(suite.keys.sorted()): only a user's action may write")
     }
@@ -248,14 +246,13 @@ struct DirectionNoSideEffectsHostedTests {
         suite.defaults.set(true, forKey: DirectionDefaults.onboardedKey)
         suite.defaults.set(false, forKey: DirectionDefaults.prototypeKey)
         suite.store.set("kept", forKey: "planted.other")
-        let store = DirectionScenarioStore(options: DirectionLaunchOptions(scenario: .busy, start: .app, typeface: .inter), defaults: suite.defaults)
+        let store = DirectionScenarioStore(options: DirectionLaunchOptions(scenario: .busy, start: .app), defaults: suite.defaults)
         try await Self.controlsWindow(store: store) { window in
             let reset = try #require(window.node("Reset the prototype"), "no Reset button: \(window.nodes().map(\.label))")
             #expect(reset.activate(), "the tap was not taken")
             try await window.wait("the reset to be applied") { store.scenario == .device }
         }
         #expect(store.start == .onboarding)
-        #expect(store.typeface == .system)
         #expect(suite.keys == ["planted.other"], "after the reset the suite holds \(suite.keys.sorted())")
     }
 

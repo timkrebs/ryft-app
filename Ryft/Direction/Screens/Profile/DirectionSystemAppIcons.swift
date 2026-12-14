@@ -1,4 +1,3 @@
-#if DEBUG
 import UIKit
 
 struct DirectionSystemAppIcons: DirectionAppIconClient {
@@ -9,4 +8,3 @@ struct DirectionSystemAppIcons: DirectionAppIconClient {
         try await UIApplication.shared.setAlternateIconName(name)
     }
 }
-#endif

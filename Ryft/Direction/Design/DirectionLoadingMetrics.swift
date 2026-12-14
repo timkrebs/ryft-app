@@ -1,4 +1,3 @@
-#if DEBUG
 import CoreGraphics
 
 // Skeleton rectangles and section slots measured in the saved 393 pt frame reads.
@@ -557,4 +556,3 @@ enum DirectionLoadingMetrics {
         ])),
     ]
 }
-#endif

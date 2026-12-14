@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 enum DirectionInstrumentMetrics {
@@ -61,4 +60,3 @@ enum DirectionInstrumentMetrics {
     static let dayNumberSlot: CGFloat = 26
     static let dayDot: CGFloat = 8
 }
-#endif

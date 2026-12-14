@@ -10,7 +10,7 @@ enum DirectionSwitch {
 
     /// The override for one launch: `-RyftDirection 1|0` (also YES/NO and true/false).
     static let overrideArgument = "-RyftDirection"
-    /// Every prototype launch argument starts with this: `-DirectionScenario`, `-DirectionStart`, `-DirectionFont`.
+    /// Every prototype launch argument starts with this: `-DirectionScenario`, `-DirectionStart`.
     static let argumentPrefix = "-Direction"
 
     /// Decides from the top down:

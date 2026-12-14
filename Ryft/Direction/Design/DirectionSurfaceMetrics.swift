@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 enum DirectionSurfaceMetrics {
@@ -69,4 +68,3 @@ enum DirectionSurfaceMetrics {
     static let closeTopInset: CGFloat = 12
     static let linkChevronGap: CGFloat = 2
 }
-#endif

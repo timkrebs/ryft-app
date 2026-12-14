@@ -1,7 +1,6 @@
 // The Direction prototype's colours (handover §1, figma/tokens.md): the nine variables of the Figma collection
 // `RYFT Direction` plus the unbound inactive grey, and the shadow ink of every exported shadow. Light only; nothing
 // here adapts to an appearance. This is the only place a Direction colour is spelled as a literal.
-#if DEBUG
 import SwiftUI
 
 /// The ten colour tokens. The order is binding: the specimen strip and `scripts/direction-compare.py` read it.
@@ -54,4 +53,3 @@ enum DirectionColor {
         )
     }
 }
-#endif

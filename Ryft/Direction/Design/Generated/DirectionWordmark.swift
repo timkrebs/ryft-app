@@ -1,5 +1,4 @@
 // Regenerate with make direction-icons.
-#if DEBUG
 import SwiftUI
 
 struct DirectionWordmark: Shape {
@@ -74,4 +73,3 @@ struct DirectionWordmark: Shape {
         return path.applying(transform)
     }
 }
-#endif

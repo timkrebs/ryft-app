@@ -1,5 +1,4 @@
 // Regenerate with make direction-icons.
-#if DEBUG
 import SwiftUI
 
 enum DirectionIcon: String, CaseIterable {
@@ -732,4 +731,3 @@ struct DirectionIconView: View {
         .frame(width: size, height: size)
     }
 }
-#endif

@@ -1,8 +1,11 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionSkeleton: View {
     let screen: DirectionLoadingScreen
+    /// The status VoiceOver reads while it loads (RYFT Plus reads "Loading prices" instead).
+    let status: DirectionSyncStatus?
+    /// What Ryft Age's placeholder says about its next update, in days.
+    var ageNextUpdate = 0
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -15,8 +18,8 @@ struct DirectionSkeleton: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(screen == .ryftPlus
-            ? Text("loading_prices", tableName: "Direction") : Text(String(DirectionStateFixtures.status(.loading, locale: locale))))
+        .accessibilityLabel(screen == .ryftPlus || status == nil
+            ? Text("loading_prices", tableName: "Direction") : Text(String(status?.text(locale: locale) ?? "")))
         .accessibilityIdentifier("direction.loading." + screen.rawValue)
     }
 
@@ -35,14 +38,13 @@ struct DirectionSkeleton: View {
                 Text("edit", tableName: "Direction").directionText(.labelMedium).foregroundStyle(DirectionColor.muted)
             }.padding(.horizontal, DirectionTodayMetrics.titleInset)
         case .ageUpdate:
-            let fixture = DirectionAgeFixture()
-            Text(String(DirectionDetailFormat.text(fixture.nextUpdateFormat, fixture.nextUpdate))).directionText(.caption)
+            Text(String(DirectionDetailFormat.text("next_update_in_6_days", ageNextUpdate))).directionText(.caption)
                 .foregroundStyle(DirectionColor.muted)
         case .ageNote:
-            Text(DirectionAgeFixture().estimateNote, tableName: "Direction").directionText(.caption)
+            Text("an_estimate_from_your_data_not_a_medical_ass", tableName: "Direction").directionText(.caption)
                 .foregroundStyle(DirectionColor.muted).multilineTextAlignment(.center).padding(.horizontal, DirectionSpacing.titlePadding)
         case .segments:
-            DirectionSegmentedSwitch(DirectionMuscleFixture().segments, selection: .constant(DirectionMuscleFixture().initialSegment))
+            DirectionSegmentedSwitch(DirectionMuscleGroups.segments, selection: .constant(DirectionMuscleGroups.initialSegment))
                 .padding(.horizontal, DirectionSpacing.controlPadding - DirectionSpacing.cardPadding)
                 .padding(.vertical, (DirectionControlMetrics.segmentTrackHeight - DirectionHeight.hitArea) / 2)
         case let .pager(cards):
@@ -71,9 +73,9 @@ struct DirectionSkeletonCards: View {
     let screen: DirectionLoadingScreen
     @Environment(\.directionOpen) private var open
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(DirectionScenarioStore.self) private var store: DirectionScenarioStore?
+    @Environment(\.directionLoading) private var loading
     @State private var shimmer = false
-    private var animates: Bool { !reduceMotion && store?.timing.clock.animatesPlaceholders == true }
+    private var animates: Bool { !reduceMotion && loading.animatesPlaceholders }
 
     var body: some View {
         GeometryReader { proxy in
@@ -126,14 +128,15 @@ struct DirectionSkeletonCards: View {
         .task(id: animates) {
             shimmer = false
             if animates {
-                withAnimation(reduceMotion ? nil : .linear(duration: DirectionTimingFixtures.loadSeconds)) { shimmer = true }
+                withAnimation(reduceMotion ? nil : .linear(duration: DirectionStateMetrics.shimmerSeconds)) { shimmer = true }
             }
         }
     }
 }
 
+#if DEBUG
 #Preview("Train loading") {
-    DirectionSkeleton(screen: .train).padding(.horizontal, DirectionSpacing.cardPadding)
+    DirectionSkeleton(screen: .train, status: DirectionStateFixtures.data.updating).padding(.horizontal, DirectionSpacing.cardPadding)
         .background(DirectionColor.cloud).directionPresented()
 }
 

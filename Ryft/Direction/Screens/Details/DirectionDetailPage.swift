@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 /// The glass dock samples the same scrolled content as the visible destination.
@@ -184,4 +183,3 @@ extension DirectionMetricTile {
         self.init(metric.title, icon: metric.icon, value: metric.value, unit: metric.unit, delta: metric.delta, state: metric.state)
     }
 }
-#endif

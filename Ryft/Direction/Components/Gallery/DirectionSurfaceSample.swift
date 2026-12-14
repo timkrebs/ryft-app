@@ -61,7 +61,7 @@ private struct DirectionStageSample: View {
 
     var body: some View {
         DirectionStageRow("rem", duration: DirectionDetailFormat.duration(minutes: 104, locale: locale),
-                          percentage: DirectionDeviceFixtures.percent(23, locale: locale), fraction: 69 / 150, tint: DirectionColor.sleep)
+                          percentage: DirectionDetailFormat.percent(23, locale: locale), fraction: 69 / 150, tint: DirectionColor.sleep)
     }
 }
 

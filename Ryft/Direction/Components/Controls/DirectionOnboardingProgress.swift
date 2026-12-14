@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionOnboardingProgress: View {
@@ -26,6 +25,7 @@ struct DirectionOnboardingProgress: View {
     }
 }
 
+#if DEBUG
 #Preview {
     DirectionComponentSpecimen.progress.preview
 }

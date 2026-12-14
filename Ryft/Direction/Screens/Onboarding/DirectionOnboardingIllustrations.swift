@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 /// The five unnamed rows of 132:1118 are strokes and off switches in the drawing.
@@ -57,10 +56,10 @@ struct DirectionOnboardingHealth: View {
 }
 
 struct DirectionOnboardingTimeline: View {
+    let timeline: [DirectionTimelineStep]
     private let metrics = DirectionOnboardingMetrics.self
 
     var body: some View {
-        let timeline = DirectionOnboardingFixtures.timeline
         DirectionCard {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(timeline.indices, id: \.self) { index in
@@ -89,4 +88,3 @@ struct DirectionOnboardingTimeline: View {
         }
     }
 }
-#endif

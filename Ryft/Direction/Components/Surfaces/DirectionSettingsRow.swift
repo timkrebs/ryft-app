@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionSettingsRow: View {
@@ -100,6 +99,7 @@ struct DirectionSettingsRow: View {
     }
 }
 
+#if DEBUG
 #Preview {
     VStack {
         DirectionComponentSpecimen.listRow.preview

@@ -406,8 +406,8 @@ struct PresentedRootTests {
             let path = String(url.resolvingSymlinksInPath().path.dropFirst(root.count + 1))
             // The one exclusion of the Direction prototype branch (docs/work/2026-12-12-direction-ui/owner-prompt.md → "Where you
             // may write", entry.md §4.1): the prototype's presentations end with `.directionPresented()`, which carries its own
-            // typeface, light scheme and tint (the app's `presentedRoot()` can't, and naming it would break the prototype's
-            // isolation). `DirectionPresentedRootTests` holds the same rule for `Ryft/Direction/`.
+            // light scheme and tint (the app's `presentedRoot()` can't, and naming it would break the prototype's isolation).
+            // `DirectionPresentedRootTests` holds the same rule for `Ryft/Direction/`.
             if path.hasPrefix("Direction/") { continue }
             for presentation in PresentationScan.presentations(in: try String(contentsOf: url, encoding: .utf8)) {
                 found += 1

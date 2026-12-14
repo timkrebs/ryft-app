@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 enum DirectionSleepClock {
@@ -232,6 +231,7 @@ struct DirectionSleepHandle: View {
     }
 }
 
+#if DEBUG
 struct DirectionSleepDialSample: View {
     @State private var bedtime = 23 * 60 + 10
     @State private var wake = 6 * 60 + 50
@@ -240,6 +240,6 @@ struct DirectionSleepDialSample: View {
 }
 
 #Preview {
-    DirectionSleepDialSample().directionPresented(typeface: .inter)
+    DirectionSleepDialSample().directionPresented()
 }
 #endif

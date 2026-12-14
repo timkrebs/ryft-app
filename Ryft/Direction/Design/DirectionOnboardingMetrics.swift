@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 enum DirectionOnboardingMetrics {
@@ -108,4 +107,3 @@ enum DirectionOnboardingMetrics {
     static let pageDot: CGFloat = 6
     static let activeDot: CGFloat = 18
 }
-#endif

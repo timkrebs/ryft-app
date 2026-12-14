@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 extension DirectionProfilePage {
@@ -9,7 +8,7 @@ extension DirectionProfilePage {
                     DirectionDetailState(DirectionDetailFormat.text("all_synced"), tint: DirectionColor.recovery, style: .headline,
                                          spacing: metrics.syncDotGap)
                         .frame(minHeight: metrics.syncTitleSlot, alignment: .topLeading)
-                    Text(String(fixtures.lastSync)).directionText(.caption).foregroundStyle(DirectionColor.muted)
+                    Text(String(values.lastSync)).directionText(.caption).foregroundStyle(DirectionColor.muted)
                 }
                 .padding(.top, DirectionSpacing.controlPadding)
                 .frame(minHeight: metrics.syncCardHeight, alignment: .topLeading)
@@ -57,7 +56,8 @@ extension DirectionProfilePage {
 
     @ViewBuilder var advanced: some View {
         group("profile_sync") {
-            DirectionSettingsRow("last_sync", formattedValue: DirectionDetailFormat.text("today_07_12", fixtures.clock(fixtures.syncTime)), accessory: .readout)
+            DirectionSettingsRow("last_sync", formattedValue: DirectionDetailFormat.text("today_07_12", DirectionDetailFormat.clock(minutes: values.syncTime)),
+                                 accessory: .readout)
                 .directionProfileDivider()
             DirectionSettingsRow("sync_details", accessory: .chevron {}).directionProfileDivider()
             DirectionSettingsRow("device_id", value: "profile_device_id", accessory: .readout)
@@ -77,10 +77,10 @@ extension DirectionProfilePage {
 
     @ViewBuilder var appleHealth: some View {
         group("ryft_reads") {
-            ForEach(fixtures.healthReads, id: \.key) { read in
+            ForEach(values.healthReads, id: \.key) { read in
                 DirectionSettingsRow(.init(read.key), value: read.enabled ? "on" : "off",
                                      stateDot: read.enabled ? DirectionColor.recovery : DirectionColor.inactive, accessory: .readout)
-                    .directionProfileDivider(after: read.key != fixtures.healthReads.last?.key)
+                    .directionProfileDivider(after: read.key != values.healthReads.last?.key)
             }
         }
         group("ryft_writes") {
@@ -104,8 +104,9 @@ extension DirectionProfilePage {
     }
 }
 
-#Preview("Devices and sync") { DirectionProfilePage(.devices).environment(DirectionProfileStore()).directionPresented() }
-#Preview("Advanced") { DirectionProfilePage(.advanced).environment(DirectionProfileStore()).directionPresented() }
-#Preview("Apple Health") { DirectionProfilePage(.appleHealth).environment(DirectionProfileStore()).directionPresented() }
-#Preview("Privacy and data") { DirectionProfilePage(.privacy).environment(DirectionProfileStore()).directionPresented() }
+#if DEBUG
+#Preview("Devices and sync") { DirectionProfilePage(.devices, profile: DirectionProfileStore().input()).directionPresented() }
+#Preview("Advanced") { DirectionProfilePage(.advanced, profile: DirectionProfileStore().input()).directionPresented() }
+#Preview("Apple Health") { DirectionProfilePage(.appleHealth, profile: DirectionProfileStore().input()).directionPresented() }
+#Preview("Privacy and data") { DirectionProfilePage(.privacy, profile: DirectionProfileStore().input()).directionPresented() }
 #endif

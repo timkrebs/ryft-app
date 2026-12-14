@@ -1,15 +1,14 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionQuickAdd: View {
-    private let fixture: DirectionDeviceFixtures
+    private let data: DirectionQuickAddData
     @Environment(\.directionOpen) private var open
     private let logMeal: () -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(fixture: DirectionDeviceFixtures, logMeal: @escaping () -> Void) {
-        self.fixture = fixture
+    init(data: DirectionQuickAddData, logMeal: @escaping () -> Void) {
+        self.data = data
         self.logMeal = logMeal
     }
 
@@ -91,11 +90,11 @@ struct DirectionQuickAdd: View {
                 .frame(minHeight: DirectionQuickAddMetrics.recentTitleHeight, alignment: .topLeading)
                 .accessibilityAddTraits(.isHeader)
             recentRow("strength_upper_body", detail: String.localizedStringWithFormat(String(localized: "workout_minutes_rpe", table: "Direction"),
-                                                                                      fixture.workoutMinutes.formatted(), fixture.exertion.formatted()),
+                                                                                      data.workoutMinutes.formatted(), data.exertion.formatted()),
                       icon: .dumbbell, workout: true)
             DirectionColor.hairline.frame(height: DirectionStroke.hairline).padding(.leading, DirectionQuickAddMetrics.recentRuleInset)
             recentRow("greek_yogurt_berries_oats", detail: String.localizedStringWithFormat(String(localized: "breakfast_420_kcal", table: "Direction"),
-                                                                                            fixture.breakfastEnergy.formatted()),
+                                                                                            data.breakfastEnergy.formatted()),
                       icon: .bowl, workout: false)
         }
     }
@@ -151,7 +150,8 @@ private enum DirectionQuickAddAction: CaseIterable {
     var centered: Bool { self == .startWorkout || self == .barcode }
 }
 
+#if DEBUG
 #Preview {
-    DirectionRoot(arguments: ["RYFT", DirectionLaunchOptions.fontArgument, "inter"], showsQuickAdd: true)
+    DirectionRoot(arguments: ["RYFT"], showsQuickAdd: true)
 }
 #endif

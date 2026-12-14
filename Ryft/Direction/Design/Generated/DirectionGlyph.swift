@@ -1,5 +1,4 @@
 // Regenerate with make direction-icons.
-#if DEBUG
 import SwiftUI
 
 enum DirectionGlyph: String, CaseIterable, Shape {
@@ -130,4 +129,3 @@ enum DirectionGlyph: String, CaseIterable, Shape {
         return path.applying(transform)
     }
 }
-#endif

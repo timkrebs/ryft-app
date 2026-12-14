@@ -1,5 +1,6 @@
 // The Direction prototype's scenarios (owner prompt → "Scenarios"), where it starts, its launch arguments and the store
-// the controls sheet changes. Control state lives in memory; only a user's action writes a `direction.` key.
+// the controls sheet changes. Control state lives in memory; only a user's action writes a `direction.` key. The store
+// is the Debug host's: the screens get values and closures from it (`DirectionScenarioInputs.swift`), never the store.
 #if DEBUG
 import Foundation
 import Observation
@@ -20,6 +21,23 @@ enum DirectionScenario: String, CaseIterable {
     case signInError
     case announcement
     case whatsNew
+
+    /// The state the shell renders. Signed out and the failed sign-in are the root's and the onboarding's; the
+    /// announcement and What's new are the device screens with a card or a sheet on top.
+    var screenState: DirectionScreenState {
+        switch self {
+        case .device, .signedOut, .signInError, .announcement, .whatsNew: .device
+        case .noDevice: .noDevice
+        case .noDeviceCheckedIn: .noDeviceCheckedIn
+        case .loading: .loading
+        case .calibrating: .calibrating
+        case .offline: .offline
+        case .empty: .empty
+        case .syncError: .syncError
+        case .pageError: .pageError
+        case .busy: .busy
+        }
+    }
 }
 
 /// Where the prototype starts: the onboarding sequence or the app's tabs.
@@ -28,20 +46,18 @@ enum DirectionStart: String, CaseIterable {
     case app
 }
 
-/// The prototype's launch arguments, parsed: `-DirectionScenario <name>`, `-DirectionStart onboarding|app` and
-/// `-DirectionFont system|inter`. A missing argument, a missing value or an unknown value is nil. The first occurrence of
-/// an argument counts. Values are matched exactly, as the raw values are spelled.
+/// The prototype's launch arguments, parsed: `-DirectionScenario <name>` and `-DirectionStart onboarding|app`. A missing
+/// argument, a missing value or an unknown value is nil. The first occurrence of an argument counts. Values are matched
+/// exactly, as the raw values are spelled.
 ///
 /// `parse` takes the whole argument vector as `ProcessInfo.processInfo.arguments` gives it, argv[0] (the executable)
 /// first, as `DirectionSwitch.isOn` does; argv[0] is never read as an argument. A test passes an executable path first.
 struct DirectionLaunchOptions: Equatable {
     static let scenarioArgument = "-DirectionScenario"
     static let startArgument = "-DirectionStart"
-    static let fontArgument = "-DirectionFont"
 
     var scenario: DirectionScenario?
     var start: DirectionStart?
-    var typeface: DirectionTypeface?
 
     static func parse(_ arguments: [String]) -> DirectionLaunchOptions {
         let launch = Array(arguments.dropFirst())
@@ -50,8 +66,7 @@ struct DirectionLaunchOptions: Equatable {
             return launch[index + 1]
         }
         return DirectionLaunchOptions(scenario: value(scenarioArgument).flatMap(DirectionScenario.init(rawValue:)),
-                                      start: value(startArgument).flatMap(DirectionStart.init(rawValue:)),
-                                      typeface: value(fontArgument).flatMap(DirectionTypeface.init(rawValue:)))
+                                      start: value(startArgument).flatMap(DirectionStart.init(rawValue:)))
     }
 }
 
@@ -62,14 +77,15 @@ struct DirectionLaunchOptions: Equatable {
 final class DirectionScenarioStore {
     var scenario: DirectionScenario {
         didSet {
-            if oldValue != scenario { timing = DirectionStateTiming(clock: timing.clock) }
+            if oldValue != scenario { replaceTiming(DirectionStateTiming(clock: timing.clock)) }
         }
     }
 
     private(set) var timing: DirectionStateTiming
+    /// Names the current timing: a screen's wait starts again when it changes.
+    private(set) var timingRun = 0
     private(set) var start: DirectionStart
-    var typeface: DirectionTypeface
-    var noDeviceEntry = DirectionNoDeviceEntry()
+    var noDeviceEntry = DirectionNoDeviceFixtures.entry
 
     private var announcementDismissed = false
     var showsAnnouncement: Bool { scenario == .announcement && !announcementDismissed }
@@ -87,7 +103,8 @@ final class DirectionScenarioStore {
         scenario = saved ? .noDeviceCheckedIn : .noDevice
     }
 
-    private(set) var onboarding: DirectionOnboardingState
+    /// Where the onboarding is. A new pass gets a new `run`, so the onboarding starts at its first page again.
+    var onboarding: DirectionOnboardingFlow
     let profile: DirectionProfileStore
     private(set) var resetGeneration = 0
 
@@ -97,16 +114,25 @@ final class DirectionScenarioStore {
          clock: DirectionStateClock = .live, profile: DirectionProfileStore? = nil) {
         self.profile = profile ?? DirectionProfileStore()
         timing = DirectionStateTiming(clock: clock)
-        onboarding = DirectionOnboardingState(path: options.scenario == .signInError && onboardingPath.isEmpty ? [.account] : onboardingPath)
+        onboarding = DirectionOnboardingFlow(path: options.scenario == .signInError && onboardingPath.isEmpty ? [.account] : onboardingPath)
         self.defaults = defaults
         scenario = options.scenario ?? .device
         start = options.scenario == .signInError ? .onboarding : options.start ?? Self.firstStart(defaults)
-        typeface = options.typeface ?? .system
     }
 
     /// The first-start rule: onboarding until `direction.onboarded` is true, then the app.
     static func firstStart(_ defaults: DirectionDefaults) -> DirectionStart {
         defaults.bool(forKey: DirectionDefaults.onboardedKey) == true ? .app : .onboarding
+    }
+
+    private func replaceTiming(_ next: DirectionStateTiming) {
+        timing = next
+        timingRun += 1
+    }
+
+    /// A new pass through the onboarding, at `path`.
+    private func restartOnboarding(at path: [DirectionOnboardingRoute] = []) {
+        onboarding = DirectionOnboardingFlow(run: onboarding.run + 1, path: path)
     }
 
     func selectScenario(_ selection: DirectionScenario, beforeNavigationReset: () -> Void = {}) {
@@ -117,7 +143,7 @@ final class DirectionScenarioStore {
         if resetsTabs || opensToday { resetGeneration += 1 }
         if opensToday { start = .app }
         if selection == .signInError {
-            onboarding = DirectionOnboardingState(path: [.account])
+            restartOnboarding(at: [.account])
             start = .onboarding
         }
         scenario = selection
@@ -125,7 +151,7 @@ final class DirectionScenarioStore {
 
     func retryLoading(_ screen: DirectionLoadingScreen) {
         scenario = .loading
-        timing = DirectionStateTiming(clock: timing.clock, loadingOnly: screen)
+        replaceTiming(DirectionStateTiming(clock: timing.clock, loadingOnly: screen))
     }
 
     func signInAgain() {
@@ -135,7 +161,7 @@ final class DirectionScenarioStore {
     }
 
     func selectStart(_ selection: DirectionStart) {
-        if selection == .onboarding { onboarding = DirectionOnboardingState() }
+        if selection == .onboarding { restartOnboarding() }
         start = selection
     }
 
@@ -152,11 +178,10 @@ final class DirectionScenarioStore {
         defaults.reset()
         resetGeneration += 1
         announcementDismissed = false
-        noDeviceEntry = DirectionNoDeviceEntry()
-        profile.settings = DirectionProfilePreferences()
+        noDeviceEntry = DirectionNoDeviceFixtures.entry
+        profile.settings = DirectionProfileFixtures.preferences
         scenario = .device
         selectStart(Self.firstStart(defaults))
-        typeface = .system
         DirectionLog.logger("controls").info("The prototype was reset")
     }
 

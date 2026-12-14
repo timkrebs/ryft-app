@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionBars: View {
@@ -50,11 +49,12 @@ struct DirectionBars: View {
     }
 }
 
+#if DEBUG
 #Preview {
     VStack {
         DirectionInstrumentSample.bars(activeCount: 11)
         DirectionInstrumentSample.bars(activeCount: 7)
     }
-    .directionPresented(typeface: .inter)
+    .directionPresented()
 }
 #endif

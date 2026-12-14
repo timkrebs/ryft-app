@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 extension EnvironmentValues {
@@ -57,6 +56,7 @@ struct DirectionCircleButton<Backdrop: View>: View {
     }
 }
 
+#if DEBUG
 #Preview {
     DirectionComponentSpecimen.circleButton.preview
 }

@@ -1,5 +1,7 @@
+// The frozen values of the device frames (116:494 and the detail frames), and the view data the prototype builds from
+// them. One producer of the screens' inputs; the live app is the other (F2).
 #if DEBUG
-import Foundation
+import SwiftUI
 
 /// Device content shared by 116:494 and the presenting screen of 125:483.
 struct DirectionDeviceFixtures {
@@ -27,60 +29,63 @@ struct DirectionDeviceFixtures {
     let barHeights: [CGFloat] = [7.5, 12.4, 7.5, 17.3, 12.4, 22.2, 17.3, 12.4, 22.2, 27.1, 22.2, 32, 27.1, 41.8, 46.7]
 
     // Start of each stage in the 284 pt-wide 116:722 vector.
-    let stages: [(start: CGFloat, stage: DirectionSleepStage)] = [
-        (0, .light), (19.6, .deep), (46.4, .light), (66.1, .rem), (85.7, .light), (105.4, .deep),
-        (130.4, .light), (148.3, .rem), (169.7, .awake), (175, .light), (198.3, .deep), (219.7, .light),
-        (234, .rem), (253.6, .awake), (259, .light), (271.5, .rem),
+    let stages: [DirectionStageStart] = [
+        .init(start: 0, stage: .light), .init(start: 19.6, stage: .deep), .init(start: 46.4, stage: .light), .init(start: 66.1, stage: .rem),
+        .init(start: 85.7, stage: .light), .init(start: 105.4, stage: .deep), .init(start: 130.4, stage: .light), .init(start: 148.3, stage: .rem),
+        .init(start: 169.7, stage: .awake), .init(start: 175, stage: .light), .init(start: 198.3, stage: .deep), .init(start: 219.7, stage: .light),
+        .init(start: 234, stage: .rem), .init(start: 253.6, stage: .awake), .init(start: 259, stage: .light), .init(start: 271.5, stage: .rem),
     ]
 
-    static func content(for scenario: DirectionScenario) -> Self {
-        switch scenario {
-        case .device: .device
-        default: .device // The other scenarios acquire their frame fixtures in later slices.
-        }
+    var night: DirectionNightData {
+        DirectionNightData(score: sleepScore, duration: sleepDuration, bedBy: bedBy, ticks: sleepTicks, stages: stages)
     }
 
-    static func dateLocale(_ locale: Locale) -> Locale {
-        Locale(identifier: locale.language.languageCode == .german ? "de_DE" : "en_US")
+    var today: DirectionTodayData {
+        DirectionTodayData(day: day, recovery: recovery, strain: strain, optimalRange: optimalRange, hrv: hrv, hrvDelta: delta,
+                           comparisonDays: comparisonDays, hrvBars: barHeights, night: night)
     }
 
-    func dateLabel(locale: Locale, on date: Date? = nil) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Self.dateLocale(locale)
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = .gmt
-        formatter.dateFormat = locale.language.languageCode == .german ? "EEE, d. MMM" : "EEE, MMM d"
-        return formatter.string(from: date ?? day)
+    var trainData: DirectionTrainData {
+        DirectionTrainData(steps: train.steps, stepGoal: train.stepGoal, stepPercent: train.stepPercent, activeMinutes: train.activeMinutes,
+                           minuteGoal: train.minuteGoal, activePercent: train.activePercent, activityCount: train.activityCount,
+                           strengthTime: train.strengthTime, workoutMinutes: workoutMinutes, exertion: exertion, runTime: train.runTime,
+                           runDistance: train.runDistance, runMinutes: train.runMinutes, pace: train.pace, performance: train.performance,
+                           performanceDelta: train.performanceDelta, comparisonDays: comparisonDays, week: train.week, trend: train.trend)
     }
 
-    func clock(_ components: DateComponents) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .gmt
-        let date = calendar.date(byAdding: components, to: day) ?? day
-        let format: Date.FormatString = "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)"
-        return date.formatted(.verbatim(format, locale: .current, timeZone: .gmt, calendar: calendar))
+    var fuelData: DirectionFuelData { fuel.data }
+
+    var healthData: DirectionHealthData {
+        DirectionHealthData(hrv: hrv, hrvDelta: delta, restingHeartRate: health.restingHeartRate, heartRateDelta: health.heartRateDelta,
+                            comparisonDays: comparisonDays, sleepScore: sleepScore, sleepDuration: sleepDuration, oxygenPercent: health.oxygenPercent,
+                            temperature: health.temperature, temperatureDelta: health.temperatureDelta, hrvTrend: health.hrvTrend,
+                            heartRateTrend: health.heartRateTrend, temperatureTrend: health.temperatureTrend, sleepBars: health.sleepBars,
+                            oxygenBars: health.oxygenBars)
     }
 
-    func durationLabel(locale: Locale) -> String {
-        DirectionDetailFormat.duration(minutes: Int(sleepDuration.components.seconds / 60), locale: locale)
+    var quickAdd: DirectionQuickAddData {
+        DirectionQuickAddData(workoutMinutes: workoutMinutes, exertion: exertion, breakfastEnergy: breakfastEnergy)
     }
 
-    func performanceCaption(locale: Locale) -> String {
-        let format = Bundle.main.localizedString(forKey: "12_vs_prior_7d", value: nil, table: "Direction", localizations: [locale.language])
-        return String(format: format, locale: locale, DirectionDetailFormat.percentChange(train.performanceDelta, locale: locale),
-                      Self.integer(comparisonDays, locale: locale))
-    }
-
-    func signedDelta(locale: Locale) -> String { DirectionDetailFormat.percentChange(delta, locale: locale) }
-
-    static func integer(_ value: Int, locale: Locale) -> String {
-        value.formatted(IntegerFormatStyle<Int>(locale: locale))
-    }
-
-    static func percent(_ value: Int, locale: Locale) -> String { value.formatted(.percent.scale(1).locale(locale)) }
+    var recoveryData: DirectionRecoveryData { DirectionRecoveryFixture().data(self) }
+    var sleepData: DirectionSleepDetailData { DirectionSleepFixture().data(self) }
+    var loadData: DirectionLoadData { DirectionLoadFixture().data(comparisonDays: comparisonDays) }
+    var ageData: DirectionAgeData { DirectionAgeFixture().data(self) }
+    var nutritionData: DirectionNutritionData { DirectionNutritionFixture().data(day: day, comparisonDays: comparisonDays) }
+    var muscleData: DirectionMuscleData { DirectionMuscleFixture().data(day: day, comparisonDays: comparisonDays) }
+    var activityData: DirectionActivityData { DirectionActivityFixture().data }
+    var effortData: DirectionEffortData { DirectionEffortFixture.data(initial: exertion, workoutMinutes: workoutMinutes) }
 }
 
-enum DirectionSleepStage: Int, CaseIterable {
-    case awake, rem, light, deep
+extension DirectionAppData {
+    /// Every screen's values as the prototype's frames draw them.
+    static var fixture: DirectionAppData {
+        let device = DirectionDeviceFixtures.device
+        return DirectionAppData(today: device.today, train: device.trainData, fuel: device.fuelData, health: device.healthData,
+                                quickAdd: device.quickAdd, recovery: device.recoveryData, sleep: device.sleepData, load: device.loadData,
+                                age: device.ageData, nutrition: device.nutritionData, muscles: device.muscleData,
+                                activities: device.activityData, effort: device.effortData, noDevice: DirectionNoDeviceFixtures.data,
+                                profile: DirectionProfileFixtures.data, states: DirectionStateFixtures.data)
+    }
 }
 #endif

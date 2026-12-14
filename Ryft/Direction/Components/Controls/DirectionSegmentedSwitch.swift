@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionSegmentedSwitch: View {
@@ -66,6 +65,7 @@ private struct DirectionSelectedSegmentBounds: PreferenceKey {
     }
 }
 
+#if DEBUG
 #Preview {
     DirectionComponentSpecimen.segmented.preview
 }

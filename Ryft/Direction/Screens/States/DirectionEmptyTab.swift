@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 enum DirectionEmptyJournal: String { case train, fuel, health }
@@ -6,6 +5,11 @@ enum DirectionEmptyJournal: String { case train, fuel, health }
 struct DirectionEmptyTab: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let tab: DirectionEmptyJournal
+    /// The goals the empty train tiles count towards, and the meals the empty Fuel offers.
+    let trainData: DirectionTrainData
+    let fuelData: DirectionFuelData
+    /// What an empty count shows.
+    let emptyCount: Int
     var showDevice: () -> Void = {}
     @Environment(\.directionOpen) private var open
 
@@ -23,12 +27,11 @@ struct DirectionEmptyTab: View {
     }
 
     @ViewBuilder private var train: some View {
-        let fixture = DirectionDeviceFixtures.device.train
         DirectionDetailPair {
-            DirectionMetricTile("steps", icon: .walk, value: DirectionStateFixtures.emptyCount.formatted(),
-                                unit: DirectionDetailFormat.text("of_10_000", fixture.stepGoal.formatted()), delta: "", state: nil)
-            DirectionMetricTile("active_time", icon: .clock, value: DirectionStateFixtures.emptyCount.formatted(),
-                                unit: DirectionDetailFormat.text("of_150_min", fixture.minuteGoal.formatted()), delta: "", state: nil)
+            DirectionMetricTile("steps", icon: .walk, value: emptyCount.formatted(),
+                                unit: DirectionDetailFormat.text("of_10_000", trainData.stepGoal.formatted()), delta: "", state: nil)
+            DirectionMetricTile("active_time", icon: .clock, value: emptyCount.formatted(),
+                                unit: DirectionDetailFormat.text("of_150_min", trainData.minuteGoal.formatted()), delta: "", state: nil)
         }
         DirectionEmptyState(title: Text("no_activity_yet", tableName: "Direction"),
                             message: Text("start_a_workout_or_add_one_you_did_earlier", tableName: "Direction"), icon: .dumbbell,
@@ -51,7 +54,7 @@ struct DirectionEmptyTab: View {
                             icon: .bowl, layout: .fuel, heading: "daily_balance", action: ("log_meal", showDevice))
         DirectionCard {
             VStack(spacing: 0) {
-                let meals = DirectionDeviceFixtures.device.fuel.meals
+                let meals = fuelData.meals
                 ForEach(meals.indices, id: \.self) { index in
                     DirectionSettingsRow(meals[index].title, icon: .fork,
                                          subtitle: typeSize.isAccessibilitySize ? DirectionDetailFormat.text("add") : nil,
@@ -63,7 +66,11 @@ struct DirectionEmptyTab: View {
     }
 }
 
+#if DEBUG
 #Preview {
-    DirectionTabPage(.train, fixture: .device) { DirectionEmptyTab(tab: .train) }.directionTabScroll().directionPresented()
+    let device = DirectionDeviceFixtures.device
+    DirectionTabPage(.train, day: device.day) {
+        DirectionEmptyTab(tab: .train, trainData: device.trainData, fuelData: device.fuelData, emptyCount: DirectionStateFixtures.data.emptyCount)
+    }.directionTabScroll().directionPresented()
 }
 #endif

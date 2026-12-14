@@ -87,7 +87,7 @@ enum DirectionComponentSpecimen: String, CaseIterable, Sendable {
     @MainActor var preview: some View {
         ScrollView(.horizontal) { view }
             .fixedSize(horizontal: false, vertical: true)
-            .directionPresented(typeface: .inter)
+            .directionPresented()
     }
 
     @MainActor @ViewBuilder private var content: some View {

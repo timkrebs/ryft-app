@@ -1,8 +1,10 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionLoadingPage: View {
     let screen: DirectionLoadingScreen
+    /// The status line and the Ryft Age placeholder's next update.
+    let status: DirectionSyncStatus
+    var ageNextUpdate = 0
     let close: () -> Void
     @Environment(\.locale) private var locale
 
@@ -12,7 +14,7 @@ struct DirectionLoadingPage: View {
             ScrollView {
                 VStack(spacing: DirectionStateMetrics.coverContentGap) {
                     DirectionCoverHeader(screen.title, more: screen == .muscleGroups, close: close)
-                    DirectionSkeleton(screen: screen).padding(.horizontal, DirectionSpacing.cardPadding)
+                    skeleton.padding(.horizontal, DirectionSpacing.cardPadding)
                 }
             }
             .overlay(alignment: .bottom) {
@@ -24,22 +26,27 @@ struct DirectionLoadingPage: View {
             .scrollIndicators(.hidden).ignoresSafeArea(.container, edges: .bottom).directionCoverSurface()
         case .trainLoad:
             DirectionDetailPage("train", section: "training_load", calendarBack: true, trailing: .more) {
-                DirectionSkeleton(screen: screen)
+                skeleton
             }
         default:
-            DirectionDetailPage(screen.title, date: DirectionStateFixtures.status(.loading, locale: locale), statusTint: DirectionColor.inactive,
+            DirectionDetailPage(screen.title, date: status.text(locale: locale), statusTint: DirectionColor.inactive,
                                 trailing: screen == .ryftAge ? .info : screen == .nutritionScore ? .calendar : nil) {
-                DirectionSkeleton(screen: screen)
+                skeleton
             }
         }
     }
+
+    private var skeleton: DirectionSkeleton {
+        DirectionSkeleton(screen: screen, status: status, ageNextUpdate: ageNextUpdate)
+    }
 }
 
+#if DEBUG
 #Preview("Recovery loading") {
-    DirectionLoadingPage(screen: .recoveryDetail, close: {}).directionPresented()
+    DirectionLoadingPage(screen: .recoveryDetail, status: DirectionStateFixtures.data.updating, close: {}).directionPresented()
 }
 
 #Preview("Activity loading") {
-    DirectionLoadingPage(screen: .selectActivity, close: {}).directionPresented()
+    DirectionLoadingPage(screen: .selectActivity, status: DirectionStateFixtures.data.updating, close: {}).directionPresented()
 }
 #endif

@@ -1,10 +1,10 @@
-#if DEBUG
 import SwiftUI
 
 extension DirectionProfilePage {
     @ViewBuilder var whatsNew: some View {
-        let version = fixtures.version.formatted(.number.served(digits: 1).locale(locale))
-        let build = DirectionDetailFormat.text("build_42_december_2026", fixtures.build.formatted(), fixtures.versionDate(locale: locale, includesDay: false))
+        let version = values.version.formatted(.number.served(digits: 1).locale(locale))
+        let build = DirectionDetailFormat.text("build_42_december_2026", values.build.formatted(),
+                                               DirectionDetailFormat.releaseDate(values.policyDay, locale: locale, includesDay: false))
         DirectionCard {
             VStack(alignment: .leading, spacing: 0) {
                 Text(String(DirectionDetailFormat.text("profile_release", version))).directionText(.headline)
@@ -45,14 +45,15 @@ extension DirectionProfilePage {
             iconRow("contact_support", icon: .note, formattedValue: String(localized: "profile_support_email", table: "Direction", locale: locale))
         }
         group("diagnostics") {
-            DirectionSettingsRow("request_id", formattedValue: DirectionStateFixtures.formattedID, accessory: .readout).directionProfileDivider()
+            DirectionSettingsRow("request_id", formattedValue: DirectionDetailFormat.text("profile_request_id", values.requestID), accessory: .readout)
+                .directionProfileDivider()
             DirectionSettingsRow("share_sync_log", accessory: .chevron {})
         }.padding(.top, metrics.detailSectionGap)
         note("include_the_request_id_when_you_write_to_us")
     }
 
     @ViewBuilder var legal: some View {
-        let version = DirectionDetailFormat.text("version_17_dec_2026", fixtures.versionDate(locale: locale, includesDay: true))
+        let version = DirectionDetailFormat.text("version_17_dec_2026", DirectionDetailFormat.releaseDate(values.policyDay, locale: locale, includesDay: true))
         VStack(alignment: .leading, spacing: 0) {
             Text("privacy_policy", tableName: "Direction").directionText(.titleSheet)
                 .frame(minHeight: metrics.legalTitleSlot, alignment: .topLeading)
@@ -83,8 +84,9 @@ extension DirectionProfilePage {
     }
 }
 
-#Preview("What’s new") { DirectionProfilePage(.whatsNew).environment(DirectionProfileStore()).directionPresented() }
-#Preview("How RYFT scores") { DirectionProfilePage(.scores).environment(DirectionProfileStore()).directionPresented() }
-#Preview("Help and feedback") { DirectionProfilePage(.help).environment(DirectionProfileStore()).directionPresented() }
-#Preview("Legal text") { DirectionProfilePage(.legal).environment(DirectionProfileStore()).directionPresented() }
+#if DEBUG
+#Preview("What’s new") { DirectionProfilePage(.whatsNew, profile: DirectionProfileStore().input()).directionPresented() }
+#Preview("How RYFT scores") { DirectionProfilePage(.scores, profile: DirectionProfileStore().input()).directionPresented() }
+#Preview("Help and feedback") { DirectionProfilePage(.help, profile: DirectionProfileStore().input()).directionPresented() }
+#Preview("Legal text") { DirectionProfilePage(.legal, profile: DirectionProfileStore().input()).directionPresented() }
 #endif

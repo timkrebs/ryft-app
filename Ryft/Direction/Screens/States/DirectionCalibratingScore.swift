@@ -1,10 +1,11 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionCalibratingScore: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
-    private let fixture = DirectionStateFixtures.self
+    /// The night the baseline is on, of the nights it needs.
+    let night: Int64
+    let nights: Int64
 
     var body: some View {
         DirectionCard {
@@ -24,9 +25,9 @@ struct DirectionCalibratingScore: View {
     }
 
     @ViewBuilder private var nightProgress: some View {
-        let numeral = Text(String(fixture.night.formatted())).directionText(.scoreXL)
+        let numeral = Text(String(night.formatted())).directionText(.scoreXL)
         let format = Bundle.main.localizedString(forKey: "of_7_nights", value: nil, table: "Direction", localizations: [locale.language])
-        let unit = Text(String(format: format, locale: locale, fixture.nights)).directionText(.labelMedium)
+        let unit = Text(String(format: format, locale: locale, nights)).directionText(.labelMedium)
             .foregroundStyle(DirectionColor.muted)
         if typeSize == .large {
             HStack(alignment: .firstTextBaseline, spacing: 0) {
@@ -51,13 +52,17 @@ struct DirectionCalibratingScore: View {
 
     private var nightBars: some View {
         HStack(spacing: DirectionStateMetrics.nightBarGap) {
-            ForEach(0..<Int(fixture.nights), id: \.self) { index in
-                Capsule().fill(index < fixture.night ? DirectionColor.carbon : DirectionColor.cloud)
+            ForEach(0..<Int(nights), id: \.self) { index in
+                Capsule().fill(index < night ? DirectionColor.carbon : DirectionColor.cloud)
                     .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : DirectionStateMetrics.nightBarWidth)
             }
         }.frame(height: DirectionStateMetrics.nightBarHeight).accessibilityHidden(true)
     }
 }
 
-#Preview { DirectionCalibratingScore().directionPresented() }
+#if DEBUG
+#Preview {
+    DirectionCalibratingScore(night: DirectionStateFixtures.data.calibrationNight, nights: DirectionStateFixtures.data.calibrationNights)
+        .directionPresented()
+}
 #endif

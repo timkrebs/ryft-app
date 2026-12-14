@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionProfileHeading: View {
@@ -27,19 +26,22 @@ extension View {
 }
 
 struct DirectionProfilePage: View {
-    @Environment(DirectionProfileStore.self) private var store
+    let profile: DirectionProfileInput
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) var locale
     private let route: DirectionProfileRoute
     let metrics = DirectionProfileMetrics.self
-    let fixtures = DirectionProfileFixtures.self
+    var values: DirectionProfileData { profile.data }
+    var appIcons: DirectionAppIconPicker { profile.appIcons }
+    var settings: DirectionProfilePreferences { profile.settings }
 
     let push: (DirectionProfileRoute) -> Void
 
-    init(_ route: DirectionProfileRoute, push: @escaping (DirectionProfileRoute) -> Void = { _ in }) {
+    init(_ route: DirectionProfileRoute, profile: DirectionProfileInput, push: @escaping (DirectionProfileRoute) -> Void = { _ in }) {
         self.route = route
+        self.profile = profile
         self.push = push
     }
 
@@ -61,7 +63,7 @@ struct DirectionProfilePage: View {
         }
         .directionCoverSurface()
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active, route == .appIcon || route == .units { store.appIcons.refresh() }
+            if phase == .active, route == .appIcon || route == .units { appIcons.refresh() }
         }
     }
 
@@ -116,29 +118,30 @@ struct DirectionProfilePage: View {
     }
 
     func toggle(_ title: LocalizedStringKey, _ key: WritableKeyPath<DirectionProfilePreferences, Bool>, detail: String? = nil) -> some View {
-        let binding = Binding(get: { store.settings[keyPath: key] }, set: { store.settings[keyPath: key] = $0 })
+        let preferences = profile.preferences
+        let binding = Binding(get: { preferences.wrappedValue[keyPath: key] }, set: { preferences.wrappedValue[keyPath: key] = $0 })
         return DirectionSettingsRow(title, subtitle: detail, accessory: .toggle(binding))
     }
 
     private var windDown: some View {
-        toggle("wind_down_reminder", \.windDown, detail: DirectionDetailFormat.text("60_min_before_bedtime", fixtures.windDownMinutes.formatted()))
+        toggle("wind_down_reminder", \.windDown, detail: DirectionDetailFormat.text("60_min_before_bedtime", values.windDownMinutes.formatted()))
     }
 
     private var baselines: some View {
         VStack(alignment: .leading, spacing: 0) {
             group("about_you") {
-                DirectionSettingsRow("birth_year", formattedValue: fixtures.birthYear.formatted(IntegerFormatStyle<Int>(locale: locale).grouping(.never)),
+                DirectionSettingsRow("birth_year", formattedValue: values.birthYear.formatted(IntegerFormatStyle<Int>(locale: locale).grouping(.never)),
                                      accessory: .chevron {})
                     .directionProfileDivider()
                 DirectionSettingsRow("sex", value: "male", accessory: .chevron {}).directionProfileDivider()
-                DirectionSettingsRow("weight", formattedValue: DirectionDetailFormat.text("weight_kg", fixtures.weight.formatted()), accessory: .chevron {})
+                DirectionSettingsRow("weight", formattedValue: DirectionDetailFormat.text("weight_kg", values.weight.formatted()), accessory: .chevron {})
             }
             group("baselines") {
                 DirectionSettingsRow("max_heart_rate", subtitle: DirectionDetailFormat.text("estimated_from_your_age"),
-                                     formattedValue: DirectionDetailFormat.text("heart_rate_bpm", fixtures.heartRate.formatted()), accessory: .chevron {})
+                                     formattedValue: DirectionDetailFormat.text("heart_rate_bpm", values.heartRate.formatted()), accessory: .chevron {})
                     .directionProfileDivider()
                 DirectionSettingsRow("sleep_need", subtitle: DirectionDetailFormat.text("adjusts_as_ryft_learns_your_nights"),
-                                     formattedValue: DirectionDetailFormat.duration(minutes: fixtures.sleepNeed, locale: locale), accessory: .chevron {})
+                                     formattedValue: DirectionDetailFormat.duration(minutes: values.sleepNeed, locale: locale), accessory: .chevron {})
             }.padding(.top, metrics.detailSectionGap)
             note("used_for_heart_rate_zones_your_sleep_need_an")
         }
@@ -152,7 +155,7 @@ struct DirectionProfilePage: View {
                 .frame(minHeight: metrics.goalIntroHeight, alignment: .top)
             VStack(spacing: metrics.textInset) {
                 ForEach(DirectionProfileGoal.allCases, id: \.self) { goal in
-                    DirectionSelectRow(goal.title, kind: .radio, selected: store.settings.goal == goal) { store.settings.goal = goal }
+                    DirectionSelectRow(goal.title, kind: .radio, selected: settings.goal == goal) { profile.preferences.wrappedValue.goal = goal }
                         .accessibilityIdentifier("direction.profile.goal." + goal.rawValue)
                 }
             }.padding(.horizontal, DirectionSpacing.controlPadding - DirectionSpacing.cardPadding)
@@ -193,9 +196,9 @@ struct DirectionProfilePage: View {
         }
         group("display") {
             toggle("large_numbers", \.largeNumbers, detail: DirectionDetailFormat.text("on_today_sleep_and_train"))
-                .directionProfileDivider(after: store.appIcons.isSupported)
-            if store.appIcons.isSupported {
-                DirectionSettingsRow("app_icon", value: store.appIcons.active.map { .init($0.titleKey) }, accessory: .chevron { push(.appIcon) })
+                .directionProfileDivider(after: appIcons.isSupported)
+            if appIcons.isSupported {
+                DirectionSettingsRow("app_icon", value: appIcons.active.map { .init($0.titleKey) }, accessory: .chevron { push(.appIcon) })
                     .accessibilityIdentifier("direction.profile.row.app_icon")
             }
         }.padding(.top, metrics.detailSectionGap)
@@ -204,11 +207,11 @@ struct DirectionProfilePage: View {
     private var appIcon: some View {
         VStack(alignment: .leading, spacing: DirectionOnboardingMetrics.rowGap) {
             ForEach(DirectionAppIconChoice.allCases, id: \.self) { choice in
-                DirectionSelectRow(.init(choice.titleKey), kind: .radio, selected: store.appIcons.active == choice,
+                DirectionSelectRow(.init(choice.titleKey), kind: .radio, selected: appIcons.active == choice,
                                    preview: Image(choice.previewName)) {
-                    Task { await store.appIcons.select(choice) }
+                    Task { await appIcons.select(choice) }
                 }
-                .disabled(store.appIcons.isChanging)
+                .disabled(appIcons.isChanging)
                 .accessibilityIdentifier("direction.profile.icon." + choice.rawValue)
             }
             Text("changes_the_icon_on_your_home_screen", tableName: "Direction").directionText(.labelParagraph)
@@ -235,33 +238,34 @@ struct DirectionProfilePage: View {
             toggle("screen_before_bed", \.screen)
         }
         group {
-            DirectionSettingsRow("reminder", formattedValue: fixtures.clock(fixtures.reminder), accessory: .chevron {})
+            DirectionSettingsRow("reminder", formattedValue: DirectionDetailFormat.clock(minutes: values.reminder), accessory: .chevron {})
         }.padding(.top, metrics.detailSectionGap)
         note("skipping_a_day_is_fine")
     }
 
     @ViewBuilder private var bedtime: some View {
-        @Bindable var store = store
         DirectionCard {
-            DirectionSleepDial(bedtime: $store.settings.bedtime, wake: $store.settings.wake, inBed: true)
+            DirectionSleepDial(bedtime: profile.preferences.bedtime, wake: profile.preferences.wake, inBed: true)
                 .frame(maxWidth: .infinity).padding(.vertical, metrics.dialInset)
         }
         group {
-            DirectionSettingsRow("bedtime", formattedValue: fixtures.clock(store.settings.bedtime), accessory: .chevron {}).directionProfileDivider()
-            DirectionSettingsRow("wake", formattedValue: fixtures.clock(store.settings.wake), accessory: .chevron {}).directionProfileDivider()
+            DirectionSettingsRow("bedtime", formattedValue: DirectionDetailFormat.clock(minutes: settings.bedtime), accessory: .chevron {})
+                .directionProfileDivider()
+            DirectionSettingsRow("wake", formattedValue: DirectionDetailFormat.clock(minutes: settings.wake), accessory: .chevron {}).directionProfileDivider()
             windDown
         }.padding(.top, metrics.dialGap)
         wrappingNote("suggested_from_your_sleep_need_drag_the_hand")
     }
 }
 
-#Preview("Body and baselines") { DirectionProfilePage(.body).environment(DirectionProfileStore()).directionPresented() }
-#Preview("Goal") { DirectionProfilePage(.goal).environment(DirectionProfileStore()).directionPresented() }
-#Preview("Account") { DirectionProfilePage(.account).environment(DirectionProfileStore()).directionPresented() }
-#Preview("Notifications") { DirectionProfilePage(.notifications).environment(DirectionProfileStore()).directionPresented() }
-#Preview("App icon") { DirectionProfilePage(.appIcon).environment(DirectionProfileStore()).directionPresented() }
-#Preview("Units and display") { DirectionProfilePage(.units).environment(DirectionProfileStore()).directionPresented() }
-#Preview("Training") { DirectionProfilePage(.training).environment(DirectionProfileStore()).directionPresented() }
-#Preview("Journal") { DirectionProfilePage(.journal).environment(DirectionProfileStore()).directionPresented() }
-#Preview("Bedtime and wake") { DirectionProfilePage(.bedtime).environment(DirectionProfileStore()).directionPresented() }
+#if DEBUG
+#Preview("Body and baselines") { DirectionProfilePage(.body, profile: DirectionProfileStore().input()).directionPresented() }
+#Preview("Goal") { DirectionProfilePage(.goal, profile: DirectionProfileStore().input()).directionPresented() }
+#Preview("Account") { DirectionProfilePage(.account, profile: DirectionProfileStore().input()).directionPresented() }
+#Preview("Notifications") { DirectionProfilePage(.notifications, profile: DirectionProfileStore().input()).directionPresented() }
+#Preview("App icon") { DirectionProfilePage(.appIcon, profile: DirectionProfileStore().input()).directionPresented() }
+#Preview("Units and display") { DirectionProfilePage(.units, profile: DirectionProfileStore().input()).directionPresented() }
+#Preview("Training") { DirectionProfilePage(.training, profile: DirectionProfileStore().input()).directionPresented() }
+#Preview("Journal") { DirectionProfilePage(.journal, profile: DirectionProfileStore().input()).directionPresented() }
+#Preview("Bedtime and wake") { DirectionProfilePage(.bedtime, profile: DirectionProfileStore().input()).directionPresented() }
 #endif

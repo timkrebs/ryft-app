@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionSkeletonMark {
@@ -53,8 +52,9 @@ enum DirectionStateMetrics {
     static let nightCaptionTop: CGFloat = 134 - 118
     static let nightDescriptionSlot: CGFloat = 152 - 134
     static let pagerIconGap: CGFloat = 351 - 329
+    /// One pass of the placeholders' shimmer: as long as a loading frame lasts (1600 ms).
+    static let shimmerSeconds: TimeInterval = 1.6
     // 144:2799 composites the entire CTA at 50% over Cloud, including the text.
     static let loadingPriceFill = DirectionColor.color(hex: 0xE2F696)
     static let loadingPriceInk = DirectionColor.color(hex: 0x848485)
 }
-#endif

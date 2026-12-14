@@ -1,15 +1,19 @@
-#if DEBUG
 import SwiftUI
 
 private typealias Metrics = DirectionNoDeviceMetrics
 
 /// The shell supplies the shared date, wordmark, avatar and tab bar.
 struct DirectionNoDeviceToday: View {
+    private let data: DirectionNoDeviceData
     let checkedIn: Bool
     @Environment(\.locale) private var locale
     @Environment(\.directionOpen) private var open
     @Environment(\.dynamicTypeSize) private var typeSize
-    private let fixture = DirectionNoDeviceFixtures.self
+
+    init(data: DirectionNoDeviceData, checkedIn: Bool) {
+        self.data = data
+        self.checkedIn = checkedIn
+    }
 
     var body: some View {
         VStack(spacing: DirectionSpacing.cardGap) {
@@ -24,8 +28,7 @@ struct DirectionNoDeviceToday: View {
             DirectionDetailCard(height: DirectionHeight.featureRow) {
                 heading("strain", tag: "from_logged_workouts", width: Metrics.strainBadgeWidth)
                     .frame(minHeight: Metrics.strainHeadingSlot, alignment: .top)
-                let device = DirectionDeviceFixtures.device
-                Text(String(DirectionDetailFormat.text("yesterday_strength_55_min_effort_7", device.workoutMinutes.formatted(), device.exertion)))
+                Text(String(DirectionDetailFormat.text("yesterday_strength_55_min_effort_7", data.workoutMinutes.formatted(), data.exertion)))
                     .directionText(.label).foregroundStyle(DirectionColor.muted)
             }
             if checkedIn {
@@ -39,7 +42,7 @@ struct DirectionNoDeviceToday: View {
     private var banner: some View {
         DirectionBannerRow(DirectionDetailFormat.text(checkedIn ? "check_in_saved" : "morning_check_in"),
                            subtitle: checkedIn ? DirectionDetailFormat.text("your_estimate_uses_it_until_tomorrow_morning")
-                               : DirectionDetailFormat.text("three_questions_about_20_seconds", fixture.seconds),
+                               : DirectionDetailFormat.text("three_questions_about_20_seconds", data.checkInSeconds),
                            icon: checkedIn ? .check : .sun, tint: DirectionColor.carbon,
                            tile: checkedIn ? DirectionColor.recovery.opacity(Metrics.savedTileOpacity) : DirectionDetailMetrics.sunTile,
                            showsChevron: !checkedIn, stateDot: checkedIn ? DirectionColor.recovery : nil, action: checkedIn ? nil : { open(.morningCheckIn) })
@@ -73,21 +76,21 @@ struct DirectionNoDeviceToday: View {
             if checkedIn {
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
                 layout {
-                    Text(String(fixture.readiness.formatted())).directionText(.scoreXL)
+                    Text(String(data.readiness.formatted())).directionText(.scoreXL)
                         .frame(minWidth: Metrics.scoreWidth, alignment: .leading)
-                    Text(String(fixture.rangeLabel)).directionText(.labelMedium).foregroundStyle(DirectionColor.muted)
+                    Text(String(data.rangeLabel)).directionText(.labelMedium).foregroundStyle(DirectionColor.muted)
                         .padding(.top, typeSize.isAccessibilitySize ? 0 : Metrics.rangeTop)
                 }
                 .padding(.leading, -DirectionTodayMetrics.scoreOutset)
                 .frame(minHeight: Metrics.scoreSlot, alignment: .topLeading)
-                DirectionRulerGauge("readiness", value: fixture.rangeLabel, fraction: fixture.needle,
-                                    band: fixture.checkedBand, tint: DirectionColor.recovery)
+                DirectionRulerGauge("readiness", value: data.rangeLabel, fraction: data.needle,
+                                    band: data.checkedBand, tint: DirectionColor.recovery)
                     .padding(.bottom, DirectionSpacing.cardPadding)
             } else {
                 DirectionDetailState(DirectionDetailFormat.text("moderate_to_high"), tint: DirectionColor.recovery, style: .titleSheet)
                     .frame(minHeight: Metrics.bandTitleSlot, alignment: .topLeading)
                 DirectionRulerGauge("readiness", value: DirectionDetailFormat.text("moderate_to_high"), fraction: 0,
-                                    band: fixture.morningBand, tint: DirectionColor.recovery, indicator: .fill)
+                                    band: data.morningBand, tint: DirectionColor.recovery, indicator: .fill)
                 ZStack {
                     Text("moderate", tableName: "Direction")
                     HStack {
@@ -112,9 +115,9 @@ struct DirectionNoDeviceToday: View {
                     let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading))
                         : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
                     layout {
-                        Text(String(DirectionDetailFormat.duration(minutes: fixture.asleep, locale: locale))).directionText(.scoreS)
+                        Text(String(DirectionDetailFormat.duration(minutes: data.asleep, locale: locale))).directionText(.scoreS)
                             .frame(minWidth: Metrics.sleepValueSlot, alignment: .leading)
-                        Text(String(fixture.sleepSummary)).directionText(.label).foregroundStyle(DirectionColor.muted)
+                        Text(String(data.sleepSummary)).directionText(.label).foregroundStyle(DirectionColor.muted)
                             .padding(.top, typeSize.isAccessibilitySize ? 0 : Metrics.sleepSummaryInset)
                     }
                     Spacer(minLength: 0)
@@ -170,6 +173,7 @@ struct DirectionNoDeviceToday: View {
     }
 }
 
+#if DEBUG
 #Preview("Morning Today") { DirectionRoot(arguments: ["RYFT", "-DirectionStart", "app", "-DirectionScenario", "noDevice"]).directionPresented() }
 #Preview("Checked-in Today") { DirectionRoot(arguments: ["RYFT", "-DirectionStart", "app", "-DirectionScenario", "noDeviceCheckedIn"]).directionPresented() }
 #endif

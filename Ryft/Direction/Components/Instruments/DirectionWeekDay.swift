@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionWeekDay: View {
@@ -37,6 +36,7 @@ struct DirectionWeekDay: View {
     }
 }
 
+#if DEBUG
 #Preview {
     DirectionComponentSpecimen.weekDay.preview
 }

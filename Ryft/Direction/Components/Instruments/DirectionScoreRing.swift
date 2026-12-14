@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionScoreRing: View {
@@ -47,6 +46,7 @@ struct DirectionScoreRing: View {
     }
 }
 
+#if DEBUG
 #Preview {
     DirectionComponentSpecimen.scoreRing.preview
 }

@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 enum DirectionProfileMetrics {
@@ -55,4 +54,3 @@ enum DirectionProfileMetrics {
     static let dialInset: CGFloat = 24
     static let dialGap: CGFloat = 12
 }
-#endif

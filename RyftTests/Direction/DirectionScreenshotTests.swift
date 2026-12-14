@@ -167,8 +167,8 @@ enum DirectionShot {
         func name(language: String) -> String { "\(screen.rawValue)-\(language)-\(size.rawValue)" }
     }
 
-    static let typeface = DirectionTypeface.inter
-    static let launchArguments = ["RYFT", DirectionLaunchOptions.fontArgument, typeface.rawValue]
+    /// Keeps the prototype on for the capture's root, whatever is stored; the text is the system face (Direction F1).
+    static let launchArguments = ["RYFT", DirectionSwitch.overrideArgument, "1"]
 
     /// The four journals and the specimen also exercise AX3.
     nonisolated static let shots: [Shot] = Screen.allCases.flatMap { screen in
@@ -213,11 +213,11 @@ enum DirectionShotRenderer {
 
     @ViewBuilder private static func screen(_ screen: DirectionShot.Screen, defaults: DirectionDefaults) -> some View {
         switch screen {
-        case .specimen: DirectionSpecimen().directionPresented(typeface: DirectionShot.typeface)
+        case .specimen: DirectionSpecimen().directionPresented()
         default:
             let route = screen.onboardingRoute
             let start: DirectionStart = route == nil ? .app : .onboarding
-            let options = DirectionLaunchOptions(scenario: screen.scenario, start: start, typeface: DirectionShot.typeface)
+            let options = DirectionLaunchOptions(scenario: screen.scenario, start: start)
             let store = screen.captureStore(options: options, defaults: defaults)
             DirectionRoot(defaults: defaults, arguments: DirectionShot.launchArguments, store: store, showsQuickAdd: screen == .quickAdd,
                           launch: DirectionLaunchSequence(still: screen.launchPhase))
@@ -324,7 +324,7 @@ enum DirectionShotRenderer {
     /// tiles so UIKit-backed fields draw normally and even the 3096 pt set is fully on screen once.
     static func render(_ specimen: DirectionComponentSpecimen, in scene: UIWindowScene) async throws -> UIImage {
         let size = specimen.size
-        let root = specimen.view.directionPresented(typeface: .inter)
+        let root = specimen.view.directionPresented()
             .environment(\.locale, Locale(identifier: "en_US"))
             .environment(\.dynamicTypeSize, .large)
         let host = UIHostingController(rootView: root)
@@ -447,11 +447,11 @@ struct DirectionShotNameTests {
         #expect(DirectionShot.scale == 3)
         #expect(DirectionShot.size.width * DirectionShot.scale == 1_179 && DirectionShot.size.height * DirectionShot.scale == 2_556)
     }
-    @Test("Screen captures use Inter and keep the prototype on")
-    func specimenIsInter() {
-        #expect(DirectionShot.typeface == .inter)
-        #expect(DirectionLaunchOptions.parse(DirectionShot.launchArguments).typeface == .inter)
+    @Test("Screen captures use the system face, choose no scenario or start by argument, and keep the prototype on")
+    func capturesUseTheSystemFace() {
+        #expect(DirectionLaunchOptions.parse(DirectionShot.launchArguments) == DirectionLaunchOptions())
         #expect(DirectionSwitch.isOn(arguments: DirectionShot.launchArguments, defaults: DirectionDefaults(store: .standard)))
+        #expect(DirectionTextStyle.bodyM.uiFont(scaledSize: 14).familyName == UIFont.systemFont(ofSize: 14).familyName)
     }
 }
 
@@ -518,7 +518,8 @@ struct DirectionShotFormatTests {
 /// one the app resolves, and that a render exists with the size asked for: there are no reference images here. The comparison with
 /// Figma is the script's, outside the test.
 ///
-/// Light (the prototype's one scheme), a 393 × 852 pt window at scale 3 with the safe area of the iPhone that size, 8-bit sRGB, Inter.
+/// Light (the prototype's one scheme), a 393 × 852 pt window at scale 3 with the safe area of the iPhone that size, 8-bit sRGB, the
+/// system face.
 /// Serialized: each shot owns the app's window scene while it renders. One language runs at a time (`scripts/direction-shots.sh` sets
 /// the simulator's language and passes it in `RYFT_SHOT_LANG`, and the test fails when the app resolved another).
 ///

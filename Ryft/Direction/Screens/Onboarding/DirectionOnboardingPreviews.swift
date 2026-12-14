@@ -1,6 +1,7 @@
-#if DEBUG
+// The onboarding's pages in previews, each with its real Back destinations. Debug only: the Debug root builds them.
 import SwiftUI
 
+#if DEBUG
 @MainActor
 private func directionOnboardingPreview(_ route: DirectionOnboardingRoute) -> some View {
     DirectionRoot(arguments: ["RYFT", "-DirectionStart", "onboarding"], onboardingPath: route.initialPath)

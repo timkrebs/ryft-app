@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 enum DirectionMetricState: CaseIterable {
@@ -89,12 +88,13 @@ struct DirectionMetricTile: View {
     }
 }
 
+#if DEBUG
 #Preview {
     VStack {
         ForEach(DirectionMetricState.allCases, id: \.self) { state in
             DirectionSurfaceSample.metric(state)
         }
     }
-    .directionPresented(typeface: .inter)
+    .directionPresented()
 }
 #endif

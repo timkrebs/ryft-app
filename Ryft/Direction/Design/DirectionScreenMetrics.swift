@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 enum DirectionTodayMetrics {
@@ -99,4 +98,3 @@ enum DirectionQuickAddMetrics {
     static let recentHeight: CGFloat = 61
     static let recentRuleInset: CGFloat = 52
 }
-#endif

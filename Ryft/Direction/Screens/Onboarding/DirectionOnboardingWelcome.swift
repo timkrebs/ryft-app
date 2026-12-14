@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 extension DirectionWelcomePage {
@@ -25,13 +24,15 @@ extension DirectionWelcomePage {
 }
 
 struct DirectionOnboardingWelcome: View {
-    let state: DirectionOnboardingState
+    private let data: DirectionOnboardingData
+    @Binding private var state: DirectionOnboardingFlow
     private let metrics = DirectionOnboardingMetrics.self
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
 
-    init(state: DirectionOnboardingState) {
-        self.state = state
+    init(data: DirectionOnboardingData, flow: Binding<DirectionOnboardingFlow>) {
+        self.data = data
+        _state = flow
     }
 
     var body: some View {
@@ -66,7 +67,7 @@ struct DirectionOnboardingWelcome: View {
 
     private func pageContent(_ page: DirectionWelcomePage) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            DirectionWelcomePicture(page: page)
+            DirectionWelcomePicture(page: page, data: data)
                 .padding(.horizontal, metrics.samplesInset)
                 .padding(.bottom, metrics.samplesBottom)
             Text(LocalizedStringKey(page.heading), tableName: "Direction").directionText(.titleScreen)
@@ -110,7 +111,9 @@ struct DirectionOnboardingWelcome: View {
 
 }
 
+#if DEBUG
 #Preview("Welcome carousel") {
-    DirectionOnboardingWelcome(state: DirectionOnboardingState()).directionPresented()
+    @Previewable @State var flow = DirectionOnboardingFlow()
+    DirectionOnboardingWelcome(data: DirectionOnboardingFixtures.data, flow: $flow).directionPresented()
 }
 #endif

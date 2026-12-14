@@ -1,13 +1,11 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionTrain: View {
     @Environment(\.locale) private var locale
-    private let fixture: DirectionDeviceFixtures
+    private let train: DirectionTrainData
     @Environment(\.dynamicTypeSize) private var typeSize
-    private var train: DirectionTrainFixture { fixture.train }
 
-    init(fixture: DirectionDeviceFixtures) { self.fixture = fixture }
+    init(data: DirectionTrainData) { train = data }
 
     var body: some View {
         VStack(spacing: DirectionSpacing.cardGap) {
@@ -26,8 +24,8 @@ struct DirectionTrain: View {
 
     private func summary(active: Bool) -> some View {
         let title: LocalizedStringKey = active ? "active_time" : "steps"
-        let percent = DirectionDeviceFixtures.percent(active ? train.activePercent : train.stepPercent, locale: locale)
-        let stepGoal = DirectionDeviceFixtures.integer(train.stepGoal, locale: locale)
+        let percent = DirectionDetailFormat.percent(active ? train.activePercent : train.stepPercent, locale: locale)
+        let stepGoal = DirectionDetailFormat.integer(train.stepGoal, locale: locale)
         let goal = active ? String.localizedStringWithFormat(String(localized: "target_150_min", table: "Direction"), train.minuteGoal.formatted())
             : String.localizedStringWithFormat(String(localized: "goal_10_000", table: "Direction"), stepGoal)
         return DirectionCard {
@@ -40,7 +38,7 @@ struct DirectionTrain: View {
                 }
                 .frame(minHeight: DirectionTrainMetrics.titleSlot, alignment: .top)
                 HStack(alignment: .firstTextBaseline, spacing: DirectionTrainMetrics.minuteUnitGap) {
-                    Text(String(DirectionDeviceFixtures.integer(active ? train.activeMinutes : train.steps, locale: locale))).directionText(.scoreM)
+                    Text(String(DirectionDetailFormat.integer(active ? train.activeMinutes : train.steps, locale: locale))).directionText(.scoreM)
                     if active { Text(String(UnitDuration.minutes.symbol)).directionText(.label).foregroundStyle(DirectionColor.muted) }
                 }
                 .padding(.leading, -DirectionStroke.hairline)
@@ -114,10 +112,11 @@ struct DirectionTrain: View {
         let title = strength ? String(localized: "strength_upper_body", table: "Direction")
             : String.localizedStringWithFormat(String(localized: "run_5_0_km", table: "Direction"), distance)
         let detail = strength ? String.localizedStringWithFormat(String(localized: "strength_session_detail", table: "Direction"),
-                                                                 fixture.clock(train.strengthTime), fixture.workoutMinutes.formatted(),
-                                                                 fixture.exertion.formatted())
+                                                                 DirectionDetailFormat.clock(train.strengthTime), train.workoutMinutes.formatted(),
+                                                                 train.exertion.formatted())
             : String.localizedStringWithFormat(String(localized: "run_session_detail", table: "Direction"),
-                                               fixture.clock(train.runTime), train.runMinutes.formatted(), train.pace.formatted(.time(pattern: .minuteSecond)))
+                                               DirectionDetailFormat.clock(train.runTime), train.runMinutes.formatted(),
+                                               train.pace.formatted(.time(pattern: .minuteSecond)))
         return HStack(spacing: DirectionSpacing.cardPadding) {
             Group {
                 if strength { DirectionIconView(.dumbbell) } else {
@@ -147,7 +146,7 @@ struct DirectionTrain: View {
 
     private var performance: some View {
         let value = train.performance.formatted(.number.served(digits: 1).locale(locale))
-        let period = String.localizedStringWithFormat(String(localized: "last_7_days", table: "Direction"), fixture.comparisonDays)
+        let period = String.localizedStringWithFormat(String(localized: "last_7_days", table: "Direction"), train.comparisonDays)
         return DirectionCard {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: DirectionSurfaceMetrics.unitGap) {
@@ -164,7 +163,7 @@ struct DirectionTrain: View {
                     Text(String(value)).directionText(.scoreL)
                     HStack(alignment: typeSize.isAccessibilitySize ? .firstTextBaseline : .center, spacing: DirectionControlMetrics.tickGap) {
                         DirectionStateDot(DirectionColor.recovery, alignedTo: .captionMedium)
-                        Text(String(fixture.performanceCaption(locale: locale)))
+                        Text(String(performanceCaption))
                             .directionText(.captionMedium)
                     }
                 }
@@ -186,6 +185,17 @@ struct DirectionTrain: View {
         }
         .contentShape(Rectangle())
     }
+
+    private var performanceCaption: String {
+        Self.performanceCaption(train.performanceDelta, days: train.comparisonDays, locale: locale)
+    }
+
+    /// "+12% vs. prior 7d", in the frame's language.
+    static func performanceCaption(_ delta: Int, days: Int, locale: Locale) -> String {
+        let format = Bundle.main.localizedString(forKey: "12_vs_prior_7d", value: nil, table: "Direction", localizations: [locale.language])
+        return String(format: format, locale: locale, DirectionDetailFormat.percentChange(delta, locale: locale),
+                      DirectionDetailFormat.integer(days, locale: locale))
+    }
 }
 
 /// The first six labels align left at the read anchors. Saturday aligns right in both languages.
@@ -203,9 +213,10 @@ private struct DirectionWeekAxis: Layout {
     }
 }
 
+#if DEBUG
 #Preview {
-    DirectionTabPage(.train, fixture: .device) { DirectionTrain(fixture: .device) }
+    DirectionTabPage(.train, day: DirectionDeviceFixtures.device.day) { DirectionTrain(data: DirectionDeviceFixtures.device.trainData) }
         .directionTabScroll()
-        .directionPresented(typeface: .inter)
+        .directionPresented()
 }
 #endif

@@ -1,15 +1,14 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionTodaySleep: View {
     @Environment(\.locale) private var locale
-    let fixture: DirectionDeviceFixtures
+    let night: DirectionNightData
     private let detail: Bool
     @ScaledMetric(relativeTo: .caption2) private var step = DirectionTodayMetrics.stageStep
 
-    init(fixture: DirectionDeviceFixtures, detail: Bool = false) {
+    init(night: DirectionNightData, detail: Bool = false) {
         self.detail = detail
-        self.fixture = fixture
+        self.night = night
     }
 
     var body: some View {
@@ -23,9 +22,9 @@ struct DirectionTodaySleep: View {
                 .padding(.trailing, DirectionTodayMetrics.bedtimeTrailing - DirectionTodayMetrics.sleepTrailing)
                 .frame(minHeight: DirectionTodayMetrics.sleepTitleSlot, alignment: .top)
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    DirectionTodayScore(value: fixture.sleepScore, style: .scoreL, numeralWidth: DirectionTodayMetrics.sleepNumeralWidth,
+                    DirectionTodayScore(value: night.score, style: .scoreL, numeralWidth: DirectionTodayMetrics.sleepNumeralWidth,
                                         unitWidth: DirectionTodayMetrics.sleepUnitWidth)
-                    Text(String(fixture.durationLabel(locale: locale))).directionText(.bodyM).foregroundStyle(DirectionColor.muted)
+                    Text(String(DirectionDetailFormat.duration(night.duration, locale: locale))).directionText(.bodyM).foregroundStyle(DirectionColor.muted)
                 }
                 .padding(.leading, -DirectionTodayMetrics.scoreOutset)
                 .frame(minHeight: DirectionTodayMetrics.sleepScoreSlot, alignment: .topLeading)
@@ -40,10 +39,10 @@ struct DirectionTodaySleep: View {
     }
 
     private var subtitle: String {
-        if detail, let first = fixture.sleepTicks.first, let last = fixture.sleepTicks.last {
-            return DirectionDetailFormat.text("percent_range", fixture.clock(first), fixture.clock(last))
+        if detail, let first = night.ticks.first, let last = night.ticks.last {
+            return DirectionDetailFormat.text("percent_range", DirectionDetailFormat.clock(first), DirectionDetailFormat.clock(last))
         }
-        return DirectionDetailFormat.text("bed_by_22_50", fixture.clock(fixture.bedBy))
+        return DirectionDetailFormat.text("bed_by_22_50", DirectionDetailFormat.clock(night.bedBy))
     }
 
     private var stages: some View {
@@ -59,9 +58,9 @@ struct DirectionTodaySleep: View {
             VStack(spacing: DirectionTodayMetrics.tickGap) {
                 plot
                 HStack(spacing: 0) {
-                    ForEach(fixture.sleepTicks.indices, id: \.self) { index in
+                    ForEach(night.ticks.indices, id: \.self) { index in
                         if index > 0 { Spacer(minLength: 0) }
-                        Text(String(fixture.clock(fixture.sleepTicks[index]))).directionText(.micro)
+                        Text(String(DirectionDetailFormat.clock(night.ticks[index]))).directionText(.micro)
                     }
                 }
             }
@@ -69,7 +68,7 @@ struct DirectionTodaySleep: View {
         .foregroundStyle(DirectionColor.muted)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("sleep_stages", tableName: "Direction"))
-        .accessibilityValue(Text(String(fixture.durationLabel(locale: locale))))
+        .accessibilityValue(Text(String(DirectionDetailFormat.duration(night.duration, locale: locale))))
     }
 
     private var plot: some View {
@@ -83,8 +82,8 @@ struct DirectionTodaySleep: View {
                 context.stroke(path, with: .color(color), style: style)
             }
             var previous: CGFloat?
-            for (index, sample) in fixture.stages.enumerated() {
-                let end = index + 1 < fixture.stages.count ? fixture.stages[index + 1].start : metrics.plotWidth
+            for (index, sample) in night.stages.enumerated() {
+                let end = index + 1 < night.stages.count ? night.stages[index + 1].start : metrics.plotWidth
                 let y = metrics.firstStageY + CGFloat(sample.stage.rawValue) * step
                 if let previous {
                     // 116:722 has half a dash at each end. One stage spans five periods, two stages span nine.
@@ -131,4 +130,3 @@ extension DirectionSleepStage {
         }
     }
 }
-#endif

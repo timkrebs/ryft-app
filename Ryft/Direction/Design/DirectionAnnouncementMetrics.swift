@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 enum DirectionAnnouncementMetrics {
@@ -8,4 +7,3 @@ enum DirectionAnnouncementMetrics {
     static let dividerInset: CGFloat = 66
     static let buttonGap: CGFloat = 20
 }
-#endif

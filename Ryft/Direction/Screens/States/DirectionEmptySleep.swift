@@ -1,15 +1,15 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionEmptySleep: View {
     @Environment(\.locale) private var locale
+    /// The day shown and the last night that was recorded.
+    let states: DirectionStateData
     var back: (() -> Void)?
     let sync: () -> Void
-    private let fixture = DirectionStateFixtures.self
 
     var body: some View {
-        let device = DirectionDeviceFixtures.device
-        DirectionDetailPage("sleep", date: DirectionDetailFormat.text("last_night_sat_dec_12", device.dateLabel(locale: locale)), back: back) {
+        DirectionDetailPage("sleep", date: DirectionDetailFormat.text("last_night_sat_dec_12", DirectionDetailFormat.dayLabel(states.day, locale: locale)),
+                            back: back) {
             DirectionEmptyState(title: Text("no_sleep_recorded", tableName: "Direction"),
                                 message: Text("your_device_has_not_synced_last_night_yet", tableName: "Direction"),
                                 icon: .moon, layout: .sleep, action: ("sync_now", sync), footer: AnyView(
@@ -19,9 +19,9 @@ struct DirectionEmptySleep: View {
                                 ))
             VStack(alignment: .leading, spacing: 0) {
                 DirectionProfileHeading("last_recorded_night")
-                let date = device.dateLabel(locale: locale, on: fixture.previousNight)
-                let duration = DirectionDetailFormat.duration(minutes: fixture.previousSleepMinutes, locale: locale)
-                let percent = DirectionDeviceFixtures.integer(fixture.previousSleepPercent, locale: locale)
+                let date = DirectionDetailFormat.dayLabel(states.previousNight, locale: locale)
+                let duration = DirectionDetailFormat.duration(minutes: states.previousSleepMinutes, locale: locale)
+                let percent = DirectionDetailFormat.integer(states.previousSleepPercent, locale: locale)
                 let summary = DirectionDetailFormat.text("recorded_sleep_summary", duration, percent)
                 DirectionCard {
                     HStack(spacing: DirectionSurfaceMetrics.tileGap) {
@@ -43,5 +43,6 @@ struct DirectionEmptySleep: View {
     }
 }
 
-#Preview { DirectionEmptySleep(sync: {}).directionPresented() }
+#if DEBUG
+#Preview { DirectionEmptySleep(states: DirectionStateFixtures.data, sync: {}).directionPresented() }
 #endif

@@ -1,12 +1,11 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionFuel: View {
     @Environment(\.locale) private var locale
-    private let fixture: DirectionFuelFixture
+    private let data: DirectionFuelData
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(fixture: DirectionFuelFixture) { self.fixture = fixture }
+    init(data: DirectionFuelData) { self.data = data }
 
     var body: some View {
         VStack(spacing: DirectionSpacing.cardGap) {
@@ -27,16 +26,16 @@ struct DirectionFuel: View {
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: DirectionSurfaceMetrics.iconGap))
                     : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
                 layout {
-                    total("eaten", value: fixture.eaten, first: true)
-                    total("burned", value: fixture.burned, first: false)
-                    total("remaining", value: fixture.remaining, first: false)
+                    total("eaten", value: data.eaten, first: true)
+                    total("burned", value: data.burned, first: false)
+                    total("remaining", value: data.remaining, first: false)
                 }
                 // 116:1061–1068. Three 124 pt columns, with the unused end of the last outside the 365 pt background.
                 .padding(.trailing, typeSize.isAccessibilitySize ? 0 : -DirectionFuelMetrics.columnOverflow)
                 .frame(minHeight: DirectionFuelMetrics.numbersSlot, alignment: .top)
                 VStack(spacing: DirectionFuelMetrics.macroGap) {
-                    ForEach(fixture.macros.indices, id: \.self) { index in
-                        let macro = fixture.macros[index]
+                    ForEach(data.macros.indices, id: \.self) { index in
+                        let macro = data.macros[index]
                         let amount = String.localizedStringWithFormat(String(localized: "macro_grams", table: "Direction"),
                                                                       macro.grams.formatted(), macro.goal.formatted())
                         DirectionMacroRow(macro.title, amount: amount, fraction: macro.fill, tint: macro.tint)
@@ -54,7 +53,7 @@ struct DirectionFuel: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title, tableName: "Direction").directionText(.small).foregroundStyle(DirectionColor.muted)
                 .frame(minHeight: DirectionTodayMetrics.dateHeight - DirectionStroke.hairline, alignment: .topLeading)
-            Text(String(DirectionDeviceFixtures.integer(value, locale: locale))).directionText(.scoreS)
+            Text(String(DirectionDetailFormat.integer(value, locale: locale))).directionText(.scoreS)
                 .padding(.leading, typeSize.isAccessibilitySize ? 0 : -DirectionStroke.hairline)
         }
         .padding(.leading, first || typeSize.isAccessibilitySize ? DirectionTodayMetrics.cardInset : DirectionSpacing.cardPadding)
@@ -69,7 +68,7 @@ struct DirectionFuel: View {
     }
 
     private func energy(_ kcal: Int) -> String {
-        String.localizedStringWithFormat(String(localized: "energy_kcal", table: "Direction"), DirectionDeviceFixtures.integer(kcal, locale: locale))
+        String.localizedStringWithFormat(String(localized: "energy_kcal", table: "Direction"), DirectionDetailFormat.integer(kcal, locale: locale))
     }
 
     private var meals: some View {
@@ -78,13 +77,13 @@ struct DirectionFuel: View {
                 HStack {
                     Text("meals", tableName: "Direction").directionText(.cardTitle)
                     Spacer()
-                    DirectionJournalBadge(energy(fixture.eaten))
+                    DirectionJournalBadge(energy(data.eaten))
                 }
                 .frame(minHeight: DirectionFuelMetrics.mealsTitleSlot, alignment: .top)
-                ForEach(fixture.meals.indices, id: \.self) { index in
-                    mealRow(fixture.meals[index])
+                ForEach(data.meals.indices, id: \.self) { index in
+                    mealRow(data.meals[index])
                         .overlay(alignment: .bottom) {
-                            if index != fixture.meals.indices.last {
+                            if index != data.meals.indices.last {
                                 DirectionColor.hairline.frame(height: DirectionStroke.hairline)
                                     .padding(.leading, DirectionFuelMetrics.mealIconSlot)
                             }
@@ -97,7 +96,7 @@ struct DirectionFuel: View {
         }
     }
 
-    private func mealRow(_ meal: DirectionMealFixture) -> some View {
+    private func mealRow(_ meal: DirectionMeal) -> some View {
         HStack(spacing: 0) {
             DirectionIconView(meal.icon)
                 .offset(y: -DirectionTodayMetrics.scoreOutset)
@@ -147,9 +146,10 @@ struct DirectionFuel: View {
     }
 }
 
+#if DEBUG
 #Preview {
-    DirectionTabPage(.fuel, fixture: .device) { DirectionFuel(fixture: DirectionDeviceFixtures.device.fuel) }
+    DirectionTabPage(.fuel, day: DirectionDeviceFixtures.device.day) { DirectionFuel(data: DirectionDeviceFixtures.device.fuelData) }
         .directionTabScroll()
-        .directionPresented(typeface: .inter)
+        .directionPresented()
 }
 #endif

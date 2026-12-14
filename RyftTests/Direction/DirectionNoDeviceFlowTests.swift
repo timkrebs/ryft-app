@@ -117,7 +117,7 @@ struct DirectionNoDeviceFlowTests {
     @Test("Both 260 pt handle drags update the time tiles and the overnight duration")
     func dial() async throws {
         @Bindable var store = DirectionScenarioStore(options: .init(scenario: .noDevice), defaults: .standard)
-        let page = DirectionAddSleep().environment(store).directionPresented()
+        let page = DirectionAddSleep(entry: $store.noDeviceEntry).directionPresented()
         try await HostedWindow.run(width: 393, height: 852, page) { window in
             func point(_ minutes: Int) -> CGPoint {
                 DirectionSleepClock.point(DirectionSleepClock.radians(minutes), radius: 115, diameter: 260)
@@ -125,8 +125,8 @@ struct DirectionNoDeviceFlowTests {
             @MainActor func shows(_ duration: Int) -> Bool {
                 let nodes = window.nodes()
                 let label = String(localized: "time_asleep", table: "Direction")
-                let bed = DirectionProfileFixtures.clock(store.noDeviceEntry.bedtime)
-                let wake = DirectionProfileFixtures.clock(store.noDeviceEntry.wake)
+                let bed = DirectionDetailFormat.clock(minutes: store.noDeviceEntry.bedtime)
+                let wake = DirectionDetailFormat.clock(minutes: store.noDeviceEntry.wake)
                 return nodes.contains { $0.label == label && $0.value == DirectionDetailFormat.duration(minutes: duration, locale: .current) }
                     && [bed, wake].allSatisfy { time in nodes.contains { $0.label.contains(time) } }
             }

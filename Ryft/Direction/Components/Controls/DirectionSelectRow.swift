@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 enum DirectionSelectKind: CaseIterable {
@@ -75,6 +74,7 @@ struct DirectionSelectRow: View {
     }
 }
 
+#if DEBUG
 #Preview {
     DirectionComponentSpecimen.selectRow.preview
 }

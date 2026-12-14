@@ -1,19 +1,28 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionMuscleGroups: View {
-    private let fixture = DirectionMuscleFixture()
+    /// The two views of 133:1101, and the one it opens on.
+    static let segments: [LocalizedStringKey] = ["muscular_load", "muscle_freshness"]
+    static let initialSegment = 1
+    /// The filter chips: a title, the state dot and the drawn width.
+    private static let chips: [(title: LocalizedStringKey, color: Color?, width: CGFloat)] = [
+        ("all", nil, 44), ("fresh", DirectionColor.recovery, 73), ("recovering", DirectionColor.sleep, 108), ("loaded", DirectionColor.strain, 85),
+    ]
+
+    private let data: DirectionMuscleData
     private let metrics = DirectionCoverMetrics.self
-    @State private var segment = DirectionMuscleFixture().initialSegment
+    @State private var segment = Self.initialSegment
     @State private var chip = 0
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
+    init(data: DirectionMuscleData) { self.data = data }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                DirectionCoverHeader(fixture.title, more: true) { dismiss() }
-                DirectionSegmentedSwitch(fixture.segments, selection: $segment)
+                DirectionCoverHeader("muscle_groups", more: true) { dismiss() }
+                DirectionSegmentedSwitch(Self.segments, selection: $segment)
                     .padding(.horizontal, DirectionSpacing.controlPadding).padding(.top, metrics.filterTop)
                 HStack(spacing: metrics.bodyGap) {
                     DirectionBodyFigure(.front).accessibilityLabel(Text("body_front", tableName: "Direction"))
@@ -26,7 +35,7 @@ struct DirectionMuscleGroups: View {
                 listHeader
                 DirectionCard {
                     VStack(spacing: 0) {
-                        ForEach(fixture.rows.indices, id: \.self) { index in row(fixture.rows[index]) }
+                        ForEach(data.rows.indices, id: \.self) { index in row(data.rows[index]) }
                     }.frame(minHeight: metrics.muscleListHeight, alignment: .top)
                 }.padding(.horizontal, DirectionSpacing.cardPadding)
             }
@@ -39,8 +48,8 @@ struct DirectionMuscleGroups: View {
     private var chips: some View {
         ScrollView(.horizontal) {
             HStack(spacing: metrics.filterGap) {
-                ForEach(fixture.chips.indices, id: \.self) { index in
-                    let item = fixture.chips[index]
+                ForEach(Self.chips.indices, id: \.self) { index in
+                    let item = Self.chips[index]
                     DirectionFilterChip(item.title, selected: chip == index, width: item.width, dot: item.color) { chip = index }
                 }
             }.padding(.horizontal, DirectionSpacing.controlPadding)
@@ -51,7 +60,8 @@ struct DirectionMuscleGroups: View {
         HStack(spacing: 0) {
             icon(.left, label: "previous_day")
             Button {} label: {
-                Text(String(fixture.date(locale: locale))).directionText(.bodyMMedium)
+                Text(String(DirectionDetailFormat.text("today_dec_12", DirectionDetailFormat.monthDay(data.day, locale: locale))))
+                    .directionText(.bodyMMedium)
                     .frame(maxWidth: .infinity, minHeight: metrics.chipHeight)
                     .background(DirectionColor.pure, in: Capsule())
                     .frame(minHeight: DirectionHeight.hitArea).contentShape(Rectangle())
@@ -63,7 +73,7 @@ struct DirectionMuscleGroups: View {
 
     private var listHeader: some View {
         HStack {
-            Text(fixture.listTitle, tableName: "Direction").directionText(.cardTitle).accessibilityAddTraits(.isHeader)
+            Text("all_muscles", tableName: "Direction").directionText(.cardTitle).accessibilityAddTraits(.isHeader)
             Spacer()
             icon(.sort, label: "sort_muscles")
         }.padding(.leading, DirectionSpacing.titlePadding).padding(.trailing, DirectionSpacing.cardGap)
@@ -77,17 +87,23 @@ struct DirectionMuscleGroups: View {
         }.buttonStyle(.plain).accessibilityLabel(Text(label, tableName: "Direction"))
     }
 
-    private func row(_ row: DirectionMuscleFixture.DirectionRow) -> some View {
-        HStack(spacing: DirectionSurfaceMetrics.tileGap) {
+    private func subtitle(_ row: DirectionMuscleRow) -> String {
+        String.localizedStringWithFormat(String(localized: row.format, table: "Direction"), row.sets, data.comparisonDays,
+                                         String(localized: row.state, table: "Direction"))
+    }
+
+    private func row(_ row: DirectionMuscleRow) -> some View {
+        let subtitle = subtitle(row)
+        return HStack(spacing: DirectionSurfaceMetrics.tileGap) {
             HStack(spacing: metrics.muscleTextInset - DirectionDetailMetrics.cardInset - DirectionControlMetrics.dot) {
                 DirectionStateDot(row.tint, alignedTo: .caption)
                 VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
                     Text(row.title, tableName: "Direction").directionText(.bodyLMedium)
-                    Text(String(row.subtitle)).directionText(.caption)
+                    Text(String(subtitle)).directionText(.caption)
                 }
             }
             Spacer(minLength: 0)
-            DirectionRulerGauge(row.title, value: row.subtitle, fraction: row.length / metrics.muscleGauge, tint: row.tint, indicator: .fill)
+            DirectionRulerGauge(row.title, value: subtitle, fraction: row.length / metrics.muscleGauge, tint: row.tint, indicator: .fill)
                 .frame(width: metrics.muscleGauge).accessibilityHidden(true)
         }
         .padding(.horizontal, DirectionDetailMetrics.cardInset)
@@ -100,7 +116,8 @@ struct DirectionMuscleGroups: View {
     }
 }
 
+#if DEBUG
 #Preview {
-    DirectionMuscleGroups().directionPresented(typeface: .inter)
+    DirectionMuscleGroups(data: DirectionDeviceFixtures.device.muscleData).directionPresented()
 }
 #endif

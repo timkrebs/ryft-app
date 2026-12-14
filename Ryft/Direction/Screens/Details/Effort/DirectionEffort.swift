@@ -1,11 +1,17 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionEffort: View {
-    private let fixture = DirectionEffortFixture.self
+    static let question: LocalizedStringKey = "how_hard_was_it"
+
+    private let data: DirectionEffortData
     private let metrics = DirectionCoverMetrics.self
     @Environment(\.directionFinishEffort) private var finish
-    @State private var value = DirectionEffortFixture.drawn
+    @State private var value: Int
+
+    init(data: DirectionEffortData) {
+        self.data = data
+        _value = State(initialValue: data.initial)
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -13,8 +19,8 @@ struct DirectionEffort: View {
                 VStack(spacing: 0) {
                     DirectionCoverHeader(close: finish)
                     readout
-                    DirectionEffortScale(value: $value)
-                    Text(fixture.hint, tableName: "Direction").directionText(.caption)
+                    DirectionEffortScale(value: $value, range: data.range)
+                    Text("drag_to_change", tableName: "Direction").directionText(.caption)
                         .foregroundStyle(DirectionColor.muted)
                     Spacer(minLength: DirectionSpacing.controlPadding)
                     VStack(spacing: DirectionTodayMetrics.headerLift) {
@@ -30,20 +36,22 @@ struct DirectionEffort: View {
 
     private var readout: some View {
         VStack(spacing: 0) {
-            Text(fixture.question, tableName: "Direction").directionText(.titleLarge)
+            Text(Self.question, tableName: "Direction").directionText(.titleLarge)
                 .accessibilityAddTraits(.isHeader)
                 .frame(minHeight: metrics.questionSlot, alignment: .top)
-            Text(String(fixture.session)).directionText(.bodyLParagraph).foregroundStyle(DirectionColor.muted)
+            Text(String(DirectionDetailFormat.text("strength_upper_body_55_min", data.workoutMinutes.formatted())))
+                .directionText(.bodyLParagraph).foregroundStyle(DirectionColor.muted)
                 .frame(minHeight: metrics.sessionSlot, alignment: .top)
             Text(String(value.formatted())).directionText(.scoreXL)
                 .frame(minHeight: metrics.scoreSlot, alignment: .top)
-            Text(String(fixture.maximum)).directionText(.label).foregroundStyle(DirectionColor.muted)
+            Text(String(DirectionEffortScale.maximum(data.range))).directionText(.label).foregroundStyle(DirectionColor.muted)
                 .frame(minHeight: metrics.maximumSlot, alignment: .top)
             VStack(spacing: 0) {
-                if value == fixture.drawn {
-                    Text(fixture.hard, tableName: "Direction").directionText(.titleSheet)
+                if value == data.initial {
+                    Text("hard", tableName: "Direction").directionText(.titleSheet)
                         .frame(minHeight: metrics.labelSlot, alignment: .top)
-                    Text(fixture.description, tableName: "Direction").directionText(.bodyLParagraph).foregroundStyle(DirectionColor.muted)
+                    Text("heavy_breathing_short_sentences_only", tableName: "Direction").directionText(.bodyLParagraph)
+                        .foregroundStyle(DirectionColor.muted)
                 }
             }.frame(minHeight: metrics.labelSlot + metrics.descriptionSlot, alignment: .top)
         }
@@ -55,10 +63,16 @@ struct DirectionEffort: View {
 /// 133:1437. A single continuous hit area selects the nearest step, including the gaps.
 struct DirectionEffortScale: View {
     @Binding private var value: Int
-    private let range = DirectionEffortFixture.range
+    private let range: ClosedRange<Int>
     private let metrics = DirectionCoverMetrics.self
 
-    init(value: Binding<Int>) { _value = value }
+    init(value: Binding<Int>, range: ClosedRange<Int>) {
+        _value = value
+        self.range = range
+    }
+
+    /// "of 10": the top of the scale.
+    static func maximum(_ range: ClosedRange<Int>) -> String { DirectionDetailFormat.text("of_10", range.upperBound) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -93,8 +107,8 @@ struct DirectionEffortScale: View {
         }
         .padding(.horizontal, metrics.scaleInset)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(DirectionEffortFixture.question, tableName: "Direction"))
-        .accessibilityValue(Text(String(value.formatted() + " " + DirectionEffortFixture.maximum)))
+        .accessibilityLabel(Text(DirectionEffort.question, tableName: "Direction"))
+        .accessibilityValue(Text(String(value.formatted() + " " + Self.maximum(range))))
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: value = min(range.upperBound, value + 1)
@@ -112,7 +126,8 @@ struct DirectionEffortScale: View {
     }
 }
 
+#if DEBUG
 #Preview {
-    DirectionEffort().directionPresented(typeface: .inter)
+    DirectionEffort(data: DirectionDeviceFixtures.device.effortData).directionPresented()
 }
 #endif

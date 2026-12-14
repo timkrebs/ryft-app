@@ -18,7 +18,7 @@ struct DirectionAnnouncementFlowTests {
         let suite = try DirectionTestDefaults()
         defer { suite.remove() }
         let defaults = suite.defaults
-        let options = DirectionLaunchOptions(scenario: .announcement, start: .app, typeface: .inter)
+        let options = DirectionLaunchOptions(scenario: .announcement, start: .app)
         for run in 1...2 {
             let store = DirectionScenarioStore(options: options, defaults: defaults)
             let root = DirectionRoot(defaults: defaults, arguments: [], store: store)

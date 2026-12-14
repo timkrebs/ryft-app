@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 enum DirectionCoverMetrics {
@@ -50,4 +49,3 @@ enum DirectionCoverMetrics {
     // 133:1438–1444. Subsequent steps have no drawn filled alpha; retain the last observed one.
     static let stepAlphas: [Double] = [64, 92, 120, 148, 176, 204, 232].map { $0 / 255 }
 }
-#endif

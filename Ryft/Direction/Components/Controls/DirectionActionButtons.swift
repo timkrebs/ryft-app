@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 struct DirectionActionButton: View {
@@ -81,6 +80,7 @@ struct DirectionQuietButton: View {
     }
 }
 
+#if DEBUG
 #Preview {
     VStack {
         DirectionComponentSpecimen.buttonPrimary.preview
