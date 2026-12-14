@@ -1,0 +1,13 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="334" height="88" viewBox="0 0 334 88" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Trend">
+<path id="Vector" d="M4 70C10 67 28.7 56.3 40 52C51.3 47.7 61.3 43.3 72 44C82.7 44.7 93.3 53 104 56C114.7 59 124.7 65.7 136 62C147.3 58.3 160.7 37.7 172 34C183.3 30.3 193.3 41 204 40C214.7 39 225 27 236 28C247 29 259.3 44.7 270 46C280.7 47.3 290.7 40 300 36C309.3 32 321.7 24.3 326 22V84H4V70Z" fill="url(#paint0_linear_0_22)"/>
+<path id="Vector_2" d="M4 70C10 67 28.7 56.3 40 52C51.3 47.7 61.3 43.3 72 44C82.7 44.7 93.3 53 104 56C114.7 59 124.7 65.7 136 62C147.3 58.3 160.7 37.7 172 34C183.3 30.3 193.3 41 204 40C214.7 39 225 27 236 28C247 29 259.3 44.7 270 46C280.7 47.3 290.7 40 300 36C309.3 32 321.7 24.3 326 22" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke="#24A567"/>
+<path id="Vector_3" d="M326 26.5C328.485 26.5 330.5 24.4853 330.5 22C330.5 19.5147 328.485 17.5 326 17.5C323.515 17.5 321.5 19.5147 321.5 22C321.5 24.4853 323.515 26.5 326 26.5Z" fill="white" stroke-width="2.2" stroke="#24A567"/>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_22" x1="4" y1="22" x2="4" y2="84" gradientUnits="userSpaceOnUse">
+<stop stop-color="#24A567" stop-opacity="0.22"/>
+<stop offset="1" stop-color="#24A567" stop-opacity="0"/>
+</linearGradient>
+</defs>
+</svg>

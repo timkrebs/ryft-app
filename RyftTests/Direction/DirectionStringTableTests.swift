@@ -1,0 +1,496 @@
+#if DEBUG
+import Foundation
+import Testing
+@testable import Ryft
+
+/// The rules of T5 (docs/work/2026-12-12-direction-ui/entry.md §3, owner prompt → Strings): the prototype's words live in its own
+/// catalog, table `Direction`, and nowhere else. A literal that reaches SwiftUI's or Foundation's localizing initialisers without
+/// `tableName: "Direction"` would be looked up in `Localizable` (and `sync-strings.py` would add it there), which the owner forbids.
+///
+/// Read from source, comments and string literals blanked for structure and the raw text for the keys (`blanked` keeps offsets):
+/// - `Text("key", tableName: "Direction")`, `String(localized: "key", table: "Direction")` and
+///   `LocalizedStringResource("key", table: "Direction")` name the table, and their key is recorded;
+/// - `Text(verbatim:)` is for the Debug controls (`Ryft/Direction/Controls/`), the specimen, and inside `#Preview` blocks only;
+/// - any other `Text(…)` without the table (that is not a `format:`/`style:` overload) is a failure, as is `LocalizedStringKey("…")`
+///   outside a `Text` that names the table;
+/// - a literal first argument of the other initialisers that localize it (`Button("…")`, `.accessibilityLabel("…")`,
+///   `.navigationTitle("…")` …) is a failure: the literal would be looked up in `Localizable`. Pass `Text(…, tableName:)`.
+/// Keys are the catalog's names (the Figma variable names), so a key with an interpolation is a failure too: format arguments are
+/// fed to the catalog's format string, not spelled into the key.
+enum DirectionStringRules {
+    struct Result {
+        var problems: [String] = []
+        var keys: [(path: String, line: Int, key: String)] = []
+    }
+
+    static let table = "Direction"
+    /// Where `Text(verbatim:)` may stand outside a `#Preview`: the Debug controls and the specimen (entry.md §3 T5).
+    static let verbatimPlaces = ["Ryft/Direction/Controls/", "Ryft/Direction/Design/DirectionSpecimen.swift"]
+
+    /// Initialisers and modifiers whose first, literal argument is a `LocalizedStringKey`.
+    static let literalInitialisers = [
+        "Button", "Toggle", "Label", "Section", "Picker", "TextField", "SecureField", "NavigationLink", "Menu", "LabeledContent",
+        "DisclosureGroup", "ProgressView", "ContentUnavailableView", ".navigationTitle", ".navigationBarTitle", ".accessibilityLabel",
+        ".accessibilityHint", ".accessibilityValue", ".alert", ".confirmationDialog", ".help", ".badge",
+    ]
+
+    private enum Kind { case text, stringLocalized, resource, key, literal }
+
+    static func scan(path: String, text: String) throws -> Result {
+        let bare = DirectionSources.bare(text)
+        let units = Array(bare.utf16)
+        let raw = text as NSString
+        let bareNS = bare as NSString
+        var result = Result()
+
+        func line(_ offset: Int) -> Int { units[..<offset].filter { $0 == 0x0A }.count + 1 }
+        func closing(_ open: Int) -> Int? {
+            var depth = 0
+            var index = open
+            while index < units.count {
+                if units[index] == 0x28 { depth += 1 } else if units[index] == 0x29 {
+                    depth -= 1
+                    if depth == 0 { return index }
+                }
+                index += 1
+            }
+            return nil
+        }
+
+        // `#Preview` bodies: Debug sandboxes, where `Text(verbatim:)` labels a specimen.
+        var previewLines: Set<Int> = []
+        for preview in try DirectionSources.slices(in: text, startingAt: #"#Preview\b"#) {
+            let count = preview.raw.components(separatedBy: "\n").count
+            previewLines.formUnion((preview.firstLine + 1)...(preview.firstLine + count))
+        }
+        let verbatimAllowedHere = verbatimPlaces.contains { path.hasPrefix($0) }
+
+        var heads: [(Kind, String, String)] = [
+            (.text, "Text", #"(?<![\w.])Text\s*\("#),
+            (.stringLocalized, "String(localized:", #"(?<![\w.])String\s*\((?=\s*localized\s*:)"#),
+            (.resource, "LocalizedStringResource", #"\bLocalizedStringResource\s*\("#),
+            (.key, "LocalizedStringKey", #"\bLocalizedStringKey\s*\("#),
+        ]
+        for name in literalInitialisers {
+            let escaped = NSRegularExpression.escapedPattern(for: name)
+            heads.append((.literal, name, name.hasPrefix(".") ? escaped + #"\s*\("# : #"(?<![\w.])"# + escaped + #"\s*\("#))
+        }
+
+        // The `Text` calls that name the table, so a `LocalizedStringKey(...)` inside one is the same use.
+        var tableTexts: [NSRange] = []
+        var calls: [(kind: Kind, name: String, open: Int, close: Int, args: String, bareArgs: String)] = []
+        for (kind, name, pattern) in heads {
+            for match in try DirectionSources.matches(pattern, in: bare) {
+                let open = match.range.location + match.range.length - 1
+                guard let close = closing(open) else { continue }
+                let range = NSRange(location: open + 1, length: close - open - 1)
+                let args = raw.substring(with: range)
+                calls.append((kind, name, open, close, args, bareNS.substring(with: range)))
+                if kind == .text, try namesTable(args) { tableTexts.append(NSRange(location: open, length: close - open + 1)) }
+            }
+        }
+        calls.sort { $0.open < $1.open }
+
+        for call in calls {
+            let place = "\(path):\(line(call.open))"
+            let trimmed = call.args.trimmingCharacters(in: .whitespacesAndNewlines)
+            let named = try namesTable(call.args)
+            if try DirectionSources.contains(#"\b(?:tableName|table)\s*:\s*"(?!Direction")"#, in: call.args) {
+                result.problems.append("\(place): \(call.name)(…) names a table other than \"Direction\"")
+            }
+            func record(_ literal: Literal?) {
+                guard let literal else { return }
+                if literal.interpolates {
+                    result.problems.append("\(place): the key “\(literal.value)” has an interpolation; keys are catalog names")
+                } else if !literal.value.isEmpty {
+                    result.keys.append((path, line(call.open), literal.value))
+                }
+            }
+            switch call.kind {
+            case .text:
+                if call.bareArgs.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("verbatim") {
+                    if !verbatimAllowedHere, !previewLines.contains(line(call.open)) {
+                        result.problems.append("\(place): Text(verbatim:) outside the Debug controls, the specimen and a #Preview")
+                    }
+                } else if named {
+                    record(readLiteral(from: trimmed))
+                } else if try isNonLocalizingOverload(call.bareArgs) {
+                    continue
+                } else {
+                    result.problems.append("\(place): Text(\(trimmed.prefix(40))…) has no tableName: \"Direction\"")
+                }
+            case .stringLocalized:
+                if named { record(readLiteral(afterLabel: "localized", in: call.args)) } else {
+                    result.problems.append("\(place): String(localized:) has no table: \"Direction\"")
+                }
+            case .resource:
+                if named { record(readLiteral(from: trimmed)) } else {
+                    result.problems.append("\(place): LocalizedStringResource(…) has no table: \"Direction\"")
+                }
+            case .key:
+                let inside = tableTexts.contains { $0.location <= call.open && call.close <= $0.location + $0.length }
+                if inside { record(readLiteral(from: trimmed)) } else {
+                    result.problems.append("\(place): LocalizedStringKey(…) is looked up in Localizable; use Text(…, tableName: \"Direction\")")
+                }
+            case .literal:
+                if let first = readLiteral(from: trimmed), !first.value.isEmpty {
+                    result.problems.append("\(place): \(call.name)(\"\(first.value)\"…) passes a literal that would be looked up in Localizable")
+                }
+            }
+        }
+        return result
+    }
+
+    private static func namesTable(_ args: String) throws -> Bool {
+        try DirectionSources.contains(#"\b(?:tableName|table)\s*:\s*"Direction""#, in: args)
+    }
+
+    /// `Text(date, style:)`, `Text(value, format:)`, `Text(timerInterval:)`, `Text(String(…))`: not a localized lookup of a literal.
+    private static func isNonLocalizingOverload(_ bareArgs: String) throws -> Bool {
+        let trimmed = bareArgs.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.hasPrefix("String(") || trimmed.hasPrefix("LocalizedStringResource") { return true }
+        return try DirectionSources.contains(#"\b(?:format|style|formatter|timerInterval)\s*:"#, in: bareArgs)
+    }
+
+    struct Literal {
+        let value: String
+        let interpolates: Bool
+    }
+
+    /// The simple string literal at the start of `text` (not a multi-line or raw one), unescaped.
+    static func readLiteral(from text: String) -> Literal? {
+        guard text.hasPrefix("\""), !text.hasPrefix("\"\"\"") else { return nil }
+        var value = ""
+        var interpolates = false
+        var iterator = text.dropFirst().makeIterator()
+        while let character = iterator.next() {
+            switch character {
+            case "\"":
+                return Literal(value: value, interpolates: interpolates)
+            case "\\":
+                guard let next = iterator.next() else { return nil }
+                switch next {
+                case "(":
+                    interpolates = true
+                    value += "\\("
+                    var depth = 1
+                    while depth > 0, let inner = iterator.next() {
+                        if inner == "(" { depth += 1 } else if inner == ")" { depth -= 1 }
+                        value.append(inner)
+                    }
+                case "n": value += "\n"
+                case "t": value += "\t"
+                case "\"", "\\", "'": value.append(next)
+                default: value += "\\" + String(next)
+                }
+            default:
+                value.append(character)
+            }
+        }
+        return nil
+    }
+
+    /// The literal that follows `label:` in an argument list (`String(localized: "key", …)`).
+    static func readLiteral(afterLabel label: String, in args: String) -> Literal? {
+        guard let range = args.range(of: label + ":") ?? args.range(of: label + " :") else { return nil }
+        return readLiteral(from: args[range.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+}
+
+/// T5 (entry.md §3): every localized use in `Ryft/Direction/` names table `Direction`, every key named is in
+/// `Ryft/Direction/Resources/Direction.xcstrings`, and the catalog is the union of the export and prototype keys, each in English and German,
+/// every plural with `one` and `other` in both.
+@MainActor
+@Suite("T5: the Direction string table")
+struct DirectionStringTableTests {
+    static let catalogPath = "Ryft/Direction/Resources/Direction.xcstrings"
+    static let stringsPath = "docs/work/2026-12-12-direction-ui/strings.json"
+    static let appCatalogPath = "Ryft/Resources/Localizable.xcstrings"
+
+    // MARK: the catalog
+
+    static func json(_ path: String) throws -> [String: Any] {
+        let data = try Data(contentsOf: DirectionSources.repo.appendingPathComponent(path))
+        return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any], "\(path) is not a JSON object")
+    }
+
+    static func catalogStrings() throws -> [String: [String: Any]] {
+        let catalog = try json(catalogPath)
+        let strings = try #require(catalog["strings"] as? [String: [String: Any]], "no strings in \(catalogPath)")
+        return strings
+    }
+
+    static func expectedKeys() throws -> Set<String> {
+        let source = try json(stringsPath)
+        let extra = try json("scripts/direction-strings-extra.json")
+        let exported = Set(try #require(source["strings"] as? [String: Any]).keys)
+        let prototype = Set(try #require(extra["strings"] as? [String: Any]).keys)
+        #expect(exported.count == 531)
+        #expect(exported.isDisjoint(with: prototype))
+        return exported.union(prototype)
+    }
+
+    @Test("The catalog's source language is English and it contains every export and prototype key")
+    func catalogHasExactlyTheKeys() throws {
+        let catalog = try Self.json(Self.catalogPath)
+        #expect(catalog["sourceLanguage"] as? String == "en")
+        let keys = Set(try Self.catalogStrings().keys)
+        let expected = try Self.expectedKeys()
+        #expect(keys.count == 619, "the catalog holds \(keys.count) keys")
+        #expect(keys.subtracting(expected).sorted().isEmpty, "keys absent from both sources: \(keys.subtracting(expected).sorted())")
+        #expect(expected.subtracting(keys).sorted().isEmpty, "keys missing from the catalog: \(expected.subtracting(keys).sorted())")
+    }
+
+    @Test("Every key has English and German, translated, never stale; every plural has one and other in both")
+    func everyKeyIsComplete() throws {
+        var problems: [String] = []
+        for (key, entry) in try Self.catalogStrings().sorted(by: { $0.key < $1.key }) {
+            if let state = entry["extractionState"] as? String, state != "manual" { problems.append("\(key): extractionState \(state)") }
+            if entry["extractionState"] == nil { problems.append("\(key): no extractionState (Xcode would mark it stale)") }
+            guard let localizations = entry["localizations"] as? [String: [String: Any]] else {
+                problems.append("\(key): no localizations")
+                continue
+            }
+            if Set(localizations.keys) != ["en", "de"] { problems.append("\(key): languages \(localizations.keys.sorted()), expected en and de") }
+            for language in ["en", "de"] {
+                guard let localization = localizations[language] else { continue }
+                problems += Self.problems(in: localization).map { "\(key) \(language): \($0)" }
+            }
+            if let en = localizations["en"], let de = localizations["de"] {
+                problems += Self.mismatches(en, de).map { "\(key): \($0)" }
+            }
+        }
+        #expect(problems.isEmpty, "\(problems.count) problems:\n\(problems.prefix(40).joined(separator: "\n"))")
+    }
+
+    /// What is wrong with one language's entry: values, states, plural categories.
+    static func problems(in localization: [String: Any]) -> [String] {
+        var problems: [String] = []
+        func checkUnit(_ unit: Any?, _ where_: String) {
+            guard let unit = unit as? [String: Any], let value = unit["value"] as? String, !value.isEmpty else {
+                problems.append("\(where_) has no value")
+                return
+            }
+            let state = unit["state"] as? String ?? "missing"
+            if state != "translated" { problems.append("\(where_) state is \(state), not translated") }
+        }
+        func checkPlural(_ variations: Any?, _ where_: String) {
+            guard let plural = (variations as? [String: Any])?["plural"] as? [String: Any] else {
+                problems.append("\(where_) has no plural variations")
+                return
+            }
+            for category in ["one", "other"] {
+                checkUnit((plural[category] as? [String: Any])?["stringUnit"], "\(where_) plural \(category)")
+            }
+        }
+        let value = (localization["stringUnit"] as? [String: Any])?["value"] as? String
+        if localization["stringUnit"] != nil { checkUnit(localization["stringUnit"], "the string") }
+        if localization["variations"] != nil {
+            checkPlural(localization["variations"], "the string")
+        } else if localization["stringUnit"] == nil {
+            problems.append("neither a string nor variations")
+        }
+        let substitutions = localization["substitutions"] as? [String: Any] ?? [:]
+        for (name, substitution) in substitutions.sorted(by: { $0.key < $1.key }) {
+            checkPlural((substitution as? [String: Any])?["variations"], "substitution \(name)")
+        }
+        for name in (value ?? "").matches(of: #/%#@(\w+)@/#).map({ String($0.output.1) }) where substitutions[name] == nil {
+            problems.append("the value names %#@\(name)@ but has no such substitution")
+        }
+        return problems
+    }
+
+    /// Placeholders in English and German must be the same set, and a plural in one language is a plural in the other.
+    static func mismatches(_ en: [String: Any], _ de: [String: Any]) -> [String] {
+        var found: [String] = []
+        let englishSubstitutions = Set((en["substitutions"] as? [String: Any] ?? [:]).keys)
+        let germanSubstitutions = Set((de["substitutions"] as? [String: Any] ?? [:]).keys)
+        if englishSubstitutions != germanSubstitutions {
+            found.append("plural substitutions differ: en \(englishSubstitutions.sorted()), de \(germanSubstitutions.sorted())")
+        }
+        if (en["variations"] == nil) != (de["variations"] == nil) { found.append("only one language has plural variations") }
+        let english = specifiers(of: allValues(en)), german = specifiers(of: allValues(de))
+        if english != german { found.append("placeholders differ: en \(english), de \(german)") }
+        let positional = english.filter { !$0.contains("$") }
+        if english.count > 1, !positional.isEmpty { found.append("several placeholders but not all positional (%1$…): \(english)") }
+        return found
+    }
+
+    /// Every string value of an entry: its own, and its plural variations'.
+    static func allValues(_ localization: [String: Any]) -> [String] {
+        var values: [String] = []
+        func units(_ variations: Any?) {
+            guard let plural = (variations as? [String: Any])?["plural"] as? [String: Any] else { return }
+            for (_, category) in plural {
+                if let value = ((category as? [String: Any])?["stringUnit"] as? [String: Any])?["value"] as? String { values.append(value) }
+            }
+        }
+        if let value = (localization["stringUnit"] as? [String: Any])?["value"] as? String { values.append(value) }
+        units(localization["variations"])
+        for (_, substitution) in localization["substitutions"] as? [String: Any] ?? [:] {
+            units((substitution as? [String: Any])?["variations"])
+        }
+        return values
+    }
+
+    /// The format specifiers of `values`, position and type (`1$lld`, `@`), sorted; `%%` and the plural `%arg` don't count.
+    static func specifiers(of values: [String]) -> [String] {
+        var found: [String] = []
+        for value in values {
+            let cleaned = value.replacingOccurrences(of: "%%", with: "").replacingOccurrences(of: "%arg", with: "")
+                .replacingOccurrences(of: #"%#@\w+@"#, with: "", options: .regularExpression)
+            let pattern = #/%(?:(\d+)\$)?[-+0]*\d*(?:\.\d+)?(ll|l|hh|h|q|z|t|j)?([dDiuUxXoOfFeEgGaAcCsSpP@])/#
+            for match in cleaned.matches(of: pattern) {
+                let position = match.output.1.map { "\($0)$" } ?? ""
+                let length = match.output.2.map { String($0) } ?? ""
+                found.append(position + length + String(match.output.3))
+            }
+        }
+        return found.sorted()
+    }
+
+    /// The eight single English words that are a Figma variable name in the Direction catalog and a key in the app's own: the app
+    /// has them for itself, and they were there before the prototype. A closed list, so a ninth key in both catalogs fails here
+    /// and is looked at: it is either another coincidence to add with its reason, or a Direction literal that lost its table and
+    /// was added to `Localizable`. The sources are held by the scan below and by `sync-strings.py`; this is the catalog-side check.
+    nonisolated static let knownOverlap: Set<String> = ["asleep", "high", "low", "now", "reminder", "sleep", "steps", "years"]
+
+    @Test("The keys both catalogs hold are exactly the eight words the app had before the prototype")
+    func localizableIsUntouched() throws {
+        let app = try #require(try Self.json(Self.appCatalogPath)["strings"] as? [String: Any]).keys
+        let overlap = Set(app).intersection(try Self.catalogStrings().keys)
+        let added = overlap.subtracting(Self.knownOverlap).sorted()
+        let gone = Self.knownOverlap.subtracting(overlap).sorted()
+        #expect(overlap == Self.knownOverlap, "new: \(added), gone: \(gone)")
+    }
+
+    // MARK: the sources
+
+    @Test("Every localized use in Ryft/Direction/ names table Direction (or is verbatim in the controls, the specimen or a preview), and its key exists")
+    func everyUseNamesTheTable() throws {
+        let files = try DirectionSources.direction()
+        #expect(files.count >= 10, "only \(files.count) Direction sources found")
+        let catalogKeys = Set(try Self.catalogStrings().keys)
+        var problems: [String] = []
+        for file in files {
+            // Slice 1 draws no screen (the specimen and the controls are verbatim), so there may be no key to look up yet.
+            let result = try DirectionStringRules.scan(path: file.path, text: file.text)
+            problems += result.problems
+            for use in result.keys where !catalogKeys.contains(use.key) {
+                problems.append("\(use.path):\(use.line): the key “\(use.key)” is not in Direction.xcstrings")
+            }
+        }
+        #expect(problems.isEmpty, "\(problems.count) problems:\n\(problems.joined(separator: "\n"))")
+    }
+
+    // MARK: control cases
+
+    private static func scan(_ body: String, path: String = "Ryft/Direction/Root/Planted.swift") throws -> DirectionStringRules.Result {
+        try DirectionStringRules.scan(path: path, text: "#if DEBUG\nimport SwiftUI\n\(body)\n#endif\n")
+    }
+
+    struct Planted: Sendable, CustomTestStringConvertible {
+        let label: String
+        let snippet: String
+        let expected: String
+
+        var testDescription: String { label }
+    }
+
+    nonisolated static let forbidden: [Planted] = [
+        Planted(label: "a Text literal without a table", snippet: "Text(\"morning_check_in\")", expected: "has no tableName"),
+        Planted(label: "a Text in the app's table", snippet: "Text(\"morning_check_in\", tableName: \"Localizable\")",
+                expected: "names a table other than"),
+        Planted(label: "a Text with a variable", snippet: "Text(model.title)", expected: "has no tableName"),
+        Planted(label: "String(localized:) without a table", snippet: "let s = String(localized: \"morning_check_in\")", expected: "has no table"),
+        Planted(label: "String(localized:) in another table", snippet: "let s = String(localized: \"k\", table: \"Localizable\")",
+                expected: "names a table other than"),
+        Planted(label: "a LocalizedStringResource without a table", snippet: "let r = LocalizedStringResource(\"k\")", expected: "has no table"),
+        Planted(label: "a LocalizedStringKey outside a table Text", snippet: "let k = LocalizedStringKey(\"k\")", expected: "LocalizedStringKey"),
+        Planted(label: "a Button with a literal title", snippet: "Button(\"Add\") {}", expected: "passes a literal"),
+        Planted(label: "a Toggle with a literal title", snippet: "Toggle(\"Reminders\", isOn: $on)", expected: "passes a literal"),
+        Planted(label: "a navigation title literal", snippet: "Color.clear.navigationTitle(\"Today\")", expected: "passes a literal"),
+        Planted(label: "an accessibility label literal", snippet: "Color.clear.accessibilityLabel(\"Close\")", expected: "passes a literal"),
+        Planted(label: "an accessibility hint literal", snippet: "Color.clear.accessibilityHint(\"Closes the sheet\")", expected: "passes a literal"),
+        Planted(label: "a Label literal", snippet: "Label(\"Close\", systemImage: \"xmark\")", expected: "passes a literal"),
+        Planted(label: "a key with an interpolation", snippet: "Text(\"hello \\(name)\", tableName: \"Direction\")", expected: "interpolation"),
+        Planted(label: "Text(verbatim:) outside the controls", snippet: "Text(verbatim: \"Hello\")", expected: "Text(verbatim:) outside"),
+    ]
+
+    @Test("Control: each form that would land in Localizable is caught", arguments: forbidden)
+    func forbiddenFormsAreCaught(_ planted: Planted) throws {
+        let found = try Self.scan(planted.snippet).problems.joined(separator: "\n")
+        #expect(found.contains(planted.expected), "“\(planted.snippet)”: expected “\(planted.expected)”, got “\(found.isEmpty ? "nothing" : found)”")
+    }
+
+    @Test("Control: Text(verbatim:) is allowed in the controls, the specimen and a #Preview, and nowhere else")
+    func verbatimPlaces() throws {
+        let verbatim = "Text(verbatim: \"Reset the prototype\")"
+        for path in ["Ryft/Direction/Controls/DirectionControlsSheet.swift", "Ryft/Direction/Design/DirectionSpecimen.swift"] {
+            #expect(try Self.scan(verbatim, path: path).problems.isEmpty, "\(path)")
+        }
+        let preview = "#Preview(\"x\") {\n    \(verbatim)\n}\nlet after = 1"
+        #expect(try Self.scan(preview, path: "Ryft/Direction/Design/DirectionEffect.swift").problems.isEmpty)
+        let afterPreview = "#Preview(\"x\") {\n    Color.clear\n}\n\(verbatim)"
+        #expect(!(try Self.scan(afterPreview, path: "Ryft/Direction/Design/DirectionEffect.swift").problems.isEmpty))
+        #expect(!(try Self.scan(verbatim, path: "Ryft/Direction/Root/DirectionRoot.swift").problems.isEmpty))
+        #expect(!(try Self.scan(verbatim, path: "Ryft/Direction/Design/DirectionTextStyle.swift").problems.isEmpty))
+    }
+
+    @Test("Control: the allowed forms pass, and their keys are recorded")
+    func allowedFormsPass() throws {
+        let body = """
+            Text("morning_check_in", tableName: "Direction")
+            Text("greeting", tableName: "Direction", bundle: .main)
+            let s = String(localized: "sync_error_title", table: "Direction")
+            let r = LocalizedStringResource("whats_new", table: "Direction")
+            Text(LocalizedStringKey("lookup"), tableName: "Direction")
+            Color.clear.accessibilityLabel(Text("close", tableName: "Direction"))
+            Button { } label: { Text("add", tableName: "Direction") }
+            Text(date, style: .time)
+            Text(value, format: .number)
+            Text(String(localized: "wrapped", table: "Direction"))
+            let kind: LocalizedStringKey = .init("x")
+            // Text("in a comment")
+            let note = "Text(\\"in a string\\")"
+            """
+        let result = try Self.scan(body)
+        #expect(result.problems.isEmpty, "\(result.problems)")
+        #expect(result.keys.map(\.key) == ["morning_check_in", "greeting", "sync_error_title", "whats_new", "lookup", "close", "add", "wrapped"],
+                "\(result.keys.map(\.key))")
+    }
+
+    @Test("Control: string literals are read with their escapes and interpolations")
+    func literalsAreRead() {
+        #expect(DirectionStringRules.readLiteral(from: "\"a_b\", tableName: \"Direction\"")?.value == "a_b")
+        #expect(DirectionStringRules.readLiteral(from: "\"say \\\"hi\\\"\"")?.value == "say \"hi\"")
+        #expect(DirectionStringRules.readLiteral(from: "\"x \\(count)\"")?.interpolates == true)
+        #expect(DirectionStringRules.readLiteral(from: "\"\"\"\nmulti\n\"\"\"") == nil)
+        #expect(DirectionStringRules.readLiteral(from: "value") == nil)
+        #expect(DirectionStringRules.readLiteral(afterLabel: "localized", in: "localized: \"k\", table: \"Direction\"")?.value == "k")
+    }
+
+    @Test("Control: the catalog checks catch what is wrong with an entry")
+    func catalogChecksCatchProblems() {
+        let good: [String: Any] = ["stringUnit": ["state": "translated", "value": "Hello"]]
+        #expect(Self.problems(in: good).isEmpty)
+        let untranslated: [String: Any] = ["stringUnit": ["state": "new", "value": "Hello"]]
+        #expect(!Self.problems(in: untranslated).isEmpty)
+        let empty: [String: Any] = ["stringUnit": ["state": "translated", "value": ""]]
+        #expect(!Self.problems(in: empty).isEmpty)
+        let nothing: [String: Any] = [:]
+        #expect(!Self.problems(in: nothing).isEmpty)
+        let unit: (String) -> [String: Any] = { ["stringUnit": ["state": "translated", "value": $0]] }
+        let noOther: [String: Any] = ["stringUnit": ["state": "translated", "value": "%#@n@"],
+                                      "substitutions": ["n": ["variations": ["plural": ["one": unit("%arg item")]]]]]
+        #expect(Self.problems(in: noOther).contains { $0.contains("plural other") }, "\(Self.problems(in: noOther))")
+        let missing: [String: Any] = ["stringUnit": ["state": "translated", "value": "%#@n@"]]
+        #expect(Self.problems(in: missing).contains { $0.contains("no such substitution") })
+        #expect(Self.specifiers(of: ["+%1$lld%% vs. %2$@ and 100%% %arg"]) == ["1$lld", "2$@"])
+        let english: [String: Any] = unit("%1$@ of %2$@ kcal")
+        #expect(Self.mismatches(english, unit("%1$@ von %2$@ kcal")).isEmpty)
+        #expect(!Self.mismatches(english, unit("%1$@ von kcal")).isEmpty)
+        #expect(!Self.mismatches(unit("%@ of %@"), unit("%@ von %@")).isEmpty, "two unnumbered placeholders must be flagged")
+    }
+}
+#endif

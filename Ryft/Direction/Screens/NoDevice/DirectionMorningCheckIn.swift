@@ -1,0 +1,105 @@
+#if DEBUG
+import SwiftUI
+
+private typealias Metrics = DirectionNoDeviceMetrics
+
+struct DirectionMorningCheckIn: View {
+    @Environment(DirectionScenarioStore.self) private var store
+    @Environment(\.directionFinishEntry) private var finish
+
+    var body: some View {
+        @Bindable var store = store
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    DirectionCoverHeader { finish(false) }
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("morning_check_in", tableName: "Direction").directionText(.titleLarge)
+                            .accessibilityAddTraits(.isHeader).frame(minHeight: Metrics.introTitleSlot, alignment: .topLeading)
+                        Text("your_answers_give_today_a_number_instead_of_", tableName: "Direction").directionText(.bodyLParagraph)
+                            .foregroundStyle(DirectionColor.muted).frame(minHeight: Metrics.introCopySlot, alignment: .topLeading)
+                    }.padding(.horizontal, DirectionSpacing.titlePadding).padding(.top, DirectionSpacing.controlPadding)
+                    rating("how_did_you_sleep", id: "sleep", low: "poorly", high: "very_well", answer: $store.noDeviceEntry.sleep)
+                    rating("how_rested_do_you_feel", id: "rested", low: "drained", high: "fresh", answer: $store.noDeviceEntry.rested)
+                    question("any_muscle_soreness")
+                    DirectionEntryChips(options: DirectionSoreness.allCases, widths: Metrics.sorenessWidths, selection: $store.noDeviceEntry.soreness)
+                    Spacer(minLength: DirectionSpacing.controlPadding)
+                    VStack(spacing: DirectionOnboardingMetrics.smallGap) {
+                        DirectionPrimaryButton("save_check_in") { finish(true) }.accessibilityIdentifier("direction.checkIn.save")
+                        DirectionQuietButton("skip_today") { finish(false) }.accessibilityIdentifier("direction.checkIn.skip")
+                    }.padding(.horizontal, DirectionSpacing.controlPadding)
+                }.frame(minHeight: proxy.size.height)
+            }.scrollIndicators(.hidden)
+        }.directionCoverSurface()
+    }
+
+    private func question(_ key: LocalizedStringKey) -> some View {
+        Text(key, tableName: "Direction").directionText(.cardTitle)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.horizontal, DirectionSpacing.titlePadding)
+            .frame(minHeight: Metrics.questionTitleSlot, alignment: .topLeading)
+    }
+
+    private func rating(_ title: LocalizedStringKey, id: String, low: LocalizedStringKey, high: LocalizedStringKey, answer: Binding<Int>) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            question(title)
+            HStack(spacing: DirectionOnboardingMetrics.rowGap) {
+                ForEach(DirectionNoDeviceFixtures.ratings, id: \.self) { number in
+                    Button { answer.wrappedValue = number } label: {
+                        Text(String(number.formatted())).directionText(.headline)
+                            .foregroundStyle(answer.wrappedValue == number ? DirectionColor.pure : DirectionColor.carbon)
+                            .frame(minWidth: DirectionHeight.hitArea, maxWidth: .infinity, minHeight: DirectionHeight.listRow)
+                            .background(answer.wrappedValue == number ? DirectionColor.carbon : DirectionColor.pure,
+                                        in: RoundedRectangle(cornerRadius: DirectionControlMetrics.setRadius, style: .circular))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(title, tableName: "Direction"))
+                    .accessibilityValue(Text(String(number.formatted())))
+                    .accessibilityAddTraits(answer.wrappedValue == number ? .isSelected : [])
+                    .accessibilityIdentifier("direction.checkIn." + id + "." + String(number))
+                }
+            }.padding(.leading, DirectionSpacing.controlPadding).padding(.trailing, Metrics.ratingTrailing)
+            HStack {
+                Text(low, tableName: "Direction")
+                Spacer()
+                Text(high, tableName: "Direction")
+            }.directionText(.small).foregroundStyle(DirectionColor.muted)
+                .padding(.horizontal, DirectionSpacing.titlePadding).padding(.top, DirectionDetailMetrics.sectionGap)
+        }.frame(minHeight: Metrics.questionSlot, alignment: .topLeading)
+    }
+}
+
+/// 40 pt pills in both entry forms. At larger sizes the vertical alternative keeps each choice reachable.
+struct DirectionEntryChips<Option: RawRepresentable & Hashable>: View where Option.RawValue == String {
+    let options: [Option]
+    let widths: [CGFloat]
+    @Binding var selection: Option
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: DirectionOnboardingMetrics.rowGap) { chips }.fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 0) { chips }
+        }
+        .padding(.horizontal, DirectionSpacing.controlPadding)
+        .padding(.top, Metrics.chipTop)
+    }
+
+    private var chips: some View {
+        ForEach(Array(zip(options, widths)), id: \.0) { option, width in
+            let title = Text(LocalizedStringKey(option.rawValue), tableName: "Direction")
+            DirectionFilterChip(title, selected: selection == option,
+                                width: width, large: true, height: DirectionHeight.actionPill) { selection = option }
+                .accessibilityIdentifier("direction.entry." + option.rawValue)
+        }
+    }
+}
+
+#Preview("Morning check-in") {
+    DirectionMorningCheckIn().environment(DirectionScenarioStore(options: .init(scenario: .noDevice), defaults: .standard)).directionPresented()
+}
+
+#Preview("Soreness") {
+    DirectionEntryChips(options: DirectionSoreness.allCases, widths: Metrics.sorenessWidths, selection: .constant(DirectionNoDeviceFixtures.soreness))
+        .directionPresented()
+}
+#endif

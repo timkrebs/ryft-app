@@ -1,6 +1,51 @@
 import SwiftUI
+import Testing
 import UIKit
 @testable import Ryft
+
+/// New callers queue behind existing waiters, including when a suite immediately opens its next window.
+@MainActor
+final class HostedWindowAdmission {
+    private struct Waiter {
+        let id: UUID
+        let continuation: CheckedContinuation<Void, Error>
+    }
+
+    private var busy = false
+    private var waiters: [Waiter] = []
+
+    func acquire() async throws {
+        try Task.checkCancellation()
+        guard busy else {
+            busy = true
+            return
+        }
+        let id = UUID()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                guard !Task.isCancelled else {
+                    continuation.resume(throwing: CancellationError())
+                    return
+                }
+                waiters.append(Waiter(id: id, continuation: continuation))
+            }
+        } onCancel: {
+            Task { @MainActor in
+                if let index = self.waiters.firstIndex(where: { $0.id == id }) {
+                    self.waiters.remove(at: index).continuation.resume(throwing: CancellationError())
+                }
+            }
+        }
+        if Task.isCancelled {
+            release()
+            throw CancellationError()
+        }
+    }
+
+    func release() {
+        if waiters.isEmpty { busy = false } else { waiters.removeFirst().continuation.resume() }
+    }
+}
 
 /// Real views in a real window, measured through the accessibility tree: the frames VoiceOver would use, in screen points.
 /// SwiftUI builds that tree only while the system's accessibility automation is on, which a test process has to switch on
@@ -70,15 +115,14 @@ final class HostedWindow {
 
     let window: UIWindow
     let host: UIHostingController<AnyView>
-    private static var busy = false
+    private static let admission = HostedWindowAdmission()
 
     /// `content` gets the preview environment. `typeSize`: the Dynamic Type size, as the shots set it.
     static func run<Content: View>(width: CGFloat, height: CGFloat, bottomInset: CGFloat = 34,
                                    typeSize: DynamicTypeSize = .large, category: UIContentSizeCategory = .large,
                                    _ content: Content, body: (HostedWindow) async throws -> Void) async throws {
-        while busy { try await Task.sleep(for: .milliseconds(25)) }
-        busy = true
-        defer { busy = false }
+        try await admission.acquire()
+        defer { admission.release() }
         // The app's store, opened once per test process before any window, not by a view mid-wait: without the App Group
         // (an unsigned build, as on the free macos-26) CoreData is denied the file and falls back to memory only after ~33 s
         // of diagnostics on the main thread, which a wait's first check then paid for (run 47469617858: "0 polls in 37.5 s").
@@ -88,7 +132,15 @@ final class HostedWindow {
         let hosted = HostedWindow(scene: scene, root: root, size: CGSize(width: width, height: height),
                                   bottomInset: bottomInset, category: category)
         defer { hosted.close() }
-        try await body(hosted)
+        let result: Result<Void, Error>
+        do {
+            try await body(hosted)
+            result = .success(())
+        } catch {
+            result = .failure(error)
+        }
+        await hosted.waitForTransitionsBeforeClosing()
+        try result.get()
     }
 
     private init(scene: UIWindowScene, root: AnyView, size: CGSize, bottomInset: CGFloat, category: UIContentSizeCategory) {
@@ -107,9 +159,8 @@ final class HostedWindow {
     /// The setting while a window is open and once it has gone, with `before` set first. For `HostedWindowTests`; the real
     /// value is back afterwards, and it waits its turn so no window of another suite sees the change.
     static func automationAroundAWindow(before: Bool) async throws -> (during: Bool, after: Bool) {
-        while busy { try await Task.sleep(for: .milliseconds(25)) }
-        busy = true
-        defer { busy = false }
+        try await admission.acquire()
+        defer { admission.release() }
         let real = automationEnabled
         defer { automationEnabled = real }
         automationEnabled = before
@@ -123,6 +174,24 @@ final class HostedWindow {
     private func close() {
         window.isHidden = true
         window.rootViewController = nil
+    }
+
+    private func waitForTransitionsBeforeClosing() async {
+        // Closing mid-transition breaks UIKit keyboard handling for later windows in this process.
+        // The cleanup wait runs even if the body was cancelled.
+        await Task { @MainActor in
+            do {
+                try await waitForTransitions()
+            } catch {
+                Issue.record(error)
+            }
+        }.value
+    }
+
+    private static func isTransitioning(_ controller: UIViewController) -> Bool {
+        controller.transitionCoordinator != nil || controller.isBeingPresented || controller.isBeingDismissed
+            || controller.children.contains(where: isTransitioning)
+            || controller.presentedViewController.map(isTransitioning) == true
     }
 
     private static func windowScene() async throws -> UIWindowScene {
@@ -256,6 +325,10 @@ final class HostedWindow {
     /// `timeout` is how long it may poll when nothing stalls; a slow runner gets the same number of polls (`HostedSettling`).
     func wait(_ what: String, timeout: Duration = .seconds(5), until condition: () -> Bool) async throws {
         try await HostedSettling.until(what, polls: Int(timeout / HostedSettling.pollInterval), condition: condition)
+    }
+
+    func waitForTransitions() async throws {
+        try await wait("hosted window transitions to finish") { !Self.isTransitioning(host) }
     }
 
     /// Waits until the layout stopped moving: every frame and the page's scroll offset the same for 500 ms (twice a scroll's

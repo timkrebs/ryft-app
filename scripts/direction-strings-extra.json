@@ -1,0 +1,356 @@
+{
+  "strings": {
+    "activity_completed": {
+      "en": "Completed",
+      "de": "Abgeschlossen"
+    },
+    "activity_search_sample": {
+      "en": "padel",
+      "de": "padel"
+    },
+    "app_icon": {
+      "en": "App icon",
+      "de": "App-Icon"
+    },
+    "app_icon_dark": {
+      "en": "Dark",
+      "de": "Dunkel"
+    },
+    "app_icon_default": {
+      "en": "Default",
+      "de": "Standard"
+    },
+    "app_icon_tinted": {
+      "en": "Tinted",
+      "de": "Getönt"
+    },
+    "apple_health": {
+      "en": "Apple Health",
+      "de": "Apple Health"
+    },
+    "avatar_initials": {
+      "en": "TK",
+      "de": "TK"
+    },
+    "back": {
+      "en": "Back",
+      "de": "Zurück"
+    },
+    "body_back": {
+      "en": "Muscle groups, back view",
+      "de": "Muskelgruppen, Rückansicht"
+    },
+    "body_front": {
+      "en": "Muscle groups, front view",
+      "de": "Muskelgruppen, Vorderansicht"
+    },
+    "calendar": {
+      "en": "Calendar",
+      "de": "Kalender"
+    },
+    "cardio": {
+      "en": "Cardio",
+      "de": "Kardio"
+    },
+    "changes_the_icon_on_your_home_screen": {
+      "en": "Changes the icon on your Home Screen.",
+      "de": "Ändert das Icon auf deinem Home-Bildschirm."
+    },
+    "close": {
+      "en": "Close",
+      "de": "Schließen"
+    },
+    "compact_hours_minutes": {
+      "en": "%1$@h %2$@m",
+      "de": "%1$@h %2$@m"
+    },
+    "compact_minutes": {
+      "en": "%1$@m",
+      "de": "%1$@m"
+    },
+    "delta_vs_days": {
+      "en": "%1$@ vs. %2$@d",
+      "de": "%1$@ vs. %2$@d"
+    },
+    "energy_kcal": {
+      "en": "%1$@ kcal",
+      "de": "%1$@ kcal"
+    },
+    "event": {
+      "en": "Event",
+      "de": "Wettkampf"
+    },
+    "heart_rate_bpm": {
+      "en": "%1$@ bpm",
+      "de": "%1$@ bpm"
+    },
+    "hrv": {
+      "en": "HRV",
+      "de": "HRV"
+    },
+    "hrv_value": {
+      "en": "HRV %1$@",
+      "de": "HRV %1$@"
+    },
+    "info": {
+      "en": "Info",
+      "de": "Info"
+    },
+    "journal_tile": {
+      "en": "Journal",
+      "de": "Journal"
+    },
+    "label": {
+      "en": "Label",
+      "de": "Beschriftung"
+    },
+    "last_sync_delta_vs_days": {
+      "en": "%1$@ vs. %2$@d",
+      "de": "%1$@ ggü. %2$@ T."
+    },
+    "macro_grams": {
+      "en": "%1$@ / %2$@ g",
+      "de": "%1$@ / %2$@ g"
+    },
+    "next_day": {
+      "en": "Next day",
+      "de": "Nächster Tag"
+    },
+    "omega_3": {
+      "en": "Omega-3",
+      "de": "Omega-3"
+    },
+    "onboarding_estimate_duration": {
+      "en": "%1$@h %2$@m",
+      "de": "%1$@ h %2$@"
+    },
+    "optimal_load_range": {
+      "en": "Optimal %1$@ – %2$@",
+      "de": "Optimal %1$@ – %2$@"
+    },
+    "option_title": {
+      "en": "Option title",
+      "de": "Optionstitel"
+    },
+    "oura": {
+      "en": "Oura",
+      "de": "Oura"
+    },
+    "oxygen_uptake_unit": {
+      "en": "ml/kg/min",
+      "de": "ml/kg/min"
+    },
+    "per_minute": {
+      "en": "/min",
+      "de": "/min"
+    },
+    "percent_range": {
+      "en": "%1$@ – %2$@",
+      "de": "%1$@ – %2$@"
+    },
+    "plus": {
+      "en": "Plus",
+      "de": "Plus"
+    },
+    "polar": {
+      "en": "Polar",
+      "de": "Polar"
+    },
+    "preview_of_the_apple_health_access_screen": {
+      "en": "Preview of the Apple Health access screen",
+      "de": "Vorschau des Zugriffsdialogs von Apple Health"
+    },
+    "previous_day": {
+      "en": "Previous day",
+      "de": "Vorheriger Tag"
+    },
+    "profile_apple_watch": {
+      "en": "Apple Watch",
+      "de": "Apple Watch"
+    },
+    "profile_device_id": {
+      "en": "A81F-22C0",
+      "de": "A81F-22C0"
+    },
+    "profile_feature_flags": {
+      "en": "Feature flags",
+      "de": "Feature-Flags"
+    },
+    "profile_garmin": {
+      "en": "Garmin",
+      "de": "Garmin"
+    },
+    "profile_name": {
+      "en": "Tim K.",
+      "de": "Tim K."
+    },
+    "profile_release": {
+      "en": "RYFT %1$@",
+      "de": "RYFT %1$@"
+    },
+    "profile_request_id": {
+      "en": "%1$@",
+      "de": "%1$@"
+    },
+    "profile_scores": {
+      "en": "Scores",
+      "de": "Scores"
+    },
+    "profile_sources": {
+      "en": "Apple Health, Garmin",
+      "de": "Apple Health, Garmin"
+    },
+    "profile_support_email": {
+      "en": "support@ryftlab.de",
+      "de": "support@ryftlab.de"
+    },
+    "profile_sync": {
+      "en": "Sync",
+      "de": "Synchronisierung"
+    },
+    "profile_workouts": {
+      "en": "Workouts",
+      "de": "Trainings"
+    },
+    "protein": {
+      "en": "Protein",
+      "de": "Protein"
+    },
+    "recorded_sleep_summary": {
+      "en": "%1$@ · %2$@ %%",
+      "de": "%1$@ · %2$@ %%"
+    },
+    "rem": {
+      "en": "REM",
+      "de": "REM"
+    },
+    "run_session_detail": {
+      "en": "%1$@ · %2$@ min · %3$@ /km",
+      "de": "%1$@ · %2$@ min · %3$@ /km"
+    },
+    "ryft_age": {
+      "en": "RYFT Age",
+      "de": "RYFT Age"
+    },
+    "ryft_monogram": {
+      "en": "R",
+      "de": "R"
+    },
+    "ryft_plus": {
+      "en": "RYFT Plus",
+      "de": "RYFT Plus"
+    },
+    "sample_email": {
+      "en": "name@example.com",
+      "de": "name@example.com"
+    },
+    "sample_time_zone": {
+      "en": "Europe/Berlin",
+      "de": "Europe/Berlin"
+    },
+    "settings": {
+      "en": "Settings",
+      "de": "Einstellungen"
+    },
+    "share": {
+      "en": "Share",
+      "de": "Teilen"
+    },
+    "sign_in_providers": {
+      "en": "Apple, Google",
+      "de": "Apple, Google"
+    },
+    "sleep_quality_ok": {
+      "en": "OK",
+      "de": "OK"
+    },
+    "sleep_time_range": {
+      "en": "%1$@ – %2$@",
+      "de": "%1$@ – %2$@"
+    },
+    "sort_muscles": {
+      "en": "Sort muscles",
+      "de": "Muskeln sortieren"
+    },
+    "spo2": {
+      "en": "SpO₂",
+      "de": "SpO₂"
+    },
+    "stage_total_duration": {
+      "en": "%1$@h %2$@m",
+      "de": "%1$@ h %2$@ min"
+    },
+    "step_of_total": {
+      "en": "Step %1$@ of %2$@",
+      "de": "Schritt %1$@ von %2$@"
+    },
+    "strength_session_detail": {
+      "en": "%1$@ · %2$@ min · RPE %3$@",
+      "de": "%1$@ · %2$@ min · RPE %3$@"
+    },
+    "stress": {
+      "en": "Stress",
+      "de": "Stress"
+    },
+    "supporting_line": {
+      "en": "Supporting line",
+      "de": "Ergänzende Zeile"
+    },
+    "suunto": {
+      "en": "Suunto",
+      "de": "Suunto"
+    },
+    "switch_control": {
+      "en": "Switch",
+      "de": "Schalter"
+    },
+    "temperature_celsius": {
+      "en": "%1$@ °C",
+      "de": "%1$@ °C"
+    },
+    "training": {
+      "en": "Training",
+      "de": "Training"
+    },
+    "trends": {
+      "en": "Trends",
+      "de": "Trends"
+    },
+    "unavailable_readout": {
+      "en": "—",
+      "de": "—"
+    },
+    "unit_bpm": {
+      "en": "bpm",
+      "de": "bpm"
+    },
+    "unit_h": {
+      "en": "h",
+      "de": "h"
+    },
+    "unit_kcal": {
+      "en": "kcal",
+      "de": "kcal"
+    },
+    "value": {
+      "en": "Value",
+      "de": "Wert"
+    },
+    "vo2_max": {
+      "en": "VO₂ max",
+      "de": "VO₂max"
+    },
+    "weight_kg": {
+      "en": "%1$@ kg",
+      "de": "%1$@ kg"
+    },
+    "welcome_page_position": {
+      "en": "Page %1$lld of %2$lld",
+      "de": "Seite %1$lld von %2$lld"
+    },
+    "workout_minutes_rpe": {
+      "en": "%1$@ min · RPE %2$@",
+      "de": "%1$@ min · RPE %2$@"
+    }
+  }
+}

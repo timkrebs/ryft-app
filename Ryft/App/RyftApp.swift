@@ -18,9 +18,16 @@ enum AppLauncher {
     static func main() {
         if isUnitTestHost {
             TestHostApp.main()
-        } else {
-            RyftApp.main()
+            return
         }
+        #if DEBUG
+        // The Direction prototype (docs/work/2026-12-12-direction-ui/entry.md): chosen before anything of the app exists.
+        if DirectionSwitch.isOn(arguments: ProcessInfo.processInfo.arguments, defaults: .standard) {
+            DirectionHostApp.main()
+            return
+        }
+        #endif
+        RyftApp.main()
     }
 }
 
@@ -29,6 +36,79 @@ private struct TestHostApp: App {
         WindowGroup { Color.clear }
     }
 }
+
+#if DEBUG
+/// The Direction prototype's host (entry.md §2.3): its root, inert handlers for the background-task identifiers iOS
+/// requires before launch finishes, and the network tripwire. No delegate adaptor, no URL handling, no scene-phase work
+/// and no background task: nothing of the current app is built.
+struct DirectionHostApp: App {
+    init() {
+        InertBackgroundTasks.register()
+        DirectionNetworkTripwire.install()
+    }
+
+    /// Tests pass spies, so neither the scheduler nor a global protocol class is touched in the shared test process.
+    init(registerTasks: () -> Void, installTripwire: () -> Void) {
+        registerTasks()
+        installTripwire()
+    }
+
+    /// The root the window shows. `arguments` is the whole argument vector, argv[0] first (`DirectionRoot.init`).
+    static func root(defaults: DirectionDefaults, arguments: [String]) -> DirectionRoot {
+        DirectionRoot(defaults: defaults, arguments: arguments)
+    }
+
+    var body: some Scene {
+        WindowGroup { DirectionRoot() }
+    }
+}
+
+/// A handler for every identifier Info.plist permits, each completing its task at once. Requests the current app
+/// submitted earlier are handed over and finished; nothing is ever submitted (entry.md §2.3, finding N1).
+enum InertBackgroundTasks {
+    typealias Register = (String, @escaping @MainActor (BackgroundTaskHandle) -> Void) -> Bool
+
+    static func register(identifiers: [String] = permittedIdentifiers(Bundle.main), using register: Register = live) {
+        for identifier in identifiers {
+            _ = register(identifier, handle)
+        }
+    }
+
+    static func permittedIdentifiers(_ bundle: Bundle) -> [String] {
+        bundle.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String] ?? []
+    }
+
+    /// The main queue runs the launch handler on the main thread, so the handle completes synchronously on the main actor.
+    static let live: Register = { identifier, handler in
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: .main) { task in
+            MainActor.assumeIsolated {
+                handler(task)
+            }
+        }
+    }
+
+    @MainActor
+    static func handle(_ task: BackgroundTaskHandle) {
+        task.setTaskCompleted(success: false)
+    }
+}
+
+/// The Debug device guard (decision O7): any request through a session that consults the registered protocol classes
+/// stops the prototype loudly. It names only the scheme and host, never a path or query, and serves nothing.
+final class DirectionNetworkTripwire: URLProtocol {
+    private static let registration: Bool = URLProtocol.registerClass(DirectionNetworkTripwire.self)
+
+    /// Registers the tripwire once per process.
+    static func install() {
+        _ = registration
+    }
+
+    override static func canInit(with request: URLRequest) -> Bool {
+        assertionFailure("Direction prototype made a request: \(request.url?.scheme ?? "?")://\(request.url?.host ?? "?")")
+        return false
+    }
+}
+#endif
 
 struct RyftApp: App {
     /// APNs callbacks, the silent refresh and notification taps.

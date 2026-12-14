@@ -1,0 +1,1222 @@
+{
+  "12_vs_prior_7d": {
+    "sample": {
+      "en": "+12% vs. prior 7d",
+      "de": "+12 % ggü. Vorwoche"
+    },
+    "en": "%1$@ vs. prior %2$@d",
+    "de": "%1$@ ggü. %2$@ T. davor",
+    "arguments": [
+      {
+        "name": "change",
+        "type": "@",
+        "meaning": "Signed percentage from the locale's percent formatter, including the percent sign"
+      },
+      {
+        "name": "days",
+        "type": "@",
+        "meaning": "Locale-formatted number of days in the fixture comparison period"
+      }
+    ]
+  },
+  "18_foods": {
+    "sample": {
+      "en": "18 foods",
+      "de": "18 Lebensmittel"
+    },
+    "en": "%#@foods@",
+    "de": "%#@foods@",
+    "arguments": [
+      {
+        "name": "foods",
+        "type": "lld",
+        "meaning": "Count of foods",
+        "plural": {
+          "en": {
+            "one": "%arg food",
+            "other": "%arg foods"
+          },
+          "de": {
+            "one": "%arg Lebensmittel",
+            "other": "%arg Lebensmittel"
+          }
+        }
+      }
+    ]
+  },
+  "1_845_of_2_382_kcal": {
+    "sample": {
+      "en": "1,845 of 2,382 kcal",
+      "de": "1.845 von 2.382 kcal"
+    },
+    "en": "%1$@ of %2$@ kcal",
+    "de": "%1$@ von %2$@ kcal",
+    "arguments": [
+      {
+        "name": "intake",
+        "type": "@",
+        "meaning": "Locale-formatted intake"
+      },
+      {
+        "name": "target",
+        "type": "@",
+        "meaning": "Locale-formatted target"
+      }
+    ]
+  },
+  "23_10_06_50_good": {
+    "sample": {
+      "en": "23:10 – 06:50 · Good",
+      "de": "23:10 – 06:50 · Gut"
+    },
+    "en": "%1$@ – %2$@ · %3$@",
+    "de": "%1$@ – %2$@ · %3$@",
+    "arguments": [
+      {
+        "name": "bedtime",
+        "type": "@",
+        "meaning": "Localized bedtime"
+      },
+      {
+        "name": "wake",
+        "type": "@",
+        "meaning": "Localized wake time"
+      },
+      {
+        "name": "status",
+        "type": "@",
+        "meaning": "Localized fixture status label"
+      }
+    ]
+  },
+  "2_6_years_younger_than_your_calendar_age": {
+    "sample": {
+      "en": "2.6 years younger than your calendar age",
+      "de": "2,6 Jahre jünger als dein Kalenderalter"
+    },
+    "en": "%1$@ %#@years@ younger than your calendar age",
+    "de": "%1$@ %#@years@ jünger als dein Kalenderalter",
+    "arguments": [
+      {
+        "name": "ageDifference",
+        "type": "@",
+        "meaning": "Locale-formatted ageDifference"
+      },
+      {
+        "name": "years",
+        "type": "lld",
+        "meaning": "Plural selector for the displayed age difference: 1 for the whole number one, 0 otherwise",
+        "plural": {
+          "en": {
+            "one": "year",
+            "other": "years"
+          },
+          "de": {
+            "one": "Jahr",
+            "other": "Jahre"
+          }
+        }
+      }
+    ]
+  },
+  "2_activities": {
+    "sample": {
+      "en": "2 activities",
+      "de": "2 Aktivitäten"
+    },
+    "en": "%#@activities@",
+    "de": "%#@activities@",
+    "arguments": [
+      {
+        "name": "activities",
+        "type": "lld",
+        "meaning": "Count of activities",
+        "plural": {
+          "en": {
+            "one": "%arg activity",
+            "other": "%arg activities"
+          },
+          "de": {
+            "one": "%arg Aktivität",
+            "other": "%arg Aktivitäten"
+          }
+        }
+      }
+    ]
+  },
+  "5_2_h_per_week": {
+    "sample": {
+      "en": "5.2 h per week",
+      "de": "5,2 h pro Woche"
+    },
+    "en": "%1$@ h per week",
+    "de": "%1$@ h pro Woche",
+    "arguments": [
+      {
+        "name": "hours",
+        "type": "@",
+        "meaning": "Locale-formatted hours"
+      }
+    ]
+  },
+  "60_min_before_bedtime": {
+    "sample": {
+      "en": "60 min before bedtime",
+      "de": "60 min vor der Bettzeit"
+    },
+    "en": "%1$@ min before bedtime",
+    "de": "%1$@ min vor der Bettzeit",
+    "arguments": [
+      {
+        "name": "minutes",
+        "type": "@",
+        "meaning": "Locale-formatted duration in whole minutes"
+      }
+    ]
+  },
+  "7_days": {
+    "sample": {
+      "en": "7 days",
+      "de": "7 Tage"
+    },
+    "en": "%#@days@",
+    "de": "%#@days@",
+    "arguments": [
+      {
+        "name": "days",
+        "type": "lld",
+        "meaning": "Count of days",
+        "plural": {
+          "en": {
+            "one": "%arg day",
+            "other": "%arg days"
+          },
+          "de": {
+            "one": "%arg Tag",
+            "other": "%arg Tage"
+          }
+        }
+      }
+    ]
+  },
+  "7h_32m_on_average": {
+    "sample": {
+      "en": "7h 32m on average",
+      "de": "Ø 7 h 32 min"
+    },
+    "en": "%1$@ on average",
+    "de": "Ø %1$@",
+    "arguments": [
+      {
+        "name": "duration",
+        "type": "@",
+        "meaning": "Localized duration including its unit(s)"
+      }
+    ]
+  },
+  "7h_32m_total": {
+    "sample": {
+      "en": "7h 32m total",
+      "de": "7 h 32 min gesamt"
+    },
+    "en": "%1$@ total",
+    "de": "%1$@ gesamt",
+    "arguments": [
+      {
+        "name": "duration",
+        "type": "@",
+        "meaning": "Localized duration including its unit(s)"
+      }
+    ]
+  },
+  "82_a_good_day_for_a_hard_session": {
+    "sample": {
+      "en": "82 % · a good day for a hard session.",
+      "de": "82 % · guter Tag für eine harte Einheit."
+    },
+    "en": "%1$lld %% · a good day for a hard session.",
+    "de": "%1$lld %% · guter Tag für eine harte Einheit.",
+    "arguments": [
+      {
+        "name": "readiness",
+        "type": "lld",
+        "meaning": "Locale-formatted readiness"
+      }
+    ]
+  },
+  "after_7_nights": {
+    "sample": {
+      "en": "After 7 nights",
+      "de": "Nach 7 Nächten"
+    },
+    "en": "After %#@nights@",
+    "de": "Nach %#@nights@",
+    "arguments": [
+      {
+        "name": "nights",
+        "type": "lld",
+        "meaning": "Count of nights",
+        "plural": {
+          "en": {
+            "one": "%arg night",
+            "other": "%arg nights"
+          },
+          "de": {
+            "one": "%arg Nacht",
+            "other": "%arg Nächten"
+          }
+        }
+      }
+    ]
+  },
+  "as_of_sat_dec_12": {
+    "sample": {
+      "en": "As of Sat, Dec 12",
+      "de": "Stand Sa., 12. Dez."
+    },
+    "en": "As of %1$@",
+    "de": "Stand %1$@",
+    "arguments": [
+      {
+        "name": "date",
+        "type": "@",
+        "meaning": "Localized date with the components and width of the reference"
+      }
+    ]
+  },
+  "bed_by_22_50": {
+    "sample": {
+      "en": "Bed by 22:50",
+      "de": "Ins Bett bis 22:50"
+    },
+    "en": "Bed by %1$@",
+    "de": "Ins Bett bis %1$@",
+    "arguments": [
+      {
+        "name": "time",
+        "type": "@",
+        "meaning": "Localized clock time"
+      }
+    ]
+  },
+  "bedtime_within_35_min_on_5_of_7_nights": {
+    "sample": {
+      "en": "Bedtime within 35 min on 5 of 7 nights",
+      "de": "Bettzeit in 5 von 7 Nächten auf 35 min genau"
+    },
+    "en": "Bedtime within %1$@ min on %2$lld of %#@nights@",
+    "de": "Bettzeit in %2$lld von %#@nights@ ±%1$@ min",
+    "arguments": [
+      {
+        "name": "minutes",
+        "type": "@",
+        "meaning": "Locale-formatted duration in whole minutes"
+      },
+      {
+        "name": "matchingNights",
+        "type": "lld",
+        "meaning": "Locale-formatted matchingNights"
+      },
+      {
+        "name": "nights",
+        "type": "lld",
+        "meaning": "Count of nights",
+        "plural": {
+          "en": {
+            "one": "%arg night",
+            "other": "%arg nights"
+          },
+          "de": {
+            "one": "%arg Nacht",
+            "other": "%arg Nächten"
+          }
+        }
+      }
+    ]
+  },
+  "breakfast_420_kcal": {
+    "sample": {
+      "en": "Breakfast · 420 kcal",
+      "de": "Frühstück · 420 kcal"
+    },
+    "en": "Breakfast · %1$@ kcal",
+    "de": "Frühstück · %1$@ kcal",
+    "arguments": [
+      {
+        "name": "energy",
+        "type": "@",
+        "meaning": "Locale-formatted energy"
+      }
+    ]
+  },
+  "build_42_december_2026": {
+    "sample": {
+      "en": "Build 42 · December 2026",
+      "de": "Build 42 · Dezember 2026"
+    },
+    "en": "Build %1$@ · %2$@",
+    "de": "Build %1$@ · %2$@",
+    "arguments": [
+      {
+        "name": "build",
+        "type": "@",
+        "meaning": "Build identifier"
+      },
+      {
+        "name": "month",
+        "type": "@",
+        "meaning": "Localized month and year (wide English, abbreviated German)"
+      }
+    ]
+  },
+  "calendar_age_31": {
+    "sample": {
+      "en": "Calendar age 31",
+      "de": "Kalenderalter 31"
+    },
+    "en": "Calendar age %1$lld",
+    "de": "Kalenderalter %1$lld",
+    "arguments": [
+      {
+        "name": "age",
+        "type": "lld",
+        "meaning": "Locale-formatted age"
+      }
+    ]
+  },
+  "couldn_t_update_data_from_07_12": {
+    "sample": {
+      "en": "Couldn’t update · data from 07:12",
+      "de": "Nicht aktualisiert · Daten von 07:12"
+    },
+    "en": "Couldn’t update · data from %1$@",
+    "de": "Nicht aktualisiert · Daten von %1$@",
+    "arguments": [
+      {
+        "name": "time",
+        "type": "@",
+        "meaning": "Localized clock time"
+      }
+    ]
+  },
+  "eaten_1_845_used_2_382": {
+    "sample": {
+      "en": "Eaten 1,845 · Used 2,382",
+      "de": "Gegessen 1.845 · Verbraucht 2.382"
+    },
+    "en": "Eaten %1$@ · Used %2$@",
+    "de": "Gegessen %1$@ · Verbraucht %2$@",
+    "arguments": [
+      {
+        "name": "intake",
+        "type": "@",
+        "meaning": "Locale-formatted intake"
+      },
+      {
+        "name": "expenditure",
+        "type": "@",
+        "meaning": "Locale-formatted expenditure"
+      }
+    ]
+  },
+  "fresh_9_sets_in_7_days": {
+    "sample": {
+      "en": "Fresh · 9 sets in 7 days",
+      "de": "Frisch · 9 Sätze in 7 Tagen"
+    },
+    "en": "%3$@ · %#@sets@ in %#@days@",
+    "de": "%3$@ · %#@sets@ in %#@days@",
+    "arguments": [
+      {
+        "name": "sets",
+        "type": "lld",
+        "meaning": "Count of sets",
+        "plural": {
+          "en": {
+            "one": "%arg set",
+            "other": "%arg sets"
+          },
+          "de": {
+            "one": "%arg Satz",
+            "other": "%arg Sätze"
+          }
+        }
+      },
+      {
+        "name": "days",
+        "type": "lld",
+        "meaning": "Count of days",
+        "plural": {
+          "en": {
+            "one": "%arg day",
+            "other": "%arg days"
+          },
+          "de": {
+            "one": "%arg Tag",
+            "other": "%arg Tagen"
+          }
+        }
+      },
+      {
+        "name": "status",
+        "type": "@",
+        "meaning": "Localized fixture status label"
+      }
+    ]
+  },
+  "goal_10_000": {
+    "sample": {
+      "en": "GOAL 10,000",
+      "de": "ZIEL 10.000"
+    },
+    "en": "GOAL %1$@",
+    "de": "ZIEL %1$@",
+    "arguments": [
+      {
+        "name": "goal",
+        "type": "@",
+        "meaning": "Locale-formatted goal"
+      }
+    ]
+  },
+  "in_bed_by_22_50_for_a_full_night": {
+    "sample": {
+      "en": "In bed by 22:50 for a full night.",
+      "de": "Bis 22:50 im Bett für eine volle Nacht."
+    },
+    "en": "In bed by %1$@ for a full night.",
+    "de": "Bis %1$@ im Bett für eine volle Nacht.",
+    "arguments": [
+      {
+        "name": "time",
+        "type": "@",
+        "meaning": "Localized clock time"
+      }
+    ]
+  },
+  "last_14_days": {
+    "sample": {
+      "en": "Last 14 days",
+      "de": "Letzte 14 Tage"
+    },
+    "en": "%#@days@",
+    "de": "%#@days@",
+    "arguments": [
+      {
+        "name": "days",
+        "type": "lld",
+        "meaning": "Count of days",
+        "plural": {
+          "en": {
+            "one": "Last %arg day",
+            "other": "Last %arg days"
+          },
+          "de": {
+            "one": "Letzter Tag",
+            "other": "Letzte %arg Tage"
+          }
+        }
+      }
+    ]
+  },
+  "last_7_days": {
+    "sample": {
+      "en": "Last 7 days",
+      "de": "7 Tage"
+    },
+    "en": "Last %#@days@",
+    "de": "%#@days@",
+    "arguments": [
+      {
+        "name": "days",
+        "type": "lld",
+        "meaning": "Count of days",
+        "plural": {
+          "en": {
+            "one": "%arg day",
+            "other": "%arg days"
+          },
+          "de": {
+            "one": "%arg Tag",
+            "other": "%arg Tage"
+          }
+        }
+      }
+    ]
+  },
+  "last_night_sat_dec_12": {
+    "sample": {
+      "en": "Last night · Sat, Dec 12",
+      "de": "Letzte Nacht · Sa., 12. Dez."
+    },
+    "en": "Last night · %1$@",
+    "de": "Letzte Nacht · %1$@",
+    "arguments": [
+      {
+        "name": "date",
+        "type": "@",
+        "meaning": "Localized date with the components and width of the reference"
+      }
+    ]
+  },
+  "last_sync_07_12": {
+    "sample": {
+      "en": "Last sync 07:12",
+      "de": "Letzter Sync 07:12"
+    },
+    "en": "Last sync %1$@",
+    "de": "Letzter Sync %1$@",
+    "arguments": [
+      {
+        "name": "time",
+        "type": "@",
+        "meaning": "Localized clock time"
+      }
+    ]
+  },
+  "last_sync_07_12_2_sources": {
+    "sample": {
+      "en": "Last sync 07:12 · 2 sources",
+      "de": "Letzter Sync 07:12 · 2 Quellen"
+    },
+    "en": "Last sync %1$@ · %#@sources@",
+    "de": "Letzter Sync %1$@ · %#@sources@",
+    "arguments": [
+      {
+        "name": "time",
+        "type": "@",
+        "meaning": "Localized clock time"
+      },
+      {
+        "name": "sources",
+        "type": "lld",
+        "meaning": "Count of sources",
+        "plural": {
+          "en": {
+            "one": "%arg source",
+            "other": "%arg sources"
+          },
+          "de": {
+            "one": "%arg Quelle",
+            "other": "%arg Quellen"
+          }
+        }
+      }
+    ]
+  },
+  "loaded_14_sets_in_7_days": {
+    "sample": {
+      "en": "Loaded · 14 sets in 7 days",
+      "de": "Belastet · 14 Sätze in 7 Tagen"
+    },
+    "en": "%3$@ · %#@sets@ in %#@days@",
+    "de": "%3$@ · %#@sets@ in %#@days@",
+    "arguments": [
+      {
+        "name": "sets",
+        "type": "lld",
+        "meaning": "Count of sets",
+        "plural": {
+          "en": {
+            "one": "%arg set",
+            "other": "%arg sets"
+          },
+          "de": {
+            "one": "%arg Satz",
+            "other": "%arg Sätze"
+          }
+        }
+      },
+      {
+        "name": "days",
+        "type": "lld",
+        "meaning": "Count of days",
+        "plural": {
+          "en": {
+            "one": "%arg day",
+            "other": "%arg days"
+          },
+          "de": {
+            "one": "%arg Tag",
+            "other": "%arg Tagen"
+          }
+        }
+      },
+      {
+        "name": "status",
+        "type": "@",
+        "meaning": "Localized fixture status label"
+      }
+    ]
+  },
+  "max_heart_rate_188_bpm_sleep_need_7h_45m": {
+    "sample": {
+      "en": "Max heart rate 188 bpm · Sleep need 7h 45m",
+      "de": "Max. Puls 188 · Schlafbedarf 7 h 45"
+    },
+    "en": "Max heart rate %1$@ bpm · Sleep need %2$@",
+    "de": "Max. Puls %1$@ · Schlafbedarf %2$@",
+    "arguments": [
+      {
+        "name": "heartRate",
+        "type": "@",
+        "meaning": "Locale-formatted heartRate"
+      },
+      {
+        "name": "duration",
+        "type": "@",
+        "meaning": "Localized duration including its unit(s)"
+      }
+    ]
+  },
+  "next_update_in_6_days": {
+    "sample": {
+      "en": "Next update in 6 days",
+      "de": "Nächstes Update in 6 Tagen"
+    },
+    "en": "Next update in %#@days@",
+    "de": "Nächstes Update in %#@days@",
+    "arguments": [
+      {
+        "name": "days",
+        "type": "lld",
+        "meaning": "Count of days",
+        "plural": {
+          "en": {
+            "one": "%arg day",
+            "other": "%arg days"
+          },
+          "de": {
+            "one": "%arg Tag",
+            "other": "%arg Tagen"
+          }
+        }
+      }
+    ]
+  },
+  "night_3_of_7_sat_dec_12": {
+    "sample": {
+      "en": "Night 3 of 7 · Sat, Dec 12",
+      "de": "Nacht 3 von 7 · Sa., 12. Dez."
+    },
+    "en": "Night %1$lld of %2$lld · %3$@",
+    "de": "Nacht %1$lld von %2$lld · %3$@",
+    "arguments": [
+      {
+        "name": "night",
+        "type": "lld",
+        "meaning": "Locale-formatted night"
+      },
+      {
+        "name": "total",
+        "type": "lld",
+        "meaning": "Locale-formatted total"
+      },
+      {
+        "name": "date",
+        "type": "@",
+        "meaning": "Localized date with the components and width of the reference"
+      }
+    ]
+  },
+  "nothing_called_padel": {
+    "sample": {
+      "en": "Nothing called “padel”",
+      "de": "Nichts zu „padel“ gefunden"
+    },
+    "en": "Nothing called “%1$@”",
+    "de": "Nichts zu „%1$@“ gefunden",
+    "arguments": [
+      {
+        "name": "query",
+        "type": "@",
+        "meaning": "Search text entered by the user"
+      }
+    ]
+  },
+  "of_10": {
+    "sample": {
+      "en": "of 10",
+      "de": "von 10"
+    },
+    "en": "of %1$lld",
+    "de": "von %1$lld",
+    "arguments": [
+      {
+        "name": "maximum",
+        "type": "lld",
+        "meaning": "Locale-formatted maximum"
+      }
+    ]
+  },
+  "of_10_000": {
+    "sample": {
+      "en": "of 10,000",
+      "de": "von 10.000"
+    },
+    "en": "of %1$@",
+    "de": "von %1$@",
+    "arguments": [
+      {
+        "name": "maximum",
+        "type": "@",
+        "meaning": "Locale-formatted maximum"
+      }
+    ]
+  },
+  "of_150_min": {
+    "sample": {
+      "en": "of 150 min",
+      "de": "von 150 min"
+    },
+    "en": "of %1$@ min",
+    "de": "von %1$@ min",
+    "arguments": [
+      {
+        "name": "minutes",
+        "type": "@",
+        "meaning": "Locale-formatted duration in whole minutes"
+      }
+    ]
+  },
+  "of_7_nights": {
+    "sample": {
+      "en": "of 7 nights",
+      "de": "von 7 Nächten"
+    },
+    "en": "of %#@nights@",
+    "de": "von %#@nights@",
+    "arguments": [
+      {
+        "name": "nights",
+        "type": "lld",
+        "meaning": "Count of nights",
+        "plural": {
+          "en": {
+            "one": "%arg night",
+            "other": "%arg nights"
+          },
+          "de": {
+            "one": "%arg Nacht",
+            "other": "%arg Nächten"
+          }
+        }
+      }
+    ]
+  },
+  "offline_data_from_07_12": {
+    "sample": {
+      "en": "Offline · data from 07:12",
+      "de": "Offline · Daten von 07:12"
+    },
+    "en": "Offline · data from %1$@",
+    "de": "Offline · Daten von %1$@",
+    "arguments": [
+      {
+        "name": "time",
+        "type": "@",
+        "meaning": "Localized clock time"
+      }
+    ]
+  },
+  "range_61_75": {
+    "sample": {
+      "en": "Range 61 – 75",
+      "de": "Spanne 61 – 75"
+    },
+    "en": "Range %1$lld – %2$lld",
+    "de": "Spanne %1$lld – %2$lld",
+    "arguments": [
+      {
+        "name": "minimum",
+        "type": "lld",
+        "meaning": "Locale-formatted minimum"
+      },
+      {
+        "name": "maximum",
+        "type": "lld",
+        "meaning": "Locale-formatted maximum"
+      }
+    ]
+  },
+  "recommended_for_a_07_10_wake_up": {
+    "sample": {
+      "en": "Recommended for a 07:10 wake-up.",
+      "de": "Empfohlen fürs Aufstehen um 07:10."
+    },
+    "en": "Recommended for a %1$@ wake-up.",
+    "de": "Empfohlen fürs Aufstehen um %1$@.",
+    "arguments": [
+      {
+        "name": "time",
+        "type": "@",
+        "meaning": "Localized clock time"
+      }
+    ]
+  },
+  "recovering_6_sets_in_7_days": {
+    "sample": {
+      "en": "Recovering · 6 sets in 7 days",
+      "de": "Erholend · 6 Sätze in 7 Tagen"
+    },
+    "en": "%3$@ · %#@sets@ in %#@days@",
+    "de": "%3$@ · %#@sets@ in %#@days@",
+    "arguments": [
+      {
+        "name": "sets",
+        "type": "lld",
+        "meaning": "Count of sets",
+        "plural": {
+          "en": {
+            "one": "%arg set",
+            "other": "%arg sets"
+          },
+          "de": {
+            "one": "%arg Satz",
+            "other": "%arg Sätze"
+          }
+        }
+      },
+      {
+        "name": "days",
+        "type": "lld",
+        "meaning": "Count of days",
+        "plural": {
+          "en": {
+            "one": "%arg day",
+            "other": "%arg days"
+          },
+          "de": {
+            "one": "%arg Tag",
+            "other": "%arg Tagen"
+          }
+        }
+      },
+      {
+        "name": "status",
+        "type": "@",
+        "meaning": "Localized fixture status label"
+      }
+    ]
+  },
+  "recovery_appears_after_7_nights": {
+    "sample": {
+      "en": "Recovery appears after 7 nights.",
+      "de": "Erholung erscheint nach 7 Nächten."
+    },
+    "en": "Recovery appears after %#@nights@.",
+    "de": "Erholung erscheint nach %#@nights@.",
+    "arguments": [
+      {
+        "name": "nights",
+        "type": "lld",
+        "meaning": "Count of nights",
+        "plural": {
+          "en": {
+            "one": "%arg night",
+            "other": "%arg nights"
+          },
+          "de": {
+            "one": "%arg Nacht",
+            "other": "%arg Nächten"
+          }
+        }
+      }
+    ]
+  },
+  "request_id_a81f_c2": {
+    "sample": {
+      "en": "Request ID a81f…c2",
+      "de": "Request-ID a81f…c2"
+    },
+    "en": "Request ID %1$@",
+    "de": "Request-ID %1$@",
+    "arguments": [
+      {
+        "name": "requestID",
+        "type": "@",
+        "meaning": "Displayed request identifier"
+      }
+    ]
+  },
+  "run_5_0_km": {
+    "sample": {
+      "en": "Run · 5.0 km",
+      "de": "Lauf · 5,0 km"
+    },
+    "en": "Run · %1$@ km",
+    "de": "Lauf · %1$@ km",
+    "arguments": [
+      {
+        "name": "distance",
+        "type": "@",
+        "meaning": "Locale-formatted distance"
+      }
+    ]
+  },
+  "sat_dec_12": {
+    "sample": {
+      "en": "Sat, Dec 12",
+      "de": "Sa., 12. Dez."
+    },
+    "en": "%1$@",
+    "de": "%1$@",
+    "arguments": [
+      {
+        "name": "date",
+        "type": "@",
+        "meaning": "Localized date with the components and width of the reference"
+      }
+    ]
+  },
+  "strength_upper_body_55_min": {
+    "sample": {
+      "en": "Strength · Upper Body · 55 min",
+      "de": "Kraft · Oberkörper · 55 min"
+    },
+    "en": "Strength · Upper Body · %1$@ min",
+    "de": "Kraft · Oberkörper · %1$@ min",
+    "arguments": [
+      {
+        "name": "minutes",
+        "type": "@",
+        "meaning": "Locale-formatted duration in whole minutes"
+      }
+    ]
+  },
+  "synced_07_12_apple_health_garmin": {
+    "sample": {
+      "en": "Synced 07:12 · Apple Health, Garmin",
+      "de": "Sync 07:12 · Apple Health, Garmin"
+    },
+    "en": "Synced %1$@ · %2$@",
+    "de": "Sync %1$@ · %2$@",
+    "arguments": [
+      {
+        "name": "time",
+        "type": "@",
+        "meaning": "Localized clock time"
+      },
+      {
+        "name": "sources",
+        "type": "@",
+        "meaning": "Localized display list of sync sources"
+      }
+    ]
+  },
+  "target_150_min": {
+    "sample": {
+      "en": "TARGET 150 min",
+      "de": "ZIEL 150 min"
+    },
+    "en": "TARGET %1$@ min",
+    "de": "ZIEL %1$@ min",
+    "arguments": [
+      {
+        "name": "minutes",
+        "type": "@",
+        "meaning": "Locale-formatted duration in whole minutes"
+      }
+    ]
+  },
+  "three_questions_about_20_seconds": {
+    "sample": {
+      "en": "Three questions, about 20 seconds.",
+      "de": "Drei Fragen, etwa 20 Sekunden."
+    },
+    "en": "Three questions, about %#@seconds@.",
+    "de": "Drei Fragen, etwa %#@seconds@.",
+    "arguments": [
+      {
+        "name": "seconds",
+        "type": "lld",
+        "meaning": "Count of seconds",
+        "plural": {
+          "en": {
+            "one": "%arg second",
+            "other": "%arg seconds"
+          },
+          "de": {
+            "one": "%arg Sekunde",
+            "other": "%arg Sekunden"
+          }
+        }
+      }
+    ]
+  },
+  "thu_dec_10": {
+    "sample": {
+      "en": "Thu, Dec 10",
+      "de": "Do., 10. Dez."
+    },
+    "en": "%1$@",
+    "de": "%1$@",
+    "arguments": [
+      {
+        "name": "date",
+        "type": "@",
+        "meaning": "Localized date with the components and width of the reference"
+      }
+    ]
+  },
+  "today_07_12": {
+    "sample": {
+      "en": "Today, 07:12",
+      "de": "Heute, 07:12"
+    },
+    "en": "Today, %1$@",
+    "de": "Heute, %1$@",
+    "arguments": [
+      {
+        "name": "time",
+        "type": "@",
+        "meaning": "Localized clock time"
+      }
+    ]
+  },
+  "today_dec_12": {
+    "sample": {
+      "en": "Today, Dec 12",
+      "de": "Heute, 12. Dez."
+    },
+    "en": "Today, %1$@",
+    "de": "Heute, %1$@",
+    "arguments": [
+      {
+        "name": "date",
+        "type": "@",
+        "meaning": "Localized date with the components and width of the reference"
+      }
+    ]
+  },
+  "today_sat_dec_12": {
+    "sample": {
+      "en": "Today · Sat, Dec 12",
+      "de": "Heute · Sa., 12. Dez."
+    },
+    "en": "Today · %1$@",
+    "de": "Heute · %1$@",
+    "arguments": [
+      {
+        "name": "date",
+        "type": "@",
+        "meaning": "Localized date with the components and width of the reference"
+      }
+    ]
+  },
+  "trying_again_in_30_seconds_you_stay_signed_i": {
+    "sample": {
+      "en": "Trying again in 30 seconds. You stay signed in.",
+      "de": "Neuer Versuch in 30 Sekunden. Du bleibst angemeldet."
+    },
+    "en": "Trying again in %#@seconds@. You stay signed in.",
+    "de": "Neuer Versuch in %#@seconds@. Du bleibst angemeldet.",
+    "arguments": [
+      {
+        "name": "seconds",
+        "type": "lld",
+        "meaning": "Count of seconds",
+        "plural": {
+          "en": {
+            "one": "%arg second",
+            "other": "%arg seconds"
+          },
+          "de": {
+            "one": "%arg Sekunde",
+            "other": "%arg Sekunden"
+          }
+        }
+      }
+    ]
+  },
+  "up_6_from_yesterday": {
+    "sample": {
+      "en": "Up 6 from yesterday",
+      "de": "6 mehr als gestern"
+    },
+    "en": "Up %1$lld from yesterday",
+    "de": "%1$lld mehr als gestern",
+    "arguments": [
+      {
+        "name": "increase",
+        "type": "lld",
+        "meaning": "Locale-formatted increase"
+      }
+    ]
+  },
+  "updating_last_synced_07_12": {
+    "sample": {
+      "en": "Updating · last synced 07:12",
+      "de": "Aktualisiere · letzter Sync 07:12"
+    },
+    "en": "Updating · last synced %1$@",
+    "de": "Aktualisiere · letzter Sync %1$@",
+    "arguments": [
+      {
+        "name": "time",
+        "type": "@",
+        "meaning": "Localized clock time"
+      }
+    ]
+  },
+  "version_17_dec_2026": {
+    "sample": {
+      "en": "Version 17 Dec 2026",
+      "de": "Version vom 17. Dez. 2026"
+    },
+    "en": "Version %1$@",
+    "de": "Version vom %1$@",
+    "arguments": [
+      {
+        "name": "date",
+        "type": "@",
+        "meaning": "Localized date with the components and width of the reference"
+      }
+    ]
+  },
+  "yesterday_strength_55_min_effort_7": {
+    "sample": {
+      "en": "Yesterday · Strength · 55 min · effort 7",
+      "de": "Gestern · Kraft · 55 min · Anstrengung 7"
+    },
+    "en": "Yesterday · Strength · %1$@ min · effort %2$lld",
+    "de": "Gestern · Kraft · %1$@ min · Anstrengung %2$lld",
+    "arguments": [
+      {
+        "name": "minutes",
+        "type": "@",
+        "meaning": "Locale-formatted duration in whole minutes"
+      },
+      {
+        "name": "effort",
+        "type": "lld",
+        "meaning": "Locale-formatted effort"
+      }
+    ]
+  },
+  "your_scores_sharpen_over_your_first_7_nights": {
+    "sample": {
+      "en": "Your scores sharpen over your first 7 nights.",
+      "de": "Deine Scores schärfen sich in 7 Nächten."
+    },
+    "en": "Your scores sharpen over your first %#@nights@.",
+    "de": "Deine Scores schärfen sich in %#@nights@.",
+    "arguments": [
+      {
+        "name": "nights",
+        "type": "lld",
+        "meaning": "Count of nights",
+        "plural": {
+          "en": {
+            "one": "%arg night",
+            "other": "%arg nights"
+          },
+          "de": {
+            "one": "%arg Nacht",
+            "other": "%arg Nächten"
+          }
+        }
+      }
+    ]
+  }
+}

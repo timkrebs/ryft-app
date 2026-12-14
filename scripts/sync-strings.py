@@ -83,8 +83,12 @@ def extracted_keys(derived: str, configuration: str, platform: str, target: str)
     for path in glob.glob(os.path.join(archs[0], "*.stringsdata")):
         with open(path) as f:
             data = json.load(f)
-        skipped = skipped_lines(data.get("source", ""))
-        for entry in data.get("tables", {}).get("Localizable", []):
+        source = data.get("source", "")
+        localizable = data.get("tables", {}).get("Localizable", [])
+        if localizable and "/Ryft/Direction/" in "/" + os.path.normpath(source):
+            sys.exit(f'{source}: Direction string without table: "Direction" ({localizable[0]["key"]!r})')
+        skipped = skipped_lines(source)
+        for entry in localizable:
             if entry.get("location", {}).get("startingLine") not in skipped:
                 if entry["key"] not in keys or keys[entry["key"]] is None:
                     keys[entry["key"]] = entry.get("value")
@@ -124,8 +128,11 @@ def main() -> int:
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     stale = False
+    # Validate both targets before writing either catalog.
+    extracted = {target: extracted_keys(args.derived_data, args.configuration, args.platform, target)
+                 for target in TARGETS}
     for target, path in TARGETS.items():
-        keys = extracted_keys(args.derived_data, args.configuration, args.platform, target)
+        keys = extracted[target]
         with open(path) as f:
             catalog = json.load(f)
         strings = catalog["strings"]

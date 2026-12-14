@@ -1,0 +1,735 @@
+<section id="148:1648" name="Deutsch · Beispiel (Modus Deutsch)" x="-80" y="4960" width="3391" height="1052">
+  <frame id="148:1649" name="Today (DE)" x="80" y="130" width="393" height="852">
+    <ellipse id="148:1650" name="Light" x="120" y="-140" width="300" height="240" />
+    <text id="148:1651" name="9:41" x="36" y="20" width="33" height="19" />
+    <frame id="148:1652" name="Island" x="136.5" y="12" width="120" height="34" />
+    <frame id="148:1653" name="Status" x="300" y="22" width="62" height="14" />
+    <text id="148:1659" name="RYFT" x="22" y="66" width="57" height="21" />
+    <ellipse id="148:1660" name="Avatar" x="335" y="58" width="38" height="38" />
+    <text id="148:1661" name="TK" x="346" y="70" width="17" height="15" />
+    <text id="148:1662" name="Sa., 12. Dez." x="22" y="100" width="76" height="16" />
+    <text id="148:1663" name="Heute" x="22" y="116" width="91" height="39" />
+    <instance id="148:1664" name="Tab bar" x="14" y="776" width="363" height="62" />
+    <frame id="148:1665" name="Morning briefing" x="14" y="164" width="365" height="58">
+      <frame id="148:1666" name="Icon tile" x="10" y="10" width="38" height="38">
+        <frame id="148:1667" name="Icon" x="9" y="9" width="20" height="20" />
+      </frame>
+      <text id="148:1669" name="Morgen-Briefing" x="60" y="11" width="112" height="17" />
+      <text id="148:1670" name="Erholung ist hoch. Guter Tag fürs Training." x="60" y="31" width="219" height="13" />
+      <frame id="148:1671" name="Icon" x="335" y="19" width="20" height="20" />
+    </frame>
+    <frame id="148:1673" name="Recovery" x="14" y="232" width="177.5" height="180">
+      <ellipse id="148:1674" name="Light" x="-60" y="-60" width="190" height="170" />
+      <ellipse id="148:1675" name="Light" x="60" y="80" width="190" height="160" />
+      <ellipse id="148:1676" name="Light" x="120" y="140" width="90" height="80" />
+      <text id="148:1677" name="Erholung" x="16" y="14" width="61" height="17" />
+      <frame id="148:1678" name="Chip High" x="124" y="12" width="42" height="20">
+        <text id="148:1679" name="Hoch" x="8" y="4" width="26" height="12" />
+      </frame>
+      <text id="148:1680" name="Score 82" x="14" y="35" width="65" height="63" />
+      <text id="148:1681" name="%" x="81" y="72" width="13" height="18" />
+      <frame id="148:1682" name="HRV bars" x="16" y="100" width="146" height="50" />
+      <text id="148:1698" name="HRV 68" x="16" y="158" width="41" height="13" />
+      <text id="148:1699" name="+9% vs. 7d" x="62" y="158" width="57" height="13" />
+    </frame>
+    <frame id="148:1700" name="Strain" x="201.5" y="232" width="177.5" height="180">
+      <text id="148:1701" name="Belastung" x="16" y="14" width="68" height="17" />
+      <text id="148:1702" name="vom Ziel" x="119" y="17" width="44" height="13" />
+      <text id="148:1703" name="Score 12" x="14" y="35" width="56" height="63" />
+      <text id="148:1704" name="%" x="72" y="72" width="13" height="18" />
+      <frame id="148:1705" name="Optimal range" x="16" y="112" width="146" height="52">
+        <rounded-rectangle id="148:1706" name="Rectangle" x="20" y="0" width="34" height="4" />
+        <ellipse id="148:1707" name="Dot" x="48" y="-4" width="12" height="12" />
+        <text id="148:1708" name="64 – 91%" x="43" y="11" width="60" height="17" />
+        <text id="148:1709" name="OPTIMALER BEREICH" x="38" y="31" width="92" height="11" />
+      </frame>
+    </frame>
+    <frame id="148:1710" name="Sleep" x="14" y="422" width="365" height="206">
+      <text id="148:1711" name="Schlaf" x="18" y="14" width="46" height="18" />
+      <text id="148:1712" name="Ins Bett bis 22:50" x="248" y="16" width="100" height="15" />
+      <text id="148:1713" name="Score 91" x="16" y="37" width="49" height="53" />
+      <text id="148:1714" name="%" x="70" y="66" width="13" height="18" />
+      <text id="148:1715" name="7h 32m" x="95" y="66" width="50" height="17" />
+      <text id="148:1716" name="Wach" x="18" y="97" width="24" height="11" />
+      <text id="148:1717" name="REM" x="18" y="118" width="20" height="11" />
+      <text id="148:1718" name="Leicht" x="18" y="139" width="27" height="11" />
+      <text id="148:1719" name="Tief" x="18" y="160" width="17" height="11" />
+      <frame id="148:1720" name="Sleep stages" x="62" y="94" width="284" height="90">
+        <vector id="148:1721" name="Vector" x="2.5" y="50" width="14.600000381469727" height="0" />
+        <vector id="148:1722" name="Vector" x="19.600000381469727" y="50" width="0" height="21" />
+        <vector id="148:1723" name="Vector" x="22.100000381469727" y="71" width="21.80000114440918" height="0" />
+        <vector id="148:1724" name="Vector" x="46.400001525878906" y="50" width="0" height="21" />
+        <vector id="148:1725" name="Vector" x="48.900001525878906" y="50" width="14.699996948242188" height="0" />
+        <vector id="148:1726" name="Vector" x="66.0999984741211" y="29" width="0" height="21" />
+        <vector id="148:1727" name="Vector" x="68.5999984741211" y="29" width="14.599998474121094" height="0" />
+        <vector id="148:1728" name="Vector" x="85.69999694824219" y="29" width="0" height="21" />
+        <vector id="148:1729" name="Vector" x="88.19999694824219" y="50" width="14.700004577636719" height="0" />
+        <vector id="148:1730" name="Vector" x="105.4000015258789" y="50" width="0" height="21" />
+        <vector id="148:1731" name="Vector" x="107.9000015258789" y="71" width="20" height="0" />
+        <vector id="148:1732" name="Vector" x="130.39999389648438" y="50" width="0" height="21" />
+        <vector id="148:1733" name="Vector" x="132.89999389648438" y="50" width="12.900009155273438" height="0" />
+        <vector id="148:1734" name="Vector" x="148.3000030517578" y="29" width="0" height="21" />
+        <vector id="148:1735" name="Vector" x="150.8000030517578" y="29" width="16.399993896484375" height="0" />
+        <vector id="148:1736" name="Vector" x="169.6999969482422" y="8" width="0" height="21" />
+        <vector id="148:1737" name="Vector" x="168.39999389648438" y="5.5" width="8" height="5" />
+        <vector id="148:1738" name="Vector" x="175" y="8" width="0" height="42" />
+        <vector id="148:1739" name="Vector" x="177.5" y="50" width="18.300003051757812" height="0" />
+        <vector id="148:1740" name="Vector" x="198.3000030517578" y="50" width="0" height="21" />
+        <vector id="148:1741" name="Vector" x="200.8000030517578" y="71" width="16.399993896484375" height="0" />
+        <vector id="148:1742" name="Vector" x="219.6999969482422" y="50" width="0" height="21" />
+        <vector id="148:1743" name="Vector" x="222.1999969482422" y="50" width="9.300003051757812" height="0" />
+        <vector id="148:1744" name="Vector" x="234" y="29" width="0" height="21" />
+        <vector id="148:1745" name="Vector" x="236.5" y="29" width="14.600006103515625" height="0" />
+        <vector id="148:1746" name="Vector" x="253.60000610351562" y="8" width="0" height="21" />
+        <vector id="148:1747" name="Vector" x="252.3000030517578" y="5.5" width="7.9999847412109375" height="5" />
+        <vector id="148:1748" name="Vector" x="259" y="8" width="0" height="42" />
+        <vector id="148:1749" name="Vector" x="261.5" y="50" width="7.5" height="0" />
+        <vector id="148:1750" name="Vector" x="271.5" y="29" width="0" height="21" />
+        <vector id="148:1751" name="Vector" x="274" y="29" width="7.5" height="0" />
+        <vector id="148:1752" name="Vector" x="0" y="86" width="284" height="0" />
+      </frame>
+      <text id="148:1753" name="23:38" x="62" y="186" width="28" height="12" />
+      <text id="148:1754" name="03:00" x="190" y="186" width="28" height="12" />
+      <text id="148:1755" name="07:10" x="321" y="186" width="26" height="12" />
+    </frame>
+    <frame id="148:1756" name="My Focus" x="14" y="638" width="365" height="150">
+      <text id="148:1757" name="Mein Fokus" x="18" y="14" width="83" height="18" />
+      <text id="148:1758" name="Passend zu deinen Zielen" x="18" y="35" width="133" height="13" />
+      <frame id="148:1759" name="HRV" x="8" y="58" width="349" height="48">
+        <frame id="148:1760" name="Icon" x="14" y="14" width="20" height="20" />
+        <text id="148:1762" name="HRV" x="46" y="15" width="30" height="17" />
+        <text id="148:1763" name="68" x="234" y="14" width="20" height="18" />
+        <text id="148:1764" name="ms" x="258" y="18" width="16" height="13" />
+        <text id="148:1765" name="+9%" x="280" y="18" width="24" height="13" />
+        <frame id="148:1766" name="Icon" x="320" y="14" width="20" height="20" />
+      </frame>
+    </frame>
+    <rounded-rectangle id="148:1768" name="Hit Today" x="21" y="782" width="66" height="50" />
+    <rounded-rectangle id="148:1769" name="Hit Train" x="93" y="782" width="66" height="50" />
+    <rounded-rectangle id="148:1770" name="Hit Fuel" x="165" y="782" width="66" height="50" />
+    <rounded-rectangle id="148:1771" name="Hit Health" x="237" y="782" width="66" height="50" />
+    <ellipse id="148:1772" name="Hit Quick Add" x="321" y="779" width="56" height="56" />
+  </frame>
+  <text id="148:1773" name="Today" x="80" y="68" width="64" height="27" />
+  <frame id="148:1774" name="Train (DE)" x="553" y="130" width="393" height="852">
+    <ellipse id="148:1775" name="Light" x="120" y="-140" width="300" height="240" />
+    <text id="148:1776" name="9:41" x="36" y="20" width="33" height="19" />
+    <frame id="148:1777" name="Island" x="136.5" y="12" width="120" height="34" />
+    <frame id="148:1778" name="Status" x="300" y="22" width="62" height="14" />
+    <text id="148:1784" name="RYFT" x="22" y="66" width="57" height="21" />
+    <ellipse id="148:1785" name="Avatar" x="335" y="58" width="38" height="38" />
+    <text id="148:1786" name="TK" x="346" y="70" width="17" height="15" />
+    <text id="148:1787" name="Sa., 12. Dez." x="22" y="100" width="76" height="16" />
+    <text id="148:1788" name="Training" x="22" y="116" width="122" height="39" />
+    <instance id="148:1789" name="Tab bar" x="14" y="776" width="363" height="62" />
+    <frame id="148:1790" name="Steps" x="14" y="164" width="177.5" height="176">
+      <text id="148:1791" name="Schritte" x="16" y="14" width="54" height="17" />
+      <frame id="148:1792" name="Chip 31%" x="127" y="12" width="36" height="20">
+        <text id="148:1793" name="31%" x="8" y="4" width="20" height="12" />
+      </frame>
+      <text id="148:1794" name="Score 3,125" x="15" y="41" width="89" height="44" />
+      <frame id="148:1795" name="Progress" x="16" y="96" width="146" height="38" />
+      <text id="148:1798" name="ZIEL 10.000" x="16" y="150" width="50" height="11" />
+    </frame>
+    <frame id="148:1799" name="Active time" x="201.5" y="164" width="177.5" height="176">
+      <text id="148:1800" name="Aktive Zeit" x="16" y="14" width="74" height="17" />
+      <frame id="148:1801" name="Chip 12%" x="117" y="12" width="46" height="20">
+        <ellipse id="148:1802" name="Ellipse" x="8" y="7" width="6" height="6" />
+        <text id="148:1803" name="12%" x="18" y="4" width="20" height="12" />
+      </frame>
+      <text id="148:1804" name="Score 18" x="15" y="41" width="40" height="44" />
+      <text id="148:1805" name="min" x="61" y="63" width="22" height="16" />
+      <frame id="148:1806" name="Minutes" x="16" y="92" width="146" height="44" />
+      <text id="148:1819" name="ZIEL 150 min" x="16" y="150" width="55" height="11" />
+    </frame>
+    <frame id="148:1820" name="Today" x="14" y="350" width="365" height="172">
+      <text id="148:1821" name="Heute" x="18" y="14" width="44" height="18" />
+      <text id="148:1822" name="2 Aktivitäten" x="276" y="16" width="72" height="15" />
+      <frame id="148:1823" name="Icon tile" x="16" y="48" width="44" height="44">
+        <frame id="148:1824" name="Icon" x="12" y="12" width="20" height="20" />
+      </frame>
+      <text id="148:1826" name="Kraft · Oberkörper" x="74" y="51" width="123" height="17" />
+      <text id="148:1827" name="18:00 · 55 min · RPE 7" x="74" y="72" width="113" height="13" />
+      <ellipse id="148:1828" name="Dot" x="319" y="56" width="28" height="28" />
+      <frame id="148:1829" name="Icon" x="323" y="60" width="20" height="20" />
+      <rounded-rectangle id="148:1831" name="Rectangle" x="74" y="104" width="273" height="1" />
+      <frame id="148:1832" name="Icon tile" x="16" y="114" width="44" height="44">
+        <frame id="148:1833" name="Icon" x="12" y="12" width="20" height="20" />
+      </frame>
+      <text id="148:1836" name="Lauf · 5,0 km" x="74" y="117" width="87" height="17" />
+      <text id="148:1837" name="07:40 · 28 min · 5:36 /km" x="74" y="138" width="130" height="13" />
+      <frame id="148:1838" name="Icon" x="327" y="126" width="20" height="20" />
+    </frame>
+    <frame id="148:1840" name="Strain performance" x="14" y="532" width="365" height="232">
+      <text id="148:1841" name="Belastungsverlauf" x="18" y="14" width="132" height="18" />
+      <frame id="148:1842" name="Chip Last 7 days" x="276" y="12" width="48" height="20">
+        <text id="148:1843" name="7 Tage" x="8" y="4" width="32" height="12" />
+      </frame>
+      <text id="148:1844" name="Score 13.4" x="16" y="41" width="87" height="53" />
+      <ellipse id="148:1845" name="State dot" x="117" y="76" width="6" height="6" />
+      <text id="148:1846" name="+12 % ggü. Vorwoche" x="127" y="71" width="124" height="15" />
+      <frame id="148:1847" name="Trend" x="16" y="104" width="334" height="88">
+        <vector id="148:1848" name="Vector" x="4" y="22" width="322" height="62" />
+        <vector id="148:1849" name="Vector" x="4" y="22" width="322" height="48" />
+        <vector id="148:1850" name="Vector" x="321.5" y="17.5" width="9" height="9" />
+      </frame>
+      <text id="148:1851" name="So" x="13" y="204" width="13" height="12" />
+      <text id="148:1852" name="Mo" x="63" y="204" width="15" height="12" />
+      <text id="148:1853" name="Di" x="116" y="204" width="10" height="12" />
+      <text id="148:1854" name="Mi" x="166" y="204" width="12" height="12" />
+      <text id="148:1855" name="Do" x="219" y="204" width="14" height="12" />
+      <text id="148:1856" name="Fr" x="273.5" y="204" width="10" height="12" />
+      <text id="148:1857" name="Sa" x="327" y="204" width="13" height="12" />
+    </frame>
+    <rounded-rectangle id="148:1858" name="Hit Today" x="21" y="782" width="66" height="50" />
+    <rounded-rectangle id="148:1859" name="Hit Train" x="93" y="782" width="66" height="50" />
+    <rounded-rectangle id="148:1860" name="Hit Fuel" x="165" y="782" width="66" height="50" />
+    <rounded-rectangle id="148:1861" name="Hit Health" x="237" y="782" width="66" height="50" />
+    <ellipse id="148:1862" name="Hit Quick Add" x="321" y="779" width="56" height="56" />
+  </frame>
+  <text id="148:1863" name="Train" x="553" y="68" width="52" height="27" />
+  <frame id="148:1864" name="Fuel (DE)" x="1026" y="130" width="393" height="852">
+    <ellipse id="148:1865" name="Light" x="120" y="-140" width="300" height="240" />
+    <text id="148:1866" name="9:41" x="36" y="20" width="33" height="19" />
+    <frame id="148:1867" name="Island" x="136.5" y="12" width="120" height="34" />
+    <frame id="148:1868" name="Status" x="300" y="22" width="62" height="14" />
+    <text id="148:1874" name="RYFT" x="22" y="66" width="57" height="21" />
+    <ellipse id="148:1875" name="Avatar" x="335" y="58" width="38" height="38" />
+    <text id="148:1876" name="TK" x="346" y="70" width="17" height="15" />
+    <text id="148:1877" name="Sa., 12. Dez." x="22" y="100" width="76" height="16" />
+    <text id="148:1878" name="Ernährung" x="22" y="116" width="157" height="39" />
+    <instance id="148:1879" name="Tab bar" x="14" y="776" width="363" height="62" />
+    <frame id="148:1880" name="Daily balance" x="14" y="164" width="365" height="204">
+      <text id="148:1881" name="Tagesbilanz" x="18" y="14" width="88" height="18" />
+      <text id="148:1882" name="Gegessen" x="18" y="44" width="53" height="13" />
+      <text id="148:1883" name="Score 1,845" x="17" y="59" width="76" height="36" />
+      <text id="148:1884" name="Verbraucht" x="138" y="44" width="58" height="13" />
+      <text id="148:1885" name="Score 2,382" x="137" y="59" width="81" height="36" />
+      <rounded-rectangle id="148:1886" name="Rectangle" x="124" y="46" width="1" height="40" />
+      <text id="148:1887" name="Übrig" x="262" y="44" width="29" height="13" />
+      <text id="148:1888" name="Score 537" x="261" y="59" width="55" height="36" />
+      <rounded-rectangle id="148:1889" name="Rectangle" x="248" y="46" width="1" height="40" />
+      <text id="148:1890" name="Protein" x="18" y="114" width="41" height="15" />
+      <frame id="148:1891" name="Track" x="84" y="117" width="176" height="9" />
+      <text id="148:1893" name="112 / 160 g" x="292" y="115" width="56" height="13" />
+      <text id="148:1894" name="Kohlenh." x="18" y="141" width="49" height="15" />
+      <frame id="148:1895" name="Track" x="84" y="144" width="176" height="9" />
+      <text id="148:1897" name="198 / 260 g" x="288" y="142" width="60" height="13" />
+      <text id="148:1898" name="Fett" x="18" y="168" width="23" height="15" />
+      <frame id="148:1899" name="Track" x="84" y="171" width="176" height="9" />
+      <text id="148:1901" name="64 / 90 g" x="300" y="169" width="48" height="13" />
+    </frame>
+    <frame id="148:1902" name="Meals" x="14" y="378" width="365" height="206">
+      <text id="148:1903" name="Mahlzeiten" x="18" y="14" width="80" height="18" />
+      <frame id="148:1904" name="Chip 1,845 kcal" x="283" y="12" width="64" height="20">
+        <text id="148:1905" name="1,845 kcal" x="8" y="4" width="48" height="12" />
+      </frame>
+      <frame id="148:1906" name="Icon" x="22" y="58" width="20" height="20" />
+      <text id="148:1908" name="Frühstück" x="58" y="50" width="69" height="17" />
+      <text id="148:1909" name="Griech. Joghurt, Beeren, Hafer" x="58" y="70" width="159" height="13" />
+      <frame id="148:1910" name="Chip 420 kcal" x="252" y="57" width="66" height="23">
+        <text id="148:1911" name="420 kcal" x="10" y="5" width="46" height="13" />
+      </frame>
+      <frame id="148:1912" name="Icon" x="327" y="59" width="20" height="20" />
+      <rounded-rectangle id="148:1914" name="Rectangle" x="58" y="95" width="289" height="1" />
+      <frame id="148:1915" name="Icon" x="22" y="110" width="20" height="20" />
+      <text id="148:1917" name="Mittagessen" x="58" y="102" width="85" height="17" />
+      <text id="148:1918" name="Hähnchen-Bowl, Quinoa, Gemüse" x="58" y="122" width="175" height="13" />
+      <frame id="148:1919" name="Chip 640 kcal" x="251" y="109" width="67" height="23">
+        <text id="148:1920" name="640 kcal" x="10" y="5" width="47" height="13" />
+      </frame>
+      <frame id="148:1921" name="Icon" x="327" y="111" width="20" height="20" />
+      <rounded-rectangle id="148:1923" name="Rectangle" x="58" y="147" width="289" height="1" />
+      <frame id="148:1924" name="Icon" x="22" y="162" width="20" height="20" />
+      <text id="148:1926" name="Abendessen" x="58" y="154" width="86" height="17" />
+      <text id="148:1927" name="Lachs, Reis, Brokkoli" x="58" y="174" width="106" height="13" />
+      <frame id="148:1928" name="Chip 785 kcal" x="253" y="161" width="65" height="23">
+        <text id="148:1929" name="785 kcal" x="10" y="5" width="45" height="13" />
+      </frame>
+      <frame id="148:1930" name="Icon" x="327" y="163" width="20" height="20" />
+    </frame>
+    <frame id="148:1932" name="Scan" x="14" y="594" width="85.25" height="78">
+      <frame id="148:1933" name="Icon" x="31.600000381469727" y="16" width="22" height="22" />
+      <text id="148:1937" name="Scannen" x="17.100000381469727" y="48" width="50" height="15" />
+    </frame>
+    <frame id="148:1938" name="Search" x="107.25" y="594" width="85.25" height="78">
+      <frame id="148:1939" name="Icon" x="31.600000381469727" y="16" width="22" height="22" />
+      <text id="148:1942" name="Suchen" x="20.600000381469727" y="48" width="44" height="15" />
+    </frame>
+    <frame id="148:1943" name="Add food" x="200.5" y="594" width="85.25" height="78">
+      <frame id="148:1944" name="Icon" x="31.600000381469727" y="16" width="22" height="22" />
+      <text id="148:1947" name="Hinzufügen" x="9.600000381469727" y="48" width="67" height="15" />
+    </frame>
+    <frame id="148:1948" name="AI log" x="293.75" y="594" width="85.25" height="78">
+      <frame id="148:1949" name="Icon" x="31.600000381469727" y="16" width="22" height="22" />
+      <text id="148:1951" name="KI-Log" x="23.600000381469727" y="48" width="39" height="15" />
+    </frame>
+    <rounded-rectangle id="148:1952" name="Hit Today" x="21" y="782" width="66" height="50" />
+    <rounded-rectangle id="148:1953" name="Hit Train" x="93" y="782" width="66" height="50" />
+    <rounded-rectangle id="148:1954" name="Hit Fuel" x="165" y="782" width="66" height="50" />
+    <rounded-rectangle id="148:1955" name="Hit Health" x="237" y="782" width="66" height="50" />
+    <ellipse id="148:1956" name="Hit Quick Add" x="321" y="779" width="56" height="56" />
+  </frame>
+  <text id="148:1957" name="Fuel" x="1026" y="68" width="44" height="27" />
+  <frame id="148:1958" name="Health (DE)" x="1499" y="130" width="393" height="852">
+    <ellipse id="148:1959" name="Light" x="120" y="-140" width="300" height="240" />
+    <text id="148:1960" name="9:41" x="36" y="20" width="33" height="19" />
+    <frame id="148:1961" name="Island" x="136.5" y="12" width="120" height="34" />
+    <frame id="148:1962" name="Status" x="300" y="22" width="62" height="14" />
+    <text id="148:1968" name="RYFT" x="22" y="66" width="57" height="21" />
+    <ellipse id="148:1969" name="Avatar" x="335" y="58" width="38" height="38" />
+    <text id="148:1970" name="TK" x="346" y="70" width="17" height="15" />
+    <text id="148:1971" name="Sa., 12. Dez." x="22" y="100" width="76" height="16" />
+    <text id="148:1972" name="Gesundheit" x="22" y="116" width="174" height="39" />
+    <instance id="148:1973" name="Tab bar" x="14" y="776" width="363" height="62" />
+    <frame id="148:1974" name="My Focus" x="14" y="164" width="365" height="116">
+      <text id="148:1975" name="Mein Fokus" x="18" y="12" width="83" height="18" />
+      <text id="148:1976" name="Wichtige Messwerte für deine Ziele" x="18" y="34" width="184" height="13" />
+      <frame id="148:1977" name="Icon" x="327" y="18" width="20" height="20" />
+      <frame id="148:1979" name="HRV" x="12" y="58" width="63" height="48">
+        <frame id="148:1980" name="Icon" x="21.5" y="6" width="20" height="20" />
+        <text id="148:1982" name="HRV" x="21" y="30" width="21" height="12" />
+      </frame>
+      <frame id="148:1983" name="RHR" x="81" y="58" width="63" height="48">
+        <frame id="148:1984" name="Icon" x="21.5" y="6" width="20" height="20" />
+        <text id="148:1986" name="Ruhepuls" x="9" y="30" width="45" height="12" />
+      </frame>
+      <frame id="148:1987" name="Sleep" x="150" y="58" width="63" height="48">
+        <frame id="148:1988" name="Icon" x="21.5" y="6" width="20" height="20" />
+        <text id="148:1990" name="Schlaf" x="16" y="30" width="30" height="12" />
+      </frame>
+      <frame id="148:1991" name="SpO₂" x="219" y="58" width="63" height="48">
+        <frame id="148:1992" name="Icon" x="21.5" y="6" width="20" height="20" />
+        <text id="148:1994" name="SpO₂" x="19" y="30" width="25" height="12" />
+      </frame>
+      <frame id="148:1995" name="Temp" x="288" y="58" width="63" height="48">
+        <frame id="148:1996" name="Icon" x="21.5" y="6" width="20" height="20" />
+        <text id="148:1999" name="Temp." x="16" y="30" width="30" height="12" />
+      </frame>
+    </frame>
+    <frame id="148:2000" name="Heart" x="14" y="290" width="365" height="140">
+      <frame id="148:2001" name="Icon" x="16" y="12" width="16" height="16" />
+      <text id="148:2003" name="HRV" x="40" y="11" width="28" height="16" />
+      <text id="148:2004" name="Score 68" x="39" y="32" width="24" height="22" />
+      <text id="148:2005" name="ms" x="66" y="39" width="16" height="13" />
+      <ellipse id="148:2006" name="State dot" x="89" y="43" width="6" height="6" />
+      <text id="148:2007" name="+9% vs. 7d" x="99" y="39" width="58" height="13" />
+      <frame id="148:2008" name="Trend" x="225" y="30" width="124" height="30" />
+      <rounded-rectangle id="148:2011" name="Rectangle" x="16" y="72" width="333" height="1" />
+      <frame id="148:2012" name="Icon" x="16" y="84" width="16" height="16" />
+      <text id="148:2014" name="Ruhepuls" x="40" y="83" width="59" height="16" />
+      <text id="148:2015" name="53" x="40" y="104" width="24" height="22" />
+      <text id="148:2016" name="bpm" x="66" y="111" width="24" height="13" />
+      <ellipse id="148:2017" name="State dot" x="96" y="115" width="6" height="6" />
+      <text id="148:2018" name="−3 bpm vs. 7d" x="106" y="111" width="75" height="13" />
+      <frame id="148:2019" name="Trend" x="225" y="100" width="124" height="30" />
+    </frame>
+    <frame id="148:2022" name="Sleep" x="14" y="440" width="177.5" height="88">
+      <frame id="148:2023" name="Icon" x="14" y="12" width="16" height="16" />
+      <text id="148:2025" name="Schlaf" x="38" y="11" width="40" height="16" />
+      <text id="148:2026" name="7h 32m" x="14" y="38" width="66" height="22" />
+      <ellipse id="148:2027" name="State dot" x="14" y="68" width="6" height="6" />
+      <text id="148:2028" name="91%" x="24" y="64" width="22" height="13" />
+      <frame id="148:2029" name="Bars" x="96" y="44" width="70" height="30" />
+    </frame>
+    <frame id="148:2041" name="SpO₂" x="201.5" y="440" width="177.5" height="88">
+      <frame id="148:2042" name="Icon" x="14" y="12" width="16" height="16" />
+      <text id="148:2044" name="SpO₂" x="38" y="11" width="33" height="16" />
+      <text id="148:2045" name="98%" x="14" y="38" width="39" height="22" />
+      <frame id="148:2046" name="Bars" x="96" y="44" width="70" height="30" />
+    </frame>
+    <frame id="148:2058" name="Temp" x="14" y="538" width="177.5" height="88">
+      <frame id="148:2059" name="Icon" x="14" y="12" width="16" height="16" />
+      <text id="148:2062" name="Temp." x="38" y="11" width="39" height="16" />
+      <text id="148:2063" name="36.5 °C" x="14" y="38" width="66" height="22" />
+      <ellipse id="148:2064" name="State dot" x="14" y="68" width="6" height="6" />
+      <text id="148:2065" name="−0.2 °C vs. 7d" x="24" y="64" width="74" height="13" />
+      <frame id="148:2066" name="Trend" x="100" y="36" width="66" height="26" />
+    </frame>
+    <frame id="148:2069" name="Trends" x="201.5" y="538" width="177.5" height="88">
+      <frame id="148:2070" name="Icon" x="14" y="12" width="16" height="16" />
+      <text id="148:2072" name="Trends" x="38" y="11" width="44" height="16" />
+      <text id="148:2073" name="Alle Messwerte" x="38" y="40" width="88" height="15" />
+      <frame id="148:2074" name="Icon" x="146" y="34" width="20" height="20" />
+    </frame>
+    <frame id="148:2076" name="Measurement timeline" x="14" y="636" width="365" height="132">
+      <text id="148:2077" name="Messverlauf" x="18" y="14" width="90" height="18" />
+      <text id="148:2078" name="Heute" x="18" y="42" width="35" height="15" />
+      <frame id="148:2079" name="Icon tile" x="16" y="66" width="24" height="24">
+        <frame id="148:2080" name="Icon" x="2" y="2" width="20" height="20" />
+      </frame>
+      <text id="148:2082" name="Schlaf" x="50" y="70" width="39" height="16" />
+      <text id="148:2083" name="7h 32m" x="272" y="70" width="47" height="16" />
+      <frame id="148:2084" name="Icon" x="327" y="68" width="20" height="20" />
+    </frame>
+    <rounded-rectangle id="148:2086" name="Hit Today" x="21" y="782" width="66" height="50" />
+    <rounded-rectangle id="148:2087" name="Hit Train" x="93" y="782" width="66" height="50" />
+    <rounded-rectangle id="148:2088" name="Hit Fuel" x="165" y="782" width="66" height="50" />
+    <rounded-rectangle id="148:2089" name="Hit Health" x="237" y="782" width="66" height="50" />
+    <ellipse id="148:2090" name="Hit Quick Add" x="321" y="779" width="56" height="56" />
+  </frame>
+  <text id="148:2091" name="Health" x="1499" y="68" width="69" height="27" />
+  <frame id="148:2092" name="Quick Add (DE)" x="1972" y="130" width="393" height="852">
+    <ellipse id="148:2093" name="Light" x="120" y="-140" width="300" height="240" />
+    <text id="148:2094" name="RYFT" x="22" y="66" width="57" height="21" />
+    <ellipse id="148:2095" name="Avatar" x="335" y="58" width="38" height="38" />
+    <text id="148:2096" name="TK" x="346" y="70" width="17" height="15" />
+    <text id="148:2097" name="Sa., 12. Dez." x="22" y="100" width="76" height="16" />
+    <text id="148:2098" name="Heute" x="22" y="116" width="91" height="39" />
+    <instance id="148:2099" name="Tab bar" x="14" y="776" width="363" height="62" />
+    <frame id="148:2100" name="Morning briefing" x="14" y="164" width="365" height="58">
+      <frame id="148:2101" name="Icon tile" x="10" y="10" width="38" height="38">
+        <frame id="148:2102" name="Icon" x="9" y="9" width="20" height="20" />
+      </frame>
+      <text id="148:2104" name="Morgen-Briefing" x="60" y="11" width="112" height="17" />
+      <text id="148:2105" name="Erholung ist hoch. Guter Tag fürs Training." x="60" y="31" width="219" height="13" />
+      <frame id="148:2106" name="Icon" x="335" y="19" width="20" height="20" />
+    </frame>
+    <frame id="148:2108" name="Recovery" x="14" y="232" width="177.5" height="180">
+      <ellipse id="148:2109" name="Light" x="-60" y="-60" width="190" height="170" />
+      <ellipse id="148:2110" name="Light" x="60" y="80" width="190" height="160" />
+      <ellipse id="148:2111" name="Light" x="120" y="140" width="90" height="80" />
+      <text id="148:2112" name="Erholung" x="16" y="14" width="61" height="17" />
+      <frame id="148:2113" name="Chip High" x="124" y="12" width="42" height="20">
+        <text id="148:2114" name="Hoch" x="8" y="4" width="26" height="12" />
+      </frame>
+      <text id="148:2115" name="Score 82" x="14" y="35" width="65" height="63" />
+      <text id="148:2116" name="%" x="81" y="72" width="13" height="18" />
+      <frame id="148:2117" name="HRV bars" x="16" y="100" width="146" height="50" />
+      <text id="148:2192" name="HRV 68" x="16" y="158" width="41" height="13" />
+      <text id="148:2193" name="+9% vs. 7d" x="62" y="158" width="57" height="13" />
+    </frame>
+    <frame id="148:2194" name="Strain" x="201.5" y="232" width="177.5" height="180">
+      <text id="148:2195" name="Belastung" x="16" y="14" width="68" height="17" />
+      <text id="148:2196" name="vom Ziel" x="119" y="17" width="44" height="13" />
+      <text id="148:2197" name="Score 12" x="14" y="35" width="56" height="63" />
+      <text id="148:2198" name="%" x="72" y="72" width="13" height="18" />
+      <frame id="148:2199" name="Optimal range" x="16" y="112" width="146" height="52">
+        <rounded-rectangle id="148:2200" name="Rectangle" x="20" y="0" width="34" height="4" />
+        <ellipse id="148:2201" name="Dot" x="48" y="-4" width="12" height="12" />
+        <text id="148:2202" name="64 – 91%" x="43" y="11" width="60" height="17" />
+        <text id="148:2203" name="OPTIMALER BEREICH" x="38" y="31" width="92" height="11" />
+      </frame>
+    </frame>
+    <frame id="148:2204" name="Sleep" x="14" y="422" width="365" height="206">
+      <text id="148:2205" name="Schlaf" x="18" y="14" width="46" height="18" />
+      <text id="148:2206" name="Ins Bett bis 22:50" x="248" y="16" width="100" height="15" />
+      <text id="148:2207" name="Score 91" x="16" y="37" width="49" height="53" />
+      <text id="148:2208" name="%" x="70" y="66" width="13" height="18" />
+      <text id="148:2209" name="7h 32m" x="95" y="66" width="50" height="17" />
+      <text id="148:2210" name="Wach" x="18" y="97" width="24" height="11" />
+      <text id="148:2211" name="REM" x="18" y="118" width="20" height="11" />
+      <text id="148:2212" name="Leicht" x="18" y="139" width="27" height="11" />
+      <text id="148:2213" name="Tief" x="18" y="160" width="17" height="11" />
+      <frame id="148:2214" name="Sleep stages" x="62" y="94" width="284" height="90">
+        <vector id="148:2215" name="Vector" x="2.5" y="50" width="14.600000381469727" height="0" />
+        <vector id="148:2216" name="Vector" x="19.600000381469727" y="50" width="0" height="21" />
+        <vector id="148:2217" name="Vector" x="22.100000381469727" y="71" width="21.80000114440918" height="0" />
+        <vector id="148:2218" name="Vector" x="46.400001525878906" y="50" width="0" height="21" />
+        <vector id="148:2219" name="Vector" x="48.900001525878906" y="50" width="14.699996948242188" height="0" />
+        <vector id="148:2220" name="Vector" x="66.0999984741211" y="29" width="0" height="21" />
+        <vector id="148:2221" name="Vector" x="68.5999984741211" y="29" width="14.599998474121094" height="0" />
+        <vector id="148:2222" name="Vector" x="85.69999694824219" y="29" width="0" height="21" />
+        <vector id="148:2223" name="Vector" x="88.19999694824219" y="50" width="14.700004577636719" height="0" />
+        <vector id="148:2224" name="Vector" x="105.4000015258789" y="50" width="0" height="21" />
+        <vector id="148:2225" name="Vector" x="107.9000015258789" y="71" width="20" height="0" />
+        <vector id="148:2226" name="Vector" x="130.39999389648438" y="50" width="0" height="21" />
+        <vector id="148:2227" name="Vector" x="132.89999389648438" y="50" width="12.900009155273438" height="0" />
+        <vector id="148:2228" name="Vector" x="148.3000030517578" y="29" width="0" height="21" />
+        <vector id="148:2229" name="Vector" x="150.8000030517578" y="29" width="16.399993896484375" height="0" />
+        <vector id="148:2230" name="Vector" x="169.6999969482422" y="8" width="0" height="21" />
+        <vector id="148:2231" name="Vector" x="168.39999389648438" y="5.5" width="8" height="5" />
+        <vector id="148:2232" name="Vector" x="175" y="8" width="0" height="42" />
+        <vector id="148:2233" name="Vector" x="177.5" y="50" width="18.300003051757812" height="0" />
+        <vector id="148:2234" name="Vector" x="198.3000030517578" y="50" width="0" height="21" />
+        <vector id="148:2235" name="Vector" x="200.8000030517578" y="71" width="16.399993896484375" height="0" />
+        <vector id="148:2236" name="Vector" x="219.6999969482422" y="50" width="0" height="21" />
+        <vector id="148:2237" name="Vector" x="222.1999969482422" y="50" width="9.300003051757812" height="0" />
+        <vector id="148:2238" name="Vector" x="234" y="29" width="0" height="21" />
+        <vector id="148:2239" name="Vector" x="236.5" y="29" width="14.600006103515625" height="0" />
+        <vector id="148:2240" name="Vector" x="253.60000610351562" y="8" width="0" height="21" />
+        <vector id="148:2241" name="Vector" x="252.3000030517578" y="5.5" width="7.9999847412109375" height="5" />
+        <vector id="148:2242" name="Vector" x="259" y="8" width="0" height="42" />
+        <vector id="148:2243" name="Vector" x="261.5" y="50" width="7.5" height="0" />
+        <vector id="148:2244" name="Vector" x="271.5" y="29" width="0" height="21" />
+        <vector id="148:2245" name="Vector" x="274" y="29" width="7.5" height="0" />
+        <vector id="148:2246" name="Vector" x="0" y="86" width="284" height="0" />
+      </frame>
+      <text id="148:2247" name="23:38" x="62" y="186" width="28" height="12" />
+      <text id="148:2248" name="03:00" x="190" y="186" width="28" height="12" />
+      <text id="148:2249" name="07:10" x="321" y="186" width="26" height="12" />
+    </frame>
+    <frame id="148:2250" name="My Focus" x="14" y="638" width="365" height="150">
+      <text id="148:2251" name="Mein Fokus" x="18" y="14" width="83" height="18" />
+      <text id="148:2252" name="Passend zu deinen Zielen" x="18" y="35" width="133" height="13" />
+      <frame id="148:2253" name="HRV" x="8" y="58" width="349" height="48">
+        <frame id="148:2254" name="Icon" x="14" y="14" width="20" height="20" />
+        <text id="148:2256" name="HRV" x="46" y="15" width="30" height="17" />
+        <text id="148:2257" name="68" x="234" y="14" width="20" height="18" />
+        <text id="148:2258" name="ms" x="258" y="18" width="16" height="13" />
+        <text id="148:2259" name="+9%" x="280" y="18" width="24" height="13" />
+        <frame id="148:2260" name="Icon" x="320" y="14" width="20" height="20" />
+      </frame>
+    </frame>
+    <rounded-rectangle id="148:2262" name="Dim" x="0" y="0" width="393" height="852" />
+    <text id="148:2263" name="9:41" x="36" y="20" width="33" height="19" />
+    <frame id="148:2264" name="Island" x="136.5" y="12" width="120" height="34" />
+    <frame id="148:2265" name="Status" x="300" y="22" width="62" height="14" />
+    <frame id="148:2271" name="Quick Add sheet" x="0" y="290" width="393" height="562">
+      <rounded-rectangle id="148:2272" name="Grabber" x="178.5" y="8" width="36" height="5" />
+      <text id="148:2273" name="Schnell-Log" x="22" y="28" width="137" height="29" />
+      <text id="148:2274" name="Workout, Mahlzeit oder Notiz loggen" x="22" y="61" width="224" height="16" />
+      <ellipse id="148:2275" name="Close" x="335" y="28" width="36" height="36" />
+      <frame id="148:2276" name="Icon x" x="343" y="36" width="20" height="20" />
+      <frame id="148:2279" name="AI log field" x="16" y="94" width="361" height="54">
+        <frame id="148:2280" name="Icon sparkle" x="16" y="17" width="20" height="20" />
+        <text id="148:2284" name="Mahlzeit oder Workout beschreiben…" x="46" y="18" width="264" height="18" />
+        <ellipse id="148:2285" name="Send" x="315" y="8" width="38" height="38" />
+        <frame id="148:2286" name="Icon up" x="324" y="17" width="20" height="20" />
+      </frame>
+      <text id="148:2289" name="Zuletzt" x="22" y="382" width="52" height="18" />
+      <frame id="148:2290" name="Icon tile" x="16" y="410" width="40" height="40">
+        <frame id="148:2291" name="Icon dumbbell" x="10" y="10" width="20" height="20" />
+      </frame>
+      <text id="148:2294" name="Kraft · Oberkörper" x="68" y="412" width="123" height="17" />
+      <text id="148:2295" name="55 min · RPE 7" x="68" y="432" width="75" height="13" />
+      <ellipse id="148:2296" name="Add again" x="341" y="412" width="36" height="36" />
+      <frame id="148:2297" name="Icon plus" x="349" y="420" width="20" height="20" />
+      <rounded-rectangle id="148:2300" name="Hairline" x="68" y="461" width="309" height="1" />
+      <frame id="148:2301" name="Icon tile" x="16" y="472" width="40" height="40">
+        <frame id="148:2302" name="Icon bowl" x="10" y="10" width="20" height="20" />
+      </frame>
+      <text id="148:2306" name="Griech. Joghurt, Beeren, Hafer" x="68" y="474" width="206" height="17" />
+      <text id="148:2307" name="Frühstück · 420 kcal" x="68" y="494" width="106" height="13" />
+      <ellipse id="148:2308" name="Add again" x="341" y="474" width="36" height="36" />
+      <frame id="148:2309" name="Icon plus" x="349" y="482" width="20" height="20" />
+      <rounded-rectangle id="148:2312" name="Home indicator" x="129.5" y="549" width="134" height="5" />
+      <frame id="148:2313" name="Start workout" x="16" y="162" width="113" height="96">
+        <ellipse id="148:2314" name="Icon bg" x="14" y="14" width="40" height="40" />
+        <frame id="148:2315" name="Icon/dumbbell" x="24" y="24" width="20" height="20" />
+        <text id="148:2318" name="Workout" x="30" y="66" width="54" height="16" />
+      </frame>
+      <frame id="148:2319" name="Add activity" x="140" y="162" width="113" height="96">
+        <ellipse id="148:2320" name="Icon bg" x="14" y="14" width="40" height="40" />
+        <frame id="148:2321" name="Icon/run" x="24" y="24" width="20" height="20" />
+        <text id="148:2325" name="Aktivität" x="14" y="66" width="54" height="16" />
+      </frame>
+      <frame id="148:2326" name="Log meal" x="264" y="162" width="113" height="96">
+        <ellipse id="148:2327" name="Icon bg" x="14" y="14" width="40" height="40" />
+        <frame id="148:2328" name="Icon/bowl" x="24" y="24" width="20" height="20" />
+        <text id="148:2332" name="Mahlzeit" x="14" y="66" width="54" height="16" />
+      </frame>
+      <frame id="148:2333" name="Scan barcode" x="16" y="268" width="113" height="96">
+        <ellipse id="148:2334" name="Icon bg" x="14" y="14" width="40" height="40" />
+        <frame id="148:2335" name="Icon/scan" x="24" y="24" width="20" height="20" />
+        <text id="148:2339" name="Barcode" x="31" y="66" width="53" height="16" />
+      </frame>
+      <frame id="148:2340" name="Journal" x="140" y="268" width="113" height="96">
+        <ellipse id="148:2341" name="Icon bg" x="14" y="14" width="40" height="40" />
+        <frame id="148:2342" name="Icon/note" x="24" y="24" width="20" height="20" />
+        <text id="148:2346" name="Journal" x="14" y="66" width="48" height="16" />
+      </frame>
+      <frame id="148:2347" name="Add sleep" x="264" y="268" width="113" height="96">
+        <ellipse id="148:2348" name="Icon bg" x="14" y="14" width="40" height="40" />
+        <frame id="148:2349" name="Icon/moon" x="24" y="24" width="20" height="20" />
+        <text id="148:2352" name="Schlaf" x="14" y="66" width="40" height="16" />
+      </frame>
+    </frame>
+  </frame>
+  <frame id="148:2353" name="Sleep detail (DE)" x="2445" y="130" width="393" height="852">
+    <ellipse id="148:2354" name="Light" x="120" y="-140" width="300" height="240" />
+    <text id="148:2355" name="9:41" x="36" y="20" width="33" height="19" />
+    <frame id="148:2356" name="Island" x="136.5" y="12" width="120" height="34" />
+    <frame id="148:2357" name="Status" x="300" y="22" width="62" height="14" />
+    <text id="148:2363" name="Date" x="22" y="100" width="166" height="16" />
+    <text id="148:2364" name="Schlaf" x="22" y="116" width="95" height="39" />
+    <frame id="148:2365" name="Tonight" x="14" y="164" width="365" height="58">
+      <frame id="148:2366" name="Icon tile" x="10" y="10" width="38" height="38">
+        <frame id="148:2367" name="Icon moon" x="9" y="9" width="20" height="20" />
+      </frame>
+      <text id="148:2370" name="Ins Bett bis 22:50" x="60" y="11" width="119" height="17" />
+      <text id="148:2371" name="Hint" x="60" y="31" width="187" height="13" />
+      <frame id="148:2372" name="Icon" x="335" y="19" width="20" height="20" />
+    </frame>
+    <frame id="148:2374" name="Sleep score" x="14" y="232" width="365" height="206">
+      <text id="148:2375" name="Schlaf-Score" x="18" y="14" width="95" height="18" />
+      <text id="148:2376" name="Window" x="272" y="16" width="77" height="15" />
+      <text id="148:2377" name="Score 91" x="16" y="37" width="49" height="53" />
+      <text id="148:2378" name="%" x="70" y="66" width="13" height="18" />
+      <text id="148:2379" name="7h 32m" x="95" y="66" width="50" height="17" />
+      <text id="148:2380" name="Wach" x="18" y="97" width="24" height="11" />
+      <text id="148:2381" name="REM" x="18" y="118" width="20" height="11" />
+      <text id="148:2382" name="Leicht" x="18" y="139" width="27" height="11" />
+      <text id="148:2383" name="Tief" x="18" y="160" width="17" height="11" />
+      <frame id="148:2384" name="Sleep stages" x="62" y="94" width="284" height="90">
+        <vector id="148:2385" name="Vector" x="2.5" y="50" width="14.600000381469727" height="0" />
+        <vector id="148:2386" name="Vector" x="19.600000381469727" y="50" width="0" height="21" />
+        <vector id="148:2387" name="Vector" x="22.100000381469727" y="71" width="21.80000114440918" height="0" />
+        <vector id="148:2388" name="Vector" x="46.400001525878906" y="50" width="0" height="21" />
+        <vector id="148:2389" name="Vector" x="48.900001525878906" y="50" width="14.699996948242188" height="0" />
+        <vector id="148:2390" name="Vector" x="66.0999984741211" y="29" width="0" height="21" />
+        <vector id="148:2391" name="Vector" x="68.5999984741211" y="29" width="14.599998474121094" height="0" />
+        <vector id="148:2392" name="Vector" x="85.69999694824219" y="29" width="0" height="21" />
+        <vector id="148:2393" name="Vector" x="88.19999694824219" y="50" width="14.700004577636719" height="0" />
+        <vector id="148:2394" name="Vector" x="105.4000015258789" y="50" width="0" height="21" />
+        <vector id="148:2395" name="Vector" x="107.9000015258789" y="71" width="20" height="0" />
+        <vector id="148:2396" name="Vector" x="130.39999389648438" y="50" width="0" height="21" />
+        <vector id="148:2397" name="Vector" x="132.89999389648438" y="50" width="12.900009155273438" height="0" />
+        <vector id="148:2398" name="Vector" x="148.3000030517578" y="29" width="0" height="21" />
+        <vector id="148:2399" name="Vector" x="150.8000030517578" y="29" width="16.399993896484375" height="0" />
+        <vector id="148:2400" name="Vector" x="169.6999969482422" y="8" width="0" height="21" />
+        <vector id="148:2401" name="Vector" x="168.39999389648438" y="5.5" width="8" height="5" />
+        <vector id="148:2402" name="Vector" x="175" y="8" width="0" height="42" />
+        <vector id="148:2403" name="Vector" x="177.5" y="50" width="18.300003051757812" height="0" />
+        <vector id="148:2404" name="Vector" x="198.3000030517578" y="50" width="0" height="21" />
+        <vector id="148:2405" name="Vector" x="200.8000030517578" y="71" width="16.399993896484375" height="0" />
+        <vector id="148:2406" name="Vector" x="219.6999969482422" y="50" width="0" height="21" />
+        <vector id="148:2407" name="Vector" x="222.1999969482422" y="50" width="9.300003051757812" height="0" />
+        <vector id="148:2408" name="Vector" x="234" y="29" width="0" height="21" />
+        <vector id="148:2409" name="Vector" x="236.5" y="29" width="14.600006103515625" height="0" />
+        <vector id="148:2410" name="Vector" x="253.60000610351562" y="8" width="0" height="21" />
+        <vector id="148:2411" name="Vector" x="252.3000030517578" y="5.5" width="7.9999847412109375" height="5" />
+        <vector id="148:2412" name="Vector" x="259" y="8" width="0" height="42" />
+        <vector id="148:2413" name="Vector" x="261.5" y="50" width="7.5" height="0" />
+        <vector id="148:2414" name="Vector" x="271.5" y="29" width="0" height="21" />
+        <vector id="148:2415" name="Vector" x="274" y="29" width="7.5" height="0" />
+        <vector id="148:2416" name="Vector" x="0" y="86" width="284" height="0" />
+      </frame>
+      <text id="148:2417" name="23:38" x="62" y="186" width="28" height="12" />
+      <text id="148:2418" name="03:00" x="190" y="186" width="28" height="12" />
+      <text id="148:2419" name="07:10" x="321" y="186" width="26" height="12" />
+    </frame>
+    <ellipse id="148:2420" name="Back" x="16" y="54" width="40" height="40" />
+    <frame id="148:2421" name="Icon left" x="25" y="64" width="20" height="20" />
+    <frame id="148:2424" name="Stages" x="14" y="448" width="365" height="150">
+      <text id="148:2425" name="Phasen" x="18" y="14" width="54" height="18" />
+      <text id="148:2426" name="7 h 32 min gesamt" x="242" y="16" width="105" height="15" />
+      <ellipse id="148:2427" name="Dot" x="18" y="50" width="8" height="8" />
+      <text id="148:2428" name="Wach" x="34" y="46" width="32" height="15" />
+      <frame id="148:2429" name="Track" x="92" y="51" width="150" height="6" />
+      <text id="148:2431" name="14m" x="281" y="46" width="25" height="15" />
+      <text id="148:2432" name="3%" x="329" y="46" width="18" height="15" />
+      <ellipse id="148:2433" name="Dot" x="18" y="75" width="8" height="8" />
+      <text id="148:2434" name="REM" x="34" y="71" width="26" height="15" />
+      <frame id="148:2435" name="Track" x="92" y="76" width="150" height="6" />
+      <text id="148:2437" name="1h 44m" x="263" y="71" width="43" height="15" />
+      <text id="148:2438" name="23%" x="322" y="71" width="25" height="15" />
+      <ellipse id="148:2439" name="Dot" x="18" y="100" width="8" height="8" />
+      <text id="148:2440" name="Leicht" x="34" y="96" width="35" height="15" />
+      <frame id="148:2441" name="Track" x="92" y="101" width="150" height="6" />
+      <text id="148:2443" name="3h 46m" x="261" y="96" width="45" height="15" />
+      <text id="148:2444" name="50%" x="322" y="96" width="25" height="15" />
+      <ellipse id="148:2445" name="Dot" x="18" y="125" width="8" height="8" />
+      <text id="148:2446" name="Tief" x="34" y="121" width="22" height="15" />
+      <frame id="148:2447" name="Track" x="92" y="126" width="150" height="6" />
+      <text id="148:2449" name="1h 48m" x="263" y="121" width="43" height="15" />
+      <text id="148:2450" name="24%" x="322" y="121" width="25" height="15" />
+    </frame>
+    <frame id="148:2451" name="Efficiency" x="14" y="608" width="178" height="76">
+      <frame id="148:2452" name="Icon gauge" x="14" y="12" width="16" height="16" />
+      <text id="148:2456" name="Effizienz" x="38" y="11" width="55" height="16" />
+      <text id="148:2457" name="97" x="14" y="39" width="22" height="22" />
+      <text id="148:2458" name="%" x="39" y="46" width="9" height="13" />
+      <ellipse id="148:2459" name="State dot" x="97" y="50" width="6" height="6" />
+      <text id="148:2460" name="+2% vs. 7d" x="107" y="46" width="57" height="13" />
+    </frame>
+    <frame id="148:2461" name="HRV" x="202" y="608" width="178" height="76">
+      <frame id="148:2462" name="Icon pulse" x="14" y="12" width="16" height="16" />
+      <text id="148:2465" name="HRV" x="38" y="11" width="28" height="16" />
+      <text id="148:2466" name="68" x="14" y="39" width="24" height="22" />
+      <text id="148:2467" name="ms" x="41" y="46" width="16" height="13" />
+      <ellipse id="148:2468" name="State dot" x="96" y="50" width="6" height="6" />
+      <text id="148:2469" name="+9% vs. 7d" x="106" y="46" width="58" height="13" />
+    </frame>
+    <frame id="148:2470" name="Resp. rate" x="14" y="692" width="178" height="76">
+      <frame id="148:2471" name="Icon wind" x="14" y="12" width="16" height="16" />
+      <text id="148:2474" name="Atemfrequenz" x="38" y="11" width="90" height="16" />
+      <text id="148:2475" name="14.2" x="14" y="39" width="37" height="22" />
+      <text id="148:2476" name="/min" x="54" y="46" width="23" height="13" />
+      <text id="148:2477" name="Stabil" x="134" y="46" width="30" height="13" />
+    </frame>
+    <frame id="148:2478" name="Sleep debt" x="202" y="692" width="178" height="76">
+      <frame id="148:2479" name="Icon clock" x="14" y="12" width="16" height="16" />
+      <text id="148:2483" name="Schlafschuld" x="38" y="11" width="82" height="16" />
+      <text id="148:2484" name="0h 20m" x="14" y="39" width="67" height="22" />
+      <ellipse id="148:2485" name="State dot" x="90" y="50" width="6" height="6" />
+      <text id="148:2486" name="−25m vs. 7d" x="100" y="46" width="64" height="13" />
+    </frame>
+    <instance id="148:2487" name="Tab bar" x="14" y="776" width="363" height="62" />
+    <rounded-rectangle id="148:2488" name="Hit Today" x="21" y="782" width="66" height="50" />
+    <rounded-rectangle id="148:2489" name="Hit Train" x="93" y="782" width="66" height="50" />
+    <rounded-rectangle id="148:2490" name="Hit Fuel" x="165" y="782" width="66" height="50" />
+    <rounded-rectangle id="148:2491" name="Hit Health" x="237" y="782" width="66" height="50" />
+    <ellipse id="148:2492" name="Hit Quick Add" x="321" y="779" width="56" height="56" />
+  </frame>
+  <text id="148:2493" name="Quick Add" x="1972" y="68" width="108" height="27" />
+  <text id="148:2494" name="Sleep detail" x="2445" y="68" width="122" height="27" />
+  <frame id="148:2495" name="Recovery detail (DE)" x="2918" y="130" width="393" height="852">
+    <ellipse id="148:2496" name="Light" x="120" y="-140" width="300" height="240" />
+    <text id="148:2497" name="9:41" x="36" y="20" width="33" height="19" />
+    <frame id="148:2498" name="Island" x="136.5" y="12" width="120" height="34" />
+    <frame id="148:2499" name="Status" x="300" y="22" width="62" height="14" />
+    <instance id="148:2505" name="Back" x="16" y="54" width="40" height="40" />
+    <text id="148:2506" name="Heute · Sa., 12. Dez." x="22" y="100" width="124" height="16" />
+    <text id="148:2507" name="Erholung" x="22" y="116" width="135" height="39" />
+    <frame id="148:2508" name="Briefing" x="14" y="164" width="365" height="58">
+      <frame id="148:2509" name="Icon tile" x="10" y="10" width="38" height="38">
+        <frame id="148:2510" name="Icon/sun" x="9" y="9" width="20" height="20" />
+      </frame>
+      <text id="148:2514" name="Erholung ist hoch" x="60" y="11" width="118" height="17" />
+      <text id="148:2515" name="Guter Tag für eine harte Einheit." x="60" y="31" width="166" height="13" />
+    </frame>
+    <frame id="148:2516" name="Recovery score" x="14" y="232" width="365" height="150">
+      <ellipse id="148:2517" name="Light" x="210" y="60" width="220" height="220" />
+      <text id="148:2518" name="Erholung" x="16" y="14" width="61" height="17" />
+      <frame id="148:2519" name="Chip High" x="310" y="12" width="39" height="20">
+        <text id="148:2520" name="Hoch" x="6" y="4" width="26" height="12" />
+      </frame>
+      <text id="148:2521" name="82" x="14" y="34" width="65" height="63" />
+      <text id="148:2522" name="%" x="82" y="66" width="13" height="18" />
+      <text id="148:2523" name="6 mehr als gestern" x="16" y="120" width="99" height="13" />
+      <frame id="148:2524" name="Bars" x="188" y="66" width="161" height="64" />
+      <text id="148:2539" name="Letzte 14 Tage" x="279" y="40" width="70" height="12" />
+    </frame>
+    <frame id="148:2540" name="What moved it" x="14" y="392" width="365" height="226">
+      <text id="148:2541" name="Was sie bewegt hat" x="18" y="14" width="142" height="18" />
+      <text id="148:2542" name="ggü. deinem üblichen Bereich" x="179" y="16" width="168" height="15" />
+      <text id="148:2543" name="HRV" x="18" y="52" width="27" height="16" />
+      <frame id="148:2544" name="Ruler" x="136" y="50" width="130" height="20" />
+      <text id="148:2548" name="68 ms" x="308" y="52" width="39" height="16" />
+      <rounded-rectangle id="148:2549" name="Hairline" x="18" y="80" width="329" height="1" />
+      <text id="148:2550" name="Ruhepuls" x="18" y="94" width="58" height="16" />
+      <frame id="148:2551" name="Ruler" x="136" y="92" width="130" height="20" />
+      <text id="148:2555" name="53 bpm" x="299" y="94" width="48" height="16" />
+      <rounded-rectangle id="148:2556" name="Hairline" x="18" y="122" width="329" height="1" />
+      <text id="148:2557" name="Schlaf" x="18" y="136" width="39" height="16" />
+      <frame id="148:2558" name="Ruler" x="136" y="134" width="130" height="20" />
+      <text id="148:2562" name="91 %" x="318" y="136" width="29" height="16" />
+      <rounded-rectangle id="148:2563" name="Hairline" x="18" y="164" width="329" height="1" />
+      <text id="148:2564" name="Last gestern" x="18" y="178" width="78" height="16" />
+      <frame id="148:2565" name="Ruler" x="136" y="176" width="130" height="20" />
+      <text id="148:2569" name="13.4" x="320" y="178" width="27" height="16" />
+    </frame>
+    <frame id="148:2570" name="Resp. rate" x="14" y="628" width="178" height="76">
+      <frame id="148:2571" name="Icon/wind" x="14" y="12" width="16" height="16" />
+      <text id="148:2574" name="Atemfrequenz" x="38" y="11" width="90" height="16" />
+      <text id="148:2575" name="14.2" x="14" y="39" width="37" height="22" />
+      <text id="148:2576" name="/min" x="54" y="46" width="23" height="13" />
+      <text id="148:2577" name="Stabil" x="134" y="46" width="30" height="13" />
+    </frame>
+    <frame id="148:2578" name="Skin temp" x="202" y="628" width="178" height="76">
+      <frame id="148:2579" name="Icon/thermo" x="14" y="12" width="16" height="16" />
+      <text id="148:2582" name="Hauttemp." x="38" y="11" width="67" height="16" />
+      <text id="148:2583" name="−0.2" x="14" y="39" width="41" height="22" />
+      <text id="148:2584" name="°C" x="58" y="46" width="13" height="13" />
+      <text id="148:2585" name="Im Bereich" x="108" y="46" width="56" height="13" />
+    </frame>
+    <instance id="148:2586" name="Tab bar" x="14" y="776" width="363" height="62" />
+    <rounded-rectangle id="148:2587" name="Hit Today" x="21" y="782" width="66" height="50" />
+    <rounded-rectangle id="148:2588" name="Hit Train" x="93" y="782" width="66" height="50" />
+    <rounded-rectangle id="148:2589" name="Hit Fuel" x="165" y="782" width="66" height="50" />
+    <rounded-rectangle id="148:2590" name="Hit Health" x="237" y="782" width="66" height="50" />
+    <ellipse id="148:2591" name="Hit Quick Add" x="321" y="779" width="56" height="56" />
+  </frame>
+  <text id="148:2592" name="Recovery detail" x="2918" y="68" width="161" height="27" />
+</section>

@@ -1,0 +1,69 @@
+#if DEBUG
+import SwiftUI
+
+enum DirectionEmptyJournal: String { case train, fuel, health }
+
+struct DirectionEmptyTab: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let tab: DirectionEmptyJournal
+    var showDevice: () -> Void = {}
+    @Environment(\.directionOpen) private var open
+
+    var body: some View {
+        VStack(spacing: DirectionSpacing.cardGap) {
+            switch tab {
+            case .train: train
+            case .fuel: fuel
+            case .health:
+                DirectionEmptyState(title: Text("your_measurements_appear_here", tableName: "Direction"),
+                                    message: Text("after_your_first_night_with_a_device_hrv_res", tableName: "Direction"),
+                                    icon: .pulse, layout: .health, action: ("check_devices", { open(.devices) }))
+            }
+        }
+    }
+
+    @ViewBuilder private var train: some View {
+        let fixture = DirectionDeviceFixtures.device.train
+        DirectionDetailPair {
+            DirectionMetricTile("steps", icon: .walk, value: DirectionStateFixtures.emptyCount.formatted(),
+                                unit: DirectionDetailFormat.text("of_10_000", fixture.stepGoal.formatted()), delta: "", state: nil)
+            DirectionMetricTile("active_time", icon: .clock, value: DirectionStateFixtures.emptyCount.formatted(),
+                                unit: DirectionDetailFormat.text("of_150_min", fixture.minuteGoal.formatted()), delta: "", state: nil)
+        }
+        DirectionEmptyState(title: Text("no_activity_yet", tableName: "Direction"),
+                            message: Text("start_a_workout_or_add_one_you_did_earlier", tableName: "Direction"), icon: .dumbbell,
+                            layout: .train, heading: "today", action: ("start_workout", {
+                                showDevice()
+                                open(.selectActivity)
+                            }))
+        DirectionDetailCard(height: DirectionStateMetrics.trendHeight) {
+            Text("strain_performance", tableName: "Direction").directionText(.cardTitle)
+                .frame(minHeight: DirectionStateMetrics.trendTitleSlot, alignment: .top)
+            Text("your_trend_appears_after_your_first_workout", tableName: "Direction").directionText(.label)
+                .foregroundStyle(DirectionColor.muted).frame(minHeight: DirectionStateMetrics.trendBodySlot, alignment: .top)
+            Capsule().fill(DirectionColor.cloud).frame(height: DirectionStateMetrics.nightBarHeight).accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder private var fuel: some View {
+        DirectionEmptyState(title: Text("nothing_logged_yet", tableName: "Direction"),
+                            message: Text("log_your_first_meal_to_see_today_s_balance", tableName: "Direction"),
+                            icon: .bowl, layout: .fuel, heading: "daily_balance", action: ("log_meal", showDevice))
+        DirectionCard {
+            VStack(spacing: 0) {
+                let meals = DirectionDeviceFixtures.device.fuel.meals
+                ForEach(meals.indices, id: \.self) { index in
+                    DirectionSettingsRow(meals[index].title, icon: .fork,
+                                         subtitle: typeSize.isAccessibilitySize ? DirectionDetailFormat.text("add") : nil,
+                                         value: typeSize.isAccessibilitySize ? nil : "add", accessory: .readout)
+                        .directionProfileDivider(after: index != meals.indices.last, leading: DirectionSpacing.cardPadding + DirectionHeight.hitArea)
+                }
+            }
+        }
+    }
+}
+
+#Preview {
+    DirectionTabPage(.train, fixture: .device) { DirectionEmptyTab(tab: .train) }.directionTabScroll().directionPresented()
+}
+#endif

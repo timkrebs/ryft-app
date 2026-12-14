@@ -3,3 +3,38 @@
 #
 # PR #208: a synthetic JWT-shaped scrubber fixture, never a real token. Replaced with an obviously fake value.
 c80b4e989644876bc5af36c46b269326382012c2:RyftTests/CrashReporting/CrashScrubberTests.swift:jwt:6
+
+# PR #234: the Figma file key (public on main in 50+ docs) inside logged JSON arguments, `"fileKey":"…"`, which the
+# generic-api-key rule reads as a key. Not a secret. The JSON form is removed from both files since.
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/briefs/codex-figma-4-slices-5-6.md:generic-api-key:9
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:89
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:91
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:93
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:95
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:97
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:99
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:101
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:103
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:105
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:107
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:109
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:111
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:113
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:115
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:117
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:119
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:121
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:123
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:125
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:127
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:129
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:131
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:133
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:135
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:137
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:139
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:141
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:143
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:145
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:147
+2a40cb1bab2437381db2120ae9f9a135991742f8:docs/work/2026-12-12-direction-ui/figma/calls.md:generic-api-key:149

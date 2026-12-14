@@ -123,6 +123,16 @@ radius, shadow, gradient or text. Light `ink` on `paper`, Dark `paper` on `ink`,
 renders it from the `RyftPaper` and `RyftInk` colour sets (no fonts); `AppIconTests` checks the committed PNGs. Unlike
 the screens, the icon is not behind `app.design_ryft`; it ships when its PR merges.
 
+**Amended 2026-12-14 (owner follow-up of 2026-12-13, §2):** since 2026-12-13 the app icon is the RYFT wordmark from
+Figma `168:2327` (Default, `AppIcon`). Figma `168:2332` (Dark) and `168:2337` (Tinted) are the alternate icons
+`AppIconDark` and `AppIconTinted`. This replaces the pixel R app icon and supersedes the icon description above.
+`make icon` runs `scripts/direction-app-icons.sh`. It checks the three PNGs and three SVGs against
+`docs/work/2026-12-12-direction-ui/figma/app-icon/SHA256SUMS` and checks that each image is an opaque 1024 × 1024 PNG.
+It copies each choice's PNG into its Any and Dark slots and its picker preview, and puts the Tinted PNG in every
+Tinted slot. `RyftTests/AppIconTests.swift` checks the icon and preview manifests, their appearance mapping, and that
+the PNGs match the exports and pinned SHA-256 hashes. It also checks PNG format, dimensions, opacity and sRGB.
+The icon ships when its PR merges, regardless of `app.design_ryft`. The in-app pixel R lockup stays as described above.
+
 ### 6. Nutrition is a journal (owner decision 6)
 
 The "Nutrition · Journal" pill (`Ryft/Topic Pill/Nutrition · Journal`) stays wherever Nutrition appears. Nutrition is
@@ -279,6 +289,7 @@ and the copy comes from the frames, translated where the frame is German.
 
 ## Superseded
 
-- ADR 0016: superseded whole. §4 (the app icon) is superseded by §5's amendment of 2026-12-11 (the pixel R icon).
+- ADR 0016: superseded whole. §4 (the app icon) is superseded by §5's amendments of 2026-12-11 (the pixel R icon) and
+  2026-12-14 (the wordmark icons).
 - ADR 0029: superseded whole. The glass code stays off and is removed at cutover.
 - ADR 0030: superseded whole, never implemented in code beyond docs. `app.light_mode` was never added.

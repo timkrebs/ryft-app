@@ -1,5 +1,6 @@
 import SwiftUI
 import Testing
+import UIKit
 @testable import Ryft
 
 /// T5's decisions as plain values: the table at a text size (design.md §5.1), the RPE line, Finish's fill (L21), the light
@@ -395,10 +396,40 @@ struct FocusedPolishTests {
 @MainActor
 @Suite("Hosted window", .serialized)
 struct HostedWindowTests {
+    private struct NavigationFixture: UIViewControllerRepresentable {
+        let navigation: UINavigationController
+
+        func makeUIViewController(context: Context) -> UINavigationController {
+            navigation.setViewControllers([UIViewController(), UIViewController(), UIViewController()], animated: false)
+            return navigation
+        }
+
+        func updateUIViewController(_ controller: UINavigationController, context: Context) {}
+    }
+
     @Test("Automation is on during a window and stays on after it", arguments: [false, true])
     func automationStaysOn(before: Bool) async throws {
         let setting = try await HostedWindow.automationAroundAWindow(before: before)
         #expect(setting.during)
         #expect(setting.after)
+    }
+
+    @Test("A hosted window stays open until a navigation pop completes")
+    func finishesNavigationPopBeforeClosing() async throws {
+        let navigation = UINavigationController()
+        var completedWithWindowOpen = false
+        try await HostedWindow.run(width: 393, height: 852, NavigationFixture(navigation: navigation)) { window in
+            try await window.wait("the navigation stack is ready") {
+                navigation.viewIfLoaded?.window === window.window && navigation.viewControllers.count == 3
+                    && navigation.transitionCoordinator == nil
+            }
+            navigation.popToRootViewController(animated: true)
+            let coordinator = try #require(navigation.transitionCoordinator)
+            _ = coordinator.animate(alongsideTransition: nil) { _ in
+                completedWithWindowOpen = navigation.view.window?.isHidden == false
+            }
+        }
+        #expect(completedWithWindowOpen)
+        #expect(navigation.transitionCoordinator == nil)
     }
 }
