@@ -4,9 +4,9 @@ import Testing
 @testable import Ryft
 
 extension DirectionShot.Screen {
-    @MainActor func captureStore(options: DirectionLaunchOptions, defaults: DirectionDefaults) -> DirectionScenarioStore {
+    @MainActor func captureStore(options: DirectionLaunchOptions) -> DirectionScenarioStore {
         let profile = self == .appIcon ? DirectionProfileStore(iconClient: DirectionTestAppIconClient()) : nil
-        let store = DirectionScenarioStore(options: options, defaults: defaults, onboardingPath: onboardingRoute?.initialPath ?? [],
+        let store = DirectionScenarioStore(options: options, onboardingPath: onboardingRoute?.initialPath ?? [],
                                            clock: .held, profile: profile)
         if self == .welcomeSleep { store.onboarding.welcomePage = .sleep }
         if self == .welcomeStrain { store.onboarding.welcomePage = .strain }

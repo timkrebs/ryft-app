@@ -16,11 +16,9 @@ struct DirectionComingSoonTests {
     }
 
     @Test("Debug scenarios mark exactly the five beta exclusions")
-    func debugAreas() throws {
-        let suite = try DirectionTestDefaults()
-        defer { suite.remove() }
+    func debugAreas() {
 
-        let store = DirectionScenarioStore(options: .init(), defaults: suite.defaults, clock: .held)
+        let store = DirectionScenarioStore(options: .init(), clock: .held)
         for scenario in DirectionScenario.allCases {
             store.scenario = scenario
             #expect(store.shellState.comingSoon == [.fuel, .nutrition, .plus, .ryftAge, .garmin])

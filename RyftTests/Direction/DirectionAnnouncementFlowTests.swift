@@ -8,21 +8,18 @@ import Testing
 struct DirectionAnnouncementFlowTests {
     @Test("Only the two announcement scenarios request their respective surfaces", arguments: DirectionScenario.allCases)
     func scenarioVisibility(_ scenario: DirectionScenario) {
-        let store = DirectionScenarioStore(options: .init(scenario: scenario, start: .app), defaults: .standard)
+        let store = DirectionScenarioStore(options: .init(scenario: scenario, start: .app))
         #expect(store.showsAnnouncement == (scenario == .announcement))
         #expect(store.showsWhatsNew == (scenario == .whatsNew))
     }
 
-    @Test("The card pushes Bedtime and wake. Close restores score positions for this run and writes no defaults")
+    @Test("The card pushes Bedtime and wake. Close restores score positions for this run")
     func announcementJourney() async throws {
-        let suite = try DirectionTestDefaults()
-        defer { suite.remove() }
-        let defaults = suite.defaults
         let options = DirectionLaunchOptions(scenario: .announcement, start: .app)
         for run in 1...2 {
             // The flow switches to Fuel and back: no Coming soon markers (DirectionComingSoonTests covers them).
-            let store = DirectionScenarioStore(options: options, defaults: defaults, comingSoon: [])
-            let root = DirectionRoot(defaults: defaults, arguments: [], store: store)
+            let store = DirectionScenarioStore(options: options, comingSoon: [])
+            let root = DirectionRoot(store: store)
             try await HostedWindow.run(width: 393, height: 852, root) { window in
                 @MainActor func node(_ id: String) -> HostedWindow.Node? { window.nodes().first { $0.identifier == "direction." + id } }
                 try await window.wait("card between briefing and scores") { node("announcement.open") != nil && node("today.recovery") != nil }
@@ -63,18 +60,15 @@ struct DirectionAnnouncementFlowTests {
                 #expect(!store.showsAnnouncement)
             }
         }
-        #expect(suite.keys.isEmpty)
     }
 
     @Test("Cold-start sheet requests wait through the handoff", arguments: [DirectionShellSheet.whatsNew, .quickAdd])
     func coldStartSheet(_ sheet: DirectionShellSheet) async throws {
-        let suite = try DirectionTestDefaults()
-        defer { suite.remove() }
         let clock = DirectionTestClock()
         let launch = DirectionLaunchSequence()
         let options = DirectionLaunchOptions(scenario: sheet == .whatsNew ? .whatsNew : .device, start: .app)
-        let store = DirectionScenarioStore(options: options, defaults: suite.defaults)
-        let root = DirectionRoot(defaults: suite.defaults, arguments: [], store: store, showsQuickAdd: sheet == .quickAdd,
+        let store = DirectionScenarioStore(options: options)
+        let root = DirectionRoot(store: store, showsQuickAdd: sheet == .quickAdd,
                                  launch: launch, launchClock: clock.clock)
         try await HostedWindow.run(width: 393, height: 852, root) { window in
             try await window.wait("launch appeared") { clock.registrations == 1 }
@@ -94,12 +88,9 @@ struct DirectionAnnouncementFlowTests {
 
     @Test("Close, Continue and the dimmed ground each dismiss the sheet to Today", arguments: Exit.allCases)
     func whatsNewExit(_ exit: Exit) async throws {
-        let suite = try DirectionTestDefaults()
-        defer { suite.remove() }
-        let defaults = suite.defaults
         let initial: DirectionScenario = exit == .ground ? .device : .whatsNew
-        let store = DirectionScenarioStore(options: .init(scenario: initial, start: .app), defaults: defaults, comingSoon: [])
-        let root = DirectionRoot(defaults: defaults, arguments: [], store: store)
+        let store = DirectionScenarioStore(options: .init(scenario: initial, start: .app), comingSoon: [])
+        let root = DirectionRoot(store: store)
         try await HostedWindow.run(width: 393, height: 852, root) { window in
             if exit == .ground {
                 try await window.wait("Fuel tab on ordinary Today") { window.nodes().contains { $0.identifier == "direction.tab.fuel" } }
@@ -126,7 +117,6 @@ struct DirectionAnnouncementFlowTests {
                     && window.nodes().allSatisfy { $0.identifier != "direction.announcement.open" && $0.identifier != "direction.whatsNew.ground" }
             }
         }
-        #expect(suite.keys.isEmpty)
     }
 }
 #endif

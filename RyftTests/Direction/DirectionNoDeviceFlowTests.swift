@@ -8,18 +8,14 @@ import Testing
 struct DirectionNoDeviceFlowTests {
     @Test("7b opens morning Today. Saving all three answers switches Today and reopening retains them")
     func onboardingAndCheckIn() async throws {
-        let suiteName = "ryft.test.direction.noDevice." + UUID().uuidString
-        let suite = try #require(UserDefaults(suiteName: suiteName))
-        defer { suite.removePersistentDomain(forName: suiteName) }
-        let defaults = DirectionDefaults(store: suite)
-        let store = DirectionScenarioStore(options: .init(start: .onboarding), defaults: defaults,
+        let store = DirectionScenarioStore(options: .init(start: .onboarding),
                                           onboardingPath: DirectionOnboardingRoute.wear.initialPath)
         store.onboarding.advance(from: .wear, alternate: true)
         store.onboarding.advance(from: .noDevice)
         store.onboarding.advance(from: .notifications)
         store.finishOnboarding()
         #expect(store.start == .app && store.scenario == .noDevice)
-        let root = DirectionRoot(defaults: defaults, arguments: [], store: store)
+        let root = DirectionRoot(store: store)
         try await HostedWindow.run(width: 393, height: 852, root) { window in
             try await tap("noDevice.banner", in: window)
             try await tap("checkIn.sleep.2", in: window)
@@ -51,8 +47,8 @@ struct DirectionNoDeviceFlowTests {
 
     @Test("Quick Add hands off to Add sleep. Save and Close return to the exact Today targets")
     func sleepDestinations() async throws {
-        let store = DirectionScenarioStore(options: .init(scenario: .device, start: .app), defaults: .standard, comingSoon: [])
-        let root = DirectionRoot(defaults: .standard, arguments: [], store: store)
+        let store = DirectionScenarioStore(options: .init(scenario: .device, start: .app), comingSoon: [])
+        let root = DirectionRoot(store: store)
         try await HostedWindow.run(width: 393, height: 852, root) { window in
             try await DirectionShot.Screen.ryftAge.open(in: window)
             try await tap("quick-add", in: window)
@@ -83,8 +79,8 @@ struct DirectionNoDeviceFlowTests {
 
     @Test("Changing scenarios from Sleep detail replaces the old destination")
     func switchScenario() async throws {
-        let store = DirectionScenarioStore(options: .init(scenario: .device, start: .app), defaults: .standard)
-        try await HostedWindow.run(width: 393, height: 852, DirectionRoot(defaults: .standard, arguments: [], store: store)) { window in
+        let store = DirectionScenarioStore(options: .init(scenario: .device, start: .app))
+        try await HostedWindow.run(width: 393, height: 852, DirectionRoot(store: store)) { window in
             try await DirectionShot.Screen.sleepDetail.open(in: window)
             store.selectScenario(.noDevice)
             try await tap("noDevice.banner", in: window)
@@ -116,7 +112,7 @@ struct DirectionNoDeviceFlowTests {
 
     @Test("Both 260 pt handle drags update the time tiles and the overnight duration")
     func dial() async throws {
-        @Bindable var store = DirectionScenarioStore(options: .init(scenario: .noDevice), defaults: .standard)
+        @Bindable var store = DirectionScenarioStore(options: .init(scenario: .noDevice))
         let page = DirectionAddSleep(entry: $store.noDeviceEntry).directionPresented()
         try await HostedWindow.run(width: 393, height: 852, page) { window in
             func point(_ minutes: Int) -> CGPoint {
@@ -149,11 +145,8 @@ struct DirectionNoDeviceFlowTests {
     }
 
     @Test("Reset restores the no-device entry defaults")
-    func resetEntries() throws {
-        let name = "ryft.test.direction.noDevice." + UUID().uuidString
-        let suite = try #require(UserDefaults(suiteName: name))
-        defer { suite.removePersistentDomain(forName: name) }
-        let store = DirectionScenarioStore(options: .init(scenario: .noDeviceCheckedIn), defaults: DirectionDefaults(store: suite))
+    func resetEntries() {
+        let store = DirectionScenarioStore(options: .init(scenario: .noDeviceCheckedIn))
         store.noDeviceEntry.sleep = 1
         store.noDeviceEntry.wake = 90
         store.noDeviceEntry.quality = .poor

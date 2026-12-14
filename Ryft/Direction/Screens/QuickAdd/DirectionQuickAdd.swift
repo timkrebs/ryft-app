@@ -1,15 +1,17 @@
 import SwiftUI
 
 struct DirectionQuickAdd: View {
-    private let data: DirectionQuickAddData
+    private let data: DirectionQuickAddData?
+    private let startWorkout: (() -> Void)?
     @Environment(\.directionOpen) private var open
     private let logMeal: () -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.directionComingSoon) private var comingSoon
 
-    init(data: DirectionQuickAddData, logMeal: @escaping () -> Void) {
+    init(data: DirectionQuickAddData?, startWorkout: (() -> Void)? = nil, logMeal: @escaping () -> Void) {
         self.data = data
+        self.startWorkout = startWorkout
         self.logMeal = logMeal
     }
 
@@ -18,9 +20,9 @@ struct DirectionQuickAdd: View {
             VStack(alignment: .leading, spacing: 0) {
                 DirectionSheetHeader("quick_add", subtitle: Text("log_a_workout_a_meal_or_a_note", tableName: "Direction")) { dismiss() }
                 VStack(alignment: .leading, spacing: 0) {
-                    field.padding(.top, DirectionQuickAddMetrics.fieldTop)
+                    if data != nil { field.padding(.top, DirectionQuickAddMetrics.fieldTop) }
                     tiles.padding(.top, DirectionSpacing.cardPadding)
-                    recent.padding(.top, DirectionQuickAddMetrics.recentTop)
+                    if let data { recent(data).padding(.top, DirectionQuickAddMetrics.recentTop) }
                 }
                 .padding(.horizontal, DirectionSpacing.controlPadding)
             }
@@ -57,9 +59,12 @@ struct DirectionQuickAdd: View {
                 } else if action == .logMeal {
                     Button(action: logMeal) { tile(action) }
                         .buttonStyle(.plain)
-                } else if action == .startWorkout || action == .addActivity {
-                    Button { open(.selectActivity) } label: { tile(action) }.buttonStyle(.plain)
-                        .accessibilityIdentifier(action == .startWorkout ? "direction.quick.start" : "direction.quick.activity")
+                } else if action == .startWorkout {
+                    Button(action: startWorkout ?? { open(.selectActivity) }) { tile(action) }
+                        .buttonStyle(.plain).accessibilityIdentifier("direction.quick.start")
+                } else if action == .addActivity {
+                    Button { open(.selectActivity) } label: { tile(action) }
+                        .buttonStyle(.plain).accessibilityIdentifier("direction.quick.activity")
                 } else if action == .addSleep {
                     tile(action).directionRoute(.addSleep, id: "direction.quick.sleep")
                 } else {
@@ -92,7 +97,7 @@ struct DirectionQuickAdd: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var recent: some View {
+    private func recent(_ data: DirectionQuickAddData) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("recent", tableName: "Direction").directionText(.cardTitle)
                 .padding(.leading, DirectionSpacing.titlePadding - DirectionSpacing.controlPadding)

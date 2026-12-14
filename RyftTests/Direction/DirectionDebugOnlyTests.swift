@@ -19,11 +19,8 @@ enum DirectionDebugOnlyRules {
         "Ryft/Direction/Root/",
         "Ryft/Direction/Components/Gallery/",
         "Ryft/Direction/Design/DirectionSpecimen.swift",
-        "Ryft/Direction/Launch/DirectionSwitch.swift",
-        "Ryft/Direction/Launch/DirectionDefaults.swift",
-        "Ryft/Direction/Launch/DirectionAssertionProbe.swift",
-        "Ryft/Direction/Launch/DirectionLaunchSequence.swift",
-        "Ryft/Direction/Launch/DirectionLog.swift",
+        "Ryft/Direction/Launch/",
+        "Ryft/Direction/Screens/Onboarding/DirectionOnboardingPreviews.swift",
     ]
 
     /// Whether `path` lies under a listed folder or is a listed file.
@@ -33,8 +30,11 @@ enum DirectionDebugOnlyRules {
 
     /// What is wrong with a file of the view layer: it must not be wrapped whole, or a Release build loses it.
     static func liftedProblems(path: String, text: String) -> [String] {
-        problems(path: path, text: text).isEmpty
-            ? ["\(path): is wrapped whole in #if DEBUG, but it isn't on the Debug-only list: the view layer compiles in Release"] : []
+        let lines = DirectionSources.bare(text).components(separatedBy: "\n")
+        // A Release import alone can't preserve a view. Preview companions belong on the Debug-only list.
+        let source = lines.filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("import ") }.joined(separator: "\n")
+        guard problems(path: path, text: source).isEmpty else { return [] }
+        return ["\(path): is wrapped whole in #if DEBUG, but it isn't on the Debug-only list: the view layer compiles in Release"]
     }
 
     /// What is wrong with a Debug-only file: everything that would let Release compile a part of it.
@@ -146,7 +146,9 @@ struct DirectionDebugOnlyTests {
         Planted(label: "previews in their own #if DEBUG", source: "import SwiftUI\nstruct A {}\n\n#if DEBUG\n#Preview { A() }\n#endif\n",
                 expected: ""),
         Planted(label: "a file of previews after its import", source: "// header\nimport SwiftUI\n\n#if DEBUG\n#Preview { A() }\n#endif\n",
-                expected: ""),
+                expected: "isn't on the Debug-only list"),
+        Planted(label: "only an import in Release", source: "import SwiftUI\n#if DEBUG\nstruct A {}\n#endif\n",
+                expected: "isn't on the Debug-only list"),
         Planted(label: "wrapped whole", source: "#if DEBUG\nimport SwiftUI\nstruct A {}\n#endif\n", expected: "isn't on the Debug-only list"),
         Planted(label: "wrapped whole behind a header comment", source: "// The view.\n#if DEBUG\nimport SwiftUI\nstruct A {}\n#endif // DEBUG\n",
                 expected: "isn't on the Debug-only list"),
@@ -173,7 +175,7 @@ struct DirectionDebugOnlyTests {
         ("Ryft/Direction/Components/Controls/DirectionTabBar.swift", false),
         ("Ryft/Direction/Design/DirectionSpecimenSample.swift", false),
         ("Ryft/Direction/Design/DirectionTheme.swift", false),
-        ("Ryft/Direction/Launch/DirectionOther.swift", false),
+        ("Ryft/Direction/Launch/DirectionOther.swift", true),
         ("Ryft/Direction/Screens/DirectionAppShell.swift", false),
         ("Ryft/Other/Direction/Mock/A.swift", false),
     ])

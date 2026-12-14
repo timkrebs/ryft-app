@@ -1383,14 +1383,16 @@ struct ResourceError: Codable, Equatable, Sendable {
     let attempts: Int
     /// The last failed attempt.
     let at: Date
+    /// A 429 or 503 response may explicitly ask the caller to wait.
+    let retryAfter: Int?
 
     /// Persisted through `WireCoding` (snake_case both ways): `requestID` must round-trip as `request_id`.
     private enum CodingKeys: String, CodingKey {
-        case kind, status, code, requestID = "requestId", transport, attempts, at
+        case kind, status, code, requestID = "requestId", transport, attempts, at, retryAfter
     }
 
     init(kind: FailureKind, status: Int?, code: String?, requestID: String?, transport: String?, attempts: Int,
-         at: Date) {
+         at: Date, retryAfter: Int? = nil) {
         self.kind = kind
         self.status = status
         self.code = code
@@ -1398,6 +1400,7 @@ struct ResourceError: Codable, Equatable, Sendable {
         self.transport = transport
         self.attempts = attempts
         self.at = at
+        self.retryAfter = retryAfter
     }
 
     init(_ error: Error, kind: FailureKind, attempts: Int, at: Date) {
@@ -1406,7 +1409,7 @@ struct ResourceError: Codable, Equatable, Sendable {
         if case .transport(let inner)? = api { transport = (inner as? URLError)?.code.name ?? "transport" }
         if let url = error as? URLError { transport = url.code.name }
         self.init(kind: kind, status: api?.status, code: api?.code?.rawValue, requestID: api?.requestID,
-                  transport: transport, attempts: attempts, at: at)
+                  transport: transport, attempts: attempts, at: at, retryAfter: api?.retryAfter)
     }
 
     /// "503", "timedOut", or the kind: what the status column shows.
@@ -1500,6 +1503,13 @@ final class ReadScheduler {
 
     /// Weak: the environment owns its scheduler.
     @ObservationIgnored private weak var env: AppEnvironment?
+    /// The record belongs to the scope that loaded it, including between the auth change and the scene's reset.
+    @ObservationIgnored private var recordOwner: AccountBinding
+
+    var ownsRecord: Bool {
+        _ = revision
+        return env.map { recordOwner.isCurrent(in: $0) } ?? false
+    }
     @ObservationIgnored private let clock: AppClock
     @ObservationIgnored private var flights: [ReadKey: Flight] = [:]
     /// Bumped by `cancelAll()`: a follow-up queued before it doesn't start after it.
@@ -1580,6 +1590,7 @@ final class ReadScheduler {
 
     init(env: AppEnvironment) {
         self.env = env
+        recordOwner = AccountBinding(env)
         clock = env.clock
         budget = RequestBudget(clock: env.clock)
         states = load()
@@ -1656,6 +1667,7 @@ final class ReadScheduler {
         pendingSave = nil
         cancelAll()
         states = load()
+        if let env { recordOwner = AccountBinding(env) }
         changed(.record)
     }
 

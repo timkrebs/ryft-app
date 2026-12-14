@@ -10,7 +10,6 @@ struct DirectionOnboardingFlowTests {
     private struct SuiteDefaults {
         let name: String
         let suite: UserDefaults
-        var defaults: DirectionDefaults { DirectionDefaults(store: suite) }
         var values: [String: Any] { suite.persistentDomain(forName: name) ?? [:] }
 
         init() throws {
@@ -64,9 +63,7 @@ struct DirectionOnboardingFlowTests {
 
     @Test("Both Welcome buttons open Account on each page", arguments: DirectionWelcomePage.allCases, [false, true])
     func welcomeButtons(page: DirectionWelcomePage, alternate: Bool) async throws {
-        let domain = try SuiteDefaults()
-        defer { domain.remove() }
-        let store = DirectionScenarioStore(options: .parse([]), defaults: domain.defaults)
+        let store = DirectionScenarioStore(options: .parse([]))
         store.onboarding.welcomePage = page
         let key: String.LocalizationValue = alternate ? "i_have_an_account" : "get_started"
         let label = String(localized: key, table: "Direction")
@@ -82,9 +79,7 @@ struct DirectionOnboardingFlowTests {
 
     @Test("One adjustable page indicator stays in place and announces each bounded page")
     func welcomePageIndicator() async throws {
-        let domain = try SuiteDefaults()
-        defer { domain.remove() }
-        let store = DirectionScenarioStore(options: .parse([]), defaults: domain.defaults)
+        let store = DirectionScenarioStore(options: .parse([]))
         let welcome = DirectionOnboardingWelcome(data: DirectionOnboardingFixtures.data, flow: store.onboardingFlow)
         try await HostedWindow.run(width: 393, height: 852, welcome.directionPresented()) { window in
             @MainActor func indicators() -> [HostedWindow.Node] { window.nodes().filter { $0.identifier == "direction.welcome.pages" } }
@@ -107,12 +102,10 @@ struct DirectionOnboardingFlowTests {
 
     @Test("A cold root mounts loading Today and Quick Add before the launch finishes")
     func launchWhileLoading() async throws {
-        let suite = try SuiteDefaults()
-        defer { suite.remove() }
         let clock = DirectionTestClock()
-        let store = DirectionScenarioStore(options: .init(scenario: .loading, start: .app), defaults: suite.defaults, clock: clock.clock)
+        let store = DirectionScenarioStore(options: .init(scenario: .loading, start: .app), clock: clock.clock)
         let sequence = DirectionLaunchSequence()
-        let root = DirectionRoot(defaults: suite.defaults, arguments: [], store: store, launch: sequence, launchClock: clock.clock)
+        let root = DirectionRoot(store: store, launch: sequence, launchClock: clock.clock)
         try await HostedWindow.run(width: 393, height: 852, root) { window in
             try await window.wait("Launch and loading Today are both mounted") { clock.registrations == 2 }
             #expect(sequence.phase == .appearance(1))
@@ -191,13 +184,13 @@ struct DirectionOnboardingFlowTests {
         }
     }
 
-    @Test("The branch taken selects Today and only Open Today writes the onboarded key", arguments: [false, true])
+    @Test("The branch taken selects Today without writing onboarding state", arguments: [false, true])
     func finish(noDevice: Bool) throws {
         let domain = try SuiteDefaults()
         defer { domain.remove() }
         domain.suite.set("retained", forKey: "planted.other")
         let before = domain.values
-        let store = DirectionScenarioStore(options: .parse([]), defaults: domain.defaults, onboardingPath: DirectionOnboardingRoute.wear.initialPath)
+        let store = DirectionScenarioStore(options: .parse([]), onboardingPath: DirectionOnboardingRoute.wear.initialPath)
         store.onboarding.advance(from: .wear, alternate: noDevice)
         if noDevice {
             store.onboarding.advance(from: .noDevice)
@@ -212,17 +205,15 @@ struct DirectionOnboardingFlowTests {
         store.finishOnboarding()
         #expect(store.start == .app)
         #expect(store.scenario == (noDevice ? .noDevice : .device))
-        var expected = before
-        expected[DirectionDefaults.onboardedKey] = true
-        #expect(NSDictionary(dictionary: domain.values).isEqual(to: expected))
-        #expect(DirectionScenarioStore.firstStart(domain.defaults) == .app)
+        #expect(NSDictionary(dictionary: domain.values).isEqual(to: before))
+        #expect(DirectionScenarioStore(options: .init()).start == .onboarding)
     }
 
     @Test("Selections survive navigation and both restart actions restore Welcome")
     func choicesAndRestart() throws {
         let domain = try SuiteDefaults()
         defer { domain.remove() }
-        let store = DirectionScenarioStore(options: .parse([]), defaults: domain.defaults)
+        let store = DirectionScenarioStore(options: .parse([]))
         for reset in [false, true] {
             let run = store.onboarding.run
             store.onboarding.processHealth = false
@@ -283,7 +274,7 @@ struct DirectionOnboardingFlowTests {
     func openTodayAndLogOut() async throws {
         let domain = try SuiteDefaults()
         defer { domain.remove() }
-        let root = DirectionRoot(defaults: domain.defaults, arguments: ["RYFT", "-DirectionStart", "onboarding"],
+        let root = DirectionRoot(arguments: ["RYFT", "-DirectionStart", "onboarding"],
                                  onboardingPath: DirectionOnboardingRoute.allSet.initialPath)
         try await HostedWindow.run(width: 393, height: 852, root) { window in
             let open = String(localized: "open_today", table: "Direction")
@@ -296,7 +287,7 @@ struct DirectionOnboardingFlowTests {
                 window.presentedView == nil && window.nodes().contains { $0.label == welcome } && hasRootStack(in: window.host)
             }
         }
-        #expect(domain.defaults.bool(forKey: DirectionDefaults.onboardedKey) == true)
+        #expect(domain.values.isEmpty)
     }
 
     private func hasRootStack(in controller: UIViewController) -> Bool {
@@ -308,11 +299,10 @@ struct DirectionOnboardingFlowTests {
     func startsAndLogOut() async throws {
         let domain = try SuiteDefaults()
         defer { domain.remove() }
-        domain.defaults.set(true, forKey: DirectionDefaults.onboardedKey)
         let before = domain.values
         let welcome = String(localized: "get_started", table: "Direction")
         for start in DirectionStart.allCases {
-            let root = DirectionRoot(defaults: domain.defaults, arguments: ["RYFT", "-DirectionStart", start.rawValue])
+            let root = DirectionRoot(arguments: ["RYFT", "-DirectionStart", start.rawValue])
             try await HostedWindow.run(width: 393, height: 852, root) { window in
                 if start == .app {
                     try await logOut(in: window)

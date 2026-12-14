@@ -78,7 +78,13 @@ struct DirectionProfileAvatar: View {
     @Environment(\.directionProfileInitials) private var initials
 
     var body: some View {
-        Text(String(initials)).directionText(.captionStrong)
+        Group {
+            if initials.isEmpty {
+                DirectionIconView(.user, size: DirectionControlMetrics.tabIcon)
+            } else {
+                Text(String(initials)).directionText(.captionStrong)
+            }
+        }
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(minWidth: DirectionSurfaceMetrics.bannerTile, minHeight: DirectionSurfaceMetrics.bannerTile)
             .background(DirectionTodayMetrics.avatar, in: Circle())

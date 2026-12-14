@@ -1,0 +1,186 @@
+import SwiftUI
+
+enum DirectionShellContent {
+    case screens(DirectionContent)
+    case unwired(DirectionUnwiredContent)
+
+    var profileInitials: String {
+        if case .screens(let content) = self { return content.data.profile.initials }
+        return ""
+    }
+
+    var quickAdd: DirectionQuickAddData? {
+        if case .screens(let content) = self { return content.data.quickAdd }
+        return nil
+    }
+}
+
+/// The shell can describe the state of a screen before its data source is connected.
+struct DirectionUnwiredContent: Equatable {
+    let day: Date
+    let staleSince: Date?
+    let requestID: String?
+
+    // swiftlint:disable:next unneeded_synthesized_initializer
+    init(day: Date, staleSince: Date?, requestID: String?) {
+        self.day = day
+        self.staleSince = staleSince
+        self.requestID = requestID
+    }
+}
+
+struct DirectionUnwiredTab: View {
+    let tab: DirectionTab
+    let data: DirectionUnwiredContent
+    let state: DirectionShellState
+    let actions: DirectionShellActions
+
+    init(tab: DirectionTab, data: DirectionUnwiredContent, state: DirectionShellState, actions: DirectionShellActions) {
+        self.tab = tab
+        self.data = data
+        self.state = state
+        self.actions = actions
+    }
+
+    var body: some View {
+        DirectionTabPage(tab, day: data.day) {
+            VStack(spacing: DirectionSpacing.cardGap) {
+                DirectionUnwiredStatus(screen: state.screen, data: data, seconds: state.busySecondsRemaining) {
+                    if let screen = DirectionLoadingScreen(rawValue: tab.rawValue) { actions.retry(screen) }
+                }
+                DirectionUnwiredNotice(comingSoon: tab == .fuel && state.comingSoon.contains(.fuel))
+                if tab == .health, state.comingSoon.contains(.ryftAge) {
+                    DirectionSettingsRow("ryft_age", accessory: .chevron {}, comingSoon: true)
+                }
+            }
+        }
+        .accessibilityIdentifier("direction.unwired.\(tab.rawValue)")
+    }
+}
+
+private struct DirectionUnwiredStatus: View {
+    @Environment(\.locale) private var locale
+    let screen: DirectionScreenState
+    let data: DirectionUnwiredContent
+    let seconds: Int
+    let retry: () -> Void
+
+    var body: some View {
+        if let key = statusKey {
+            Text(key, tableName: "Direction").directionText(.label)
+        }
+        if screen == .busy {
+            let wait = Duration.seconds(seconds).formatted(.units(allowed: [.seconds], width: .wide).locale(locale))
+            Text(String(format: DirectionUnwiredNotice.localized("live_busy_wait", locale: locale), wait)).directionText(.label)
+        }
+        if let date = data.staleSince {
+            let time = date.formatted(.dateTime.month().day().hour().minute().locale(locale))
+            Text(String(format: DirectionUnwiredNotice.localized("live_stale_since", locale: locale), time))
+                .directionText(.label).accessibilityIdentifier("direction.staleSince")
+        }
+        if screen == .syncError || screen == .pageError {
+            DirectionSecondaryButton("try_again", action: retry)
+        }
+        if let requestID = data.requestID, screen == .busy || screen == .syncError || screen == .pageError {
+            Text(String(DirectionDetailFormat.text("request_id_value", requestID))).directionText(.caption)
+        }
+    }
+
+    private var statusKey: LocalizedStringKey? {
+        switch screen {
+        case .loading: "live_loading"
+        case .offline: "live_offline"
+        case .calibrating: "calibrating"
+        case .empty: "live_empty"
+        case .noDevice, .noDeviceCheckedIn: "live_no_device"
+        case .syncError: "live_sync_error"
+        case .pageError: "couldn_t_load_this_page"
+        case .busy: "ryft_is_busy_right_now"
+        case .device: nil
+        }
+    }
+}
+
+struct DirectionUnwiredRoute: View {
+    let route: DirectionRoute
+    let state: DirectionShellState
+    let actions: DirectionShellActions
+    let back: (() -> Void)?
+
+    init(_ route: DirectionRoute, state: DirectionShellState,
+         actions: DirectionShellActions, back: (() -> Void)? = nil) {
+        self.route = route
+        self.state = state
+        self.actions = actions
+        self.back = back
+    }
+
+    var body: some View {
+        DirectionDetailPage(title, back: back) {
+            DirectionUnwiredNotice(comingSoon: comingSoon)
+            if route == .profile {
+                if state.comingSoon.contains(.plus) { DirectionSettingsRow("ryft_plus", accessory: .chevron {}, comingSoon: true) }
+                if state.comingSoon.contains(.garmin) { DirectionSettingsRow("live_garmin", accessory: .chevron {}, comingSoon: true) }
+                #if DEBUG
+                if let developerFlags = actions.developerFlags {
+                    DirectionSecondaryButton("profile_feature_flags", action: developerFlags)
+                }
+                #endif
+                DirectionSecondaryButton("log_out", action: actions.logOut)
+            }
+        }
+    }
+
+    private var comingSoon: Bool {
+        switch route {
+        case .nutritionScore, .nutritionQuality: state.comingSoon.contains(.nutrition)
+        case .ryftAge: state.comingSoon.contains(.ryftAge)
+        default: false
+        }
+    }
+
+    private var title: LocalizedStringKey {
+        switch route {
+        case .profile: "profile"
+        case .addSleep: "add_sleep"
+        case .morningCheckIn: "morning_check_in"
+        case .enteredSleep: "sleep"
+        case .effort: "live_effort"
+        case .bedtime: "bedtime"
+        case .devices: "devices_and_sync"
+        case .advanced: "advanced"
+        case .appleHealth: "apple_health"
+        case .nutritionQuality: "food_quality"
+        default: DirectionLoadingScreen(rawValue: route.rawValue)?.title ?? "live_unwired_title"
+        }
+    }
+}
+
+struct DirectionUnwiredNotice: View {
+    static let titleKey = "live_unwired_title"
+    static let messageKey = "live_unwired_message"
+
+    @Environment(\.locale) private var locale
+    var comingSoon = false
+
+    var body: some View {
+        let message = Text(LocalizedStringKey(Self.messageKey), tableName: "Direction")
+        if comingSoon {
+            DirectionEmptyState(title: Text("coming_soon", tableName: "Direction"), message: message, icon: .info, layout: .error)
+        } else {
+            DirectionEmptyState(title: Text(LocalizedStringKey(Self.titleKey), tableName: "Direction"),
+                                message: message, icon: .info, layout: .error)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(String(Self.accessibilityLabel(locale: locale))))
+                .accessibilityIdentifier("direction.notConnected")
+        }
+    }
+
+    static func accessibilityLabel(locale: Locale) -> String {
+        [localized(titleKey, locale: locale), localized(messageKey, locale: locale)].joined(separator: ". ")
+    }
+
+    static func localized(_ key: String, locale: Locale) -> String {
+        Bundle.main.localizedString(forKey: key, value: nil, table: "Direction", localizations: [locale.language])
+    }
+}

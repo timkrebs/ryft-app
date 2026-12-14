@@ -8,12 +8,8 @@ import Testing
 struct DirectionShellTests {
     @Test("The default root opens Today, and Quick Add presents and dismisses over each of the four tabs")
     func quickAddOnEveryTab() async throws {
-        let suite = "direction.shell.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let settings = DirectionDefaults(store: defaults)
-        let store = DirectionScenarioStore(options: .init(start: .app), defaults: settings, comingSoon: [])
-        let root = DirectionRoot(defaults: settings, arguments: [], store: store)
+        let store = DirectionScenarioStore(options: .init(start: .app), comingSoon: [])
+        let root = DirectionRoot(store: store)
         try await HostedWindow.run(width: 393, height: 852, root) { window in
             @MainActor func tab(_ name: String) -> HostedWindow.Node? {
                 window.nodes().first { $0.identifier == "direction.tab.\(name)" }
@@ -60,12 +56,8 @@ struct DirectionShellTests {
 
     @Test("Log meal dismisses Quick Add and selects Fuel")
     func logMealOpensFuel() async throws {
-        let suite = "direction.shell.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let settings = DirectionDefaults(store: defaults)
-        let store = DirectionScenarioStore(options: .init(start: .app), defaults: settings, comingSoon: [])
-        let root = DirectionRoot(defaults: settings, arguments: [], store: store)
+        let store = DirectionScenarioStore(options: .init(start: .app), comingSoon: [])
+        let root = DirectionRoot(store: store)
         try await HostedWindow.run(width: 393, height: 852, root) { window in
             try await window.wait("Today selected") {
                 window.nodes().contains { $0.identifier == "direction.tab.today" && $0.isSelected }
@@ -115,13 +107,9 @@ struct DirectionShellTests {
     }
 
     private func withKeyRoot(_ body: (HostedWindow, DirectionScenarioStore) async throws -> Void) async throws {
-        let suite = "direction.shell.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let settings = DirectionDefaults(store: defaults)
         let arguments = ["RYFT", "-DirectionStart", "app"]
-        let store = DirectionScenarioStore(options: .parse(arguments), defaults: settings, comingSoon: [])
-        let root = DirectionRoot(defaults: settings, arguments: arguments, store: store)
+        let store = DirectionScenarioStore(options: .parse(arguments), comingSoon: [])
+        let root = DirectionRoot(store: store)
         try await withKeyWindow(root) { window in try await body(window, store) }
     }
 
@@ -181,7 +169,7 @@ struct DirectionShellTests {
 
     @Test("Selecting No device in the presented controls dismisses the sheet and replaces the old destination")
     func scenarioFromControls() async throws {
-        let store = DirectionScenarioStore(options: .init(scenario: .device, start: .app), defaults: .standard)
+        let store = DirectionScenarioStore(options: .init(scenario: .device, start: .app))
         try await withKeyWindow(MountedShell(store: store)) { window in
             try await DirectionShot.Screen.sleepDetail.open(in: window)
             try await window.wait("the shell owns shake focus") { responder(in: window.host)?.isFirstResponder == true }
@@ -232,10 +220,7 @@ struct DirectionShellTests {
     }
 
     private func checkMountedReset(_ reset: (DirectionScenarioStore, HostedWindow) async throws -> Void) async throws {
-        let suite = "direction.shell.reset." + UUID().uuidString
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let store = DirectionScenarioStore(options: .init(start: .app), defaults: DirectionDefaults(store: defaults), comingSoon: [])
+        let store = DirectionScenarioStore(options: .init(start: .app), comingSoon: [])
         try await withKeyWindow(MountedShell(store: store)) { window in
             try await selectTemperature(in: window)
             try await DirectionShot.Screen.ryftAge.open(in: window)
@@ -326,10 +311,7 @@ struct DirectionShellTests {
 
     @Test("Specimen opens from the Debug controls")
     func specimenInControls() async throws {
-        let suite = "direction.shell.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let store = DirectionScenarioStore(options: DirectionLaunchOptions(), defaults: DirectionDefaults(store: defaults))
+        let store = DirectionScenarioStore(options: DirectionLaunchOptions())
         try await HostedWindow.run(width: 393, height: 852, DirectionControlsSheet(store: store).directionPresented()) { window in
             try await window.wait("Specimen row") { window.node("Specimen", exactly: true) != nil }
             let row = try #require(window.node("Specimen", exactly: true))

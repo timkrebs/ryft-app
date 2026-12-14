@@ -51,7 +51,7 @@ enum DirectionStart: String, CaseIterable {
 /// exactly, as the raw values are spelled.
 ///
 /// `parse` takes the whole argument vector as `ProcessInfo.processInfo.arguments` gives it, argv[0] (the executable)
-/// first, as `DirectionSwitch.isOn` does; argv[0] is never read as an argument. A test passes an executable path first.
+/// first, as `DirectionSwitch.launchValue` does; argv[0] is never read as an argument. A test passes an executable path first.
 struct DirectionLaunchOptions: Equatable {
     static let scenarioArgument = "-DirectionScenario"
     static let startArgument = "-DirectionStart"
@@ -109,23 +109,15 @@ final class DirectionScenarioStore {
     let profile: DirectionProfileStore
     private(set) var resetGeneration = 0
 
-    @ObservationIgnored private let defaults: DirectionDefaults
-
-    init(options: DirectionLaunchOptions, defaults: DirectionDefaults, onboardingPath: [DirectionOnboardingRoute] = [],
+    init(options: DirectionLaunchOptions, onboardingPath: [DirectionOnboardingRoute] = [],
          clock: DirectionStateClock = .live, profile: DirectionProfileStore? = nil,
          comingSoon: Set<DirectionComingSoonArea> = [.fuel, .nutrition, .plus, .ryftAge, .garmin]) {
         self.comingSoon = comingSoon
         self.profile = profile ?? DirectionProfileStore()
         timing = DirectionStateTiming(clock: clock)
         onboarding = DirectionOnboardingFlow(path: options.scenario == .signInError && onboardingPath.isEmpty ? [.account] : onboardingPath)
-        self.defaults = defaults
         scenario = options.scenario ?? .device
-        start = options.scenario == .signInError ? .onboarding : options.start ?? Self.firstStart(defaults)
-    }
-
-    /// The first-start rule: onboarding until `direction.onboarded` is true, then the app.
-    static func firstStart(_ defaults: DirectionDefaults) -> DirectionStart {
-        defaults.bool(forKey: DirectionDefaults.onboardedKey) == true ? .app : .onboarding
+        start = options.scenario == .signInError ? .onboarding : options.start ?? .onboarding
     }
 
     private func replaceTiming(_ next: DirectionStateTiming) {
@@ -171,27 +163,18 @@ final class DirectionScenarioStore {
     func finishOnboarding() {
         guard start == .onboarding, onboarding.path.last == .allSet else { return }
         scenario = onboarding.path.contains(.noDevice) ? .noDevice : .device
-        defaults.set(true, forKey: DirectionDefaults.onboardedKey)
         start = .app
     }
 
-    /// "Reset the prototype": removes the `direction.` keys, then returns to the defaults. The launch options no longer
-    /// apply.
+    /// "Reset the prototype": returns to the initial fixture choices and starts onboarding.
     func reset() {
-        defaults.reset()
         resetGeneration += 1
         announcementDismissed = false
         noDeviceEntry = DirectionNoDeviceFixtures.entry
         profile.settings = DirectionProfileFixtures.preferences
         scenario = .device
-        selectStart(Self.firstStart(defaults))
+        selectStart(.onboarding)
         DirectionLog.logger("controls").info("The prototype was reset")
-    }
-
-    /// "Open the current app": the next launch opens the current app. The user closes RYFT themselves (Close now).
-    func openCurrentApp() {
-        defaults.set(false, forKey: DirectionDefaults.prototypeKey)
-        DirectionLog.logger("controls").info("The next launch opens the current app")
     }
 }
 #endif

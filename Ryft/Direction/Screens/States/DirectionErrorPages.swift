@@ -79,8 +79,17 @@ struct DirectionBusy: View {
 }
 
 struct DirectionSignedOut: View {
-    let requestID: String
+    let requestID: String?
+    private let usesWelcome: Bool
+    private let notice: String?
     let signIn: () -> Void
+
+    init(requestID: String?, usesWelcome: Bool = false, notice: String? = nil, signIn: @escaping () -> Void) {
+        self.requestID = requestID
+        self.usesWelcome = usesWelcome
+        self.notice = notice
+        self.signIn = signIn
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -89,22 +98,36 @@ struct DirectionSignedOut: View {
                     DirectionIconView(.lock, size: DirectionOnboardingMetrics.introGlyph)
                         .frame(width: DirectionOnboardingMetrics.introTile, height: DirectionOnboardingMetrics.introTile)
                         .background(DirectionColor.pure, in: RoundedRectangle(cornerRadius: DirectionRadius.field)).accessibilityHidden(true)
-                    Text("please_sign_in_again", tableName: "Direction").directionText(.titleLarge)
+                    let title: LocalizedStringKey = usesWelcome ? "live_sign_in_title" : "please_sign_in_again"
+                    Text(title, tableName: "Direction").directionText(.titleLarge)
                         .padding(.top, DirectionSpacing.controlPadding).accessibilityAddTraits(.isHeader)
-                    Text("your_session_has_ended_nothing_was_lost", tableName: "Direction").directionText(.bodyLParagraph)
+                    message.directionText(.bodyLParagraph)
                         .foregroundStyle(DirectionColor.muted).padding(.top, DirectionOnboardingMetrics.titleSubtitleGap)
                         .padding(.horizontal, DirectionOnboardingMetrics.subtitleInset - DirectionSpacing.controlPadding)
                     Spacer(minLength: DirectionSpacing.controlPadding)
-                    DirectionDarkButton("sign_in_with_apple", action: signIn)
-                    DirectionSecondaryButton("continue_with_google", action: signIn).padding(.top, DirectionOnboardingMetrics.rowGap)
-                    Text(String(DirectionDetailFormat.text("request_id_value", requestID))).directionText(.caption)
-                        .foregroundStyle(DirectionColor.muted).frame(minHeight: DirectionStateMetrics.signedOutIDSlot, alignment: .top)
-                        .padding(.top, DirectionStateMetrics.signedOutIDTop)
+                    if usesWelcome {
+                        DirectionDarkButton("sign_in", action: signIn)
+                    } else {
+                        DirectionDarkButton("sign_in_with_apple", action: signIn)
+                        DirectionSecondaryButton("continue_with_google", action: signIn).padding(.top, DirectionOnboardingMetrics.rowGap)
+                    }
+                    if let requestID {
+                        Text(String(DirectionDetailFormat.text("request_id_value", requestID))).directionText(.caption)
+                            .foregroundStyle(DirectionColor.muted).frame(minHeight: DirectionStateMetrics.signedOutIDSlot, alignment: .top)
+                            .padding(.top, DirectionStateMetrics.signedOutIDTop)
+                    }
                 }.padding(.top, DirectionStateMetrics.signedOutTop).padding(.horizontal, DirectionSpacing.controlPadding)
                     .frame(minHeight: proxy.size.height).multilineTextAlignment(.center)
             }
         }.foregroundStyle(DirectionColor.carbon).background { DirectionPageBackground() }
     }
+
+    private var message: Text {
+        if let notice { return Text(String(notice)) }
+        let key: LocalizedStringKey = usesWelcome ? "live_sign_in_message" : "your_session_has_ended_nothing_was_lost"
+        return Text(key, tableName: "Direction")
+    }
+
 }
 
 #if DEBUG

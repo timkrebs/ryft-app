@@ -210,7 +210,7 @@ struct DirectionProfilePage: View {
             ForEach(DirectionAppIconChoice.allCases, id: \.self) { choice in
                 DirectionSelectRow(.init(choice.titleKey), kind: .radio, selected: appIcons.active == choice,
                                    preview: Image(choice.previewName)) {
-                    Task { await appIcons.select(choice) }
+                    Task { await appIcons.selectIcon(choice) }
                 }
                 .disabled(appIcons.isChanging)
                 .accessibilityIdentifier("direction.profile.icon." + choice.rawValue)

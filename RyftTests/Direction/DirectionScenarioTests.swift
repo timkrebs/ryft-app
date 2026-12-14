@@ -10,12 +10,6 @@ import Testing
 @MainActor
 @Suite("Direction scenarios")
 struct DirectionScenarioTests {
-    private static func withSuite<T>(_ body: (UserDefaults, DirectionDefaults) throws -> T) throws -> T {
-        let name = "ryft.test.direction.scenario.\(UUID().uuidString)"
-        let store = try #require(UserDefaults(suiteName: name))
-        defer { store.removePersistentDomain(forName: name) }
-        return try body(store, DirectionDefaults(store: store))
-    }
 
     // MARK: the names
 
@@ -102,119 +96,31 @@ struct DirectionScenarioTests {
         #expect(options.scenario == nil && options.start == nil)
     }
 
-    // MARK: the store's defaults
-
-    @Test("Without options or stored keys: the device scenario, onboarding")
-    func defaults() throws {
-        try Self.withSuite { _, defaults in
-            let store = DirectionScenarioStore(options: DirectionLaunchOptions(), defaults: defaults)
-            #expect(store.scenario == .device)
-            #expect(store.start == .onboarding)
-        }
+    @Test("Fixture launches start at onboarding unless a start is supplied")
+    func fixtureStart() {
+        let store = DirectionScenarioStore(options: DirectionLaunchOptions())
+        #expect(store.start == .onboarding)
+        #expect(store.scenario == .device)
+        let app = DirectionScenarioStore(options: .init(scenario: .whatsNew, start: .app))
+        #expect(app.start == .app)
+        #expect(app.scenario == .whatsNew)
     }
 
-    @Test("The first start is onboarding until direction.onboarded is true, then the app")
-    func firstStartRule() throws {
-        try Self.withSuite { _, defaults in
-            #expect(DirectionScenarioStore(options: DirectionLaunchOptions(), defaults: defaults).start == .onboarding)
-            defaults.set(false, forKey: DirectionDefaults.onboardedKey)
-            #expect(DirectionScenarioStore(options: DirectionLaunchOptions(), defaults: defaults).start == .onboarding, "a stored false is not done")
-            defaults.set(true, forKey: DirectionDefaults.onboardedKey)
-            #expect(DirectionScenarioStore(options: DirectionLaunchOptions(), defaults: defaults).start == .app)
-        }
+    @Test("Every scenario can be rendered by the fixture store", arguments: DirectionScenario.allCases)
+    func everyScenario(_ scenario: DirectionScenario) {
+        let store = DirectionScenarioStore(options: DirectionLaunchOptions(scenario: scenario))
+        #expect(store.scenario == scenario)
+        #expect(store.start == .onboarding)
+        #expect(store.shellState.screen == scenario.screenState)
     }
 
-    @Test("Launch options win over the stored first-start rule, and over each default")
-    func optionsWin() throws {
-        try Self.withSuite { _, defaults in
-            defaults.set(true, forKey: DirectionDefaults.onboardedKey)
-            let options = DirectionLaunchOptions(scenario: .whatsNew, start: .onboarding)
-            let store = DirectionScenarioStore(options: options, defaults: defaults)
-            #expect(store.scenario == .whatsNew)
-            #expect(store.start == .onboarding)
-        }
-    }
-
-    @Test("Every scenario can be the store's, one option at a time", arguments: DirectionScenario.allCases)
-    func everyScenario(_ scenario: DirectionScenario) throws {
-        try Self.withSuite { _, defaults in
-            let store = DirectionScenarioStore(options: DirectionLaunchOptions(scenario: scenario), defaults: defaults)
-            #expect(store.scenario == scenario)
-            #expect(store.start == .onboarding)
-            #expect(store.shellState.screen == scenario.screenState)
-        }
-    }
-
-    @Test("Creating a store writes nothing, whatever the options and the stored keys (findings S3 and S4)")
-    func creatingWritesNothing() throws {
-        let name = "ryft.test.direction.scenario.init.\(UUID().uuidString)"
-        let suite = try #require(UserDefaults(suiteName: name))
-        defer { suite.removePersistentDomain(forName: name) }
-        let defaults = DirectionDefaults(store: suite)
-        for stored in [nil, false, true] as [Bool?] {
-            suite.removePersistentDomain(forName: name)
-            if let stored { suite.set(stored, forKey: DirectionDefaults.onboardedKey) }
-            let before = suite.persistentDomain(forName: name) ?? [:]
-            for options in [DirectionLaunchOptions(), DirectionLaunchOptions(scenario: .busy, start: .app)] {
-                _ = DirectionScenarioStore(options: options, defaults: defaults)
-            }
-            let after = suite.persistentDomain(forName: name) ?? [:]
-            #expect(NSDictionary(dictionary: after).isEqual(to: before), "creating a store changed the defaults: \(before) → \(after)")
-        }
-    }
-
-    @Test("Changing the store in memory writes nothing")
-    func changingIsInMemory() throws {
-        let name = "ryft.test.direction.scenario.memory.\(UUID().uuidString)"
-        let suite = try #require(UserDefaults(suiteName: name))
-        defer { suite.removePersistentDomain(forName: name) }
-        let store = DirectionScenarioStore(options: DirectionLaunchOptions(), defaults: DirectionDefaults(store: suite))
-        store.scenario = .offline
-        store.selectStart(.app)
-        store.onboarding.advance(from: .welcome)
-        #expect((suite.persistentDomain(forName: name) ?? [:]).isEmpty, "the controls' choices lasted past the process")
-    }
-
-    // MARK: reset
-
-    @Test("Reset returns to the defaults: the launch options no longer apply, the stored keys are gone")
-    func resetReturnsToTheDefaults() throws {
-        try Self.withSuite { suite, defaults in
-            defaults.set(true, forKey: DirectionDefaults.onboardedKey)
-            defaults.set(false, forKey: DirectionDefaults.prototypeKey)
-            suite.set("kept", forKey: "planted.other")
-            let options = DirectionLaunchOptions(scenario: .syncError, start: .app)
-            let store = DirectionScenarioStore(options: options, defaults: defaults)
-            store.scenario = .busy
-            #expect(store.start == .app)
-
-            store.reset()
-
-            #expect(store.scenario == .device)
-            #expect(store.start == .onboarding, "the first-start rule: onboarded was removed")
-            #expect(defaults.bool(forKey: DirectionDefaults.onboardedKey) == nil)
-            #expect(defaults.bool(forKey: DirectionDefaults.prototypeKey) == nil)
-            #expect(suite.string(forKey: "planted.other") == "kept", "reset removed a key that is not the prototype's")
-        }
-    }
-
-    @Test("Reset on a fresh store changes nothing it can see")
-    func resetOnAFreshStore() throws {
-        try Self.withSuite { _, defaults in
-            let store = DirectionScenarioStore(options: DirectionLaunchOptions(), defaults: defaults)
-            store.reset()
-            #expect(store.scenario == .device && store.start == .onboarding)
-        }
-    }
-
-    @Test("A store built after a reset starts as a first start")
-    func afterAResetItIsAFirstStart() throws {
-        try Self.withSuite { _, defaults in
-            defaults.set(true, forKey: DirectionDefaults.onboardedKey)
-            #expect(DirectionScenarioStore(options: DirectionLaunchOptions(), defaults: defaults).start == .app)
-            DirectionScenarioStore(options: DirectionLaunchOptions(), defaults: defaults).reset()
-            #expect(DirectionScenarioStore(options: DirectionLaunchOptions(), defaults: defaults).start == .onboarding)
-        }
+    @Test("Reset restores onboarding and the default fixture scenario")
+    func resetReturnsToTheDefaults() {
+        let store = DirectionScenarioStore(options: .init(scenario: .syncError, start: .app))
+        store.reset()
+        #expect(store.scenario == .device)
+        #expect(store.start == .onboarding)
+        #expect(store.onboarding.path.isEmpty)
     }
 }
 #endif

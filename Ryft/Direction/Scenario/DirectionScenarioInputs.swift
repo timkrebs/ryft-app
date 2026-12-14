@@ -1,6 +1,3 @@
-// The Debug host as a producer: the scenario store turned into the screens' inputs (values, bindings and closures). The
-// screens never see the store. A method that writes the defaults is passed by reference (`store.finishOnboarding`),
-// so it still runs only from the button that calls it (T4's write rule).
 #if DEBUG
 import SwiftUI
 

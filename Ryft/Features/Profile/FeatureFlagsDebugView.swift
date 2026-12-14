@@ -101,6 +101,11 @@ struct FeatureFlagsDebugView: View {
                         Text(verbatim: Self.designRyftStatus(switchOn: env.flags.isOn(flag), effective: env.flags.designRyftLatched))
                             .font(.ryft(.caption))
                             .foregroundStyle(Theme.textSecondary)
+                    } else if flag == .designDirection {
+                        Text(verbatim: Self.designRyftStatus(switchOn: env.flags.isOn(flag), effective: env.flags.designDirectionLatched))
+                            .font(.ryft(.caption))
+                            .foregroundStyle(Theme.textSecondary)
+                            .accessibilityIdentifier("dev.designDirection.status")
                     }
                 }
             }

@@ -112,6 +112,58 @@
       "en": "%1$@ vs. %2$@d",
       "de": "%1$@ ggü. %2$@ T."
     },
+    "live_busy_wait": {
+      "en": "Try again in %@.",
+      "de": "Versuche es in %@ erneut."
+    },
+    "live_effort": {
+      "en": "Workout effort",
+      "de": "Trainingsanstrengung"
+    },
+    "live_empty": {
+      "en": "No health data yet",
+      "de": "Noch keine Gesundheitsdaten"
+    },
+    "live_garmin": {
+      "en": "Garmin",
+      "de": "Garmin"
+    },
+    "live_loading": {
+      "en": "Updating",
+      "de": "Wird aktualisiert"
+    },
+    "live_no_device": {
+      "en": "No wearable connected",
+      "de": "Kein Wearable verbunden"
+    },
+    "live_offline": {
+      "en": "You’re offline",
+      "de": "Du bist offline"
+    },
+    "live_sign_in_message": {
+      "en": "Sign in to continue.",
+      "de": "Melde dich an, um fortzufahren."
+    },
+    "live_sign_in_title": {
+      "en": "Sign in to RYFT",
+      "de": "Bei RYFT anmelden"
+    },
+    "live_stale_since": {
+      "en": "Showing data from %@",
+      "de": "Daten vom %@"
+    },
+    "live_sync_error": {
+      "en": "Couldn’t update your data",
+      "de": "Deine Daten konnten nicht aktualisiert werden"
+    },
+    "live_unwired_message": {
+      "en": "This screen will show your data in a coming update.",
+      "de": "Dieser Bildschirm zeigt deine Daten mit einem kommenden Update."
+    },
+    "live_unwired_title": {
+      "en": "Not connected yet",
+      "de": "Noch nicht verbunden"
+    },
     "macro_grams": {
       "en": "%1$@ / %2$@ g",
       "de": "%1$@ / %2$@ g"
@@ -259,6 +311,10 @@
     "share": {
       "en": "Share",
       "de": "Teilen"
+    },
+    "sign_in": {
+      "en": "Sign in",
+      "de": "Anmelden"
     },
     "sign_in_providers": {
       "en": "Apple, Google",

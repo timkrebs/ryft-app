@@ -1,0 +1,92 @@
+import Foundation
+
+/// Precedence: signed out, restoring, busy, offline, refresh issue, loading, no device, calibration, empty, ready.
+enum DirectionLiveScenario: Equatable {
+    case signedOut
+    case tabs(DirectionScreenState)
+
+    struct Availability {
+        var hasTracker: Bool
+        var calibrating: Bool
+        var empty: Bool
+
+        init(hasTracker: Bool = true, calibrating: Bool = false, empty: Bool = false) {
+            self.hasTracker = hasTracker
+            self.calibrating = calibrating
+            self.empty = empty
+        }
+    }
+
+    static func derive(session: AuthService.State, busySeconds: Int, online: Bool, issue: DirectionScreenState?,
+                       loading: Bool, availability: Availability) -> Self {
+        if session == .signedOut { return .signedOut }
+        if session == .restoring { return .tabs(.loading) }
+        if busySeconds > 0 { return .tabs(.busy) }
+        if !online { return .tabs(.offline) }
+        if let issue { return .tabs(issue) }
+        if loading { return .tabs(.loading) }
+        if !availability.hasTracker { return .tabs(.noDevice) }
+        if availability.calibrating { return .tabs(.calibrating) }
+        return .tabs(availability.empty ? .empty : .device)
+    }
+}
+
+/// Rebuilt from the current models every time the live shell renders.
+struct DirectionLiveInputs {
+    let scenario: DirectionLiveScenario
+    let content: DirectionUnwiredContent
+    let busySeconds: Int
+    let retryAt: Date?
+
+    @MainActor
+    init(state: AppState, trackers: [String], online: Bool) {
+        let now = state.env.clock.now()
+        let ownsReadRecord = state.env.reads.ownsRecord
+        let issue = ownsReadRecord ? state.refreshIssue : nil
+        // Reads keep the header with the failure after retries. A successful read clears its failure count.
+        let backoff = [ReadResource.today, .history].compactMap { resource -> (Date, String?)? in
+            guard ownsReadRecord, let read = state.refreshInputs[resource], read.consecutiveFailures > 0,
+                  let error = read.lastError, error.status == 429 || error.status == 503,
+                  let seconds = error.retryAfter, seconds > 0 else { return nil }
+            let deadline = error.at.addingTimeInterval(min(TimeInterval(seconds), ReadScheduler.maxHoldBack))
+            return deadline > now ? (deadline, error.requestID) : nil
+        }.max { $0.0 < $1.0 }
+        busySeconds = backoff.map { Int(ceil($0.0.timeIntervalSince(now))) } ?? 0
+        retryAt = backoff?.0
+        let issueState: DirectionScreenState? = issue.map { $0.resource == .today || $0.resource == .history ? .syncError : .pageError }
+        let availability = DirectionLiveScenario.Availability(hasTracker: Self.hasTracker(trackers),
+                                                              calibrating: ownsReadRecord && state.today?.score.calibrating == true,
+                                                              empty: ownsReadRecord && state.hasNoHealthData)
+        scenario = DirectionLiveScenario.derive(session: state.env.isDemo ? .signedIn : state.env.auth.state,
+                                                busySeconds: busySeconds, online: state.env.isDemo || online,
+                                                issue: issueState, loading: !ownsReadRecord || state.isLoading, availability: availability)
+        content = DirectionUnwiredContent(day: state.pickerDayBoundary.today, staleSince: ownsReadRecord ? state.staleSince : nil,
+                                          requestID: backoff == nil ? issue?.error.requestID : backoff?.1)
+    }
+
+    /// No device only when the person chose "Just my iPhone". No selection yet (an account from before the tracker
+    /// question, or one not loaded) says nothing about the wrist, so it keeps the device screens.
+    static func hasTracker(_ trackers: [String]) -> Bool {
+        trackers.isEmpty || trackers.contains { $0 != TrackerSelectionStore.iPhone }
+    }
+}
+
+extension DirectionTab {
+    init(appTab: AppTab) {
+        switch appTab {
+        case .today, .sleep, .profile: self = .today
+        case .strain: self = .train
+        case .nutrition: self = .fuel
+        case .insights: self = .health
+        }
+    }
+
+    var appTab: AppTab {
+        switch self {
+        case .today: .today
+        case .train: .strain
+        case .fuel: .nutrition
+        case .health: .insights
+        }
+    }
+}
