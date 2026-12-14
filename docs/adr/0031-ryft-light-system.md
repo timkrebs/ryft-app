@@ -1,6 +1,7 @@
 # 0031 — The Ryft light system: light only, square and flat, five topics, Inter and IBM Plex Mono
 
-- Status: accepted (2026-12-09). **Supersedes** [ADR 0016](0016-nocturne-dark-only-and-tokens.md) (Nocturne, dark
+- Status: **superseded by [ADR 0032](0032-direction.md)** (2026-12-14), except §5's amendment of 2026-12-14 (the app
+  icon), which carries over. Accepted 2026-12-09. **Supersedes** [ADR 0016](0016-nocturne-dark-only-and-tokens.md) (Nocturne, dark
   only), [ADR 0029](0029-glass-surface.md) (glass surfaces) and [ADR 0030](0030-light-mode-follows-the-system.md)
   (light mode follows the system).
 - Deciders: Tim Krebs (the owner's instruction of 2026-12-09, decisions 1–7 and the structural changes, verbatim in
