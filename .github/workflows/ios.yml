@@ -25,6 +25,9 @@ name: iOS
 
 on:
   pull_request:
+    # The defaults, plus ready_for_review: a draft builds nothing on macOS (Changes), so marking it ready starts the
+    # full run.
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   schedule:
@@ -45,12 +48,15 @@ on:
 permissions:
   contents: read
 
-# A new push to a pull request cancels that PR's older run (its checks would be stale anyway). Pushes to `main`,
-# the nightly and manual runs each get a group of their own (the run id), so nothing cancels them, not even a
-# pending one: a shared group with cancel-in-progress off would still drop a queued run when a third one arrives.
+# Three kinds of group (docs/CI.md → Fewer runs on the Mac):
+# - A pull request: its ref (refs/pull/<n>/merge). A new push cancels that PR's older run; its checks would be stale.
+# - A push to `main`: one group for all of them (refs/heads/main), cancel-in-progress on. A new merge cancels the
+#   running or queued `main` run; the newest run builds main's head, which contains every earlier merge.
+# - The nightly and manual runs: a group of their own (the run id), so nothing cancels them, not even a pending one (a
+#   shared group with cancel-in-progress off would still drop a queued run when a third one arrives).
 concurrency:
-  group: ios-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ios-${{ (github.event_name == 'pull_request' || github.event_name == 'push') && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 jobs:
   # Cheap Linux check: does this change touch anything that builds, or the wire
@@ -61,9 +67,18 @@ jobs:
   # an explicit 'false' takes the Linux path. If this job fails (no outputs), the
   # jobs below still run (`!cancelled()`) and do everything, so a broken Changes job
   # can't turn a code PR's required checks into a skipped pass.
+  # Two more cases take the Linux path:
+  # - A draft PR. A draft can't merge, so its green echo is safe; marking it ready (ready_for_review) starts the full
+  #   run, whose checks replace the draft's.
+  # - A nightly whose main HEAD is the head of the last successful nightly: that commit already passed the Full plan.
+  #   If the query fails or finds nothing, it builds. Manual runs always build.
   changes:
     name: Changes
     runs-on: ubuntu-latest
+    # Job permissions replace the workflow's: contents for the checkout, actions to read the last nightly.
+    permissions:
+      contents: read
+      actions: read
     outputs:
       code: ${{ steps.diff.outputs.code }}
       contract: ${{ steps.diff.outputs.contract }}
@@ -76,7 +91,23 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           EVENT: ${{ github.event_name }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          if [ "$EVENT" = "pull_request" ] && [ "$DRAFT" = "true" ]; then
+            echo "Draft pull request: nothing builds on macOS until it is marked ready for review."
+            { echo "code=false"; echo "contract=false"; } >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$EVENT" = "schedule" ]; then
+            head="$(git rev-parse HEAD)"
+            last="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ios.yml --event schedule --branch main \
+              --status success --limit 1 --json headSha --jq '.[0].headSha // empty' 2>/dev/null)" || last=""
+            if [ -n "$last" ] && [ "$last" = "$head" ]; then
+              echo "main is still at $head, which the last successful nightly tested. Nothing to build."
+              { echo "code=false"; echo "contract=false"; } >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            echo "main is at $head; the last successful nightly tested ${last:-nothing found}. Building."
+          fi
           if [ "$EVENT" = "schedule" ] || [ "$EVENT" = "workflow_dispatch" ] \
              || [ -z "$BASE" ] || ! git cat-file -e "$BASE" 2>/dev/null; then
             { echo "code=true"; echo "contract=true"; } >> "$GITHUB_OUTPUT"; exit 0
@@ -115,7 +146,7 @@ jobs:
         run: echo "::notice::MAC_POOL=free, the Mac is off, so the nightly lint skips until it's back (docs/CI.md → Free runner)."
       - name: Nothing to lint
         if: env.RUN != 'true' && env.FORK != 'true' && env.MAC_OFF != 'true'
-        run: echo "Docs-only change, no Swift, strings or entitlements touched. Nothing to lint."
+        run: echo "Nothing to lint (a docs-only change, a draft, or a nightly on a tested main; see Changes)."
       - name: Fork pull request
         if: env.FORK == 'true'
         run: |
@@ -383,7 +414,7 @@ jobs:
         run: echo "::notice::MAC_POOL=free, the Mac is off, so the nightly Full plan skips until it's back (docs/CI.md → Free runner)."
       - name: Nothing to build
         if: env.RUN != 'true' && env.FORK != 'true' && env.MAC_OFF != 'true' && env.GATE != 'true'
-        run: echo "Docs-only change, nothing that builds. No xcodebuild, no simulator."
+        run: echo "Nothing to build (a docs-only change, a draft, or a nightly on a tested main; see Changes). No xcodebuild, no simulator."
       - name: Free runner jobs
         if: >-
           always() && env.GATE == 'true' &&
@@ -674,7 +705,7 @@ jobs:
         run: echo "::notice::MAC_POOL=free, the Mac is off, so the nightly contract check skips until it's back (docs/CI.md → Free runner)."
       - name: Nothing to check
         if: env.RUN != 'true' && env.FORK != 'true' && env.MAC_OFF != 'true'
-        run: echo "Neither Ryft/Networking/ nor scripts/contract/ changed; the nightly checks the contract."
+        run: echo "Nothing to check (Ryft/Networking/ and scripts/contract/ unchanged, a draft, or a nightly on a tested main; see Changes)."
       - name: Fork pull request
         if: env.FORK == 'true'
         run: |
