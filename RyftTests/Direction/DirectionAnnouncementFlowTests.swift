@@ -50,6 +50,7 @@ struct DirectionAnnouncementFlowTests {
                 let back = String(localized: "back", table: "Direction")
                 try #require(window.nodes().first { $0.label == back && $0.traits.contains(.button) }?.activate() == true)
                 try await window.wait("returned to card") { node("announcement.close") != nil }
+                try await window.waitForTransitions()
                 let close = try #require(node("announcement.close"))
                 #expect(close.frame.width >= 44 && close.frame.height >= 44)
                 try #require(close.activate())

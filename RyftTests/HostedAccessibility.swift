@@ -1,4 +1,5 @@
 import SwiftUI
+import Testing
 import UIKit
 @testable import Ryft
 
@@ -131,7 +132,15 @@ final class HostedWindow {
         let hosted = HostedWindow(scene: scene, root: root, size: CGSize(width: width, height: height),
                                   bottomInset: bottomInset, category: category)
         defer { hosted.close() }
-        try await body(hosted)
+        let result: Result<Void, Error>
+        do {
+            try await body(hosted)
+            result = .success(())
+        } catch {
+            result = .failure(error)
+        }
+        await hosted.waitForTransitionsBeforeClosing()
+        try result.get()
     }
 
     private init(scene: UIWindowScene, root: AnyView, size: CGSize, bottomInset: CGFloat, category: UIContentSizeCategory) {
@@ -165,6 +174,24 @@ final class HostedWindow {
     private func close() {
         window.isHidden = true
         window.rootViewController = nil
+    }
+
+    private func waitForTransitionsBeforeClosing() async {
+        // Closing mid-transition breaks UIKit keyboard handling for later windows in this process.
+        // The cleanup wait runs even if the body was cancelled.
+        await Task { @MainActor in
+            do {
+                try await waitForTransitions()
+            } catch {
+                Issue.record(error)
+            }
+        }.value
+    }
+
+    private static func isTransitioning(_ controller: UIViewController) -> Bool {
+        controller.transitionCoordinator != nil || controller.isBeingPresented || controller.isBeingDismissed
+            || controller.children.contains(where: isTransitioning)
+            || controller.presentedViewController.map(isTransitioning) == true
     }
 
     private static func windowScene() async throws -> UIWindowScene {
@@ -298,6 +325,10 @@ final class HostedWindow {
     /// `timeout` is how long it may poll when nothing stalls; a slow runner gets the same number of polls (`HostedSettling`).
     func wait(_ what: String, timeout: Duration = .seconds(5), until condition: () -> Bool) async throws {
         try await HostedSettling.until(what, polls: Int(timeout / HostedSettling.pollInterval), condition: condition)
+    }
+
+    func waitForTransitions() async throws {
+        try await wait("hosted window transitions to finish") { !Self.isTransitioning(host) }
     }
 
     /// Waits until the layout stopped moving: every frame and the page's scroll offset the same for 500 ms (twice a scroll's
