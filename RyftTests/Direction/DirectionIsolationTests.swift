@@ -68,8 +68,11 @@ enum DirectionIsolationRules {
         ("AsyncImage", #"\bAsyncImage\b"#), ("NWPathMonitor", #"\bNWPathMonitor\b"#), ("contentsOf:", #"\bcontentsOf\s*:"#),
         ("URL(string", #"\bURL\s*\(\s*string\b"#),
         // System services.
-        ("UNUserNotificationCenter", #"\bUNUserNotificationCenter\b"#),
+        ("UNUserNotificationCenter", #"\bUNUserNotificationCenter\b"#), ("a UserNotifications type", #"\bUN[A-Z]\w*"#),
         ("registerForRemoteNotifications", #"\bregisterForRemoteNotifications\b"#), ("BGTaskScheduler", #"\bBGTaskScheduler\b"#),
+        ("unregisterForRemoteNotifications", #"\bunregisterForRemoteNotifications\b"#),
+        ("isRegisteredForRemoteNotifications", #"\bisRegisteredForRemoteNotifications\b"#),
+        ("setMinimumBackgroundFetchInterval", #"\bsetMinimumBackgroundFetchInterval\b"#),
         ("WidgetCenter", #"\bWidgetCenter\b"#), ("HKHealthStore", #"\bHKHealthStore\b"#), ("SecItem", #"\bSecItem\w*"#),
         ("ModelContainer", #"\bModelContainer\b"#), ("UIPasteboard", #"\bUIPasteboard\b"#),
         ("UIApplication.shared", #"\bUIApplication\s*\.\s*shared\b"#), ("UIApplication", #"\bUIApplication\b"#),
@@ -432,6 +435,16 @@ struct DirectionIsolationTests {
         #expect(context.directionTypes.contains("DirectionRoot"), "the prototype's own top-level types were not found")
     }
 
+    /// T6 (`DirectionNoSideEffectsHostedTests`) leans on this for notifications: a fresh simulator's notification centre may not answer.
+    @Test("Control: the app's notifier seam is an app type the rules catch, with the context built from the app's sources")
+    func theNotifierSeamIsCaught() throws {
+        let context = try Self.context()
+        let seam: Set<String> = ["Notifier", "SystemNotifier", "MockNotifier"]
+        #expect(seam.isSubset(of: context.appTypes), "missing: \(seam.subtracting(context.appTypes).sorted())")
+        let found = try Self.problems("let n: any Notifier = MockNotifier()", context: context).joined(separator: "\n")
+        #expect(found.contains("names the app type Notifier") && found.contains("names the app type MockNotifier"), "\(found)")
+    }
+
     @Test("Control: the target's synchronized folders are read from project.pbxproj")
     func foldersAreRead() throws {
         let pbxproj = """
@@ -514,8 +527,19 @@ struct DirectionIsolationTests {
         Planted(label: "an https literal", snippet: "let s = \"https://example.com/x\"", expected: "has a URL literal"),
         Planted(label: "an http literal", snippet: "let s = \"http://example.com\"", expected: "has a URL literal"),
         Planted(label: "UNUserNotificationCenter", snippet: "let c = UNUserNotificationCenter.current()", expected: "uses UNUserNotificationCenter"),
+        Planted(label: "a notification request", snippet: "let r = UNNotificationRequest(identifier: i, content: c, trigger: nil)",
+                expected: "uses a UserNotifications type"),
+        Planted(label: "the notification centre by a typealias", snippet: "typealias C = UNUserNotificationCenter\nlet c = C.current()",
+                expected: "uses UNUserNotificationCenter"),
         Planted(label: "registerForRemoteNotifications", snippet: "app.registerForRemoteNotifications()", expected: "uses registerForRemoteNotifications"),
         Planted(label: "BGTaskScheduler", snippet: "BGTaskScheduler.shared.cancelAllTaskRequests()", expected: "uses BGTaskScheduler"),
+        Planted(label: "a background task submitted", snippet: "try BGTaskScheduler.shared.submit(r)", expected: "uses BGTaskScheduler"),
+        Planted(label: "unregisterForRemoteNotifications", snippet: "app.unregisterForRemoteNotifications()",
+                expected: "uses unregisterForRemoteNotifications"),
+        Planted(label: "isRegisteredForRemoteNotifications", snippet: "let r = app.isRegisteredForRemoteNotifications",
+                expected: "uses isRegisteredForRemoteNotifications"),
+        Planted(label: "setMinimumBackgroundFetchInterval", snippet: "app.setMinimumBackgroundFetchInterval(60)",
+                expected: "uses setMinimumBackgroundFetchInterval"),
         Planted(label: "WidgetCenter", snippet: "WidgetCenter.shared.reloadAllTimelines()", expected: "uses WidgetCenter"),
         Planted(label: "HKHealthStore", snippet: "let s = HKHealthStore()", expected: "uses HKHealthStore"),
         Planted(label: "SecItem", snippet: "_ = SecItemAdd(query, nil)", expected: "uses SecItem"),
