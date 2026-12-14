@@ -63,7 +63,8 @@ final class DirectionRequestRecorder: URLProtocol {
 /// - It does not show Keychain, SwiftData, file, HealthKit, StoreKit or Live Activity effects at all.
 /// - Rendering does not run a background task, a push or an intent: that is T3 and T9.
 @MainActor
-@Suite("T6: rendering the prototype has no side effects (smoke check, not proof)", .serialized)
+// The time limit covers a cold notification service (`PendingRequests`), which outlasts the Unit plan's 60 s default.
+@Suite("T6: rendering the prototype has no side effects (smoke check, not proof)", .serialized, .timeLimit(.minutes(3)))
 struct DirectionNoSideEffectsHostedTests {
     private static let exe = "RYFT"
 
@@ -77,11 +78,23 @@ struct DirectionNoSideEffectsHostedTests {
         var standardDirectionKeys: Set<String>
     }
 
+    /// A freshly created or erased simulator's notification service can leave requests unanswered for over a minute while the
+    /// main actor is free (1,134 polls in 30 s, twice in a row, then it answered at once; warm, the suite takes 6 s). So the
+    /// wait is by time, not by poll count, and the request is asked again every 2 s until one is answered.
     @MainActor
     private final class PendingRequests {
         private(set) var identifiers: [String]?
+        private var asked = ContinuousClock.now
 
-        init() {
+        init() { ask() }
+
+        func answered() -> Bool {
+            if identifiers == nil, ContinuousClock.now - asked >= .seconds(2) { ask() }
+            return identifiers != nil
+        }
+
+        private func ask() {
+            asked = .now
             UNUserNotificationCenter.current().getPendingNotificationRequests { @Sendable [weak self] requests in
                 let names = requests.map(\.identifier).sorted()
                 Task { @MainActor [weak self] in self?.identifiers = names }
@@ -91,7 +104,8 @@ struct DirectionNoSideEffectsHostedTests {
 
     static func observe() async throws -> Observed {
         let requests = PendingRequests()
-        try await HostedSettling.until("notification service returned pending request identifiers", polls: 200) { requests.identifiers != nil }
+        try await HostedSettling.until("notification service returned pending request identifiers", polls: .max,
+                                       wallLimit: .seconds(120)) { requests.answered() }
         let pending = try #require(requests.identifiers)
         let standard = UserDefaults.standard.dictionaryRepresentation().keys.filter { $0.hasPrefix("direction.") }
         return Observed(shortcutTypes: (UIApplication.shared.shortcutItems ?? []).map(\.type),
