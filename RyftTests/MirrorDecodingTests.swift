@@ -138,8 +138,18 @@ struct DayAndSourceDecodingTests {
         """
         let score = try APIClient.jsonDecoder.decode(DailyScore.self, from: Data(json.utf8))
         #expect(score.hrvMs == 58.2)
-        #expect(score.coverage?.hrvMetric == nil)
-        #expect(score.energy == nil)
+        // An unknown value costs only its own field, not the object around it.
+        let coverage = try #require(score.coverage)
+        #expect(coverage.hrvMetric == nil)
+        let energy = try #require(score.energy)
+        #expect(energy.restingSource == nil)
+        #expect(energy.missing == [.intake])
+        #expect(energy.partialDay)
+
+        let parts = #"{"day":"2026-10-18","energy":{"missing":["future","intake"],"confidence":"future","partial_day":false}}"#
+        let lenient = try #require(try APIClient.jsonDecoder.decode(DailyScore.self, from: Data(parts.utf8)).energy)
+        #expect(lenient.missing == [.intake])
+        #expect(lenient.confidence == nil)
     }
 }
 

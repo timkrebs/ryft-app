@@ -509,6 +509,24 @@ struct DayEnergy: Codable, Hashable, Sendable {
     let missing: [EnergyPart]
     let confidence: EnergyConfidence?
     let partialDay: Bool
+
+    private enum CodingKeys: String, CodingKey {
+        case intakeKcal, activeKcal, restingKcal, restingSource, netKcal, missing, confidence, partialDay
+    }
+
+    /// A value this build doesn't know costs only its own field: an unknown source or confidence reads as nil, and an
+    /// unknown part is left out of `missing`.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        intakeKcal = try c.decodeIfPresent(Int.self, forKey: .intakeKcal)
+        activeKcal = try c.decodeIfPresent(Int.self, forKey: .activeKcal)
+        restingKcal = try c.decodeIfPresent(Int.self, forKey: .restingKcal)
+        restingSource = try? c.decodeIfPresent(RestingSource.self, forKey: .restingSource)
+        netKcal = try c.decodeIfPresent(Int.self, forKey: .netKcal)
+        missing = try c.decodeLenientList(EnergyPart.self, .missing)
+        confidence = try? c.decodeIfPresent(EnergyConfidence.self, forKey: .confidence)
+        partialDay = try c.decode(Bool.self, forKey: .partialDay)
+    }
 }
 
 enum HRVMetric: String, Codable, Hashable, Sendable {
@@ -516,8 +534,20 @@ enum HRVMetric: String, Codable, Hashable, Sendable {
 }
 
 struct ScoreCoverage: Codable, Hashable, Sendable {
-    /// Absent on older rows. When they contain HRV, the contract interprets it as SDNN.
+    /// Nil when the key is absent, null (no HRV) or a metric this build doesn't know, so nil alone never means SDNN.
+    /// (API.md reads an absent key on an older row with HRV as SDNN; a reader that needs that checks the row's age.)
     let hrvMetric: HRVMetric?
+
+    private enum CodingKeys: String, CodingKey { case hrvMetric }
+
+    init(hrvMetric: HRVMetric?) {
+        self.hrvMetric = hrvMetric
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        hrvMetric = try? c.decodeIfPresent(HRVMetric.self, forKey: .hrvMetric)
+    }
 }
 
 struct DailyScore: Codable, Identifiable, Hashable {
