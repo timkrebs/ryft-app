@@ -1904,7 +1904,9 @@ struct InsightsViewModelTests {
 @MainActor
 struct ProfileViewModelTests {
     @Test func accountFallsBackFromNameToEmail() {
-        let (env, state, _) = makeState()
+        // An email account's password row exists only where email sign-in is on (Debug is `social` now).
+        let env = AppEnvironment.test(auth: .preview(authEntry: .legacy))
+        let state = AppState(env: env)
         let vm = {
             let sync = SyncService.ungated(env: env)
             return ProfileViewModel(state: state, sync: sync, coordinator: coordinator(state, sync), apiStatus: APIStatus())

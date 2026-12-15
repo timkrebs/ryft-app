@@ -5231,23 +5231,6 @@
         }
       }
     },
-    "live_of_21" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "von 21"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "of 21"
-          }
-        }
-      }
-    },
     "live_offline" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5431,6 +5414,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Last update %@"
+          }
+        }
+      }
+    },
+    "live_strain_scale_max" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "von 21"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "of 21"
           }
         }
       }

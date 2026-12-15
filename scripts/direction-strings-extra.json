@@ -256,10 +256,6 @@
       "en": "Nothing yet",
       "de": "Noch nichts"
     },
-    "live_of_21": {
-      "en": "of 21",
-      "de": "von 21"
-    },
     "live_offline": {
       "en": "You’re offline",
       "de": "Du bist offline"
@@ -303,6 +299,10 @@
     "live_stale_since": {
       "en": "Last update %@",
       "de": "Letzte Aktualisierung %@"
+    },
+    "live_strain_scale_max": {
+      "en": "of 21",
+      "de": "von 21"
     },
     "live_strain_target": {
       "en": "Strain target",

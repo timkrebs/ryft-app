@@ -841,7 +841,8 @@ private func aboutYouHealthPreview() -> some View {
 /// About you once the birth year is saved, after a change of the baseline that never heard back once its editor sheet had
 /// gone: the notice under the card (`aboutYou.bodySettingsError`), where the user is. DEBUG only: the editor's seed is.
 struct AboutYouMissedSavePreview: View {
-    @State private var model = OnboardingCoordinator(state: AppState.preview(), apiStatus: APIStatus()) {}
+    // Signed in: demo mode writes nothing, so the saved rows would never appear.
+    @State private var model = OnboardingCoordinator(state: AppState.preview(demo: false), apiStatus: APIStatus()) {}
 
     var body: some View {
         OnboardingStepView(step: .aboutYou, model: model)

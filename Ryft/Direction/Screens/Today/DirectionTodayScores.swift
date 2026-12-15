@@ -47,7 +47,7 @@ struct DirectionTodayScores: View {
                         .accessibilityLabel(Text(String([strain, data.measurementDayCaption].compactMap { $0 }.joined(separator: ", "))),
                                             isEnabled: strain != nil && data.measurementDayCaption != nil)
                     if data.strain != nil {
-                        Text("live_of_21", tableName: "Direction").directionText(.small)
+                        Text("live_strain_scale_max", tableName: "Direction").directionText(.small)
                     }
                 }
             }
