@@ -105,7 +105,6 @@ final class Settings {
         #endif
         // `bool(forKey:)` also understands "YES"/"NO" strings from launch arguments.
         demoMode = defaults.object(forKey: "demoMode") != nil ? defaults.bool(forKey: "demoMode") : demoDefault
-        PushRecipient.storeDemo(demoMode, in: pushShared)
         healthIntroDone = defaults.bool(forKey: "health.introDone")
         healthIntroDeclined = defaults.bool(forKey: "health.introDeclined")
         jumpToNextExercise = defaults.object(forKey: "train.jumpToNext") == nil || defaults.bool(forKey: "train.jumpToNext")
@@ -125,6 +124,8 @@ final class Settings {
             deviceId = UUID()
             defaults.set(deviceId.uuidString, forKey: "deviceId")
         }
+        // `didSet` doesn't run in `init`: the launch's value (a launch argument, the simulator's default) goes here.
+        PushRecipient.storeDemo(demoMode, in: pushShared)
     }
 
     /// The RYFT platform: `RYFT_API_URL` from the build (Debug: or the developer override).
