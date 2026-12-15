@@ -225,6 +225,9 @@ struct PushPresentationTests {
         #expect(AppRoute(url: day) == DayFormat.date(from: "2026-12-15").map(AppRoute.day))
 
         func tap(_ userInfo: [AnyHashable: Any]) throws -> (PushPresentation.Route, UNNotificationPresentationOptions) {
+            // The category iOS hands the delegate is the payload's `aps.category`.
+            let category = try #require((userInfo["aps"] as? [String: Any])?["category"] as? String)
+            #expect(PushCategories.ids.contains(category))
             let matches = PushPresentation.accountMatches(category: category, isLocal: false,
                                                            account: PushPresentation.account(in: userInfo),
                                                            currentAccount: current, isDemo: false)

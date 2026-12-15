@@ -89,9 +89,10 @@ struct PushStringsTests {
 
     @Test("The no-night morning push says no number: no specifier, no digit")
     func noNightCarriesNoNumber() throws {
+        let strings = try catalog()
         for key in ["MORNING_NO_NIGHT_TITLE", "MORNING_NO_NIGHT_BODY"] {
-            let expected = try #require(Self.n5[key])
-            for text in [expected.en, expected.de] {
+            for language in ["en", "de"] {
+                let text = try #require(strings[key]?.localizations?[language]?.stringUnit?.value, "\(key) \(language)")
                 #expect(!text.contains("%") && !text.contains { $0.isNumber }, "\(key): \(text)")
             }
         }
