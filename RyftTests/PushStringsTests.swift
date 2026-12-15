@@ -60,6 +60,54 @@ struct PushStringsTests {
         }
     }
 
+    /// N5 (RFT-116, API.md 2026-12-15, D435): the morning push for a day without a night (`MORNING_SCORE`) and the
+    /// activity push (`ACTIVITY_SCORED`). Key → (English, German, `loc-args` count the server sends).
+    static let n5: [String: (en: String, de: String, args: Int)] = [
+        "MORNING_NO_NIGHT_TITLE": ("Your day is in", "Dein Tag ist da", 0),
+        "MORNING_NO_NIGHT_BODY": ("No night data yet, so no Recovery for now.",
+                                  "Noch keine Nachtdaten, daher vorerst keine Erholung.", 0),
+        "ACTIVITY_SCORED_TITLE": ("Activity scored", "Aktivität ausgewertet", 0),
+        "ACTIVITY_SCORED_BODY": ("Strain %@.", "Belastung %@.", 1),
+    ]
+
+    /// Every `%…@` (or `%…lld`) specifier in a string: what `loc-args` fills.
+    private static func specifiers(_ text: String) -> Int {
+        text.ranges(of: #/%(\d+\$)?(@|lld|d)/#).count
+    }
+
+    @Test(arguments: n5.keys.sorted())
+    func n5KeysAreManualEnglishAndGermanWithTheServersArgumentCount(_ key: String) throws {
+        let entry = try #require(try catalog()[key], "\(key) is missing from Localizable.xcstrings")
+        #expect(entry.extractionState == "manual", "\(key)")
+        let expected = try #require(Self.n5[key])
+        for (language, text) in [("en", expected.en), ("de", expected.de)] {
+            let value = try #require(entry.localizations?[language]?.stringUnit?.value, "\(key) \(language)")
+            #expect(value == text, "\(key) \(language)")
+            #expect(Self.specifiers(value) == expected.args, "\(key) \(language): \(value)")
+        }
+    }
+
+    @Test("The no-night morning push says no number: no specifier, no digit")
+    func noNightCarriesNoNumber() throws {
+        for key in ["MORNING_NO_NIGHT_TITLE", "MORNING_NO_NIGHT_BODY"] {
+            let expected = try #require(Self.n5[key])
+            for text in [expected.en, expected.de] {
+                #expect(!text.contains("%") && !text.contains { $0.isNumber }, "\(key): \(text)")
+            }
+        }
+    }
+
+    /// iOS reads a push's `loc-key` from the main bundle's table: the built app carries the keys in both languages.
+    @Test(arguments: n5.keys.sorted())
+    func theBuiltAppResolvesTheN5Keys(_ key: String) throws {
+        let expected = try #require(Self.n5[key])
+        for (language, text) in [("en", expected.en), ("de", expected.de)] {
+            let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"), "no \(language).lproj")
+            let bundle = try #require(Bundle(path: path))
+            #expect(bundle.localizedString(forKey: key, value: "MISSING", table: nil) == text, "\(key) \(language)")
+        }
+    }
+
     /// iOS reads a push's `loc-key` from the main bundle's table: the built app carries the keys in both languages.
     @Test(arguments: (Array(keys.keys) + Array(redacted.keys)).sorted())
     func theBuiltAppResolvesThem(_ key: String) throws {

@@ -207,6 +207,39 @@ struct PushPresentationTests {
         #expect(PushPresentation.route(message: message, category: category, accountMatches: matches) == .today)
     }
 
+    /// N5 (RFT-116): API.md's example payload. `ACTIVITY_SCORED` is registered, isn't a preference category (the
+    /// `SESSION_SCORED` toggle covers it), and its tap opens the workout's day, only on the signed-in account's iPhone.
+    @Test func activityScoredOpensItsDayOnlyForTheSignedInAccount() throws {
+        let category = "ACTIVITY_SCORED"
+        #expect(PushCategories.all.contains { $0.identifier == category })
+        #expect(NotificationCategory(rawValue: category) == nil, "categories keep their four keys (API.md 2026-12-15)")
+        let current = "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01"
+        func payload(account: String) -> [AnyHashable: Any] {
+            ["aps": ["alert": ["title-loc-key": "ACTIVITY_SCORED_TITLE", "title-loc-args": [String](),
+                               "loc-key": "ACTIVITY_SCORED_BODY", "loc-args": ["9.5"]],
+                     "sound": "default", "category": category, "thread-id": category, "mutable-content": 1],
+             "ryft": ["category": category, "day": "2026-12-15", "url": "https://ryftlab.de/day/2026-12-15",
+                      "account": account]]
+        }
+        let day = try #require(URL(string: "https://ryftlab.de/day/2026-12-15"))
+        #expect(AppRoute(url: day) == DayFormat.date(from: "2026-12-15").map(AppRoute.day))
+
+        func tap(_ userInfo: [AnyHashable: Any]) throws -> (PushPresentation.Route, UNNotificationPresentationOptions) {
+            let matches = PushPresentation.accountMatches(category: category, isLocal: false,
+                                                           account: PushPresentation.account(in: userInfo),
+                                                           currentAccount: current, isDemo: false)
+            let message = try #require(PushMessage(userInfo: userInfo))
+            return (PushPresentation.route(message: message, category: category, accountMatches: matches),
+                    PushPresentation.options(category: category, isLocal: false, accountMatches: matches))
+        }
+        let own = try tap(payload(account: current))
+        #expect(own.0 == .open(day))
+        #expect(own.1 == [.banner, .list], "like SESSION_SCORED")
+        let other = try tap(payload(account: "7d1e2f30-4a5b-4c6d-8e9f-0a1b2c3d4e5f"))
+        #expect(other.0 == .today, "another account's tap never opens the day")
+        #expect(other.1 == [])
+    }
+
     @Test("The tap: ryft.url, Today then a sync for SYNC_STALE, Today for bedtime and for another account's")
     func taps() throws {
         let journal = try #require(URL(string: "https://ryftlab.de/journal/2026-11-21"))
