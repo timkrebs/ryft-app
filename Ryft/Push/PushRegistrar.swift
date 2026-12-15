@@ -326,7 +326,7 @@ enum PushCategories {
     /// Every category RYFT shows, the server's and the local ones. No actions: a tap already does the one thing each is for
     /// (design.md §7.1).
     static var ids: [String] {
-        NotificationCategory.allCases.map(\.rawValue) + [PushRecipient.morningNoNight, activityScored, bedtime, journalReminder, wake]
+        NotificationCategory.allCases.map(\.rawValue) + [PushRecipient.morningNoNight, PushRecipient.generic, activityScored, bedtime, journalReminder, wake]
     }
 
     /// With previews hidden iOS shows only this under the app name (no title, no body): what kind it is, never a value, a

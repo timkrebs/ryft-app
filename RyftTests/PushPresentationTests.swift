@@ -9,7 +9,7 @@ struct PushCategoryPlaceholderTests {
     @Test("Every category has a placeholder saying what kind it is, with no number in it; no actions, no title shown")
     func placeholders() throws {
         #expect(Set(PushCategories.ids) == ["MORNING_SCORE", "SESSION_SCORED", "PR", "SYNC_STALE", "COACH_GUARDRAIL",
-                                            "MORNING_NO_NIGHT", "ACTIVITY_SCORED", "BEDTIME", "JOURNAL_REMINDER", "WAKE"])
+                                            "MORNING_NO_NIGHT", "RYFT_GENERIC", "ACTIVITY_SCORED", "BEDTIME", "JOURNAL_REMINDER", "WAKE"])
         for category in PushCategories.all {
             let text = category.hiddenPreviewsBodyPlaceholder
             #expect(!text.isEmpty, "\(category.identifier)")
@@ -206,7 +206,10 @@ struct PushPresentationTests {
 
     private func isGeneric(_ content: UNNotificationContent) -> Bool {
         let body = PushStringsTests.redacted["PUSH_OTHER_ACCOUNT_BODY"]
+        // Its category's hidden-preview text is the generic one too: not "Activity scored".
         return content.title == "RYFT" && [body?.en, body?.de].contains(content.body)
+            && content.categoryIdentifier == PushRecipient.generic
+            && PushRecipient.placeholder(content.categoryIdentifier) == content.body
     }
 
     @Test("Demo data on: the account's own health push shows its hidden-preview text, never its value (EN, DE)")
@@ -243,6 +246,11 @@ struct PushPresentationTests {
             app.removePersistentDomain(forName: suite + ".app")
             shared.removePersistentDomain(forName: suite + ".group")
         }
+        // Not written yet (an update not launched since): unknown, so only the kind shows.
+        #expect(PushRecipient.readDemo(from: shared))
+        #expect(PushRecipient.lockScreen(userInfo: ["ryft": ["account": "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01"]],
+                                         sharedAccount: .account("0F3C9A52-6A1E-4D0B-9C61-6D3F0A1B2C01"),
+                                         isDemo: PushRecipient.readDemo(from: shared)) == .kindOnly)
         app.set(true, forKey: "demoMode")
         let settings = Settings(defaults: app, pushShared: shared)
         #expect(PushRecipient.readDemo(from: shared))

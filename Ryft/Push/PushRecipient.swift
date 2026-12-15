@@ -59,8 +59,9 @@ enum PushRecipient {
         defaults?.set(isDemo, forKey: demoKey)
     }
 
+    /// Not written yet (an update not launched since): unknown, so treated as on, which shows only the kind.
     static func readDemo(from defaults: UserDefaults?) -> Bool {
-        defaults?.bool(forKey: demoKey) ?? false
+        defaults?.object(forKey: demoKey) as? Bool ?? true
     }
 
     /// Only an alert that names the account verified as signed in shows what it says, and with Demo data on only its
@@ -99,6 +100,8 @@ enum PushRecipient {
     /// The morning push without a night (`MORNING_NO_NIGHT_*`): the extension moves it out of `MORNING_SCORE` so that
     /// with previews hidden it doesn't promise a score that isn't there. The app treats it as `MORNING_SCORE`.
     static let morningNoNight = "MORNING_NO_NIGHT"
+    /// The generic text's category: with previews hidden it doesn't say the kind of another account's alert either.
+    static let generic = "RYFT_GENERIC"
     private static let noNightKeys: Set<String> = ["MORNING_NO_NIGHT_TITLE", "MORNING_NO_NIGHT_BODY"]
 
     /// The category the lock screen uses for this alert.
@@ -118,6 +121,9 @@ enum PushRecipient {
     /// name or a number (ui.md §5.5). `PushCategories` registers it; Demo data shows it too.
     static func placeholder(_ category: String) -> String? {
         switch category {
+        case generic:
+            String(localized: "PUSH_OTHER_ACCOUNT_BODY", defaultValue: "Open RYFT to see this notification.",
+                   comment: "Shown for another account, when signed out, or before the recipient is verified.")
         case "MORNING_SCORE":
             String(localized: "HIDDEN_PREVIEW_MORNING_SCORE", defaultValue: "Your morning score is ready",
                    comment: "Lock screen with previews hidden: a morning score arrived. Shown alone under the app name; no score.")
@@ -164,6 +170,7 @@ enum PushRecipient {
         init(original: UNNotificationContent, handler: @escaping (UNNotificationContent) -> Void) {
             let content = PushRecipient.copy(original)
             PushRecipient.redact(content)
+            content.categoryIdentifier = PushRecipient.generic
             fallback = content
             self.handler = handler
         }
@@ -190,6 +197,7 @@ enum PushRecipient {
             showKindOnly(content, category: content.categoryIdentifier)
         case .generic:
             redact(content)
+            content.categoryIdentifier = generic
         }
         return (treatment, content)
     }
