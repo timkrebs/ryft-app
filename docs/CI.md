@@ -30,7 +30,7 @@ schedule stays on the **self-hosted M4 MacBook Pro** (`runs-on: [self-hosted, ma
 | --- | --- | --- |
 | `ios.yml` Lint, Build/unit/UI smoke, Contract | PRs: Avrea. Pushes to `main`, nightly, manual: the MacBook (manual: `-f runner=avrea` for Avrea). A fork's PR or the docs-only path: `ubuntu-latest` | PRs, pushes to `main`, nightly, manual |
 | `ios.yml` Changes, `security.yml` Secret scan, the `nightly`/`release`/`weekly` gate jobs | `ubuntu-latest` | as listed above |
-| `_testflight.yml` Upload (via `nightly.yml`, `release.yml`) | the MacBook | schedule, manual, push to `main` (`VERSION`) |
+| `_testflight.yml` Upload (via `nightly.yml`, `release.yml`) | the MacBook only (`ryft-release`) | schedule, manual, push to `main` (`VERSION`) |
 | `security.yml` CodeQL (Swift) | the MacBook | schedule (Sundays 03:00 UTC), manual |
 
 - **Run a branch's PR plans on either pool:** `gh workflow run ios.yml --ref <branch> -f runner=mac|avrea -f plans=pr`
@@ -57,6 +57,25 @@ schedule stays on the **self-hosted M4 MacBook Pro** (`runs-on: [self-hosted, ma
 - **Avrea is ephemeral.** The Mac's housekeeping (the simulator cleanup step below) runs only on the Mac
   (`POOL == 'mac'`); an Avrea VM is discarded after its job.
 
+- **The self-hosted Macs** (since 2026-12-15). Builds and tests (`ryft-mac`) run on whichever is free:
+
+  | Runner | Labels |
+  | --- | --- |
+  | `mbpro-m4pro-app` (the owner's MacBook) | `self-hosted, macOS, ARM64, ryft-mac, ryft-release` |
+  | `redcare-vault-test-mac-runner-01` (EC2 Mac) | `self-hosted, macOS, ARM64, ryft-mac, redcare-vault-test-mac, aws` |
+  | `redcare-vault-test-mac-runner-02` (EC2 Mac) | `self-hosted, macOS, ARM64, ryft-mac, redcare-vault-test-mac, aws` |
+
+  - **`ryft-release` is the signing Mac**, and the only runner with signing material: the App Store Connect key and the
+    signing identities reach `_testflight.yml` there and nowhere else. Every job that uses `secrets.` (or
+    `secrets: inherit`) on a self-hosted runner must name `ryft-release` in its `runs-on`; `make lint`
+    (`check-workflow-runners`) fails otherwise. `ios.yml` and CodeQL use no secrets and stay on `ryft-mac`.
+  - **EC2 runners never get `ryft-release`.** The owner adds the label to a new signing Mac himself (the runner id from
+    `gh api repos/timkrebs/ryft-app/actions/runners --jq '.runners[] | "\(.id) \(.name)"'`):
+    `gh api -X POST repos/timkrebs/ryft-app/actions/runners/<id>/labels -f 'labels[]=ryft-release'`.
+  - **The package cache is per work path.** SwiftPM's state in `build/SourcePackages` holds absolute paths, so the
+    MacBook's archive broke "Build for testing" on an EC2 Mac (`/Users/ec2-user/actions-runner/_work/…`; run
+    49575204944: no `Sentry.xcframework`). The `actions/cache` key includes `github.workspace`; the two EC2 Macs share
+    a path and a cache. It is the only `actions/cache` in the workflows; DerivedData is not cached.
 - **Registration.** The runner must be registered to *this* repository (Settings → Actions →
   Runners) with the labels `self-hosted, macOS, ARM64, ryft-mac`. A runner registered to `ryft-platform` doesn't
   serve it. Until one is online, the macOS jobs wait in the queue, and so do the required checks.
