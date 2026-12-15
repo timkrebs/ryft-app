@@ -61,20 +61,25 @@ final class AfterFirstRunPresenter {
     }
 
     func analyticsStep(for shown: Sheet, onboarding: OnboardingCoordinator) -> AnalyticsOptInStepView {
-        AnalyticsOptInStepView(isSheet: true, answer: { share in
+        AnalyticsOptInStepView(isSheet: true, answer: analyticsAnswer(for: shown, onboarding: onboarding))
+    }
+
+    func analyticsAnswer(for shown: Sheet, onboarding: OnboardingCoordinator) -> (Bool) -> Void {
+        { share in
             guard self.current?.id == shown.id, !self.closing else { return }
             onboarding.answerAnalytics(share, for: shown.request.account)
-        })
+        }
     }
 }
 
 @MainActor
-private struct AfterFirstRunSheets: ViewModifier {
+private struct AfterFirstRunSheets<Gate: View>: ViewModifier {
     let presenterOverride: AfterFirstRunPresenter?
     let onboarding: OnboardingCoordinator
     let env: AppEnvironment
     let gate: () -> OnboardingCoordinator.Step?
     let allowsAsk: () -> Bool
+    let gateContent: (AppRootGate) -> Gate
     @State private var presentation = AfterFirstRunPresenter()
 
     private var request: AfterFirstRunPresenter.Request? {
@@ -94,10 +99,10 @@ private struct AfterFirstRunSheets: ViewModifier {
                 Group {
                     switch shown.request.kind {
                     case .gate(let step):
-                        OnboardingStepView(step: step, model: onboarding)
+                        gateContent(.step(step, onboarding, owner: shown.request.account))
                             .interactiveDismissDisabled(!onboarding.canDefer(step))
                     case .analyticsAsk:
-                        presenter.analyticsStep(for: shown, onboarding: onboarding)
+                        gateContent(.analytics(nil, nil, sheetOwner: shown.request.account, presenter.analyticsAnswer(for: shown, onboarding: onboarding)))
                     }
                 }
                 .hydrationScanSurface()
@@ -113,7 +118,19 @@ extension View {
     func afterFirstRunSheet(_ presenter: AfterFirstRunPresenter? = nil, onboarding: OnboardingCoordinator,
                             env: AppEnvironment, gate: @escaping () -> OnboardingCoordinator.Step?,
                             allowsAsk: @escaping () -> Bool) -> some View {
+        afterFirstRunSheet(presenter, onboarding: onboarding, env: env, gate: gate, allowsAsk: allowsAsk) {
+            CurrentAppRootGate(gate: $0)
+        }
+    }
+
+    @MainActor
+    func afterFirstRunSheet<Gate: View>(
+        _ presenter: AfterFirstRunPresenter? = nil, onboarding: OnboardingCoordinator,
+        env: AppEnvironment, gate: @escaping () -> OnboardingCoordinator.Step?,
+        allowsAsk: @escaping () -> Bool,
+        @ViewBuilder content: @escaping (AppRootGate) -> Gate
+    ) -> some View {
         modifier(AfterFirstRunSheets(presenterOverride: presenter, onboarding: onboarding, env: env,
-                                     gate: gate, allowsAsk: allowsAsk))
+                                     gate: gate, allowsAsk: allowsAsk, gateContent: content))
     }
 }

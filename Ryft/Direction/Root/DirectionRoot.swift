@@ -6,6 +6,7 @@ struct DirectionRoot: View {
     private let launch: DirectionLaunchSequence
     private let launchClock: DirectionStateClock
     @State private var store: DirectionScenarioStore
+    @State private var onboarding: DirectionOnboardingFlow
     @State private var sheet: DirectionShellSheet?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -18,16 +19,18 @@ struct DirectionRoot: View {
 
     /// The argument vector includes the executable first. Previews and captures can open the quick sheet directly.
     init(arguments: [String], showsQuickAdd: Bool = false, onboardingPath: [DirectionOnboardingRoute] = []) {
-        let store = DirectionScenarioStore(options: .parse(arguments), onboardingPath: onboardingPath, clock: DirectionStateClock.launch)
-        self.init(store: store, showsQuickAdd: showsQuickAdd)
+        let store = DirectionScenarioStore(options: .parse(arguments), clock: DirectionStateClock.launch)
+        self.init(store: store, showsQuickAdd: showsQuickAdd, onboardingPath: onboardingPath)
     }
 
     init(store: DirectionScenarioStore, showsQuickAdd: Bool = false,
-         launch: DirectionLaunchSequence? = nil, launchClock: DirectionStateClock = .launch) {
+         launch: DirectionLaunchSequence? = nil, launchClock: DirectionStateClock = .launch,
+         onboardingPath: [DirectionOnboardingRoute] = [], welcome: DirectionWelcomePage = .recovery) {
         self.launch = launch ?? DirectionLaunchSequence(still: .finished)
         self.launchClock = launchClock
         _sheet = State(initialValue: showsQuickAdd ? .quickAdd : nil)
         _store = State(initialValue: store)
+        _onboarding = State(initialValue: .init(path: store.scenario == .signInError ? [.account] : onboardingPath, welcomePage: welcome))
     }
 
     var body: some View {
@@ -41,9 +44,9 @@ struct DirectionRoot: View {
             if store.scenario == .signedOut {
                 DirectionSignedOut(requestID: DirectionStateFixtures.requestID, signIn: store.signInAgain)
                     .modifier(DirectionHostControlsModifier())
-            } else if store.start == .onboarding {
-                DirectionOnboarding(data: DirectionOnboardingFixtures.data, flow: store.onboardingFlow,
-                                    signInFailed: store.scenario == .signInError, actions: store.onboardingActions())
+            } else if store.start == .onboarding || store.scenario == .signInError {
+                DirectionOnboarding(data: DirectionOnboardingFixtures.data, flow: $onboarding, signInFailed: store.scenario == .signInError,
+                                    actions: .init(finish: store.signInAgain))
                     .environment(\.directionComingSoon, store.comingSoon)
                     .transition(.opacity)
             } else {
@@ -59,6 +62,9 @@ struct DirectionRoot: View {
             DirectionLaunchOverlay(sequence: launch, clock: launchClock, target: store.start == .app ? target : nil)
         }
         .onChange(of: store.start) { sheet = nil }
+        .onChange(of: store.resetGeneration) { _, run in
+            onboarding = .init(run: run, path: store.scenario == .signInError ? [.account] : [])
+        }
     }
 
 }

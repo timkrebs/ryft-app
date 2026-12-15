@@ -6,19 +6,68 @@ struct TrackerPickerView: View {
     let model: OnboardingCoordinator
     let progress: FirstRunProgress?
     let back: (() -> Void)?
+    @Environment(\.appEnvironment) private var env
+    private let picked: [String]?
+
+    init(model: OnboardingCoordinator, picked: [String]? = nil, progress: FirstRunProgress? = nil, back: (() -> Void)? = nil) {
+        self.model = model
+        self.picked = picked
+        self.progress = progress
+        self.back = back
+    }
+
+    var body: some View {
+        TrackerWearFlow(model: model, picked: picked, picker: picker) { connection in
+            TrackerDirectConnectionStep(connections: connection.model, providers: connection.providers, account: connection.account,
+                                        api: connection.api, browser: connection.browser, showsLockup: model.isFirstRun,
+                                        progress: progress, back: connection.back, finish: connection.finish)
+        }
+    }
+
+    private func picker(picked: Binding<[String]>, proceed: @escaping () -> Void) -> some View {
+        OnboardingScreen(title: Text("What do you wear?"),
+                         lead: Text("Pick your watch, tracker or ring to see the available ways to sync."),
+                         showsLockup: model.isFirstRun, progress: progress, back: back) {
+            TrackerPickerGrid(catalog: env.trackerCatalog, picked: picked)
+            Text("You can manage your trackers and connected accounts in Profile → Devices & sync.")
+                .font(.ryft(.caption))
+                .foregroundStyle(Theme.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, OnboardingSpec.actionGap)
+        }
+        .pinnedBar {
+            PillButton(Text("Continue"), action: proceed)
+                .disabled(picked.wrappedValue.isEmpty)
+                .accessibilityIdentifier("wear.continue")
+            LaterButton(title: "Skip") { model.later(.wear) }
+                .accessibilityIdentifier("wear.skip")
+        }
+    }
+}
+
+/// Account-scoped provider discovery and selection, shared by both tracker pickers.
+struct TrackerWearFlow<Picker: View, Direct: View>: View {
+    let model: OnboardingCoordinator
+    private let slides: Bool
+    let picker: (Binding<[String]>, @escaping () -> Void) -> Picker
+    let direct: (TrackerWearConnection) -> Direct
     @State private var fixtureSelection: [String]?
     @State private var connections = DirectConnectionsModel()
     @State private var showsDirectConnection = false
     @Environment(\.appEnvironment) private var env
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if DEBUG && targetEnvironment(simulator)
     @State private var fixture = OnboardingConnectionsSimulatorFixture.requested()
     #endif
 
     /// Previews and debug screens can supply their own selection.
-    init(model: OnboardingCoordinator, picked: [String]? = nil, progress: FirstRunProgress? = nil, back: (() -> Void)? = nil) {
+    init(model: OnboardingCoordinator, picked: [String]? = nil, slides: Bool = false,
+         @ViewBuilder picker: @escaping (Binding<[String]>, @escaping () -> Void) -> Picker,
+         @ViewBuilder direct: @escaping (TrackerWearConnection) -> Direct) {
         self.model = model
-        self.progress = progress
-        self.back = back
+        self.slides = slides
+        self.picker = picker
+        self.direct = direct
         _fixtureSelection = State(initialValue: picked)
     }
 
@@ -30,18 +79,31 @@ struct TrackerPickerView: View {
     }
 
     var body: some View {
+        let owner = AccountBinding(env)
         Group {
             if showsDirectConnection, let api = directAPI, let account = directAccount {
-                TrackerDirectConnectionStep(connections: connections, providers: directProviders, account: account, api: api, browser: browser,
-                                            showsLockup: model.isFirstRun, progress: progress, back: { showsDirectConnection = false }) {
-                    showsDirectConnection = false
-                    model.answerWear(picked)
-                }
-                .id(account)
+                direct(TrackerWearConnection(model: connections, providers: directProviders, account: account,
+                                             api: api, browser: browser, back: { showsDirectConnection = false },
+                                             finish: {
+                                                 showsDirectConnection = false
+                                                 if owner.isCurrent(in: env) { model.answerWear(picked) }
+                                             }))
+                    .id(account)
+                    .transition(slides && !reduceMotion ? .move(edge: .trailing) : .identity)
             } else {
-                picker
+                picker(Binding(get: { picked }, set: { if owner.isCurrent(in: env) { picked = $0 } })) {
+                    guard owner.isCurrent(in: env) else { return }
+                    if connections.offersStep(for: directProviders, account: directAccount) {
+                        showsDirectConnection = true
+                    } else {
+                        model.answerWear(picked)
+                    }
+                }
+                .task { await env.catalogStore.refreshIfDue() }
+                .transition(slides && !reduceMotion ? .move(edge: .leading) : .identity)
             }
         }
+        .animation(Theme.Motion.respecting(reduceMotion || !slides, Theme.Motion.quick), value: showsDirectConnection)
         .task(id: directAccount) {
             connections.setAccount(directAccount)
             if directAccount != nil, let api = directAPI { await connections.refresh(api) }
@@ -74,32 +136,16 @@ struct TrackerPickerView: View {
         return DirectConnectionWebSession()
     }
 
-    private var picker: some View {
-        OnboardingScreen(title: Text("What do you wear?"),
-                         lead: Text("Pick your watch, tracker or ring to see the available ways to sync."),
-                         showsLockup: model.isFirstRun, progress: progress, back: back) {
-            TrackerPickerGrid(catalog: env.trackerCatalog, picked: Binding(get: { picked }, set: { picked = $0 }))
-            Text("You can manage your trackers and connected accounts in Profile → Devices & sync.")
-                .font(.ryft(.caption))
-                .foregroundStyle(Theme.textTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, OnboardingSpec.actionGap)
-        }
-        .pinnedBar {
-            PillButton(Text("Continue")) {
-                if connections.offersStep(for: directProviders, account: directAccount) {
-                    showsDirectConnection = true
-                    return
-                }
-                model.answerWear(picked)
-            }
-                .disabled(picked.isEmpty)
-                .accessibilityIdentifier("wear.continue")
-            LaterButton(title: "Skip") { model.later(.wear) }
-                .accessibilityIdentifier("wear.skip")
-        }
-        .task { await env.catalogStore.refreshIfDue() }
-    }
+}
+
+struct TrackerWearConnection {
+    let model: DirectConnectionsModel
+    let providers: [String]
+    let account: String
+    let api: any DirectConnectionsAPI
+    let browser: () -> any DirectConnectionBrowser
+    let back: () -> Void
+    let finish: () -> Void
 }
 
 enum TrackerSetupLead {

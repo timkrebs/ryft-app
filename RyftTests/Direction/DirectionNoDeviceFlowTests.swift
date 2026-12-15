@@ -6,15 +6,9 @@ import Testing
 @MainActor
 @Suite("Direction no-device frames", .serialized)
 struct DirectionNoDeviceFlowTests {
-    @Test("7b opens morning Today. Saving all three answers switches Today and reopening retains them")
-    func onboardingAndCheckIn() async throws {
-        let store = DirectionScenarioStore(options: .init(start: .onboarding),
-                                          onboardingPath: DirectionOnboardingRoute.wear.initialPath)
-        store.onboarding.advance(from: .wear, alternate: true)
-        store.onboarding.advance(from: .noDevice)
-        store.onboarding.advance(from: .notifications)
-        store.finishOnboarding()
-        #expect(store.start == .app && store.scenario == .noDevice)
+    @Test("Morning Today saves all three answers and reopening retains them")
+    func morningCheckIn() async throws {
+        let store = DirectionScenarioStore(options: .init(scenario: .noDevice, start: .app))
         let root = DirectionRoot(store: store)
         try await HostedWindow.run(width: 393, height: 852, root) { window in
             try await tap("noDevice.banner", in: window)

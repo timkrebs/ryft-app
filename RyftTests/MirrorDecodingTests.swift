@@ -44,15 +44,17 @@ struct DayAndSourceDecodingTests {
         let json = #"{"day":"2026-10-18","active_kcal":612}"#
         let score = try APIClient.jsonDecoder.decode(DailyScore.self, from: Data(json.utf8))
         #expect(score.energy == nil)
+        #expect(score.energyPartialDay == nil)
         #expect(score.activeKcal == 612)
     }
 
     @Test func dayCacheOmitsConsentDependentEnergy() throws {
-        let json = #"{"day":"2026-10-18","energy":{"resting_kcal":1500,"resting_source":"estimated","missing":["active","intake"],"partial_day":false}}"#
+        let json = #"{"day":"2026-10-18","energy":{"resting_kcal":1500,"resting_source":"estimated","missing":["active","intake"],"partial_day":true}}"#
         let score = try APIClient.jsonDecoder.decode(DailyScore.self, from: Data(json.utf8))
         #expect(score.energy?.restingSource == .estimated)
         let cached = try #require(WireCoding.decode(DailyScore.self, WireCoding.encode(score)))
         #expect(cached.energy == nil)
+        #expect(cached.energyPartialDay == true)
     }
 
     @Test func scoreCoverageDecodesHrvMetric() throws {

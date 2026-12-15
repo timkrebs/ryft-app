@@ -216,7 +216,9 @@ enum DirectionShotRenderer {
         case .specimen: DirectionSpecimen().directionPresented()
         default:
             DirectionRoot(store: store, showsQuickAdd: screen == .quickAdd,
-                          launch: DirectionLaunchSequence(still: screen.launchPhase))
+                          launch: DirectionLaunchSequence(still: screen.launchPhase),
+                          onboardingPath: screen.onboardingRoute?.initialPath ?? [],
+                          welcome: screen == .welcomeSleep ? .sleep : (screen == .welcomeStrain ? .strain : .recovery))
                 .environment(\.directionProfileEntry, screen.profileEntry)
         }
     }
@@ -414,8 +416,8 @@ struct DirectionShotNameTests {
                  "profile", "profile-more", "ryft-plus", "body-baselines", "goal", "account", "notifications", "units-display", "app-icon",
                  "training", "journal", "bedtime-wake", "devices-sync", "advanced", "apple-health", "privacy-data", "whats-new",
                  "how-ryft-scores", "help-feedback", "legal-text",
-                 "onboarding-welcome", "onboarding-welcome-sleep", "onboarding-welcome-strain", "launch-start", "launch-mark", "launch-handoff",
-                 "onboarding-account", "onboarding-consent", "onboarding-goal",
+                 "onboarding-welcome", "onboarding-welcome-sleep", "onboarding-welcome-strain",
+                 "launch-start", "launch-mark", "launch-handoff", "onboarding-account", "onboarding-consent", "onboarding-goal",
                  "onboarding-about-you", "onboarding-wear", "onboarding-direct", "onboarding-no-device",
                  "onboarding-apple-health", "onboarding-connected", "onboarding-notifications", "onboarding-all-set"].map { "\($0)-\(language)-default" } +
                 ["no-device-morning-\(language)-default", "no-device-morning-\(language)-ax3", "morning-check-in-\(language)-default",
@@ -529,8 +531,13 @@ struct DirectionShotFormatTests {
 @MainActor
 @Suite("Direction screenshots", .tags(.screenshots), .serialized, .enabled(if: directionShotsEnabled))
 struct DirectionScreenshotTests {
+    nonisolated private static let onboardingOnly = ProcessInfo.processInfo.environment["RYFT_DIRECTION_ONBOARDING_ONLY"] == "1"
+    nonisolated private static var selectedShots: [DirectionShot.Shot] {
+        onboardingOnly ? DirectionShot.shots.filter { $0.screen.onboardingRoute != nil } : DirectionShot.shots
+    }
+
     @Test("Render the English component at its native size",
-          .enabled(if: ProcessInfo.processInfo.environment["RYFT_SHOT_LANG"] != "de"),
+          .enabled(if: !onboardingOnly && ProcessInfo.processInfo.environment["RYFT_SHOT_LANG"] != "de"),
           arguments: DirectionComponentSpecimen.allCases)
     func component(_ specimen: DirectionComponentSpecimen) async throws {
         try #require(Bundle.main.preferredLocalizations.first == "en")
@@ -547,7 +554,7 @@ struct DirectionScreenshotTests {
         }
         Attachment.record(image, named: "component-\(specimen.rawValue)", as: .png)    }
 
-    @Test("Render and attach", arguments: DirectionShot.shots)
+    @Test("Render and attach", arguments: Self.selectedShots)
     func rendersAndAttaches(_ shot: DirectionShot.Shot) async throws {
         // The localization the app's strings resolve to, not `Locale.current`. When the script names the language it set, a
         // language that didn't apply fails here instead of yielding English shots under another name.

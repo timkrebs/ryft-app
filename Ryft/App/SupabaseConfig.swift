@@ -29,7 +29,15 @@ struct SupabaseConfig: Equatable {
     static let redirectURL = URL(string: "ryft://auth/callback")!
     /// Used only by the active system browser session. Keep email recovery on its existing path.
     static let oauthRedirectURL = URL(string: "ryft://auth/oauth/callback")!
-    static let entry = AuthEntry(Bundle.configValue("RyftAuthEntry"))
+    static let entry: AuthEntry = {
+        #if DEBUG
+        // UI tests of the remaining flag-off email screens launch with `-RyftAuthEntry legacy`; Debug itself is `social`.
+        if let override = UserDefaults.standard.string(forKey: "RyftAuthEntry").flatMap(AuthEntry.init(rawValue:)) {
+            return override
+        }
+        #endif
+        return AuthEntry(Bundle.configValue("RyftAuthEntry"))
+    }()
 
     /// The universal-link form (Associated Domains `applinks:ryftlab.de`). Accepted
     /// already; becomes `redirectURL` once ryftlab.de serves the
@@ -78,14 +86,48 @@ enum GoogleOAuth {
             && url.path == SupabaseConfig.oauthRedirectURL.path
     }
 
+    /// A bare `#` is allowed: supabase-swift (2.55.8, `extractParams`) reads nothing from an empty fragment. Any fragment
+    /// with content stays rejected.
     static func accepts(_ url: URL) -> Bool {
         guard isReturnPath(url), let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               components.percentEncodedPath == SupabaseConfig.oauthRedirectURL.path,
-              components.user == nil, components.password == nil, components.port == nil, components.fragment == nil,
+              components.user == nil, components.password == nil, components.port == nil,
+              components.percentEncodedFragment?.isEmpty ?? true,
               let items = components.queryItems else { return false }
         let codes = items.filter { $0.name == "code" }
         return codes.count == 1 && codes[0].value?.isEmpty == false
             && !items.contains { ["access_token", "refresh_token", "error", "error_code", "error_description"].contains($0.name) }
+    }
+
+    /// A rejected callback's shape for the device log: scheme, host, path, the query and fragment item names, the count
+    /// of `code` items and Supabase's fixed `error_code` token. No other value: no code, token, id or email.
+    static func callbackShape(_ url: URL) -> String {
+        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        let items = components?.queryItems
+        let fragment: String
+        switch components?.percentEncodedFragment {
+        case nil: fragment = "none"
+        case ""?: fragment = "empty"
+        case let raw?: fragment = URLComponents(string: "ryft:?" + raw)?.queryItems.map(names) ?? "unparsed"
+        }
+        let codes = (items ?? []).filter { $0.name == "code" }.count
+        let errorCode = items?.first { $0.name == "error_code" }
+            .map { token($0.value ?? "", allowed: errorCodeCharacters) } ?? "-"
+        return "scheme=\(token(url.scheme ?? "")) host=\(token(url.host ?? "")) path=\(token(url.path, allowed: pathCharacters))"
+            + " query=\(items.map(names) ?? "none") fragment=\(fragment) codes=\(codes) error_code=\(errorCode)"
+    }
+
+    private static let nameCharacters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-"
+    private static let pathCharacters = nameCharacters + "/"
+    private static let errorCodeCharacters = "abcdefghijklmnopqrstuvwxyz0123456789_"
+
+    private static func names(_ items: [URLQueryItem]) -> String {
+        items.isEmpty ? "[]" : "[" + items.map { token($0.name) }.joined(separator: ",") + "]"
+    }
+
+    /// A short, plain token, or `?`: anything longer or with other characters could carry a value.
+    private static func token(_ value: String, allowed: String = nameCharacters) -> String {
+        value.count <= 40 && value.allSatisfy { allowed.contains($0) } ? value : "?"
     }
 
     /// Supabase's redirect when identity linking finds the Google identity already on another account: exactly one

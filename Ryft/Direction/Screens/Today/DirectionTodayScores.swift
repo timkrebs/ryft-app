@@ -5,11 +5,13 @@ struct DirectionTodayScores: View {
     private let data: DirectionTodayData
     @Environment(\.dynamicTypeSize) private var typeSize
     private let recovery: Bool
+    private let prototype: Bool
 
     private let comparison: String.LocalizationValue
 
-    init(data: DirectionTodayData, recovery: Bool, comparison: String.LocalizationValue = "delta_vs_days") {
+    init(data: DirectionTodayData, recovery: Bool, comparison: String.LocalizationValue = "delta_vs_days", prototype: Bool = false) {
         self.comparison = comparison
+        self.prototype = prototype
         self.data = data
         self.recovery = recovery
     }
@@ -20,31 +22,60 @@ struct DirectionTodayScores: View {
                 Text(recovery ? "recovery" : "strain", tableName: "Direction").directionText(.bodyMStrong)
                     .offset(y: recovery ? DirectionTodayMetrics.titleTop : 0)
                 Spacer(minLength: 0)
-                if recovery {
-                    Text("high", tableName: "Direction").directionText(.microMedium)
+                if recovery, let band = data.recoveryBand ?? (prototype ? DirectionDetailFormat.text("high") : nil) {
+                    Text(String(band)).directionText(.microMedium)
                         .padding(.horizontal, DirectionTodayMetrics.titleInset)
                         .padding(.vertical, DirectionTodayMetrics.rangeStroke)
                         .background(DirectionColor.pure.opacity(DirectionTodayMetrics.chipOpacity), in: Capsule())
                         .padding(.trailing, DirectionTodayMetrics.highBadgeTrailing - DirectionSpacing.controlPadding)
-                } else {
+                } else if !recovery, prototype {
                     Text("of_target", tableName: "Direction").directionText(.small).foregroundStyle(DirectionColor.muted)
                 }
             }
             .padding(.top, recovery ? 0 : DirectionTodayMetrics.titleTop)
             .frame(minHeight: DirectionTodayMetrics.scoreTitleSlot, alignment: .top)
-            DirectionTodayScore(value: recovery ? data.recovery : data.strain, style: .scoreXL,
-                                numeralWidth: recovery ? DirectionTodayMetrics.recoveryNumeralWidth : DirectionTodayMetrics.strainNumeralWidth)
-                .padding(.leading, -DirectionTodayMetrics.scoreOutset)
-                .frame(minHeight: DirectionTodayMetrics.scoreSlot, alignment: .topLeading)
-            if recovery {
-                hrvPlot
-                HStack(alignment: .firstTextBaseline, spacing: DirectionTodayMetrics.footerGap) {
-                    Text(String(localizedHRV)).directionText(.smallStrong)
-                    Text(String(delta)).directionText(.small).opacity(DirectionTodayMetrics.deltaOpacity)
+            Group {
+                if recovery || prototype {
+                    let missingRecoveryAndHRV = recovery && data.recovery == nil && data.hrv == nil
+                    percentScore
+                        .accessibilityLabel(Text("hrv", tableName: "Direction"), isEnabled: missingRecoveryAndHRV)
+                        .accessibilityValue(Text("live_not_available", tableName: "Direction"), isEnabled: missingRecoveryAndHRV)
+                } else {
+                    let strain = data.strain.map { DirectionDetailFormat.decimal($0, locale: locale) }
+                    DirectionMeasurementText(value: strain)
+                        .directionText(.scoreXL)
+                        .accessibilityLabel(Text(String([strain, data.measurementDayCaption].compactMap { $0 }.joined(separator: ", "))),
+                                            isEnabled: strain != nil && data.measurementDayCaption != nil)
+                    if data.strain != nil {
+                        Text("live_of_21", tableName: "Direction").directionText(.small)
+                    }
                 }
-                .padding(.top, DirectionTodayMetrics.footerGap)
+            }
+            .padding(.leading, -DirectionTodayMetrics.scoreOutset)
+            .frame(minHeight: DirectionTodayMetrics.scoreSlot, alignment: .topLeading)
+            if recovery {
+                if !data.hrvBars.isEmpty { hrvPlot.accessibilityHidden(true) }
+                if data.recovery != nil || data.hrv != nil {
+                    HStack(alignment: .firstTextBaseline, spacing: DirectionTodayMetrics.footerGap) {
+                        DirectionMeasurementText(value: localizedHRV).directionText(.smallStrong)
+                            .accessibilityLabel(Text("hrv", tableName: "Direction"))
+                            .accessibilityValue(localizedHRV.map { Text(String($0)) } ?? Text("live_not_available", tableName: "Direction"))
+                        if let delta { Text(String(delta)).directionText(.small).opacity(DirectionTodayMetrics.deltaOpacity) }
+                    }
+                    .padding(.top, DirectionTodayMetrics.footerGap)
+                }
+                if let source = data.recoverySource {
+                    Text("estimated", tableName: "Direction").directionText(.caption)
+                    Text(String(source)).directionText(.caption)
+                }
             } else {
-                optimalRange.padding(.top, DirectionTodayMetrics.rangeTop)
+                if !prototype, data.strain == nil {
+                    Text(data.measurementDayCaption == nil ? "live_no_strain_today" : "live_no_strain_for_day", tableName: "Direction")
+                        .directionText(.caption)
+                }
+                if let range = data.strainTarget {
+                    optimalRange(range).padding(.top, DirectionTodayMetrics.rangeTop)
+                }
             }
         }
         .padding(.horizontal, DirectionSpacing.controlPadding)
@@ -71,13 +102,23 @@ struct DirectionTodayScores: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var localizedHRV: String {
-        String.localizedStringWithFormat(String(localized: "hrv_value", table: "Direction"), data.hrv.formatted())
+    var percentScore: DirectionTodayScore {
+        let frameWidth = recovery ? DirectionTodayMetrics.recoveryNumeralWidth : DirectionTodayMetrics.strainNumeralWidth
+        return DirectionTodayScore(value: recovery ? data.recovery : data.strain.map { Int($0) }, style: .scoreXL,
+                                   numeralWidth: prototype ? frameWidth : 0, dayCaption: data.measurementDayCaption)
     }
 
-    private var delta: String {
-        String.localizedStringWithFormat(String(localized: comparison, table: "Direction"),
-                                         DirectionDetailFormat.percentChange(data.hrvDelta, locale: locale), data.comparisonDays.formatted())
+    private var localizedHRV: String? {
+        data.hrv.map {
+            let value = DirectionDetailFormat.text("hrv_value", DirectionDetailFormat.integer($0, locale: locale))
+            return [value, data.hrvMetric].compactMap { $0 }.joined(separator: " ")
+        }
+    }
+
+    private var delta: String? {
+        data.hrvDelta.map {
+            DirectionDetailFormat.text(comparison, DirectionDetailFormat.percentChange($0, locale: locale), data.comparisonDays.formatted())
+        }
     }
 
     private var hrvPlot: some View {
@@ -92,14 +133,17 @@ struct DirectionTodayScores: View {
             .clipped()
     }
 
-    private var optimalRange: some View {
-        let range = data.optimalRange
-        let formatted = String.localizedStringWithFormat(String(localized: "percent_range", table: "Direction"), range.lowerBound.formatted(),
-                                                         DirectionDetailFormat.percent(range.upperBound, locale: locale))
+    private func optimalRange(_ range: ClosedRange<Double>) -> some View {
+        let formatted = if prototype {
+            DirectionDetailFormat.text("percent_range", Int(range.lowerBound).formatted(), DirectionDetailFormat.percent(Int(range.upperBound), locale: locale))
+        } else {
+            DirectionDetailFormat.text("percent_range", DirectionDetailFormat.decimal(range.lowerBound, locale: locale),
+                                       DirectionDetailFormat.decimal(range.upperBound, locale: locale))
+        }
         return VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
             Text(String(formatted)).directionText(.bodyMStrong)
                 .padding(.leading, DirectionTodayMetrics.rangeNumberInset)
-            Text("optimal_range", tableName: "Direction").directionText(.tiny).foregroundStyle(DirectionColor.muted)
+            Text(prototype ? "optimal_range" : "live_strain_target", tableName: "Direction").directionText(.tiny).foregroundStyle(DirectionColor.muted)
                 .padding(.leading, DirectionTodayMetrics.rangeCaptionInset)
         }
         .frame(maxWidth: .infinity, minHeight: DirectionTodayMetrics.rangeHeight, alignment: .leading)
@@ -108,29 +152,48 @@ struct DirectionTodayScores: View {
                 .strokeBorder(DirectionTodayMetrics.rangeOutline, lineWidth: DirectionTodayMetrics.rangeStroke)
         }
         .overlay(alignment: .topLeading) {
-            Capsule().fill(DirectionColor.strain)
-                .frame(width: DirectionTodayMetrics.rangeSegment, height: DirectionTodayMetrics.rangeStroke)
-                .overlay(alignment: .trailing) {
-                    Circle().fill(DirectionColor.strain).strokeBorder(DirectionColor.pure, lineWidth: DirectionTodayMetrics.scoreOutset)
-                        .frame(width: DirectionTodayMetrics.rangeDot, height: DirectionTodayMetrics.rangeDot)
-                        .offset(x: DirectionTodayMetrics.rangeDot / 2)
+            if prototype {
+                Capsule().fill(DirectionColor.strain)
+                    .frame(width: DirectionTodayMetrics.rangeSegment, height: DirectionTodayMetrics.rangeStroke)
+                    .overlay(alignment: .trailing) {
+                        strainMarker
+                            .offset(x: DirectionTodayMetrics.rangeDot / 2)
+                    }
+                    .padding(.leading, DirectionTodayMetrics.rangeLead)
+            } else {
+                GeometryReader { proxy in
+                    Capsule().fill(DirectionColor.strain)
+                        .frame(width: proxy.size.width * (range.upperBound - range.lowerBound) / 21,
+                               height: DirectionTodayMetrics.rangeStroke)
+                        .offset(x: proxy.size.width * range.lowerBound / 21)
+                    if let strain = data.strain, (0...21).contains(strain) {
+                        strainMarker.position(x: proxy.size.width * strain / 21, y: DirectionTodayMetrics.rangeStroke / 2)
+                    }
                 }
-                .padding(.leading, DirectionTodayMetrics.rangeLead)
+                .accessibilityHidden(true)
+            }
         }
+    }
+
+    private var strainMarker: some View {
+        Circle().fill(DirectionColor.strain).strokeBorder(DirectionColor.pure, lineWidth: DirectionTodayMetrics.scoreOutset)
+            .frame(width: DirectionTodayMetrics.rangeDot, height: DirectionTodayMetrics.rangeDot)
     }
 }
 
 struct DirectionTodayScore: View {
     @Environment(\.locale) private var locale
-    let value: Int
+    let value: Int?
     let style: DirectionTextStyle
 
     @ScaledMetric private var numeralWidth: CGFloat
     @ScaledMetric private var unitWidth: CGFloat
     private let unitLift: CGFloat
+    private let dayCaption: String?
 
-    init(value: Int, style: DirectionTextStyle, numeralWidth: CGFloat, unitWidth: CGFloat = 0, unitLift: CGFloat = 0) {
+    init(value: Int?, style: DirectionTextStyle, numeralWidth: CGFloat, unitWidth: CGFloat = 0, unitLift: CGFloat = 0, dayCaption: String? = nil) {
         self.unitLift = unitLift
+        self.dayCaption = dayCaption
         _numeralWidth = ScaledMetric(wrappedValue: numeralWidth, relativeTo: .largeTitle)
         _unitWidth = ScaledMetric(wrappedValue: unitWidth, relativeTo: .subheadline)
         self.value = value
@@ -138,16 +201,21 @@ struct DirectionTodayScore: View {
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text(String(value.formatted())).directionText(style)
-                .fixedSize()
-                .frame(minWidth: numeralWidth, alignment: .leading)
-            Text(String(NumberFormatter().percentSymbol)).directionText(.cardTitle)
-                .fixedSize(horizontal: true, vertical: false)
-                .frame(minWidth: unitWidth, alignment: .leading)
-                .offset(y: -unitLift)
+        if let value {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Text(String(DirectionDetailFormat.integer(value, locale: locale))).directionText(style)
+                    .fixedSize()
+                    .frame(minWidth: numeralWidth > 0 ? numeralWidth : nil, alignment: .leading)
+                Text(String(NumberFormatter().percentSymbol)).directionText(.cardTitle)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .frame(minWidth: unitWidth, alignment: .leading)
+                    .offset(y: -unitLift)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(String([DirectionDetailFormat.percent(value, locale: locale), dayCaption]
+                .compactMap { $0 }.joined(separator: ", "))))
+        } else {
+            DirectionMeasurementText(value: nil).directionText(style)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(String(DirectionDetailFormat.percent(value, locale: locale))))
     }
 }

@@ -8,3 +8,8 @@ struct DirectionSystemAppIcons: DirectionAppIconClient {
         try await UIApplication.shared.setAlternateIconName(name)
     }
 }
+
+@MainActor
+extension DirectionAppIconPicker {
+    static let system = DirectionAppIconPicker(client: DirectionSystemAppIcons())
+}

@@ -34,15 +34,15 @@ enum SignInMethodsID {
 struct SignInMethodsView: View {
     var beforeLogOut = false
     var isSheet = false
+    var directionEntry = false
 
     @Environment(AuthService.self) private var auth
 
     var body: some View {
         SubpageScaffold(Text("Sign-in methods"), navigation: isSheet ? .close(label: Text("Done")) : .back(), isSheet: isSheet) {
             VStack(alignment: .leading, spacing: GroupedListSpec.groupSpacing) {
-                if beforeLogOut { LogOutWarning() }
-                // Before log out an email-only account has no method this build lists: no empty card.
-                if !(beforeLogOut && methods.isEmpty) {
+                if beforeLogOut { LogOutWarning(directionEntry: directionEntry) }
+                if !methods.isEmpty || (!directionEntry && !beforeLogOut) {
                     Text("You can sign in to this account with:")
                         .font(.ryft(.callout))
                         .foregroundStyle(Theme.textSecondary)
@@ -55,7 +55,7 @@ struct SignInMethodsView: View {
                     }
                 }
                 if !auth.hasAppleSignIn { addApple }
-                if auth.authEntry.googleEnabled, !auth.hasGoogleSignIn { addGoogle }
+                if directionEntry || auth.authEntry.googleEnabled, !auth.hasGoogleSignIn { addGoogle }
                 if let error = auth.linkError {
                     InlineMessage(message: error, systemImage: "exclamationmark.circle")
                 }
@@ -93,7 +93,7 @@ struct SignInMethodsView: View {
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             GoogleSignInButton(title: "Add Google sign-in") {
-                await auth.continueWithGoogle(linking: true) { try await DirectConnectionWebSession().authorize($0) }
+                await auth.continueWithGoogle(linking: true, directionEntry: directionEntry) { try await DirectConnectionWebSession().authorize($0) }
             }
             .disabled(auth.isWorking)
             .accessibilityIdentifier("signInMethods.addGoogle")
@@ -104,7 +104,10 @@ struct SignInMethodsView: View {
     private var methods: [SignInMethod] {
         let loaded = auth.signInMethods
         let fallback = auth.provider.map { [SignInMethod(provider: $0, email: auth.user?.email, addedAt: nil)] } ?? []
-        return (loaded.isEmpty ? fallback : loaded).filter { auth.authEntry.emailEnabled || $0.provider != "email" }
+        return (loaded.isEmpty ? fallback : loaded).filter { method in
+            if directionEntry { return method.provider == "apple" || method.provider == "google" }
+            return auth.authEntry.emailEnabled || method.provider != "email"
+        }
     }
 
     static func title(_ provider: String) -> String {
@@ -121,12 +124,19 @@ struct SignInMethodsView: View {
 
 /// Why the page opened from Log out, first on the page (and first for VoiceOver); gone once Apple or Google is linked.
 private struct LogOutWarning: View {
+    let directionEntry: Bool
     @Environment(ScreenModels.self) private var screens
 
     var body: some View {
         if screens.profile.signInMethodMissing {
-            Text("This account signs in with email and password, which this version of RYFT doesn't offer. Add Apple or Google sign-in now so you can open this account again after you log out.",
+            Group {
+                if directionEntry {
+                    Text("Add Apple or Google so you can open this account again after you sign out.")
+                } else {
+                    Text("This account signs in with email and password, which this version of RYFT doesn't offer. Add Apple or Google sign-in now so you can open this account again after you log out.",
                  comment: "Sign-in methods, opened from Log out: an email-only account in a build without email sign-in.")
+                }
+            }
                 .font(.ryft(.callout))
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)

@@ -87,7 +87,6 @@ enum DirectionHealthMetrics {
     static let barsPitch: CGFloat = 6.4
     static let barsRadius: CGFloat = 1.5
     static let oxygenOpacity = 0.35
-    static let temperaturePlot = CGSize(width: 66, height: 26)
     static let timelineHeight: CGFloat = 132
     static let timelineTitleSlot: CGFloat = 28
     static let timelineTile: CGFloat = 24

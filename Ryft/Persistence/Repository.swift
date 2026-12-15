@@ -123,6 +123,16 @@ final class Repository {
     }
     private(set) var accountGeneration = 0
     @ObservationIgnored private var workoutRatingWrites: [UUID: WorkoutRatingWrite] = [:]
+    /// Detail and range reads can overlap. A scored timestamp describes the server's calculation, rather than request order.
+    @ObservationIgnored private var dayRequest = 0
+    @ObservationIgnored private var acceptedDayDetails: [String: Int] = [:]
+    @ObservationIgnored private var acceptedDayScores: [String: Int] = [:]
+
+    private func nextDayRequest() -> Int {
+        dayRequest += 1
+        return dayRequest
+    }
+
     /// JSON decodes behind the memo (tests and the perf notes count them).
     @ObservationIgnored private(set) var decodes = 0
 
@@ -457,9 +467,17 @@ final class Repository {
         let resource: ReadResource = key == DayFormat.string(from: now) ? .today : .day
         let binding = AccountBinding(env)
         do {
+            // Capture the versions when the shared flight sends, including a follow-up that waited for another read.
+            var ratingsAtRequest: [UUID: WorkoutRatingWrite] = [:]
+            var request = 0
             let fetched = try await scheduled(ReadKey(resource, id: key), mode: mode, userInitiated: userInitiated,
-                                              fetch: { [env] in try await env.api.day(date) },
-                                              store: { [weak self] in await self?.store(detail: $0).committed() })
+                                              fetch: { [env] in
+                                                  request = self.nextDayRequest()
+                                                  ratingsAtRequest = self.workoutRatingWrites
+                                                  return try await env.api.day(date)
+                                              }, store: { [weak self] in
+                                                  await self?.storeDayRead($0, request: request, ratingsAtRequest: ratingsAtRequest)
+                                              })
             // The flight resolved for this account (`ReadScheduler.start`), but a sign-out or the Demo data switch may
             // have come before this caller resumed: then the answer is nobody's here.
             guard binding.isCurrent(in: env) else { return nil }
@@ -470,6 +488,22 @@ final class Repository {
             if !requireNetworkResult, let cached = day(key) { return cached }
             throw error
         }
+    }
+
+    private func storeDayRead(_ detail: DayDetail, request: Int, ratingsAtRequest: [UUID: WorkoutRatingWrite]) async {
+        let day = detail.score.day
+        guard request >= acceptedDayDetails[day, default: 0] else { return }
+        acceptedDayDetails[day] = request
+        let keepsScore = request < acceptedDayScores[day, default: 0]
+        if !keepsScore { acceptedDayScores[day] = request }
+        var detail = detail
+        for index in detail.workouts.indices {
+            let id = detail.workouts[index].id
+            guard let rating = workoutRatingWrites[id], rating != ratingsAtRequest[id] else { continue }
+            detail.workouts[index].sessionRpe = rating.value
+            detail.workouts[index].sessionRpeLoad = rating.load
+        }
+        await submit(.detail(detail, keepsScore: keepsScore)).committed()
     }
 
     @discardableResult
@@ -494,9 +528,18 @@ final class Repository {
             if todayFresh, pastFresh, !past.isEmpty { return }
         }
         let id = "\(DayFormat.string(from: from))…\(DayFormat.string(from: to))"
+        var request = 0
         _ = try await scheduled(ReadKey(.history, id: id), mode: mode, userInitiated: userInitiated,
-                                fetch: { [env] in try await env.api.days(from: from, to: to) },
-                                store: { [weak self] in await self?.store(scores: $0).committed() })
+                                fetch: { [env] in
+                                    request = self.nextDayRequest()
+                                    return try await env.api.days(from: from, to: to)
+                                }, store: { [weak self] in await self?.storeDayScores($0, request: request) })
+    }
+
+    private func storeDayScores(_ scores: [DailyScore], request: Int) async {
+        let current = scores.filter { request >= acceptedDayScores[$0.day, default: 0] }
+        for score in current { acceptedDayScores[score.day] = request }
+        if !current.isEmpty { await store(scores: current).committed() }
     }
 
     func refreshHistory(from: Date, to: Date, force: Bool) async throws {
@@ -1078,9 +1121,9 @@ final class Repository {
     @discardableResult
     func store(workout: WorkoutDetail) -> WriteTicket { submit(.workout(workout)) }
 
-    func storeWorkoutRating(id: UUID, value: Double?, load: Int?) {
+    func storeWorkoutRating(id: UUID, value: Double?, load: Int?, day: String? = nil) {
         workoutRatingWrites[id] = WorkoutRatingWrite(value: value, load: load)
-        _ = submit(.workoutRating(id: id, value: value, load: load))
+        _ = submit(.workoutRating(id: id, value: value, load: load, day: day))
     }
 
     /// `day`'s activities as the platform listed them, replacing the cached ones. `route` and `hr_samples`
@@ -1175,6 +1218,8 @@ final class Repository {
         trendAskedAt = [:]
         grantChangedAt = [:]
         workoutRatingWrites = [:]
+        acceptedDayDetails.removeAll()
+        acceptedDayScores.removeAll()
         forget(Kind.allCases)
         // A wipe's writer goes now, not at the next write: its context registered the account's rows.
         drain.retireWiped()

@@ -109,9 +109,9 @@ expect "stale Release.xcconfig: the guard's condition" \
     "$(has_condition "$(setting Release SWIFT_ACTIVE_COMPILATION_CONDITIONS)" RYFT_AUTH_ENTRY_social)" yes
 expect "stale Release.xcconfig: a Release archive compiles" "$(archive_typechecks Release)" yes
 # The committed Debug default; a local Debug.xcconfig may set a candidate's own value (docs/AUTH_ROLLOUT.md).
-expect "Debug defaults to legacy" "$(setting Debug RYFT_AUTH_ENTRY_Debug)" legacy
-# 2. A direct Debug archive (Codex r2): the app target's archive build stops.
-expect "a Debug archive stops" "$(archive_typechecks Debug)" no
+expect "Debug defaults to social" "$(setting Debug RYFT_AUTH_ENTRY_Debug)" social
+# 2. A direct Debug archive (Codex r2) resolves to social too, so it compiles; a legacy one stops (section 5).
+expect "a Debug archive compiles as social" "$(archive_typechecks Debug)" yes
 
 # 3. A Release.xcconfig that says something else: the guard's condition is missing, so the build fails.
 printf '#include "Production.xcconfig"\nRYFT_AUTH_ENTRY = legacy\n' > "$fixture"

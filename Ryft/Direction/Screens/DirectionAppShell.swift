@@ -26,8 +26,9 @@ struct DirectionAppShell: View {
     }
 
     init(unwired: DirectionUnwiredContent, state: DirectionShellState, sheet: Binding<DirectionShellSheet?>,
-         selection: Binding<DirectionTab>, profile: Binding<Bool>, actions: DirectionShellActions) {
-        content = .unwired(unwired)
+         selection: Binding<DirectionTab>, profile: Binding<Bool>, actions: DirectionShellActions,
+         liveProfile: DirectionProfileInput? = nil, measurements: DirectionMeasurements? = nil) {
+        content = .unwired(unwired, profile: liveProfile, measurements: measurements)
         self.state = state
         _sheet = sheet
         self.selection = selection
@@ -119,11 +120,14 @@ private struct DirectionTabShell: View {
                     .padding(.bottom, DirectionTodayMetrics.tabBottom)
                     .accessibilityHidden(true, isEnabled: showsWhatsNew || profileShown)
                 }
-                if profileShown, case .unwired = content {
-                    DirectionUnwiredRoute(.profile, state: state, actions: actions) {
-                        profile?.wrappedValue = false
+                if profileShown, case let .unwired(_, liveProfile, _) = content {
+                    if let liveProfile {
+                        DirectionProfile(profile: liveProfile, onClose: { profile?.wrappedValue = false })
+                            .background { DirectionPageBackground() }
+                    } else {
+                        DirectionUnwiredRoute(.profile, state: state, actions: actions) { profile?.wrappedValue = false }
+                            .background { DirectionPageBackground() }
                     }
-                    .background { DirectionPageBackground() }
                 }
                 if showsWhatsNew {
                     Button(action: dismissWhatsNew) {
@@ -173,8 +177,10 @@ private struct DirectionTabShell: View {
                         }
                     }
                     .environment(\.directionFinishEffort) {
-                        resetPath(.train)
-                        active = .train
+                        if case .screens = content {
+                            resetPath(.train)
+                            active = .train
+                        }
                         cover = nil
                     }
                     .directionPresented()
@@ -339,7 +345,16 @@ private struct DirectionTabShell: View {
 
     @ViewBuilder private func statePage(_ route: DirectionRoute, visible: Bool, push: @escaping (DirectionProfileRoute) -> Void = { _ in }) -> some View {
         switch content {
-        case .unwired: DirectionUnwiredRoute(route, state: state, actions: actions)
+        case let .unwired(read, profile, measurements):
+            if let profile, route == .profile {
+                DirectionProfile(profile: profile)
+            } else if let profile, let page = route.profilePage, route == .devices || route == .appleHealth {
+                DirectionProfilePage(page, profile: profile, push: push)
+            } else if let measurements {
+                DirectionMeasurementPages(data: measurements, read: read, state: state, actions: actions).page(route)
+            } else {
+                DirectionUnwiredRoute(route, state: state, actions: actions)
+            }
         case .screens(let content): screenPage(route, content: content, visible: visible, push: push)
         }
     }
@@ -381,7 +396,16 @@ private struct DirectionTabShell: View {
 
     @ViewBuilder private func pageContent(_ tab: DirectionTab) -> some View {
         switch content {
-        case .unwired(let data): DirectionUnwiredTab(tab: tab, data: data, state: state, actions: actions)
+        case .unwired(let read, _, let measurements):
+            if let measurements {
+                DirectionMeasurementPages(data: measurements, read: read, state: state, actions: actions).tab(tab, selected: $healthMetric) {
+                    healthMetric = .hrv
+                    resetPath(.health)
+                    select(.health)
+                }
+            } else {
+                DirectionUnwiredTab(tab: tab, data: read, state: state, actions: actions)
+            }
         case .screens(let content): screenTab(tab, data: content.data)
         }
     }

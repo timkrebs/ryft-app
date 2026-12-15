@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import SwiftUI
 import Testing
 @testable import Ryft
 
@@ -56,13 +57,30 @@ struct DirectionLiveInputsTests {
 
         let next = inputs(state)
         #expect(next.content.day == midnight)
-        #expect(DirectionDetailFormat.dayLabel(next.content.day, locale: Locale(identifier: "en_US"))
-            != DirectionDetailFormat.dayLabel(before.content.day, locale: Locale(identifier: "en_US")))
-
         _ = try await state.repository.refreshDay(clock.now(), mode: .latest, userInitiated: true)
         let fresh = inputs(state)
         #expect(fresh.content.staleSince == nil && fresh.content.staleSince == state.staleSince)
         #expect(fresh.scenario != .tabs(.busy))
+    }
+
+    @Test func dayLabelUsesThePickerCalendarJustAfterMidnightInBerlin() async throws {
+        var berlin = Calendar(identifier: .gregorian)
+        berlin.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let now = try #require(berlin.date(from: DateComponents(year: 2026, month: 12, day: 14, minute: 1)))
+        let clock = TestClock(now: now)
+        let state = AppState(env: .test(clock: clock))
+        let boundary = PickerDayBoundary(state: state, phoneCalendar: { berlin })
+        let content = DirectionLiveInputs(state: state, trackers: [], online: true, dayBoundary: boundary).content
+
+        #expect(content.day == berlin.startOfDay(for: now))
+        #expect(content.calendar == berlin)
+        let shell = DirectionShellState(screen: .device, loading: .none, busySecondsRemaining: 0,
+                                        showsAnnouncement: false, showsWhatsNew: false, generation: 0)
+        let tab = DirectionUnwiredTab(tab: .today, data: content, state: shell, actions: DirectionShellActions())
+            .environment(\.locale, Locale(identifier: "en_US"))
+        try await HostedWindow.run(width: 393, height: 852, tab) { window in
+            try await window.wait("the Berlin calendar day") { window.node("Mon, Dec 14", exactly: true) != nil }
+        }
     }
 
     @Test(arguments: [429, 503])

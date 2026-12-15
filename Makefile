@@ -57,7 +57,7 @@ UI_SHOTS := build/ui-shots
 ui-shots: config
 	sh scripts/ui-shots.sh '$(SHOT_DEVICE)' $(UI_SHOTS) $(DERIVED)
 
-.PHONY: direction-icons direction-strings direction-shots
+.PHONY: direction-icons direction-strings direction-shots direction-live-shots
 direction-icons:
 	python3 scripts/direction-icons.py
 
@@ -66,6 +66,14 @@ direction-strings:
 
 direction-shots: config
 	sh scripts/direction-shots.sh "$(DERIVED)"
+
+direction-live-shots:
+	mkdir -p "$(CURDIR)/build/scratch/shots"
+	TEST_RUNNER_RYFT_DIRECTION_LIVE_SHOTS_DIR="$(CURDIR)/build/scratch/shots" \
+		xcodebuild test-without-building -scheme Ryft -testPlan Unit -derivedDataPath build/DerivedData \
+		-destination 'platform=iOS Simulator,name=iPhone 18 Pro' -testLanguage en -testRegion US \
+		'-only-testing:RyftTests/DirectionLiveHostedTests/capturesLivePackageB()' \
+		'-only-testing:RyftTests/DirectionLiveHostedTests/capturesLiveOnboarding(_:)'
 
 # The string catalog from the last build's extracted strings (what Xcode does on build;
 # for sessions without it). Then `make lint` checks the catalogs.

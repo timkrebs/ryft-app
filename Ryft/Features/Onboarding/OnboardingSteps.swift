@@ -766,7 +766,8 @@ struct OnboardingStepPreview: View {
         self.saved = saved
         self.progress = progress
         self.back = back
-        let state = AppState.preview()
+        // Demo mode has no account and writes nothing, so the saved state is built signed in.
+        let state = AppState.preview(demo: !saved)
         if step == .aboutYou, !saved {
             var user = MockData.user
             user.weightKg = nil

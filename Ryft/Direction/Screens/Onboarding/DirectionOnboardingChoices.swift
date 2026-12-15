@@ -1,3 +1,4 @@
+#if DEBUG
 import SwiftUI
 
 struct DirectionOnboardingChoices: View {
@@ -27,7 +28,7 @@ struct DirectionOnboardingChoices: View {
                     .padding(.horizontal, metrics.subtitleInset - DirectionSpacing.controlPadding)
                     .padding(.top, metrics.sampleGap)
             case .goal:
-                ForEach(DirectionProfileGoal.allCases, id: \.self) { goal in
+                ForEach(DirectionProfileGoal.prototypeChoices, id: \.self) { goal in
                     DirectionSelectRow(goal.title, kind: .radio, selected: flow.goal == goal) { flow.goal = goal }
                 }
             case .aboutYou: aboutYou
@@ -56,18 +57,8 @@ struct DirectionOnboardingChoices: View {
             DirectionLabeledField("sex", readout: DirectionDetailFormat.text("male"))
             DirectionLabeledField("weight", readout: DirectionDetailFormat.text("weight_kg", data.weight.formatted()))
             DirectionLabeledField("units", readout: DirectionDetailFormat.text("metric_from_your_iphone"))
-            DirectionCard {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("from_this_ryft_estimates", tableName: "Direction").directionText(.smallMedium)
-                        .foregroundStyle(DirectionColor.muted)
-                        .frame(minHeight: metrics.estimateTitleSlot, alignment: .top)
-                    Text(String(data.estimate(locale: locale))).directionText(.bodyMStrong)
-                }
-                .padding(.horizontal, metrics.estimateInset)
-                .padding(.top, metrics.sampleGap)
-                .frame(minHeight: metrics.estimateHeight, alignment: .topLeading)
-                .accessibilityElement(children: .combine)
-            }.padding(.top, DirectionSpacing.controlPadding - DirectionSpacing.cardGap)
+            DirectionAboutYouEstimate(maxHeartRate: data.heartRate, sleepMinutes: data.sleepNeed)
         }
     }
 }
+#endif

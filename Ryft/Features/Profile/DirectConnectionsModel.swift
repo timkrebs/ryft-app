@@ -138,8 +138,9 @@ final class DirectConnectionsModel {
         }
     }
 
-    func link(_ provider: String, api: any DirectConnectionsAPI, browser: DirectConnectionBrowser, now: @escaping () -> Date) async {
-        guard account != nil, !loading, activeProvider == nil, providers.first(where: { $0.id == provider })?.canConnect == true else { return }
+    func link(_ provider: String, api: any DirectConnectionsAPI, browser: DirectConnectionBrowser, now: @escaping () -> Date,
+              isCurrent: () -> Bool = { true }) async {
+        guard isCurrent(), account != nil, !loading, activeProvider == nil, providers.first(where: { $0.id == provider })?.canConnect == true else { return }
         let scope = generation
         activeProvider = provider
         activeBrowser = browser
@@ -147,11 +148,14 @@ final class DirectConnectionsModel {
         do {
             let start = try await api.startDirectConnection(provider)
             try check(scope)
+            guard isCurrent() else { throw CancellationError() }
             let callback = try await browser.authorize(DirectConnectionLink.authorizeURL(start, now: now()))
             try check(scope)
+            guard isCurrent() else { throw CancellationError() }
             let ticket = try DirectConnectionLink.ticket(from: callback, provider: provider)
             let result = try await api.confirmDirectConnection(provider, ticket: ticket)
             try check(scope)
+            guard isCurrent() else { throw CancellationError() }
             guard result.provider == provider, result.status == "connected" else { throw DirectConnectionFailure.invalidResponse }
             apply(result, to: provider)
         } catch {
@@ -160,7 +164,7 @@ final class DirectConnectionsModel {
         guard generation == scope else { return }
         activeBrowser = nil
         activeProvider = nil
-        await refresh(api)
+        if isCurrent() { await refresh(api) }
     }
 
     func unlink(_ provider: String, api: any DirectConnectionsAPI) async {

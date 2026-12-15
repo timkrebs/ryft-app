@@ -10,6 +10,7 @@ final class SessionRPEModel {
     private let apiStatus: APIStatus
     private let repository: Repository?
     private let accountGeneration: Int?
+    private let day: String?
     let workoutID: UUID
     private var unavailable = false
     private var hasWritten = false
@@ -19,11 +20,12 @@ final class SessionRPEModel {
     private(set) var error: RecoveryWriteError?
 
     init(env: AppEnvironment, workoutID: UUID, workout: Workout? = nil, repository: Repository? = nil,
-         apiStatus: APIStatus? = nil) {
+         apiStatus: APIStatus? = nil, day: String? = nil) {
         self.env = env
         owner = AccountBinding(env)
         self.workoutID = workoutID
         self.repository = repository
+        self.day = day
         accountGeneration = repository?.accountGeneration
         self.apiStatus = apiStatus ?? .shared
         rating = workout?.sessionRpe
@@ -31,7 +33,7 @@ final class SessionRPEModel {
     }
 
     private var ownsWorkout: Bool {
-        owner.isCurrent(in: env) && repository?.accountGeneration == accountGeneration
+        owner.isCurrent(in: env) && !env.auth.isLeaving && !env.auth.isDeletingAccount && repository?.accountGeneration == accountGeneration
     }
 
     var isVisible: Bool { !unavailable && ownsWorkout && env.recoveryCheckinEnabled }
@@ -65,22 +67,21 @@ final class SessionRPEModel {
         let api = env.api
         saving = true
         defer { saving = false }
-        // A policy this phone doesn't know is asked for once first, as every outbox does (`ConsentState.revalidate`).
-        if !env.isDemo, env.recoveryGate(value == nil ? .erasure : .data) == .policyUnknown {
+        let write: UploadWrite = value == nil ? .erasure : .data
+        let grant = env.confirmedConsent()
+        // Ask for the policy when it is unknown. A grant that changed while waiting needs another tap.
+        if !env.isDemo, env.recoveryGate(write) == .policyUnknown {
             try? await env.consent.revalidate()
         }
+        let allowed = { @MainActor @Sendable in
+            guard !Task.isCancelled, self.isVisible else { return false }
+            return self.env.isDemo || (self.env.recoveryGate(write) == nil && (write == .erasure || self.env.confirmedConsent() == grant))
+        }
         do {
-            let answer: Workout? = try await SettingsWrite.answer(in: env) {
-                guard self.isVisible else { throw CancellationError() }
+            if !env.isDemo, let gate = env.recoveryGate(write) { throw Held(gate: gate) }
+            let answer: Workout? = try await SettingsWrite.answer(in: env, whileAllowed: allowed) {
                 guard self.online else { throw SettingsWrite.NoAnswer() }
-                // The shared upload gate before each attempt (ADR 0008): a rating is health data, a clear an erasure.
-                if !self.env.isDemo, let gate = self.env.recoveryGate(value == nil ? .erasure : .data) { throw Held(gate: gate) }
-                // And at dispatch, every attempt (a 401 refresh or App Attest retry included): the gate may close
-                // while the token is fetched. Erasure keeps its own rule (a withdrawal still lets a clear go).
-                let write: UploadWrite = value == nil ? .erasure : .data
-                let allowed = { @MainActor @Sendable in
-                    self.isVisible && (self.env.isDemo || self.env.recoveryGate(write) == nil)
-                }
+                // Recheck at dispatch too, including a 401 refresh or App Attest retry.
                 return try await APIClient.$recoveryRequestAllowed.withValue(allowed) { () async throws -> Workout? in
                     if let value { return try await api.putWorkoutRPE(id: self.workoutID, WorkoutRPEPut(sessionRpe: value)) }
                     do {
@@ -91,17 +92,21 @@ final class SessionRPEModel {
                     return nil
                 }
             }
-            guard ownsWorkout else { return }
+            guard allowed() else { throw CancellationError() }
             hasWritten = true
             rating = answer?.sessionRpe
-            repository?.storeWorkoutRating(id: workoutID, value: rating, load: answer?.sessionRpeLoad)
+            repository?.storeWorkoutRating(id: workoutID, value: rating, load: answer?.sessionRpeLoad, day: day)
             if value != nil, isVisible { env.analytics.track(.featureUsed(.sessionRpeSaved)) }
         } catch {
             guard ownsWorkout else { return }
             if error.isCancellation {
-                // Stopped at dispatch by a gate that closed meanwhile: nothing was sent, and the user hears why.
-                if isVisible, !env.isDemo, let gate = env.recoveryGate(value == nil ? .erasure : .data) {
-                    self.error = message(for: Held(gate: gate))
+                // The gate closed during the write. Keep the editor open with the gate’s message.
+                if isVisible, !env.isDemo {
+                    if let gate = env.recoveryGate(write) {
+                        self.error = message(for: Held(gate: gate))
+                    } else if write == .data, env.confirmedConsent() != grant {
+                        self.error = RecoveryWriteError(message: String(localized: "RYFT couldn't save this change. Try again."), details: nil)
+                    }
                 }
                 return
             }

@@ -40,7 +40,7 @@ enum DirectionScenario: String, CaseIterable {
     }
 }
 
-/// Where the prototype starts: the onboarding sequence or the app's tabs.
+/// The debug welcome illustration or the fixture tabs.
 enum DirectionStart: String, CaseIterable {
     case onboarding
     case app
@@ -104,30 +104,22 @@ final class DirectionScenarioStore {
         scenario = saved ? .noDeviceCheckedIn : .noDevice
     }
 
-    /// Where the onboarding is. A new pass gets a new `run`, so the onboarding starts at its first page again.
-    var onboarding: DirectionOnboardingFlow
     let profile: DirectionProfileStore
     private(set) var resetGeneration = 0
 
-    init(options: DirectionLaunchOptions, onboardingPath: [DirectionOnboardingRoute] = [],
+    init(options: DirectionLaunchOptions,
          clock: DirectionStateClock = .live, profile: DirectionProfileStore? = nil,
          comingSoon: Set<DirectionComingSoonArea> = [.fuel, .nutrition, .plus, .ryftAge, .garmin]) {
         self.comingSoon = comingSoon
         self.profile = profile ?? DirectionProfileStore()
         timing = DirectionStateTiming(clock: clock)
-        onboarding = DirectionOnboardingFlow(path: options.scenario == .signInError && onboardingPath.isEmpty ? [.account] : onboardingPath)
         scenario = options.scenario ?? .device
-        start = options.scenario == .signInError ? .onboarding : options.start ?? .onboarding
+        start = options.start ?? .app
     }
 
     private func replaceTiming(_ next: DirectionStateTiming) {
         timing = next
         timingRun += 1
-    }
-
-    /// A new pass through the onboarding, at `path`.
-    private func restartOnboarding(at path: [DirectionOnboardingRoute] = []) {
-        onboarding = DirectionOnboardingFlow(run: onboarding.run + 1, path: path)
     }
 
     func selectScenario(_ selection: DirectionScenario, beforeNavigationReset: () -> Void = {}) {
@@ -137,10 +129,6 @@ final class DirectionScenarioStore {
         if resetsTabs || opensToday || selection == .signInError || selection == .signedOut { beforeNavigationReset() }
         if resetsTabs || opensToday { resetGeneration += 1 }
         if opensToday { start = .app }
-        if selection == .signInError {
-            restartOnboarding(at: [.account])
-            start = .onboarding
-        }
         scenario = selection
     }
 
@@ -156,24 +144,17 @@ final class DirectionScenarioStore {
     }
 
     func selectStart(_ selection: DirectionStart) {
-        if selection == .onboarding { restartOnboarding() }
         start = selection
     }
 
-    func finishOnboarding() {
-        guard start == .onboarding, onboarding.path.last == .allSet else { return }
-        scenario = onboarding.path.contains(.noDevice) ? .noDevice : .device
-        start = .app
-    }
-
-    /// "Reset the prototype": returns to the initial fixture choices and starts onboarding.
+    /// "Reset the prototype": returns to the initial fixture choices and tabs.
     func reset() {
         resetGeneration += 1
         announcementDismissed = false
         noDeviceEntry = DirectionNoDeviceFixtures.entry
         profile.settings = DirectionProfileFixtures.preferences
         scenario = .device
-        selectStart(.onboarding)
+        selectStart(.app)
         DirectionLog.logger("controls").info("The prototype was reset")
     }
 }

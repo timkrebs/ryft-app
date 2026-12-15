@@ -4,65 +4,39 @@
 // swiftlint:disable unneeded_synthesized_initializer
 import SwiftUI
 
-/// A band and a needle on a ruler gauge of `DirectionDetailMetrics.movedGaugeWidth`.
-struct DirectionGaugeMarks {
-    let band: ClosedRange<CGFloat>
-    let needle: CGFloat
-
-    init(band: ClosedRange<CGFloat>, needle: CGFloat) {
-        self.band = band
-        self.needle = needle
-    }
-}
-
 struct DirectionRecoveryData {
     let day: Date
-    let recovery: Int
-    /// The briefing: what the score means today.
-    let briefingTitle: String
-    let briefingSubtitle: String
-    let scoreState: String
-    let increase: Int
+    let recovery: Int?
+    let briefingTitle: String?
+    let briefingSubtitle: String?
+    let scoreState: String?
+    let change: Int?
     let days: Int
-    /// Heights of the recovery bars in their plot.
     let bars: [CGFloat]
-    let hrv: Int
-    let hrvGauge: DirectionGaugeMarks
-    let restingHeartRate: Int
-    let restingGauge: DirectionGaugeMarks
-    let sleepScore: Int
-    let sleepGauge: DirectionGaugeMarks
-    let strainYesterday: Double
-    let strainGauge: DirectionGaugeMarks
-    let respiratoryRate: Double
-    let respiratoryStatus: String?
-    let skinTemperatureDelta: Double
-    let skinTemperatureStatus: String?
+    let hrv: Int?
+    let hrvMetric: String?
+    let hrvDelta: Int?
+    let restingHeartRate: Int?
+    let restingDelta: Int?
+    let respiratoryRate: Double?
 
-    init(day: Date, recovery: Int, briefingTitle: String, briefingSubtitle: String, scoreState: String, increase: Int, days: Int,
-         bars: [CGFloat], hrv: Int, hrvGauge: DirectionGaugeMarks, restingHeartRate: Int, restingGauge: DirectionGaugeMarks,
-         sleepScore: Int, sleepGauge: DirectionGaugeMarks, strainYesterday: Double, strainGauge: DirectionGaugeMarks,
-         respiratoryRate: Double, respiratoryStatus: String?, skinTemperatureDelta: Double, skinTemperatureStatus: String?) {
+    init(day: Date, recovery: Int?, briefingTitle: String? = nil, briefingSubtitle: String? = nil, scoreState: String?,
+         change: Int?, days: Int, bars: [CGFloat], hrv: Int?, hrvMetric: String? = nil, hrvDelta: Int?,
+         restingHeartRate: Int?, restingDelta: Int?, respiratoryRate: Double?) {
         self.day = day
         self.recovery = recovery
         self.briefingTitle = briefingTitle
         self.briefingSubtitle = briefingSubtitle
         self.scoreState = scoreState
-        self.increase = increase
+        self.change = change
         self.days = days
         self.bars = bars
         self.hrv = hrv
-        self.hrvGauge = hrvGauge
+        self.hrvMetric = hrvMetric
+        self.hrvDelta = hrvDelta
         self.restingHeartRate = restingHeartRate
-        self.restingGauge = restingGauge
-        self.sleepScore = sleepScore
-        self.sleepGauge = sleepGauge
-        self.strainYesterday = strainYesterday
-        self.strainGauge = strainGauge
+        self.restingDelta = restingDelta
         self.respiratoryRate = respiratoryRate
-        self.respiratoryStatus = respiratoryStatus
-        self.skinTemperatureDelta = skinTemperatureDelta
-        self.skinTemperatureStatus = skinTemperatureStatus
     }
 }
 
@@ -70,11 +44,11 @@ struct DirectionRecoveryData {
 struct DirectionStageShare {
     let stage: DirectionSleepStage
     let minutes: Int
-    let percent: Int
+    let percent: Int?
     /// The bar's length, the longest stage being 1.
     let bar: CGFloat
 
-    init(stage: DirectionSleepStage, minutes: Int, percent: Int, bar: CGFloat) {
+    init(stage: DirectionSleepStage, minutes: Int, percent: Int?, bar: CGFloat) {
         self.stage = stage
         self.minutes = minutes
         self.percent = percent
@@ -86,27 +60,27 @@ struct DirectionSleepDetailData {
     let day: Date
     let night: DirectionNightData
     let stages: [DirectionStageShare]
-    let efficiency: Int
-    let efficiencyChange: Int
-    let hrv: Int
-    let hrvDelta: Int
-    let respiratoryRate: Double
-    let respiratoryStatus: String?
-    let debtMinutes: Int
-    let debtChange: Int
+    let efficiency: Int?
+    let efficiencyChange: Int?
+    let hrv: Int?
+    let hrvMetric: String?
+    let hrvDelta: Int?
+    let respiratoryRate: Double?
+    let debtMinutes: Int?
+    let debtChange: Int?
     let comparisonDays: Int
 
-    init(day: Date, night: DirectionNightData, stages: [DirectionStageShare], efficiency: Int, efficiencyChange: Int, hrv: Int,
-         hrvDelta: Int, respiratoryRate: Double, respiratoryStatus: String?, debtMinutes: Int, debtChange: Int, comparisonDays: Int) {
+    init(day: Date, night: DirectionNightData, stages: [DirectionStageShare], efficiency: Int?, efficiencyChange: Int?, hrv: Int?,
+         hrvDelta: Int?, hrvMetric: String? = nil, respiratoryRate: Double?, debtMinutes: Int?, debtChange: Int?, comparisonDays: Int) {
         self.day = day
         self.night = night
         self.stages = stages
         self.efficiency = efficiency
         self.efficiencyChange = efficiencyChange
         self.hrv = hrv
+        self.hrvMetric = hrvMetric
         self.hrvDelta = hrvDelta
         self.respiratoryRate = respiratoryRate
-        self.respiratoryStatus = respiratoryStatus
         self.debtMinutes = debtMinutes
         self.debtChange = debtChange
         self.comparisonDays = comparisonDays
@@ -379,11 +353,11 @@ struct DirectionActivityData {
 /// How hard a session was: the scale, the value it opens on and the session it rates.
 struct DirectionEffortData {
     let range: ClosedRange<Int>
-    let initial: Int
+    let initial: Double?
     let workoutTitle: String
     let workoutMinutes: Int
 
-    init(range: ClosedRange<Int>, initial: Int, workoutTitle: String, workoutMinutes: Int) {
+    init(range: ClosedRange<Int>, initial: Double?, workoutTitle: String, workoutMinutes: Int) {
         self.range = range
         self.initial = initial
         self.workoutTitle = workoutTitle

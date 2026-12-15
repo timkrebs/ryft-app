@@ -75,7 +75,7 @@ struct DirectionStageRow: View {
             Text(String(duration)).directionText(.captionMedium)
                 .frame(minWidth: typeSize.isAccessibilitySize ? nil : DirectionSurfaceMetrics.stageDurationColumn,
                        alignment: trailingPercentColumn == nil ? .leading : .trailing)
-            let percent = Text(String(percentage)).directionText(.caption).foregroundStyle(DirectionColor.muted)
+            let percent = DirectionMeasurementText(value: percentage == "—" ? nil : percentage).directionText(.caption).foregroundStyle(DirectionColor.muted)
             if typeSize.isAccessibilitySize || trailingPercentColumn != nil {
                 percent.fixedSize()
                     .offset(x: typeSize.isAccessibilitySize ? 0 : percentOutset)

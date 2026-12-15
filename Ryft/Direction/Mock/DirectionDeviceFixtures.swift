@@ -37,12 +37,13 @@ struct DirectionDeviceFixtures {
     ]
 
     var night: DirectionNightData {
-        DirectionNightData(score: sleepScore, duration: sleepDuration, bedBy: bedBy, ticks: sleepTicks, stages: stages)
+        DirectionNightData(score: sleepScore, duration: sleepDuration, bedBy: bedBy, ticks: sleepTicks, stages: stages, wakeGoal: sleepTicks.last)
     }
 
     var today: DirectionTodayData {
         DirectionTodayData(day: day, briefingSubtitle: DirectionDetailFormat.text("recovery_is_high_great_day_for_a_workout"),
-                           recovery: recovery, strain: strain, optimalRange: optimalRange, hrv: hrv, hrvDelta: delta,
+                           recovery: recovery, strain: Double(strain), strainTarget: Double(optimalRange.lowerBound)...Double(optimalRange.upperBound),
+                           hrv: hrv, hrvDelta: delta,
                            comparisonDays: comparisonDays, hrvBars: barHeights, night: night)
     }
 
@@ -62,8 +63,7 @@ struct DirectionDeviceFixtures {
     var healthData: DirectionHealthData {
         DirectionHealthData(hrv: hrv, hrvDelta: delta, restingHeartRate: health.restingHeartRate, heartRateDelta: health.heartRateDelta,
                             comparisonDays: comparisonDays, sleepScore: sleepScore, sleepDuration: sleepDuration, oxygenPercent: health.oxygenPercent,
-                            temperature: health.temperature, temperatureDelta: health.temperatureDelta, hrvTrend: health.hrvTrend,
-                            heartRateTrend: health.heartRateTrend, temperatureTrend: health.temperatureTrend, sleepBars: health.sleepBars,
+                            hrvTrend: health.hrvTrend.map(Optional.some), heartRateTrend: health.heartRateTrend.map(Optional.some), sleepBars: health.sleepBars,
                             oxygenBars: health.oxygenBars)
     }
 

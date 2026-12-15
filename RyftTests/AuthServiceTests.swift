@@ -218,6 +218,14 @@ struct AuthServiceTests {
         #expect(!socialOptions.contains(.logIn))
     }
 
+    /// The test host is a Debug build: it resolves to the same entry as Release, so the flag-off Welcome offers Apple
+    /// and Google and no email (Config/Production.xcconfig `RYFT_AUTH_ENTRY_Debug`).
+    @Test func debugBuildUsesTheReleaseEntry() {
+        #expect(Bundle.configValue("RyftAuthEntry") == AuthEntry.social.rawValue)
+        #expect(SupabaseConfig.entry == .social)
+        #expect(SupabaseConfig.entry.welcomeOptions == [.apple, .google])
+    }
+
     @Test func socialIgnoresEmailConfirmationAndRecoveryLinks() async {
         let client = MockAuthClient()
         let auth = make(client, authEntry: .social)
@@ -240,6 +248,36 @@ struct AuthServiceTests {
         #expect(client.openedLinks == [callback] && auth.provider == "google" && !auth.needsNewPassword)
     }
 
+    @Test func directionCanUseGoogleAndConsumesLegacyLinksWithoutExchangingThem() async {
+        let client = MockAuthClient(signInSession: .preview(provider: "google"))
+        let auth = make(client, authEntry: .legacy)
+        let legacy = URL(string: "ryft://auth/callback?code=legacy-test-link")!
+        #expect(await auth.handle(legacy, allowsLegacySignIn: false))
+        #expect(client.openedLinks.isEmpty)
+        let callback = URL(string: "ryft://auth/oauth/callback?code=test-code")!
+        #expect(await auth.continueWithGoogle(directionEntry: true) { _ in callback })
+        #expect(client.googleLinkRequests == [false] && client.openedLinks == [callback])
+        #expect(auth.provider == "google")
+    }
+
+    @Test(arguments: [ErrorCode.unknown, .invalidCredentials])
+    func directionSocialSignIn400UsesGenericCopy(code: ErrorCode) async {
+        let client = MockAuthClient()
+        let rejection = Self.apiError(code, status: 400)
+        client.signInError = rejection
+        client.emailError = rejection // The mock also uses this to reject the OAuth code exchange.
+        let auth = make(client)
+        let message = "Sign-in didn't work. Try again."
+
+        await auth.signInWithApple(idToken: "id", nonce: "n", fullName: nil, directionEntry: true)
+        #expect(!auth.isSignedIn && auth.errorMessage == message)
+
+        let callback = URL(string: "ryft://auth/oauth/callback?code=test-code")!
+        #expect(await auth.continueWithGoogle(directionEntry: true) { _ in callback } == false)
+        #expect(client.openedLinks == [callback])
+        #expect(!auth.isSignedIn && auth.errorMessage == message)
+    }
+
     @Test func malformedCancelledAndDisabledGoogleFlowsDoNotExchange() async {
         let legacy = MockAuthClient()
         #expect(await make(legacy).continueWithGoogle { _ in
@@ -258,6 +296,58 @@ struct AuthServiceTests {
         }
         #expect(await auth.continueWithGoogle { _ in throw CancellationError() } == false)
         #expect(auth.errorMessage == nil && client.openedLinks.isEmpty && !auth.isSignedIn)
+    }
+
+    /// The device log line for a rejected callback names its parts and never carries a value: no code, no token.
+    @Test func rejectedGoogleCallbackShapeLogsNamesNeverValues() throws {
+        let url = try #require(URL(string: "ryft://auth/oauth/callback?code=synthetic-code-123"
+            + "&access_token=synthetic-token-456#refresh_token=synthetic-refresh-789"))
+        let shape = GoogleOAuth.callbackShape(url)
+        #expect(shape == "scheme=ryft host=auth path=/oauth/callback query=[code,access_token]"
+            + " fragment=[refresh_token] codes=1 error_code=-")
+        for secret in ["synthetic-code-123", "synthetic-token-456", "synthetic-refresh-789"] {
+            #expect(!shape.contains(secret))
+        }
+    }
+
+    /// Only Supabase's `error_code` token is logged as a value; the description (free text) never is.
+    @Test func rejectedGoogleCallbackShapeKeepsOnlyTheErrorCodeToken() throws {
+        let url = try #require(URL(string: "ryft://auth/oauth/callback?error=server_error&error_code=bad_oauth_state"
+            + "&error_description=Synthetic+description#"))
+        #expect(GoogleOAuth.callbackShape(url) == "scheme=ryft host=auth path=/oauth/callback"
+            + " query=[error,error_code,error_description] fragment=empty codes=0 error_code=bad_oauth_state")
+        let odd = try #require(URL(string: "ryft://auth/oauth/callback?error_code=Not%20A%20Token&code=a&code=b"))
+        #expect(GoogleOAuth.callbackShape(odd).hasSuffix("fragment=none codes=2 error_code=?"))
+    }
+
+    /// supabase-swift ignores an empty fragment, so a bare `#` after the code is accepted, as is an extra query item
+    /// next to exactly one code. A fragment with any content stays rejected.
+    @Test func googleCallbackAllowsABareFragmentOnly() throws {
+        for accepted in [
+            "ryft://auth/oauth/callback?code=test-code#",
+            "ryft://auth/oauth/callback?code=test-code&sb",
+            "ryft://auth/oauth/callback?code=test-code&state=synthetic",
+        ] {
+            #expect(GoogleOAuth.accepts(try #require(URL(string: accepted))), "\(accepted)")
+        }
+        for rejected in [
+            "ryft://auth/oauth/callback?code=test-code#sb",
+            "ryft://auth/oauth/callback?code=test-code#code=other",
+            "ryft://auth/oauth/callback?code=test-code#access_token=unexpected",
+            "ryft://auth/oauth/callback#code=test-code",
+            "ryft://auth/oauth/callback?code=#",
+            "ryft://auth/oauth/callback?code=test-code&error_code=bad_oauth_state#",
+        ] {
+            #expect(!GoogleOAuth.accepts(try #require(URL(string: rejected))), "\(rejected)")
+        }
+    }
+
+    @Test func googleSignInExchangesACallbackWithABareFragment() async {
+        let client = MockAuthClient(signInSession: .preview(provider: "google"))
+        let auth = make(client, authEntry: .transition)
+        let callback = URL(string: "ryft://auth/oauth/callback?code=test-code#")!
+        #expect(await auth.continueWithGoogle { _ in callback })
+        #expect(client.openedLinks == [callback] && auth.isSignedIn)
     }
 
     @Test func explicitGoogleLinkKeepsTheEmailAccountsUUID() async {

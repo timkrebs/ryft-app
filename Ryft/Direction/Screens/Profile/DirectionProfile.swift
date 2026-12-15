@@ -24,13 +24,15 @@ extension EnvironmentValues {
 
 struct DirectionProfile: View {
     let profile: DirectionProfileInput
+    var onClose: (() -> Void)?
     @Environment(\.directionProfileEntry) private var entry
 
-    var body: some View { DirectionProfileContent(entry: entry, profile: profile) }
+    var body: some View { DirectionProfileContent(entry: entry, profile: profile, onClose: onClose) }
 }
 
 private struct DirectionProfileContent: View {
     private let profile: DirectionProfileInput
+    private let onClose: (() -> Void)?
     @Environment(\.directionLogOut) private var logOut
     @Environment(\.directionLoading) private var loading
     @Environment(\.directionComingSoon) private var comingSoon
@@ -47,7 +49,8 @@ private struct DirectionProfileContent: View {
     private var data: DirectionProfileData { profile.data }
     private var settings: DirectionProfilePreferences { profile.settings }
 
-    init(entry: DirectionProfileEntry, profile: DirectionProfileInput) {
+    init(entry: DirectionProfileEntry, profile: DirectionProfileInput, onClose: (() -> Void)?) {
+        self.onClose = onClose
         self.profile = profile
         switch entry {
         case .top: _path = State(initialValue: [])
@@ -59,7 +62,7 @@ private struct DirectionProfileContent: View {
         NavigationStack(path: $path) {
             VStack(spacing: metrics.contentTop) {
                 DirectionCoverHeader("profile") {
-                    withTransaction(\.disablesAnimations, reduceMotion) { dismiss() }
+                    withTransaction(\.disablesAnimations, reduceMotion) { if let onClose { onClose() } else { dismiss() } }
                 }
                 GeometryReader { viewport in
                     ScrollView {
@@ -122,9 +125,21 @@ private struct DirectionProfileContent: View {
             section("data", items: data.data, first: true) { scroll(to: 0) }
             section("resources", items: data.resources)
             section("legal", items: data.legal)
-            DirectionSecondaryButton("log_out", action: logOut)
+            #if DEBUG
+            if let developerFlags = profile.live?.developerFlags {
+                DirectionSecondaryButton("profile_feature_flags", action: developerFlags)
+            }
+            #endif
+            DirectionSecondaryButton("log_out", action: profile.live?.logOut.run ?? logOut)
+                .disabled(profile.live?.logOut.disabled == true)
+                .accessibilityHint(Text(String(profile.live?.logOutHoldReason ?? "")))
+                .accessibilityIdentifier("direction.profile.logOut")
                 .padding(.horizontal, DirectionSpacing.controlPadding - DirectionSpacing.cardPadding)
                 .padding(.top, metrics.sectionGap)
+            if let reason = profile.live?.logOutHoldReason {
+                Text(String(reason)).directionText(.caption).accessibilityHidden(true)
+                    .padding(.top, DirectionControlMetrics.tickGap)
+            }
         }
     }
 
@@ -137,7 +152,7 @@ private struct DirectionProfileContent: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(String(data.name)).directionText(.headline)
                         .frame(minHeight: metrics.identityNameSlot, alignment: .topLeading)
-                    DirectionDetailState(data.syncStatus, tint: DirectionColor.recovery, style: .caption)
+                    if let status = data.syncStatus { DirectionDetailState(status, tint: DirectionColor.recovery, style: .caption) }
                 }
                 .padding(.top, metrics.identityNameTop - DirectionSpacing.controlPadding)
             }
@@ -218,17 +233,22 @@ private struct DirectionProfileContent: View {
 
     private func row(_ item: DirectionProfileItem) -> some View {
         let formatted: String? = switch item.route {
+        case .bedtime where profile.live != nil: profile.live?.bedtimeSummary
+        case .units: profile.live?.units
         case .bedtime:
             DirectionDetailFormat.text("sleep_time_range", DirectionDetailFormat.clock(minutes: settings.bedtime),
                                        DirectionDetailFormat.clock(minutes: settings.wake))
-        case .whatsNew: data.version.formatted(.number.served(digits: 1).locale(locale))
+        case .whatsNew where profile.live == nil: data.version.formatted(.number.served(digits: 1).locale(locale))
         default: nil
         }
         let (value, stateDot): (LocalizedStringKey?, Color?) = switch item.route {
-        case .goal: (settings.goal.summary, nil)
-        case .units: ("metric", nil)
-        case .notifications: settings.notificationsEnabled ? ("on", DirectionColor.recovery) : ("off", DirectionColor.inactive)
-        case .appleHealth: ("connected", DirectionColor.recovery)
+        case .goal: (settings.goal?.summary, nil)
+        case .units: (profile.live == nil ? "metric" : nil, nil)
+        case .notifications:
+            if let enabled = profile.live == nil ? settings.notificationsEnabled : profile.live?.notificationsEnabled {
+                enabled ? ("on", DirectionColor.recovery) : ("off", DirectionColor.inactive)
+            } else { (nil, nil) }
+        case .appleHealth: profile.live == nil ? ("connected", DirectionColor.recovery) : (nil, nil)
         default: (nil, nil)
         }
         return DirectionSettingsRow(item.label, icon: item.icon, subtitle: item.route == .devices ? data.lastSync : nil,

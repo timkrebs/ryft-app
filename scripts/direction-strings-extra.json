@@ -1,5 +1,41 @@
 {
   "strings": {
+    "about_you_body_consent": {
+      "en": "Consent for sex and weight",
+      "de": "Einwilligung für Geschlecht und Gewicht"
+    },
+    "about_you_body_consent_detail": {
+      "en": "Sex and weight are optional. If you enter them, RYFT processes them under this policy.",
+      "de": "Geschlecht und Gewicht sind freiwillig. Wenn du sie angibst, verarbeitet RYFT sie nach dieser Datenschutzerklärung."
+    },
+    "about_you_choose_birth_year": {
+      "en": "Choose your birth year",
+      "de": "Wähle dein Geburtsjahr"
+    },
+    "about_you_estimate_unavailable": {
+      "en": "Choose a birth year to see your estimates.",
+      "de": "Wähle ein Geburtsjahr, um deine Schätzwerte zu sehen."
+    },
+    "about_you_kept_on_device": {
+      "en": "Your changes are kept on this device for now.",
+      "de": "Deine Änderungen bleiben vorerst auf diesem Gerät."
+    },
+    "about_you_not_set": {
+      "en": "Not set",
+      "de": "Nicht festgelegt"
+    },
+    "about_you_save_failed": {
+      "en": "Your changes could not be saved. Try again.",
+      "de": "Deine Änderungen konnten nicht gespeichert werden. Versuche es erneut."
+    },
+    "about_you_weight_unit": {
+      "en": "kg",
+      "de": "kg"
+    },
+    "access_not_active_yet": {
+      "en": "Your access isn't active yet",
+      "de": "Dein Zugang ist noch nicht aktiv"
+    },
     "activity_completed": {
       "en": "Completed",
       "de": "Abgeschlossen"
@@ -72,6 +108,26 @@
       "en": "%1$@m",
       "de": "%1$@m"
     },
+    "consent_checked": {
+      "en": "Checked",
+      "de": "Ausgewählt"
+    },
+    "consent_minimum_age": {
+      "en": "You must be at least 16 to use RYFT.",
+      "de": "Du musst mindestens 16 Jahre alt sein, um RYFT zu nutzen."
+    },
+    "consent_policy_load_failed": {
+      "en": "The privacy policy couldn't load. Try again to continue.",
+      "de": "Die Datenschutzerklärung konnte nicht geladen werden. Versuche es erneut, um fortzufahren."
+    },
+    "consent_unchecked": {
+      "en": "Unchecked",
+      "de": "Nicht ausgewählt"
+    },
+    "data_catching_up": {
+      "en": "Data catching up",
+      "de": "Daten werden nachgeladen"
+    },
     "delta_vs_days": {
       "en": "%1$@ vs. %2$@d",
       "de": "%1$@ vs. %2$@d"
@@ -112,17 +168,53 @@
       "en": "%1$@ vs. %2$@d",
       "de": "%1$@ ggü. %2$@ T."
     },
+    "live_baseline_comparison": {
+      "en": "Compared with your baseline",
+      "de": "Im Vergleich zu deinem Ausgangswert"
+    },
+    "live_baseline_delta": {
+      "en": "%@ vs. baseline",
+      "de": "%@ zum Ausgangswert"
+    },
     "live_busy_wait": {
       "en": "Try again in %@.",
       "de": "Versuche es in %@ erneut."
+    },
+    "live_calibration_progress": {
+      "en": "Calibrating · %1$lld of %2$lld nights",
+      "de": "Kalibrierung · %1$lld von %2$lld Nächten"
+    },
+    "live_data_arriving": {
+      "en": "Data arriving",
+      "de": "Daten kommen an"
+    },
+    "live_direct_source": {
+      "en": "Direct connection",
+      "de": "Direkte Verbindung"
+    },
+    "live_duration": {
+      "en": "Duration",
+      "de": "Dauer"
     },
     "live_effort": {
       "en": "Workout effort",
       "de": "Trainingsanstrengung"
     },
+    "live_effort_empty": {
+      "en": "No workout to rate",
+      "de": "Kein Training zum Bewerten"
+    },
+    "live_effort_empty_detail": {
+      "en": "When a workout is recorded for this day, it will appear here.",
+      "de": "Sobald für diesen Tag ein Training erfasst wurde, erscheint es hier."
+    },
     "live_empty": {
       "en": "No health data yet",
       "de": "Noch keine Gesundheitsdaten"
+    },
+    "live_estimated_sleep": {
+      "en": "Estimated from time in bed",
+      "de": "Aus der Zeit im Bett geschätzt"
     },
     "live_garmin": {
       "en": "Garmin",
@@ -132,13 +224,61 @@
       "en": "Updating",
       "de": "Wird aktualisiert"
     },
+    "live_loading_today": {
+      "en": "Loading",
+      "de": "Wird geladen"
+    },
+    "live_no_baseline": {
+      "en": "Baseline unavailable",
+      "de": "Ausgangswert nicht verfügbar"
+    },
     "live_no_device": {
       "en": "No wearable connected",
       "de": "Kein Wearable verbunden"
     },
+    "live_no_sleep_for_night": {
+      "en": "No sleep recorded for this night yet",
+      "de": "Für diese Nacht ist noch kein Schlaf erfasst"
+    },
+    "live_no_strain_for_day": {
+      "en": "No strain recorded for this day",
+      "de": "Für diesen Tag ist keine Belastung erfasst"
+    },
+    "live_no_strain_today": {
+      "en": "No strain recorded yet today",
+      "de": "Heute ist noch keine Belastung erfasst"
+    },
+    "live_not_available": {
+      "en": "Not available",
+      "de": "Nicht verfügbar"
+    },
+    "live_nothing_yet": {
+      "en": "Nothing yet",
+      "de": "Noch nichts"
+    },
+    "live_of_21": {
+      "en": "of 21",
+      "de": "von 21"
+    },
     "live_offline": {
       "en": "You’re offline",
       "de": "Du bist offline"
+    },
+    "live_partial_day": {
+      "en": "Partial day",
+      "de": "Tag noch nicht vollständig"
+    },
+    "live_recovery_change": {
+      "en": "%@ points vs. yesterday",
+      "de": "%@ Punkte im Vergleich zu gestern"
+    },
+    "live_samples_unavailable": {
+      "en": "Sample count unavailable",
+      "de": "Anzahl der Messwerte nicht verfügbar"
+    },
+    "live_saving": {
+      "en": "Saving…",
+      "de": "Wird gespeichert …"
     },
     "live_sign_in_message": {
       "en": "Sign in to continue.",
@@ -148,13 +288,33 @@
       "en": "Sign in to RYFT",
       "de": "Bei RYFT anmelden"
     },
+    "live_source_last_seen": {
+      "en": "Last data %@",
+      "de": "Letzte Daten %@"
+    },
+    "live_source_unknown": {
+      "en": "Unknown origin",
+      "de": "Unbekannte Herkunft"
+    },
+    "live_sources_unloaded": {
+      "en": "Sources have not loaded yet",
+      "de": "Quellen wurden noch nicht geladen"
+    },
     "live_stale_since": {
-      "en": "Showing data from %@",
-      "de": "Daten vom %@"
+      "en": "Last update %@",
+      "de": "Letzte Aktualisierung %@"
+    },
+    "live_strain_target": {
+      "en": "Strain target",
+      "de": "Belastungsziel"
     },
     "live_sync_error": {
       "en": "Couldn’t update your data",
       "de": "Deine Daten konnten nicht aktualisiert werden"
+    },
+    "live_syncing": {
+      "en": "Syncing…",
+      "de": "Wird synchronisiert …"
     },
     "live_unwired_message": {
       "en": "This screen will show your data in a coming update.",
@@ -163,6 +323,14 @@
     "live_unwired_title": {
       "en": "Not connected yet",
       "de": "Noch nicht verbunden"
+    },
+    "live_week_samples": {
+      "en": "Samples in the last 7 days: %lld",
+      "de": "Messwerte in den letzten 7 Tagen: %lld"
+    },
+    "live_workouts": {
+      "en": "Workouts",
+      "de": "Trainings"
     },
     "macro_grams": {
       "en": "%1$@ / %2$@ g",
@@ -176,9 +344,33 @@
       "en": "Omega-3",
       "de": "Omega-3"
     },
+    "onboarding_all_set_data": {
+      "en": "Your scores appear once enough data reaches RYFT.",
+      "de": "Deine Werte erscheinen, sobald RYFT genug Daten erhalten hat."
+    },
+    "onboarding_all_set_profile": {
+      "en": "Manage connections and privacy in Profile.",
+      "de": "Verwalte Verbindungen und Datenschutz im Profil."
+    },
+    "onboarding_all_set_today": {
+      "en": "Open Today to see what’s available.",
+      "de": "Öffne Heute und sieh, was verfügbar ist."
+    },
     "onboarding_estimate_duration": {
       "en": "%1$@h %2$@m",
       "de": "%1$@ h %2$@"
+    },
+    "onboarding_heart_rate": {
+      "en": "Heart rate",
+      "de": "Herzfrequenz"
+    },
+    "onboarding_optional_body_details": {
+      "en": "Sex and weight are optional. If you enter them, RYFT processes them under this policy.",
+      "de": "Geschlecht und Gewicht sind freiwillig. Wenn du sie angibst, verarbeitet RYFT sie gemäß dieser Datenschutzerklärung."
+    },
+    "onboarding_what_ryft_reads": {
+      "en": "What RYFT reads",
+      "de": "Was RYFT liest"
     },
     "optimal_load_range": {
       "en": "Optimal %1$@ – %2$@",
@@ -224,9 +416,29 @@
       "en": "Apple Watch",
       "de": "Apple Watch"
     },
+    "profile_body_composition": {
+      "en": "Change body composition",
+      "de": "Körperzusammensetzung verändern"
+    },
+    "profile_cancel": {
+      "en": "Cancel",
+      "de": "Abbrechen"
+    },
+    "profile_choose": {
+      "en": "Choose",
+      "de": "Auswählen"
+    },
+    "profile_details": {
+      "en": "Details",
+      "de": "Details"
+    },
     "profile_device_id": {
       "en": "A81F-22C0",
       "de": "A81F-22C0"
+    },
+    "profile_endurance": {
+      "en": "Build endurance",
+      "de": "Ausdauer verbessern"
     },
     "profile_feature_flags": {
       "en": "Feature flags",
@@ -236,9 +448,17 @@
       "en": "Garmin",
       "de": "Garmin"
     },
+    "profile_imperial": {
+      "en": "Imperial",
+      "de": "Angloamerikanisch"
+    },
     "profile_name": {
       "en": "Tim K.",
       "de": "Tim K."
+    },
+    "profile_performance": {
+      "en": "Improve performance",
+      "de": "Leistung steigern"
     },
     "profile_release": {
       "en": "RYFT %1$@",
@@ -363,6 +583,10 @@
     "switch_control": {
       "en": "Switch",
       "de": "Schalter"
+    },
+    "synced_to": {
+      "en": "Synced to",
+      "de": "Synchronisiert bis"
     },
     "temperature_celsius": {
       "en": "%1$@ °C",

@@ -67,20 +67,23 @@ struct DirectionLoading {
     var pending: Set<DirectionLoadingScreen>
     /// Whether the placeholders shimmer.
     var animatesPlaceholders: Bool
+    var repeatsShimmer: Bool
     /// A screen's loading frame appeared: the producer starts or resumes its wait.
     var appear: (DirectionLoadingScreen) async -> Void
 
-    init(run: Int, pending: Set<DirectionLoadingScreen>, animatesPlaceholders: Bool,
+    init(run: Int, pending: Set<DirectionLoadingScreen>, animatesPlaceholders: Bool, repeatsShimmer: Bool = false,
          appear: @escaping (DirectionLoadingScreen) async -> Void = { _ in }) {
         self.run = run
         self.pending = pending
         self.animatesPlaceholders = animatesPlaceholders
+        self.repeatsShimmer = repeatsShimmer
         self.appear = appear
     }
 
     func isLoading(_ screen: DirectionLoadingScreen) -> Bool { pending.contains(screen) }
 
     static let none = DirectionLoading(run: 0, pending: [], animatesPlaceholders: false)
+    static let liveToday = DirectionLoading(run: 0, pending: [.today], animatesPlaceholders: true, repeatsShimmer: true)
 }
 
 private enum DirectionLoadingKey: EnvironmentKey {
@@ -98,6 +101,7 @@ extension EnvironmentValues {
 enum DirectionSyncStatus {
     /// Loading: updating, with the last sync.
     case updating(lastSync: DateComponents)
+    case liveUpdating(syncedTo: Date?)
     case calibrating(night: Int64, nights: Int64, day: Date)
     case syncError(lastSync: DateComponents)
     case offline(lastSync: DateComponents)
@@ -106,18 +110,29 @@ enum DirectionSyncStatus {
         switch self {
         case .calibrating: DirectionColor.sleep
         case .syncError: DirectionColor.strain
-        case .offline, .updating: DirectionColor.inactive
+        case .offline, .updating, .liveUpdating: DirectionColor.inactive
         }
     }
 
-    func text(locale: Locale) -> String {
+    func text(locale: Locale, timeZone: TimeZone = .current) -> String {
         switch self {
         case let .calibrating(night, nights, day):
             DirectionDetailFormat.text("calibration_night_and_date", night, nights, DirectionDetailFormat.dayLabel(day, locale: locale))
         case let .syncError(lastSync): DirectionDetailFormat.text("update_failed_last_sync", DirectionDetailFormat.clock(lastSync))
         case let .offline(lastSync): DirectionDetailFormat.text("offline_last_sync", DirectionDetailFormat.clock(lastSync))
         case let .updating(lastSync): DirectionDetailFormat.text("updating_last_sync", DirectionDetailFormat.clock(lastSync))
+        case let .liveUpdating(syncedTo):
+            Self.updatingText(syncedTo: syncedTo, locale: locale, timeZone: timeZone)
         }
+    }
+
+    private static func updatingText(syncedTo: Date?, locale: Locale, timeZone: TimeZone) -> String {
+        guard let syncedTo else { return DirectionUnwiredNotice.localized("live_loading", locale: locale) }
+        var calendar = DirectionDetailFormat.utcCalendar
+        calendar.timeZone = timeZone
+        let time = DirectionDetailFormat.clock(calendar.dateComponents([.hour, .minute], from: syncedTo))
+        let format = DirectionUnwiredNotice.localized("updating_last_sync", locale: locale)
+        return String(format: format, locale: locale, time)
     }
 }
 

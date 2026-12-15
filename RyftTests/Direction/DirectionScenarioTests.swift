@@ -3,10 +3,7 @@ import Foundation
 import Testing
 @testable import Ryft
 
-/// Plan criterion 7 (docs/work/2026-12-12-direction-ui/plan.md, Slice 1): the 14 scenarios of the owner prompt, the launch
-/// arguments `-DirectionScenario` and `-DirectionStart` (parsing, unknown values → nil; the retired `-DirectionFont` is read by
-/// nothing, Direction F1), the store's defaults (the device scenario; onboarding until `direction.onboarded` is true, then the
-/// app) and its reset. Every store runs over a `UserDefaults` suite of its own, removed afterwards. Nothing here reads `.standard`.
+/// Debug scenario names, launch arguments and in-memory reset.
 @MainActor
 @Suite("Direction scenarios")
 struct DirectionScenarioTests {
@@ -96,10 +93,10 @@ struct DirectionScenarioTests {
         #expect(options.scenario == nil && options.start == nil)
     }
 
-    @Test("Fixture launches start at onboarding unless a start is supplied")
+    @Test("Fixture launches default to the tabs")
     func fixtureStart() {
         let store = DirectionScenarioStore(options: DirectionLaunchOptions())
-        #expect(store.start == .onboarding)
+        #expect(store.start == .app)
         #expect(store.scenario == .device)
         let app = DirectionScenarioStore(options: .init(scenario: .whatsNew, start: .app))
         #expect(app.start == .app)
@@ -110,17 +107,16 @@ struct DirectionScenarioTests {
     func everyScenario(_ scenario: DirectionScenario) {
         let store = DirectionScenarioStore(options: DirectionLaunchOptions(scenario: scenario))
         #expect(store.scenario == scenario)
-        #expect(store.start == .onboarding)
+        #expect(store.start == .app)
         #expect(store.shellState.screen == scenario.screenState)
     }
 
-    @Test("Reset restores onboarding and the default fixture scenario")
+    @Test("Reset restores the fixture tabs and device scenario")
     func resetReturnsToTheDefaults() {
         let store = DirectionScenarioStore(options: .init(scenario: .syncError, start: .app))
         store.reset()
         #expect(store.scenario == .device)
-        #expect(store.start == .onboarding)
-        #expect(store.onboarding.path.isEmpty)
+        #expect(store.start == .app)
     }
 }
 #endif

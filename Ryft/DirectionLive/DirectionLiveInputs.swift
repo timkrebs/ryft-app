@@ -39,7 +39,8 @@ struct DirectionLiveInputs {
     let retryAt: Date?
 
     @MainActor
-    init(state: AppState, trackers: [String], online: Bool) {
+    init(state: AppState, trackers: [String], online: Bool, dayBoundary: PickerDayBoundary? = nil,
+         sync: SyncService? = nil, importProgress: @autoclosure () -> ImportProgress? = nil) {
         let now = state.env.clock.now()
         let ownsReadRecord = state.env.reads.ownsRecord
         let issue = ownsReadRecord ? state.refreshIssue : nil
@@ -60,8 +61,25 @@ struct DirectionLiveInputs {
         scenario = DirectionLiveScenario.derive(session: state.env.isDemo ? .signedIn : state.env.auth.state,
                                                 busySeconds: busySeconds, online: state.env.isDemo || online,
                                                 issue: issueState, loading: !ownsReadRecord || state.isLoading, availability: availability)
-        content = DirectionUnwiredContent(day: state.pickerDayBoundary.today, staleSince: ownsReadRecord ? state.staleSince : nil,
-                                          requestID: backoff == nil ? issue?.error.requestID : backoff?.1)
+        let boundary = dayBoundary ?? state.pickerDayBoundary
+        let key = DayFormat.string(from: now)
+        let lastUpdate = [state.repository.detailFetchedAt(key), state.repository.scoreFetchedAt(key)].compactMap { $0 }.max()
+        let offline = !state.env.isDemo && !online
+        let staleSince = ownsReadRecord && (offline || issue != nil || backoff != nil || state.staleSince != nil)
+            ? state.staleSince ?? lastUpdate : nil
+        let auth = state.env.auth
+        let catchUp: DirectionCatchUpData? = if ownsReadRecord, !state.env.isDemo, auth.isSignedIn, !auth.isLeaving,
+                                               !auth.isDeletingAccount, case .tabs(let screen) = scenario {
+            DirectionLiveCatchUp.derive(screen: screen, hasUploadWork: sync?.isSyncing == true || sync?.hasBacklog == true,
+                                        status: state.syncStatus, day: key, scoringLedger: sync?.scoringLedger ?? [:],
+                                        importProgress: sync?.engineState.backfillDone == false ? importProgress() : nil)
+        } else {
+            nil
+        }
+        content = DirectionUnwiredContent(day: boundary.today, calendar: boundary.phoneCalendar,
+                                          staleSince: staleSince,
+                                          requestID: backoff == nil ? issue?.error.requestID : backoff?.1, offline: offline,
+                                          catchUp: catchUp)
     }
 
     /// No device only when the person chose "Just my iPhone". No selection yet (an account from before the tracker

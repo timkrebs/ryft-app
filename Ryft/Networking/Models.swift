@@ -559,7 +559,11 @@ struct DailyScore: Codable, Identifiable, Hashable {
     var steps: Int?
     var activeKcal: Int?
     /// The balance assembled on read from the day's energy and diary.
-    var energy: DayEnergy?
+    var energy: DayEnergy? {
+        didSet { energyPartialDay = energy?.partialDay }
+    }
+    /// The display flag survives the cache round trip without any of the consent-dependent energy values.
+    private(set) var energyPartialDay: Bool?
     /// Minutes of logged strength training that day.
     var strengthMin: Int?
     /// Σ reps × kg of the day's sessions.
@@ -673,6 +677,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
         self.steps = steps
         self.activeKcal = activeKcal
         self.energy = energy
+        energyPartialDay = energy?.partialDay
         self.strengthMin = strengthMin
         self.volumeKg = volumeKg
         self.sleepPerformance = sleepPerformance
@@ -709,7 +714,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
              baselineDays, calibrating, computedAt, sleepNeedBaseMin, sleepNeedStrainMin, sleepNeedDebtMin,
              sleepNeedNapMin, napMin, sleepQuality, sleepEstimated, sleepConsistency, modelVersion, scoringState,
              baselineHrvDays, baselineRhrDays, calibratingReason, trainingLoad, vo2max, vo2maxDelta7D, hrrBpm, activeMin,
-             strainTarget, sleepRegularity, socialJetlagMin, coverage
+             strainTarget, sleepRegularity, socialJetlagMin, coverage, energyPartialDay
     }
 
     /// Decoded, never encoded: the synthesized encoder writes the day cache (`CachedDay`), and a withdrawal strips these
@@ -733,6 +738,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
         steps = try c.decodeLenientInt(.steps)
         activeKcal = try c.decodeLenientInt(.activeKcal)
         energy = try? decoder.container(keyedBy: EnergyKeys.self).decodeIfPresent(DayEnergy.self, forKey: .energy)
+        energyPartialDay = energy?.partialDay ?? (try? c.decodeIfPresent(Bool.self, forKey: .energyPartialDay))
         strengthMin = try c.decodeLenientInt(.strengthMin)
         volumeKg = try c.decodeIfPresent(Double.self, forKey: .volumeKg)
         sleepPerformance = try c.decodeLenientInt(.sleepPerformance)

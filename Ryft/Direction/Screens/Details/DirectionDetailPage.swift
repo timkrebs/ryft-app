@@ -107,7 +107,10 @@ struct DirectionDetailPage<Content: View>: View {
                 }
                     .padding(.top, DirectionDetailMetrics.dateInset)
                     .padding(.leading, DirectionTodayMetrics.titleInset)
+            }
+            if date != nil || section == nil {
                 Text(title, tableName: "Direction").directionText(.titleScreen)
+                    .padding(.top, date == nil ? DirectionDetailMetrics.compactTitleInset : 0)
                     .padding(.leading, DirectionTodayMetrics.titleInset).accessibilityAddTraits(.isHeader)
             }
             if let section {

@@ -38,9 +38,7 @@ struct ProfileView: View {
     var body: some View {
         @Bindable var prompts = prompts
         NavigationStack(path: $path) {
-            ScreenScaffold(showsHeader: false, lightArea: .profile) {
-                page
-            }
+            ScreenScaffold(showsHeader: false, lightArea: .profile) { page }
             // Every page goes on `path`, Sync details too: a `navigationDestination(isPresented:)` in this path-bound
             // stack re-rendered the pushed page on every frame (thousands of body passes after one tap, 2026-12-04).
             .navigationDestination(for: ProfileRoute.self) { route in
@@ -58,11 +56,7 @@ struct ProfileView: View {
         }
         .environment(prompts)
         .safariSheet($legal)
-        // The export file goes as soon as the share sheet is done with it (or closed by a swipe).
-        .sheet(item: Bindable(model).exported, onDismiss: { model.removeExportFiles() }) {
-            DataExportShareSheet(file: $0, completion: { model.removeExportFiles() }).presentationDetents([.medium, .large])
-                .presentedRoot()
-        }
+        .profileExport(model)
         .bodySettingSheet($prompts.editing, editor: model.bodySettings)
         .task {
             #if DEBUG
@@ -75,86 +69,12 @@ struct ProfileView: View {
         .task(id: model.demoMode) {
             if screens.journal.availability == .unknown { await screens.journal.load() }
         }
-        .confirmationDialog("Log out of RYFT?", isPresented: $prompts.showLogOutConfirm, titleVisibility: .visible) {
-            if prompts.unsentAtLogOut > 0 {
-                // Send first (10 s at most), then log out if nothing is left and it's still the same account;
-                // otherwise ask again with what's left. Not offered when nothing can be sent now.
-                if model.sendFirst == .available {
-                    Button {
-                        Task {
-                            prompts.sendsFirst = true
-                            let outcome = await model.sendFirstThenLogOut()
-                            prompts.sendsFirst = false
-                            // Asked again with what's left; never under a held Log out (D6: `.held`, or a withdrawal
-                            // that began as the wait ended).
-                            if case .unsent(let left) = outcome, !model.withdrawingConsent {
-                                prompts.unsentAtLogOut = left
-                                prompts.showLogOutConfirm = true
-                            }
-                        }
-                    } label: {
-                        Text("Send first", comment: "Log out: upload the activities and nights not at RYFT yet, then log out.")
-                    }
-                    .accessibilityIdentifier(ProfileRows.logOutSendFirst)
-                }
-                Button(role: .destructive) {
-                    Task { await model.logOut() }
-                } label: {
-                    Text("Log out anyway", comment: "Log out despite what it costs: the activities and nights not at RYFT yet (the log-out confirmation), or signing back in without Apple or Google sign-in (Sign-in methods).")
-                }
-                .accessibilityIdentifier(ProfileRows.logOutAnyway)
-            } else {
-                Button("Log out", role: .destructive) {
-                    Task { await model.logOut() }
-                }
-            }
-        } message: {
-            if prompts.unsentAtLogOut > 0, model.sendFirst == .offline {
-                Text("\(prompts.unsentAtLogOut) activities or nights haven't reached RYFT yet, and you're offline. Logging out deletes them from this iPhone.",
-                     comment: "Log out offline with uploads pending (Send first isn't offered); the number of activities and nights.")
-            } else if prompts.unsentAtLogOut > 0 {
-                Text("\(prompts.unsentAtLogOut) activities or nights haven't reached RYFT yet. Logging out deletes them from this iPhone.",
-                     comment: "Log out with uploads pending; the number of activities and nights.")
-            } else {
-                Text("Cached scores and Health sync progress are removed from this iPhone. Your account and data stay on the RYFT platform.")
-            }
-        }
-        .alert("Delete your RYFT account?",
-               isPresented: Binding(get: { prompts.deleteConfirmation != nil }, set: { if !$0 { prompts.deleteConfirmation = nil } }),
-               presenting: prompts.deleteConfirmation) { confirmation in
-            // An App Store subscription that renews (ui-spec B5), or none RYFT can confirm (Apple may still bill one):
-            // Apple's settings first; the delete stays a second step.
-            if deletionWarning.offersManage {
-                Button {
-                    prompts.showsManageSubscriptions = true
-                } label: {
-                    Text("Manage subscription",
-                         comment: "Row on Profile → RYFT Plus, link on Account, and alert button. Opens Apple's subscription settings.")
-                }
-                .accessibilityIdentifier("profile.delete.manageSubscription")
-            }
-            Button("Delete account", role: .destructive) {
-                Task { await model.deleteAccount(confirmedFor: confirmation) }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text(verbatim: PlusCopy(locale: locale).deleteAccountMessage(deletionWarning))
-        }
-        .plusManageSubscriptions(isPresented: $prompts.showsManageSubscriptions)
+        .profileLogOutConfirmation(model, prompts: prompts)
+        .profileDeleteConfirmation(model, prompts: prompts, warning: deletionWarning, locale: locale)
         .sheet(isPresented: $prompts.showChangePassword) {
             SetNewPasswordView(mode: .change).presentedRoot()
         }
-        .confirmationDialog("Withdraw your consent?", isPresented: $prompts.showWithdrawConfirm, titleVisibility: .visible) {
-            Button("Withdraw consent", role: .destructive) {
-                Task { await model.withdrawConsent() }
-            }
-            if model.canExport {
-                Button("Export my data first") { Task { await model.export() } }
-            }
-            Button("Delete account instead", role: .destructive) { prompts.deleteConfirmation = AccountBinding(env) }
-        } message: {
-            Text(ProfileViewModel.withdrawalConsequences)
-        }
+        .profileWithdrawalConfirmation(model, prompts: prompts, env: env)
         // Cancel keeps the demo running: nothing is called. Confirm works out again what goes (`endDemo`).
         .confirmationDialog(Text("Turn off Demo data?",
                                  comment: "Profile → Demo data switched off while workouts logged in the demo exist"),

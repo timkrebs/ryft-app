@@ -15,7 +15,7 @@ final class DemoExitUITests: XCTestCase {
     private func launch(resetTrain: Bool = true) -> XCUIApplication {
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
         app.launchArguments = ["-demoMode", "YES", "-RyftTab", "strain", "-coachMarks.today.done", "YES",
-                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-RyftAuthEntry", "legacy"]
             + (resetTrain ? ["-RyftResetTrain", "YES"] : [])
         app.launch()
         return app

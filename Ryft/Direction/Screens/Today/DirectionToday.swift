@@ -7,10 +7,15 @@ struct DirectionToday: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private let data: DirectionTodayData
-    private let states: DirectionStateData
+    private let states: DirectionStateData?
+    private let calendar: Calendar
+    private let readStatus: DirectionReadStatus?
+    private let catchUp: DirectionCatchUpData?
+    private let showsEffort: Bool
     private let state: DirectionScreenState
     private let showsAnnouncement: Bool
     private let actions: DirectionTodayActions
+    private let openHRV: (() -> Void)?
 
     init(data: DirectionTodayData, states: DirectionStateData, state: DirectionScreenState, showsAnnouncement: Bool = false,
          actions: DirectionTodayActions = DirectionTodayActions()) {
@@ -19,10 +24,30 @@ struct DirectionToday: View {
         self.state = state
         self.showsAnnouncement = showsAnnouncement
         self.actions = actions
+        calendar = DirectionDetailFormat.utcCalendar
+        readStatus = nil
+        catchUp = nil
+        showsEffort = false
+        openHRV = nil
+    }
+
+    init(data: DirectionTodayData, calendar: Calendar, readStatus: DirectionReadStatus, showsEffort: Bool,
+         catchUp: DirectionCatchUpData? = nil, openHRV: (() -> Void)? = nil) {
+        self.data = data
+        self.calendar = calendar
+        self.readStatus = readStatus
+        self.catchUp = catchUp
+        self.showsEffort = showsEffort
+        self.openHRV = openHRV
+        states = nil
+        state = .device
+        showsAnnouncement = false
+        actions = DirectionTodayActions()
     }
 
     private var status: DirectionSyncStatus? {
-        switch state {
+        guard let states else { return nil }
+        return switch state {
         case .calibrating: .calibrating(night: states.calibrationNight, nights: states.calibrationNights, day: data.day)
         case .offline: .offline(lastSync: states.lastSync)
         case .syncError: .syncError(lastSync: states.lastSync)
@@ -31,9 +56,20 @@ struct DirectionToday: View {
     }
 
     var body: some View {
-        DirectionTabPage(.today, day: data.day, status: status) {
+        DirectionTabPage(.today, day: data.day, calendar: calendar, status: status) {
             VStack(spacing: DirectionSpacing.cardGap) {
-                briefing
+                if let catchUp { DirectionCatchUpBanner(data: catchUp) }
+                if let readStatus { readStatus }
+                if let states { briefing(states) } else if !data.briefingSubtitle.isEmpty {
+                    morningBriefing
+                }
+                if let calibration = data.calibration {
+                    Text(String(calibration)).directionText(.label)
+                }
+                if let caption = data.measurementDayCaption {
+                    Text(String(caption)).directionText(.label)
+                }
+                if data.partial { Text("live_partial_day", tableName: "Direction").directionText(.label) }
                 if showsAnnouncement {
                     DirectionAnnouncementCard("bedtime_and_wake", badge: "new", detail: "set_when_you_want_to_go_to_bed_and_when_you_get_up",
                                               link: "take_a_look", open: { open(.bedtime) }, close: actions.dismissAnnouncement)
@@ -42,23 +78,29 @@ struct DirectionToday: View {
                     : AnyLayout(HStackLayout(alignment: .top, spacing: DirectionSpacing.cardGap))
                 layout {
                     Group {
-                        switch state {
-                        case .calibrating: DirectionCalibratingScore(night: states.calibrationNight, nights: states.calibrationNights)
-                        case .offline, .syncError: DirectionTodayScores(data: data, recovery: true, comparison: "last_sync_delta_vs_days")
-                        default: DirectionTodayScores(data: data, recovery: true)
+                        if state == .calibrating, let states {
+                            DirectionCalibratingScore(night: states.calibrationNight, nights: states.calibrationNights)
+                        } else {
+                            let comparison: String.LocalizationValue = state == .offline || state == .syncError
+                                ? "last_sync_delta_vs_days" : "delta_vs_days"
+                            DirectionTodayScores(data: data, recovery: true, comparison: comparison, prototype: states != nil)
                         }
                     }
-                        .directionRoute(.recoveryDetail, id: "direction.today.recovery")
-                    DirectionTodayScores(data: data, recovery: false)
+                    .directionRoute(.recoveryDetail, id: "direction.today.recovery")
+                    DirectionTodayScores(data: data, recovery: false, prototype: states != nil)
                 }
-                DirectionTodaySleep(night: data.night)
+                DirectionTodaySleep(night: data.night, dayCaption: data.measurementDayCaption, prototype: states != nil)
                     .directionRoute(.sleepDetail, id: "direction.today.sleep")
-                focus
+                if states != nil || data.hrv != nil { focus }
+                if showsEffort {
+                    DirectionSettingsRow("live_effort", accessory: .chevron { open(.effort) })
+                        .accessibilityIdentifier("direction.today.effort")
+                }
             }
         }
     }
 
-    @ViewBuilder private var briefing: some View {
+    @ViewBuilder private func briefing(_ states: DirectionStateData) -> some View {
         switch state {
         case .calibrating:
             DirectionBannerRow(DirectionDetailFormat.text("building_your_baseline"),
@@ -74,12 +116,15 @@ struct DirectionToday: View {
                                icon: .info, tint: state == .offline ? DirectionColor.muted : DirectionColor.carbon, tile: DirectionColor.cloud,
                                stateDot: status?.tint,
                                action: state == .syncError ? actions.retry : { open(.recoveryDetail) })
-        default:
-            DirectionBannerRow(DirectionDetailFormat.text("morning_briefing"), subtitle: data.briefingSubtitle,
-                               tint: DirectionColor.strain, tile: DirectionQuickAddMetrics.warmTile, action: { open(.recoveryDetail) }) {
-                DirectionGlyph.sunrise.frame(width: DirectionControlMetrics.circleIcon, height: DirectionControlMetrics.circleIcon)
-            }.accessibilityIdentifier("direction.today.briefing")
+        default: morningBriefing
         }
+    }
+
+    private var morningBriefing: some View {
+        DirectionBannerRow(DirectionDetailFormat.text("morning_briefing"), subtitle: data.briefingSubtitle,
+                           tint: DirectionColor.strain, tile: DirectionQuickAddMetrics.warmTile, action: { open(.recoveryDetail) }) {
+            DirectionGlyph.sunrise.frame(width: DirectionControlMetrics.circleIcon, height: DirectionControlMetrics.circleIcon)
+        }.accessibilityIdentifier("direction.today.briefing")
     }
 
     private var focus: some View {
@@ -88,25 +133,18 @@ struct DirectionToday: View {
                 Text("my_focus", tableName: "Direction").directionText(.cardTitle)
                     .frame(minHeight: DirectionTodayMetrics.focusTitleSlot, alignment: .topLeading)
                     .padding(.leading, DirectionSpacing.cardGap)
-                Text("based_on_your_goals", tableName: "Direction").directionText(.small).foregroundStyle(DirectionColor.muted)
-                    .frame(minHeight: DirectionTodayMetrics.focusSubtitleSlot, alignment: .topLeading)
-                    .padding(.leading, DirectionSpacing.cardGap)
-                HStack(spacing: DirectionSurfaceMetrics.tileGap) {
-                    DirectionIconView(.heart).accessibilityHidden(true)
-                    let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading))
-                        : AnyLayout(HStackLayout(spacing: DirectionSurfaceMetrics.unitGap))
-                    layout {
-                        Text("hrv", tableName: "Direction").directionText(.bodyMStrong)
-                        if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-                        hrvMeasurement
-                    }
-                    DirectionIconView(.right).accessibilityHidden(true)
+                if states != nil {
+                    Text("based_on_your_goals", tableName: "Direction").directionText(.small).foregroundStyle(DirectionColor.muted)
+                        .frame(minHeight: DirectionTodayMetrics.focusSubtitleSlot, alignment: .topLeading)
+                        .padding(.leading, DirectionSpacing.cardGap)
                 }
-                .padding(.leading, DirectionSpacing.cardPadding)
-                .padding(.trailing, DirectionTodayMetrics.focusChevronInset)
-                .frame(minHeight: DirectionTodayMetrics.focusRowHeight)
-                .background(DirectionColor.cloud, in: RoundedRectangle(cornerRadius: DirectionControlMetrics.setRadius, style: .circular))
-                .accessibilityElement(children: .combine)
+                if let openHRV {
+                    Button(action: openHRV) { focusRow.contentShape(Rectangle()) }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("direction.today.focus.hrv")
+                } else {
+                    focusRow.accessibilityIdentifier("direction.today.focus.hrv")
+                }
             }
             .padding(.horizontal, DirectionTodayMetrics.titleInset)
             .padding(.top, DirectionSpacing.cardPadding)
@@ -115,14 +153,37 @@ struct DirectionToday: View {
         .contentShape(Rectangle())
     }
 
+    private var focusRow: some View {
+        HStack(spacing: DirectionSurfaceMetrics.tileGap) {
+            DirectionIconView(.heart).accessibilityHidden(true)
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading))
+                : AnyLayout(HStackLayout(spacing: DirectionSurfaceMetrics.unitGap))
+            layout {
+                Text("hrv", tableName: "Direction").directionText(.bodyMStrong)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                hrvMeasurement
+            }
+            if states != nil || openHRV != nil { DirectionIconView(.right).accessibilityHidden(true) }
+        }
+        .padding(.leading, DirectionSpacing.cardPadding)
+        .padding(.trailing, DirectionTodayMetrics.focusChevronInset)
+        .frame(minHeight: DirectionTodayMetrics.focusRowHeight)
+        .background(DirectionColor.cloud, in: RoundedRectangle(cornerRadius: DirectionControlMetrics.setRadius, style: .circular))
+        .accessibilityElement(children: .combine)
+    }
+
     private var hrvMeasurement: some View {
         HStack(alignment: .firstTextBaseline, spacing: DirectionSurfaceMetrics.unitGap) {
-            Text(String(data.hrv.formatted())).directionText(.cardTitle)
-            Text(String(UnitDuration.milliseconds.symbol)).directionText(.small)
-            HStack(spacing: DirectionControlMetrics.dotGap) {
-                Circle().fill(DirectionColor.recovery)
-                    .frame(width: DirectionControlMetrics.dot, height: DirectionControlMetrics.dot).accessibilityHidden(true)
-                Text(String(DirectionDetailFormat.percentChange(data.hrvDelta, locale: locale))).directionText(.small)
+            DirectionMeasurementText(value: data.hrv.map { DirectionDetailFormat.integer($0, locale: locale) }).directionText(.cardTitle)
+            if data.hrv != nil { Text(String(UnitDuration.milliseconds.symbol)).directionText(.small) }
+            if let delta = data.hrvDelta {
+                HStack(spacing: DirectionControlMetrics.dotGap) {
+                    Circle().fill(DirectionColor.recovery)
+                        .frame(width: DirectionControlMetrics.dot, height: DirectionControlMetrics.dot).accessibilityHidden(true)
+                    let change = DirectionDetailFormat.percentChange(delta, locale: locale)
+                    Text(String(change)).directionText(.small)
+                        .accessibilityLabel(Text(String(DirectionDetailFormat.text("delta_vs_days", change, data.comparisonDays.formatted()))))
+                }
             }
         }
     }

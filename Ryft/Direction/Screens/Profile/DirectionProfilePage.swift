@@ -32,13 +32,15 @@ struct DirectionProfilePage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) var locale
     @Environment(\.directionComingSoon) var comingSoon
-    private let route: DirectionProfileRoute
+    let route: DirectionProfileRoute
     let metrics = DirectionProfileMetrics.self
     var values: DirectionProfileData { profile.data }
     var appIcons: DirectionAppIconPicker { profile.appIcons }
     var settings: DirectionProfilePreferences { profile.settings }
 
     let push: (DirectionProfileRoute) -> Void
+    @State var editor: DirectionProfileEdit?
+    @State var confirmsScheduleExit = false
 
     init(_ route: DirectionProfileRoute, profile: DirectionProfileInput, push: @escaping (DirectionProfileRoute) -> Void = { _ in }) {
         self.route = route
@@ -56,19 +58,31 @@ struct DirectionProfilePage: View {
                     .padding(.horizontal, DirectionSpacing.cardPadding)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }.scrollIndicators(.hidden)
-            if route == .appleHealth {
-                DirectionSecondaryButton("open_health") {}
+            if route == .appleHealth, profile.devices != nil || profile.live == nil {
+                DirectionSecondaryButton("open_health", action: profile.devices?.openHealth ?? {})
                     .padding(.horizontal, DirectionSpacing.controlPadding)
                     .padding(.bottom, metrics.healthButtonBottom)
+                    .accessibilityIdentifier("direction.appleHealth.open")
             }
         }
         .directionCoverSurface()
+        .sheet(item: $editor) { edit in
+            DirectionProfileEditor(edit: edit).directionPresented()
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, route == .appIcon || route == .units { appIcons.refresh() }
         }
     }
 
     @ViewBuilder private var content: some View {
+        if let live = profile.live, route != .appIcon {
+            liveContent(live)
+        } else {
+            prototypeContent
+        }
+    }
+
+    @ViewBuilder private var prototypeContent: some View {
         switch route {
         case .body: baselines
         case .goal: goals
@@ -131,18 +145,21 @@ struct DirectionProfilePage: View {
     private var baselines: some View {
         VStack(alignment: .leading, spacing: 0) {
             group("about_you") {
-                DirectionSettingsRow("birth_year", formattedValue: values.birthYear.formatted(IntegerFormatStyle<Int>(locale: locale).grouping(.never)),
-                                     accessory: .chevron {})
+                let year = values.birthYear?.formatted(IntegerFormatStyle<Int>(locale: locale).grouping(.never))
+                DirectionSettingsRow("birth_year", formattedValue: year, accessory: .chevron {})
                     .directionProfileDivider()
                 DirectionSettingsRow("sex", value: "male", accessory: .chevron {}).directionProfileDivider()
-                DirectionSettingsRow("weight", formattedValue: DirectionDetailFormat.text("weight_kg", values.weight.formatted()), accessory: .chevron {})
+                DirectionSettingsRow("weight", formattedValue: values.weight.map { DirectionDetailFormat.text("weight_kg", $0.formatted()) },
+                                     accessory: .chevron {})
             }
             group("baselines") {
                 DirectionSettingsRow("max_heart_rate", subtitle: DirectionDetailFormat.text("estimated_from_your_age"),
-                                     formattedValue: DirectionDetailFormat.text("heart_rate_bpm", values.heartRate.formatted()), accessory: .chevron {})
+                                     formattedValue: values.heartRate.map { DirectionDetailFormat.text("heart_rate_bpm", $0.formatted()) },
+                                     accessory: .chevron {})
                     .directionProfileDivider()
                 DirectionSettingsRow("sleep_need", subtitle: DirectionDetailFormat.text("adjusts_as_ryft_learns_your_nights"),
-                                     formattedValue: DirectionDetailFormat.duration(minutes: values.sleepNeed, locale: locale), accessory: .chevron {})
+                                     formattedValue: values.sleepNeed.map { DirectionDetailFormat.duration(minutes: $0, locale: locale) },
+                                     accessory: .chevron {})
             }.padding(.top, metrics.detailSectionGap)
             note("used_for_heart_rate_zones_your_sleep_need_an")
         }
@@ -155,7 +172,7 @@ struct DirectionProfilePage: View {
                 .padding(.bottom, DirectionSpacing.controlPadding)
                 .frame(minHeight: metrics.goalIntroHeight, alignment: .top)
             VStack(spacing: metrics.textInset) {
-                ForEach(DirectionProfileGoal.allCases, id: \.self) { goal in
+                ForEach(DirectionProfileGoal.prototypeChoices, id: \.self) { goal in
                     DirectionSelectRow(goal.title, kind: .radio, selected: settings.goal == goal) { profile.preferences.wrappedValue.goal = goal }
                         .accessibilityIdentifier("direction.profile.goal." + goal.rawValue)
                 }
@@ -190,13 +207,20 @@ struct DirectionProfilePage: View {
         note("sounds_and_banners_are_managed_in_ios_settin")
     }
 
-    @ViewBuilder private var units: some View {
+    @ViewBuilder var units: some View {
         group("follows_your_iphone") {
-            DirectionSettingsRow("units", value: "metric", accessory: .readout).directionProfileDivider()
-            DirectionSettingsRow("language", value: "english", accessory: .readout)
+            DirectionSettingsRow("units", value: profile.live == nil ? "metric" : nil, formattedValue: profile.live?.units, accessory: .readout)
+                .directionProfileDivider()
+            DirectionSettingsRow("language", value: profile.live == nil ? "english" : nil, formattedValue: profile.live?.language, accessory: .readout)
         }
         group("display") {
-            toggle("large_numbers", \.largeNumbers, detail: DirectionDetailFormat.text("on_today_sleep_and_train"))
+            Group {
+                if let live = profile.live {
+                    liveEditorRow(live.numerals)
+                } else {
+                    toggle("large_numbers", \.largeNumbers, detail: DirectionDetailFormat.text("on_today_sleep_and_train"))
+                }
+            }
                 .directionProfileDivider(after: appIcons.isSupported)
             if appIcons.isSupported {
                 DirectionSettingsRow("app_icon", value: appIcons.active.map { .init($0.titleKey) }, accessory: .chevron { push(.appIcon) })

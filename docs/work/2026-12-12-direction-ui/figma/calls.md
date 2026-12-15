@@ -354,3 +354,45 @@ scan reads a JSON `fileKey` value as an API key (2026-12-14).
 | 344 | 2026-12-13 16:08:25 | 2026-12-13 17:08:25 | get_screenshot | 168:2332 | Owner follow-up | frames/168-2332.png | ok |
 | 345 | 2026-12-13 16:08:36 | 2026-12-13 17:08:36 | get_design_context | 168:2337 | Owner follow-up | frames/168-2337.tsx, frames/168-2337.md | ok |
 | 346 | 2026-12-13 16:08:45 | 2026-12-13 17:08:45 | get_screenshot | 168:2337 | Owner follow-up | frames/168-2337.png | ok |
+
+Times recorded to the minute where the tool returned no timestamp.
+
+| # | Time (UTC) | Time (Berlin) | Tool | Node | Purpose | Saved as | Result |
+|---|---|---|---|---|---|---|---|
+| 347 | 2026-12-15 04:21 | 2026-12-15 05:21 | create_session | — | Live onboarding verification | — | ok |
+| 348 | 2026-12-15 04:21 | 2026-12-15 05:21 | get_design_context | 132:653 | Account and providers live comparison | — | ok |
+| 349 | 2026-12-15 04:21 | 2026-12-15 05:21 | get_screenshot | 132:653 | Account and providers live comparison | — | ok |
+| 350 | 2026-12-15 04:22:02 | 2026-12-15 05:22:02 | get_design_context | 132:749 | Consent live comparison | — | ok |
+| 351 | 2026-12-15 04:22:02 | 2026-12-15 05:22:02 | get_screenshot | 132:749 | Consent live comparison | — | ok |
+| 352 | 2026-12-15 04:22:06 | 2026-12-15 05:22:06 | get_design_context | 132:850 | About you live comparison | — | ok |
+| 353 | 2026-12-15 04:22:06 | 2026-12-15 05:22:06 | get_screenshot | 132:850 | About you live comparison | — | ok |
+| 354 | 2026-12-15 04:22:11 | 2026-12-15 05:22:11 | get_design_context | 132:898 | Wear live comparison | — | ok |
+| 355 | 2026-12-15 04:22:11 | 2026-12-15 05:22:11 | get_screenshot | 132:898 | Wear live comparison | — | ok |
+| 356 | 2026-12-15 04:22:16 | 2026-12-15 05:22:16 | get_design_context | 132:962 | Direct connection live comparison | — | ok |
+| 357 | 2026-12-15 04:22:16 | 2026-12-15 05:22:16 | get_screenshot | 132:962 | Direct connection live comparison | — | ok |
+| 358 | 2026-12-15 04:22:20 | 2026-12-15 05:22:20 | get_design_context | 132:1028 | No device live comparison | — | ok |
+| 359 | 2026-12-15 04:22:20 | 2026-12-15 05:22:20 | get_screenshot | 132:1028 | No device live comparison | — | ok |
+| 360 | 2026-12-15 04:22:25 | 2026-12-15 05:22:25 | get_design_context | 132:1088 | Apple Health live comparison | — | ok |
+| 361 | 2026-12-15 04:22:25 | 2026-12-15 05:22:25 | get_screenshot | 132:1088 | Apple Health live comparison | — | ok |
+| 362 | 2026-12-15 04:22:30 | 2026-12-15 05:22:30 | get_design_context | 132:1154 | Connected live comparison | — | ok |
+| 363 | 2026-12-15 04:22:30 | 2026-12-15 05:22:30 | get_screenshot | 132:1154 | Connected live comparison | — | ok |
+| 364 | 2026-12-15 04:22:35 | 2026-12-15 05:22:35 | get_design_context | 132:1212 | Notifications live comparison | — | ok |
+| 365 | 2026-12-15 04:22:35 | 2026-12-15 05:22:35 | get_screenshot | 132:1212 | Notifications live comparison | — | ok |
+| 366 | 2026-12-15 04:22:40 | 2026-12-15 05:22:40 | get_design_context | 132:1262 | All set live comparison | — | ok |
+| 367 | 2026-12-15 04:22:40 | 2026-12-15 05:22:40 | get_screenshot | 132:1262 | All set live comparison | — | ok |
+| 368 | 2026-12-15 04:22:45 | 2026-12-15 05:22:45 | get_design_context | 132:795 | Goal live comparison | — | ok |
+| 369 | 2026-12-15 04:22:45 | 2026-12-15 05:22:45 | get_screenshot | 132:795 | Goal live comparison | — | ok |
+| 370 | 2026-12-15 04:23 | 2026-12-15 05:23 | get_interaction_context | 132:653 | Account and providers transition check | — | ok |
+| 371 | 2026-12-15 04:23 | 2026-12-15 05:23 | get_interaction_context | 132:749 | Consent transition check | — | ok |
+| 372 | 2026-12-15 04:23 | 2026-12-15 05:23 | get_interaction_context | 132:850 | About you transition check | — | ok |
+| 373 | 2026-12-15 04:23 | 2026-12-15 05:23 | get_interaction_context | 132:898 | Wear transition check | — | ok |
+| 374 | 2026-12-15 04:23 | 2026-12-15 05:23 | get_interaction_context | 132:962 | Direct connection transition check | — | ok |
+| 375 | 2026-12-15 04:23 | 2026-12-15 05:23 | get_interaction_context | 132:1028 | No device transition check | — | ok |
+| 376 | 2026-12-15 04:23 | 2026-12-15 05:23 | get_interaction_context | 132:1088 | Apple Health transition check | — | ok |
+| 377 | 2026-12-15 04:23 | 2026-12-15 05:23 | get_interaction_context | 132:1154 | Connected transition check | — | ok |
+| 378 | 2026-12-15 04:23 | 2026-12-15 05:23 | get_interaction_context | 132:1212 | Notifications transition check | — | ok |
+| 379 | 2026-12-15 04:23 | 2026-12-15 05:23 | get_interaction_context | 132:1262 | All set transition check | — | ok |
+| 380 | 2026-12-15 04:23 | 2026-12-15 05:23 | get_interaction_context | 132:795 | Goal transition check | — | ok |
+| 381 | 2026-12-15 04:40:47 | 2026-12-15 05:40:47 | get_design_context | 167:1947 | Confirm the Strain illustration duration | — | ok |
+| 382 | 2026-12-15 04:40:47 | 2026-12-15 05:40:47 | get_screenshot | 167:1947 | Compare the Strain illustration and actions | — | ok |
+| 383 | 2026-12-15 04:42:09 | 2026-12-15 05:42:09 | get_interaction_context | 167:1947 | Confirm wrap to the first Welcome page | — | ok |

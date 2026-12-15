@@ -73,7 +73,7 @@ struct DirectionMetricTile: View {
 
     private var measurement: some View {
         HStack(alignment: .firstTextBaseline, spacing: DirectionSurfaceMetrics.unitGap) {
-            Text(String(value)).directionText(.headline)
+            DirectionMeasurementText(value: value == "—" ? nil : value).directionText(.headline)
             if !unit.isEmpty { Text(String(unit)).directionText(.small).foregroundStyle(DirectionColor.muted) }
         }
     }

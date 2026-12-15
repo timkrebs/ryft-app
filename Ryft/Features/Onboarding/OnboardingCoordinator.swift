@@ -60,7 +60,9 @@ final class OnboardingCoordinator {
         var reported: Set<APIErrorCode> = []
         var birthYear: Int?
         var aboutYouDone = false
-        /// The birth year was just saved: the step stays to show the platform's estimate.
+        /// Direction's first-run form also reviews an account's existing birth year.
+        var reviewsSavedAboutYou = false
+        /// Keeps the legacy step on screen after saving its birth year.
         var aboutYouSaved = false
         /// "What do you wear?" was answered or skipped on this phone.
         var wearAsked = false
@@ -94,7 +96,7 @@ final class OnboardingCoordinator {
         let consented = given(f.consentVersion) || given(f.agreedVersion)
         let consentSignal = f.serverGate == .consentRequired || f.reported.contains(.consentRequired)
         if (f.userKnown && !consented) || consentSignal { out.append(.consent) }
-        if f.userKnown, !f.aboutYouDone, f.birthYear == nil || f.aboutYouSaved { out.append(.aboutYou) }
+        if f.userKnown, !f.aboutYouDone, f.birthYear == nil || f.aboutYouSaved || f.reviewsSavedAboutYou { out.append(.aboutYou) }
         if f.userKnown, f.devicesSetup, !f.wearAsked { out.append(.wear) }
         return out
     }
@@ -178,6 +180,100 @@ final class OnboardingCoordinator {
     private(set) var wearAsked = false
     private(set) var trackerSetupDone = false
 
+    enum DirectionMilestone: String, Hashable {
+        case goal, connected, allSet
+    }
+
+    private var directionGoalAnswered = false
+    private var revisitsDirectionGoal = false
+    private var directionHealthSetupAnswered = false
+    private var directionConnectionReviewed = false
+    private var revisitsDirectionConnection = false
+    private var returnsToDirectionMilestone = false
+
+    var ownsCurrentAccount: Bool {
+        guard let account else { return false }
+        return env.auth.accountID == account && !env.auth.isLeaving
+    }
+
+    var directionMilestone: DirectionMilestone? {
+        guard env.flags.designDirectionLatched, phase == .ready, isFirstRun, !env.isDemo, ownsCurrentAccount else { return nil }
+        guard flowStep?.isGate != true else { return nil }
+        if pendingGate == nil, user?.servesBodyFields == true,
+           revisitsDirectionGoal || (!directionGoalAnswered && user?.goal == nil && activeFirstRunScreen == nil) {
+            return .goal
+        }
+        guard flowStep == nil, !showsAnalyticsStep, !showsCrashReportsStep, !isDue(.health) else { return nil }
+        let confirmedData = syncStatus?.latest.isEmpty == false
+        if revisitsDirectionConnection || (!directionConnectionReviewed &&
+            (directionHealthSetupAnswered || (confirmedData && devices.trackers != [TrackerSelectionStore.iPhone]))) {
+            return .connected
+        }
+        if !isDue(.notifications), !isDue(.trackerSetup), firstRunScreen == nil { return .allSet }
+        return nil
+    }
+
+    func answerDirectionGoal(_ goal: UserGoal?, owner: AccountBinding) async {
+        guard owner.isCurrent(in: env), directionMilestone == .goal, !isWorking else { return }
+        if revisitsDirectionGoal, goal == nil || goal == user?.goal {
+            revisitsDirectionGoal = false
+            clearError()
+            return
+        }
+        guard let goal else {
+            // "Decide later" holds through a relaunch: Goal doesn't ask this account again (Profile still sets one).
+            directionGoalAnswered = true
+            if let account { defaults.set(true, forKey: Self.key("goalDeferred", account)) }
+            return
+        }
+        guard uploadGate(for: .healthKit) == nil else {
+            errorMessage = String(localized: "Nothing is synced until you agree.")
+            return
+        }
+        let saved = await perform { sent in
+            try self.answered(sent)
+            let change = self.state.repository.userChange()
+            let patched = try await self.env.auth.withBoundAccount(owner) {
+                guard self.uploadGate(for: .healthKit) == nil else { throw CancellationError() }
+                return try await self.api.patchMe(UserPatch(goal: .some(goal)))
+            }
+            try self.answered(sent)
+            await self.state.repository.store(user: patched, asOf: change).committed()
+        } message: { _ in nil }
+        if saved, owner.isCurrent(in: env) {
+            directionGoalAnswered = true
+            revisitsDirectionGoal = false
+        }
+    }
+
+    func reviewDirectionConnection(owner: AccountBinding) {
+        guard owner.isCurrent(in: env), directionMilestone == .connected else { return }
+        directionConnectionReviewed = true
+        revisitsDirectionConnection = false
+    }
+
+    func directionBackAction(from milestone: DirectionMilestone) -> (() -> Void)? {
+        guard directionMilestone == milestone, pendingGate == nil else { return nil }
+        let destination = lastEditableDirectionStep
+        let returnsToConnection = milestone == .allSet && directionConnectionReviewed
+        guard milestone != .goal, returnsToConnection || destination != nil else { return nil }
+        return guardedFirstRunBack { coordinator in
+            guard coordinator.directionMilestone == milestone, coordinator.pendingGate == nil else { return }
+            if returnsToConnection {
+                coordinator.revisitsDirectionConnection = true
+            } else if let destination {
+                coordinator.returnsToDirectionMilestone = true
+                coordinator.firstRunReturnPath = [destination]
+            }
+        }
+    }
+
+    func finishDirectionRun(owner: AccountBinding) {
+        guard owner.isCurrent(in: env), directionMilestone == .allSet else { return }
+        state.selectedTab = .today
+        reachedTabs()
+    }
+
     /// This account reached the tabs on this phone once (`reachedTabs()`); per account, so
     /// another account on a phone that already allowed Apple Health still gets its steps.
     private var firstRunDone = false
@@ -245,7 +341,8 @@ final class OnboardingCoordinator {
                      agreedVersion: consent.unsettledAgreement, policyVersion: consent.latestPolicyVersion,
                      serverGate: serverGate,
                      reported: reported, birthYear: u?.birthYear, aboutYouDone: aboutYouDone,
-                     aboutYouSaved: aboutYouSaved || savingAboutYou, wearAsked: wearAsked, devicesSetup: env.flags.isOn(.devicesSetup),
+                     reviewsSavedAboutYou: env.flags.designDirectionLatched, aboutYouSaved: aboutYouSaved || savingAboutYou,
+                     wearAsked: wearAsked, devicesSetup: env.flags.isOn(.devicesSetup),
                      demo: env.isDemo, inviteBlocked: apiStatus.inviteBlocked || refusals.contains(.inviteRequired),
                      policyFresh: consent.isPolicyFresh(at: env.clock.now()), recordReadable: consent.isRecordReadable,
                      withdrawing: withdrawalHolds)
@@ -364,7 +461,7 @@ final class OnboardingCoordinator {
 
     private var firstRunReturnScreen: FirstRunStep? {
         guard let step = firstRunReturnPath.last else { return nil }
-        if firstRunReturnPath.count > 1 { return step }
+        if firstRunReturnPath.count > 1 || returnsToDirectionMilestone { return step }
         if let flow = step.flowStep, deferred.contains(flow) { return nil }
         return isDue(step) ? step : nil
     }
@@ -374,18 +471,58 @@ final class OnboardingCoordinator {
         return AboutYouBaseline(birthYear: user?.birthYear, sex: bodySettings.sex, weightSource: bodySettings.weightSource)
     }
 
+    var directionAboutYouBaseline: AboutYouBaseline {
+        AboutYouBaseline(birthYear: user?.birthYear, sex: bodySettings.sex, weightKg: bodySettings.weightKg,
+                         weightSource: bodySettings.weightSource)
+    }
+
+    func aboutYouMaxHeartRate(for year: Int) -> Int {
+        if let user, user.maxHrSource == .manual || (user.birthYear == year && user.maxHrSource == .estimated) {
+            return user.maxHr
+        }
+        // The platform's Tanaka estimate for a draft year (GET and PATCH /v1/me).
+        let age = Calendar.current.component(.year, from: env.clock.now()) - year
+        return Int((208 - 0.7 * Double(age)).rounded())
+    }
+
+    private var lastEditableDirectionStep: FirstRunStep? {
+        if firstRunShown.contains(.wear), env.flags.isOn(.devicesSetup) { return .wear }
+        return firstRunShown.contains(.aboutYou) ? .aboutYou : nil
+    }
+
     private func firstRunBackTarget(from step: FirstRunStep) -> FirstRunStep? {
         guard firstRunScreen == step, firstRunPlan != nil else { return nil }
         let shown = firstRunShown.contains(step) ? firstRunShown : firstRunShown + [step]
+        if env.flags.designDirectionLatched, step == .health || step == .notifications {
+            return lastEditableDirectionStep
+        }
         return FirstRunPlan.backTarget(shown: shown, from: step)
     }
 
     func firstRunBackAction(from step: FirstRunStep) -> (() -> Void)? {
+        if env.flags.designDirectionLatched, firstRunScreen == step, directionMilestone == nil, pendingGate == nil {
+            if step == .aboutYou, user?.servesBodyFields == true {
+                return guardedFirstRunBack { coordinator in
+                    guard coordinator.firstRunScreen == .aboutYou, coordinator.pendingGate == nil else { return }
+                    coordinator.revisitsDirectionGoal = true
+                }
+            }
+            if step == .notifications, directionConnectionReviewed {
+                return guardedFirstRunBack { coordinator in
+                    guard coordinator.firstRunScreen == .notifications, coordinator.pendingGate == nil else { return }
+                    coordinator.revisitsDirectionConnection = true
+                }
+            }
+        }
         guard firstRunBackTarget(from: step) != nil else { return nil }
-        let started = turn
+        return guardedFirstRunBack { $0.goBackInFirstRun(from: step) }
+    }
+
+    private func guardedFirstRunBack(_ action: @escaping (OnboardingCoordinator) -> Void) -> () -> Void {
+        let started = flight
         return { [weak self] in
-            guard let self, self.turn == started else { return }
-            self.goBackInFirstRun(from: step)
+            guard let self, self.flight == started, self.ownsCurrentAccount, !self.isWorking else { return }
+            action(self)
         }
     }
 
@@ -513,9 +650,12 @@ final class OnboardingCoordinator {
             && accountHint == nil && sheetStep == nil && isDue(.analytics)
     }
 
-    func answerAnalytics(_ share: Bool, for account: AccountBinding) {
-        guard account.isCurrent(in: env), !account.demo, !env.auth.isLeaving,
-              env.analytics.optIn == nil else { return }
+    func answerAnalytics(_ share: Bool, for account: AccountBinding, replacingAnswer: Bool = false) {
+        guard account.isCurrent(in: env), !account.demo, !env.auth.isLeaving else { return }
+        if let existing = env.analytics.optIn {
+            let choice: Analytics.OptIn = share ? .optedIn : .optedOut
+            guard replacingAnswer, existing != choice else { return }
+        }
         env.analytics.setOptIn(share)
     }
 
@@ -609,6 +749,12 @@ final class OnboardingCoordinator {
         }
     }
 
+    func backFromConsent(for owner: AccountBinding, returnToAccount: @MainActor () -> Void) async {
+        guard owner.isCurrent(in: env), ownsCurrentAccount, flowStep == .consent, !isWorking else { return }
+        returnToAccount()
+        await env.auth.signOut()
+    }
+
     /// "About you" is answered (or skipped) for good on this phone; Profile can change it later.
     func finishAboutYou(result: OnboardingStepResult = .continued) {
         let answersNow = !aboutYouDone
@@ -621,7 +767,7 @@ final class OnboardingCoordinator {
             defaults.set(true, forKey: key("aboutYouDone"))
             trackFirstRunResult(.aboutYou, result)
         }
-        if firstRunReturnPath.last == .aboutYou { firstRunReturnPath.removeLast() }
+        finishFirstRunRevisit(.aboutYou)
     }
 
     /// Apple Health's intro answered (Continue or Not now), from its view model: on a first run the screen keeps its
@@ -630,6 +776,9 @@ final class OnboardingCoordinator {
     func healthIntroAnswered(_ result: OnboardingStepResult) {
         recordFirstRunStep(.health)
         trackFirstRunResult(.health, result)
+        if env.flags.designDirectionLatched, isFirstRun {
+            directionHealthSetupAnswered = result == .continued
+        }
     }
 
     /// `onboarding_step_result` counts the first run only: a gate shown again later as a sheet (a new policy, a warning
@@ -684,17 +833,21 @@ final class OnboardingCoordinator {
     /// The view it came from shows the warning (add Apple or Google, or use another account anyway); nil once answered.
     var switchWarning: AccountSwitch?
     /// From the tap until the account's sign-in methods are known: that button is busy.
-    private(set) var checkingSwitch: AccountSwitch?
+    var checkingSwitch: AccountSwitch? { switchCheck?.origin }
+    private var switchCheck: (id: UUID, origin: AccountSwitch)?
 
     /// Onboarding's sign-out tap. In a build without email sign-in, an account that couldn't sign in again gets the warning
     /// first and keeps its session; every other account signs out at once, as before. Profile's Log out asks the same.
     func requestAccountSwitch(_ origin: AccountSwitch) async {
         guard checkingSwitch == nil else { return }
-        checkingSwitch = origin
-        let needsMethod = await env.auth.signOutNeedsSignInMethod()
-        checkingSwitch = nil
-        // The session ended meanwhile (an expiry, another sign-out): nothing to sign out of.
-        guard env.auth.isSignedIn else { return }
+        let owner = AccountBinding(env)
+        let id = UUID()
+        switchCheck = (id, origin)
+        let needsMethod = await env.auth.signOutNeedsSignInMethod(directionEntry: env.flags.designDirectionLatched)
+        guard switchCheck?.id == id else { return }
+        switchCheck = nil
+        guard owner.isCurrent(in: env) else { return }
+        guard env.auth.isSignedIn, !env.auth.isLeaving else { return }
         if needsMethod {
             switchWarning = origin
         } else {
@@ -906,6 +1059,14 @@ final class OnboardingCoordinator {
             resumeWaiting()
         }
         self.account = account
+        directionGoalAnswered = account.map { defaults.bool(forKey: Self.key("goalDeferred", $0)) } ?? false
+        revisitsDirectionGoal = false
+        directionHealthSetupAnswered = false
+        directionConnectionReviewed = false
+        revisitsDirectionConnection = false
+        returnsToDirectionMilestone = false
+        switchCheck = nil
+        switchWarning = nil
         firstRunShown = []
         firstRunReturnPath = []
         wearDraft = nil
@@ -979,7 +1140,7 @@ final class OnboardingCoordinator {
     /// (`/v1/me` only): consent to this version there is the `204` that didn't come, recorded settled; otherwise
     /// `consentUnansweredMessage` (trying again is safe: a repeat keeps the first `granted_at`).
     @discardableResult
-    func agree(shown: String? = nil) async -> Bool {
+    func agree(shown: String? = nil, bodyDetailsNamed: Bool? = nil, onRecorded: @MainActor () -> Void = {}) async -> Bool {
         guard let version = policyVersion, shown == nil || shown == version else { return false }
         // A step's request is out, or this version's agreement is being confirmed with the step gone (the re-read below
         // doesn't hold `isWorking`): this tap sends nothing, and the agree line counts it.
@@ -989,6 +1150,7 @@ final class OnboardingCoordinator {
         }
         let timer = startAgreeTimer(session: .failFast)
         let going = flight
+        let namesBodyDetails = bodyDetailsNamed ?? (!env.flags.designDirectionLatched || bodySettings.needsBodyDetailsConsent)
         // For the failure's sentence: the step it belongs to, at the tap (`tieErrorToConsentStep(wasMissing:)`).
         let consentWasMissing = missing.contains(.consent)
         var agreedAt: Date?
@@ -1010,7 +1172,11 @@ final class OnboardingCoordinator {
             timer?.sent()
             let sentAt = self.env.clock.now()
             do {
-                try await self.failingFast { try await self.api.consent(policyVersion: version, appVersion: AppInfo.version) }
+                try await self.failingFast {
+                    try await self.env.auth.withBoundAccount(going.binding) {
+                        try await self.api.consent(policyVersion: version, appVersion: AppInfo.version)
+                    }
+                }
                 timer?.answered(204, requests: self.apiStatus.requests)
             } catch is Unanswered {
                 timer?.answered(0, requests: self.apiStatus.requests)
@@ -1038,13 +1204,15 @@ final class OnboardingCoordinator {
             // Given on `ConsentView`, whose list names sex, weight and the Apple Health body mass (#170).
             // Heard inside: the grant that re-read showed is the one the list counts for (#170, Codex round 2).
             let grant = heardInside ? self.state.repository.user()?.consent?.grantedAt : nil
-            self.consent.consented(to: version, at: at, settled: heardInside, list: ConsentState.bodyDetailsList,
+            self.consent.consented(to: version, at: at, settled: heardInside, list: namesBodyDetails ? ConsentState.bodyDetailsList : nil,
                                    grant: grant)
             self.apiStatus.resolved(.consentRequired)
             self.resetConsentOffer()
             self.deferred.remove(.consent)
             timer?.stepRecorded()
-            self.trackFirstRunResult(.consent, .continued)
+            // Direction also records its optional analytics choice here, before the next step can appear.
+            onRecorded()
+            if bodyDetailsNamed != true { self.trackFirstRunResult(.consent, .continued) }
             agreedAt = at
         } message: { error in
             if error is Unanswered { return Self.consentUnansweredMessage }
@@ -1088,7 +1256,7 @@ final class OnboardingCoordinator {
         timer?.save(in: env)
         // Not while a withdrawal is on its way (security review N-1): RYFT's word may have come before the DELETE's
         // answer, and the withdrawal is the last word.
-        if read, !isWithdrawing, uploadGate(for: .healthKit) == nil { await startSync() }
+        if bodyDetailsNamed != true, read, !isWithdrawing, uploadGate(for: .healthKit) == nil { await startSync() }
         return true
     }
 
@@ -1150,33 +1318,55 @@ final class OnboardingCoordinator {
         var weightSource: WeightSource?
     }
 
-    /// The birth year keeps its own write and estimate. Sex and weight can also complete the step on their own.
+    func prepareDirectionBodyDetails(shown version: String, isCurrent: () -> Bool) async -> Bool {
+        guard isCurrent(), ownsCurrentAccount, flowStep == .aboutYou, user?.servesBodyFields == true,
+              version == policyVersion, !withdrawalHolds else { return false }
+        // The body editor can keep values in memory if this version predates named consent.
+        if consent.coversBodyDetails(of: user) || consent.consentCurrentWithoutBodyDetails(of: user) { return true }
+        guard ConsentState.namesProfileBody(version) else { return false }
+        if let pending = consent.pendingAgreement, pending.version == version {
+            // Confirm the recorded consent before deciding whether a separate named agreement is still needed.
+            _ = try? await state.repository.readUserBack(since: pending.at)
+            guard isCurrent(), ownsCurrentAccount, flowStep == .aboutYou, version == policyVersion, !withdrawalHolds else { return false }
+            if consent.coversBodyDetails(of: user) { return true }
+        }
+        return await agree(shown: version, bodyDetailsNamed: true)
+    }
+
+    /// The birth year keeps its own write. Direction finishes on save and requires the policy version shown for body edits.
     @discardableResult
-    func saveAboutYou(birthYear: Int?, sex: Sex? = nil, weightKg: Double? = nil, baseline: AboutYouBaseline? = nil) async -> Bool {
-        let changedYear = birthYear == baseline?.birthYear ? nil : birthYear
-        let changedSex = sex == baseline?.sex ? nil : sex
+    func saveAboutYou(birthYear: Int?, sex: Sex? = nil, weightKg: Double? = nil, baseline: AboutYouBaseline? = nil,
+                      bodyDetailsVersion: String? = nil, finishesOnSave: Bool = false) async -> Bool {
+        let current = finishesOnSave ? directionAboutYouBaseline : nil
+        let changedYear = birthYear == baseline?.birthYear || birthYear == current?.birthYear ? nil : birthYear
+        let changedSex = sex == baseline?.sex || sex == current?.sex ? nil : sex
         let validWeight = weightKg.flatMap { BodyWeight.isValid($0) ? $0 : nil }
-        let changedWeight = validWeight == baseline?.weightKg ? nil : validWeight
+        let changedWeight = validWeight == baseline?.weightKg || validWeight == current?.weightKg ? nil : validWeight
         let patch = UserPatch(sex: changedSex.map { .some($0) }, weightKg: changedWeight.map { .some($0) })
-        let clears = UserPatch(sex: sex == nil && baseline?.sex != nil ? .some(nil) : nil,
-                               weightKg: weightKg == nil && baseline?.weightKg != nil && baseline?.weightSource == .manual
-                                   ? .some(nil) : nil)
-        let hasClears = user?.servesBodyFields == true && clears.carriesBodyDetails
-        let hasBodyDetails = user?.servesBodyFields == true && patch.carriesBodyDetails
+        let clearsSex = sex == nil && baseline?.sex != nil && (current ?? baseline)?.sex != nil
+        let clearsWeight = weightKg == nil && baseline?.weightSource == .manual && baseline?.weightKg != nil
+            && (current ?? baseline)?.weightSource == .manual
+        let clears = UserPatch(sex: clearsSex ? .some(nil) : nil, weightKg: clearsWeight ? .some(nil) : nil)
+        let savesBodyDetails = (!finishesOnSave || bodyDetailsVersion != nil) && user?.servesBodyFields == true
+        let hasClears = savesBodyDetails && clears.carriesBodyDetails
+        let hasBodyDetails = savesBodyDetails && patch.carriesBodyDetails
         guard changedYear != nil || hasBodyDetails || hasClears else {
             guard baseline != nil, flowStep == .aboutYou, !isWorking else { return false }
             finishAboutYou()
             return true
         }
-        var cleared = true
+        var bodyDetailsSaved = true
         let saved = await perform { sent in
             self.savingAboutYou = true
             defer { if sent == self.flight { self.savingAboutYou = false } }
+            if hasClears, let bodyDetailsVersion, self.policyVersion != bodyDetailsVersion {
+                throw PolicyChangedOnScreen()
+            }
             // Nulls can be sent while a new value would still need consent.
             if hasClears {
-                cleared = await self.bodySettings.saveBodyDetails(clears)
+                bodyDetailsSaved = await self.bodySettings.saveBodyDetails(clears)
                 try self.answered(sent)
-                guard cleared else {
+                guard bodyDetailsSaved else {
                     self.errorMessage = self.bodySettings.bodyDetailsMessage ?? SettingsWriteFailure.noAnswer.saveMessage
                     self.errorDetails = self.bodySettings.bodyDetailsDetails
                     return
@@ -1184,27 +1374,40 @@ final class OnboardingCoordinator {
             }
             if let changedYear {
                 let change = self.state.repository.userChange()
-                let patched = try await self.api.patchMe(UserPatch(birthYear: changedYear))
+                let patched = try await self.env.auth.withBoundAccount(sent.binding) {
+                    try await self.api.patchMe(UserPatch(birthYear: changedYear))
+                }
                 try self.answered(sent)
                 await self.state.repository.store(user: patched, asOf: change).committed()
                 try self.answered(sent)
             }
             if hasBodyDetails {
-                _ = await self.bodySettings.saveBodyDetails(patch)
+                if let bodyDetailsVersion, self.policyVersion != bodyDetailsVersion {
+                    throw PolicyChangedOnScreen()
+                }
+                bodyDetailsSaved = await self.bodySettings.saveBodyDetails(patch)
                 try self.answered(sent)
                 self.showsBodyDetailsNotice = true
+                if finishesOnSave, !bodyDetailsSaved {
+                    self.errorMessage = self.bodySettings.bodyDetailsMessage ?? SettingsWriteFailure.noAnswer.saveMessage
+                    self.errorDetails = self.bodySettings.bodyDetailsDetails
+                    return
+                }
             }
-            if changedYear != nil {
+            if changedYear != nil, !finishesOnSave {
                 self.aboutYouSaved = true
             } else {
                 self.finishAboutYou()
             }
         } message: { error in
-            (error as? APIError)?.isFieldError == true
+            if error is PolicyChangedOnScreen {
+                return String(localized: "The privacy policy was just updated. Read the new version, then agree again.")
+            }
+            return (error as? APIError)?.isFieldError == true
                 ? String(localized: "Choose a year between 1920 and \(Self.latestBirthYear(now: self.env.clock.now())).")
                 : nil
         }
-        return saved && cleared
+        return saved && (bodyDetailsSaved || (!finishesOnSave && !hasClears))
     }
 
     /// Profile → Privacy: `DELETE /v1/me/consent`. Syncing stops; nothing is deleted. Never dropped for a step's request
@@ -1544,6 +1747,11 @@ extension OnboardingCoordinator {
         finishWear()
     }
 
+    func finishDirectionWithoutDevice(owner: AccountBinding) {
+        guard owner.isCurrent(in: env), !env.auth.isLeaving, flowStep == .wear else { return }
+        answerWear([TrackerSelectionStore.iPhone])
+    }
+
     /// "What do you wear?" is answered or skipped for good on this phone; Profile → Devices & sync changes it.
     private func finishWear(result: OnboardingStepResult = .continued) {
         wearDraft = nil
@@ -1554,7 +1762,13 @@ extension OnboardingCoordinator {
             defaults.set(true, forKey: key("wearAsked"))
             trackFirstRunResult(.wear, result)
         }
-        if firstRunReturnPath.last == .wear { firstRunReturnPath.removeLast() }
+        finishFirstRunRevisit(.wear)
+    }
+
+    private func finishFirstRunRevisit(_ step: FirstRunStep) {
+        guard firstRunReturnPath.last == step else { return }
+        firstRunReturnPath.removeLast()
+        if firstRunReturnPath.isEmpty { returnsToDirectionMilestone = false }
     }
 
     /// The chosen trackers that need setting up in an app of their own (not the Apple Watch, not the iPhone).
@@ -1588,6 +1802,7 @@ extension OnboardingCoordinator {
     func forgetTrackerSteps(of account: String) {
         defaults.removeObject(forKey: Self.key("wearAsked", account))
         defaults.removeObject(forKey: Self.key("trackerSetupDone", account))
+        defaults.removeObject(forKey: Self.key("goalDeferred", account))
     }
 
     /// Done (the guides count as set up, but those put off) or "Show me again later" (all of them, for

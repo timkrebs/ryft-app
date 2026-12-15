@@ -8,7 +8,7 @@ extension DirectionProfilePage {
                     DirectionDetailState(DirectionDetailFormat.text("all_synced"), tint: DirectionColor.recovery, style: .headline,
                                          spacing: metrics.syncDotGap)
                         .frame(minHeight: metrics.syncTitleSlot, alignment: .topLeading)
-                    Text(String(values.lastSync)).directionText(.caption).foregroundStyle(DirectionColor.muted)
+                    if let status = values.lastSync { Text(String(status)).directionText(.caption).foregroundStyle(DirectionColor.muted) }
                 }
                 .padding(.top, DirectionSpacing.controlPadding)
                 .frame(minHeight: metrics.syncCardHeight, alignment: .topLeading)
@@ -40,6 +40,86 @@ extension DirectionProfilePage {
         }.padding(.top, metrics.detailSectionGap)
     }
 
+    @ViewBuilder func liveDevices(_ data: DirectionDevicesData) -> some View {
+        DirectionCard {
+            HStack {
+                VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
+                    Text("last_sync", tableName: "Direction").directionText(.headline)
+                    DirectionMeasurementText(value: data.lastSync).directionText(.caption)
+                }
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: metrics.textInset)
+                Button {
+                    Task { await data.sync() }
+                } label: {
+                    Text(data.syncing ? "live_syncing" : "sync_now", tableName: "Direction").directionText(.labelStrong)
+                        .padding(.horizontal, metrics.textInset)
+                        .frame(minWidth: metrics.syncPill.width, minHeight: metrics.syncPill.height)
+                        .background(DirectionColor.cloud, in: Capsule())
+                        .frame(minHeight: DirectionHeight.hitArea).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!data.canSync || data.syncing)
+                .accessibilityIdentifier("direction.devices.syncNow")
+            }
+            .padding(.horizontal, DirectionSpacing.controlPadding)
+            .frame(minHeight: metrics.syncCardHeight)
+        }
+        if let message = data.syncError { Text(String(message)).directionText(.label).padding(metrics.textInset) }
+        if let details = data.syncDetails { Text(String(details)).directionText(.caption).padding(metrics.textInset) }
+        group("sources") {
+            if let sources = data.sources {
+                if sources.isEmpty { note("live_nothing_yet") }
+                ForEach(sources.indices, id: \.self) { index in
+                    sourceRow(sources[index]).directionProfileDivider(after: index < sources.count - 1, leading: iconDivider)
+                }
+            }
+            if let status = data.sourceStatus {
+                Text(String(status)).directionText(.caption).padding(metrics.textInset)
+            }
+        }
+        .padding(.top, metrics.detailSectionGap)
+        group("more") {
+            DirectionSettingsRow("apple_health", accessory: .chevron { push(.appleHealth) })
+                .accessibilityIdentifier("direction.devices.appleHealth")
+                .directionProfileDivider()
+            DirectionSettingsRow("advanced", accessory: .chevron { push(.advanced) })
+                .accessibilityIdentifier("direction.devices.advanced")
+        }
+        .padding(.top, metrics.detailSectionGap)
+    }
+
+    private func sourceRow(_ source: DirectionDeviceSource) -> some View {
+        let seen = source.lastSeen.formatted(.dateTime.month().day().hour().minute().locale(locale))
+        let samples: String = switch source.samples {
+        case 0?: DirectionUnwiredNotice.localized("live_nothing_yet", locale: locale)
+        case let count?: String(format: DirectionUnwiredNotice.localized("live_week_samples", locale: locale), locale: locale, count)
+        case nil: DirectionUnwiredNotice.localized("live_samples_unavailable", locale: locale)
+        }
+        let lastSeen = String(format: DirectionUnwiredNotice.localized("live_source_last_seen", locale: locale), locale: locale, seen)
+        let subtitle = [source.origin, lastSeen, samples].joined(separator: "\n")
+        return DirectionSettingsRow(text: Text(String(source.name)), icon: .watch, subtitle: subtitle, accessory: .readout)
+            .padding(.bottom, DirectionSurfaceMetrics.tileGap)
+    }
+
+    @ViewBuilder func liveAppleHealth(_ data: DirectionDevicesData) -> some View {
+        group("ryft_reads") {
+            ForEach(data.streams.indices, id: \.self) { index in
+                let stream = data.streams[index]
+                let status: LocalizedStringKey = switch stream.arriving {
+                case true?: "live_data_arriving"
+                case false?: "live_nothing_yet"
+                case nil: "live_not_available"
+                }
+                DirectionSettingsRow(stream.title, value: status,
+                                     stateDot: stream.arriving == true ? DirectionColor.recovery : nil, accessory: .readout)
+                    .directionProfileDivider(after: index < data.streams.count - 1)
+            }
+        }
+        .padding(.bottom, metrics.detailSectionGap)
+        note("change_what_ryft_can_read_in_the_health_app_")
+    }
+
     var iconDivider: CGFloat { DirectionSpacing.cardPadding + DirectionSurfaceMetrics.settingsTile + DirectionSurfaceMetrics.tileGap }
 
     func iconRow(_ title: LocalizedStringKey, icon: DirectionIcon, detail: String.LocalizationValue? = nil,
@@ -57,7 +137,8 @@ extension DirectionProfilePage {
 
     @ViewBuilder var advanced: some View {
         group("profile_sync") {
-            DirectionSettingsRow("last_sync", formattedValue: DirectionDetailFormat.text("today_time", DirectionDetailFormat.clock(minutes: values.syncTime)),
+            let lastSync = values.syncTime.map { DirectionDetailFormat.text("today_time", DirectionDetailFormat.clock(minutes: $0)) }
+            DirectionSettingsRow("last_sync", formattedValue: lastSync,
                                  accessory: .readout)
                 .directionProfileDivider()
             DirectionSettingsRow("sync_details", accessory: .chevron {}).directionProfileDivider()
@@ -79,7 +160,7 @@ extension DirectionProfilePage {
     @ViewBuilder var appleHealth: some View {
         group("ryft_reads") {
             ForEach(values.healthReads, id: \.key) { read in
-                DirectionSettingsRow(.init(read.key), value: read.enabled ? "on" : "off",
+                DirectionSettingsRow(.init(read.key), value: read.enabled ? "live_data_arriving" : "live_nothing_yet",
                                      stateDot: read.enabled ? DirectionColor.recovery : DirectionColor.inactive, accessory: .readout)
                     .directionProfileDivider(after: read.key != values.healthReads.last?.key)
             }

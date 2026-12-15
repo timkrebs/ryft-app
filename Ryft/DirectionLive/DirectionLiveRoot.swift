@@ -3,30 +3,25 @@ import SwiftUI
 /// The live Direction shell and the existing authentication, consent and workout presentations.
 struct DirectionLiveRoot: View {
     @Environment(AuthService.self) private var auth
-    @State private var showsWelcome = false
+    @State private var showsAccount = false
 
     var body: some View {
-        AppRootContent(usesProfileSheet: false) {
-            let requestID = APIStatus.shared.failures.first { $0.status == 401 }?.requestID
-            DirectionSignedOut(requestID: requestID, usesWelcome: true, notice: auth.signOutNotice) {
-                showsWelcome = true
-            }
-            .sheet(isPresented: $showsWelcome) {
-                WelcomeView()
-                    .presentationBackground(Theme.background)
-                    .presentedRoot()
-            }
+        AppRootContent(usesProfileSheet: false, direction: true, gate: {
+            DirectionLiveGate(gate: $0, returnToAccount: { showsAccount = true })
+        }) {
+            DirectionLiveSignIn(showsAccount: showsAccount).id(showsAccount)
         } tabs: {
             DirectionLiveTabs()
         }
-        .onChange(of: auth.state) { _, _ in showsWelcome = false }
+        .onChange(of: auth.accountID) { _, account in
+            if account != nil { showsAccount = false }
+        }
         .directionPresented()
     }
 }
 
 struct DirectionLiveTabs: View {
     @Environment(\.appEnvironment) private var env
-
     var body: some View {
         DirectionLiveShell().id(AccountBinding(env))
     }
@@ -38,49 +33,88 @@ private struct DirectionLiveShell: View {
     @Environment(ScreenModels.self) private var screens
     @Environment(TrainCoordinator.self) private var train
     @Environment(ConnectivityMonitor.self) private var connectivity
+    @Environment(\.locale) private var locale
+    @Environment(\.openURL) private var openURL
     @State private var sheet: DirectionShellSheet?
     @State private var clockTick = 0
+    @State private var effort = DirectionLiveEffort()
     #if DEBUG
     @State private var showsDeveloperFlags = false
     #endif
 
     private var inputs: DirectionLiveInputs {
         _ = clockTick
-        return DirectionLiveInputs(state: state, trackers: screens.devices.trackers, online: connectivity.isOnline)
+        return DirectionLiveInputs(state: state, trackers: screens.devices.trackers, online: connectivity.isOnline,
+                                   sync: screens.sync, importProgress: screens.today.importRow)
     }
 
     var body: some View {
         let inputs = inputs
         if case .tabs(let screen) = inputs.scenario {
-            tabs(inputs, screen: screen)
+            ProfileAccountScope(model: screens.profile) { presentation in
+                let profile = DirectionLiveProfile(state: state, screens: screens, locale: locale)
+                let input = profile.input(prompts: presentation.prompts, appIcons: DirectionAppIconPicker.system, policy: presentation.openPolicy,
+                                          signInMethods: presentation.openSignInMethods,
+                                          developerFlags: actions.developerFlags, openHealth: { HealthLinks.open(with: openURL) })
+                return tabs(inputs, screen: screen, profileInput: input)
+            }
         }
     }
 
-    private func tabs(_ inputs: DirectionLiveInputs, screen: DirectionScreenState) -> some View {
+    private func tabs(_ inputs: DirectionLiveInputs, screen: DirectionScreenState, profileInput: DirectionProfileInput) -> some View {
         let dayBoundary = state.pickerDayBoundary
+        let reads = DirectionLiveMeasurements(state: state, day: inputs.content.day, calendar: inputs.content.calendar, locale: locale)
+        let hasTracker = DirectionLiveInputs.hasTracker(screens.devices.trackers)
+        let workout = hasTracker && env.recoveryCheckinEnabled ? reads.workout : nil
+        let day = reads.pages(today: screens.today, brief: screens.coachBrief.brief, planner: screens.bedtime,
+                              recoveryCheckin: screens.recoveryCheckin)
+        let measurements = DirectionMeasurements(hasTracker: hasTracker, day: day,
+                                                 health: reads.health, showsEffort: env.recoveryCheckinEnabled,
+                                                 effort: effort.input(for: workout, from: reads))
         let shellState = DirectionShellState(screen: screen, loading: .none, busySecondsRemaining: inputs.busySeconds,
                                              showsAnnouncement: false, showsWhatsNew: false, generation: 0,
                                              comingSoon: [.fuel, .nutrition, .plus, .ryftAge, .garmin])
         let shell = DirectionAppShell(unwired: inputs.content, state: shellState, sheet: $sheet,
                                       selection: Binding(get: { DirectionTab(appTab: state.selectedTab) }, set: select),
                                       profile: Binding(get: { state.showsProfile || state.selectedTab == .profile }, set: showProfile),
-                                      actions: actions)
-        return shell
+                                      actions: actions, liveProfile: profileInput, measurements: measurements)
+        let content = shell
             .safeAreaInset(edge: .top) {
                 if DirectionTab(appTab: state.selectedTab) == .today, state.selectedTab != .profile,
                    !state.showsProfile, screens.push.showsPrePrompt {
-                    NotificationPrimer(style: .card, push: screens.push)
+                    let account = AccountBinding(env)
+                    DirectionLiveNotifications(push: screens.push, isCurrent: {
+                        account.isCurrent(in: env) && !env.auth.isLeaving
+                    }, firstRun: false)
+                        .id(account)
                         .padding(.horizontal, DirectionSpacing.cardPadding)
                 }
             }
+            .onAppear { DirectionAppIconPicker.system.refresh() }
             .task(id: dayBoundary.scheduleRevision) { await dayBoundary.followWhileVisible() }
+            .task(id: reads.canRead && state.hasDataSource && (hasTracker || state.selectedTab == .insights) ? reads.key : nil) {
+                guard reads.canRead, state.hasDataSource, hasTracker || state.selectedTab == .insights else { return }
+                _ = try? await state.dayDetail(for: reads.day)
+            }
+            .task(id: state.selectedTab == .insights && reads.canRead && state.hasDataSource ? reads.key : nil) {
+                guard state.selectedTab == .insights, reads.canRead, state.hasDataSource else { return }
+                await loadHealth()
+            }
+            .onChange(of: workout, initial: true) { _, workout in effort.seed(workout, from: reads) }
             .task(id: inputs.retryAt) { await followBackoff(until: inputs.retryAt) }
             .onChange(of: train.live != nil) { _, presenting in
                 if presenting { sheet = nil }
             }
+        return appPresentations(content)
+    }
+
+    private func appPresentations(_ content: some View) -> some View {
+        content
             .sheet(isPresented: Bindable(train).showsStart) {
                 StartWorkoutSheet().hydrationScanSurface().presentedRoot()
             }
+            .hydrationScanSurface()
+            .environment(\.hydrationScan, screens.hydrationScan)
             #if DEBUG
             .sheet(isPresented: $showsDeveloperFlags) {
                 NavigationStack { FeatureFlagsDebugView() }
@@ -90,10 +124,15 @@ private struct DirectionLiveShell: View {
     }
 
     private var actions: DirectionShellActions {
-        var actions = DirectionShellActions(retry: { _ in
-            Task { await state.pullToRefresh(coordinator: screens.coordinator) }
-        }, logOut: {
-            Task { await env.auth.signOut() }
+        let owner = AccountBinding(env)
+        var actions = DirectionShellActions(retry: { screen in
+            Task {
+                guard owner.isCurrent(in: env), !env.auth.isLeaving else { return }
+                await state.pullToRefresh(coordinator: screens.coordinator)
+                if owner.isCurrent(in: env), screen == .health || screen == .sleepDetail {
+                    await loadHealth()
+                }
+            }
         }, startWorkout: {
             if train.active != nil { train.resume() } else { train.showsStart = true }
         })
@@ -101,6 +140,13 @@ private struct DirectionLiveShell: View {
         actions.developerFlags = { showsDeveloperFlags = true }
         #endif
         return actions
+    }
+
+    private func loadHealth() async {
+        async let hrv = state.trend(.hrv, range: .week)
+        async let rest = state.trend(.rhr, range: .week)
+        async let sleep = state.sleepRange(.week)
+        _ = await (hrv, rest, sleep)
     }
 
     private func select(_ tab: DirectionTab) {

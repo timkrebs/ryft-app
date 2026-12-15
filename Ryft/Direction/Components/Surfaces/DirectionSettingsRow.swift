@@ -8,7 +8,7 @@ struct DirectionSettingsRow: View {
         case toggle(Binding<Bool>)
     }
 
-    private let title: LocalizedStringKey
+    private let title: Text
     private let subtitle: String?
     private let value: LocalizedStringKey?
     private let stateDot: Color?
@@ -22,8 +22,15 @@ struct DirectionSettingsRow: View {
     init(_ title: LocalizedStringKey, icon: DirectionIcon? = nil, subtitle: String? = nil, value: LocalizedStringKey? = nil,
          formattedValue: String? = nil, stateDot: Color? = nil, tint: Color = DirectionColor.carbon, tile: Color = DirectionColor.cloud,
          accessory: DirectionAccessory, comingSoon: Bool = false) {
+        self.init(text: Text(title, tableName: "Direction"), icon: icon, subtitle: subtitle, value: value,
+                  formattedValue: formattedValue, stateDot: stateDot, tint: tint, tile: tile, accessory: accessory, comingSoon: comingSoon)
+    }
+
+    init(text: Text, icon: DirectionIcon? = nil, subtitle: String? = nil, value: LocalizedStringKey? = nil,
+         formattedValue: String? = nil, stateDot: Color? = nil, tint: Color = DirectionColor.carbon, tile: Color = DirectionColor.cloud,
+         accessory: DirectionAccessory, comingSoon: Bool = false) {
         self.stateDot = stateDot
-        self.title = title
+        title = text
         self.icon = icon
         self.subtitle = subtitle
         self.value = value
@@ -73,7 +80,7 @@ struct DirectionSettingsRow: View {
         case let .toggle(isOn):
             Toggle(isOn: isOn) { label }
                 .toggleStyle(DirectionToggleStyle())
-                .accessibilityLabel(Text(title, tableName: "Direction"))
+                .accessibilityLabel(title)
         }
     }
 
@@ -86,7 +93,7 @@ struct DirectionSettingsRow: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 0) {
-                Text(title, tableName: "Direction").directionText(.bodyLMedium)
+                title.directionText(.bodyLMedium)
                     .frame(minHeight: subtitle == nil ? nil : DirectionSurfaceMetrics.settingsTitleSlot, alignment: .topLeading)
                 if let subtitle { Text(String(subtitle)).directionText(.caption).foregroundStyle(DirectionColor.muted) }
                 if comingSoon, case .chevron = accessory { DirectionComingSoonTag() }

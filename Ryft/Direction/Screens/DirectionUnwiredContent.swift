@@ -2,11 +2,13 @@ import SwiftUI
 
 enum DirectionShellContent {
     case screens(DirectionContent)
-    case unwired(DirectionUnwiredContent)
+    case unwired(DirectionUnwiredContent, profile: DirectionProfileInput? = nil, measurements: DirectionMeasurements? = nil)
 
     var profileInitials: String {
-        if case .screens(let content) = self { return content.data.profile.initials }
-        return ""
+        switch self {
+        case .screens(let content): content.data.profile.initials
+        case .unwired(_, let profile, _): profile?.data.initials ?? ""
+        }
     }
 
     var quickAdd: DirectionQuickAddData? {
@@ -18,14 +20,20 @@ enum DirectionShellContent {
 /// The shell can describe the state of a screen before its data source is connected.
 struct DirectionUnwiredContent: Equatable {
     let day: Date
+    let calendar: Calendar
     let staleSince: Date?
     let requestID: String?
+    let offline: Bool
+    let catchUp: DirectionCatchUpData?
 
-    // swiftlint:disable:next unneeded_synthesized_initializer
-    init(day: Date, staleSince: Date?, requestID: String?) {
+    init(day: Date, calendar: Calendar, staleSince: Date?, requestID: String?, offline: Bool = false,
+         catchUp: DirectionCatchUpData? = nil) {
         self.day = day
+        self.calendar = calendar
         self.staleSince = staleSince
         self.requestID = requestID
+        self.offline = offline
+        self.catchUp = catchUp
     }
 }
 
@@ -34,60 +42,75 @@ struct DirectionUnwiredTab: View {
     let data: DirectionUnwiredContent
     let state: DirectionShellState
     let actions: DirectionShellActions
+    let connected: Bool
 
-    init(tab: DirectionTab, data: DirectionUnwiredContent, state: DirectionShellState, actions: DirectionShellActions) {
+    init(tab: DirectionTab, data: DirectionUnwiredContent, state: DirectionShellState, actions: DirectionShellActions, connected: Bool = false) {
         self.tab = tab
         self.data = data
         self.state = state
         self.actions = actions
+        self.connected = connected
     }
 
     var body: some View {
-        DirectionTabPage(tab, day: data.day) {
+        let screen = connected && (state.screen == .device || state.screen.usesNoDeviceFrames) ? .empty : state.screen
+        DirectionTabPage(tab, day: data.day, calendar: data.calendar) {
             VStack(spacing: DirectionSpacing.cardGap) {
-                DirectionUnwiredStatus(screen: state.screen, data: data, seconds: state.busySecondsRemaining) {
+                if tab == .today, let catchUp = data.catchUp { DirectionCatchUpBanner(data: catchUp) }
+                DirectionReadStatus(state: screen, data: data, seconds: state.busySecondsRemaining, unwired: !connected) {
                     if let screen = DirectionLoadingScreen(rawValue: tab.rawValue) { actions.retry(screen) }
                 }
-                DirectionUnwiredNotice(comingSoon: tab == .fuel && state.comingSoon.contains(.fuel))
+                if !connected { DirectionUnwiredNotice(comingSoon: tab == .fuel && state.comingSoon.contains(.fuel)) }
                 if tab == .health, state.comingSoon.contains(.ryftAge) {
                     DirectionSettingsRow("ryft_age", accessory: .chevron {}, comingSoon: true)
                 }
             }
         }
-        .accessibilityIdentifier("direction.unwired.\(tab.rawValue)")
+        .accessibilityIdentifier(connected ? "direction.live.\(tab.rawValue).status" : "direction.unwired.\(tab.rawValue)")
     }
 }
 
-private struct DirectionUnwiredStatus: View {
+struct DirectionReadStatus: View {
     @Environment(\.locale) private var locale
-    let screen: DirectionScreenState
+    let state: DirectionScreenState
     let data: DirectionUnwiredContent
     let seconds: Int
+    var keepsValues = false
+    var unwired = false
     let retry: () -> Void
 
+    private var screen: DirectionScreenState { data.offline && !unwired ? .offline : state }
+
     var body: some View {
-        if let key = statusKey {
-            Text(key, tableName: "Direction").directionText(.label)
-        }
-        if screen == .busy {
-            let wait = Duration.seconds(seconds).formatted(.units(allowed: [.seconds], width: .wide).locale(locale))
-            Text(String(format: DirectionUnwiredNotice.localized("live_busy_wait", locale: locale), wait)).directionText(.label)
-        }
-        if let date = data.staleSince {
-            let time = date.formatted(.dateTime.month().day().hour().minute().locale(locale))
-            Text(String(format: DirectionUnwiredNotice.localized("live_stale_since", locale: locale), time))
-                .directionText(.label).accessibilityIdentifier("direction.staleSince")
-        }
-        if screen == .syncError || screen == .pageError {
-            DirectionSecondaryButton("try_again", action: retry)
-        }
-        if let requestID = data.requestID, screen == .busy || screen == .syncError || screen == .pageError {
-            Text(String(DirectionDetailFormat.text("request_id_value", requestID))).directionText(.caption)
+        let lastUpdate = keepsValues || unwired ? data.staleSince : nil
+        if statusKey != nil || lastUpdate != nil {
+            VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
+                if let key = statusKey {
+                    Text(key, tableName: "Direction").directionText(.label)
+                }
+                if screen == .busy {
+                    let wait = Duration.seconds(seconds).formatted(.units(allowed: [.seconds], width: .wide).locale(locale))
+                    Text(String(format: DirectionUnwiredNotice.localized("live_busy_wait", locale: locale), wait)).directionText(.label)
+                }
+                if let date = lastUpdate {
+                    let time = date.formatted(.dateTime.month().day().hour().minute().locale(locale))
+                    Text(String(format: DirectionUnwiredNotice.localized("live_stale_since", locale: locale), time))
+                        .directionText(.label).accessibilityIdentifier("direction.staleSince")
+                }
+                if screen == .syncError || screen == .pageError || (screen == .offline && !unwired) {
+                    DirectionSecondaryButton("try_again", action: retry)
+                }
+                if let requestID = data.requestID, screen == .busy || screen == .syncError || screen == .pageError {
+                    Text(String(DirectionDetailFormat.text("request_id_value", requestID))).directionText(.caption)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
     private var statusKey: LocalizedStringKey? {
-        switch screen {
+        if keepsValues, screen == .loading || screen == .calibrating || screen == .empty || screen.usesNoDeviceFrames { return nil }
+        return switch screen {
         case .loading: "live_loading"
         case .offline: "live_offline"
         case .calibrating: "calibrating"

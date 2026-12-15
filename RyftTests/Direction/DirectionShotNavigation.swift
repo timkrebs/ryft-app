@@ -6,10 +6,7 @@ import Testing
 extension DirectionShot.Screen {
     @MainActor func captureStore(options: DirectionLaunchOptions) -> DirectionScenarioStore {
         let profile = self == .appIcon ? DirectionProfileStore(iconClient: DirectionTestAppIconClient()) : nil
-        let store = DirectionScenarioStore(options: options, onboardingPath: onboardingRoute?.initialPath ?? [],
-                                           clock: .held, profile: profile)
-        if self == .welcomeSleep { store.onboarding.welcomePage = .sleep }
-        if self == .welcomeStrain { store.onboarding.welcomePage = .strain }
+        let store = DirectionScenarioStore(options: options, clock: .held, profile: profile)
         if let loadingScreen { store.retryLoading(loadingScreen) }
         return store
     }
@@ -38,7 +35,24 @@ extension DirectionShot.Screen {
         case .loadingMuscles: .muscleGroups
         case .loadingProfile: .profile
         case .loadingPlus: .ryftPlus
-        case .signInError: .onboardingAccount
+        default: nil
+        }
+    }
+
+    var onboardingRoute: DirectionOnboardingRoute? {
+        switch self {
+        case .onboardingWelcome, .welcomeSleep, .welcomeStrain: .welcome
+        case .onboardingAccount, .signInError: .account
+        case .onboardingConsent: .consent
+        case .onboardingGoal: .goal
+        case .onboardingAboutYou: .aboutYou
+        case .onboardingWear: .wear
+        case .onboardingDirect: .direct
+        case .onboardingNoDevice: .noDevice
+        case .onboardingAppleHealth: .appleHealth
+        case .onboardingConnected: .connected
+        case .onboardingNotifications: .notifications
+        case .onboardingAllSet: .allSet
         default: nil
         }
     }
@@ -60,14 +74,6 @@ extension DirectionShot.Screen {
         case .loadingPlus: .ryftPlus
         default: nil
         }
-    }
-
-    var onboardingRoute: DirectionOnboardingRoute? {
-        if self == .welcomeSleep || self == .welcomeStrain { return .welcome }
-        if self == .signInError { return .account }
-        let prefix = "onboarding-"
-        guard rawValue.hasPrefix(prefix) else { return nil }
-        return DirectionOnboardingRoute(rawValue: String(rawValue.dropFirst(prefix.count)))
     }
 
     private var profileRoute: DirectionProfileRoute? {
@@ -167,7 +173,7 @@ extension DirectionShot.Screen {
     @MainActor func open(in window: HostedWindow) async throws {
         @MainActor func nodes() -> [HostedWindow.Node] { window.nodes(in: window.presentedView) }
         if let route = onboardingRoute {
-            try await window.wait("injected " + rawValue) {
+            try await window.wait("Onboarding " + route.rawValue) {
                 nodes().contains { $0.identifier == "direction.onboarding." + route.rawValue }
             }
             return

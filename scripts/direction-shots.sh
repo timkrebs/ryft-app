@@ -21,8 +21,9 @@ sim=$(xcrun simctl create "RYFT Direction shots" "iPhone 15 Pro")
 screens="specimen today train fuel health quick-add recovery-detail sleep-detail train-load muscle-groups select-activity
 effort nutrition-score nutrition-quality ryft-age profile profile-more ryft-plus body-baselines goal account notifications
 units-display app-icon training journal bedtime-wake devices-sync advanced apple-health privacy-data whats-new how-ryft-scores help-feedback legal-text
-launch-start launch-mark launch-handoff onboarding-welcome onboarding-welcome-sleep onboarding-welcome-strain onboarding-account onboarding-consent onboarding-goal onboarding-about-you onboarding-wear
-onboarding-direct onboarding-no-device onboarding-apple-health onboarding-connected onboarding-notifications onboarding-all-set
+launch-start launch-mark launch-handoff onboarding-welcome onboarding-welcome-sleep onboarding-welcome-strain
+onboarding-account onboarding-consent onboarding-goal onboarding-about-you onboarding-wear onboarding-direct
+onboarding-no-device onboarding-apple-health onboarding-connected onboarding-notifications onboarding-all-set
 no-device-morning morning-check-in add-sleep no-device-checked-in entered-sleep no-device-health
 loading-today loading-train loading-fuel loading-health calibrating-today offline-today
 loading-recovery loading-sleep loading-train-load loading-nutrition loading-age loading-activity

@@ -426,6 +426,44 @@ struct SignInHoldTests {
         #expect(rig.auth.accountID == b)
     }
 
+    private static let googleCallback = URL(string: "ryft://auth/oauth/callback?code=synthetic-code")!
+
+    /// A signs out (its wipe goes through), then Google signs in a different account B: B is published, and A's wipe
+    /// ran before it (the owner's 2026-12-15 path, with a wipe that can finish).
+    @Test func googleSignsInAnotherAccountAfterASignOut() async throws {
+        let rig = try WipingAuth(signedInAs: WipeValues.accountA)
+        rig.disk.session(checked: true)
+        await rig.end(.user)
+        let wipes = rig.wipes.count
+        rig.client.signInSession = .preview(id: accountB)
+        #expect(await rig.auth.continueWithGoogle(directionEntry: true) { _ in Self.googleCallback })
+        await rig.settle()
+        #expect(rig.auth.accountID == b)
+        #expect(rig.auth.errorMessage == nil)
+        #expect(rig.ledgerOnDisk == nil, "no wipe owed under B")
+        #expect(rig.wipes.count >= wipes)
+    }
+
+    /// The same with A's wipe refused: the hold stays (nothing of A under B), and Direction reads the hold's own
+    /// reason, not "Sign-in didn't work" (Google's catch overwrote it before 2026-12-15).
+    @Test func googleSignInOverARefusedWipeShowsTheHold() async throws {
+        let rig = try await refused()
+        rig.client.signInSession = .preview(id: accountB)
+        #expect(await rig.auth.continueWithGoogle(directionEntry: true) { _ in Self.googleCallback } == false)
+        await rig.settle()
+        expectHeld(rig, for: accountB)
+        #expect(rig.auth.errorMessage != AuthMessage.text(for: SignInHeld(), during: .socialSignIn))
+    }
+
+    /// Apple's path in Direction says the same.
+    @Test func appleSignInOverARefusedWipeShowsTheHold() async throws {
+        let rig = try await refused()
+        rig.client.signInSession = .preview(id: accountB)
+        await rig.auth.signInWithApple(idToken: "synthetic-token", nonce: "synthetic-nonce", fullName: nil, directionEntry: true)
+        await rig.settle()
+        expectHeld(rig, for: accountB)
+    }
+
     /// The hold outlives Welcome's `onAppear`, and a failure of its own shows until the next screen does.
     @Test func theMessageOutlivesAScreenAppearing() async throws {
         let rig = try await refused()

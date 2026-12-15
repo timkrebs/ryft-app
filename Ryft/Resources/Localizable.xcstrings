@@ -4616,6 +4616,166 @@
         }
       }
     },
+    "Add Apple or Google before switching so you can return to this account." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Füge vor dem Wechsel Apple oder Google hinzu, damit du zu diesem Konto zurückkehren kannst."
+          }
+        }
+      }
+    },
+    "Add Apple or Google so you can open this account again after you sign out." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Füge Apple oder Google hinzu, damit du dieses Konto nach dem Abmelden wieder öffnen kannst."
+          }
+        }
+      }
+    },
+    "Any time" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jederzeit"
+          }
+        }
+      }
+    },
+    "As data arrives" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobald Daten eintreffen"
+          }
+        }
+      }
+    },
+    "Check when your data last synced." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe, wann deine Daten zuletzt synchronisiert wurden."
+          }
+        }
+      }
+    },
+    "Choose a goal to save to your profile." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle ein Ziel, das in deinem Profil gespeichert wird."
+          }
+        }
+      }
+    },
+    "Connection status" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbindungsstatus"
+          }
+        }
+      }
+    },
+    "Consent for sex and weight" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einwilligung für Geschlecht und Gewicht"
+          }
+        }
+      }
+    },
+    "Finish setup for now" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einrichtung vorerst abschließen"
+          }
+        }
+      }
+    },
+    "More goals are coming soon." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weitere Ziele folgen bald."
+          }
+        }
+      }
+    },
+    "Open RYFT to see your morning score." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne RYFT, um deinen Morgenwert zu sehen."
+          }
+        }
+      }
+    },
+    "RYFT has no confirmed data from this setup yet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT hat aus dieser Einrichtung noch keine bestätigten Daten erhalten."
+          }
+        }
+      }
+    },
+    "Review the current privacy policy before sharing these details." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lies die aktuelle Datenschutzerklärung, bevor du diese Angaben teilst."
+          }
+        }
+      }
+    },
+    "These records have reached your RYFT account." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Daten sind in deinem RYFT-Konto angekommen."
+          }
+        }
+      }
+    },
+    "This iPhone synced another RYFT account until %@. To return to it, use its Apple or Google sign-in. Support can help if you can no longer access it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses iPhone hat bis %@ Daten mit einem anderen RYFT-Konto synchronisiert. Melde dich mit dessen Apple- oder Google-Zugang an. Wenn du keinen Zugriff mehr hast, hilft dir der Support."
+          }
+        }
+      }
+    },
+    "You can add a device later in Profile." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst später im Profil ein Gerät hinzufügen."
+          }
+        }
+      }
+    },
     "action needed" : {
       "comment" : "Profile's status row after the source: a gate (consent or an invite) or signed out; a tap opens it.",
       "localizations" : {
@@ -18119,6 +18279,16 @@
         }
       }
     },
+    "Minutes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minuten"
+          }
+        }
+      }
+    },
     "Name this plan" : {
       "comment" : "Training import, step 5: the plan name field, empty.",
       "localizations" : {
@@ -26000,6 +26170,16 @@
         }
       }
     },
+    "On" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An"
+          }
+        }
+      }
+    },
     "Offline — will sync when back" : {
       "localizations" : {
         "de" : {
@@ -26488,6 +26668,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mögliche Zuordnung"
+          }
+        }
+      }
+    },
+    "Preparing export…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export wird vorbereitet…"
           }
         }
       }
@@ -28128,6 +28318,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mit dem falschen Konto angemeldet?"
+          }
+        }
+      }
+    },
+    "Skip for now" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorerst überspringen"
           }
         }
       }
@@ -40586,6 +40786,17 @@
         }
       }
     },
+    "Sign-in didn't work. Try again." : {
+      "comment" : "Generic Apple or Google sign-in failure in Direction.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anmeldung ist fehlgeschlagen. Versuch es noch einmal."
+          }
+        }
+      }
+    },
     "Sign-in isn't set up in this build." : {
       "comment" : "Error message when the Sign-in isn't set up in this build.",
       "isCommentAutoGenerated" : true,
@@ -41410,6 +41621,16 @@
     "Timezone" : {
       "comment" : "Timezone setting in the profile view.",
       "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeitzone"
+          }
+        }
+      }
+    },
+    "Time zone" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -42382,6 +42603,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dein aktueller Plan"
+          }
+        }
+      }
+    },
+    "Your data is stored on the RYFT platform." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Daten werden auf der RYFT-Plattform gespeichert."
           }
         }
       }

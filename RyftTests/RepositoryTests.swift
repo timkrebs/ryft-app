@@ -225,6 +225,70 @@ struct RepositoryFreshnessTests {
         #expect(api.count("day") == 2)
     }
 
+    @Test func aLaterFetchCanReplaceAScoreWithAnEarlierCalculationTime() async throws {
+        let api = MockPlatformAPI()
+        let (repo, clock, _) = makeRepo(api: api)
+        let date = clock.now()
+        let remote = try await MockDataSource.shared.day(date)
+        let computedAt = try #require(remote.score.computedAt)
+        var cached = remote
+        cached.score.computedAt = computedAt.addingTimeInterval(3_600)
+        cached.score.recovery = 12
+        await repo.store(detail: cached).committed()
+
+        clock.advance(by: .seconds(6 * 60))
+        try await repo.refreshDay(date)
+        #expect(repo.latestScore(remote.score.day)?.computedAt == computedAt)
+        #expect(repo.latestScore(remote.score.day)?.recovery == remote.score.recovery)
+        #expect(repo.detailFetchedAt(remote.score.day) == clock.now())
+        try await repo.refreshDay(date)
+        #expect(api.count("day") == 1)
+    }
+
+    #if DEBUG
+    @Test(.timeLimit(.minutes(1)))
+    func aLateDetailKeepsTheNewerRangeScoreAndRefreshesTheOtherFields() async throws {
+        let api = MockPlatformAPI(recoveryDemo: .checkin)
+        api.recoveryTimeZone = Calendar.current.timeZone.identifier
+        let (repo, clock, _) = makeRepo(api: api)
+        let date = clock.now()
+        let day = DayFormat.string(from: date)
+        let captured = Gate()
+        let release = Gate()
+        api.beforeDayAnswer = {
+            await captured.open()
+            await release.wait()
+        }
+        let late = Task { try await repo.refreshDay(date, mode: .latest) }
+        await captured.wait()
+
+        // The held detail was read while the demo withheld wearable recovery for Today.
+        // Once the day ends, the range serves that day's wearable recovery.
+        clock.advance(by: .seconds(24 * 3_600))
+        let rangeFetchedAt = clock.now()
+        do {
+            try await repo.refreshHistory(from: shift(date, -1), to: date, mode: .latest)
+        } catch {
+            await release.open()
+            throw error
+        }
+        let recovered = repo.newestScore(day)?.recovery
+        #expect(recovered != nil)
+        #expect(repo.scoreFetchedAt(day) == rangeFetchedAt)
+        #expect(repo.detailFetchedAt(day) == nil)
+        clock.advance(by: .seconds(60))
+        await release.open()
+        _ = try await late.value
+
+        #expect(repo.scoreFetchedAt(day) == rangeFetchedAt)
+        #expect(repo.detailFetchedAt(day) == clock.now())
+        #expect(repo.isDetailFresh(day))
+        let detail = try #require(repo.day(day))
+        #expect(detail.score.recovery == recovered)
+        #expect(detail.score == repo.newestScore(day))
+    }
+    #endif
+
     @Test func aPastDayFetchedAfterItEndedIsFreshForADay() async throws {
         let api = MockPlatformAPI()
         let (repo, clock, _) = makeRepo(api: api)
