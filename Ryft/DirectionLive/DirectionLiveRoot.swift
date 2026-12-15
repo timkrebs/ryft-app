@@ -66,6 +66,9 @@ private struct DirectionLiveShell: View {
         let reads = DirectionLiveMeasurements(state: state, day: inputs.content.day, calendar: inputs.content.calendar, locale: locale)
         let hasTracker = DirectionLiveInputs.hasTracker(screens.devices.trackers)
         let workout = hasTracker && env.recoveryCheckinEnabled ? reads.workout : nil
+        let effortRead = workout.map {
+            DirectionLiveEffort.WorkoutRead(workout: $0, fetchedAt: state.repository.detailFetchedAt(reads.key))
+        }
         let day = reads.pages(today: screens.today, brief: screens.coachBrief.brief, planner: screens.bedtime,
                               recoveryCheckin: screens.recoveryCheckin)
         let measurements = DirectionMeasurements(hasTracker: hasTracker, day: day,
@@ -100,7 +103,9 @@ private struct DirectionLiveShell: View {
                 guard state.selectedTab == .insights, reads.canRead, state.hasDataSource else { return }
                 await loadHealth()
             }
-            .onChange(of: workout, initial: true) { _, workout in effort.seed(workout, from: reads) }
+            .onChange(of: effortRead, initial: true) { _, read in
+                effort.seed(read?.workout, from: reads, fetchedAt: read?.fetchedAt)
+            }
             .task(id: inputs.retryAt) { await followBackoff(until: inputs.retryAt) }
             .onChange(of: train.live != nil) { _, presenting in
                 if presenting { sheet = nil }

@@ -13,7 +13,7 @@ final class SessionRPEModel {
     private let day: String?
     let workoutID: UUID
     private var unavailable = false
-    private var hasWritten = false
+    @ObservationIgnored private var ratingAcknowledgedAt: Date?
     private(set) var rating: Double?
     private(set) var hasHeartRate: Bool
     private(set) var saving = false
@@ -40,10 +40,14 @@ final class SessionRPEModel {
     var showsPrompt: Bool { isVisible && !hasHeartRate && rating == nil }
     private var online: Bool { env.isDemo || env.connectivity.isOnline }
 
-    func seed(from workout: Workout) {
+    func seed(from workout: Workout, readAt: Date?) {
         guard workout.id == workoutID, ownsWorkout else { return }
         hasHeartRate = workout.avgHr != nil
-        if !hasWritten { rating = workout.sessionRpe }
+        // A cache row can still be from before the acknowledged rating reached it.
+        if let ratingAcknowledgedAt {
+            guard let readAt, readAt > ratingAcknowledgedAt else { return }
+        }
+        if rating != workout.sessionRpe { rating = workout.sessionRpe }
     }
 
     func save(_ value: Int) async {
@@ -93,7 +97,7 @@ final class SessionRPEModel {
                 }
             }
             guard allowed() else { throw CancellationError() }
-            hasWritten = true
+            ratingAcknowledgedAt = env.clock.now()
             rating = answer?.sessionRpe
             repository?.storeWorkoutRating(id: workoutID, value: rating, load: answer?.sessionRpeLoad, day: day)
             if value != nil, isVisible { env.analytics.track(.featureUsed(.sessionRpeSaved)) }

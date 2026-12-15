@@ -329,6 +329,25 @@ struct DirectionLiveMeasurementTests {
         #expect(opened)
     }
 
+    @Test(arguments: [false, true])
+    func healthHRVTrendUsesTheLatestKnownMetricWhenTodayHasNoHRV(switchInMiddle: Bool) throws {
+        let rig = DirectionProfileTestRig()
+        let reads = Self.reads(rig.state)
+        let metrics: [HRVMetric] = switchInMiddle ? [.rmssd, .sdnn, .rmssd] : [.sdnn, .rmssd, .rmssd]
+        rig.state.history = metrics.enumerated().map { index, metric in
+            let date = DayFormat.shift(reads.day, days: index - metrics.count, calendar: reads.calendar)
+            return DailyScore(day: DayFormat.string(from: date, calendar: reads.calendar), hrvMs: Double(40 + index),
+                              computedAt: date, coverage: ScoreCoverage(hrvMetric: metric))
+        }
+        rig.state.today = DayDetail(score: .empty(day: reads.key), sleep: nil, workouts: [])
+
+        let health = try #require(reads.health)
+        let expected: [Double?] = switchInMiddle ? [nil, nil, nil, 40, nil, 42, nil] : [nil, nil, nil, nil, 41, 42, nil]
+        #expect(health.hrvTrend == expected)
+        #expect(health.hrvMetric == "RMSSD")
+        #expect(health.hrv == nil && health.hrvDelta == nil)
+    }
+
     @Test func workoutRatingsAndSyncNowUseTheExistingConsentGates() async throws {
         let rig = DirectionProfileTestRig(flags: [.recoveryCheckin: true])
         rig.env.settings.devAPIURLOverride = "https://api.example.test"

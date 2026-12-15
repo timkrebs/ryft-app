@@ -83,10 +83,12 @@ struct DirectionLiveGate: View {
                     guard isCurrent() else { return }
                     await model.backFromConsent(for: account, returnToAccount: returnToAccount)
                 }
-            }, busy: model.isWorking, sheet: sheet, dismissible: model.canDefer(step))
+            }, busy: model.isWorking || model.checkingSwitch == .consent, sheet: sheet, dismissible: model.canDefer(step))
             DirectionLiveConsent(model: model, header: consentHeader, isCurrent: isCurrent,
                                  answerAnalytics: { model.answerAnalytics($0, for: account, replacingAnswer: true) },
                                  answerCrashReports: { model.answerCrashReports($0, for: account) })
+                .modifier(DirectionAccountSwitchWarning(model: model, origin: .consent, isCurrent: isCurrent,
+                                                        returnToAccount: returnToAccount))
         case .aboutYou:
             DirectionLiveAboutYou(model: model, header: header(.aboutYou), isCurrent: isCurrent)
         case .wear:
@@ -190,6 +192,7 @@ private struct DirectionAccountSwitchWarning: ViewModifier {
     let model: OnboardingCoordinator
     let origin: OnboardingCoordinator.AccountSwitch
     let isCurrent: () -> Bool
+    var returnToAccount: (@MainActor () -> Void)?
     @State private var addingMethod = false
 
     func body(content: Content) -> some View {
@@ -200,7 +203,7 @@ private struct DirectionAccountSwitchWarning: ViewModifier {
             Button("Add Apple or Google") { if isCurrent() { addingMethod = true } }
                 .accessibilityIdentifier(AccountSwitchID.addMethod)
             Button("Use another account anyway", role: .destructive) {
-                Task { if isCurrent() { await model.confirmAccountSwitch(origin) } }
+                Task { if isCurrent() { await model.confirmAccountSwitch(origin, returnToAccount: returnToAccount) } }
             }
             .accessibilityIdentifier(AccountSwitchID.anyway)
             Button("Cancel", role: .cancel) {}

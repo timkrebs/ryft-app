@@ -5,12 +5,17 @@ import Observation
 @MainActor
 @Observable
 final class DirectionLiveEffort {
+    struct WorkoutRead: Equatable {
+        let workout: Workout
+        let fetchedAt: Date?
+    }
+
     private var models: [UUID: SessionRPEModel] = [:]
 
-    func seed(_ workout: Workout?, from reads: DirectionLiveMeasurements) {
+    func seed(_ workout: Workout?, from reads: DirectionLiveMeasurements, fetchedAt: Date? = nil) {
         guard let workout, reads.canRead, reads.state.env.recoveryCheckinEnabled else { return }
         if let model = models[workout.id] {
-            model.seed(from: workout)
+            model.seed(from: workout, readAt: fetchedAt)
         } else {
             let state = reads.state
             models[workout.id] = SessionRPEModel(env: state.env, workoutID: workout.id, workout: workout, repository: state.repository, day: reads.key)
