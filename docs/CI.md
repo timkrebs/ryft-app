@@ -216,18 +216,33 @@ free for a public repository). Never the `xcode-27` larger runner: it's billed.
 
 ### Fewer runs on the Mac
 No free GitHub image had Xcode 27.2 on 2026-11-29, so CI went to the Mac
-(`docs/work/2026-11-29-ci-hosted-runners/report.md` on the draft branch `ci/hosted-macos-runner`). Three measures keep
+(`docs/work/2026-11-29-ci-hosted-runners/report.md` on the draft branch `ci/hosted-macos-runner`). Five measures keep
 its queue short:
-1. **Superseded PR runs are cancelled.** `ios.yml`'s `concurrency` group is the PR's ref, with `cancel-in-progress`
-   on `pull_request` only. Pushes to `main`, the nightly and manual runs each have a group of their own (the run id),
-   so nothing cancels or drops them.
-2. **Docs-only PRs skip the Mac.** The `Changes` job sets `code=false` when only `docs/**`, `*.md`, `LICENSE`,
+1. **Superseded runs are cancelled.** `ios.yml`'s `concurrency` has three kinds of group:
+   - a pull request: its ref, with `cancel-in-progress`, so a new push cancels the PR's older run;
+   - pushes to `main`: one shared group (`refs/heads/main`), with `cancel-in-progress`, so a new merge cancels the
+     running or queued `main` run. The newest run builds main's head, which contains every earlier merge; three merges
+     in a row build `main` once, not three times;
+   - the nightly and manual runs: a group of their own (the run id), so nothing cancels or drops them.
+2. **Drafts skip the Mac.** On a draft PR from this repository, `Changes` sets `code=false` and `contract=false`, and
+   the required checks take the Linux path below. A draft can't merge, so that green echo is safe. `ios.yml` also
+   listens to `ready_for_review`: marking the PR ready (`gh pr ready`) starts the full run, whose checks replace the
+   draft's. Until the new run's jobs exist (`Changes` takes ~15 s first), the draft's green checks still show on that
+   commit, so don't merge in the same breath as `gh pr ready`. A fork's draft takes the normal path, and the fork check
+   fails it as before.
+3. **An unchanged nightly skips the build.** On `schedule` only, `Changes` lists the successful scheduled `ios.yml`
+   runs on `main` at `HEAD` (`gh run list`, the last 30) and looks for one whose "Full test plan" step passed
+   (`gh run view --json jobs`). If there is one, that commit already passed the `Full` plan: `code=false`, and the job
+   log names the run. A nightly that only echoed (an earlier skip, or `MAC_POOL=free`) doesn't count. The contract
+   still runs (`contract=true`): it checks the platform's current API.md, which changes without the app. If a query
+   fails or finds nothing, the nightly builds. A manual run (`workflow_dispatch`) always builds.
+4. **Docs-only PRs skip the Mac.** The `Changes` job sets `code=false` when only `docs/**`, `*.md`, `LICENSE`,
    `.github/ISSUE_TEMPLATE/**`, the PR template or `CODEOWNERS` changed. Lint and Build, unit tests, UI smoke then run
    on `ubuntu-latest` with one echo step and pass in seconds. Contract does the same whenever `contract=false`. The
    required check names always report green, never pending and never missing. Nothing calls xcodebuild. The
    default is to build: only an explicit `false` takes the Linux path. If `Changes` itself fails, the jobs still run,
    in full. A PR's diff is taken against its merge commit's first parent, the current base.
-3. **CodeQL resolves packages before tracing.** Under CodeQL's tracer, SwiftPM's manifest sandbox (`sandbox-exec`)
+5. **CodeQL resolves packages before tracing.** Under CodeQL's tracer, SwiftPM's manifest sandbox (`sandbox-exec`)
    failed with "Bad CPU type in executable" on `xcode-27`. So `security.yml` resolves the packages first, untraced,
    and the traced build reuses them with `-disableAutomaticPackageResolution -IDEPackageSupportDisableManifestSandbox=YES`.
    This applies only to that job.
@@ -235,7 +250,7 @@ its queue short:
 Since 2026-12-01 pull requests run on Avrea and the Mac keeps `main`, the nightly and releases ([Runners](#runners)).
 Should a GitHub-hosted image be reconsidered, the temporary
 probe workflow in the draft PR's history (commit `5d72449`, `.github/workflows/probe-runners.yml`) lists every
-image's Xcodes; the three measures save hosted minutes too.
+image's Xcodes; the five measures save hosted minutes too.
 
 ## PR checks (`ios.yml`)
 
