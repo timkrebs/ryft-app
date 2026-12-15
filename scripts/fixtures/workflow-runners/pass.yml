@@ -1,0 +1,38 @@
+# check-workflow-runners.py must pass this: secrets only on ryft-release among self-hosted jobs.
+name: pass
+on: workflow_dispatch
+jobs:
+  release:
+    runs-on: [self-hosted, macOS, ARM64, ryft-release]
+    env:
+      KEY: ${{ secrets.ASC_KEY_ID }}
+    steps:
+      - run: echo "$KEY"
+  release-block:
+    runs-on:
+      - self-hosted
+      - ryft-release
+    steps:
+      - uses: some/action@v1
+        with:
+          token: ${{ secrets.TOKEN }}
+  build:
+    # A comment may name secrets.ASC_KEY_P8 on any runner.
+    runs-on: [self-hosted, macOS, ARM64, ryft-mac]
+    steps:
+      - run: echo build
+  hosted:
+    runs-on: ubuntu-latest
+    env:
+      KEY: ${{ secrets.ASC_KEY_ID }}
+    steps:
+      - run: echo "$KEY"
+  pooled:
+    runs-on: ${{ vars.POOL == 'hosted' && 'ubuntu-latest' || fromJSON('["self-hosted", "macOS", "ryft-release"]') }}
+    env:
+      KEY: ${{ secrets.ASC_KEY_ID }}
+    steps:
+      - run: echo "$KEY"
+  caller:
+    uses: ./.github/workflows/reusable.yml
+    secrets: inherit

@@ -1,4 +1,4 @@
-.PHONY: orbit-shots config build test icon mark-svg check-mark-svg fonts screenshots ui-shots lint check-entitlements check-auth-entry check-ci-warnings check-workflow-expressions strings style format archive trackers release focused-shots shard-weights
+.PHONY: orbit-shots config build test icon mark-svg check-mark-svg fonts screenshots ui-shots lint check-entitlements check-auth-entry check-ci-warnings check-workflow-expressions check-workflow-runners strings style format archive trackers release focused-shots shard-weights
 
 # Ryft.xcodeproj is the source of truth (CLAUDE.md): change targets, capabilities
 # and packages in Xcode itself.
@@ -78,7 +78,7 @@ strings: build
 # the mark's SVG matches the Swift geometry (needs swiftc, i.e. macOS); no retired colour or button in the app, the widget
 # or Shared/, no misplaced amber or coral in Train, My Day, Activities and the Journal card, and Volt only in its marks
 # (scripts/check-accent-use.py, with its own self-test).
-lint: check-sentry-dsyms check-entitlements check-auth-entry check-mark-svg check-ci-warnings check-workflow-expressions
+lint: check-sentry-dsyms check-entitlements check-auth-entry check-mark-svg check-ci-warnings check-workflow-expressions check-workflow-runners
 	# Every xcodebuild in the Makefile, scripts/ and the workflows builds into its own -derivedDataPath, never the global
 	# DerivedData (each make lint once left 3.9 GB there, 2026-12-11).
 	python3 scripts/check-derived-data.py
@@ -173,6 +173,16 @@ check-workflow-expressions:
 		n=$$(printf '%s\n' "$$out" | grep -c 'inside run:'); \
 		if [ $$status -ne 1 ] || [ "$$n" -ne 3 ]; then \
 			printf '%s\n' "$$out"; echo "check-workflow-expressions: fail.yml gave status $$status, $$n findings (want 1, 3)"; exit 1; fi
+
+# A job that uses secrets on a self-hosted runner carries ryft-release (only the MacBook has it; docs/CI.md → Runners).
+# The fixtures: one file passes, one fails with exactly its three jobs.
+check-workflow-runners:
+	python3 scripts/check-workflow-runners.py
+	python3 scripts/check-workflow-runners.py scripts/fixtures/workflow-runners/pass.yml > /dev/null
+	out=$$(python3 scripts/check-workflow-runners.py scripts/fixtures/workflow-runners/fail.yml); status=$$?; \
+		n=$$(printf '%s\n' "$$out" | grep -c 'without ryft-release'); \
+		if [ $$status -ne 1 ] || [ "$$n" -ne 3 ]; then \
+			printf '%s\n' "$$out"; echo "check-workflow-runners: fail.yml gave status $$status, $$n findings (want 1, 3)"; exit 1; fi
 
 # Every key in Ryft.entitlements has a capability; no empty arrays (CLAUDE.md → signing).
 check-entitlements:
