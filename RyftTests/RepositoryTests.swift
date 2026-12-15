@@ -520,6 +520,43 @@ struct RepositoryStorageTests {
     }
 }
 
+/// A detail requested before a range read keeps the range's score (request order), unless the detail's score was computed
+/// later: a rescore between the two reads must not be lost (class 2, stale state; flag off too).
+@Suite("Read model: a late detail against a later range")
+@MainActor
+struct LateDetailScoreTests {
+    private func apply(range rangeAt: TimeInterval, detail detailAt: TimeInterval) async throws -> (row: DailyScore?, detail: DailyScore?) {
+        let store = TrainStore(inMemory: true)
+        let context = ModelContext(store.container)
+        var receipt = WriteReceipt()
+        let remote = try await MockDataSource.shared.day(MockData.today)
+        let base = remote.score.computedAt ?? MockData.today
+        var range = remote.score
+        range.computedAt = base.addingTimeInterval(rangeAt)
+        range.recovery = 40
+        var late = remote
+        late.score.computedAt = base.addingTimeInterval(detailAt)
+        late.score.recovery = 70
+        ReadModelWrites.apply(.scores([range]), in: context, now: MockData.today, into: &receipt)
+        ReadModelWrites.apply(.detail(late, keepsScore: true), in: context, now: MockData.today, into: &receipt)
+        let day = remote.score.day
+        let row = try #require(try context.fetch(FetchDescriptor<CachedDay>()).first { $0.day == day })
+        return (WireCoding.decode(DailyScore.self, row.scoreData), WireCoding.decode(DayDetail.self, row.detailData)?.score)
+    }
+
+    @Test func aDetailComputedLaterKeepsItsScore() async throws {
+        let stored = try await apply(range: 0, detail: 3_600)
+        #expect(stored.row?.recovery == 70 && stored.detail?.recovery == 70, "the rescore stays: \(stored)")
+    }
+
+    @Test func aDetailNotComputedLaterTakesTheRangeScore() async throws {
+        for detailAt: TimeInterval in [0, -3_600] {
+            let stored = try await apply(range: 0, detail: detailAt)
+            #expect(stored.row?.recovery == 40 && stored.detail?.recovery == 40, "request order: \(stored)")
+        }
+    }
+}
+
 @Suite("Legacy cache migration")
 @MainActor
 struct LegacyCacheMigrationTests {

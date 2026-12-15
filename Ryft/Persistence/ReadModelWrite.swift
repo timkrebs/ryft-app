@@ -71,9 +71,11 @@ enum ReadModelWrites {
         case .detail(let incoming, let keepsScore):
             var detail = incoming
             guard let row = dayRows([detail.score.day], in: context, now: now)[detail.score.day] else { return }
-            if keepsScore {
+            let stored = keepsScore ? WireCoding.decode(DailyScore.self, row.scoreData) : nil
+            if let stored, !isNewer(detail.score, than: stored) {
                 // A range requested later supplied the score. This detail can still fill in the day’s other fields.
-                if let score = WireCoding.decode(DailyScore.self, row.scoreData) { detail.score = score }
+                // A detail computed after that score (a rescore between the two reads) still wins (`Repository.newest`).
+                detail.score = stored
             } else {
                 row.scoreData = WireCoding.encode(detail.score)
                 row.scoreFetchedAt = now
@@ -186,6 +188,12 @@ enum ReadModelWrites {
             receipt.removed += compact(before: cutoffDay, month: month, week: week, in: context)
             receipt.kinds.formUnion([.days, .trends, .workouts, .activities])
         }
+    }
+
+    /// `score` was computed after `other`: both carry `computedAt` and it is later.
+    private static func isNewer(_ score: DailyScore, than other: DailyScore) -> Bool {
+        guard let at = score.computedAt, let otherAt = other.computedAt else { return false }
+        return at > otherAt
     }
 
     // MARK: trends

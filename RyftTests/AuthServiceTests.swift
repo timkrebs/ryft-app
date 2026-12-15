@@ -320,6 +320,15 @@ struct AuthServiceTests {
         #expect(GoogleOAuth.callbackShape(odd).hasSuffix("fragment=none codes=2 error_code=?"))
     }
 
+    /// A short opaque word in a name's place (a bare fragment, an unknown item, the path, an unknown error code) never
+    /// reaches the log: only allow-listed words do.
+    @Test func rejectedGoogleCallbackShapeLogsOnlyKnownWords() throws {
+        let url = try #require(URL(string: "ryft://auth/oauth/u-4711?user4711=x&code=a&error_code=acct_4711#tok4711"))
+        let shape = GoogleOAuth.callbackShape(url)
+        #expect(shape == "scheme=ryft host=auth path=? query=[?,code,error_code] fragment=[?] codes=1 error_code=?")
+        #expect(!shape.contains("4711"))
+    }
+
     /// supabase-swift ignores an empty fragment, so a bare `#` after the code is accepted, as is an extra query item
     /// next to exactly one code. A fragment with any content stays rejected.
     @Test func googleCallbackAllowsABareFragmentOnly() throws {
