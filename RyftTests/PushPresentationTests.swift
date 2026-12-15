@@ -9,7 +9,7 @@ struct PushCategoryPlaceholderTests {
     @Test("Every category has a placeholder saying what kind it is, with no number in it; no actions, no title shown")
     func placeholders() throws {
         #expect(Set(PushCategories.ids) == ["MORNING_SCORE", "SESSION_SCORED", "PR", "SYNC_STALE", "COACH_GUARDRAIL",
-                                            "ACTIVITY_SCORED", "BEDTIME", "JOURNAL_REMINDER", "WAKE"])
+                                            "MORNING_NO_NIGHT", "ACTIVITY_SCORED", "BEDTIME", "JOURNAL_REMINDER", "WAKE"])
         for category in PushCategories.all {
             let text = category.hiddenPreviewsBodyPlaceholder
             #expect(!text.isEmpty, "\(category.identifier)")
@@ -48,8 +48,9 @@ struct PushPresentationTests {
         #expect(tracked.isEmpty)
         #expect(AnalyticsNotificationGroup(categoryIdentifier: unknown) == nil)
 
-        for id in PushCategories.ids { open(UNNotificationDefaultActionIdentifier, id) }
-        let groups = ["score", "score", "score", "sync", "coach", "score", "sleep", "journal", "sleep"]
+        // As `AppDelegate` hands them over: the no-night category counts as the morning score's.
+        for id in PushCategories.ids { open(UNNotificationDefaultActionIdentifier, PushRecipient.appCategory(id)) }
+        let groups = ["score", "score", "score", "sync", "coach", "score", "score", "sleep", "journal", "sleep"]
         #expect(tracked.map(\.properties) == groups.map { ["category": $0] })
         for event in tracked {
             for (key, value) in event.properties {
@@ -84,7 +85,7 @@ struct PushPresentationTests {
                                               isDemo: false, analytics: rig.analytics)
         }
 
-        open("PR", local: false, account: nil, routes: true)
+        open("PR", local: false, account: nil, routes: false)
         open("PR", local: false, account: "acct-a", routes: false)
         #expect(rig.sink.captures.isEmpty)
         open("PR", local: false, account: current.lowercased(), routes: true)
@@ -113,7 +114,7 @@ struct PushPresentationTests {
         #expect(PushPresentation.options(category: "BEDTIME", isLocal: true, accountMatches: false) == [])
     }
 
-    @Test("Whose: a local one needs the signed-in account and no Demo data (the wake one, Demo or not); a server alert without one is shown")
+    @Test("Whose: a local one needs the signed-in account and no Demo data (the wake one, Demo or not); a server alert without one isn't anyone's")
     func accounts() {
         func matches(_ category: String = "JOURNAL_REMINDER", local: Bool = true, account: String?, current: String?,
                      demo: Bool = false) -> Bool {
@@ -128,8 +129,9 @@ struct PushPresentationTests {
         #expect(!matches("WAKE", account: "a", current: "b", demo: true) && !matches("WAKE", account: "a", current: "b"))
         #expect(!matches(account: nil, current: "a"), "an earlier build's, without one")
         #expect(!matches(account: "a", current: nil))
-        #expect(matches("MORNING_SCORE", local: false, account: nil, current: "a", demo: true),
-                "legacy server alert without an account")
+        #expect(!matches("MORNING_SCORE", local: false, account: nil, current: "a"),
+                "a server alert without an account could be anyone's")
+        #expect(!matches("MORNING_SCORE", local: false, account: nil, current: "a", demo: true))
         #expect(!matches("MORNING_SCORE", local: false, account: "a", current: "b"), "D429 server alert for another account")
         #expect(!matches("MORNING_SCORE", local: false, account: nil, current: nil),
                 "nobody signed in: an alert that came after the wipe isn't shown")
@@ -157,17 +159,170 @@ struct PushPresentationTests {
         #expect(PushPresentation.refreshAllowed(account: nil, currentAccount: "acct-a", isDemo: true))
     }
 
-    @Test func lockScreenRedactsOnlyUnverifiedAddressedAlerts() throws {
+    @Test func lockScreenShowsOnlyTheVerifiedAccountsAlertAsSent() throws {
         let wire = "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01"
         let mine = try #require(UUID(uuidString: wire)).uuidString
         let info = ["ryft": ["account": wire]]
-        #expect(!PushRecipient.lockScreenRedacts(userInfo: [:], sharedAccount: .unknown))
-        #expect(!PushRecipient.lockScreenRedacts(userInfo: info, sharedAccount: .account(mine)))
-        #expect(PushRecipient.lockScreenRedacts(userInfo: info, sharedAccount: .account(UUID().uuidString)))
-        #expect(PushRecipient.lockScreenRedacts(userInfo: ["ryft": ["account": "acct-b"]], sharedAccount: .account("acct-b")))
-        #expect(PushRecipient.lockScreenRedacts(userInfo: ["ryft": ["account": 42]], sharedAccount: .account(mine)))
-        #expect(PushRecipient.lockScreenRedacts(userInfo: info, sharedAccount: .signedOut))
-        #expect(PushRecipient.lockScreenRedacts(userInfo: info, sharedAccount: .unknown))
+        func treatment(_ userInfo: [AnyHashable: Any], _ shared: PushRecipient.SharedRecipient,
+                       demo: Bool = false) -> PushRecipient.LockScreen {
+            PushRecipient.lockScreen(userInfo: userInfo, sharedAccount: shared, isDemo: demo)
+        }
+        #expect(treatment(info, .account(mine)) == .asSent)
+        #expect(treatment(info, .account(UUID().uuidString)) == .generic)
+        #expect(treatment(["ryft": ["account": "acct-b"]], .account("acct-b")) == .generic)
+        #expect(treatment(["ryft": ["account": 42]], .account(mine)) == .generic)
+        #expect(treatment(info, .signedOut) == .generic)
+        #expect(treatment(info, .unknown) == .generic)
+        // Without `ryft.account` it could be anyone's.
+        #expect(treatment([:], .unknown) == .generic)
+        #expect(treatment([:], .account(mine)) == .generic)
+        #expect(treatment(["ryft": ["day": "2026-12-15"]], .account(mine), demo: true) == .generic)
+        // Demo data: the account's own shows only what kind it is.
+        #expect(treatment(info, .account(mine), demo: true) == .kindOnly)
+        #expect(treatment(info, .account(UUID().uuidString), demo: true) == .generic)
+    }
+
+    /// A server alert carrying the real account's Strain, as the platform sends it.
+    private func strainAlert(category: String = "ACTIVITY_SCORED", account: String?,
+                             locKey: String = "ACTIVITY_SCORED_BODY") -> UNMutableNotificationContent {
+        let content = UNMutableNotificationContent()
+        var ryft: [String: Any] = ["category": category, "day": "2026-12-15", "url": "https://ryftlab.de/day/2026-12-15"]
+        ryft["account"] = account
+        content.userInfo = ["aps": ["category": category, "alert": ["loc-key": locKey, "loc-args": ["14.2"]]], "ryft": ryft]
+        content.title = "Activity scored"
+        content.body = "Strain 14.2."
+        content.subtitle = "Run"
+        content.categoryIdentifier = category
+        content.threadIdentifier = "2026-12-15"
+        return content
+    }
+
+    private func showsNoValue(_ content: UNNotificationContent, sourceLocation: SourceLocation = #_sourceLocation) {
+        let text = content.title + content.subtitle + content.body
+        #expect(text.rangeOfCharacter(from: .decimalDigits) == nil, "\(text)", sourceLocation: sourceLocation)
+        #expect(!text.contains("Strain") && !text.contains("Belastung"), "\(text)", sourceLocation: sourceLocation)
+        #expect(content.attachments.isEmpty, sourceLocation: sourceLocation)
+    }
+
+    private func isGeneric(_ content: UNNotificationContent) -> Bool {
+        let body = PushStringsTests.redacted["PUSH_OTHER_ACCOUNT_BODY"]
+        return content.title == "RYFT" && [body?.en, body?.de].contains(content.body)
+    }
+
+    @Test("Demo data on: the account's own health push shows its hidden-preview text, never its value (EN, DE)")
+    func demoShowsTheHiddenPreviewText() throws {
+        let mine = UUID().uuidString
+        for (category, locKey) in [("ACTIVITY_SCORED", "ACTIVITY_SCORED_BODY"), ("SESSION_SCORED", "SESSION_SCORED_BODY"),
+                                   ("MORNING_SCORE", "MORNING_SCORE_BODY_BALANCED")] {
+            let original = strainAlert(category: category, account: mine, locKey: locKey)
+            let (treatment, shown) = PushRecipient.content(for: original, sharedAccount: .account(mine), isDemo: true)
+            #expect(treatment == .kindOnly)
+            showsNoValue(shown)
+            let placeholder = try #require(PushRecipient.placeholder(category))
+            #expect(shown.body == placeholder && shown.title == "RYFT")
+            #expect(NSDictionary(dictionary: shown.userInfo).isEqual(to: original.userInfo))
+        }
+        let catalog = try PushStringsTests.catalogEntries()
+        for key in ["HIDDEN_PREVIEW_ACTIVITY_SCORED", "HIDDEN_PREVIEW_SESSION_SCORED", "HIDDEN_PREVIEW_MORNING_SCORE"] {
+            let entry = try #require(catalog[key])
+            #expect(!entry.en.isEmpty && !entry.de.isEmpty && entry.en != entry.de, "\(key)")
+            #expect((entry.en + entry.de).rangeOfCharacter(from: .decimalDigits) == nil, "\(key)")
+        }
+        // Demo data off: the account's own shows as sent.
+        let (treatment, shown) = PushRecipient.content(for: strainAlert(account: mine), sharedAccount: .account(mine),
+                                                       isDemo: false)
+        #expect(treatment == .asSent && shown.body == "Strain 14.2.")
+    }
+
+    @Test("Settings keeps the extension's Demo flag in the App Group, from launch and on every switch")
+    func demoFlagReachesTheExtension() throws {
+        let suite = "push.demo.\(UUID().uuidString)"
+        let app = try #require(UserDefaults(suiteName: suite + ".app"))
+        let shared = try #require(UserDefaults(suiteName: suite + ".group"))
+        defer {
+            app.removePersistentDomain(forName: suite + ".app")
+            shared.removePersistentDomain(forName: suite + ".group")
+        }
+        app.set(true, forKey: "demoMode")
+        let settings = Settings(defaults: app, pushShared: shared)
+        #expect(PushRecipient.readDemo(from: shared))
+        settings.demoMode = false
+        #expect(!PushRecipient.readDemo(from: shared))
+        settings.demoMode = true
+        #expect(PushRecipient.readDemo(from: shared))
+    }
+
+    @Test("The extension's timeout: the fallback is the generic text, never another account's Strain (EN, DE)")
+    func extensionTimeoutShowsTheGenericText() throws {
+        let other = strainAlert(account: UUID().uuidString)
+        var delivered: [UNNotificationContent] = []
+        let delivery = PushRecipient.Delivery(original: other) { delivered.append($0) }
+        // Time runs out before the extension decided.
+        delivery.finish(nil)
+        // A late answer is dropped: only the first call delivers.
+        delivery.finish(other)
+        let shown = try #require(delivered.first)
+        #expect(delivered.count == 1)
+        #expect(isGeneric(shown))
+        showsNoValue(shown)
+        #expect(NSDictionary(dictionary: shown.userInfo).isEqual(to: other.userInfo))
+
+        // Decided in time: another account's payload is the generic text too, whatever the Demo flag.
+        for demo in [false, true] {
+            let (treatment, decided) = PushRecipient.content(for: other, sharedAccount: .account(UUID().uuidString),
+                                                             isDemo: demo)
+            #expect(treatment == .generic && isGeneric(decided))
+            showsNoValue(decided)
+        }
+    }
+
+    @Test("An alert without ryft.account: the generic text, and a tap opens Today without the day's URL")
+    func alertWithoutAccountIsGenericAndOpensToday() throws {
+        let mine = UUID().uuidString
+        let unaddressed = strainAlert(account: nil)
+        let (treatment, shown) = PushRecipient.content(for: unaddressed, sharedAccount: .account(mine), isDemo: false)
+        #expect(treatment == .generic && isGeneric(shown))
+        showsNoValue(shown)
+
+        let account = PushPresentation.account(in: unaddressed.userInfo)
+        #expect(account == nil)
+        let matches = PushPresentation.accountMatches(category: "ACTIVITY_SCORED", isLocal: false, account: account,
+                                                      currentAccount: mine, isDemo: false)
+        #expect(!matches)
+        #expect(PushPresentation.options(category: "ACTIVITY_SCORED", isLocal: false, accountMatches: matches) == [])
+        let message = PushMessage(userInfo: unaddressed.userInfo)
+        #expect(PushPresentation.route(message: message, category: "ACTIVITY_SCORED", accountMatches: matches) == .today)
+    }
+
+    @Test("The no-night morning push: its own category, whose hidden-preview text promises no score (EN, DE)")
+    func noNightHiddenPreview() throws {
+        let mine = UUID().uuidString
+        for key in ["MORNING_NO_NIGHT_TITLE", "MORNING_NO_NIGHT_BODY"] {
+            let field = key.hasSuffix("TITLE") ? "title-loc-key" : "loc-key"
+            let info: [AnyHashable: Any] = ["aps": ["category": "MORNING_SCORE", "alert": [field: key]],
+                                            "ryft": ["account": mine]]
+            #expect(PushRecipient.lockScreenCategory("MORNING_SCORE", userInfo: info) == PushRecipient.morningNoNight, "\(key)")
+            let content = UNMutableNotificationContent()
+            content.userInfo = info
+            content.categoryIdentifier = "MORNING_SCORE"
+            content.body = "No night data yet, so no Recovery for now."
+            for demo in [false, true] {
+                let (_, shown) = PushRecipient.content(for: content, sharedAccount: .account(mine), isDemo: demo)
+                #expect(shown.categoryIdentifier == PushRecipient.morningNoNight)
+                #expect(PushRecipient.appCategory(shown.categoryIdentifier) == "MORNING_SCORE")
+            }
+            let (_, demoShown) = PushRecipient.content(for: content, sharedAccount: .account(mine), isDemo: true)
+            #expect(["Your day is in", "Dein Tag ist da"].contains(demoShown.body))
+        }
+        let scored: [AnyHashable: Any] = ["aps": ["alert": ["title-loc-key": "MORNING_SCORE_TITLE"]]]
+        #expect(PushRecipient.lockScreenCategory("MORNING_SCORE", userInfo: scored) == "MORNING_SCORE")
+
+        let registered = try #require(PushCategories.all.first { $0.identifier == PushRecipient.morningNoNight })
+        #expect(["Your day is in", "Dein Tag ist da"].contains(registered.hiddenPreviewsBodyPlaceholder))
+        let entry = try #require(try PushStringsTests.catalogEntries()["HIDDEN_PREVIEW_MORNING_NO_NIGHT"])
+        #expect(entry.en == "Your day is in" && entry.de == "Dein Tag ist da")
+        // No hidden-preview text promises a score where the no-night push is the one shown.
+        #expect(!(entry.en + entry.de).localizedCaseInsensitiveContains("score"))
     }
 
     @Test func redactionClearsScoreSubtitleAndAttachmentAndPreservesRouting() throws {

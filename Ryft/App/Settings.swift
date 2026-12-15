@@ -10,8 +10,10 @@ import Security
 
 @Observable
 final class Settings {
-    static let shared = Settings()
+    static let shared = Settings(pushShared: PushRecipient.sharedDefaults)
     private let defaults: UserDefaults
+    /// The App Group, where the notification service extension reads whether Demo data is shown.
+    private let pushShared: UserDefaults?
 
     var lastSync: Date? {
         didSet { defaults.set(lastSync, forKey: "lastSync") }
@@ -20,7 +22,10 @@ final class Settings {
     /// in the simulator (HealthKit has no data there); also settable with the
     /// launch argument `-demoMode YES`.
     var demoMode: Bool {
-        didSet { defaults.set(demoMode, forKey: "demoMode") }
+        didSet {
+            defaults.set(demoMode, forKey: "demoMode")
+            PushRecipient.storeDemo(demoMode, in: pushShared)
+        }
     }
     /// "Not now" on this install. An explicit request from Today or Profile clears it.
     var healthIntroDeclined: Bool {
@@ -81,8 +86,9 @@ final class Settings {
     let deviceId: UUID
 
     /// `defaults` is injectable so a test owns its settings; the app uses `.shared` (standard defaults).
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, pushShared: UserDefaults? = nil) {
         self.defaults = defaults
+        self.pushShared = pushShared
         // The shared API key and the per-user server fields are gone (Supabase
         // Auth, hosts from the build); drop them once.
         if !defaults.bool(forKey: "migrated.apiKeyRemoved") {
@@ -99,6 +105,7 @@ final class Settings {
         #endif
         // `bool(forKey:)` also understands "YES"/"NO" strings from launch arguments.
         demoMode = defaults.object(forKey: "demoMode") != nil ? defaults.bool(forKey: "demoMode") : demoDefault
+        PushRecipient.storeDemo(demoMode, in: pushShared)
         healthIntroDone = defaults.bool(forKey: "health.introDone")
         healthIntroDeclined = defaults.bool(forKey: "health.introDeclined")
         jumpToNextExercise = defaults.object(forKey: "train.jumpToNext") == nil || defaults.bool(forKey: "train.jumpToNext")

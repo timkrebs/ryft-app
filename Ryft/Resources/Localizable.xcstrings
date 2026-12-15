@@ -15867,6 +15867,23 @@
         }
       }
     },
+    "HIDDEN_PREVIEW_MORNING_NO_NIGHT" : {
+      "comment" : "Lock screen with previews hidden: the morning push without a night, so without a score. No value.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your day is in"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Tag ist da"
+          }
+        }
+      }
+    },
     "HIDDEN_PREVIEW_MORNING_SCORE" : {
       "comment" : "Lock screen with previews hidden: a morning score arrived. Shown alone under the app name; no score.",
       "localizations" : {
