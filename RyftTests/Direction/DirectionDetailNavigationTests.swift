@@ -217,12 +217,8 @@ struct DirectionDetailNavigationTests {
     }
 
     private func withShell(_ body: (HostedWindow) async throws -> Void) async throws {
-        let suite = "direction.details.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let settings = DirectionDefaults(store: defaults)
-        let store = DirectionScenarioStore(options: .init(start: .app), defaults: settings, comingSoon: [])
-        let root = DirectionRoot(defaults: settings, arguments: [], store: store)
+        let store = DirectionScenarioStore(options: .init(start: .app), comingSoon: [])
+        let root = DirectionRoot(store: store)
         try await HostedWindow.run(width: 393, height: 852, root, body: body)
     }
 }

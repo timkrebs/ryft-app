@@ -61,6 +61,7 @@ extension DirectionOnboardingRoute {
     }
 }
 
+#if DEBUG
 extension DirectionOnboardingPage {
     @ViewBuilder var actions: some View {
         if route == .account {
@@ -114,29 +115,5 @@ extension DirectionOnboardingPage {
         }
     }
 
-    private func caption(_ title: String, height: CGFloat) -> some View {
-        pageText(title, style: .caption, fitsLastWord: route == .account)
-            .foregroundStyle(DirectionColor.muted).multilineTextAlignment(.center)
-            .padding(.horizontal, metrics.subtitleInset - DirectionSpacing.controlPadding)
-            .frame(maxWidth: .infinity, minHeight: height, alignment: .top).contentShape(Rectangle())
-    }
-
-    // The six English frame boxes leave one word on their last line. Fit that break
-    // at the proposed width, allowing the entire translation to reflow at larger sizes.
-    @ViewBuilder func pageText(_ key: String, style: DirectionTextStyle, fitsLastWord: Bool) -> some View {
-        let label = Text(LocalizedStringKey(key), tableName: "Direction")
-        if fitsLastWord, locale.language.languageCode == .english {
-            let copy = String(localized: String.LocalizationValue(key), table: "Direction", locale: locale)
-            ViewThatFits(in: .horizontal) {
-                label.directionText(style).fixedSize()
-                if let space = copy.lastIndex(of: " ") {
-                    Text(String(copy[..<space] + "\n" + copy[copy.index(after: space)...])).directionText(style).fixedSize()
-                }
-                label.directionText(style).fixedSize(horizontal: false, vertical: true)
-            }
-            .accessibilityLabel(label)
-        } else {
-            label.directionText(style)
-        }
-    }
 }
+#endif

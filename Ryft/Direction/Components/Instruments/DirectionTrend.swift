@@ -6,6 +6,7 @@ struct DirectionTrend: View {
     private let label: LocalizedStringKey
     private let value: String
     private let samples: [Double]
+    private let dailySamples: [Double?]
     private let tint: Color
 
     private let size: CGSize
@@ -19,6 +20,7 @@ struct DirectionTrend: View {
         areaPoints = []
         self.label = label
         self.samples = samples
+        dailySamples = []
         self.value = value
         self.tint = tint
     }
@@ -31,7 +33,47 @@ struct DirectionTrend: View {
         self.value = value
         self.tint = tint
         samples = []
+        dailySamples = []
         size = DirectionTrainMetrics.trendSize
+    }
+
+    init(_ label: LocalizedStringKey, dailySamples: [Double?], tint: Color) {
+        self.label = label
+        self.dailySamples = dailySamples
+        self.tint = tint
+        samples = []
+        size = DirectionInstrumentMetrics.trendSize
+        value = ""
+        areaPoints = []
+        line = .smooth
+    }
+
+    private func drawDaily(_ context: GraphicsContext, bounds: CGSize) {
+        let readings = dailySamples.compactMap { $0 }.filter(\.isFinite)
+        guard let low = readings.min(), let high = readings.max() else { return }
+        let inset = DirectionInstrumentMetrics.trendInset
+        let vertical = DirectionInstrumentMetrics.trendVerticalInset
+        let pitch = (bounds.width - 2 * inset) / CGFloat(max(1, dailySamples.count - 1))
+        var previous: CGPoint?
+        for (index, reading) in dailySamples.enumerated() {
+            guard let reading, reading.isFinite else {
+                previous = nil
+                continue
+            }
+            let y = high > low ? (high - reading) / (high - low) : 0.5
+            let point = CGPoint(x: inset + CGFloat(index) * pitch, y: vertical + y * (bounds.height - 2 * vertical))
+            if let previous {
+                let segment = Path { path in
+                    path.move(to: previous)
+                    path.addLine(to: point)
+                }
+                context.stroke(segment, with: .color(tint), lineWidth: DirectionInstrumentMetrics.trendStroke)
+            }
+            let radius = DirectionInstrumentMetrics.trendStroke
+            context.fill(Path(ellipseIn: CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2)),
+                         with: .color(tint))
+            previous = point
+        }
     }
 
     private func plotPoints(in bounds: CGSize) -> [CGPoint] {
@@ -70,6 +112,10 @@ struct DirectionTrend: View {
 
     var body: some View {
         Canvas { context, bounds in
+            if !dailySamples.isEmpty {
+                drawDaily(context, bounds: bounds)
+                return
+            }
             let points = plotPoints(in: bounds)
             guard let first = points.first, let last = points.last else { return }
             let curve = trace(points, from: first)

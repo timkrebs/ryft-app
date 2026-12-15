@@ -55,12 +55,9 @@ struct DirectionHealthFixture {
     let restingHeartRate = 53
     let heartRateDelta = -3
     let oxygenPercent = 98
-    let temperature = 36.5
-    let temperatureDelta = -0.2
     // SVG 116:1394/1404/1449. Heights above the lowest point on each curve.
     let hrvTrend = [0, 6.9, 2.8, 11, 6.9, 15.1, 12.4, 17.9, 15.1, 22]
     let heartRateTrend = [22, 14.7, 19.6, 9.8, 14.7, 4.9, 9.8, 2.4, 7.3, 0]
-    let temperatureTrend = [0, 4.5, 9, 15.7, 13.5, 18, 15.3, 11.7]
     // 116:1413/1430, in the 30 pt plots.
     let sleepBars: [CGFloat] = [8, 10, 9, 12, 14, 11, 18, 26, 20, 14, 16]
     let oxygenBars: [CGFloat] = [12, 16, 14, 20, 22, 18, 26, 24, 28, 22, 20]

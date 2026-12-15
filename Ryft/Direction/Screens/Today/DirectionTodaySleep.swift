@@ -4,11 +4,15 @@ struct DirectionTodaySleep: View {
     @Environment(\.locale) private var locale
     let night: DirectionNightData
     private let detail: Bool
+    private let dayCaption: String?
+    private let prototype: Bool
     @ScaledMetric(relativeTo: .caption2) private var step = DirectionTodayMetrics.stageStep
 
-    init(night: DirectionNightData, detail: Bool = false) {
+    init(night: DirectionNightData, detail: Bool = false, dayCaption: String? = nil, prototype: Bool = true) {
         self.detail = detail
         self.night = night
+        self.dayCaption = dayCaption
+        self.prototype = prototype
     }
 
     var body: some View {
@@ -17,18 +21,18 @@ struct DirectionTodaySleep: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(detail ? "sleep_score" : "sleep", tableName: "Direction").directionText(.cardTitle)
                     Spacer(minLength: DirectionSpacing.cardGap)
-                    Text(String(subtitle)).directionText(.caption).foregroundStyle(DirectionColor.muted)
+                    if let subtitle { Text(String(subtitle)).directionText(.caption).foregroundStyle(DirectionColor.muted) }
                 }
                 .padding(.trailing, DirectionTodayMetrics.bedtimeTrailing - DirectionTodayMetrics.sleepTrailing)
                 .frame(minHeight: DirectionTodayMetrics.sleepTitleSlot, alignment: .top)
-                HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    DirectionTodayScore(value: night.score, style: .scoreL, numeralWidth: DirectionTodayMetrics.sleepNumeralWidth,
-                                        unitWidth: DirectionTodayMetrics.sleepUnitWidth)
-                    Text(String(DirectionDetailFormat.duration(night.duration, locale: locale))).directionText(.bodyM).foregroundStyle(DirectionColor.muted)
+                measurements
+                    .padding(.leading, -DirectionTodayMetrics.scoreOutset)
+                    .frame(minHeight: DirectionTodayMetrics.sleepScoreSlot, alignment: .topLeading)
+                if !prototype, !detail, !night.hasMeasurements {
+                    Text("live_no_sleep_for_night", tableName: "Direction").directionText(.caption)
                 }
-                .padding(.leading, -DirectionTodayMetrics.scoreOutset)
-                .frame(minHeight: DirectionTodayMetrics.sleepScoreSlot, alignment: .topLeading)
-                stages
+                if night.estimated { Text("live_estimated_sleep", tableName: "Direction").directionText(.caption) }
+                if !night.stages.isEmpty { stages }
             }
             .padding(.leading, DirectionTodayMetrics.cardInset)
             .padding(.trailing, DirectionTodayMetrics.sleepTrailing)
@@ -36,13 +40,33 @@ struct DirectionTodaySleep: View {
             .frame(minHeight: DirectionTodayMetrics.sleepHeight, alignment: .topLeading)
         }
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 
-    private var subtitle: String {
+    var measurements: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            DirectionTodayScore(value: night.score, style: .scoreL, numeralWidth: prototype ? DirectionTodayMetrics.sleepNumeralWidth : 0,
+                                unitWidth: DirectionTodayMetrics.sleepUnitWidth, dayCaption: duration == nil ? dayCaption : nil)
+            if night.score != nil || night.duration != nil {
+                DirectionMeasurementText(value: duration).directionText(.bodyM).foregroundStyle(DirectionColor.muted)
+                    .accessibilityLabel(Text("live_duration", tableName: "Direction"))
+                    .accessibilityValue(spokenDuration)
+            }
+        }
+    }
+
+    private var duration: String? { night.duration.map { DirectionDetailFormat.duration($0, locale: locale) } }
+
+    private var spokenDuration: Text {
+        guard let duration else { return Text("live_not_available", tableName: "Direction") }
+        return Text(String([duration, dayCaption].compactMap { $0 }.joined(separator: ", ")))
+    }
+
+    private var subtitle: String? {
         if detail, let first = night.ticks.first, let last = night.ticks.last {
             return DirectionDetailFormat.text("percent_range", DirectionDetailFormat.clock(first), DirectionDetailFormat.clock(last))
         }
-        return DirectionDetailFormat.text("bed_by_time", DirectionDetailFormat.clock(night.bedBy))
+        return night.bedBy.map { DirectionDetailFormat.text("bed_by_time", DirectionDetailFormat.clock($0)) }
     }
 
     private var stages: some View {
@@ -68,7 +92,7 @@ struct DirectionTodaySleep: View {
         .foregroundStyle(DirectionColor.muted)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("sleep_stages", tableName: "Direction"))
-        .accessibilityValue(Text(String(DirectionDetailFormat.duration(night.duration, locale: locale))))
+        .accessibilityValue(duration.map { Text(String($0)) } ?? Text("live_not_available", tableName: "Direction"))
     }
 
     private var plot: some View {
@@ -82,10 +106,11 @@ struct DirectionTodaySleep: View {
                 context.stroke(path, with: .color(color), style: style)
             }
             var previous: CGFloat?
+            var previousEnd: CGFloat?
             for (index, sample) in night.stages.enumerated() {
-                let end = index + 1 < night.stages.count ? night.stages[index + 1].start : metrics.plotWidth
+                let end = sample.end ?? (index + 1 < night.stages.count ? night.stages[index + 1].start : metrics.plotWidth)
                 let y = metrics.firstStageY + CGFloat(sample.stage.rawValue) * step
-                if let previous {
+                if let previous, previousEnd == sample.start {
                     // 116:722 has half a dash at each end. One stage spans five periods, two stages span nine.
                     let length = abs(previous - y)
                     let period = length / (length > step * 1.5 ? 9 : 5)
@@ -95,10 +120,12 @@ struct DirectionTodaySleep: View {
                          color: DirectionColor.inactive, style: style)
                 }
                 let inset = sample.stage == .awake ? DirectionStroke.hairline : metrics.stageCap
-                line(from: CGPoint(x: (sample.start + inset) * scale, y: y), to: CGPoint(x: (end - inset) * scale, y: y),
+                let padding = min(inset, (end - sample.start) / 2)
+                line(from: CGPoint(x: (sample.start + padding) * scale, y: y), to: CGPoint(x: (end - padding) * scale, y: y),
                      color: sample.stage.color,
                      style: StrokeStyle(lineWidth: sample.stage == .awake ? 2 * metrics.stageCap : metrics.stageStroke, lineCap: .round))
                 previous = y
+                previousEnd = end
             }
             let baseline = size.height - (metrics.plotHeight - metrics.baselineY)
             // Vector_32 spans 44 periods, with 6/13 of each period painted.

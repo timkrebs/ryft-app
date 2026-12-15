@@ -20,13 +20,6 @@ enum AppLauncher {
             TestHostApp.main()
             return
         }
-        #if DEBUG
-        // The Direction prototype (docs/work/2026-12-12-direction-ui/entry.md): chosen before anything of the app exists.
-        if DirectionSwitch.isOn(arguments: ProcessInfo.processInfo.arguments, defaults: .standard) {
-            DirectionHostApp.main()
-            return
-        }
-        #endif
         RyftApp.main()
     }
 }
@@ -36,79 +29,6 @@ private struct TestHostApp: App {
         WindowGroup { Color.clear }
     }
 }
-
-#if DEBUG
-/// The Direction prototype's host (entry.md §2.3): its root, inert handlers for the background-task identifiers iOS
-/// requires before launch finishes, and the network tripwire. No delegate adaptor, no URL handling, no scene-phase work
-/// and no background task: nothing of the current app is built.
-struct DirectionHostApp: App {
-    init() {
-        InertBackgroundTasks.register()
-        DirectionNetworkTripwire.install()
-    }
-
-    /// Tests pass spies, so neither the scheduler nor a global protocol class is touched in the shared test process.
-    init(registerTasks: () -> Void, installTripwire: () -> Void) {
-        registerTasks()
-        installTripwire()
-    }
-
-    /// The root the window shows. `arguments` is the whole argument vector, argv[0] first (`DirectionRoot.init`).
-    static func root(defaults: DirectionDefaults, arguments: [String]) -> DirectionRoot {
-        DirectionRoot(defaults: defaults, arguments: arguments)
-    }
-
-    var body: some Scene {
-        WindowGroup { DirectionRoot() }
-    }
-}
-
-/// A handler for every identifier Info.plist permits, each completing its task at once. Requests the current app
-/// submitted earlier are handed over and finished; nothing is ever submitted (entry.md §2.3, finding N1).
-enum InertBackgroundTasks {
-    typealias Register = (String, @escaping @MainActor (BackgroundTaskHandle) -> Void) -> Bool
-
-    static func register(identifiers: [String] = permittedIdentifiers(Bundle.main), using register: Register = live) {
-        for identifier in identifiers {
-            _ = register(identifier, handle)
-        }
-    }
-
-    static func permittedIdentifiers(_ bundle: Bundle) -> [String] {
-        bundle.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String] ?? []
-    }
-
-    /// The main queue runs the launch handler on the main thread, so the handle completes synchronously on the main actor.
-    static let live: Register = { identifier, handler in
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: .main) { task in
-            MainActor.assumeIsolated {
-                handler(task)
-            }
-        }
-    }
-
-    @MainActor
-    static func handle(_ task: BackgroundTaskHandle) {
-        task.setTaskCompleted(success: false)
-    }
-}
-
-/// The Debug device guard (decision O7): any request through a session that consults the registered protocol classes
-/// stops the prototype loudly. It names only the scheme and host, never a path or query, and serves nothing.
-final class DirectionNetworkTripwire: URLProtocol {
-    private static let registration: Bool = URLProtocol.registerClass(DirectionNetworkTripwire.self)
-
-    /// Registers the tripwire once per process.
-    static func install() {
-        _ = registration
-    }
-
-    override static func canInit(with request: URLRequest) -> Bool {
-        assertionFailure("Direction prototype made a request: \(request.url?.scheme ?? "?")://\(request.url?.host ?? "?")")
-        return false
-    }
-}
-#endif
 
 struct RyftApp: App {
     /// APNs callbacks, the silent refresh and notification taps.
@@ -135,7 +55,7 @@ struct RyftApp: App {
         // Read once: the coordinator and the launch sequence's decision both use it.
         let launchedInBackground = UIApplication.shared.applicationState == .background
         let state = AppState(env: .live)
-        if state.env.flags.designRyftLatched {
+        if state.env.flags.designRyftLatched, !state.env.flags.designDirectionLatched {
             let appearance = UINavigationBarAppearance()
             appearance.configureWithOpaqueBackground()
             appearance.backgroundColor = UIColor(Theme.Ryft.paper)
@@ -263,7 +183,8 @@ struct RyftApp: App {
         #endif
         let launch = LaunchSequenceModel(
             decision: LaunchPolicy.decide(.current(launchedInBackground: launchedInBackground,
-                                                   workoutActive: workoutActive, designRyft: state.env.flags.designRyftLatched)),
+                                                   workoutActive: workoutActive, designRyft: state.env.flags.designRyftLatched,
+                                                   designDirection: state.env.flags.designDirectionLatched)),
             clock: AppEnvironment.live.clock, holdForTapTest: holdForTapTest)
         _launch = State(initialValue: launch)
         LaunchInterruptions.post = { [launch] in launch.send(.interrupted($0)) }
@@ -279,7 +200,7 @@ struct RyftApp: App {
         WindowGroup {
             // The launch sequence over the root, never instead of it (ADR 0017). Two statements, not one chain: Swift 6.2
             // (Xcode 26) gave up type-checking the whole chain in reasonable time (docs/CI.md → Free runner).
-            let root = LaunchHost(model: launch) { RootView() }
+            let root = LaunchHost(model: launch) { AppLaunchRoot(flags: env.flags) }
                 .environment(\.appEnvironment, env)
                 .environment(screens)
                 .environment(settings)
@@ -292,7 +213,7 @@ struct RyftApp: App {
                 .environment(connectivity)
                 // Dark with the flag off, light with it on (ADR 0031). Controls use the corresponding ink.
                 // UIUserInterfaceStyle keeps the system launch screen dark until cutover.
-                .modifier(RyftDesignScope(flags: env.flags))
+                .modifier(RyftDesignScope(flags: env.flags, usesDirection: env.flags.designDirectionLatched))
                 // Every toggle is the Nocturne switch (§P5-1.4); a screen that needs another style sets its own.
                 // Presented content doesn't inherit the style: every sheet and cover ends with `presentedRoot()`.
                 .toggleStyle(.ryft)
@@ -550,7 +471,7 @@ struct RyftApp: App {
         if trainCoordinator.handle(url) { return }
         Task {
             if await screens.router.open(url) { return }
-            _ = await auth.handle(url)
+            _ = await auth.handle(url, allowsLegacySignIn: !env.flags.designDirectionLatched)
         }
     }
 
@@ -641,8 +562,6 @@ struct RootView: View {
     @Environment(Settings.self) private var settings
     @Environment(TrainCoordinator.self) private var train
     @Environment(\.launchInterrupt) private var launchInterrupt
-    /// The root's cross-fades (splash, Welcome, the steps, the tabs) are `Theme.Motion.quick`, none under Reduce Motion.
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let glassBlur: GlassBlur = {
         #if DEBUG
@@ -661,10 +580,10 @@ struct RootView: View {
             if let screen = DebugScreen.requested {
                 screen.view
             } else {
-                content
+                root
             }
             #else
-            content
+            root
             #endif
         }
         .environment(\.glassEnabled, env.flags.usesGlass(designRyft: designRyft))
@@ -672,35 +591,22 @@ struct RootView: View {
         .environment(\.tabPresentations, env.tabPresentations)
         // "Send to RYFT" on the refresh Details sheet (Today's error card).
         .environment(\.reportProblemDestination, reportProblem)
-        // A sheet or cover never slides over the launch sequence: it skips it, or hands off at once (ADR 0017).
-        .onChange(of: presentsSomething, initial: true) { _, presents in
+        .onChange(of: presentationPolicy.presentsSomething, initial: true) { _, presents in
             if presents { launchInterrupt(.presentation) }
         }
     }
 
-    /// Everything RootView presents. A new root sheet or cover joins this list (ADR 0017).
-    private var presentsSomething: Bool {
-        presentsOtherRoot || env.tabPresentations.isOccupied || (allowsAnalyticsAsk && onboarding.showsAnalyticsAsk)
+    private var presentationPolicy: AppRootPresentationPolicy {
+        AppRootPresentationPolicy(env: env, screens: screens, state: state, auth: auth, settings: settings,
+                                  train: train, usesProfileSheet: true)
     }
 
-    /// Every root sheet or cover but the analytics question.
-    private var presentsOtherRoot: Bool {
-        onboarding.accountHint != nil || train.live != nil || auth.needsNewPassword || onboarding.sheetStep != nil
-            || screens.importer.flow != nil || screens.importer.showsUnavailable || screens.recoveryCheckin.isPresentingSheet
-            || state.showsProfile || state.showsQuickLog || state.quickLogDestination != nil
-    }
-
-    /// Also wait for root requests that are still opening.
-    private var allowsAnalyticsAsk: Bool {
-        PlatformConfig.isComplete && auth.state == .signedIn && !needsHealthIntro
-            && !presentsOtherRoot && !onboarding.isPresentingBodyDetails && !train.showsStart && train.summary == nil
-    }
-
-    /// The gate sheet or Apple Health primer on a phone that already reached the tabs.
-    private var afterFirstRunAnalyticsStep: OnboardingStepName? {
-        guard !settings.demoMode, auth.state == .signedIn, !onboarding.isFirstRun else { return nil }
-        if let step = onboardingSheetStep { return OnboardingStepName(step) }
-        return needsHealthIntro ? .health : nil
+    private var root: some View {
+        AppRootContent(usesProfileSheet: true) {
+            WelcomeView().safeAreaInset(edge: .top) { importSignInNote }
+        } tabs: {
+            RootTabs()
+        }
     }
 
     /// Report a problem, pre-filled with what failed, pushed onto the Details sheet's stack.
@@ -712,86 +618,188 @@ struct RootView: View {
         }
     }
 
-    private var content: some View {
+    /// E6: a file opened while signed out waits in memory for the sign-in.
+    @ViewBuilder private var importSignInNote: some View {
+        if screens.importer.hasFileForSignIn {
+            InlineMessage(message: String(localized: "Your file is ready. Sign in to continue.",
+                                          comment: "Training import E6: a file was opened while signed out."),
+                          systemImage: "doc.text")
+                .padding(.horizontal, Theme.Metrics.screenPadding)
+        }
+    }
+}
+
+/// The presentation rules shared by the launch interrupt and the account gates.
+@MainActor
+private struct AppRootPresentationPolicy {
+    let env: AppEnvironment
+    let screens: ScreenModels
+    let state: AppState
+    let auth: AuthService
+    let settings: Settings
+    let train: TrainCoordinator
+    let usesProfileSheet: Bool
+
+    private var onboarding: OnboardingCoordinator { screens.onboarding }
+    var needsHealthIntro: Bool { onboarding.isDue(.health) }
+
+    /// Everything RootView presents. A new root sheet or cover joins this list (ADR 0017).
+    var presentsSomething: Bool {
+        presentsOtherRoot || env.tabPresentations.isOccupied || (allowsAnalyticsAsk && onboarding.showsAnalyticsAsk)
+    }
+
+    /// Every root sheet or cover but the analytics question.
+    private var presentsOtherRoot: Bool {
+        onboarding.accountHint != nil || train.live != nil || onboarding.sheetStep != nil
+            || (!env.flags.designDirectionLatched && auth.needsNewPassword)
+            || screens.importer.flow != nil || screens.importer.showsUnavailable || screens.recoveryCheckin.isPresentingSheet
+            || (usesProfileSheet && (state.showsProfile || state.showsQuickLog || state.quickLogDestination != nil))
+    }
+
+    /// Also wait for root requests that are still opening.
+    var allowsAnalyticsAsk: Bool {
+        PlatformConfig.isComplete && auth.state == .signedIn && !needsHealthIntro
+            && !presentsOtherRoot && !onboarding.isPresentingBodyDetails && !train.showsStart && train.summary == nil
+    }
+
+    /// The gate sheet or Apple Health primer on a phone that already reached the tabs.
+    var afterFirstRunAnalyticsStep: OnboardingStepName? {
+        guard !settings.demoMode, auth.state == .signedIn, !onboarding.isFirstRun else { return nil }
+        if let step = onboardingSheetStep { return OnboardingStepName(step) }
+        return needsHealthIntro ? .health : nil
+    }
+
+    /// Give a check-in or a finishing workout room to close before presenting the existing consent sheet.
+    var onboardingSheetStep: OnboardingCoordinator.Step? {
+        guard !onboarding.isPresentingBodyDetails, !screens.recoveryCheckin.isPresentingSheet,
+              !env.recoveryCheckinEnabled || train.summary == nil else { return nil }
+        return onboarding.sheetStep
+    }
+}
+
+/// Both designs share session restoration, the onboarding coordinator, and gate presentation.
+struct AppRootContent<SignedOut: View, Tabs: View, Gate: View>: View {
+    @Environment(\.appEnvironment) private var env
+    @Environment(ScreenModels.self) private var screens
+    @Environment(AppState.self) private var state
+    @Environment(AuthService.self) private var auth
+    @Environment(Settings.self) private var settings
+    @Environment(TrainCoordinator.self) private var train
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    let usesProfileSheet: Bool
+    let direction: Bool
+    @ViewBuilder let signedOut: () -> SignedOut
+    @ViewBuilder let tabs: () -> Tabs
+    @ViewBuilder let gate: (AppRootGate) -> Gate
+
+    init(usesProfileSheet: Bool, direction: Bool = false, @ViewBuilder gate: @escaping (AppRootGate) -> Gate,
+         @ViewBuilder signedOut: @escaping () -> SignedOut, @ViewBuilder tabs: @escaping () -> Tabs) {
+        self.usesProfileSheet = usesProfileSheet
+        self.direction = direction
+        self.gate = gate
+        self.signedOut = signedOut
+        self.tabs = tabs
+    }
+
+    private var onboarding: OnboardingCoordinator { screens.onboarding }
+    private var presentationPolicy: AppRootPresentationPolicy {
+        AppRootPresentationPolicy(env: env, screens: screens, state: state, auth: auth, settings: settings,
+                                  train: train, usesProfileSheet: usesProfileSheet)
+    }
+    private var needsHealthIntro: Bool { presentationPolicy.needsHealthIntro }
+    private var milestone: OnboardingCoordinator.DirectionMilestone? { direction ? onboarding.directionMilestone : nil }
+    // Auth publishes the new session before the account-change hook resets the old onboarding phase.
+    private var waitsForDirectionAccount: Bool { direction && !onboarding.ownsCurrentAccount }
+    private var visibleFirstRunScreen: FirstRunStep? { !waitsForDirectionAccount && milestone == nil ? onboarding.firstRunScreen : nil }
+    private var stepTransition: AnyTransition {
+        direction ? .directionOnboarding(back: onboarding.firstRunReturnPath.count > 1, reduceMotion: reduceMotion) : .opacity
+    }
+    private var profileSheetUp: Bool { usesProfileSheet && state.showsProfile }
+
+    var body: some View {
         ZStack {
             if !PlatformConfig.isComplete {
                 MisconfiguredBuildView()
             } else if settings.demoMode {
-                tabs.transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
+                tabContent.transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
             } else {
                 // Nothing personal is built before there is a session. Every screen but the
                 // splash opens the launch barrier.
                 switch auth.state {
                 case .restoring: SplashView().transition(.opacity)
                 case .signedOut:
-                    WelcomeView()
-                        .safeAreaInset(edge: .top) { importSignInNote }
+                    signedOut()
                         .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
                 // The account's first run waits for the platform's answer: no flash of the tabs.
-                case .signedIn where onboarding.holdsFirstRun: SplashView(firstRun: true).transition(.opacity)
+                case .signedIn where waitsForDirectionAccount || onboarding.holdsFirstRun:
+                    SplashView(firstRun: true).transition(.opacity)
+                case .signedIn where milestone != nil:
+                    if let milestone {
+                        gate(.directionMilestone(milestone, onboarding)).id(milestone)
+                            .transition(stepTransition).onAppear(perform: LaunchSignpost.screenAppeared)
+                    }
                 case .signedIn where onboarding.flowStep != nil:
-                    OnboardingFlowView(model: onboarding).transition(.opacity)
+                    gate(.flow(onboarding)).transition(stepTransition)
                         .onAppear(perform: LaunchSignpost.screenAppeared)
                 // The first run's usage analytics question, on its own, before Apple Health (decision B).
                 case .signedIn where onboarding.firstRunScreen == .analytics:
                     let account = AccountBinding(env)
-                    AnalyticsOptInStepView(progress: onboarding.progress(for: .analytics),
-                                           back: onboarding.firstRunBackAction(from: .analytics), answer: { share in
+                    gate(.analytics(onboarding.progress(for: .analytics), onboarding.firstRunBackAction(from: .analytics), sheetOwner: nil) { share in
                         guard onboarding.showsAnalyticsStep else { return }
                         onboarding.answerAnalytics(share, for: account)
                     })
-                        .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
+                        .transition(stepTransition).onAppear(perform: LaunchSignpost.screenAppeared)
                 case .signedIn where onboarding.firstRunScreen == .crashReports:
                     let account = AccountBinding(env)
-                    CrashReportsOptInStepView(progress: onboarding.progress(for: .crashReports),
-                                              back: onboarding.firstRunBackAction(from: .crashReports)) { answer in
+                    gate(.crashReports(onboarding.progress(for: .crashReports), onboarding.firstRunBackAction(from: .crashReports)) { answer in
                         guard onboarding.showsCrashReportsStep else { return }
                         onboarding.answerCrashReports(answer, for: account)
-                    }
-                    .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
+                    })
+                    .transition(stepTransition).onAppear(perform: LaunchSignpost.screenAppeared)
                 case .signedIn where onboarding.firstRunScreen == .health || (!onboarding.isFirstRun && needsHealthIntro):
-                    HealthPermissionView(progress: onboarding.progress(for: .health),
-                                         back: onboarding.firstRunBackAction(from: .health),
-                                         answered: { onboarding.healthIntroAnswered($0) })
-                        .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
+                    gate(.health(onboarding.progress(for: .health), onboarding.firstRunBackAction(from: .health)) {
+                        onboarding.healthIntroAnswered($0)
+                    })
+                        .transition(stepTransition).onAppear(perform: LaunchSignpost.screenAppeared)
                 case .signedIn where onboarding.firstRunScreen == .notifications:
-                    NotificationPrimer(style: .screen, push: screens.push, progress: onboarding.progress(for: .notifications),
-                                       back: onboarding.firstRunBackAction(from: .notifications))
-                        .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
+                    gate(.notifications(screens.push, onboarding.progress(for: .notifications),
+                                        onboarding.firstRunBackAction(from: .notifications)))
+                        .transition(stepTransition).onAppear(perform: LaunchSignpost.screenAppeared)
                 // After the permission primers, once: the chosen trackers' setup (`devices.setup`).
                 case .signedIn where onboarding.firstRunScreen == .trackerSetup:
-                    TrackerSetupStepView(model: onboarding, progress: onboarding.progress(for: .trackerSetup),
-                                         back: onboarding.firstRunBackAction(from: .trackerSetup))
-                        .transition(.opacity)
+                    gate(.trackerSetup(onboarding, onboarding.progress(for: .trackerSetup),
+                                       onboarding.firstRunBackAction(from: .trackerSetup)))
+                        .transition(stepTransition)
                         .onAppear(perform: LaunchSignpost.screenAppeared)
-                case .signedIn: tabs.transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
+                case .signedIn: tabContent.transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
                 }
             }
         }
         .animation(rootFade, value: settings.demoMode ? .signedIn : auth.state)
         .animation(rootFade, value: needsHealthIntro)
-        .animation(rootFade, value: onboarding.firstRunScreen)
-        .onChange(of: afterFirstRunAnalyticsStep, initial: true) { _, step in
+        .animation(rootFade, value: visibleFirstRunScreen)
+        .animation(rootFade, value: milestone)
+        .animation(nil, value: direction ? AccountBinding(env) : nil)
+        .onChange(of: presentationPolicy.afterFirstRunAnalyticsStep, initial: true) { _, step in
             if let step { env.analytics.track(.onboardingStep(step)) }
         }
         // The step on screen, full screen or as the sheet: after Agree and continue, the agree line's `shown`.
-        .onChange(of: onboarding.flowStep ?? onboardingSheetStep) { _, step in onboarding.stepShown(step) }
+        .onChange(of: onboarding.flowStep ?? presentationPolicy.onboardingSheetStep) { _, step in onboarding.stepShown(step) }
         // The first run's counted screen keeps its slot on show.
-        .onChange(of: onboarding.firstRunScreen, initial: true) { _, step in onboarding.firstRunScreenShown(step) }
+        .onChange(of: visibleFirstRunScreen, initial: true) { _, step in onboarding.firstRunScreenShown(step) }
         // "This is a new RYFT account": once, before the steps.
         .sheet(item: Binding(get: { onboarding.accountHint }, set: { if $0 == nil { onboarding.keepThisAccount() } })) { hint in
-            AccountHintSheet(hint: hint, emailSignIn: auth.authEntry.emailEnabled, busy: onboarding.checkingSwitch == .hint,
-                             keep: { onboarding.keepThisAccount() }, useOther: { await onboarding.useOtherAccount() })
-                // An email-only account in a build without email sign-in: the warning first (RFT-195).
-                .accountSwitchWarning(onboarding, origin: .hint)
+            gate(.accountHint(hint, onboarding, emailSignIn: auth.authEntry.emailEnabled, owner: AccountBinding(env)))
                 .hydrationScanSurface()
                 .presentedRoot()
         }
         // The live workout, from Today, Strain or the Live Activity. While the Profile sheet is up (`app.structure_v2`)
         // the sheet presents it: a Live Activity's or Siri's resume would otherwise set `live` under the sheet, unseen.
-        .liveSessionCover(train, active: !state.showsProfile)
+        .liveSessionCover(train, active: !profileSheetUp)
         // A password-reset link signed the user in; ask for the new password now.
-        .sheet(isPresented: Bindable(auth).needsNewPassword) {
+        .sheet(isPresented: Binding(get: { !direction && auth.needsNewPassword },
+                                    set: { if !direction { auth.needsNewPassword = $0 } })) {
             SetNewPasswordView(mode: .recovery).hydrationScanSurface().presentedRoot()
         }
         .environment(\.hydrationScan, screens.hydrationScan)
@@ -800,49 +808,25 @@ struct RootView: View {
     /// One screen of the root replacing another (PR 6 A G10): `quick`, or none under Reduce Motion.
     private var rootFade: Animation? { Theme.Motion.respecting(reduceMotion, Theme.Motion.quick) }
 
-    /// After sign-in, explain Apple Health before iOS asks. The first run's count reads the same predicate.
-    private var needsHealthIntro: Bool {
-        onboarding.isDue(.health)
-    }
-
-    private var onboarding: OnboardingCoordinator { screens.onboarding }
-
-    /// Give a check-in or a finishing workout room to close before presenting the existing consent sheet.
-    private var onboardingSheetStep: OnboardingCoordinator.Step? {
-        guard !onboarding.isPresentingBodyDetails, !screens.recoveryCheckin.isPresentingSheet,
-              !env.recoveryCheckinEnabled || train.summary == nil else { return nil }
-        return onboarding.sheetStep
-    }
-
-    /// The tabs: a workout asked for from the home screen, Siri or the control starts here.
-    private var tabs: some View {
+    /// A workout asked for from the Home Screen, Siri or the control starts when the tabs appear.
+    private var tabContent: some View {
         tabBar
-            .onAppear { Task { await WorkoutLauncher.tabsAppeared() } }
+            .onAppear { Task { await WorkoutLauncher.tabsAppeared(coordinator: train) } }
             .onDisappear { WorkoutLauncher.tabsDisappeared() }
             .onAppear { env.analytics.track(.screenViewed(AnalyticsScreen(state.selectedTab))) }
     }
 
-    /// E6: a file opened while signed out waits in memory for the sign-in.
-    @ViewBuilder
-    private var importSignInNote: some View {
-        if screens.importer.hasFileForSignIn {
-            InlineMessage(message: String(localized: "Your file is ready. Sign in to continue.",
-                                          comment: "Training import E6: a file was opened while signed out."),
-                          systemImage: "doc.text")
-                .padding(.horizontal, Theme.Metrics.screenPadding)
-        }
-    }
-
     private var tabBar: some View {
-        RootTabs()
+        tabs()
             // The training import: one cover for My Plans, Profile → Data and "Open in" (ui.md §2). While the Profile
             // sheet is up (`app.structure_v2`) it presents them itself: a presenter under a sheet can't.
-            .importPresentations(screens.importer, active: !state.showsProfile)
+            .importPresentations(screens.importer, active: !profileSheetUp)
             // From now on this account's gates are sheets, not the full-screen flow.
             .onAppear { onboarding.reachedTabs() }
             .afterFirstRunSheet(onboarding: onboarding, env: env,
-                                gate: { state.showsProfile ? nil : onboardingSheetStep },
-                                allowsAsk: { allowsAnalyticsAsk })
+                                gate: { profileSheetUp ? nil : presentationPolicy.onboardingSheetStep },
+                                allowsAsk: { presentationPolicy.allowsAnalyticsAsk },
+                                content: gate)
     }
 }
 

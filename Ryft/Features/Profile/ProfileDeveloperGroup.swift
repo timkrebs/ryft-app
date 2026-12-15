@@ -11,10 +11,6 @@ struct ProfileDeveloperGroup: View {
     @Environment(AppState.self) private var state
     @Environment(Settings.self) private var settings
     private let apiStatus = APIStatus.shared
-    /// "Open the Direction prototype" was tapped: the row explains how to relaunch.
-    @State private var directionNoteShown = false
-    private static let directionNote = "Close RYFT from the app switcher and open it again"
-
     /// Explicit: Swift 6.2 (Xcode 26) makes the memberwise init private because of `apiStatus` (docs/CI.md → Free runner).
     init(model: ProfileViewModel) {
         self.model = model
@@ -65,14 +61,6 @@ struct ProfileDeveloperGroup: View {
             }
             GroupedRow.action(Text(verbatim: "Test connection"), systemImage: "network", busy: model.testingConnection) {
                 Task { await model.testConnection() }
-            }
-            // The Direction prototype (docs/work/2026-12-12-direction-ui/entry.md §2.4): the next launch opens it. Never exit
-            // here: a swipe-away first takes the app to the background, which saves pending writes and finishes uploads.
-            GroupedRow.action(Text(verbatim: "Open the Direction prototype"),
-                              detail: directionNoteShown ? Text(verbatim: Self.directionNote) : nil) {
-                DirectionDefaults.standard.set(true, forKey: DirectionDefaults.prototypeKey)
-                directionNoteShown = true
-                AccessibilityNotification.Announcement(Self.directionNote).post()
             }
         } footer: {
             FooterStack {

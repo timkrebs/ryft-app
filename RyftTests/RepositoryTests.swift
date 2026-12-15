@@ -225,6 +225,70 @@ struct RepositoryFreshnessTests {
         #expect(api.count("day") == 2)
     }
 
+    @Test func aLaterFetchCanReplaceAScoreWithAnEarlierCalculationTime() async throws {
+        let api = MockPlatformAPI()
+        let (repo, clock, _) = makeRepo(api: api)
+        let date = clock.now()
+        let remote = try await MockDataSource.shared.day(date)
+        let computedAt = try #require(remote.score.computedAt)
+        var cached = remote
+        cached.score.computedAt = computedAt.addingTimeInterval(3_600)
+        cached.score.recovery = 12
+        await repo.store(detail: cached).committed()
+
+        clock.advance(by: .seconds(6 * 60))
+        try await repo.refreshDay(date)
+        #expect(repo.latestScore(remote.score.day)?.computedAt == computedAt)
+        #expect(repo.latestScore(remote.score.day)?.recovery == remote.score.recovery)
+        #expect(repo.detailFetchedAt(remote.score.day) == clock.now())
+        try await repo.refreshDay(date)
+        #expect(api.count("day") == 1)
+    }
+
+    #if DEBUG
+    @Test(.timeLimit(.minutes(1)))
+    func aLateDetailKeepsTheNewerRangeScoreAndRefreshesTheOtherFields() async throws {
+        let api = MockPlatformAPI(recoveryDemo: .checkin)
+        api.recoveryTimeZone = Calendar.current.timeZone.identifier
+        let (repo, clock, _) = makeRepo(api: api)
+        let date = clock.now()
+        let day = DayFormat.string(from: date)
+        let captured = Gate()
+        let release = Gate()
+        api.beforeDayAnswer = {
+            await captured.open()
+            await release.wait()
+        }
+        let late = Task { try await repo.refreshDay(date, mode: .latest) }
+        await captured.wait()
+
+        // The held detail was read while the demo withheld wearable recovery for Today.
+        // Once the day ends, the range serves that day's wearable recovery.
+        clock.advance(by: .seconds(24 * 3_600))
+        let rangeFetchedAt = clock.now()
+        do {
+            try await repo.refreshHistory(from: shift(date, -1), to: date, mode: .latest)
+        } catch {
+            await release.open()
+            throw error
+        }
+        let recovered = repo.newestScore(day)?.recovery
+        #expect(recovered != nil)
+        #expect(repo.scoreFetchedAt(day) == rangeFetchedAt)
+        #expect(repo.detailFetchedAt(day) == nil)
+        clock.advance(by: .seconds(60))
+        await release.open()
+        _ = try await late.value
+
+        #expect(repo.scoreFetchedAt(day) == rangeFetchedAt)
+        #expect(repo.detailFetchedAt(day) == clock.now())
+        #expect(repo.isDetailFresh(day))
+        let detail = try #require(repo.day(day))
+        #expect(detail.score.recovery == recovered)
+        #expect(detail.score == repo.newestScore(day))
+    }
+    #endif
+
     @Test func aPastDayFetchedAfterItEndedIsFreshForADay() async throws {
         let api = MockPlatformAPI()
         let (repo, clock, _) = makeRepo(api: api)
@@ -453,6 +517,43 @@ struct RepositoryStorageTests {
         #expect(try json(store.document([SessionSummary].self, key: "s")) == json(sessions))
         store.removeDocument(key: "s")
         #expect(store.document([SessionSummary].self, key: "s") == nil)
+    }
+}
+
+/// A detail requested before a range read keeps the range's score (request order), unless the detail's score was computed
+/// later: a rescore between the two reads must not be lost (class 2, stale state; flag off too).
+@Suite("Read model: a late detail against a later range")
+@MainActor
+struct LateDetailScoreTests {
+    private func apply(range rangeAt: TimeInterval, detail detailAt: TimeInterval) async throws -> (row: DailyScore?, detail: DailyScore?) {
+        let store = TrainStore(inMemory: true)
+        let context = ModelContext(store.container)
+        var receipt = WriteReceipt()
+        let remote = try await MockDataSource.shared.day(MockData.today)
+        let base = remote.score.computedAt ?? MockData.today
+        var range = remote.score
+        range.computedAt = base.addingTimeInterval(rangeAt)
+        range.recovery = 40
+        var late = remote
+        late.score.computedAt = base.addingTimeInterval(detailAt)
+        late.score.recovery = 70
+        ReadModelWrites.apply(.scores([range]), in: context, now: MockData.today, into: &receipt)
+        ReadModelWrites.apply(.detail(late, keepsScore: true), in: context, now: MockData.today, into: &receipt)
+        let day = remote.score.day
+        let row = try #require(try context.fetch(FetchDescriptor<CachedDay>()).first { $0.day == day })
+        return (WireCoding.decode(DailyScore.self, row.scoreData), WireCoding.decode(DayDetail.self, row.detailData)?.score)
+    }
+
+    @Test func aDetailComputedLaterKeepsItsScore() async throws {
+        let stored = try await apply(range: 0, detail: 3_600)
+        #expect(stored.row?.recovery == 70 && stored.detail?.recovery == 70, "the rescore stays: \(stored)")
+    }
+
+    @Test func aDetailNotComputedLaterTakesTheRangeScore() async throws {
+        for detailAt: TimeInterval in [0, -3_600] {
+            let stored = try await apply(range: 0, detail: detailAt)
+            #expect(stored.row?.recovery == 40 && stored.detail?.recovery == 40, "request order: \(stored)")
+        }
     }
 }
 

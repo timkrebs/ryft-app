@@ -889,12 +889,20 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         return days.map { $0.day == today ? withoutWearableRecovery($0) : $0 }
     }
 
+    #if DEBUG
+    var beforeDayAnswer: (@Sendable () async -> Void)?
+    #endif
+
     func day(_ date: Date) async throws -> DayDetail {
         try enter("day")
         var detail = try await screens.day(date)
+        detail.workouts = lock.withLock { detail.workouts.map { ratedWorkouts[$0.id] ?? $0 } }
         if recoveryDemo == .checkin, detail.score.day == recoveryClock.day(at: now()) {
             detail.score = withoutWearableRecovery(detail.score)
         }
+        #if DEBUG
+        await beforeDayAnswer?()
+        #endif
         return detail
     }
 
@@ -1109,12 +1117,20 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         #endif
     }
 
+    #if DEBUG
+    var beforeWorkoutRating: (@Sendable () async -> Void)?
+    #endif
+
     func putWorkoutRPE(id: UUID, _ body: WorkoutRPEPut) async throws -> Workout {
         try enter("putWorkoutRPE")
         if let allowed = APIClient.recoveryRequestAllowed, !(await allowed()) { throw CancellationError() }
         let rating = body.sessionRpe
         guard (1...10).contains(rating), (rating * 2).rounded() == rating * 2 else { throw APIError.http(422, "") }
         var workout = try await workoutForRating(id)
+        #if DEBUG
+        await beforeWorkoutRating?()
+        #endif
+        try Task.checkCancellation()
         workout.sessionRpe = rating
         workout.sessionRpeLoad = Int(((workout.duration / 60).rounded() * rating).rounded())
         let saved = workout

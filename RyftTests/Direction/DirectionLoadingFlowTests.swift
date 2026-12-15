@@ -71,7 +71,7 @@ extension DirectionStateFlowTests {
         case .profile: return nodes.contains { $0.identifier == "direction.profile.plus" }
         case .ryftPlus: return nodes.contains { $0.identifier == "direction.plus.yearly" }
         case .recoveryDetail:
-            let drivers = DirectionDetailFormat.text("what_moved_it")
+            let drivers = DirectionDetailFormat.text("live_baseline_comparison")
             return nodes.contains { $0.label == drivers && $0.traits.contains(.header) }
         case .sleepDetail: return nodes.contains { $0.label.contains(DirectionDetailFormat.text("stages")) }
         case .selectActivity: return nodes.contains { $0.label.contains(DirectionDetailFormat.text("outdoor_run")) }

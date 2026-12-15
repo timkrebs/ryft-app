@@ -46,16 +46,19 @@ final class HealthOnboardingViewModel {
     var isRequesting: Bool { phase == .requesting }
 
     /// The system sheet. HealthKit never says what was allowed for reading, only that it was answered.
-    func connect() async {
-        guard machine.enter(.requesting) else { return }
+    func connect(isCurrent: () -> Bool = { true }) async {
+        guard isCurrent(), machine.enter(.requesting) else { return }
         // The step's result goes through the coordinator: only a first run's answer is one (Codex r1, finding 4).
         answered(.continued)
         do {
             env.analytics.track(.healthAccessRequested)
             try await env.health.requestAuthorization()
+            guard isCurrent() else { return }
             let answered = await env.health.accessStatus() != .notAsked
+            guard isCurrent() else { return }
             machine.enter(answered ? .granted : .denied)
         } catch {
+            guard isCurrent() else { return }
             machine.enter(.denied)
         }
         if phase == .granted { machine.enter(.firstSync) }

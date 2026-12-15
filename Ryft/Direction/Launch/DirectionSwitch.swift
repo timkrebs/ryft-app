@@ -1,11 +1,10 @@
-// Whether this launch runs the Direction prototype or the current app (entry.md §2.2). A pure decision over the launch
-// arguments and the prototype's stored setting; it never writes.
+// Debug launch argument parsing for the Direction flag and fixture mode.
 #if DEBUG
 import Foundation
 
 enum DirectionSwitch {
     /// The branch default: on. The owner prompt (docs/work/2026-12-12-direction-ui/owner-prompt.md → "Entry: how it runs
-    /// on the iPhone") asks that a launch from the Home Screen opens the prototype until it is switched off.
+    /// on the iPhone") asks that a launch from the Home Screen opens Direction until it is switched off.
     static let branchDefault = true
 
     /// The override for one launch: `-RyftDirection 1|0` (also YES/NO and true/false).
@@ -13,30 +12,23 @@ enum DirectionSwitch {
     /// Every prototype launch argument starts with this: `-DirectionScenario`, `-DirectionStart`.
     static let argumentPrefix = "-Direction"
 
-    /// Decides from the top down:
-    /// 1. `-RyftDirection 1|0` (YES/NO, true/false): that value. Any other value decides nothing here.
-    /// 2. Any `-Direction…` argument: on.
-    /// 3. Any remaining non-system argument: off. This is the harness rule (entry.md R7, decision O1): every UI test,
-    ///    `scripts/screenshots.sh`, `ui-shots` and `-RyftScreen` capture passes arguments (`-demoMode YES`), and they must
-    ///    keep the current app.
-    /// 4. The stored `direction.prototype`, if present.
-    /// 5. `branchDefault`.
-    ///
-    /// `arguments` is the whole argument vector as `ProcessInfo.processInfo.arguments` gives it: argv[0], the executable,
-    /// first, and it is never read as an argument. A test passes an executable path first too.
-    static func isOn(arguments: [String], defaults: DirectionDefaults) -> Bool {
+    /// Debug precedence: explicit launch argument, Developer override, harness, cached remote, build default.
+    /// The full argument vector includes the executable at index zero.
+    static func launchValue(arguments: [String], local: Bool?, remote: Bool?) -> Bool {
         let launch = appArguments(arguments.dropFirst())
         if let index = launch.firstIndex(of: overrideArgument), index + 1 < launch.count,
            let value = boolValue(launch[index + 1]) {
             return value
         }
-        if launch.contains(where: { $0.hasPrefix(argumentPrefix) }) {
-            return true
-        }
-        if otherArgumentCount(launch) > 0 {
-            return false
-        }
-        return defaults.bool(forKey: DirectionDefaults.prototypeKey) ?? branchDefault
+        if let local { return local }
+        if launch.contains(where: { $0.hasPrefix(argumentPrefix) }) { return true }
+        if otherArgumentCount(launch) > 0 { return false }
+        return remote ?? branchDefault
+    }
+
+    static func requestsFixtures(_ arguments: [String]) -> Bool {
+        let launch = appArguments(arguments.dropFirst())
+        return launch.contains(DirectionLaunchOptions.scenarioArgument) || launch.contains(DirectionLaunchOptions.startArgument)
     }
 
     /// `1`/`0`, `YES`/`NO`, `true`/`false` (any case); nil for anything else.

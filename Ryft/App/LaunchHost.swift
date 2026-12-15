@@ -36,6 +36,32 @@ struct LaunchHost<Root: View>: View {
     }
 }
 
+/// The process-latched choice under LaunchHost. A Debug capture selects a fixture only inside the Direction branch.
+struct AppLaunchRoot: View {
+    private let flags: any FeatureFlagProvider
+
+    init(flags: any FeatureFlagProvider) {
+        self.flags = flags
+    }
+
+    var body: some View {
+        if flags.designDirectionLatched {
+            #if DEBUG
+            if DirectionSwitch.requestsFixtures(ProcessInfo.processInfo.arguments) {
+                DirectionRoot()
+                    .onAppear(perform: LaunchSignpost.screenAppeared)
+            } else {
+                DirectionLiveRoot()
+            }
+            #else
+            DirectionLiveRoot()
+            #endif
+        } else {
+            RootView()
+        }
+    }
+}
+
 extension EnvironmentValues {
     /// Tests: `LaunchOverlay` draws this moment of the sequence instead of its timeline's frame dates, so a hosted window
     /// can hold the matched move at its landing (`LaunchLandingHostedTests`). Always nil in the app.

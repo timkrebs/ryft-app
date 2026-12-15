@@ -19,15 +19,19 @@ struct DirectionTabPage<Content: View>: View {
     private let status: DirectionSyncStatus?
     private let tab: DirectionTab
     @Environment(\.locale) private var locale
+    @Environment(\.timeZone) private var timeZone
     private let day: Date
+    private let calendar: Calendar
     private let content: Content
 
     /// - Parameters:
     ///   - day: the calendar day under the wordmark, unless a status line replaces it.
-    init(_ tab: DirectionTab, day: Date, status: DirectionSyncStatus? = nil, @ViewBuilder content: () -> Content) {
+    init(_ tab: DirectionTab, day: Date, calendar: Calendar = DirectionDetailFormat.utcCalendar,
+         status: DirectionSyncStatus? = nil, @ViewBuilder content: () -> Content) {
         self.status = status
         self.tab = tab
         self.day = day
+        self.calendar = calendar
         self.content = content()
     }
 
@@ -50,9 +54,12 @@ struct DirectionTabPage<Content: View>: View {
             .padding(.trailing, DirectionTodayMetrics.avatarInset)
             Group {
                 if let status {
-                    DirectionDetailState(status.text(locale: locale), tint: status.tint,
+                    DirectionDetailState(status.text(locale: locale, timeZone: timeZone), tint: status.tint,
                                          style: .label, spacing: DirectionStateMetrics.statusGap)
-                } else { Text(String(DirectionDetailFormat.dayLabel(day, locale: locale))).directionText(.label).foregroundStyle(DirectionColor.muted) }
+                } else {
+                    Text(String(DirectionDetailFormat.dayLabel(day, locale: locale, calendar: calendar)))
+                        .directionText(.label).foregroundStyle(DirectionColor.muted)
+                }
             }
                 .padding(.top, DirectionTodayMetrics.headerGap)
                 .frame(minHeight: DirectionTodayMetrics.dateHeight, alignment: .topLeading)
@@ -78,7 +85,13 @@ struct DirectionProfileAvatar: View {
     @Environment(\.directionProfileInitials) private var initials
 
     var body: some View {
-        Text(String(initials)).directionText(.captionStrong)
+        Group {
+            if initials.isEmpty {
+                DirectionIconView(.user, size: DirectionControlMetrics.tabIcon)
+            } else {
+                Text(String(initials)).directionText(.captionStrong)
+            }
+        }
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(minWidth: DirectionSurfaceMetrics.bannerTile, minHeight: DirectionSurfaceMetrics.bannerTile)
             .background(DirectionTodayMetrics.avatar, in: Circle())

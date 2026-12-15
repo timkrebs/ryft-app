@@ -74,10 +74,13 @@ struct DirectionSleepDial: View {
     private var radius: CGFloat { (diameter - DirectionInstrumentMetrics.sleepTrack) / 2 }
     private var radialInset: CGFloat { (diameter - DirectionInstrumentMetrics.sleepDiameter) / 2 }
     private let inBed: Bool
+    private let isEditable: Bool
 
-    init(bedtime: Binding<Int>, wake: Binding<Int>, inBed: Bool = false, diameter: CGFloat = DirectionInstrumentMetrics.sleepDiameter) {
+    init(bedtime: Binding<Int>, wake: Binding<Int>, inBed: Bool = false, diameter: CGFloat = DirectionInstrumentMetrics.sleepDiameter,
+         isEditable: Bool = true) {
         self.diameter = diameter
         self.inBed = inBed
+        self.isEditable = isEditable
         _bedtime = bedtime
         _wake = wake
     }
@@ -159,8 +162,10 @@ struct DirectionSleepDial: View {
                 .offset(diskOffset)
                 .accessibilityHidden(true)
                 .allowsHitTesting(false)
-            DirectionSleepHandle(time: time, label: isBedtime ? "bedtime" : "wake", space: dialSpace, diameter: diameter)
-                .offset(hitOffset)
+            if isEditable {
+                DirectionSleepHandle(time: time, label: isBedtime ? "bedtime" : "wake", space: dialSpace, diameter: diameter)
+                    .offset(hitOffset)
+            }
         }
         .frame(width: diameter, height: diameter)
     }

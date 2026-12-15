@@ -87,6 +87,8 @@ final class AppState {
 
     /// `status`, with when its flight was asked for (nil: not known).
     func setSyncStatus(_ status: SyncStatus, askedAt: Date?) {
+        // Onboarding can finish applying an earlier flight after the sync poll has stored a newer one.
+        if let askedAt, let current = syncStatusAskedAt, askedAt < current { return }
         syncStatus = status
         syncStatusAskedAt = askedAt
     }

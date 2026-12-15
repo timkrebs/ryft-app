@@ -12,28 +12,38 @@ enum DirectionSleepStage: Int, CaseIterable {
 struct DirectionStageStart {
     let start: CGFloat
     let stage: DirectionSleepStage
+    let end: CGFloat?
 
-    init(start: CGFloat, stage: DirectionSleepStage) {
+    init(start: CGFloat, stage: DirectionSleepStage, end: CGFloat? = nil) {
         self.start = start
         self.stage = stage
+        self.end = end
     }
 }
 
 /// Last night as the sleep card draws it.
 struct DirectionNightData {
-    let score: Int
-    let duration: Duration
-    let bedBy: DateComponents
+    let score: Int?
+    let duration: Duration?
+    let bedBy: DateComponents?
+    let wakeGoal: DateComponents?
     /// The clock times under the hypnogram: asleep, the middle of the night, awake.
     let ticks: [DateComponents]
     let stages: [DirectionStageStart]
 
-    init(score: Int, duration: Duration, bedBy: DateComponents, ticks: [DateComponents], stages: [DirectionStageStart]) {
+    let estimated: Bool
+
+    var hasMeasurements: Bool { score != nil || duration != nil || !stages.isEmpty }
+
+    init(score: Int?, duration: Duration?, bedBy: DateComponents?, ticks: [DateComponents], stages: [DirectionStageStart],
+         estimated: Bool = false, wakeGoal: DateComponents? = nil) {
         self.score = score
         self.duration = duration
         self.bedBy = bedBy
+        self.wakeGoal = wakeGoal
         self.ticks = ticks
         self.stages = stages
+        self.estimated = estimated
     }
 }
 
@@ -41,24 +51,41 @@ struct DirectionTodayData {
     /// The calendar day shown, at 00:00 UTC.
     let day: Date
     let briefingSubtitle: String
-    let recovery: Int
-    let strain: Int
-    let optimalRange: ClosedRange<Int>
-    let hrv: Int
+    let recovery: Int?
+    let recoveryBand: String?
+    let strain: Double?
+    let strainTarget: ClosedRange<Double>?
+    let hrv: Int?
+    let hrvMetric: String?
+    let calibration: String?
+    /// The displayed measurements' day when they come from before Today.
+    let measurementDayCaption: String?
+    let recoverySource: String?
+    let partial: Bool
     /// The HRV change in percent against the comparison period.
-    let hrvDelta: Int
+    let hrvDelta: Int?
     let comparisonDays: Int
     /// Heights of the HRV bars in the 50 pt plot.
     let hrvBars: [CGFloat]
     let night: DirectionNightData
 
-    init(day: Date, briefingSubtitle: String, recovery: Int, strain: Int, optimalRange: ClosedRange<Int>, hrv: Int, hrvDelta: Int, comparisonDays: Int,
-         hrvBars: [CGFloat], night: DirectionNightData) {
+    var hasMeasurements: Bool { recovery != nil || strain != nil || hrv != nil || night.hasMeasurements }
+
+    init(day: Date, briefingSubtitle: String = "", recovery: Int?, strain: Double?, strainTarget: ClosedRange<Double>?,
+         hrv: Int?, hrvDelta: Int?, comparisonDays: Int, hrvBars: [CGFloat], night: DirectionNightData,
+         recoveryBand: String? = nil, hrvMetric: String? = nil, calibration: String? = nil,
+         recoverySource: String? = nil, partial: Bool = false, measurementDayCaption: String? = nil) {
         self.day = day
         self.briefingSubtitle = briefingSubtitle
         self.recovery = recovery
         self.strain = strain
-        self.optimalRange = optimalRange
+        self.strainTarget = strainTarget
+        self.recoveryBand = recoveryBand
+        self.hrvMetric = hrvMetric
+        self.calibration = calibration
+        self.measurementDayCaption = measurementDayCaption
+        self.recoverySource = recoverySource
+        self.partial = partial
         self.hrv = hrv
         self.hrvDelta = hrvDelta
         self.comparisonDays = comparisonDays

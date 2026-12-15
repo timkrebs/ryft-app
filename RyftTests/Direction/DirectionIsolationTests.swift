@@ -30,7 +30,7 @@ enum DirectionIsolationRules {
     }
 
     static let defaultsFile = "Ryft/Direction/Launch/DirectionDefaults.swift"
-    static let iconFile = "Ryft/Direction/Screens/Profile/DirectionSystemAppIcons.swift"
+    nonisolated static let iconFile = "Ryft/Direction/Screens/Profile/DirectionSystemAppIcons.swift"
     // Owner follow-up §2 permits exactly these two reads and this setter on the shared application.
     static let iconAdapter = """
     struct DirectionSystemAppIcons: DirectionAppIconClient {
@@ -212,14 +212,13 @@ enum DirectionIsolationRules {
         return found
     }
 
-    // MARK: all files together: who may write the defaults
+    // MARK: all files together: which actions can write
 
-    /// "Only a user's action writes" as an allowlist (findings S3, S4). The writers are the functions whose body writes the defaults
-    /// (found from `DirectionDefaults.swift`, then every function that calls one outside a button's action, until nothing new is
-    /// found). Every call of a writer must lie inside a `Button`'s action, or inside the body of another function, which then is a
-    /// writer itself. A call anywhere else (an `init`, a property initialiser, `onAppear`, `.task`, `.onChange`, a `body`, a
-    /// `didSet`) is a failure, and so is a lifecycle method that turns out to be a writer.
-    static func writeViolations(_ sources: [Source]) throws -> [String] {
+    /// Begin with the system app icon writer and follow calls to it through other functions. A call at the end of each
+    /// chain must lie inside a button action. A lifecycle method that turns out to be a writer also fails.
+    /// The planted cases pass a defaults writer to exercise the same rule.
+    static func writeViolations(_ sources: [Source], primitivePath: String = iconFile,
+                                primitiveCall: String = #"\.\s*setAlternateIconName\s*\("#) throws -> [String] {
         struct Parsed {
             let source: Source
             let bare: String
@@ -235,15 +234,14 @@ enum DirectionIsolationRules {
                                  functions: functions))
         }
 
-        // The primitives: the functions of DirectionDefaults.swift that call the store's write API.
         var writers: Set<String> = []
-        for file in parsed where file.source.path == defaultsFile {
+        for file in parsed where file.source.path == primitivePath {
             for slice in try DirectionSources.slices(in: file.source.text, startingAt: #"\bfunc\s+\w+"#)
-                where try DirectionSources.contains(#"\.\s*(?:set|removeObject|setValue|register)\s*\("#, in: slice.bare) {
+                where try DirectionSources.contains(primitiveCall, in: slice.bare) {
                 writers.formUnion(try DirectionSources.captures(#"\bfunc\s+(\w+)"#, in: slice.bare).prefix(1))
             }
         }
-        if writers.isEmpty { return ["\(defaultsFile): no function that writes the store was found, so the write rule has nothing to hold"] }
+        if writers.isEmpty { return ["\(primitivePath): no function that performs the write was found"] }
 
         func calls(of name: String, in file: Parsed) throws -> [Int] {
             let ns = file.bare as NSString
@@ -277,18 +275,18 @@ enum DirectionIsolationRules {
             for name in writers.sorted() {
                 for offset in try calls(of: name, in: file) where !inButton(offset, file) && innermost(offset, file) == nil {
                     let line = DirectionSources.line(ofOffset: offset, in: file.bare) + 1
-                    found.append("\(file.source.path):\(line): \(name)(…) writes the defaults outside a Button action and outside a function "
+                    found.append("\(file.source.path):\(line): \(name)(…) writes outside a Button action and outside a function "
                         + "(an init, a property initialiser, a closure of the view's body, an observer): only a user's action may write")
                 }
             }
         }
         for name in writers.intersection(lifecycleNames).sorted() {
-            found.append("\(name) writes the defaults, and the system calls it on its own: only a user's action may write")
+            found.append("\(name) writes, and the system calls it on its own: only a user's action may write")
         }
         return found
     }
 
-    /// The action closures of SwiftUI buttons and the DirectionPrimaryButton that finishes onboarding.
+    /// The action closures of SwiftUI buttons and Direction controls that pass the action directly to a button.
     /// Both trailing actions and explicit action arguments count. Label closures are evaluated during rendering.
     static func buttonActions(in text: String) throws -> [NSRange] {
         let bare = DirectionSources.bare(text)
@@ -306,7 +304,7 @@ enum DirectionIsolationRules {
             return nil
         }
         var ranges: [NSRange] = []
-        for match in try DirectionSources.matches(#"\b(?:Button|DirectionPrimaryButton)\b"#, in: bare) {
+        for match in try DirectionSources.matches(#"\b(?:Button|DirectionPrimaryButton|DirectionSelectRow)\b"#, in: bare) {
             var index = match.range.location + match.range.length
             func skipSpace() {
                 while index < units.count, units[index] == 0x20 || units[index] == 0x0A || units[index] == 0x09 { index += 1 }
@@ -407,7 +405,7 @@ struct DirectionIsolationTests {
         #expect(found.isEmpty, "\(found.count) violations:\n\(found.joined(separator: "\n"))")
     }
 
-    @Test("Only a user's action writes the defaults: every call of a writer is inside a Button action")
+    @Test("Only a user's action can change the system app icon")
     func onlyUserActionsWrite() throws {
         let sources = try DirectionSources.direction().map { DirectionIsolationRules.Source(path: $0.path, text: $0.text) }
         let found = try DirectionIsolationRules.writeViolations(sources)
@@ -422,8 +420,8 @@ struct DirectionIsolationTests {
         let known = ["AppEnvironment", "Settings", "AuthService", "APIClient", "SyncService", "TrainStore", "Repository", "HealthKitManager",
                      "FlagStore", "Analytics", "CrashReporting", "Theme", "MockData", "Signposts", "RootView", "ReadinessSnapshot"]
         #expect(Set(known).isSubset(of: context.appTypes), "missing: \(Set(known).subtracting(context.appTypes).sorted())")
-        #expect(!context.appTypes.contains(where: { $0.hasPrefix("Direction") && $0 != "DirectionHostApp" && $0 != "DirectionNetworkTripwire" }),
-                "the Direction folder was read as app")
+        #expect(context.appTypes.isSuperset(of: ["DirectionLiveRoot", "DirectionLiveInputs"]))
+        #expect(context.appTypes.isDisjoint(with: context.directionTypes), "the Direction view layer was read as app")
         for category in ["api", "sync", "train", "appattest", "auth", "crash-reporting", "launch"] {
             #expect(context.appCategories.contains(category), "no app logger category “\(category)” found")
         }
@@ -469,10 +467,10 @@ struct DirectionIsolationTests {
         #expect(try DirectionSources.synchronizedFolders(pbxproj: pbxproj, target: "Nothing").isEmpty)
     }
 
-    @Test("UserDefaults is named in exactly one file under Ryft/Direction/: DirectionDefaults")
-    func userDefaultsInOneFile() throws {
+    @Test("The Direction view and fixture sources do not use UserDefaults")
+    func userDefaultsAreAbsent() throws {
         let naming = try DirectionSources.direction().filter { try DirectionSources.contains(#"\bUserDefaults\b"#, in: $0.bare) }.map(\.path)
-        #expect(naming == [DirectionIsolationRules.defaultsFile], "\(naming)")
+        #expect(naming.isEmpty, "\(naming)")
     }
 
     @Test("DirectionLog.subsystem is `<bundle id>.direction`, never the app's own subsystem")
@@ -803,7 +801,8 @@ struct DirectionIsolationTests {
 
     private static func writes(_ body: String) throws -> [String] {
         let view = DirectionIsolationRules.Source(path: plantedPath, text: "#if DEBUG\nimport SwiftUI\n\(body)\n#endif\n")
-        return try DirectionIsolationRules.writeViolations([defaultsSource, view])
+        return try DirectionIsolationRules.writeViolations([defaultsSource, view], primitivePath: DirectionIsolationRules.defaultsFile,
+                                                           primitiveCall: #"\.\s*(?:set|removeObject|setValue|register)\s*\("#)
     }
 
     struct PlantedWrite: Sendable, CustomTestStringConvertible {
@@ -846,48 +845,48 @@ struct DirectionIsolationTests {
     }
 
     nonisolated static let notUserActions: [PlantedWrite] = [
-        PlantedWrite(label: "an init", expected: "writes the defaults outside a Button action", body: """
+        PlantedWrite(label: "an init", expected: "writes outside a Button action", body: """
             final class S { init(defaults: DirectionDefaults) { defaults.reset() } }
             """),
-        PlantedWrite(label: "a property initialiser", expected: "writes the defaults outside a Button action", body: """
+        PlantedWrite(label: "a property initialiser", expected: "writes outside a Button action", body: """
             struct S { let defaults: DirectionDefaults
                 let done = defaults.set(true, forKey: "k") }
             """),
-        PlantedWrite(label: "onAppear", expected: "writes the defaults outside a Button action", body: """
+        PlantedWrite(label: "onAppear", expected: "writes outside a Button action", body: """
             struct V: View { let defaults: DirectionDefaults; var body: some View { Color.clear.onAppear { defaults.reset() } } }
             """),
-        PlantedWrite(label: "task", expected: "writes the defaults outside a Button action", body: """
+        PlantedWrite(label: "task", expected: "writes outside a Button action", body: """
             struct V: View { let store: S; var body: some View { Color.clear.task { store.reset() } } }
             final class S { let defaults: DirectionDefaults; func reset() { defaults.reset() } }
             """),
-        PlantedWrite(label: "onChange", expected: "writes the defaults outside a Button action", body: """
+        PlantedWrite(label: "onChange", expected: "writes outside a Button action", body: """
             struct V: View { let defaults: DirectionDefaults; var body: some View {
                 Color.clear.onChange(of: x) { defaults.set(true, forKey: "k") } } }
             """),
-        PlantedWrite(label: "body", expected: "writes the defaults outside a Button action", body: """
+        PlantedWrite(label: "body", expected: "writes outside a Button action", body: """
             struct V: View { let defaults: DirectionDefaults; var body: some View { let _ = defaults.reset(); Color.clear } }
             """),
-        PlantedWrite(label: "didSet", expected: "writes the defaults outside a Button action", body: """
+        PlantedWrite(label: "didSet", expected: "writes outside a Button action", body: """
             final class S { let defaults: DirectionDefaults
                 var scenario = 0 { didSet { defaults.set(true, forKey: "k") } } }
             """),
-        PlantedWrite(label: "a Button's label", expected: "writes the defaults outside a Button action", body: """
+        PlantedWrite(label: "a Button's label", expected: "writes outside a Button action", body: """
             struct V: View { let store: S; var body: some View { Button { } label: { Text(verbatim: "x").onAppear { store.reset() } } } }
             final class S { let defaults: DirectionDefaults; func reset() { defaults.reset() } }
             """),
-        PlantedWrite(label: "viewDidLoad", expected: "viewDidLoad writes the defaults", body: """
+        PlantedWrite(label: "viewDidLoad", expected: "viewDidLoad writes", body: """
             final class C: UIViewController { let defaults: DirectionDefaults
                 override func viewDidLoad() { defaults.reset() } }
             """),
-        PlantedWrite(label: "viewDidAppear", expected: "viewDidAppear writes the defaults", body: """
+        PlantedWrite(label: "viewDidAppear", expected: "viewDidAppear writes", body: """
             final class C: UIViewController { let defaults: DirectionDefaults
                 override func viewDidAppear(_ animated: Bool) { defaults.set(true, forKey: "k") } }
             """),
-        PlantedWrite(label: "makeUIViewController", expected: "makeUIViewController writes the defaults", body: """
+        PlantedWrite(label: "makeUIViewController", expected: "makeUIViewController writes", body: """
             struct R: UIViewControllerRepresentable { let defaults: DirectionDefaults
                 func makeUIViewController(context: Context) -> C { defaults.reset(); return C() } }
             """),
-        PlantedWrite(label: "a helper called from onAppear", expected: "writes the defaults outside a Button action", body: """
+        PlantedWrite(label: "a helper called from onAppear", expected: "writes outside a Button action", body: """
             struct V: View { let defaults: DirectionDefaults
                 func go() { defaults.reset() }
                 var body: some View { Color.clear.onAppear { go() } } }
@@ -900,11 +899,11 @@ struct DirectionIsolationTests {
         #expect(found.contains(planted.expected), "\(planted.label): expected “\(planted.expected)”, got “\(found.isEmpty ? "nothing" : found)”")
     }
 
-    @Test("Control: the write rule has nothing to hold without a writer in DirectionDefaults.swift")
+    @Test("Control: the write rule requires the system app icon writer")
     func theWriteRuleNeedsItsPrimitives() throws {
         let view = DirectionIsolationRules.Source(path: Self.plantedPath, text: "struct V {}")
         let found = try DirectionIsolationRules.writeViolations([view])
-        #expect(found.contains { $0.contains("no function that writes the store") }, "\(found)")
+        #expect(found.contains { $0.contains("no function that performs the write") }, "\(found)")
     }
 
     @Test("Control: a Button's action is found, its label is not")
@@ -915,10 +914,12 @@ struct DirectionIsolationTests {
         Button(action: { e() }) { f() }
         Button { g() }
         DirectionPrimaryButton(title) { store.finishOnboarding() }
+        DirectionSelectRow(title, kind: .radio, selected: true) { picker.selectIcon(icon) }
         """
         let ranges = try DirectionIsolationRules.buttonActions(in: source)
         let ns = source as NSString
-        #expect(ranges.map { ns.substring(with: $0) } == ["{ a() }", "{ c() }", "{ e() }", "{ g() }", "{ store.finishOnboarding() }"])
+        #expect(ranges.map { ns.substring(with: $0) } == ["{ a() }", "{ c() }", "{ e() }", "{ g() }", "{ store.finishOnboarding() }",
+                                                        "{ picker.selectIcon(icon) }"])
     }
 }
 #endif

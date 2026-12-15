@@ -930,3 +930,25 @@ or let an explicitly confirmed `DELETE` use the latest revision, for example by 
 The hydration contract in `docs/API.md` (`feat/hydration`, `c82a734a`) applies the beta gate to both routes and returns a bare 404
 for flag-off reads (lines 6512–6513). An unknown or deleted tag gives the same 404 (6535–6537). DELETE works with the flag off (6516),
 but requires a revision and returns `409 revision_conflict` for a stale one (6631–6635).
+
+## Direction onboarding goals (open, 2026-12-15)
+
+Frame 132:795 offers Get fitter, Prepare for an event, and Sleep and recover better.
+The five writable `PATCH /v1/me` goals cover Build strength and Stay healthy directly.
+Define goal values and recommendation behavior for the other three choices before
+the app enables them. Connected (132:1154) also draws counts of nights, workouts
+and heart-rate days. `GET /v1/me/sync` supplies the latest receipt by kind, so
+Direction shows those receipts. A count would need a defined time window and
+source scope in the sync contract.
+
+## Direction Today (open, 2026-12-15)
+
+1. **Strain as a percent of target (frame 116:494).** `daily_scores.strain` and
+   `strain_target.min/max` use the 0–21 strain scale (`API.md:3339,3376`).
+   The frame calls for a percentage of a target and a target band expressed in
+   percentages. Define the denominator and the percentage conversion, including
+   what to show when there is no target. Today shows the served strain and any
+   applicable target range on the 0–21 scale.
+2. **Goal-to-focus mapping (G1).** `GET /v1/me` gives the selected `goal`.
+   Define which metrics each goal selects, or return recommended focus metrics
+   with their rationale. Today can show measured HRV independently of the goal.

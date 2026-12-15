@@ -19,7 +19,7 @@ enum DirectionProfileFixtures {
     ]
 
     static let birthYear = 1994
-    static let weight = 78
+    static let weight = 78.0
     static let heartRate = 188
     static let sleepNeed = 7 * 60 + 45
     static let reminder = 21 * 60 + 30

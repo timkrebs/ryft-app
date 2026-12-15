@@ -24,12 +24,24 @@ import UserNotifications
 final class NotificationSettingsViewModel {
     private let state: AppState
     private let push: PushRegistrar
+    private let retainsFailedEdits: Bool
 
     /// New server preferences supply the base while outstanding edits cover only the fields they change.
     var prefs: NotificationPrefs {
-        pendingPatches.keys.sorted().reduce(confirmed) { prefs, number in
+        guard observedFor.isCurrent(in: state.env) else { return state.user?.notifications ?? .allOn }
+        let base = failedPatch?.overlay(on: confirmed) ?? confirmed
+        return pendingPatches.keys.sorted().reduce(base) { prefs, number in
             pendingPatches[number]?.overlay(on: prefs) ?? prefs
         }
+    }
+
+    private var failedPatch: NotificationPatch?
+    var draftFailure: NotificationSettingsFailure? { observedFor.isCurrent(in: state.env) ? failure : nil }
+    var canRetry: Bool { draftFailure != nil && failedPatch != nil }
+
+    func retry() async {
+        guard canRetry, let patch = failedPatch, !saving else { return }
+        await save(patch)
     }
 
     private var pendingPatches: [Int: NotificationPatch] = [:]
@@ -63,7 +75,8 @@ final class NotificationSettingsViewModel {
     /// The default window when quiet hours are switched on.
     static let defaultQuietHours = QuietHours(from: "22:30", to: "07:00")
 
-    init(state: AppState, push: PushRegistrar) {
+    init(state: AppState, push: PushRegistrar, retainsFailedEdits: Bool = false) {
+        self.retainsFailedEdits = retainsFailedEdits
         self.state = state
         self.push = push
         let saved = state.user?.notifications
@@ -264,23 +277,48 @@ final class NotificationSettingsViewModel {
     }
 
     private func setQuietHours(_ quiet: QuietHours?) async {
-        guard quiet != prefs.quietHours else { return }
+        guard quiet != prefs.quietHours || failedPatch?.quietHours != nil else { return }
         await save(NotificationPatch(quietHours: .some(quiet)))
+    }
+
+    private func recordFailure(_ failure: NotificationSettingsFailure, patch: NotificationPatch) {
+        self.failure = failure
+        guard retainsFailedEdits else { return }
+        var retained = failedPatch ?? NotificationPatch()
+        if let values = patch.categories {
+            retained.categories = (retained.categories ?? [:]).merging(values) { _, latest in latest }
+        }
+        if let hours = patch.quietHours { retained.quietHours = .some(hours) }
+        failedPatch = retained
+    }
+
+    /// Editing another field leaves the failed draft visible. Retrying or editing that field supersedes its earlier draft.
+    private func clearFailure(changing patch: NotificationPatch) {
+        if var retained = failedPatch {
+            retained.categories = retained.categories?.filter { patch.categories?[$0.key] == nil }
+            if patch.quietHours != nil { retained.quietHours = nil }
+            if retained.quietHours != nil || retained.categories?.isEmpty == false {
+                failedPatch = retained
+                return
+            }
+        }
+        failedPatch = nil
+        failure = nil
     }
 
     // MARK: saving
 
     private func save(_ patch: NotificationPatch) async {
+        adoptUserPrefs()
         // Offline nothing is sent: the change says so at once, instead of waiting for a network that isn't there.
         guard state.isDemo || state.env.connectivity.isOnline else {
-            failure = NotificationSettingsFailure(.offline, quietHours: patch.quietHours != nil)
+            recordFailure(NotificationSettingsFailure(.offline, quietHours: patch.quietHours != nil), patch: patch)
             return
         }
-        adoptUserPrefs()
+        clearFailure(changing: patch)
         saves += 1
         let mine = saves
         pendingPatches[mine] = patch
-        failure = nil
         inFlight += 1
         defer { inFlight -= 1 }
         // The account's, and its side's platform, as at the tap: a sign-out (another account) or the Demo data switch before
@@ -310,11 +348,16 @@ final class NotificationSettingsViewModel {
         guard state.isDemo || state.env.connectivity.isOnline else {
             pendingPatches[mine] = nil
             guard mine == saves else { return }
-            failure = NotificationSettingsFailure(.offline, quietHours: patch.quietHours != nil)
+            recordFailure(NotificationSettingsFailure(.offline, quietHours: patch.quietHours != nil), patch: patch)
             return
         }
         do {
-            let saved = try await SettingsWrite.answer(in: state.env) { try await api.patchNotifications(patch) }
+            let env = state.env
+            let saved = try await SettingsWrite.answer(in: env) {
+                guard binding.isCurrent(in: env), !env.auth.isLeaving else { throw CancellationError() }
+                if binding.demo { return try await api.patchNotifications(patch) }
+                return try await env.auth.withBoundAccount(binding) { try await api.patchNotifications(patch) }
+            }
             guard binding.isCurrent(in: state.env) else { return }
             adoptUserPrefs()
             confirmed = saved
@@ -345,7 +388,7 @@ final class NotificationSettingsViewModel {
             if failed.kind.rereads { mayHaveSaved() }
             pendingPatches[mine] = nil
             guard mine == saves else { return }
-            failure = failed
+            recordFailure(failed, patch: patch)
             // A `422` for a category: the account may no longer be served it (`COACH_GUARDRAIL` after the flag went off while
             // the cached `GET /v1/me` still lists it). Read the user again, so the row drops out (RFT-171 review C3).
             let refusedCategory = (error as? APIError)?.status == 422 && !(patch.categories ?? [:]).isEmpty
@@ -396,7 +439,7 @@ final class NotificationSettingsViewModel {
         observedPrefs = held
         confirmed = held
         // It did save, or RYFT no longer lists what it changed (its row is gone): nothing to say.
-        if patch.isHeld(by: held) || patch.isUnlisted(in: held) { failure = nil }
+        if patch.isHeld(by: held) || patch.isUnlisted(in: held) { clearFailure(changing: patch) }
     }
 
     /// Use a separate flight so a later save's refresh can run while this answer is out. Check the save number before
@@ -419,6 +462,8 @@ final class NotificationSettingsViewModel {
         let saved = state.user?.notifications
         if owner != observedFor {
             dropQueueIfAccountChanged()
+            failedPatch = nil
+            failure = nil
             observedFor = owner
         } else if saved == observedPrefs {
             return

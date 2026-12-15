@@ -22,11 +22,15 @@ enum SettingsWrite {
     /// `send`'s answer, as one attempt, within `deadline`. Throws `NoAnswer` when none came in time or the network went
     /// first (the request is cancelled then), `send`'s own failure, or `CancellationError` when the caller is cancelled.
     @MainActor
-    static func answer<T: Sendable>(in env: AppEnvironment, _ send: @escaping @MainActor () async throws -> T) async throws -> T {
+    static func answer<T: Sendable>(in env: AppEnvironment, whileAllowed: (@MainActor @Sendable () -> Bool)? = nil,
+                                    _ send: @escaping @MainActor () async throws -> T) async throws -> T {
         let first = FirstOutcome<T>()
         let request = Task { @MainActor in
             do {
-                first.finish(.success(try await APIClient.$singleAttempt.withValue(true) { try await send() }))
+                guard whileAllowed?() != false else { throw CancellationError() }
+                let answer = try await APIClient.$singleAttempt.withValue(true) { try await send() }
+                guard whileAllowed?() != false else { throw CancellationError() }
+                first.finish(.success(answer))
             } catch {
                 first.finish(.failure(error))
             }
@@ -38,9 +42,16 @@ enum SettingsWrite {
         let offline = env.isDemo ? nil : ObservationWatch(read: { [env] in _ = env.connectivity.isOnline }, changed: { [env] in
             if !env.connectivity.isOnline { first.finish(.failure(NoAnswer())) }
         })
+        let admission = whileAllowed.map { allowed in
+            ObservationWatch(read: { _ = allowed() }, changed: {
+                guard !allowed() else { return }
+                request.cancel()
+                first.finish(.failure(CancellationError()))
+            })
+        }
         defer {
             timer.cancel()
-            withExtendedLifetime(offline) {}
+            withExtendedLifetime((offline, admission)) {}
         }
         do {
             return try await withTaskCancellationHandler {

@@ -11,6 +11,9 @@ enum DirectionSurfaceMetrics {
     static let bannerHeight: CGFloat = 58
     static let bannerTextInset: CGFloat = 1 // title y 11, tile y 10
     static let bannerTile: CGFloat = 38
+    static let bannerTitleTracking: CGFloat = 0.06 // proportion of the scaled type size
+    static let bannerSpinnerTurn: TimeInterval = 1
+    static let bannerTimeTint = DirectionColor.sleep.mix(with: DirectionColor.carbon, by: 0.1)
     static let sleepTint = DirectionColor.sleep.opacity(41.0 / 255)
     static let settingsTile: CGFloat = 32
     static let settingsIcon: CGFloat = 18

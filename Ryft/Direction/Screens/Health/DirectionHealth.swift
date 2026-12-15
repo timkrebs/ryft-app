@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum DirectionFocusMetric: String, CaseIterable {
-    case hrv, rhr, sleep, spo2, temp
+    case hrv, rhr, sleep, spo2
 
     var title: LocalizedStringKey { .init(rawValue) }
 
@@ -12,7 +12,6 @@ enum DirectionFocusMetric: String, CaseIterable {
         case .sleep: DirectionIconView(.bed, size: size)
         case .spo2:
             (measurement ? DirectionGlyph.spo2Measurement : DirectionGlyph.spo2Lungs).frame(width: size, height: size)
-        case .temp: DirectionIconView(.thermo, size: size)
         }
     }
 }
@@ -88,12 +87,17 @@ struct DirectionHealth: View {
     private func heartRow(hrv: Bool) -> some View {
         let metric: DirectionFocusMetric = hrv ? .hrv : .rhr
         let title: LocalizedStringKey = hrv ? "hrv" : "resting_heart_rate"
-        let value = (hrv ? health.hrv : health.restingHeartRate).formatted()
-        let unit = hrv ? UnitDuration.milliseconds.symbol : String(localized: "unit_bpm", table: "Direction")
-        let bpm = health.heartRateDelta.formatted().replacingOccurrences(of: "-", with: "−")
-        let signed = hrv ? DirectionDetailFormat.percentChange(health.hrvDelta, locale: locale)
-            : String.localizedStringWithFormat(String(localized: "heart_rate_bpm", table: "Direction"), bpm)
-        let delta = String.localizedStringWithFormat(String(localized: "delta_vs_days", table: "Direction"), signed, health.comparisonDays.formatted())
+        let value = (hrv ? health.hrv : health.restingHeartRate).map { DirectionDetailFormat.integer($0, locale: locale) }
+        let unit = hrv ? [UnitDuration.milliseconds.symbol, health.hrvMetric].compactMap { $0 }.joined(separator: " ")
+            : String(localized: "unit_bpm", table: "Direction")
+        let signed = if hrv {
+            health.hrvDelta.map { DirectionDetailFormat.percentChange($0, locale: locale) }
+        } else {
+            health.heartRateDelta.map { DirectionDetailFormat.text("heart_rate_bpm", DirectionDetailFormat.signed($0, locale: locale)) }
+        }
+        let delta = signed.map { DirectionDetailFormat.text("delta_vs_days", $0, health.comparisonDays.formatted()) }
+        let samples = hrv ? health.hrvTrend : health.heartRateTrend
+        let hasSamples = samples.contains { $0 != nil }
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: DirectionSurfaceMetrics.iconGap) {
                 metric.icon(size: DirectionSurfaceMetrics.smallIcon, measurement: true).accessibilityHidden(true)
@@ -104,21 +108,34 @@ struct DirectionHealth: View {
                 : AnyLayout(HStackLayout(alignment: .top, spacing: DirectionSurfaceMetrics.unitGap))
             layout {
                 HStack(alignment: .firstTextBaseline, spacing: DirectionControlMetrics.tickGap) {
-                    Text(String(value)).directionText(.headline)
-                    Text(String(unit)).directionText(.small)
-                        .fixedSize(horizontal: true, vertical: false)
-                    DirectionStateDot(DirectionColor.recovery, alignedTo: .smallMedium)
-                        .padding(.leading, DirectionTodayMetrics.scoreOutset)
-                    Text(String(delta)).directionText(.smallMedium)
+                    DirectionMeasurementText(value: value).directionText(.headline)
+                    if value != nil || (hrv && health.hrvMetric != nil && hasSamples) {
+                        Text(String(unit)).directionText(.small).fixedSize(horizontal: true, vertical: false)
+                    }
+                    if let delta {
+                        DirectionStateDot(DirectionColor.recovery, alignedTo: .smallMedium)
+                            .padding(.leading, DirectionTodayMetrics.scoreOutset)
+                        Text(String(delta)).directionText(.smallMedium)
+                    }
                 }
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-                DirectionTrend(title, samples: hrv ? health.hrvTrend : health.heartRateTrend, value: value + " " + unit, tint: DirectionColor.recovery)
-                    .padding(.top, hrv ? -DirectionTodayMetrics.scoreOutset : -DirectionControlMetrics.tickGap)
-                    .offset(y: typeSize.isAccessibilitySize ? 0 : -DirectionHealthMetrics.heartPlotLift)
+                if hasSamples {
+                    Group {
+                        if samples.allSatisfy({ $0 != nil }) {
+                            DirectionTrend(title, samples: samples.compactMap { $0 }, value: "", tint: DirectionColor.recovery)
+                        } else {
+                            DirectionTrend(title, dailySamples: samples, tint: DirectionColor.recovery)
+                        }
+                    }
+                        .padding(.top, hrv ? -DirectionTodayMetrics.scoreOutset : -DirectionControlMetrics.tickGap)
+                        .offset(y: typeSize.isAccessibilitySize ? 0 : -DirectionHealthMetrics.heartPlotLift)
+                        .accessibilityHidden(true)
+                }
             }
             .padding(.leading, DirectionSurfaceMetrics.smallIcon + DirectionSurfaceMetrics.iconGap)
         }
         .padding(.top, hrv ? DirectionSurfaceMetrics.metricTop : DirectionSpacing.cardGap)
+        .accessibilityElement(children: .combine)
     }
 
     private var timeline: some View {
@@ -134,7 +151,7 @@ struct DirectionHealth: View {
                         .accessibilityHidden(true)
                     Text("sleep", tableName: "Direction").directionText(.labelMedium)
                     Spacer(minLength: 0)
-                    Text(String(DirectionDetailFormat.duration(health.sleepDuration, locale: locale)))
+                    DirectionMeasurementText(value: health.sleepDuration.map { DirectionDetailFormat.duration($0, locale: locale) })
                         .directionText(.label).foregroundStyle(DirectionColor.muted)
                     DirectionIconView(.right).accessibilityHidden(true)
                 }

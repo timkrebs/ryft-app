@@ -1,9 +1,40 @@
 import SwiftUI
 
+enum DirectionWelcomePage: Int, CaseIterable {
+    case recovery, sleep, strain
+}
+
+struct DirectionSampleBar {
+    let x: CGFloat
+    let height: CGFloat
+}
+
+/// The cards on the signed-out screen are illustrations with fixed example values.
+private enum DirectionWelcomeIllustration {
+    static let recovery = 82
+    static let sleep = 91
+    static let strain = 12.4
+    static let sleepArc: CGFloat = 0.91
+    static let strainArc: CGFloat = 0.58
+    static let efficiency = 94
+    static let bedtime = 22 * 60 + 50
+    static let wakeTime = 7 * 60 + 10
+    static let workoutMinutes = 55 // Frame 167:1947
+
+    static func bars(for page: DirectionWelcomePage) -> [DirectionSampleBar] {
+        let positions: [CGFloat] = [0, 9, 19, 28, 38, 47, 57, 66, 75, 85, 94, 104, 113]
+        let heights: [CGFloat] = switch page {
+        case .recovery: [10, 11, 10, 14, 13, 18, 16, 21, 19, 24, 22, 27, 32]
+        case .sleep: [14, 18, 12, 20, 16, 22, 15, 24, 19, 26, 21, 28, 30]
+        case .strain: [8, 12, 10, 16, 9, 20, 14, 24, 11, 18, 26, 22, 30]
+        }
+        return zip(positions, heights).map { DirectionSampleBar(x: $0, height: $1) }
+    }
+}
+
 struct DirectionWelcomePicture: View {
     let page: DirectionWelcomePage
-    /// The sample values the pictures draw.
-    let data: DirectionOnboardingData
+    private let data = DirectionWelcomeIllustration.self
     private let metrics = DirectionOnboardingMetrics.self
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -166,6 +197,6 @@ struct DirectionWelcomePicture: View {
 
 #if DEBUG
 #Preview("Welcome · Sleep") {
-    DirectionWelcomePicture(page: .sleep, data: DirectionOnboardingFixtures.data).directionPresented()
+    DirectionWelcomePicture(page: .sleep).directionPresented()
 }
 #endif

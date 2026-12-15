@@ -5,8 +5,8 @@ enum DirectionSelectKind: CaseIterable {
 }
 
 struct DirectionSelectRow: View {
-    private let title: LocalizedStringKey
-    private let subtitle: LocalizedStringKey?
+    private let title: Text
+    private let subtitle: Text?
     private let subtitleDot: Color?
     private let subtitleComingSoon: Bool
     private let kind: DirectionSelectKind
@@ -16,8 +16,14 @@ struct DirectionSelectRow: View {
 
     init(_ title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil, subtitleDot: Color? = nil, subtitleComingSoon: Bool = false,
          kind: DirectionSelectKind, selected: Bool, preview: Image? = nil, action: @escaping () -> Void) {
-        self.title = title
-        self.subtitle = subtitle
+        self.init(text: Text(title, tableName: "Direction"), detail: subtitle.map { Text($0, tableName: "Direction") },
+                  subtitleDot: subtitleDot, subtitleComingSoon: subtitleComingSoon, kind: kind, selected: selected, preview: preview, action: action)
+    }
+
+    init(text: Text, detail: Text? = nil, subtitleDot: Color? = nil, subtitleComingSoon: Bool = false,
+         kind: DirectionSelectKind, selected: Bool, preview: Image? = nil, action: @escaping () -> Void) {
+        title = text
+        subtitle = detail
         self.subtitleDot = subtitleDot
         self.subtitleComingSoon = subtitleComingSoon
         self.preview = preview
@@ -37,17 +43,18 @@ struct DirectionSelectRow: View {
                         .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: DirectionControlMetrics.supportingGap) {
-                    Text(title, tableName: "Direction").directionText(.button)
+                    title.directionText(.button)
                         .foregroundStyle(DirectionColor.carbon)
                     if let subtitle {
                         HStack(spacing: DirectionControlMetrics.dotGap) {
                             if let subtitleDot { DirectionStateDot(subtitleDot, alignedTo: .label) }
-                            Text(subtitle, tableName: "Direction").directionText(.label)
+                            subtitle.directionText(.label)
                                 .foregroundStyle(subtitleDot == nil ? DirectionColor.muted : DirectionColor.carbon)
                         }
                         if subtitleComingSoon { DirectionComingSoonTag() }
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 .offset(y: subtitle == nil ? DirectionControlMetrics.singleLineInkOffset : 0)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 let radius = kind == .radio ? DirectionControlMetrics.mark / 2 : DirectionControlMetrics.checkRadius

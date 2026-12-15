@@ -12,6 +12,8 @@ final class ScreenModels {
     let strain: StrainViewModel
     let insights: InsightsViewModel
     let profile: ProfileViewModel
+    let profileAccountSettings: ProfileAccountSettings
+    let profileNotifications: NotificationSettingsViewModel
     let plus: PlusStore
     /// The Plus introduction's entrance: the teaser row's rule and "seen" per account (`plusIntroduction(isPresented:)`).
     let plusIntroduction: PlusIntroduction
@@ -48,7 +50,7 @@ final class ScreenModels {
     /// The training import's flow (`train.import`): one cover for My Plans, Profile → Data and "Open in".
     let importer: ImportCoordinator
     private let state: AppState
-    private let sync: SyncService
+    let sync: SyncService
     /// Republishes the widget when the tracker choice or `devices.setup` changes.
     private let widgetSetupWatch: ObservationWatch
     /// Registers with APNs when the invite gate opens (`PushRegistrar.refresh` held it back behind the gate).
@@ -89,6 +91,10 @@ final class ScreenModels {
         let apiStatus = apiStatus ?? .shared
         let push = PushRegistrar(env: state.env, apiStatus: apiStatus)
         self.push = push
+        profileNotifications = NotificationSettingsViewModel(state: state, push: push, retainsFailedEdits: true)
+        let accountSettings = ProfileAccountSettings(state: state)
+        profileAccountSettings = accountSettings
+        state.forgetsAccountState { [weak accountSettings] in accountSettings?.forget() }
         onboarding = OnboardingCoordinator(state: state, apiStatus: apiStatus, devices: devices, push: push) {
             await coordinator.run(.userInitiated)
         }

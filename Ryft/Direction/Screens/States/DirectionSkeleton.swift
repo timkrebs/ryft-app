@@ -2,11 +2,19 @@ import SwiftUI
 
 struct DirectionSkeleton: View {
     let screen: DirectionLoadingScreen
-    /// The status VoiceOver reads while it loads (RYFT Plus reads "Loading prices" instead).
+    /// The prototype's spoken status. Live Today and RYFT Plus have their own loading labels.
     let status: DirectionSyncStatus?
     /// What Ryft Age's placeholder says about its next update, in days.
-    var ageNextUpdate = 0
+    let ageNextUpdate: Int
+    let liveToday: Bool
     @Environment(\.locale) private var locale
+
+    init(screen: DirectionLoadingScreen, status: DirectionSyncStatus?, ageNextUpdate: Int = 0, liveToday: Bool = false) {
+        self.screen = screen
+        self.status = status
+        self.ageNextUpdate = ageNextUpdate
+        self.liveToday = liveToday
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -17,10 +25,16 @@ struct DirectionSkeleton: View {
                     .padding(.top, row.gap)
             }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(screen == .ryftPlus || status == nil
-            ? Text("loading_prices", tableName: "Direction") : Text(String(status?.text(locale: locale) ?? "")))
+        .allowsHitTesting(!liveToday)
+        .accessibilityElement(children: liveToday ? .ignore : .contain)
+        .accessibilityLabel(spokenLabel)
         .accessibilityIdentifier("direction.loading." + screen.rawValue)
+    }
+
+    private var spokenLabel: Text {
+        if liveToday { return Text("live_loading_today", tableName: "Direction") }
+        if screen != .ryftPlus, let status { return Text(String(status.text(locale: locale))) }
+        return Text("loading_prices", tableName: "Direction")
     }
 
     @ViewBuilder private func content(_ row: DirectionSkeletonRow) -> some View {
@@ -128,7 +142,9 @@ struct DirectionSkeletonCards: View {
         .task(id: animates) {
             shimmer = false
             if animates {
-                withAnimation(reduceMotion ? nil : .linear(duration: DirectionStateMetrics.shimmerSeconds)) { shimmer = true }
+                let sweep = Animation.linear(duration: DirectionStateMetrics.shimmerSeconds)
+                let shimmerAnimation = loading.repeatsShimmer ? sweep.repeatForever(autoreverses: false) : sweep
+                withAnimation(reduceMotion ? nil : shimmerAnimation) { shimmer = true }
             }
         }
     }

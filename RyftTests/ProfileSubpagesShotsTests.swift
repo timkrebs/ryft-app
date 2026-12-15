@@ -107,7 +107,7 @@ enum SubpageShotScreen {
         let auth = AuthService(client: client, defaults: UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard,
                                wipeLocalData: { _ in true },
                                deleteRemoteAccount: { AccountDeleted(status: "deleted", authUserDeleted: true) },
-                               postAppleAuthorization: { _ in })
+                               postAppleAuthorization: { _ in }, authEntry: .legacy) // an email row needs email sign-in on
         let state = AppState.preview(auth: auth)
         return pushed(state) { SignInMethodsView() }
     }

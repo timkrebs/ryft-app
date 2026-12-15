@@ -143,4 +143,17 @@ struct FirstRunHealthTests {
         #expect(!HealthBootstrap.shouldRequest(introDone: true, declined: false, available: false))
         #expect(HealthBootstrap.shouldRequest(introDone: true, declined: false, available: true))
     }
+
+    @Test func anAppleHealthAnswerFromAnAccountThatLeftDoesNotFinishTheIntro() async {
+        let health = MockHealthStore()
+        health.access = .notAsked
+        let env = AppEnvironment.test(health: health)
+        let intro = HealthOnboardingViewModel(env: env) { _ in }
+
+        // Make the owner check fail at the point where the asynchronous iOS request has answered.
+        await intro.connect(isCurrent: { health.authorizationRequests == 0 })
+        #expect(health.authorizationRequests == 1)
+        #expect(health.accessStatusReads == 0)
+        #expect(!env.settings.healthIntroDone)
+    }
 }

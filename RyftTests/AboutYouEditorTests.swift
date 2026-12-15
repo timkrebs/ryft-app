@@ -4,7 +4,7 @@ import Testing
 import UIKit
 @testable import Ryft
 
-/// PR 6 combine (A's About you, C's editors): once the birth year is saved, About you's two rows are C's editor rows. A row
+/// The legacy About you still presents its editors after the birth year is saved. A row
 /// says "Saving…" while a change of its setting is out, never the value on its way; a failure that answers after its editor
 /// sheet went is said under the card, where the user is, as Profile's About you does (`BodySettingsEditor.errorMissed`).
 @MainActor
@@ -20,6 +20,7 @@ struct AboutYouEditorTests {
         state.user = MockSleepNeedStates.user
         let model = OnboardingCoordinator(state: state, apiStatus: APIStatus()) {}
         #expect(await model.saveAboutYou(birthYear: 1990), "the birth year saves; the rows follow")
+        #expect(model.aboutYouSaved, "The legacy confirmation page still follows Save")
         // From here every `PATCH /v1/me` waits for the gate and never answers: the change may or may not have saved.
         let gate = Gate()
         platform.applies = false

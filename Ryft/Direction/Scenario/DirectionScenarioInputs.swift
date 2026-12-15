@@ -1,6 +1,3 @@
-// The Debug host as a producer: the scenario store turned into the screens' inputs (values, bindings and closures). The
-// screens never see the store. A method that writes the defaults is passed by reference (`store.finishOnboarding`),
-// so it still runs only from the button that calls it (T4's write rule).
 #if DEBUG
 import SwiftUI
 
@@ -31,7 +28,7 @@ extension DirectionScenarioStore {
             checkIn: { self.scenario = .noDeviceCheckedIn },
             finishEntry: { self.returnFromNoDeviceEntry(saved: $0) },
             dismissAnnouncement: dismissAnnouncement,
-            logOut: { self.selectStart(.onboarding) })
+            logOut: { self.selectScenario(.signedOut) })
     }
 
     /// Waits out the busy frame's countdown, then loads Today again, unless the run or the scenario changed meanwhile.
@@ -43,13 +40,6 @@ extension DirectionScenarioStore {
         }
     }
 
-    var onboardingFlow: Binding<DirectionOnboardingFlow> {
-        Binding(get: { self.onboarding }, set: { self.onboarding = $0 })
-    }
-
-    func onboardingActions() -> DirectionOnboardingActions {
-        DirectionOnboardingActions(finish: finishOnboarding, clearSignInError: { self.scenario = .device })
-    }
 }
 
 /// The shell as the Debug host renders it from a store, with its controls, for previews and tests that need no root.

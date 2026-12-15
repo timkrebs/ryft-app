@@ -1,5 +1,5 @@
 // The prototype's controls, opened by a shake (owner prompt → "Entry: how it runs on the iPhone"; entry.md §2.4): the
-// scenario, where it starts, "Reset the prototype" and "Open the current app". Debug only, English,
+// scenario, where it starts and "Reset the prototype". Debug only, English,
 // verbatim, as the current app's Debug rows are; never in a string catalog. No SF Symbols.
 #if DEBUG
 import SwiftUI
@@ -7,18 +7,9 @@ import SwiftUI
 struct DirectionControlsSheet: View {
     @Bindable var store: DirectionScenarioStore
     @Environment(\.dismiss) private var dismiss
-    /// After "Open the current app": only the relaunch note and Close now.
-    @State private var leaving = false
-
     var body: some View {
         NavigationStack {
-            Group {
-                if leaving {
-                    DirectionRelaunchNote(reason: .openCurrentApp)
-                } else {
-                    controls
-                }
-            }
+            controls
             .navigationTitle(Text(verbatim: "Prototype"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -69,14 +60,8 @@ struct DirectionControlsSheet: View {
                 } label: {
                     Text(verbatim: "Reset the prototype")
                 }
-                Button {
-                    store.openCurrentApp()
-                    leaving = true
-                } label: {
-                    Text(verbatim: "Open the current app")
-                }
             } footer: {
-                Text(verbatim: "Reset removes the prototype's own settings and starts again with onboarding.")
+                Text(verbatim: "Reset restores the fixture choices and starts again with onboarding.")
             }
         }
         .environment(\.defaultMinListRowHeight, DirectionControlsMetrics.minimumTarget)
@@ -95,13 +80,18 @@ struct DirectionControlsSheet: View {
 
 }
 
+/// The controls' sizes: every target at least 44 pt.
+enum DirectionControlsMetrics {
+    static let minimumTarget: CGFloat = 44
+}
+
 #Preview("Controls") {
-    DirectionControlsSheet(store: DirectionScenarioStore(options: DirectionLaunchOptions(), defaults: .standard))
+    DirectionControlsSheet(store: DirectionScenarioStore(options: DirectionLaunchOptions()))
         .directionPresented()
 }
 
 #Preview("Controls, offline") {
-    DirectionControlsSheet(store: DirectionScenarioStore(options: DirectionLaunchOptions(scenario: .offline, start: .app), defaults: .standard))
+    DirectionControlsSheet(store: DirectionScenarioStore(options: DirectionLaunchOptions(scenario: .offline, start: .app)))
         .directionPresented()
 }
 #endif

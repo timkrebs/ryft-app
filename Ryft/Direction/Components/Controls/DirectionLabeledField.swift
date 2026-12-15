@@ -1,28 +1,44 @@
 import SwiftUI
+import UIKit
 
 struct DirectionLabeledField: View {
+    struct DecimalEntry {
+        let unit: Text
+        let spokenValue: Text
+        let identifier: String
+    }
+
     private let title: LocalizedStringKey
     @Binding private var value: String
-    private let readOnly: Bool
+    private let readout: Text?
+    private var prompt: Text?
+    private var decimal: DecimalEntry?
     @FocusState private var focused: Bool
+    @ScaledMetric(relativeTo: .caption) private var decimalTop = DirectionControlMetrics.fieldHeight - DirectionHeight.hitArea
 
-    init(_ title: LocalizedStringKey, value: Binding<String>) {
+    init(_ title: LocalizedStringKey, value: Binding<String>, prompt: Text? = nil, decimal: DecimalEntry? = nil) {
         self.title = title
-        readOnly = false
+        readout = nil
         _value = value
+        self.prompt = prompt
+        self.decimal = decimal
     }
 
     init(_ title: LocalizedStringKey, readout: String) {
+        self.init(title, readout: Text(String(readout)))
+    }
+
+    init(_ title: LocalizedStringKey, readout: Text) {
         self.title = title
-        readOnly = true
-        _value = .constant(readout)
+        self.readout = readout
+        _value = .constant("")
     }
 
     var body: some View {
-        if readOnly {
+        if let readout {
             field.accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(title, tableName: "Direction"))
-                .accessibilityValue(Text(String(value)))
+                .accessibilityValue(readout)
         } else {
             field.onTapGesture { focused = true }
         }
@@ -31,28 +47,71 @@ struct DirectionLabeledField: View {
     private var field: some View {
         let label = Text(title, tableName: "Direction")
         let shape = RoundedRectangle(cornerRadius: DirectionRadius.field, style: .circular)
-        let labelSlot = readOnly ? DirectionControlMetrics.fieldReadoutTop - DirectionControlMetrics.fieldLabelTop : DirectionControlMetrics.fieldLabelSlot
-        return VStack(alignment: .leading, spacing: 0) {
-            label.directionText(.smallMedium)
-                .foregroundStyle(DirectionColor.muted)
-                .frame(minHeight: labelSlot, alignment: .top)
-                .accessibilityHidden(true)
-            if readOnly {
-                Text(String(value)).directionText(.button).foregroundStyle(DirectionColor.carbon)
+        return Group {
+            if let decimal {
+                decimalEditor(decimal, label: label)
             } else {
-                TextField(text: $value) { label }
-                    .textFieldStyle(.plain)
-                    .directionText(.button)
-                    .foregroundStyle(DirectionColor.carbon)
-                    .focused($focused)
+                let labelSlot = readout == nil ? DirectionControlMetrics.fieldLabelSlot
+                    : DirectionControlMetrics.fieldReadoutTop - DirectionControlMetrics.fieldLabelTop
+                VStack(alignment: .leading, spacing: 0) {
+                    fieldLabel(label).frame(minHeight: labelSlot, alignment: .top)
+                    if let readout {
+                        readout.directionText(.button).foregroundStyle(DirectionColor.carbon)
+                    } else {
+                        editor(label)
+                    }
+                }
+                .padding(.horizontal, DirectionControlMetrics.textInset)
+                .padding(.top, DirectionControlMetrics.fieldLabelTop)
+                .frame(maxWidth: .infinity, minHeight: DirectionControlMetrics.fieldHeight, alignment: .topLeading)
             }
         }
-        .padding(.horizontal, DirectionControlMetrics.textInset)
-        .padding(.top, DirectionControlMetrics.fieldLabelTop)
-        .frame(maxWidth: .infinity, minHeight: DirectionControlMetrics.fieldHeight, alignment: .topLeading)
         .background(DirectionColor.pure, in: shape)
         .overlay { shape.strokeBorder(DirectionColor.hairline, lineWidth: DirectionStroke.hairline) }
         .contentShape(Rectangle())
+    }
+
+    private func fieldLabel(_ label: Text) -> some View {
+        label.directionText(.smallMedium)
+            .foregroundStyle(DirectionColor.muted)
+            .accessibilityHidden(true)
+    }
+
+    private func decimalEditor(_ decimal: DecimalEntry, label: Text) -> some View {
+        editor(label, keyboard: .decimalPad)
+            .accessibilityIdentifier(decimal.identifier)
+            .accessibilityLabel(label)
+            .accessibilityValue(decimal.spokenValue)
+            .frame(minHeight: DirectionHeight.hitArea)
+            .overlay(alignment: .leading) {
+                if !focused, !value.isEmpty {
+                    HStack(spacing: DirectionControlMetrics.supportingGap) {
+                        Text(String(value))
+                        decimal.unit
+                    }
+                    .directionText(.button)
+                    .foregroundStyle(DirectionColor.carbon)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
+            }
+            .padding(.top, decimalTop)
+            .padding(.horizontal, DirectionControlMetrics.textInset)
+            .overlay(alignment: .topLeading) {
+                fieldLabel(label)
+                    .padding(.top, DirectionControlMetrics.fieldLabelTop)
+                    .padding(.leading, DirectionControlMetrics.textInset)
+                    .allowsHitTesting(false)
+            }
+    }
+
+    private func editor(_ label: Text, keyboard: UIKeyboardType = .default) -> some View {
+        TextField(text: $value, prompt: prompt) { label }
+            .textFieldStyle(.plain)
+            .directionText(.button)
+            .foregroundStyle(decimal != nil && !focused && !value.isEmpty ? .clear : DirectionColor.carbon)
+            .keyboardType(keyboard)
+            .focused($focused)
     }
 }
 

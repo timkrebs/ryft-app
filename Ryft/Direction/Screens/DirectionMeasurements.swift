@@ -1,0 +1,91 @@
+import SwiftUI
+
+struct DirectionDayPages {
+    let today: DirectionTodayData
+    let recovery: DirectionRecoveryData
+    let sleep: DirectionSleepDetailData
+}
+
+/// The connected tabs and their detail routes, with read state supplied by the shell.
+struct DirectionMeasurements {
+    let hasTracker: Bool
+    let day: DirectionDayPages?
+    let health: DirectionHealthData?
+    let showsEffort: Bool
+    let effort: DirectionEffortInput?
+}
+
+struct DirectionMeasurementPages {
+    let data: DirectionMeasurements
+    let read: DirectionUnwiredContent
+    let state: DirectionShellState
+    let actions: DirectionShellActions
+
+    @ViewBuilder func tab(_ tab: DirectionTab, selected: Binding<DirectionFocusMetric>, openHRV: (() -> Void)? = nil) -> some View {
+        switch tab {
+        case .today: today(openHRV: data.health == nil ? nil : openHRV)
+        case .health:
+            if let health = data.health {
+                DirectionTabPage(.health, day: read.day, calendar: read.calendar) {
+                    status(.health)
+                    DirectionHealth(data: health, selected: selected)
+                }
+            } else {
+                DirectionUnwiredTab(tab: tab, data: read, state: state, actions: actions, connected: true)
+            }
+        default:
+            DirectionUnwiredTab(tab: tab, data: read, state: state, actions: actions)
+        }
+    }
+
+    @ViewBuilder private func today(openHRV: (() -> Void)?) -> some View {
+        if data.hasTracker, let today = data.day?.today, today.hasMeasurements {
+            DirectionToday(data: today, calendar: read.calendar, readStatus: status(.today), showsEffort: data.showsEffort,
+                           catchUp: read.catchUp, openHRV: openHRV)
+        } else if data.hasTracker, state.screen == .loading || read.catchUp != nil {
+            // 137:1033 draws the tracker layout; a no-device Today keeps its own page while it loads.
+            let updating = DirectionSyncStatus.liveUpdating(syncedTo: read.catchUp?.syncedTo)
+            DirectionTabPage(.today, day: read.day, calendar: read.calendar, status: updating) {
+                DirectionSkeleton(screen: .today, status: updating, liveToday: true)
+                    .environment(\.directionLoading, .liveToday)
+            }
+        } else {
+            DirectionUnwiredTab(tab: .today, data: read, state: state, actions: actions, connected: data.hasTracker)
+        }
+    }
+
+    @ViewBuilder func page(_ route: DirectionRoute) -> some View {
+        switch route {
+        case .recoveryDetail:
+            if let day = data.day {
+                DirectionRecoveryDetail(data: day.recovery, calendar: read.calendar, readStatus: status(.recoveryDetail),
+                                        dayCaption: day.today.measurementDayCaption)
+            } else {
+                DirectionDetailPage("recovery") { status(.recoveryDetail, keepsValues: false) }
+            }
+        case .sleepDetail:
+            if let day = data.day {
+                DirectionSleepDetail(data: day.sleep, calendar: read.calendar, readStatus: status(.sleepDetail),
+                                     dayCaption: day.today.measurementDayCaption)
+            } else {
+                DirectionDetailPage("sleep") { status(.sleepDetail, keepsValues: false) }
+            }
+        case .effort:
+            DirectionEffort(input: data.effort)
+                .id(data.effort?.id)
+        default:
+            DirectionUnwiredRoute(route, state: state, actions: actions)
+        }
+    }
+
+    private func status(_ screen: DirectionLoadingScreen, keepsValues: Bool = true) -> DirectionReadStatus {
+        let pageState: DirectionScreenState = if !keepsValues, state.screen == .device || state.screen == .calibrating {
+            .empty
+        } else {
+            state.screen
+        }
+        return DirectionReadStatus(state: pageState, data: read, seconds: state.busySecondsRemaining, keepsValues: keepsValues) {
+            actions.retry(screen)
+        }
+    }
+}

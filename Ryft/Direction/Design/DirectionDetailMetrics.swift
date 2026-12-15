@@ -27,11 +27,8 @@ enum DirectionDetailMetrics {
     static let recoveryLightBlur: CGFloat = 20
     static let recoveryBars = DirectionColor.pure.opacity(140.0 / 255)
     static let sunTile = DirectionColor.volt.opacity(128.0 / 255)
-    static let movedHeight: CGFloat = 226
-    static let movedHeader: CGFloat = 26
-    static let movedRow: CGFloat = 42
-    static let movedGaugeWidth: CGFloat = 130
-    static let movedValueWidth: CGFloat = 81
+    static let baselineHeader: CGFloat = 26
+    static let baselineRow: CGFloat = 42
     static let stageTrackDrop: CGFloat = 4.0 / 3 // 125:968–986, track tops at 51, 76, 101 and 126 in the card
     static let stagesHeader: CGFloat = 26
     static let stagePercentColumn: CGFloat = 347 - 305 // 125:970–989, duration ends at x305 within the card

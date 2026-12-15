@@ -49,7 +49,7 @@ final class DirectionAppIconPicker {
 
     func refresh() { withMutation(keyPath: \.active) {} }
 
-    func select(_ choice: DirectionAppIconChoice) async {
+    func selectIcon(_ choice: DirectionAppIconChoice) async {
         guard isSupported, !isChanging, active != choice else { return }
         isChanging = true
         // iOS supplies its own confirmation. Read its selection again after either outcome.

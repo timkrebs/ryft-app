@@ -42,12 +42,19 @@ enum DirectionDetailFormat {
         Locale(identifier: locale.language.languageCode == .german ? "de_DE" : "en_US")
     }
 
-    /// "Sat, Dec 12" / "Sa., 12. Dez." The day is a calendar day in UTC, so the host's time zone never moves it.
-    static func dayLabel(_ day: Date, locale: Locale) -> String {
+    /// Fixture days are stored at UTC midnight.
+    static var utcCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return calendar
+    }
+
+    /// "Sat, Dec 12" / "Sa., 12. Dez."
+    static func dayLabel(_ day: Date, locale: Locale, calendar: Calendar = utcCalendar) -> String {
         let formatter = DateFormatter()
         formatter.locale = dateLocale(locale)
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = .gmt
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
         formatter.dateFormat = locale.language.languageCode == .german ? "EEE, d. MMM" : "EEE, MMM d"
         return formatter.string(from: day)
     }
@@ -107,14 +114,18 @@ struct DirectionDetailMetric {
     }
 
     /// The breathing-rate tile that Recovery and Sleep share.
-    static func respiration(_ rate: Double, status: String?, locale: Locale) -> Self {
-        .init(title: "resp_rate", icon: .wind, value: DirectionDetailFormat.decimal(rate, locale: locale),
-              unit: DirectionDetailFormat.text("per_minute"), delta: status ?? "", state: status == nil ? nil : .stable)
+    static func respiration(_ rate: Double?, locale: Locale) -> Self {
+        .init(title: "resp_rate", icon: .wind, value: rate.map { DirectionDetailFormat.decimal($0, locale: locale) } ?? "—",
+              unit: rate == nil ? "" : DirectionDetailFormat.text("per_minute"), delta: "", state: nil)
     }
+}
 
-    /// Recovery's skin temperature tile: the change against the baseline, in °C.
-    static func skinTemperature(_ delta: Double, status: String?, locale: Locale) -> Self {
-        .init(title: "skin_temp", icon: .thermo, value: DirectionDetailFormat.decimal(delta, locale: locale),
-              unit: UnitTemperature.celsius.symbol, delta: status ?? "", state: status == nil ? nil : .recovery)
+/// The same visual placeholder and spoken state wherever a server measurement is absent.
+struct DirectionMeasurementText: View {
+    let value: String?
+
+    var body: some View {
+        Text(String(value ?? "—"))
+            .accessibilityLabel(value.map { Text(String($0)) } ?? Text("live_not_available", tableName: "Direction"))
     }
 }

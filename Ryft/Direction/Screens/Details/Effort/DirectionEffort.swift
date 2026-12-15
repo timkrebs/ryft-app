@@ -1,40 +1,93 @@
 import SwiftUI
 
+struct DirectionEffortInput {
+    let id: UUID
+    let data: DirectionEffortData
+    let saving: Bool
+    let error: String?
+    let details: String?
+    let save: (Int) async -> Bool
+}
+
 struct DirectionEffort: View {
     static let question: LocalizedStringKey = "how_hard_was_it"
 
-    private let data: DirectionEffortData
+    private let data: DirectionEffortData?
+    private let input: DirectionEffortInput?
     private let metrics = DirectionCoverMetrics.self
     @Environment(\.directionFinishEffort) private var finish
-    @State private var value: Int
+    @Environment(\.locale) private var locale
+    @State private var draft: Int?
+    @State private var submitted: Int?
 
     init(data: DirectionEffortData) {
         self.data = data
-        _value = State(initialValue: data.initial)
+        input = nil
     }
+
+    init(input: DirectionEffortInput?) {
+        self.input = input
+        data = input?.data
+    }
+
+    private var value: Double? { draft.map(Double.init) ?? data?.initial }
+    private var saving: Bool { submitted != nil || input?.saving == true }
 
     var body: some View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
                     DirectionCoverHeader(close: finish)
-                    readout
-                    DirectionEffortScale(value: $value, range: data.range)
-                    Text("drag_to_change", tableName: "Direction").directionText(.caption)
-                        .foregroundStyle(DirectionColor.muted)
-                    Spacer(minLength: DirectionSpacing.controlPadding)
-                    VStack(spacing: DirectionTodayMetrics.headerLift) {
-                        DirectionPrimaryButton("save", action: finish)
-                        DirectionQuietButton("skip", action: finish)
-                    }.padding(.horizontal, DirectionSpacing.controlPadding)
+                    if let data {
+                        editor(data)
+                    } else {
+                        DirectionEmptyState(title: Text("live_effort_empty", tableName: "Direction"),
+                                            message: Text("live_effort_empty_detail", tableName: "Direction"), icon: .info, layout: .error)
+                    }
                 }
-                .frame(minHeight: proxy.size.height)
+                .frame(minHeight: proxy.size.height, alignment: .top)
             }.scrollIndicators(.hidden)
         }
         .directionCoverSurface()
+        .task(id: submitted) {
+            guard let input, let submitted else { return }
+            let saved = await input.save(submitted)
+            guard !Task.isCancelled else { return }
+            self.submitted = nil
+            if saved { finish() }
+        }
     }
 
-    private var readout: some View {
+    private func editor(_ data: DirectionEffortData) -> some View {
+        Group {
+            readout(data)
+            DirectionEffortScale(value: value, range: data.range) { draft = $0 }
+                .disabled(saving)
+            Text("drag_to_change", tableName: "Direction").directionText(.caption)
+                .foregroundStyle(DirectionColor.muted)
+            Spacer(minLength: DirectionSpacing.controlPadding)
+            VStack(spacing: DirectionTodayMetrics.headerLift) {
+                if let error = input?.error {
+                    Text(String(error)).directionText(.label)
+                        .accessibilityIdentifier("direction.effort.error")
+                }
+                if let details = input?.details { Text(String(details)).directionText(.caption) }
+                if input != nil {
+                    DirectionActionButton(text: Text(saving ? "live_saving" : "save", tableName: "Direction"),
+                                          fill: DirectionColor.volt, ink: DirectionColor.carbon, busy: saving) {
+                        submitted = draft
+                    }
+                    .disabled(draft == nil)
+                    .accessibilityIdentifier("direction.effort.save")
+                } else {
+                    DirectionPrimaryButton("save", action: finish)
+                }
+                DirectionQuietButton("skip", action: finish)
+            }.padding(.horizontal, DirectionSpacing.controlPadding)
+        }
+    }
+
+    private func readout(_ data: DirectionEffortData) -> some View {
         VStack(spacing: 0) {
             Text(Self.question, tableName: "Direction").directionText(.titleLarge)
                 .accessibilityAddTraits(.isHeader)
@@ -42,33 +95,44 @@ struct DirectionEffort: View {
             Text(String(DirectionDetailFormat.text("workout_title_and_duration", data.workoutTitle, data.workoutMinutes.formatted())))
                 .directionText(.bodyLParagraph).foregroundStyle(DirectionColor.muted)
                 .frame(minHeight: metrics.sessionSlot, alignment: .top)
-            Text(String(value.formatted())).directionText(.scoreXL)
+            DirectionMeasurementText(value: value.map { Self.rating($0, locale: locale) }).directionText(.scoreXL)
                 .frame(minHeight: metrics.scoreSlot, alignment: .top)
+                .accessibilityHidden(true)
             Text(String(DirectionEffortScale.maximum(data.range))).directionText(.label).foregroundStyle(DirectionColor.muted)
                 .frame(minHeight: metrics.maximumSlot, alignment: .top)
-            VStack(spacing: 0) {
-                if value == data.initial {
-                    Text("hard", tableName: "Direction").directionText(.titleSheet)
-                        .frame(minHeight: metrics.labelSlot, alignment: .top)
-                    Text("heavy_breathing_short_sentences_only", tableName: "Direction").directionText(.bodyLParagraph)
-                        .foregroundStyle(DirectionColor.muted)
-                }
-            }.frame(minHeight: metrics.labelSlot + metrics.descriptionSlot, alignment: .top)
+                .accessibilityHidden(true)
+            if input == nil {
+                VStack(spacing: 0) {
+                    if value == data.initial {
+                        Text("hard", tableName: "Direction").directionText(.titleSheet)
+                            .frame(minHeight: metrics.labelSlot, alignment: .top)
+                        Text("heavy_breathing_short_sentences_only", tableName: "Direction").directionText(.bodyLParagraph)
+                            .foregroundStyle(DirectionColor.muted)
+                    }
+                }.frame(minHeight: metrics.labelSlot + metrics.descriptionSlot, alignment: .top)
+            }
         }
         .padding(.horizontal, metrics.scaleInset).padding(.top, metrics.questionTop)
         .multilineTextAlignment(.center)
+    }
+
+    fileprivate static func rating(_ value: Double, locale: Locale) -> String {
+        value.formatted(.number.servedPrecision(.fractionLength(0...1)).locale(locale))
     }
 }
 
 /// 133:1437. A single continuous hit area selects the nearest step, including the gaps.
 struct DirectionEffortScale: View {
-    @Binding private var value: Int
+    @Environment(\.locale) private var locale
+    private let value: Double?
+    private let choose: (Int) -> Void
     private let range: ClosedRange<Int>
     private let metrics = DirectionCoverMetrics.self
 
-    init(value: Binding<Int>, range: ClosedRange<Int>) {
-        _value = value
+    init(value: Double?, range: ClosedRange<Int>, choose: @escaping (Int) -> Void) {
+        self.value = value
         self.range = range
+        self.choose = choose
     }
 
     /// "of 10": the top of the scale.
@@ -83,9 +147,10 @@ struct DirectionEffortScale: View {
                         let index = step - range.lowerBound
                         let shape = RoundedRectangle(cornerRadius: metrics.stepRadius, style: .circular)
                         let alpha = metrics.stepAlphas[min(index, metrics.stepAlphas.count - 1)]
-                        shape.fill(step <= value ? DirectionColor.strain.opacity(alpha) : DirectionColor.pure)
-                            .overlay { if step == value { shape.strokeBorder(DirectionColor.carbon, lineWidth: metrics.selectedStroke) } }
-                            .frame(width: metrics.stepWidth * scale, height: step == value ? metrics.selectedHeight : metrics.stepHeight)
+                        let selected = Double(step) == value
+                        shape.fill(Double(step) <= (value ?? 0) ? DirectionColor.strain.opacity(alpha) : DirectionColor.pure)
+                            .overlay { if selected { shape.strokeBorder(DirectionColor.carbon, lineWidth: metrics.selectedStroke) } }
+                            .frame(width: metrics.stepWidth * scale, height: selected ? metrics.selectedHeight : metrics.stepHeight)
                             .offset(x: CGFloat(index) * metrics.stepPitch * scale)
                     }
                 }
@@ -96,7 +161,7 @@ struct DirectionEffortScale: View {
                     guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
                     select(at: drag.location.x, scale: scale)
                 })
-            }.frame(height: metrics.selectedHeight)
+            }.frame(height: max(metrics.selectedHeight, DirectionHeight.hitArea))
             HStack {
                 Text(String(range.lowerBound.formatted())).directionText(.captionMedium)
                 Spacer()
@@ -108,11 +173,12 @@ struct DirectionEffortScale: View {
         .padding(.horizontal, metrics.scaleInset)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(DirectionEffort.question, tableName: "Direction"))
-        .accessibilityValue(Text(String(value.formatted() + " " + Self.maximum(range))))
+        .accessibilityValue(value.map { Text(String(DirectionEffort.rating($0, locale: locale) + " " + Self.maximum(range))) }
+            ?? Text("live_not_available", tableName: "Direction"))
         .accessibilityAdjustableAction { direction in
             switch direction {
-            case .increment: value = min(range.upperBound, value + 1)
-            case .decrement: value = max(range.lowerBound, value - 1)
+            case .increment: choose(min(range.upperBound, value.map { Int($0.rounded(.down)) + 1 } ?? range.lowerBound))
+            case .decrement: choose(max(range.lowerBound, value.map { Int($0.rounded(.up)) - 1 } ?? range.upperBound))
             @unknown default: break
             }
         }
@@ -122,7 +188,7 @@ struct DirectionEffortScale: View {
     private func select(at x: CGFloat, scale: CGFloat) {
         guard scale > 0 else { return }
         let offset = (x / scale - metrics.stepWidth / 2) / metrics.stepPitch
-        value = min(range.upperBound, max(range.lowerBound, range.lowerBound + Int(offset.rounded())))
+        choose(min(range.upperBound, max(range.lowerBound, range.lowerBound + Int(offset.rounded()))))
     }
 }
 

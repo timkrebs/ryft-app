@@ -7,14 +7,19 @@ import SwiftUI
 /// so a capture with `-RyftFlags app.design_ryft` compares the light system (ADR 0031 §8).
 struct RyftDesignScope: ViewModifier {
     let flags: any FeatureFlagProvider
+    var usesDirection = false
     @Environment(\.designRyft) private var inherited
 
     func body(content: Content) -> some View {
         let on = Self.isOn(inherited: inherited, latched: flags.designRyftLatched)
-        content
-            .environment(\.designRyft, on)
-            .preferredColorScheme(RyftDesign.colorScheme(on))
-            .tint(on ? Theme.Ryft.ink : Theme.textPrimary)
+        if usesDirection {
+            content
+        } else {
+            content
+                .environment(\.designRyft, on)
+                .preferredColorScheme(RyftDesign.colorScheme(on))
+                .tint(on ? Theme.Ryft.ink : Theme.textPrimary)
+        }
     }
 
     static func isOn(inherited: Bool, latched: Bool) -> Bool {

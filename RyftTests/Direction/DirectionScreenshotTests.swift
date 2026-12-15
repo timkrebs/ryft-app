@@ -211,23 +211,25 @@ enum DirectionShotRenderer {
         return entries
     }
 
-    @ViewBuilder private static func screen(_ screen: DirectionShot.Screen, defaults: DirectionDefaults, store: DirectionScenarioStore) -> some View {
+    @ViewBuilder private static func screen(_ screen: DirectionShot.Screen, store: DirectionScenarioStore) -> some View {
         switch screen {
         case .specimen: DirectionSpecimen().directionPresented()
         default:
-            DirectionRoot(defaults: defaults, arguments: DirectionShot.launchArguments, store: store, showsQuickAdd: screen == .quickAdd,
-                          launch: DirectionLaunchSequence(still: screen.launchPhase))
+            DirectionRoot(store: store, showsQuickAdd: screen == .quickAdd,
+                          launch: DirectionLaunchSequence(still: screen.launchPhase),
+                          onboardingPath: screen.onboardingRoute?.initialPath ?? [],
+                          welcome: screen == .welcomeSleep ? .sleep : (screen == .welcomeStrain ? .strain : .recovery))
                 .environment(\.directionProfileEntry, screen.profileEntry)
         }
     }
 
-    static func render(_ shot: DirectionShot.Shot, defaults: DirectionDefaults, locale: Locale, in scene: UIWindowScene) async throws -> Capture {
+    static func render(_ shot: DirectionShot.Shot, locale: Locale, in scene: UIWindowScene) async throws -> Capture {
         let start: DirectionStart = shot.screen.onboardingRoute == nil ? .app : .onboarding
         let options = DirectionLaunchOptions(scenario: shot.screen.scenario, start: start)
-        let store = shot.screen.captureStore(options: options, defaults: defaults)
+        let store = shot.screen.captureStore(options: options)
         let comingSoon = store.comingSoon
         store.comingSoon.subtract(shot.screen.gatedEntries)
-        let root = screen(shot.screen, defaults: defaults, store: store).environment(\.dynamicTypeSize, shot.size.dynamicType)
+        let root = screen(shot.screen, store: store).environment(\.dynamicTypeSize, shot.size.dynamicType)
             .environment(\.locale, locale)
         let frame = CGRect(origin: .zero, size: DirectionShot.size)
         if !shot.screen.activationPath.isEmpty || shot.screen.onboardingRoute != nil {
@@ -414,8 +416,8 @@ struct DirectionShotNameTests {
                  "profile", "profile-more", "ryft-plus", "body-baselines", "goal", "account", "notifications", "units-display", "app-icon",
                  "training", "journal", "bedtime-wake", "devices-sync", "advanced", "apple-health", "privacy-data", "whats-new",
                  "how-ryft-scores", "help-feedback", "legal-text",
-                 "onboarding-welcome", "onboarding-welcome-sleep", "onboarding-welcome-strain", "launch-start", "launch-mark", "launch-handoff",
-                 "onboarding-account", "onboarding-consent", "onboarding-goal",
+                 "onboarding-welcome", "onboarding-welcome-sleep", "onboarding-welcome-strain",
+                 "launch-start", "launch-mark", "launch-handoff", "onboarding-account", "onboarding-consent", "onboarding-goal",
                  "onboarding-about-you", "onboarding-wear", "onboarding-direct", "onboarding-no-device",
                  "onboarding-apple-health", "onboarding-connected", "onboarding-notifications", "onboarding-all-set"].map { "\($0)-\(language)-default" } +
                 ["no-device-morning-\(language)-default", "no-device-morning-\(language)-ax3", "morning-check-in-\(language)-default",
@@ -453,7 +455,7 @@ struct DirectionShotNameTests {
     @Test("Screen captures use the system face, choose no scenario or start by argument, and keep the prototype on")
     func capturesUseTheSystemFace() {
         #expect(DirectionLaunchOptions.parse(DirectionShot.launchArguments) == DirectionLaunchOptions())
-        #expect(DirectionSwitch.isOn(arguments: DirectionShot.launchArguments, defaults: DirectionDefaults(store: .standard)))
+        #expect(DirectionSwitch.launchValue(arguments: DirectionShot.launchArguments, local: nil, remote: nil))
         #expect(DirectionTextStyle.bodyM.uiFont(scaledSize: 14).familyName == UIFont.systemFont(ofSize: 14).familyName)
     }
 }
@@ -467,12 +469,9 @@ struct DirectionShotFormatTests {
     @Test("A capture is 8-bit sRGB, laid out under exactly the 393 × 852 safe area, and a token's hex is that hex in the pixels")
     func theCaptureIsWhatTheScriptReads() async throws {
         let scene = try #require(await DirectionShotRenderer.windowScene(), "the test host has no window scene")
-        let name = "ryft.test.direction.shots.format.\(UUID().uuidString)"
-        let suite = try #require(UserDefaults(suiteName: name))
-        defer { suite.removePersistentDomain(forName: name) }
         let shot = DirectionShot.Shot(screen: .specimen, size: .standard)
         let locale = Locale(identifier: "en_US")
-        let capture = try await DirectionShotRenderer.render(shot, defaults: DirectionDefaults(store: suite), locale: locale, in: scene)
+        let capture = try await DirectionShotRenderer.render(shot, locale: locale, in: scene)
         let image = capture.image
 
         // The format: 8 bits per channel, sRGB, in the image and in the PNG that is attached.
@@ -532,8 +531,13 @@ struct DirectionShotFormatTests {
 @MainActor
 @Suite("Direction screenshots", .tags(.screenshots), .serialized, .enabled(if: directionShotsEnabled))
 struct DirectionScreenshotTests {
+    nonisolated private static let onboardingOnly = ProcessInfo.processInfo.environment["RYFT_DIRECTION_ONBOARDING_ONLY"] == "1"
+    nonisolated private static var selectedShots: [DirectionShot.Shot] {
+        onboardingOnly ? DirectionShot.shots.filter { $0.screen.onboardingRoute != nil } : DirectionShot.shots
+    }
+
     @Test("Render the English component at its native size",
-          .enabled(if: ProcessInfo.processInfo.environment["RYFT_SHOT_LANG"] != "de"),
+          .enabled(if: !onboardingOnly && ProcessInfo.processInfo.environment["RYFT_SHOT_LANG"] != "de"),
           arguments: DirectionComponentSpecimen.allCases)
     func component(_ specimen: DirectionComponentSpecimen) async throws {
         try #require(Bundle.main.preferredLocalizations.first == "en")
@@ -550,7 +554,7 @@ struct DirectionScreenshotTests {
         }
         Attachment.record(image, named: "component-\(specimen.rawValue)", as: .png)    }
 
-    @Test("Render and attach", arguments: DirectionShot.shots)
+    @Test("Render and attach", arguments: Self.selectedShots)
     func rendersAndAttaches(_ shot: DirectionShot.Shot) async throws {
         // The localization the app's strings resolve to, not `Locale.current`. When the script names the language it set, a
         // language that didn't apply fails here instead of yielding English shots under another name.
@@ -559,19 +563,16 @@ struct DirectionScreenshotTests {
             try #require(language == expected, "the app resolves strings in \(language), not \(expected)")
         }
         let scene = try #require(await DirectionShotRenderer.windowScene(), "the test host has no window scene")
-        let suiteName = "ryft.test.direction.shots.\(UUID().uuidString)"
-        let suite = try #require(UserDefaults(suiteName: suiteName))
-        defer { suite.removePersistentDomain(forName: suiteName) }
 
         let locale = Locale(identifier: language == "de" ? "de_DE" : "en_US")
-        let capture = try await DirectionShotRenderer.render(shot, defaults: DirectionDefaults(store: suite), locale: locale, in: scene)
+        let capture = try await DirectionShotRenderer.render(shot, locale: locale, in: scene)
         let image = capture.image
         #expect(image.size == DirectionShot.size, "\(image.size)")
         #expect(image.scale == DirectionShot.scale, "\(image.scale)")
         #expect(image.cgImage?.width == 1_179 && image.cgImage?.height == 2_556, "\(String(describing: image.cgImage?.width)) px wide")
         #expect(image.cgImage?.bitsPerComponent == 8 && image.cgImage.map(DirectionShotRenderer.isSRGB) == true, "the capture is not 8-bit sRGB")
         #expect(abs(capture.safeArea.top - DirectionShot.safeArea.top) < 0.5, "laid out with \(capture.safeArea)")
-        #expect(Set(suite.dictionaryRepresentation().keys.filter { $0.hasPrefix("direction.") }).isEmpty, "capturing wrote a direction. key")
-        Attachment.record(image, named: shot.name(language: language), as: .png)    }
+        Attachment.record(image, named: shot.name(language: language), as: .png)
+    }
 }
 #endif

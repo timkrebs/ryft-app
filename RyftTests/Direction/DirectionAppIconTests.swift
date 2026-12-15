@@ -27,7 +27,7 @@ struct DirectionAppIconTests {
         let first = DirectionProfileStore().appIcons
         let second = DirectionProfileStore().appIcons
         #expect(first.active == .standard && second.active == .standard)
-        await first.select(.dark)
+        await first.selectIcon(.dark)
         #expect(first.active == .dark && second.active == .standard)
     }
 
@@ -44,9 +44,9 @@ struct DirectionAppIconTests {
         let client = DirectionTestAppIconClient(activeName: "AppIconDark")
         let picker = DirectionAppIconPicker(client: client)
         #expect(picker.active == .dark)
-        await picker.select(.tinted)
+        await picker.selectIcon(.tinted)
         #expect(picker.active == .tinted)
-        await picker.select(.standard)
+        await picker.selectIcon(.standard)
         #expect(picker.active == .standard)
         #expect(client.requests == ["AppIconTinted", nil])
         client.activeName = "AppIconDark"
@@ -65,11 +65,11 @@ struct DirectionAppIconTests {
             client.activeName = nil
             throw Refused()
         }
-        await picker.select(.tinted)
+        await picker.selectIcon(.tinted)
         #expect(client.requests == ["AppIconTinted"])
         #expect(picker.active == .standard && !picker.isChanging)
         client.onRequest = nil
-        await picker.select(.dark)
+        await picker.selectIcon(.dark)
         #expect(picker.active == .dark)
     }
 
@@ -78,17 +78,17 @@ struct DirectionAppIconTests {
         let client = DirectionTestAppIconClient(supported: false)
         let picker = DirectionAppIconPicker(client: client)
         #expect(!picker.isSupported)
-        await picker.select(.dark)
+        await picker.selectIcon(.dark)
         client.supportsAlternates = true
-        await picker.select(.standard)
+        await picker.selectIcon(.standard)
         #expect(client.requests.isEmpty)
         client.onRequest = { name in
             client.onRequest = nil
             #expect(picker.isChanging)
-            await picker.select(.tinted)
+            await picker.selectIcon(.tinted)
             client.activeName = name
         }
-        await picker.select(.dark)
+        await picker.selectIcon(.dark)
         #expect(client.requests == ["AppIconDark"] && picker.active == .dark)
     }
 }

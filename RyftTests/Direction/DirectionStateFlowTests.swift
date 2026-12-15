@@ -9,12 +9,10 @@ struct DirectionStateFlowTests {
     nonisolated private static let frames = DirectionShot.Screen.allCases.filter { $0.baseScreen != nil && $0.loadingScreen == nil }
 
     func withState(_ scenario: DirectionScenario, clock: DirectionStateClock = .held, loadingOnly: DirectionLoadingScreen? = nil,
-                   defaults: DirectionTestDefaults? = nil, body: (DirectionScenarioStore, HostedWindow) async throws -> Void) async throws {
-        let suite = try defaults ?? DirectionTestDefaults()
-        defer { suite.remove() }
-        let store = DirectionScenarioStore(options: .init(scenario: scenario, start: .app), defaults: suite.defaults, clock: clock, comingSoon: [])
+                   body: (DirectionScenarioStore, HostedWindow) async throws -> Void) async throws {
+        let store = DirectionScenarioStore(options: .init(scenario: scenario, start: .app), clock: clock, comingSoon: [])
         if let loadingOnly { store.retryLoading(loadingOnly) }
-        let root = DirectionRoot(defaults: suite.defaults, arguments: [], store: store)
+        let root = DirectionRoot(store: store)
         try await HostedWindow.run(width: 393, height: 852, root) { window in
             try await body(store, window)
         }
@@ -22,11 +20,9 @@ struct DirectionStateFlowTests {
 
     @Test("At AX3 the night bars clear the count and the calibration card pads its last line", arguments: ["en_US", "de_DE"])
     func calibratingScoreSpacingAtAX3(_ language: String) async throws {
-        let suite = try DirectionTestDefaults()
-        defer { suite.remove() }
         let options = DirectionLaunchOptions(scenario: .calibrating, start: .app)
-        let store = DirectionShot.Screen.calibratingToday.captureStore(options: options, defaults: suite.defaults)
-        let root = DirectionRoot(defaults: suite.defaults, arguments: DirectionShot.launchArguments, store: store,
+        let store = DirectionShot.Screen.calibratingToday.captureStore(options: options)
+        let root = DirectionRoot(store: store,
                                  launch: DirectionLaunchSequence(still: .finished))
             .environment(\.locale, Locale(identifier: language))
         let expectedUnit = language == "en_US" ? "of 7 nights" : "von 7 Nächten"
@@ -106,21 +102,6 @@ struct DirectionStateFlowTests {
         }
         let card = try #require(node(id)).frame
         return (card, dockTop)
-    }
-
-    @Test("The state-flow defaults isolate writes from other cases and the app")
-    func flowDefaultsAreIsolated() async throws {
-        let first = try DirectionTestDefaults()
-        let second = try DirectionTestDefaults()
-        defer { first.remove(); second.remove() }
-        try #require(first.defaults.storeIdentity != ObjectIdentifier(UserDefaults.standard))
-        try #require(first.defaults.storeIdentity != second.defaults.storeIdentity)
-        try await withState(.device, defaults: first) { store, _ in
-            store.openCurrentApp()
-            #expect(first.keys == [DirectionDefaults.prototypeKey])
-            #expect(first.defaults.bool(forKey: DirectionDefaults.prototypeKey) == false)
-            #expect(second.keys.isEmpty)
-        }
     }
 
     @Test("Every non-loading state has visible, accessible content at its normal entry", arguments: frames)
@@ -238,9 +219,7 @@ struct DirectionStateFlowTests {
     @Test("An old load completing before or after a scenario change cannot complete the new load", arguments: [true, false])
     func staleCompletion(changeFirst: Bool) async throws {
         let source = DirectionTestClock()
-        let suite = try DirectionTestDefaults()
-        defer { suite.remove() }
-        let store = DirectionScenarioStore(options: .init(scenario: .loading, start: .app), defaults: suite.defaults, clock: source.clock)
+        let store = DirectionScenarioStore(options: .init(scenario: .loading, start: .app), clock: source.clock)
         let original = store.timing
         let first = Task { await original.appear(.today) }
         try await source.waitForSleep()

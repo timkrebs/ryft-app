@@ -1,0 +1,78 @@
+import Foundation
+import Testing
+
+@MainActor
+struct DirectionLiveSourceTests {
+    @Test func bothDirectionFoldersUseOnlyExistingReadAndWritePaths() throws {
+        let live = try DirectionSources.files(under: "Ryft/DirectionLive")
+        let sources = try DirectionSources.direction() + live
+        let clients = #"\b(APIClient|PlatformAPI|URLSession|HealthKitManager|\w*Uploader|uploader|mealOutbox)\b"#
+        for file in sources {
+            #expect(try !DirectionSources.contains(clients, in: file.bare), "\(file.path)")
+        }
+        let root = try DirectionSources.file("Ryft/DirectionLive/DirectionLiveRoot.swift")
+        #expect(root.bare.contains("AppRootContent") && root.bare.contains("pullToRefresh"))
+    }
+
+    @Test func directionHasNoLegacySignInRoutes() throws {
+        let sources = try DirectionSources.direction() + DirectionSources.files(under: "Ryft/DirectionLive")
+        let routes = #"\b(?:AuthRoute|CreateAccountView|LogInView|ForgotPasswordView|CheckInboxView|SetNewPasswordView|AccountHintSheet)\b|\.\s*(?:createAccount|logIn|forgotPassword|checkInbox)\b"#
+        let copy = #"(?i)"[^"\n]*(?:create account|\blog in\b|sign in with email|forgot password|check your inbox|email and password)[^"\n]*""#
+        for file in sources {
+            #expect(try !DirectionSources.contains(routes, in: file.bare), "\(file.path)")
+            #expect(try !DirectionSources.contains(copy, in: file.text), "\(file.path)")
+        }
+        let signIn = try DirectionSources.file("Ryft/DirectionLive/DirectionLiveSignIn.swift")
+        #expect(try DirectionSources.captures(#"accessibilityIdentifier\("welcome\.(apple|google)"\)"#, in: signIn.text) == ["apple", "google"])
+        let root = try DirectionSources.file("Ryft/App/RyftApp.swift")
+        #expect(root.bare.contains("!direction && auth.needsNewPassword"))
+    }
+
+    @Test func measurementAdaptersDoNotLogHealthOrSourceValues() throws {
+        for name in ["DirectionLiveMeasurements", "DirectionLiveSleep", "DirectionLiveDevices", "DirectionLiveEffort"] {
+            let file = try DirectionSources.file("Ryft/DirectionLive/" + name + ".swift")
+            let logging = #"\b(?:Logger|OSLog|NSLog|print|track|breadcrumb)\s*\("#
+            #expect(try !DirectionSources.contains(logging, in: file.bare), "\(file.path)")
+        }
+    }
+
+    @Test func directionUsesTheSharedProfileLogOutPrompt() throws {
+        let live = try DirectionSources.files(under: "Ryft/DirectionLive")
+        for file in live {
+            #expect(try !DirectionSources.contains(#"\b(?:signOut|logOut)\s*\("#, in: file.bare), "\(file.path)")
+        }
+        let root = try DirectionSources.file("Ryft/DirectionLive/DirectionLiveRoot.swift")
+        let liveProfile = try DirectionSources.file("Ryft/DirectionLive/DirectionLiveProfile.swift")
+        let scope = try DirectionSources.file("Ryft/Features/Profile/ProfileAccountScope.swift")
+        let profile = try DirectionSources.file("Ryft/Features/Profile/ProfileView.swift")
+        #expect(root.bare.contains("ProfileAccountScope(") && liveProfile.bare.contains("prompts.requestLogOut(model)"))
+        #expect(scope.bare.contains(".profileLogOutConfirmation(") && profile.bare.contains(".profileLogOutConfirmation("))
+    }
+
+    @Test func liveViewsStoreOnlyPresentationStateAndAccountScopedFormDrafts() throws {
+        let live = try DirectionSources.files(under: "Ryft/DirectionLive")
+        let viewLayer = try DirectionSources.direction().filter { !DirectionDebugOnlyRules.isDebugOnly($0.path) }
+        let stateProperty = #"@State(?:\([^)]*\))?\s+(?:private\s+)?var\s+(\w+)"#
+        let allowedLiveState: [String: Set<String>] = [
+            "DirectionLiveRoot.swift": ["showsAccount", "showsDeveloperFlags", "sheet", "clockTick", "effort"],
+            "DirectionLiveSignIn.swift": ["path", "page", "legal"],
+            "DirectionLiveGates.swift": ["legal", "addingMethod"],
+            "DirectionLivePermissionGates.swift": ["legal", "operation"],
+            "DirectionLiveAboutYou.swift": ["draft", "legal"],
+            "DirectionLiveTrackers.swift": ["guide", "showsNoDevice"],
+            "DirectionLiveMilestone.swift": ["goal"],
+        ]
+        let storedAccountData = #"(?m)^\s*(?:private\s+)?(?:let|var)\s+\w+\s*:\s*(?:User\b|DailyScore\b|DayDetail\b|AccountBinding\b|Session\b)(?:\?|\s*$)"#
+        for file in live + viewLayer {
+            #expect(try !DirectionSources.contains(storedAccountData, in: file.bare), "\(file.path)")
+        }
+        let gates = try DirectionSources.file("Ryft/DirectionLive/DirectionLiveGates.swift")
+        #expect(gates.bare.contains("content(account).id(account)"))
+        for file in live {
+            let properties = Set(try DirectionSources.captures(stateProperty, in: file.bare))
+            let allowed = allowedLiveState[URL(fileURLWithPath: file.path).lastPathComponent] ?? []
+            #expect(properties.isSubset(of: allowed), "\(file.path) stores \(properties.subtracting(allowed))")
+            #expect(try !DirectionSources.contains(#"\b\w*Fixtures\b|\bDirectionRoot\b|\bDirectionAppData\b"#, in: file.bare), "\(file.path)")
+        }
+    }
+}

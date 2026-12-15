@@ -273,7 +273,8 @@ struct PresentedRootTests {
     @Test("A reset link's Set new password, presented by RootView over Welcome: no stock switch, the field in the ink")
     func setNewPasswordOverWelcome() async throws {
         let defaults = try #require(UserDefaults(suiteName: "ryft.test.presented-root.\(UUID().uuidString)"))
-        let auth = AuthService.preview(signedIn: false)
+        // The set-new-password sheet belongs to the flag-off email path, which only `legacy` still reaches.
+        let auth = AuthService.preview(signedIn: false, authEntry: .legacy)
         let settings = Settings(defaults: defaults)
         settings.demoMode = false
         let root = RootView().environment(settings).previewEnvironment(auth: auth)

@@ -14,7 +14,7 @@ enum ReadModelKind: String, CaseIterable, Sendable {
 /// One write of the platform's read models.
 enum ReadModelWrite: Sendable {
     /// `GET /v1/days/{day}`: the detail and its score.
-    case detail(DayDetail)
+    case detail(DayDetail, keepsScore: Bool = false)
     /// `GET /v1/days`: scores only; an opened detail stays.
     case scores([DailyScore])
     /// The cached scores become exactly these (previews and tests: `AppState.history`'s setter); opened details stay.
@@ -25,7 +25,7 @@ enum ReadModelWrite: Sendable {
     case user(User)
     case sleepRange(SleepRange)
     case workout(WorkoutDetail)
-    case workoutRating(id: UUID, value: Double?, load: Int?)
+    case workoutRating(id: UUID, value: Double?, load: Int?, day: String?)
     /// `day`'s activities as listed, replacing the cached ones, without `route` and `hr_samples` (ADR 0006).
     case activities([SportActivity], day: String)
     /// One answered activity into the list of the day it starts on, out of any other day's. Read, modified and
@@ -68,12 +68,20 @@ enum ReadModelWrites {
 
     static func apply(_ op: ReadModelWrite, in context: ModelContext, now: Date, into receipt: inout WriteReceipt) {
         switch op {
-        case .detail(let detail):
+        case .detail(let incoming, let keepsScore):
+            var detail = incoming
             guard let row = dayRows([detail.score.day], in: context, now: now)[detail.score.day] else { return }
+            let stored = keepsScore ? WireCoding.decode(DailyScore.self, row.scoreData) : nil
+            if let stored, !isNewer(detail.score, than: stored) {
+                // A range requested later supplied the score. This detail can still fill in the day’s other fields.
+                // A detail computed after that score (a rescore between the two reads) still wins (`Repository.newest`).
+                detail.score = stored
+            } else {
+                row.scoreData = WireCoding.encode(detail.score)
+                row.scoreFetchedAt = now
+            }
             row.detailData = WireCoding.encode(detail)
             row.detailFetchedAt = now
-            row.scoreData = WireCoding.encode(detail.score)
-            row.scoreFetchedAt = now
             receipt.kinds.insert(.days)
             receipt.publishesWidget = true
         case .scores(let scores):
@@ -137,7 +145,8 @@ enum ReadModelWrites {
                 context.insert(CachedWorkout(id: id, data: data, fetchedAt: now))
             }
             receipt.kinds.insert(.workouts)
-        case .workoutRating(let id, let value, let load):
+        case .workoutRating(let id, let value, let load, let day):
+            if let day, updateDayRating(day: day, id: id, value: value, load: load, in: context) { receipt.kinds.insert(.days) }
             var d = FetchDescriptor<CachedWorkout>(predicate: #Predicate { $0.id == id })
             d.fetchLimit = 1
             guard let row = (try? context.fetch(d))?.first,
@@ -181,7 +190,26 @@ enum ReadModelWrites {
         }
     }
 
+    /// `score` was computed after `other`: both carry `computedAt` and it is later.
+    private static func isNewer(_ score: DailyScore, than other: DailyScore) -> Bool {
+        guard let at = score.computedAt, let otherAt = other.computedAt else { return false }
+        return at > otherAt
+    }
+
     // MARK: trends
+
+    private static func updateDayRating(day: String, id: UUID, value: Double?, load: Int?, in context: ModelContext) -> Bool {
+        var query = FetchDescriptor<CachedDay>(predicate: #Predicate { $0.day == day })
+        query.fetchLimit = 1
+        guard let row = (try? context.fetch(query))?.first,
+              var detail = WireCoding.decode(DayDetail.self, row.detailData),
+              let index = detail.workouts.firstIndex(where: { $0.id == id }) else { return false }
+        detail.workouts[index].sessionRpe = value
+        detail.workouts[index].sessionRpeLoad = load
+        guard let data = WireCoding.encode(detail) else { return false }
+        row.detailData = data
+        return true
+    }
 
     /// `forgetTrendStatusMarks`: rewrites each cached series that holds a status period without them, stale; removes a
     /// row that can't be read. Whether anything changed.

@@ -98,10 +98,13 @@ struct DirectionShellActions {
     var finishEntry: (Bool) -> Void
     var dismissAnnouncement: () -> Void
     var logOut: () -> Void
+    var startWorkout: (() -> Void)?
+    var developerFlags: (() -> Void)?
 
     init(retry: @escaping (DirectionLoadingScreen) -> Void = { _ in }, countDown: @escaping () async -> Void = {},
          settle: @escaping () -> Void = {}, checkIn: @escaping () -> Void = {}, finishEntry: @escaping (Bool) -> Void = { _ in },
-         dismissAnnouncement: @escaping () -> Void = {}, logOut: @escaping () -> Void = {}) {
+         dismissAnnouncement: @escaping () -> Void = {}, logOut: @escaping () -> Void = {},
+         startWorkout: (() -> Void)? = nil, developerFlags: (() -> Void)? = nil) {
         self.retry = retry
         self.countDown = countDown
         self.settle = settle
@@ -109,6 +112,8 @@ struct DirectionShellActions {
         self.finishEntry = finishEntry
         self.dismissAnnouncement = dismissAnnouncement
         self.logOut = logOut
+        self.startWorkout = startWorkout
+        self.developerFlags = developerFlags
     }
 }
 

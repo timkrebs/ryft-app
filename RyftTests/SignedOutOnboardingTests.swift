@@ -122,8 +122,9 @@ struct SignedOutOnboardingTests {
     @Test("Welcome: the Apple button is 52 (64 at AX3); \"Have an account? Log in\" is one 44 pt button that opens Log in",
           arguments: [standard, ax3])
     func welcomeWaysIn(_ s: SizeCase) async throws {
+        // The flag-off email path is dead in every configuration (Debug is `social` too) but still in the code.
         let view = WelcomeView(configProblem: nil)
-            .environment(AuthService.preview(signedIn: false))
+            .environment(AuthService.preview(signedIn: false, authEntry: .legacy))
             .environment(\.appEnvironment, Self.still())
         try await run(s, view) { w in
             try await w.settle()
@@ -294,6 +295,17 @@ struct SignedOutOnboardingTests {
             }
             #expect(w.node("Estimated from your birth year") != nil)
         }
+    }
+
+    @Test("About you in demo mode writes nothing and doesn't claim a save")
+    func aboutYouDemoWritesNothing() async throws {
+        let state = AppState.preview()
+        let api = try #require(state.env.api as? MockPlatformAPI)
+        let model = OnboardingCoordinator(state: state, apiStatus: APIStatus()) {}
+        #expect(!(await model.saveAboutYou(birthYear: 1990)), "demo mode has no account to save to")
+        #expect(!api.calls.contains("patchMe"), "no PATCH /v1/me: \(api.calls)")
+        #expect(!model.aboutYouSaved, "no saved state")
+        #expect(model.errorMessage == nil, "dropped without an error")
     }
 
     // MARK: test 13: the pinned bars

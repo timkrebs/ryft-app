@@ -248,6 +248,8 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
     case appGlass = "app.glass"
     /// The Ryft light system (ADR 0031): latched per account at the root; until `RyftDesign.acceptsRemote`, only a Debug override turns it on.
     case designRyft = "app.design_ryft"
+    /// Direction (ADR 0032): selected once per launch.
+    case designDirection = "app.design_direction"
     /// Morning check-in and session effort for recovery without a watch.
     case recoveryCheckin = "recovery.checkin"
     /// RYFT Age requires a naming privacy version. A bare 404 hides it.
@@ -266,7 +268,7 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
             return true
         case .todayRecommendation, .coachEnabled, .nutritionEnabled, .nutritionRecognition, .plusEnabled,
              .nutritionDiaryEnabled, .hydrationEnabled, .activitiesRecording, .activityLiveHR, .activitiesManual,
-             .trainImport, .appGlass, .pushEnabled, .designRyft:
+             .trainImport, .appGlass, .pushEnabled, .designRyft, .designDirection:
             return false
         }
     }
@@ -280,6 +282,7 @@ enum FlagSource: String, Sendable {
 @MainActor
 protocol FeatureFlagProvider: AnyObject {
     var designRyftLatched: Bool { get }
+    var designDirectionLatched: Bool { get }
     /// What the screens show: a newer answer waits for the next screen (`FlagStore.applyPending()`).
     func isOn(_ flag: FeatureFlag) -> Bool
     func source(of flag: FeatureFlag) -> FlagSource
@@ -307,6 +310,7 @@ extension FeatureFlagProvider {
     func usesGlass(designRyft: Bool) -> Bool { newest(.appGlass) && !designRyft }
 
     var designRyftLatched: Bool { isOn(.designRyft) }
+    var designDirectionLatched: Bool { FeatureFlag.designDirection.compiledDefault }
 
     func remoteValue(_ flag: FeatureFlag) -> Bool? { nil }
 
@@ -320,6 +324,7 @@ extension FeatureFlagProvider {
 /// `FlagStore` is, so what watches the flags (`PlusStore`) sees a test change them.
 @Observable
 final class StaticFlags: FeatureFlagProvider {
+    let designDirectionLatched: Bool
     var overrides: [FeatureFlag: Bool] {
         didSet { onNewest?() }
     }
@@ -333,6 +338,7 @@ final class StaticFlags: FeatureFlagProvider {
     @ObservationIgnored var onNewest: (@MainActor () -> Void)?
 
     init(_ overrides: [FeatureFlag: Bool] = [:], analytics: AnalyticsConfig? = nil) {
+        designDirectionLatched = overrides[.designDirection] ?? FeatureFlag.designDirection.compiledDefault
         self.overrides = overrides
         self.analytics = analytics
     }

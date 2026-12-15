@@ -8,21 +8,13 @@ struct DirectionRecoveryFixture {
     let days = 14
     let bars: [CGFloat] = [27, 32, 29, 38, 35, 45, 33, 42, 47, 38, 45, 51, 46, 58]
     let respiratoryRate = 14.2
-    var respiratoryStatus: String { DirectionDetailFormat.text("stable") }
-    // Bands and needles in the 107 pt gauges of 133:841.
-    let hrvGauge = DirectionGaugeMarks(band: 59...98, needle: 107)
-    let restingGauge = DirectionGaugeMarks(band: 46...85, needle: 55)
-    let sleepGauge = DirectionGaugeMarks(band: 65...104, needle: 117)
-    let strainGauge = DirectionGaugeMarks(band: 39...91, needle: 81)
 
     func data(_ device: DirectionDeviceFixtures) -> DirectionRecoveryData {
         DirectionRecoveryData(day: device.day, recovery: device.recovery, briefingTitle: DirectionDetailFormat.text("recovery_is_high"),
                               briefingSubtitle: DirectionDetailFormat.text("a_good_day_for_a_hard_session"),
-                              scoreState: DirectionDetailFormat.text("high"), increase: increase, days: days, bars: bars, hrv: device.hrv,
-                              hrvGauge: hrvGauge, restingHeartRate: device.health.restingHeartRate, restingGauge: restingGauge,
-                              sleepScore: device.sleepScore, sleepGauge: sleepGauge, strainYesterday: device.train.performance,
-                              strainGauge: strainGauge, respiratoryRate: respiratoryRate, respiratoryStatus: respiratoryStatus,
-                              skinTemperatureDelta: device.health.temperatureDelta, skinTemperatureStatus: DirectionDetailFormat.text("in_range"))
+                              scoreState: DirectionDetailFormat.text("high"), change: increase, days: days, bars: bars, hrv: device.hrv,
+                              hrvDelta: 6, restingHeartRate: device.health.restingHeartRate, restingDelta: -2,
+                              respiratoryRate: respiratoryRate)
     }
 }
 
@@ -40,7 +32,7 @@ struct DirectionSleepFixture {
         let recovery = DirectionRecoveryFixture()
         return DirectionSleepDetailData(day: device.day, night: device.night, stages: stages, efficiency: efficiency,
                                         efficiencyChange: efficiencyChange, hrv: device.hrv, hrvDelta: device.delta,
-                                        respiratoryRate: recovery.respiratoryRate, respiratoryStatus: recovery.respiratoryStatus,
+                                        respiratoryRate: recovery.respiratoryRate,
                                         debtMinutes: debtMinutes, debtChange: debtChange, comparisonDays: device.comparisonDays)
     }
 }

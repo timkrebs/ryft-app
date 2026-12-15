@@ -7,6 +7,7 @@ import CryptoKit
 import Foundation
 import GameplayKit
 import Observation
+import os
 import UIKit
 import UserNotifications
 import Auth
@@ -515,13 +516,13 @@ final class AuthService {
     }
 
     /// `SignInWithAppleButton`'s completion hook.
-    func complete(_ result: Result<ASAuthorization, Error>) async {
+    func complete(_ result: Result<ASAuthorization, Error>, directionEntry: Bool = false) async {
         guard !googleOAuthInFlight else { return }
         errorMessage = nil
         switch result {
         case .failure(let error):
             if (error as? ASAuthorizationError)?.code != .canceled {
-                errorMessage = AuthMessage.text(for: error, during: .signIn)
+                errorMessage = AuthMessage.text(for: error, during: directionEntry ? .socialSignIn : .signIn)
             }
         case .success(let authorization):
             guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
@@ -533,7 +534,8 @@ final class AuthService {
             }
             pendingNonce = nil
             let code = credential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) }
-            await signInWithApple(idToken: idToken, nonce: nonce, fullName: credential.fullName, authorizationCode: code)
+            await signInWithApple(idToken: idToken, nonce: nonce, fullName: credential.fullName, authorizationCode: code,
+                                  directionEntry: directionEntry)
         }
     }
 
@@ -543,9 +545,9 @@ final class AuthService {
     /// through `update(user:)`, then a refresh puts it into the access token
     /// the platform reads.
     func signInWithApple(idToken: String, nonce: String, fullName: PersonNameComponents?,
-                         authorizationCode: String? = nil) async {
+                         authorizationCode: String? = nil, directionEntry: Bool = false) async {
         var signedIn = false
-        await run(.signIn) { client in
+        await run(directionEntry ? .socialSignIn : .signIn) { client in
             var session = try await client.signInWithApple(idToken: idToken, nonce: nonce)
             if let name = Self.displayName(fullName) {
                 do {
@@ -584,8 +586,9 @@ final class AuthService {
     // MARK: Google sign-in and authenticated linking
 
     @discardableResult
-    func continueWithGoogle(linking: Bool = false, open: @MainActor (URL) async throws -> URL) async -> Bool {
-        guard authEntry.googleEnabled, !isWorking, let client else { return false }
+    func continueWithGoogle(linking: Bool = false, directionEntry: Bool = false,
+                            open: @MainActor (URL) async throws -> URL) async -> Bool {
+        guard authEntry.googleEnabled || directionEntry, !isWorking, let client else { return false }
         let owner = session?.user.id
         let generation = accountChanges
         guard linking == (owner != nil), client.currentSession?.user.id == owner else { return false }
@@ -608,7 +611,10 @@ final class AuthService {
                 linkError = AuthMessage.googleIdentityConflict
                 return false
             }
-            guard GoogleOAuth.accepts(callback) else { throw GoogleSignInFailure.invalidCallback }
+            guard GoogleOAuth.accepts(callback) else {
+                Self.log.notice("google sign-in callback rejected: \(GoogleOAuth.callbackShape(callback), privacy: .public)")
+                throw GoogleSignInFailure.invalidCallback
+            }
             exchangingGoogleCode = true
             let result = try await client.session(from: callback)
             // The SDK stores its result before returning. Discard a callback that changed the
@@ -622,13 +628,32 @@ final class AuthService {
             exchangingGoogleCode = false
             if linking { await loadSignInMethods() }
             return true
+        } catch is SignInHeld {
+            // `hold()` cleared the failure, so `errorMessage` says why the sign-in waits (`AuthMessage.signInHeld`), as
+            // `run(_:)` leaves it for Apple. `clearTheWay` logged which guard held it.
+            Self.log.notice("google sign-in: held")
+            return false
         } catch {
+            Self.log.notice("google sign-in failed: \(Self.reasonCode(error), privacy: .public)")
             if !error.isCancellation, accountChanges == generation {
-                if linking { linkError = AuthMessage.googleLinkText(for: error) }
-                else { errorMessage = AuthMessage.text(for: error, during: .signIn) }
+                if linking {
+                    linkError = AuthMessage.googleLinkText(for: error)
+                } else {
+                    errorMessage = AuthMessage.text(for: error, during: directionEntry ? .socialSignIn : .signIn)
+                }
             }
             return false
         }
+    }
+
+    static let log = Logger(subsystem: "dev.timkrebs.ryft", category: "auth")
+
+    /// A reason code for the device log: the error's type and domain code, never its text (which may name the account).
+    static func reasonCode(_ error: Error) -> String {
+        if error.isCancellation { return "cancelled" }
+        if case GoogleSignInFailure.invalidCallback? = error as? GoogleSignInFailure { return "invalid_callback" }
+        let ns = error as NSError
+        return "\(String(describing: type(of: error))) \(ns.domain) \(ns.code)"
     }
 
     private func checkGoogleOwner(_ owner: UUID?, generation: Int, client: AuthClientProtocol) throws {
@@ -654,17 +679,19 @@ final class AuthService {
     /// A build that offers only Apple and Google (`AuthEntry.social`) couldn't sign this account in again: it has neither
     /// (loaded, else the session's provider). Every sign-out a person starts asks first while this holds (RFT-195):
     /// Profile's Log out, onboarding's "Use another account" and the account hint's "Use the other account".
-    var signInMethodMissing: Bool {
-        isSignedIn && authEntry == .social && !hasAppleSignIn && !hasGoogleSignIn
+    var signInMethodMissing: Bool { signInMethodMissing(directionEntry: false) }
+
+    func signInMethodMissing(directionEntry: Bool) -> Bool {
+        isSignedIn && (authEntry == .social || directionEntry) && !hasAppleSignIn && !hasGoogleSignIn
     }
 
     /// Whether a sign-out the person starts has to ask first. An account already known to have Apple or Google keeps it
     /// (the platform has no unlink), so it loads nothing; otherwise it loads the methods first, and when they can't load,
     /// an email session counts as having neither (fails safe). Never signs out.
-    func signOutNeedsSignInMethod() async -> Bool {
-        guard signInMethodMissing else { return false }
+    func signOutNeedsSignInMethod(directionEntry: Bool = false) async -> Bool {
+        guard signInMethodMissing(directionEntry: directionEntry) else { return false }
         await loadSignInMethods()
-        return signInMethodMissing
+        return signInMethodMissing(directionEntry: directionEntry)
     }
 
     func loadSignInMethods() async {
@@ -800,11 +827,11 @@ final class AuthService {
     /// `ryft://auth/callback?code=…` from a confirmation or reset email.
     /// Returns whether the URL was ours.
     @discardableResult
-    func handle(_ url: URL) async -> Bool {
+    func handle(_ url: URL, allowsLegacySignIn: Bool = true) async -> Bool {
         if GoogleOAuth.isReturnPath(url) { return true }
         guard SupabaseConfig.isAuthCallback(url) else { return false }
         // The SDK has a single PKCE verifier. An unrelated link must not consume an active Google flow's verifier.
-        guard !googleOAuthInFlight, authEntry.emailEnabled else { return true }
+        guard allowsLegacySignIn, !googleOAuthInFlight, authEntry.emailEnabled else { return true }
         await run(.link) { client in
             let session = try await client.session(from: url)
             // Written first: a held link's session is published at a later launch, which `publish` tells by this.
@@ -964,7 +991,7 @@ final class AuthService {
         // Sign-ins move the session machine; other calls only make the screen busy.
         let signsIn: Bool
         switch context {
-        case .signIn, .signUp, .link: signsIn = true
+        case .signIn, .socialSignIn, .signUp, .link: signsIn = true
         default: signsIn = false
         }
         if signsIn { machine.enter(.signingIn) } else { otherWork = true }
@@ -978,8 +1005,10 @@ final class AuthService {
         do {
             try await body(client)
         } catch is SignInHeld {
-            // `errorMessage` says why.
+            // `errorMessage` says why; `clearTheWay` logged which guard held it.
+            Self.log.notice("sign-in held")
         } catch {
+            Self.log.notice("sign-in failed: \(Self.reasonCode(error), privacy: .public)")
             errorMessage = AuthMessage.text(for: error, during: context)
         }
     }
@@ -1029,7 +1058,7 @@ final class AuthService {
     private func clearTheWay(for incoming: UUID) throws {
         // The entry stands until the SDK call returns, whatever a wipe answers: a kill now would resume it over this
         // session. The call may take this session with it too, so it's neither tried nor published.
-        guard !endingStoredSession else { throw hold() }
+        guard !endingStoredSession else { throw held("ending_stored_session") }
         if ledger.entry?.scrubOnly == true { ledger.clear() }
         let owed = ledger.entry
         let owner = session?.user.id ?? defaults.string(forKey: Self.lastUserKey).flatMap(UUID.init(uuidString:))
@@ -1042,7 +1071,7 @@ final class AuthService {
             }
             // A late `.initialSession`: the launch couldn't read the session or the entry, so this is a sign-out a kill
             // interrupted, not a sign-in. The next launch's table ends it.
-            if isRestoring { throw hold() }
+            if isRestoring { throw held("restoring_over_owed_wipe") }
             if isReturn(owed, of: incoming, owner: owner) {
                 // One attempt, then the rows are its work again, and a true pass has ended the debt. After a refusal
                 // it stands, marked as published over: as it was, the next launch would read an interrupted sign-out
@@ -1055,14 +1084,22 @@ final class AuthService {
         }
         // A different account on this phone starts from scratch.
         guard owed != nil || (owner != nil && owner != incoming) else { return }
-        guard !passRefused else { throw hold() }
+        guard !passRefused else { throw held("pass_refused_earlier") }
         let leaving = owner?.uuidString ?? owed?.wipe.account
         var clearing = Wipe(reason: nil, account: leaving)
         // The last account's session is gone and nothing says why: a sign-out and a deletion write the ledger before
         // the SDK drops the session, an expiry only after it, so a kill in between leaves exactly this. Its unsent
         // workouts park as an expiry's would (RFT-124, residual risk 1).
         if owed == nil, session == nil, owner != nil { clearing.expired = true }
-        guard wipe(clearing) else { throw hold() }
+        guard wipe(clearing) else {
+            throw held(ledger.storeStepLeftFiles ? "wipe_refused_store_left_files" : "wipe_refused_steps")
+        }
+    }
+
+    /// `hold()`, with which guard held it in the device log (a reason code only, no account).
+    private func held(_ reason: StaticString) -> SignInHeld {
+        Self.log.notice("sign-in held: \(String(describing: reason), privacy: .public)")
+        return hold()
     }
 
     /// The entry's account coming back to its own rows. Its name alone doesn't say that. Another owner's rows are in the
@@ -1227,7 +1264,7 @@ final class AuthService {
             if let entry = ledger.entry { retry(entry) }
             if endSession { return (nil, true) }
             guard stored == nil || ledger.entry == nil else {
-                hold()
+                _ = held(ledger.storeStepLeftFiles ? "launch_wipe_refused_store_left_files" : "launch_wipe_refused_steps")
                 return (nil, false)
             }
             return (stored, false)
@@ -1429,11 +1466,14 @@ enum AuthMessage {
         return text(for: error, during: .signIn)
     }
 
-    enum Context { case signIn, signUp, emailLink, newPassword, link }
+    enum Context { case signIn, socialSignIn, signUp, emailLink, newPassword, link }
 
     static func text(for error: Error, during context: Context) -> String {
         if error is URLError || (error as NSError).domain == NSURLErrorDomain {
             return String(localized: "No connection. Check your internet and try again.")
+        }
+        if context == .socialSignIn {
+            return String(localized: "Sign-in didn't work. Try again.", comment: "Generic Apple or Google sign-in failure in Direction.")
         }
         if context == .link {
             return String(localized: "This link has expired or was already used. Request a new one.")

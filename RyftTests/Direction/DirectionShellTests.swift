@@ -8,12 +8,8 @@ import Testing
 struct DirectionShellTests {
     @Test("The default root opens Today, and Quick Add presents and dismisses over each of the four tabs")
     func quickAddOnEveryTab() async throws {
-        let suite = "direction.shell.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let settings = DirectionDefaults(store: defaults)
-        let store = DirectionScenarioStore(options: .init(start: .app), defaults: settings, comingSoon: [])
-        let root = DirectionRoot(defaults: settings, arguments: [], store: store)
+        let store = DirectionScenarioStore(options: .init(start: .app), comingSoon: [])
+        let root = DirectionRoot(store: store)
         try await HostedWindow.run(width: 393, height: 852, root) { window in
             @MainActor func tab(_ name: String) -> HostedWindow.Node? {
                 window.nodes().first { $0.identifier == "direction.tab.\(name)" }
@@ -41,14 +37,14 @@ struct DirectionShellTests {
                 try await window.wait("dismiss back to \(name)") { window.presentedView == nil && tab(name)?.isSelected == true }
             }
 
-            let temperature = String(localized: "temp", table: "Direction")
+            let resting = String(localized: "rhr", table: "Direction")
             @MainActor func chip() -> HostedWindow.Node? {
-                window.nodes().first { $0.label == temperature && $0.traits.contains(.button) }
+                window.nodes().first { $0.label == resting && $0.traits.contains(.button) }
             }
             let target = try #require(chip())
             #expect(target.frame.width >= 44 && target.frame.height >= 44)
             #expect(target.activate())
-            try await window.wait("temperature selected") { chip()?.isSelected == true }
+            try await window.wait("resting heart rate selected") { chip()?.isSelected == true }
             let fuel = try #require(tab("fuel"))
             #expect(fuel.activate())
             try await window.wait("Fuel selected") { tab("fuel")?.isSelected == true }
@@ -60,12 +56,8 @@ struct DirectionShellTests {
 
     @Test("Log meal dismisses Quick Add and selects Fuel")
     func logMealOpensFuel() async throws {
-        let suite = "direction.shell.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let settings = DirectionDefaults(store: defaults)
-        let store = DirectionScenarioStore(options: .init(start: .app), defaults: settings, comingSoon: [])
-        let root = DirectionRoot(defaults: settings, arguments: [], store: store)
+        let store = DirectionScenarioStore(options: .init(start: .app), comingSoon: [])
+        let root = DirectionRoot(store: store)
         try await HostedWindow.run(width: 393, height: 852, root) { window in
             try await window.wait("Today selected") {
                 window.nodes().contains { $0.identifier == "direction.tab.today" && $0.isSelected }
@@ -115,13 +107,9 @@ struct DirectionShellTests {
     }
 
     private func withKeyRoot(_ body: (HostedWindow, DirectionScenarioStore) async throws -> Void) async throws {
-        let suite = "direction.shell.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let settings = DirectionDefaults(store: defaults)
         let arguments = ["RYFT", "-DirectionStart", "app"]
-        let store = DirectionScenarioStore(options: .parse(arguments), defaults: settings, comingSoon: [])
-        let root = DirectionRoot(defaults: settings, arguments: arguments, store: store)
+        let store = DirectionScenarioStore(options: .parse(arguments), comingSoon: [])
+        let root = DirectionRoot(store: store)
         try await withKeyWindow(root) { window in try await body(window, store) }
     }
 
@@ -181,7 +169,7 @@ struct DirectionShellTests {
 
     @Test("Selecting No device in the presented controls dismisses the sheet and replaces the old destination")
     func scenarioFromControls() async throws {
-        let store = DirectionScenarioStore(options: .init(scenario: .device, start: .app), defaults: .standard)
+        let store = DirectionScenarioStore(options: .init(scenario: .device, start: .app))
         try await withKeyWindow(MountedShell(store: store)) { window in
             try await DirectionShot.Screen.sleepDetail.open(in: window)
             try await window.wait("the shell owns shake focus") { responder(in: window.host)?.isFirstResponder == true }
@@ -216,28 +204,25 @@ struct DirectionShellTests {
         return window.nodes().first { $0.label == name && $0.traits.contains(.button) }
     }
 
-    private func selectTemperature(in window: HostedWindow) async throws {
+    private func selectRestingHeartRate(in window: HostedWindow) async throws {
         try await DirectionShot.Screen.health.open(in: window)
-        try await window.wait("Temperature chip on Health") { metric("temp", in: window)?.isSelected == false }
-        let chip = try #require(metric("temp", in: window))
+        try await window.wait("Resting heart rate chip on Health") { metric("rhr", in: window)?.isSelected == false }
+        let chip = try #require(metric("rhr", in: window))
         try #require(chip.activate())
-        try await window.wait("Temperature selected") { metric("temp", in: window)?.isSelected == true }
+        try await window.wait("Resting heart rate selected") { metric("rhr", in: window)?.isSelected == true }
     }
 
     private func checkFreshHealth(in window: HostedWindow) async throws {
         try await DirectionShot.Screen.health.open(in: window)
         try await window.wait("Health at its root with HRV selected") {
-            metric("hrv", in: window)?.isSelected == true && metric("temp", in: window)?.isSelected == false
+            metric("hrv", in: window)?.isSelected == true && metric("rhr", in: window)?.isSelected == false
         }
     }
 
     private func checkMountedReset(_ reset: (DirectionScenarioStore, HostedWindow) async throws -> Void) async throws {
-        let suite = "direction.shell.reset." + UUID().uuidString
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let store = DirectionScenarioStore(options: .init(start: .app), defaults: DirectionDefaults(store: defaults), comingSoon: [])
+        let store = DirectionScenarioStore(options: .init(start: .app), comingSoon: [])
         try await withKeyWindow(MountedShell(store: store)) { window in
-            try await selectTemperature(in: window)
+            try await selectRestingHeartRate(in: window)
             try await DirectionShot.Screen.ryftAge.open(in: window)
             try await reset(store, window)
             try await window.wait("Today at its fixture root") {
@@ -266,20 +251,15 @@ struct DirectionShellTests {
 
     enum ResetHost: CaseIterable { case shell, app }
 
-    @Test("Reset in controls restores a mounted shell and returns the app through Welcome to Today", arguments: ResetHost.allCases)
+    @Test("Reset in controls restores the mounted shell and Today", arguments: ResetHost.allCases)
     func resetFromControls(_ host: ResetHost) async throws {
         if host == .shell {
             try await checkMountedReset { _, window in try await pressReset(in: window) }
             return
         }
-        try await withKeyRoot { window, store in
-            try await selectTemperature(in: window)
+        try await withKeyRoot { window, _ in
+            try await selectRestingHeartRate(in: window)
             try await pressReset(in: window)
-            try await window.wait("Reset dismissed the controls and showed Welcome") {
-                window.presentedView == nil && window.nodes().contains { $0.identifier == "direction.onboarding.welcome" && $0.traits.contains(.header) }
-            }
-            // The debug Start picker's App action returns directly to the tabs. HostedWindow cannot tap a system menu item.
-            store.selectStart(.app)
             try await window.wait("Today selected with the fixture briefing") {
                 window.nodes().contains { $0.identifier == "direction.tab.today" && $0.isSelected }
                     && window.nodes().contains { $0.identifier == "direction.today.briefing" }
@@ -306,14 +286,16 @@ struct DirectionShellTests {
         #expect(format.dayLabel(today.day, locale: Locale(identifier: "de_US")) == "Sa., 12. Dez.")
         let english = Locale(identifier: "en_US")
         let german = Locale(identifier: "de_DE")
-        #expect(format.percentChange(today.hrvDelta, locale: english) == "+9%")
-        #expect(format.percent(today.night.score, locale: english) == "91%")
-        #expect(format.duration(today.night.duration, locale: english) == "7h 32m")
+        #expect(today.hrvDelta.map { format.percentChange($0, locale: english) } == "+9%")
+        #expect(today.night.score.map { format.percent($0, locale: english) } == "91%")
+        #expect(today.night.duration.map { format.duration($0, locale: english) } == "7h 32m")
         #expect(format.decimal(DirectionDeviceFixtures.device.ageData.age, locale: english) == "28.4")
         #expect(format.decimal(DirectionDeviceFixtures.device.ageData.age, locale: german) == "28,4")
         let recovery = DirectionDeviceFixtures.device.recoveryData
-        #expect(DirectionDetailMetric.respiration(recovery.respiratoryRate, status: recovery.respiratoryStatus, locale: german).value == "14,2")
-        #expect(DirectionDetailMetric.skinTemperature(recovery.skinTemperatureDelta, status: recovery.skinTemperatureStatus, locale: german).value == "−0,2")
+        let respiration = DirectionDetailMetric.respiration(recovery.respiratoryRate, locale: german)
+        #expect(respiration.value == "14,2" && respiration.delta.isEmpty && respiration.state == nil)
+        #expect(DirectionDetailMetric.respiration(nil, locale: german).value == "—")
+        #expect(!DirectionFocusMetric.allCases.map(\.rawValue).contains("temp"))
     }
 
     @Test("A clock time is 24-hour with two digits, whatever the host's time zone")
@@ -326,10 +308,7 @@ struct DirectionShellTests {
 
     @Test("Specimen opens from the Debug controls")
     func specimenInControls() async throws {
-        let suite = "direction.shell.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let store = DirectionScenarioStore(options: DirectionLaunchOptions(), defaults: DirectionDefaults(store: defaults))
+        let store = DirectionScenarioStore(options: DirectionLaunchOptions())
         try await HostedWindow.run(width: 393, height: 852, DirectionControlsSheet(store: store).directionPresented()) { window in
             try await window.wait("Specimen row") { window.node("Specimen", exactly: true) != nil }
             let row = try #require(window.node("Specimen", exactly: true))

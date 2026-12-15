@@ -29,7 +29,15 @@ struct SupabaseConfig: Equatable {
     static let redirectURL = URL(string: "ryft://auth/callback")!
     /// Used only by the active system browser session. Keep email recovery on its existing path.
     static let oauthRedirectURL = URL(string: "ryft://auth/oauth/callback")!
-    static let entry = AuthEntry(Bundle.configValue("RyftAuthEntry"))
+    static let entry: AuthEntry = {
+        #if DEBUG
+        // UI tests of the remaining flag-off email screens launch with `-RyftAuthEntry legacy`; Debug itself is `social`.
+        if let override = UserDefaults.standard.string(forKey: "RyftAuthEntry").flatMap(AuthEntry.init(rawValue:)) {
+            return override
+        }
+        #endif
+        return AuthEntry(Bundle.configValue("RyftAuthEntry"))
+    }()
 
     /// The universal-link form (Associated Domains `applinks:ryftlab.de`). Accepted
     /// already; becomes `redirectURL` once ryftlab.de serves the
@@ -78,14 +86,58 @@ enum GoogleOAuth {
             && url.path == SupabaseConfig.oauthRedirectURL.path
     }
 
+    /// A bare `#` is allowed: supabase-swift (2.55.8, `extractParams`) reads nothing from an empty fragment. Any fragment
+    /// with content stays rejected.
     static func accepts(_ url: URL) -> Bool {
         guard isReturnPath(url), let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               components.percentEncodedPath == SupabaseConfig.oauthRedirectURL.path,
-              components.user == nil, components.password == nil, components.port == nil, components.fragment == nil,
+              components.user == nil, components.password == nil, components.port == nil,
+              components.percentEncodedFragment?.isEmpty ?? true,
               let items = components.queryItems else { return false }
         let codes = items.filter { $0.name == "code" }
         return codes.count == 1 && codes[0].value?.isEmpty == false
             && !items.contains { ["access_token", "refresh_token", "error", "error_code", "error_description"].contains($0.name) }
+    }
+
+    /// A rejected callback's shape for the device log: scheme, host, path, the query and fragment item names, the count
+    /// of `code` items and Supabase's fixed `error_code` token. Only allow-listed words are logged; anything else, even a
+    /// short name (a bare fragment parses as one), reads `?`. No value: no code, token, id or email.
+    static func callbackShape(_ url: URL) -> String {
+        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        let items = components?.queryItems
+        let fragment: String
+        switch components?.percentEncodedFragment {
+        case nil: fragment = "none"
+        case ""?: fragment = "empty"
+        case let raw?: fragment = URLComponents(string: "ryft:?" + raw)?.queryItems.map(names) ?? "unparsed"
+        }
+        let codes = (items ?? []).filter { $0.name == "code" }.count
+        let errorCode = items?.first { $0.name == "error_code" }.map { known($0.value ?? "", errorCodes) } ?? "-"
+        let expected = SupabaseConfig.oauthRedirectURL
+        return "scheme=\(known(url.scheme ?? "", [expected.scheme ?? ""])) host=\(known(url.host ?? "", [expected.host ?? ""]))"
+            + " path=\(known(url.path, [expected.path])) query=\(items.map(names) ?? "none") fragment=\(fragment)"
+            + " codes=\(codes) error_code=\(errorCode)"
+    }
+
+    /// The parameter names Supabase's OAuth redirect uses (PKCE and implicit flow, success and error).
+    private static let itemNames: Set<String> = [
+        "code", "state", "error", "error_code", "error_description", "access_token", "refresh_token", "expires_in",
+        "expires_at", "token_type", "provider_token", "provider_refresh_token", "type"
+    ]
+    /// Supabase Auth's OAuth error codes.
+    private static let errorCodes: Set<String> = [
+        "bad_oauth_callback", "bad_oauth_state", "flow_state_expired", "flow_state_not_found", "identity_already_exists",
+        "identity_not_found", "oauth_provider_not_supported", "provider_disabled", "signup_disabled", "user_banned",
+        "unexpected_failure", "validation_failed", "over_request_rate_limit", "access_denied"
+    ]
+
+    private static func names(_ items: [URLQueryItem]) -> String {
+        items.isEmpty ? "[]" : "[" + items.map { known($0.name, itemNames) }.joined(separator: ",") + "]"
+    }
+
+    /// The word itself when it's on the list, else `?`: anything else could carry a value.
+    private static func known(_ value: String, _ allowed: Set<String>) -> String {
+        allowed.contains(value) ? value : "?"
     }
 
     /// Supabase's redirect when identity linking finds the Google identity already on another account: exactly one

@@ -11,7 +11,7 @@ final class SignedOutUITests: XCTestCase {
     private func launch(_ screen: String) -> XCUIApplication {
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
         app.launchArguments = ["-demoMode", "YES", "-RyftScreen", screen, "-coachMarks.today.done", "YES",
-                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-RyftAuthEntry", "legacy"]
         app.launch()
         return app
     }

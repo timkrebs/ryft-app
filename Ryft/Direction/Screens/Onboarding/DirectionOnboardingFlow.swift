@@ -5,10 +5,6 @@
 import CoreGraphics
 import SwiftUI
 
-enum DirectionWelcomePage: Int, CaseIterable {
-    case recovery, sleep, strain
-}
-
 enum DirectionOnboardingRoute: String, Hashable, CaseIterable {
     case welcome, account, consent, goal, aboutYou = "about-you", wear, direct
     case noDevice = "no-device", appleHealth = "apple-health", connected, notifications, allSet = "all-set"
@@ -43,6 +39,7 @@ enum DirectionOnboardingRoute: String, Hashable, CaseIterable {
     }
 }
 
+#if DEBUG
 enum DirectionWearable: String, CaseIterable {
     case appleWatch = "profile_apple_watch", garmin = "profile_garmin", suunto, oura, polar, other = "other_via_apple_health"
 }
@@ -66,17 +63,6 @@ struct DirectionOnboardingFlow: Equatable {
         self.anonymousUsage = anonymousUsage
         self.goal = goal
         self.wearables = wearables
-    }
-
-    mutating func swipeWelcome(_ delta: CGSize) {
-        guard abs(delta.width) >= DirectionOnboardingMetrics.welcomeSwipeDistance, abs(delta.width) > abs(delta.height) else { return }
-        turnWelcomePage(forward: delta.width < 0)
-    }
-
-    mutating func turnWelcomePage(forward: Bool) {
-        if let next = DirectionWelcomePage(rawValue: welcomePage.rawValue + (forward ? 1 : -1)) {
-            welcomePage = next
-        }
     }
 
     mutating func back() {
@@ -107,6 +93,8 @@ struct DirectionOnboardingFlow: Equatable {
     }
 }
 
+#endif
+
 /// A row of the onboarding's lists: a title, an icon, and a detail or a count.
 struct DirectionOnboardingRow {
     let title: LocalizedStringKey
@@ -121,6 +109,24 @@ struct DirectionOnboardingRow {
         self.subtitle = subtitle
         self.count = count
         self.tint = tint
+    }
+}
+
+enum DirectionOnboardingCopy {
+    static var accountPromises: [DirectionOnboardingRow] {
+        [row("never_sold", .lock, "not_shared_for_advertising_ever"),
+         row("you_decide_what_syncs", .sliders, "nothing_leaves_your_iphone_before_you_agree"),
+         row("export_or_delete_at_any_time", .download, "both_are_two_taps_away_in_profile")]
+    }
+
+    static var garminPromises: [DirectionOnboardingRow] {
+        [row("read_only", .lock, "ryft_never_writes_to_your_garmin_account"),
+         row("only_what_your_scores_need", .target, "sleep_heart_rate_hrv_and_workouts"),
+         row("disconnect_at_any_time", .x, "in_profile_devices_and_sync")]
+    }
+
+    private static func row(_ title: LocalizedStringKey, _ icon: DirectionIcon, _ detail: String.LocalizationValue) -> DirectionOnboardingRow {
+        DirectionOnboardingRow(title, icon, subtitle: String(localized: detail, table: "Direction"))
     }
 }
 
@@ -146,34 +152,9 @@ struct DirectionTimelineStep {
     }
 }
 
-/// A bar of the welcome pictures: its x position and height in the sample card.
-struct DirectionSampleBar {
-    let x: CGFloat
-    let height: CGFloat
-
-    init(x: CGFloat, height: CGFloat) {
-        self.x = x
-        self.height = height
-    }
-}
-
-/// What the onboarding shows: the welcome pictures' sample values, the promises and lists, what was found on the
-/// iPhone, the estimate from "About you", the sample notifications and the timeline.
+#if DEBUG
+/// The prototype’s example profile, lists, and end-of-setup illustrations.
 struct DirectionOnboardingData {
-    let recovery: Int
-    let sleep: Int
-    let strain: Double
-    /// The coloured strokes start at twelve o'clock.
-    let sleepArc: CGFloat
-    let strainArc: CGFloat
-    let efficiency: Int
-    /// Minutes after midnight.
-    let bedtime: Int
-    let wakeTime: Int
-    let workoutMinutes: Int
-    let recoveryBars: [DirectionSampleBar]
-    let sleepBars: [DirectionSampleBar]
-    let strainBars: [DirectionSampleBar]
     let birthYear: Int
     let weight: Int
     let heartRate: Int
@@ -187,23 +168,9 @@ struct DirectionOnboardingData {
     let notifications: [DirectionNotificationSample]
     let timeline: [DirectionTimelineStep]
 
-    init(recovery: Int, sleep: Int, strain: Double, sleepArc: CGFloat, strainArc: CGFloat, efficiency: Int, bedtime: Int, wakeTime: Int,
-         workoutMinutes: Int, recoveryBars: [DirectionSampleBar], sleepBars: [DirectionSampleBar], strainBars: [DirectionSampleBar],
-         birthYear: Int, weight: Int, heartRate: Int, sleepNeed: Int, promises: [DirectionOnboardingRow], garmin: [DirectionOnboardingRow],
-         noDevice: [DirectionOnboardingRow], connected: [DirectionOnboardingRow], nights: Int64, notifications: [DirectionNotificationSample],
-         timeline: [DirectionTimelineStep]) {
-        self.recovery = recovery
-        self.sleep = sleep
-        self.strain = strain
-        self.sleepArc = sleepArc
-        self.strainArc = strainArc
-        self.efficiency = efficiency
-        self.bedtime = bedtime
-        self.wakeTime = wakeTime
-        self.workoutMinutes = workoutMinutes
-        self.recoveryBars = recoveryBars
-        self.sleepBars = sleepBars
-        self.strainBars = strainBars
+    init(birthYear: Int, weight: Int, heartRate: Int, sleepNeed: Int, promises: [DirectionOnboardingRow],
+         garmin: [DirectionOnboardingRow], noDevice: [DirectionOnboardingRow], connected: [DirectionOnboardingRow],
+         nights: Int64, notifications: [DirectionNotificationSample], timeline: [DirectionTimelineStep]) {
         self.birthYear = birthYear
         self.weight = weight
         self.heartRate = heartRate
@@ -215,20 +182,6 @@ struct DirectionOnboardingData {
         self.nights = nights
         self.notifications = notifications
         self.timeline = timeline
-    }
-
-    func bars(for page: DirectionWelcomePage) -> [DirectionSampleBar] {
-        switch page {
-        case .recovery: recoveryBars
-        case .sleep: sleepBars
-        case .strain: strainBars
-        }
-    }
-
-    func estimate(locale: Locale) -> String {
-        let duration = DirectionDetailFormat.text("onboarding_estimate_duration", DirectionDetailFormat.integer(sleepNeed / 60, locale: locale),
-                                                  DirectionDetailFormat.integer(sleepNeed % 60, locale: locale))
-        return DirectionDetailFormat.text("max_heart_rate_and_sleep_need", heartRate.formatted(), duration)
     }
 }
 
@@ -244,5 +197,7 @@ struct DirectionOnboardingActions {
         self.clearSignInError = clearSignInError
     }
 }
+
+#endif
 
 // swiftlint:enable unneeded_synthesized_initializer

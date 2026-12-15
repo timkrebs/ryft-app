@@ -37,12 +37,7 @@ struct DirectionBannerRow<Icon: View>: View {
     }
 
     private var row: some View {
-        HStack(spacing: DirectionSurfaceMetrics.tileGap) {
-            icon
-                .foregroundStyle(tint)
-                .frame(width: DirectionSurfaceMetrics.bannerTile, height: DirectionSurfaceMetrics.bannerTile)
-                .background(tile, in: RoundedRectangle(cornerRadius: DirectionRadius.iconTileLarge, style: .circular))
-                .accessibilityHidden(true)
+        DirectionBannerSurface(tint: tint, tile: tile) { icon } content: {
             VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
                 if let stateDot {
                     HStack(alignment: typeSize.isAccessibilitySize ? .firstTextBaseline : .center, spacing: DirectionControlMetrics.dotGap) {
@@ -57,6 +52,31 @@ struct DirectionBannerRow<Icon: View>: View {
             .padding(.top, DirectionSurfaceMetrics.bannerTextInset)
             .frame(maxWidth: .infinity, minHeight: DirectionSurfaceMetrics.bannerTile, alignment: .topLeading)
             if showsChevron { DirectionIconView(.right).accessibilityHidden(true) }
+        }
+    }
+}
+
+struct DirectionBannerSurface<Icon: View, Content: View>: View {
+    private let tint: Color
+    private let tile: Color
+    private let icon: Icon
+    private let content: Content
+
+    init(tint: Color, tile: Color, @ViewBuilder icon: () -> Icon, @ViewBuilder content: () -> Content) {
+        self.tint = tint
+        self.tile = tile
+        self.icon = icon()
+        self.content = content()
+    }
+
+    var body: some View {
+        HStack(spacing: DirectionSurfaceMetrics.tileGap) {
+            icon
+                .foregroundStyle(tint)
+                .frame(width: DirectionSurfaceMetrics.bannerTile, height: DirectionSurfaceMetrics.bannerTile)
+                .background(tile, in: RoundedRectangle(cornerRadius: DirectionRadius.iconTileLarge, style: .circular))
+                .accessibilityHidden(true)
+            content
         }
         .foregroundStyle(DirectionColor.carbon)
         .padding(DirectionSpacing.cardGap)

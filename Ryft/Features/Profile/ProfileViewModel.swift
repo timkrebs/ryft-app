@@ -185,10 +185,10 @@ final class ProfileViewModel {
 
     /// This build can't sign the account in again (`AuthService.signInMethodMissing`). Sign-in methods shows "before you
     /// log out" while this holds.
-    var signInMethodMissing: Bool { auth.signInMethodMissing }
+    var signInMethodMissing: Bool { auth.signInMethodMissing(directionEntry: state.env.flags.designDirectionLatched) }
 
     /// Log out's decision: Sign-in methods first (true) or the usual confirmation (`AuthService.signOutNeedsSignInMethod`).
-    func logOutNeedsSignInMethod() async -> Bool { await auth.signOutNeedsSignInMethod() }
+    func logOutNeedsSignInMethod() async -> Bool { await auth.signOutNeedsSignInMethod(directionEntry: state.env.flags.designDirectionLatched) }
 
     /// Activities and nights on this iPhone the platform hasn't confirmed, recordings not saved: what logging out
     /// would delete. Above 0, the confirmation lists them and offers "Send first" (design.md §8.4).
@@ -1524,6 +1524,7 @@ final class BodySettingsEditor {
     /// Something of sex and weight waits on this phone (held for a consent, or kept in memory): not an answer the account
     /// holds yet.
     var holdsBodyDetails: Bool { heldBodyDetails != nil || localBodyDetails.carriesBodyDetails }
+    var keepsBodyDetailsOnDevice: Bool { localBodyDetails.carriesBodyDetails }
 
     private func saveBodyDetails(_ patch: UserPatch, replaying: Bool) async -> Bool {
         guard servesBodyFields, patch.carriesBodyDetails else { return false }

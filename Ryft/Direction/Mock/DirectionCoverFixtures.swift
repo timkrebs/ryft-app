@@ -40,7 +40,7 @@ enum DirectionEffortFixture {
     static let range = 1...10
 
     static func data(initial: Int, workoutMinutes: Int) -> DirectionEffortData {
-        DirectionEffortData(range: range, initial: initial, workoutTitle: DirectionDeviceFixtures.workoutTitle, workoutMinutes: workoutMinutes)
+        DirectionEffortData(range: range, initial: Double(initial), workoutTitle: DirectionDeviceFixtures.workoutTitle, workoutMinutes: workoutMinutes)
     }
 }
 #endif

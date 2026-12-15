@@ -13,7 +13,7 @@ final class StoreSmokeUITests: XCTestCase {
     private func launch(demo: Bool) -> XCUIApplication {
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
         app.launchArguments = ["-demoMode", demo ? "YES" : "NO", "-RyftTab", "today", "-coachMarks.today.done", "YES",
-                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-RyftAuthEntry", "legacy"]
         app.launch()
         return app
     }
