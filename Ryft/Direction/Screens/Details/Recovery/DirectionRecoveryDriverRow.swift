@@ -30,7 +30,8 @@ struct DirectionRecoveryDriver {
             switch self {
             case .hrv: return digits + " " + UnitDuration.milliseconds.symbol
             case .rhr: return digits + " " + String(localized: "unit_bpm", table: "Direction", locale: locale)
-            case .sleep: return DirectionDetailFormat.percent(Int(value.servedRounded()), locale: locale)
+            // The served rule (API.md: halves away from zero), spelled without the app's `servedRounded` (isolation rule).
+            case .sleep: return DirectionDetailFormat.percent(Int(value.rounded(.toNearestOrAwayFromZero)), locale: locale)
             case .strain: return digits
             }
         }
