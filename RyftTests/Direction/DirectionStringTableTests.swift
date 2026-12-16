@@ -252,10 +252,10 @@ struct DirectionStringTableTests {
         let catalog = try Self.catalogStrings()
         let copy = [
             "about_you_consent_title": ("Sex and weight", "Geschlecht und Gewicht"),
-            "about_you_consent_zones": ("RYFT uses your sex and weight to help calculate your heart-rate zones.",
-                                      "RYFT verwendet dein Geschlecht und dein Gewicht, um deine Herzfrequenzzonen zu berechnen."),
-            "about_you_consent_estimates": ("RYFT also uses them for the estimates shown on this page.",
-                                          "RYFT verwendet sie auch für die Schätzwerte auf dieser Seite."),
+            "about_you_consent_zones": ("Your sex and weight are stored with your RYFT account.",
+                                      "Dein Geschlecht und dein Gewicht werden in deinem RYFT-Konto gespeichert."),
+            "about_you_consent_estimates": ("They help estimate your RYFT Age and your energy use at rest.",
+                                          "Die Angaben helfen, dein RYFT Age und deinen Energieverbrauch in Ruhe zu schätzen."),
             "about_you_consent_allow": ("Allow", "Erlauben"),
             "not_now": ("Not now", "Nicht jetzt"),
         ]

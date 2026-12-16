@@ -245,13 +245,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT verwendet sie auch für die Schätzwerte auf dieser Seite."
+            "value" : "Die Angaben helfen, dein RYFT Age und deinen Energieverbrauch in Ruhe zu schätzen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT also uses them for the estimates shown on this page."
+            "value" : "They help estimate your RYFT Age and your energy use at rest."
           }
         }
       }
@@ -279,13 +279,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT verwendet dein Geschlecht und dein Gewicht, um deine Herzfrequenzzonen zu berechnen."
+            "value" : "Dein Geschlecht und dein Gewicht werden in deinem RYFT-Konto gespeichert."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT uses your sex and weight to help calculate your heart-rate zones."
+            "value" : "Your sex and weight are stored with your RYFT account."
           }
         }
       }

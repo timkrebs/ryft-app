@@ -111,16 +111,16 @@
    "de": "Erlauben"
   },
   "about_you_consent_estimates": {
-   "en": "RYFT also uses them for the estimates shown on this page.",
-   "de": "RYFT verwendet sie auch für die Schätzwerte auf dieser Seite."
+   "en": "They help estimate your RYFT Age and your energy use at rest.",
+   "de": "Die Angaben helfen, dein RYFT Age und deinen Energieverbrauch in Ruhe zu schätzen."
   },
   "about_you_consent_title": {
    "en": "Sex and weight",
    "de": "Geschlecht und Gewicht"
   },
   "about_you_consent_zones": {
-   "en": "RYFT uses your sex and weight to help calculate your heart-rate zones.",
-   "de": "RYFT verwendet dein Geschlecht und dein Gewicht, um deine Herzfrequenzzonen zu berechnen."
+   "en": "Your sex and weight are stored with your RYFT account.",
+   "de": "Dein Geschlecht und dein Gewicht werden in deinem RYFT-Konto gespeichert."
   },
   "account": {
    "en": "Account",
