@@ -85,3 +85,20 @@ struct DirectionPullToRefresh: ViewModifier {
         }
     }
 }
+
+#Preview("Pull to refresh") {
+    ScrollView {
+        Text("sync_refresh", tableName: "Direction")
+            .directionText(.labelStrong)
+            .directionRefreshAccessibilityAction()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(DirectionSpacing.cardPadding)
+    }
+    .directionPullToRefresh(.today)
+    .environment(\.directionRefresh) { _, started in
+        started()
+        try? await Task.sleep(for: .seconds(1))
+    }
+    .background(DirectionColor.cloud)
+    .directionPresented()
+}
