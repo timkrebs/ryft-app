@@ -47,6 +47,27 @@ private func directionOnboardingPreview(_ route: DirectionOnboardingRoute) -> so
     directionOnboardingPreview(.connected)
 }
 
+@MainActor
+private func directionConnectedPreview(complete: Bool) -> some View {
+    let counts = DirectionPackageRFixtures.importCounts
+    let rows = DirectionConnectedCounts.rows(sleepNights: counts.sleepNights, workouts: counts.workouts,
+                                             heartRateDays: counts.heartRateDays, complete: complete)
+    return DirectionOnboardingFrame(route: .connected, back: {}) {
+        DirectionConnectedCounts(rows: rows, complete: complete)
+    } actions: {
+        DirectionPrimaryButton("continue") {}
+    }
+    .directionPresented()
+}
+
+#Preview("Onboarding · Connected, still importing") {
+    directionConnectedPreview(complete: false)
+}
+
+#Preview("Onboarding · Connected, import complete") {
+    directionConnectedPreview(complete: true)
+}
+
 #Preview("Onboarding · Notifications") {
     directionOnboardingPreview(.notifications)
 }

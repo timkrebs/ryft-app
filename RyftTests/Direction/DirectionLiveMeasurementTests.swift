@@ -490,7 +490,8 @@ struct DirectionLiveMeasurementTests {
     private func todayView(_ today: DirectionTodayData, reads: DirectionLiveMeasurements, openHRV: (() -> Void)? = nil) -> some View {
         let content = DirectionUnwiredContent(day: reads.day, calendar: reads.calendar, staleSince: nil, requestID: nil)
         let status = DirectionReadStatus(state: .device, data: content, seconds: 0, retry: {})
-        return DirectionToday(data: today, calendar: reads.calendar, readStatus: status, showsEffort: false, openHRV: openHRV)
+        return DirectionToday(data: today, calendar: reads.calendar, readStatus: status, showsEffort: false,
+                              openFocus: openHRV.map { action in { _ in action() } })
             .environment(\.locale, Locale(identifier: "en_US"))
     }
 

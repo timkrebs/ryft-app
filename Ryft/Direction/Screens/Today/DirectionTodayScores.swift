@@ -110,14 +110,15 @@ struct DirectionTodayScores: View {
 
     private var localizedHRV: String? {
         data.hrv.map {
-            let value = DirectionDetailFormat.text("hrv_value", DirectionDetailFormat.integer($0, locale: locale))
+            let value = DirectionDetailFormat.text("hrv_value", locale: locale, DirectionDetailFormat.integer($0, locale: locale))
             return [value, data.hrvMetric].compactMap { $0 }.joined(separator: " ")
         }
     }
 
     private var delta: String? {
         data.hrvDelta.map {
-            DirectionDetailFormat.text(comparison, DirectionDetailFormat.percentChange($0, locale: locale), data.comparisonDays.formatted())
+            DirectionDetailFormat.text(comparison, locale: locale, DirectionDetailFormat.percentChange($0, locale: locale),
+                                       DirectionDetailFormat.integer(data.comparisonDays, locale: locale))
         }
     }
 
@@ -137,7 +138,7 @@ struct DirectionTodayScores: View {
         let formatted = if prototype {
             DirectionDetailFormat.text("percent_range", Int(range.lowerBound).formatted(), DirectionDetailFormat.percent(Int(range.upperBound), locale: locale))
         } else {
-            DirectionDetailFormat.text("percent_range", DirectionDetailFormat.decimal(range.lowerBound, locale: locale),
+            DirectionDetailFormat.text("percent_range", locale: locale, DirectionDetailFormat.decimal(range.lowerBound, locale: locale),
                                        DirectionDetailFormat.decimal(range.upperBound, locale: locale))
         }
         return VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {

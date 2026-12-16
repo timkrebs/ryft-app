@@ -69,10 +69,11 @@ private struct DirectionLiveShell: View {
         let effortRead = workout.map {
             DirectionLiveEffort.WorkoutRead(workout: $0, fetchedAt: state.repository.detailFetchedAt(reads.key))
         }
+        let health = reads.health
         let day = reads.pages(today: screens.today, brief: screens.coachBrief.brief, planner: screens.bedtime,
-                              recoveryCheckin: screens.recoveryCheckin)
+                              recoveryCheckin: screens.recoveryCheckin, health: health)
         let measurements = DirectionMeasurements(hasTracker: hasTracker, day: day,
-                                                 health: reads.health, showsEffort: env.recoveryCheckinEnabled,
+                                                 health: health, showsEffort: env.recoveryCheckinEnabled,
                                                  effort: effort.input(for: workout, from: reads))
         let shellState = DirectionShellState(screen: screen, loading: .none, busySecondsRemaining: inputs.busySeconds,
                                              showsAnnouncement: false, showsWhatsNew: false, generation: 0,
@@ -99,8 +100,8 @@ private struct DirectionLiveShell: View {
                 guard reads.canRead, state.hasDataSource, hasTracker || state.selectedTab == .insights else { return }
                 _ = try? await state.dayDetail(for: reads.day)
             }
-            .task(id: state.selectedTab == .insights && reads.canRead && state.hasDataSource ? reads.key : nil) {
-                guard state.selectedTab == .insights, reads.canRead, state.hasDataSource else { return }
+            .task(id: healthReadKey(reads, hasTracker: hasTracker)) {
+                guard healthReadKey(reads, hasTracker: hasTracker) != nil else { return }
                 await loadHealth()
             }
             .onChange(of: effortRead, initial: true) { _, read in
@@ -145,6 +146,11 @@ private struct DirectionLiveShell: View {
         actions.developerFlags = { showsDeveloperFlags = true }
         #endif
         return actions
+    }
+
+    private func healthReadKey(_ reads: DirectionLiveMeasurements, hasTracker: Bool) -> String? {
+        let showsHealth = state.selectedTab == .insights || (state.selectedTab == .today && hasTracker)
+        return showsHealth && reads.canRead && state.hasDataSource ? reads.key : nil
     }
 
     private func loadHealth() async {

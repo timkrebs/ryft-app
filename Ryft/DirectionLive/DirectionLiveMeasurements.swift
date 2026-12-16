@@ -43,7 +43,7 @@ struct DirectionLiveMeasurements {
     }
 
     func pages(today model: TodayViewModel, brief: CoachBrief? = nil, planner: BedtimePlanner? = nil,
-               recoveryCheckin: RecoveryCheckinStore? = nil) -> DirectionDayPages? {
+               recoveryCheckin: RecoveryCheckinStore? = nil, health: DirectionHealthData? = nil) -> DirectionDayPages? {
         guard canRead else { return nil }
         let current = Self.lastScoredTiles(model.content(recovery: recoveryCheckin))
         let todayKey = DayFormat.string(from: current.facts.now)
@@ -52,10 +52,12 @@ struct DirectionLiveMeasurements {
         // A check-in can supply the tile's Recovery before the day has a score row.
         let estimateDay = tiles.recoveryConfidence.map { _ in DailyScore.empty(day: todayKey) }
         guard let score = current.presentation.tiles.source ?? todayScore ?? estimateDay else { return nil }
+        let focus = Self.focus(user: state.user, health: health ?? self.health, locale: locale)
         let earlier = tiles.isEarlierDay
         let todayDate = DayFormat.date(from: todayKey, calendar: calendar) ?? day
         let scoreDate = DayFormat.date(from: score.day, calendar: calendar) ?? todayDate
-        let detail = state.todayScenario == nil ? dayDetail(score.day)?.sleep : nil
+        let measurementDetail = state.todayScenario == nil ? dayDetail(score.day) : nil
+        let detail = measurementDetail?.sleep
         let nights = sleepNights
         let rangeNight = nights[score.day]
         let sleep = DirectionLiveSleep(day: scoreDate, calendar: calendar, detail: detail, rangeNight: rangeNight)
@@ -79,14 +81,15 @@ struct DirectionLiveMeasurements {
             night: night,
             recoveryBand: current.recoveryBand, hrvMetric: Self.hrvName(score), calibration: calibration,
             recoverySource: tiles.recoverySource, partial: score.energyPartialDay == true,
-            measurementDayCaption: earlier ? tiles.caption : nil)
+            measurementDayCaption: earlier ? tiles.caption : nil, focus: focus)
         let prior = days.dropLast()
         let efficiencies = prior.map { nights[$0]?.efficiency.map(Double.init) }
         let debts = prior.map { state.repository.latestScore($0)?.sleepDebtMin.map(Double.init) }
         let changes = DirectionLiveSleep.Changes(
             efficiency: Self.relativeChange((detail?.efficiency ?? rangeNight?.efficiency).map(Double.init), prior: efficiencies[...]),
             debt: Self.delta(score.sleepDebtMin.map(Double.init), baseline: Self.mean(debts[...])))
-        return DirectionDayPages(today: today, recovery: recovery(today, score: score, day: scoreDate, briefing: morning),
+        return DirectionDayPages(today: today, recovery: recovery(today, score: score, day: scoreDate, briefing: morning,
+                                                                  drivers: measurementDetail?.score.drivers ?? score.drivers),
                                  sleep: sleep.page(score: score, night: night, hrv: today.hrv, hrvMetric: today.hrvMetric,
                                                    hrvDelta: today.hrvDelta, changes: changes))
     }
@@ -114,6 +117,14 @@ struct DirectionLiveMeasurements {
                                    hrvTrend: Array(hrv.values.suffix(Self.historyDays)), heartRateTrend: Array(resting.suffix(Self.historyDays)),
                                    sleepBars: Self.bars(sleep, height: DirectionInstrumentMetrics.barsSize.height),
                                    oxygenBars: Self.bars(oxygen, height: DirectionInstrumentMetrics.barsSize.height))
+    }
+
+    static func focus(user: User?, health: DirectionHealthData?, locale: Locale) -> DirectionTodayFocus? {
+        let hasGoal = user?.goalDetail != nil || user?.goal != nil
+        let recognised = hasGoal ? user?.focusMetrics?.lazy.compactMap(DirectionFocusMetric.init(rawValue:)).first : nil
+        let metric = recognised ?? .hrv
+        guard let reading = health?.reading(for: metric, locale: locale), reading.value != nil else { return nil }
+        return DirectionTodayFocus(metric: metric, reading: reading, basedOnGoals: recognised != nil)
     }
 
     private func recentDays(_ count: Int, endingAt day: Date) -> [String] {
@@ -173,18 +184,32 @@ struct DirectionLiveMeasurements {
         return String(format: key, locale: locale, nights, DailyScore.baselineNightsRequired)
     }
 
-    private func recovery(_ today: DirectionTodayData, score: DailyScore, day: Date, briefing: CoachBriefPresentation?) -> DirectionRecoveryData {
+    private func recovery(_ today: DirectionTodayData, score: DailyScore, day: Date, briefing: CoachBriefPresentation?,
+                          drivers: [DayDriver]?) -> DirectionRecoveryData {
         var recent = recentDays(Self.recoveryDays, endingAt: day).map { state.repository.latestScore($0)?.recovery.map(Double.init) }
         recent[recent.count - 1] = today.recovery.map(Double.init)
         let previous = recent.dropLast().last.flatMap { $0 }
         let change = Self.delta(today.recovery.map(Double.init), baseline: previous)
         let estimate = today.recoverySource.map { _ in DirectionUnwiredNotice.localized("estimated", locale: locale) }
+        let respiration = drivers?.first { $0.metric == "resp_rate" }
         return DirectionRecoveryData(day: day, recovery: today.recovery, briefingTitle: today.calibration ?? estimate ?? briefing?.stanceWord,
                                      briefingSubtitle: today.recoverySource ?? briefing?.line, scoreState: today.recoveryBand, change: change,
                                      days: Self.recoveryDays, bars: Self.bars(recent, height: DirectionDetailMetrics.recoveryPlot.height),
                                      hrv: today.hrv, hrvMetric: today.hrvMetric, hrvDelta: Self.delta(score.hrvMs, baseline: score.hrvBaselineMs),
                                      restingHeartRate: Self.whole(score.rhr), restingDelta: Self.delta(score.rhr, baseline: score.rhrBaseline),
-                                     respiratoryRate: score.respRate)
+                                     respiratoryRate: respiration?.value ?? score.respRate, respiratoryStable: respiration?.position == .within,
+                                     drivers: drivers?.compactMap { Self.recoveryDriver($0, hrvMetric: today.hrvMetric) })
+    }
+
+    private static func recoveryDriver(_ driver: DayDriver, hrvMetric: String?) -> DirectionRecoveryDriver? {
+        guard let metric = DirectionRecoveryDriver.Metric(rawValue: driver.metric) else { return nil }
+        let range = driver.usual.flatMap { usual -> DirectionUsualRange? in
+            guard let position = driver.position, usual.low <= usual.high,
+                  let placement = DirectionUsualRange.Position(rawValue: position.rawValue) else { return nil }
+            return DirectionUsualRange(bounds: usual.low...usual.high, position: placement)
+        }
+        return DirectionRecoveryDriver(metric: metric, value: driver.value, range: range,
+                                       hrvMetric: metric == .hrv ? hrvMetric : nil)
     }
 
     /// Round 2's R3 in Direction only: while today's night is pending, the tiles show the last scored day, labelled as an

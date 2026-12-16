@@ -18,7 +18,8 @@ struct DirectionRecoveryDetail: View {
     }
 
     var body: some View {
-        DirectionDetailPage("recovery", date: dayCaption ?? format.text("today_date", format.dayLabel(data.day, locale: locale, calendar: calendar))) {
+        let date = dayCaption ?? format.text("today_date", locale: locale, format.dayLabel(data.day, locale: locale, calendar: calendar))
+        DirectionDetailPage("recovery", date: date) {
             if let readStatus { readStatus }
             if let title = data.briefingTitle {
                 DirectionBannerRow(title, subtitle: data.briefingSubtitle ?? "", icon: .sun, tint: DirectionColor.carbon,
@@ -26,7 +27,9 @@ struct DirectionRecoveryDetail: View {
             }
             score.accessibilityIdentifier("direction.detail.recoveryDetail")
             driverRows
-            DirectionMetricTile(.respiration(data.respiratoryRate, locale: locale))
+            if let rate = data.respiratoryRate {
+                DirectionMetricTile(.respiration(rate, locale: locale, stable: data.respiratoryStable))
+            }
         }
     }
 
@@ -50,12 +53,13 @@ struct DirectionRecoveryDetail: View {
                         .padding(.leading, -DirectionTodayMetrics.scoreOutset)
                         .frame(minHeight: DirectionDetailMetrics.recoveryNumberSlot, alignment: .topLeading)
                     if let change = data.change {
-                        Text(String(format.text("live_recovery_change", format.signed(change, locale: locale)))).directionText(.smallMedium)
+                        Text(String(format.text("live_recovery_change", locale: locale, format.signed(change, locale: locale))))
+                            .directionText(.smallMedium)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 if !data.bars.isEmpty {
                     VStack(alignment: .trailing, spacing: 0) {
-                        Text(String(format.text("recent_day_count", data.days))).directionText(.micro)
+                        Text(String(format.text("recent_day_count", locale: locale, data.days))).directionText(.micro)
                             .frame(minHeight: DirectionDetailMetrics.recoveryPeriodSlot, alignment: .topTrailing)
                         DirectionBars("recovery", fractions: data.bars.map { $0 / size.height }, activeCount: data.days,
                                       tint: DirectionDetailMetrics.recoveryBars, size: size, barWidth: DirectionDetailMetrics.recoveryBarWidth)
@@ -79,20 +83,39 @@ struct DirectionRecoveryDetail: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var driverRows: some View {
+    @ViewBuilder private var driverRows: some View {
+        if let drivers = data.drivers {
+            if !drivers.isEmpty {
+                DirectionDetailCard(height: DirectionDetailMetrics.baselineHeader + CGFloat(drivers.count) * DirectionDetailMetrics.baselineRow) {
+                    DirectionDetailHeading("recovery_usual_range")
+                        .frame(minHeight: DirectionDetailMetrics.baselineHeader, alignment: .top)
+                    ForEach(drivers.indices, id: \.self) { index in
+                        DirectionRecoveryDriverRow(driver: drivers[index])
+                            .overlay(alignment: .bottom) {
+                                if index < drivers.count - 1 { DirectionColor.hairline.frame(height: DirectionStroke.hairline) }
+                            }
+                    }
+                }
+            }
+        } else {
+            baselineRows
+        }
+    }
+
+    private var baselineRows: some View {
         DirectionDetailCard(height: DirectionDetailMetrics.baselineHeader + 2 * DirectionDetailMetrics.baselineRow) {
             DirectionDetailHeading("live_baseline_comparison")
                 .frame(minHeight: DirectionDetailMetrics.baselineHeader, alignment: .top)
             driver("hrv", value: data.hrv, delta: data.hrvDelta, unit: UnitDuration.milliseconds.symbol, metric: data.hrvMetric)
                 .overlay(alignment: .bottom) { DirectionColor.hairline.frame(height: DirectionStroke.hairline) }
             driver("resting_hr", value: data.restingHeartRate, delta: data.restingDelta,
-                   unit: format.text("unit_bpm"))
+                   unit: format.text("unit_bpm", locale: locale))
         }
     }
 
     private func driver(_ title: LocalizedStringKey, value: Int?, delta: Int?, unit: String, metric: String? = nil) -> some View {
         let reading = value.map { [format.integer($0, locale: locale), unit, metric].compactMap { $0 }.joined(separator: " ") }
-        let comparison = delta.map { format.text("live_baseline_delta", format.signed($0, locale: locale) + " " + unit) }
+        let comparison = delta.map { format.text("live_baseline_delta", locale: locale, format.signed($0, locale: locale) + " " + unit) }
         return HStack {
             Text(title, tableName: "Direction").directionText(.labelMedium)
             Spacer()
@@ -110,5 +133,9 @@ struct DirectionRecoveryDetail: View {
 #if DEBUG
 #Preview {
     DirectionRecoveryDetail(data: DirectionDeviceFixtures.device.recoveryData).directionPresented()
+}
+
+#Preview("Recovery · Usual ranges") {
+    DirectionRecoveryDetail(data: DirectionPackageRFixtures.recovery(withDrivers: true, locale: .current)).directionPresented()
 }
 #endif

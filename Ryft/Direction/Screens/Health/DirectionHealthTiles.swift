@@ -11,12 +11,12 @@ struct DirectionHealthTiles: View {
     var body: some View {
         let column = GridItem(.flexible(), spacing: DirectionSpacing.cardGap)
         LazyVGrid(columns: Array(repeating: column, count: typeSize.isAccessibilitySize ? 1 : 2), spacing: DirectionSpacing.cardGap) {
-            let duration = health.sleepDuration.map { DirectionDetailFormat.duration($0, locale: locale) }
-            metric(.sleep, value: duration, change: health.sleepScore.map { DirectionDetailFormat.percent($0, locale: locale) }) {
-                if !health.sleepBars.isEmpty { bars(.sleep, heights: health.sleepBars, value: duration ?? "").accessibilityHidden(true) }
+            let sleep = health.reading(for: .sleep, locale: locale)
+            metric(.sleep, value: sleep.value, change: sleep.change) {
+                if !health.sleepBars.isEmpty { bars(.sleep, heights: health.sleepBars, value: sleep.value ?? "").accessibilityHidden(true) }
             }
             .directionRoute(.sleepDetail, id: "direction.health.sleep")
-            let oxygen = health.oxygenPercent.map { DirectionDetailFormat.percent($0, locale: locale) }
+            let oxygen = health.reading(for: .spo2, locale: locale).value
             metric(.spo2, value: oxygen, change: nil) {
                 if !health.oxygenBars.isEmpty { bars(.spo2, heights: health.oxygenBars, value: oxygen ?? "").accessibilityHidden(true) }
             }
