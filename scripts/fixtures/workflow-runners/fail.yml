@@ -1,0 +1,24 @@
+# check-workflow-runners.py must fail this: three jobs use secrets on a self-hosted runner without ryft-release.
+name: fail
+on: workflow_dispatch
+jobs:
+  upload:
+    runs-on: [self-hosted, macOS, ARM64, ryft-mac]
+    env:
+      KEY: ${{ secrets.ASC_KEY_ID }}
+    steps:
+      - run: echo "$KEY"
+  block:
+    runs-on:
+      - self-hosted
+      - ryft-mac
+    steps:
+      - uses: some/action@v1
+        with:
+          token: ${{ secrets.TOKEN }}
+  pooled:
+    runs-on: ${{ vars.POOL == 'release' && fromJSON('["self-hosted", "ryft-release"]') || fromJSON('["self-hosted", "ryft-mac"]') }}
+    env:
+      KEY: ${{ secrets.ASC_KEY_ID }}
+    steps:
+      - run: echo "$KEY"

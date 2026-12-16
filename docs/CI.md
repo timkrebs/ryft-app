@@ -30,7 +30,7 @@ schedule stays on the **self-hosted M4 MacBook Pro** (`runs-on: [self-hosted, ma
 | --- | --- | --- |
 | `ios.yml` Lint, Build/unit/UI smoke, Contract | PRs: Avrea. Pushes to `main`, nightly, manual: the MacBook (manual: `-f runner=avrea` for Avrea). A fork's PR or the docs-only path: `ubuntu-latest` | PRs, pushes to `main`, nightly, manual |
 | `ios.yml` Changes, `security.yml` Secret scan, the `nightly`/`release`/`weekly` gate jobs | `ubuntu-latest` | as listed above |
-| `_testflight.yml` Upload (via `nightly.yml`, `release.yml`) | the MacBook | schedule, manual, push to `main` (`VERSION`) |
+| `_testflight.yml` Upload (via `nightly.yml`, `release.yml`) | the MacBook only (`ryft-release`) | schedule, manual, push to `main` (`VERSION`) |
 | `security.yml` CodeQL (Swift) | the MacBook | schedule (Sundays 03:00 UTC), manual |
 
 - **Run a branch's PR plans on either pool:** `gh workflow run ios.yml --ref <branch> -f runner=mac|avrea -f plans=pr`
@@ -57,6 +57,41 @@ schedule stays on the **self-hosted M4 MacBook Pro** (`runs-on: [self-hosted, ma
 - **Avrea is ephemeral.** The Mac's housekeeping (the simulator cleanup step below) runs only on the Mac
   (`POOL == 'mac'`); an Avrea VM is discarded after its job.
 
+- **The self-hosted Macs** (since 2026-12-15). Builds and tests (`ryft-mac`) run on whichever is free:
+
+  | Runner | RAM | Labels |
+  | --- | --- | --- |
+  | `mbpro-m4pro-app` (the owner's MacBook) | 48 GB | `self-hosted, macOS, ARM64, ryft-mac, ryft-release` |
+  | `redcare-vault-test-mac-runner-01` (EC2 Mac) | 24 GB | `self-hosted, macOS, ARM64, ryft-mac, redcare-vault-test-mac, aws` |
+  | `redcare-vault-test-mac-runner-02` (EC2 Mac) | 24 GB | `self-hosted, macOS, ARM64, ryft-mac, redcare-vault-test-mac, aws` |
+
+  - **Under 32 GB the test shards run one at a time.** `scripts/ci-test.sh` reads `hw.memsize` in the Simulator step
+    and again in the test step. Under 32 GiB, every unit and UI shard runs on the job's one simulator, one after the
+    other: unit-1, unit-2, then ui-1 and ui-2. At 32 GiB or more, each shard gets a device of its own and they run at
+    the same time, as before. Either way the shard assignment and `ci-shard-check` stay the same, so every test runs
+    exactly once. Both steps print one line saying which mode ran and why, for example `ci-test: 24 GiB RAM, under 32
+    GiB: shards run one at a time on one simulator`. The reason: on an EC2 Mac (10 CPUs, 24 GB), unit-1 and unit-2 at
+    once swapped 19.9 GB, trivial view tests took over 100 s, and one test failed after 150 s (run 49614652245, attempt
+    2). The same suites pass on the MacBook. On the Mac, the test step's limit is 65 minutes and the job's is 100,
+    sized for the serial path at about the sum of the shard times. `CI_RAM_GIB=<n>` replaces the machine's RAM, for
+    `make lint` only; CI never sets it.
+  - **A shutdown of a device that is already shut down is done.** `simctl shutdown` answers that case with "Unable to
+    shutdown device in current state: Shutdown" (SimError 405, exit 149). That answer failed the Simulator step while new
+    devices were still "Waiting on Data Migration" (run 49614652245, attempt 3). `scripts/ci-simctl-shutdown.sh`
+    treats that answer as success, and any other failure stays red. The end-of-job cleanup already ignores shutdown
+    errors and deletes the device either way.
+
+  - **`ryft-release` is the signing Mac**, and the only runner with signing material: the App Store Connect key and the
+    signing identities reach `_testflight.yml` there and nowhere else. Every job that uses `secrets.` (or
+    `secrets: inherit`) on a self-hosted runner must name `ryft-release` in its `runs-on`; `make lint`
+    (`check-workflow-runners`) fails otherwise. `ios.yml` and CodeQL use no secrets and stay on `ryft-mac`.
+  - **EC2 runners never get `ryft-release`.** The owner adds the label to a new signing Mac himself (the runner id from
+    `gh api repos/timkrebs/ryft-app/actions/runners --jq '.runners[] | "\(.id) \(.name)"'`):
+    `gh api -X POST repos/timkrebs/ryft-app/actions/runners/<id>/labels -f 'labels[]=ryft-release'`.
+  - **The package cache is per work path.** SwiftPM's state in `build/SourcePackages` holds absolute paths, so the
+    MacBook's archive broke "Build for testing" on an EC2 Mac (`/Users/ec2-user/actions-runner/_work/…`; run
+    49575204944: no `Sentry.xcframework`). The `actions/cache` key includes `github.workspace`; the two EC2 Macs share
+    a path and a cache. It is the only `actions/cache` in the workflows; DerivedData is not cached.
 - **Registration.** The runner must be registered to *this* repository (Settings → Actions →
   Runners) with the labels `self-hosted, macOS, ARM64, ryft-mac`. A runner registered to `ryft-platform` doesn't
   serve it. Until one is online, the macOS jobs wait in the queue, and so do the required checks.
@@ -180,7 +215,7 @@ free for a public repository). Never the `xcode-27` larger runner: it's billed.
   A manual Full run on the free pool (`plans=full`) still runs in that one job on `macos-26`, as below; the Mac's and
   Avrea's path is unchanged.
 - **Concurrency and time.** In the one-job path (manual Full): unit in 2 shards, then UI smoke with 1 worker; the job
-  may take 180 minutes, the Unit + UI smoke step 120 and the Full plan 150 (the Mac: 75, 40 and 45). Split: the build
+  may take 180 minutes, the Unit + UI smoke step 120 and the Full plan 150 (the Mac: 100, 65 and 45). Split: the build
   job 75, each test job 60 (its tests 50), the gate waits for them. Each test keeps its own `.timeLimit`. Each unit
   shard runs its tests **one at a time** (`CI_UNIT_SERIAL=1`, `-parallel-testing-enabled NO`), with a 180 s allowance per test
   (`CI_UNIT_TIME_ALLOWANCE`; the plan's 60 s on the Mac): in parallel on 3 cores (run 47455804904) about 19 ran at once,

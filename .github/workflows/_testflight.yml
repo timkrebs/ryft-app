@@ -50,7 +50,9 @@ jobs:
     # identities that this run added are removed in "Clean up" (if: always()), keychain settings the export changed are
     # put back in "Restore keychain settings" (if: always(), its own step), Xcode via DEVELOPER_DIR only.
     # Callers (nightly.yml, release.yml) run on schedule, dispatch or a push to main, never on a pull request.
-    runs-on: [self-hosted, macOS, ARM64, ryft-mac]
+    # `ryft-release`, not `ryft-mac`: only the MacBook carries it, so signing and the ASC key never reach the EC2 Macs
+    # (docs/CI.md → Runners; `make lint` → check-workflow-runners).
+    runs-on: [self-hosted, macOS, ARM64, ryft-release]
     timeout-minutes: 90
     environment: ${{ inputs.environment }}
     permissions:

@@ -749,10 +749,11 @@ final class OnboardingCoordinator {
         }
     }
 
-    func backFromConsent(for owner: AccountBinding, returnToAccount: @MainActor () -> Void) async {
-        guard owner.isCurrent(in: env), ownsCurrentAccount, flowStep == .consent, !isWorking else { return }
-        returnToAccount()
-        await env.auth.signOut()
+    private var canBackFromConsent: Bool { ownsCurrentAccount && flowStep == .consent && !isWorking }
+
+    func backFromConsent(for owner: AccountBinding, returnToAccount: @escaping @MainActor () -> Void) async {
+        guard owner.isCurrent(in: env), canBackFromConsent else { return }
+        await requestAccountSwitch(.consent, returnToAccount: returnToAccount)
     }
 
     /// "About you" is answered (or skipped) for good on this phone; Profile can change it later.
@@ -826,8 +827,8 @@ final class OnboardingCoordinator {
 
     // MARK: another account (RFT-195)
 
-    /// Onboarding's own sign-outs: the invite gate's "Use another account" and the account hint's "Use the other account".
-    enum AccountSwitch: Hashable { case invite, hint }
+    /// Onboarding's own sign-outs from the invite gate, account hint and Direction consent screen.
+    enum AccountSwitch: Hashable { case invite, hint, consent }
 
     /// The sign-out waits for an answer: this account has no sign-in this build offers (`AuthService.signInMethodMissing`).
     /// The view it came from shows the warning (add Apple or Google, or use another account anyway); nil once answered.
@@ -838,7 +839,7 @@ final class OnboardingCoordinator {
 
     /// Onboarding's sign-out tap. In a build without email sign-in, an account that couldn't sign in again gets the warning
     /// first and keeps its session; every other account signs out at once, as before. Profile's Log out asks the same.
-    func requestAccountSwitch(_ origin: AccountSwitch) async {
+    func requestAccountSwitch(_ origin: AccountSwitch, returnToAccount: (@MainActor () -> Void)? = nil) async {
         guard checkingSwitch == nil else { return }
         let owner = AccountBinding(env)
         let id = UUID()
@@ -848,19 +849,22 @@ final class OnboardingCoordinator {
         switchCheck = nil
         guard owner.isCurrent(in: env) else { return }
         guard env.auth.isSignedIn, !env.auth.isLeaving else { return }
+        guard origin != .consent || canBackFromConsent else { return }
         if needsMethod {
             switchWarning = origin
         } else {
-            await confirmAccountSwitch(origin)
+            await confirmAccountSwitch(origin, returnToAccount: returnToAccount)
         }
     }
 
     /// Signs out: at once, or after the warning's "Use another account anyway". The hint is answered then, not before, so
     /// a cancelled warning leaves it up.
-    func confirmAccountSwitch(_ origin: AccountSwitch) async {
+    func confirmAccountSwitch(_ origin: AccountSwitch, returnToAccount: (@MainActor () -> Void)? = nil) async {
+        guard origin != .consent || canBackFromConsent else { return }
         switchWarning = nil
         if origin == .hint { keepThisAccount() }
         await env.auth.signOut()
+        if !env.auth.isSignedIn { returnToAccount?() }
     }
 
     // MARK: checking

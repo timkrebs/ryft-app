@@ -47,7 +47,7 @@ struct LogOutSignInMethodTests {
         func tearDown() { UserDefaults.standard.removePersistentDomain(forName: suite) }
     }
 
-    static func graph(_ entry: AuthEntry, provider: String = "email") async throws -> Graph {
+    static func graph(_ entry: AuthEntry, provider: String = "email", directionConsent: Bool = false) async throws -> Graph {
         let suite = "ryft.test.logout-sign-in.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite) ?? .standard
         let session = Session.preview(id: account, email: "alex@example.com", provider: provider)
@@ -56,7 +56,9 @@ struct LogOutSignInMethodTests {
                                wipeLocalData: { _ in true },
                                deleteRemoteAccount: { AccountDeleted(status: "deleted", authUserDeleted: true) },
                                postAppleAuthorization: { _ in }, authEntry: entry)
-        let state = AppState(env: .test(auth: auth, defaults: defaults))
+        let api = MockPlatformAPI()
+        if directionConsent { api.accountConsent = nil }
+        let state = AppState(env: .test(api: api, auth: auth, flags: [.designDirection: directionConsent], defaults: defaults))
         state.user = MockData.user
         let sync = SyncService.ungated(env: state.env)
         let coordinator = SyncCoordinator(steps: LiveSyncSteps(state: state, sync: sync), clock: state.env.clock)
@@ -245,6 +247,47 @@ struct LogOutSignInMethodTests {
         #expect(onboarding.switchWarning == .hint && sessionSurvives(g))
         await onboarding.confirmAccountSwitch(.hint)
         #expect(!g.auth.isSignedIn)
+    }
+
+    @Test func consentBackWarnsEmailOnlyAccount() async throws {
+        let g = try await Self.graph(.legacy, directionConsent: true)
+        defer { g.tearDown() }
+        let onboarding = g.screens.onboarding
+        await onboarding.check()
+        try #require(onboarding.flowStep == .consent && onboarding.ownsCurrentAccount)
+        let owner = AccountBinding(g.state.env)
+        var returns = 0
+        let returnToAccount: @MainActor () -> Void = { returns += 1 }
+
+        await onboarding.backFromConsent(for: owner, returnToAccount: returnToAccount)
+        #expect(sessionSurvives(g))
+        #expect(onboarding.switchWarning == .consent && onboarding.checkingSwitch == nil)
+        #expect(returns == 0)
+
+        onboarding.switchWarning = nil
+        #expect(sessionSurvives(g) && returns == 0)
+        await onboarding.backFromConsent(for: owner, returnToAccount: returnToAccount)
+        #expect(onboarding.switchWarning == .consent)
+        await onboarding.confirmAccountSwitch(.consent, returnToAccount: returnToAccount)
+        #expect(!g.auth.isSignedIn && g.client.signOutCount == 1)
+        #expect(onboarding.switchWarning == nil && returns == 1)
+    }
+
+    @Test func consentBackSignsOutAccountWithApple() async throws {
+        let g = try await Self.graph(.legacy, directionConsent: true)
+        defer { g.tearDown() }
+        g.client.methods.append(SignInMethod(provider: "apple", email: "alex@privaterelay.appleid.com", addedAt: nil))
+        let onboarding = g.screens.onboarding
+        await onboarding.check()
+        try #require(onboarding.flowStep == .consent && onboarding.ownsCurrentAccount)
+        var returnedToAccount = false
+
+        await onboarding.backFromConsent(for: AccountBinding(g.state.env)) {
+            returnedToAccount = true
+        }
+
+        #expect(!g.auth.isSignedIn && g.client.signOutCount == 1)
+        #expect(onboarding.switchWarning == nil && returnedToAccount)
     }
 
     @Test("Social build with Google linked, and legacy builds: onboarding's switch signs out at once",

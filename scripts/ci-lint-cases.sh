@@ -29,7 +29,7 @@ run_tests() {
   dir=$(mktemp -d "$root/run.XXXXXX")
   touch "$dir/Ryft_Unit_x.xctestrun" "$dir/Ryft_UISmoke_x.xctestrun"
   env FAKE_XCODEBUILD_DIR="$dir" CI_TEST_XCODEBUILD="python3 scripts/ci-test-fake-xcodebuild.py" \
-    CI_TEST_PRODUCTS="$dir" CI_TEST_OUT="$dir/build" GITHUB_STEP_SUMMARY= GITHUB_ENV= POOL=lint "$@" \
+    CI_TEST_PRODUCTS="$dir" CI_TEST_OUT="$dir/build" GITHUB_STEP_SUMMARY= GITHUB_ENV= POOL=lint CI_RAM_GIB=48 "$@" \
     sh scripts/ci-test.sh run > "$dir/out.txt" 2>&1
   status=$?
 }
@@ -130,6 +130,48 @@ run_tests UNIT_SHARDS=1 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES=u1 UI_DEVICES="
 [ "$status" -ne 0 ] && [ "$(retries)" = 0 ] && grep -q "unknown xcresulttool schema (no testNodes); can't show no test ran" \
   "$dir/out.txt" && r=ok || r=bad
 check "a bundle without the expected fields after a failed start: unknown, red, no retry" "$r"
+
+# 4. Under 32 GiB of RAM every shard runs on the main device, each after the one before has its result; every test
+# still exactly once. 32 GiB or more: a device per shard, as before.
+devices_dry() {
+  dir=$(mktemp -d "$root/devices.XXXXXX")
+  env CI_TEST_DRY_RUN=1 UNIT_SHARDS=2 UI_WORKERS=2 UI_MODE=shards GITHUB_ENV= GITHUB_RUN_ID= CI_SIM_NAME= "$@" \
+    sh scripts/ci-test.sh devices > "$dir/out.txt" 2>&1
+  status=$?
+}
+devices_dry CI_RAM_GIB=24
+[ "$status" -eq 0 ] && grep -q '^ci-test: 24 GiB RAM (CI_RAM_GIB), under 32 GiB: shards run one at a time' "$dir/out.txt" \
+  && grep -q '^UNIT_DEVICES=dry-main dry-main$' "$dir/out.txt" && grep -q '^UI_DEVICES=dry-main dry-main$' "$dir/out.txt" \
+  && ! grep -qE ' (unit|ui)-[0-9]' "$dir/out.txt" && [ "$(grep -c 'simctl boot ' "$dir/out.txt")" = 1 ] && r=ok || r=bad
+check "24 GiB: one device for every shard, one boot" "$r"
+grep '^ci-test: .* RAM' "$dir/out.txt" | sed 's/^/    /'
+devices_dry CI_RAM_GIB=48
+[ "$status" -eq 0 ] && grep -q '^ci-test: 48 GiB RAM (CI_RAM_GIB): shards run in parallel$' "$dir/out.txt" \
+  && grep -q '^UNIT_DEVICES=dry-unit-1 dry-unit-2$' "$dir/out.txt" && r=ok || r=bad
+check "48 GiB: a device per shard, as before" "$r"
+grep '^ci-test: .* RAM' "$dir/out.txt" | sed 's/^/    /'
+run_tests CI_RAM_GIB=24 UNIT_SHARDS=2 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES="m m" UI_DEVICES="m m"
+order=$(sed -nE 's/^ci-test: ([a-z0-9-]+) (starts|passed) .*/\1:\2/p' "$dir/out.txt" | tr '\n' ' ')
+[ "$status" -eq 0 ] && [ "$order" = "unit-1:starts unit-1:passed unit-2:starts unit-2:passed ui-1:starts ui-1:passed ui-2:starts ui-2:passed " ] \
+  && grep -q 'ci-shard-check: unit-1 [0-9]*, unit-2 [0-9]* of [0-9]* tests, each exactly once' "$dir/out.txt" \
+  && grep -q 'ci-test: | ui-2 | 1 / 1 | passed' "$dir/out.txt" && r=ok || r=bad
+echo "order: $order" >> "$dir/out.txt"
+check "24 GiB: unit-1, unit-2, ui-1, ui-2 one after the other, every test exactly once" "$r"
+
+# 5. A shutdown of a device that is already shut down (simctl 405, exit 149) is done; any other failure stays red.
+dir=$(mktemp -d "$root/shutdown.XXXXXX")
+FAKE_XCRUN_LOG="$dir/simctl.log" FAKE_XCRUN_SHUTDOWN=already sh scripts/ci-simctl-shutdown.sh D1 > "$dir/out.txt" 2>&1
+status=$?
+[ "$status" -eq 0 ] && grep -q 'D1 was already shut down' "$dir/out.txt" && grep -q '^shutdown D1$' "$dir/simctl.log" \
+  && r=ok || r=bad
+check "shutdown of a device in state Shutdown (405): done" "$r"
+FAKE_XCRUN_LOG="$dir/simctl.log" FAKE_XCRUN_SHUTDOWN=busy sh scripts/ci-simctl-shutdown.sh D2 > "$dir/out.txt" 2>&1
+status=$?
+[ "$status" -eq 149 ] && grep -q 'current state: Creating' "$dir/out.txt" && r=ok || r=bad
+check "shutdown refused in another state: red, simctl's exit and message" "$r"
+FAKE_XCRUN_LOG="$dir/simctl.log" sh scripts/ci-simctl-shutdown.sh D3 > "$dir/out.txt" 2>&1
+[ "$?" -eq 0 ] && [ ! -s "$dir/out.txt" ] && grep -q '^shutdown D3$' "$dir/simctl.log" && r=ok || r=bad
+check "shutdown of a booted device: done, quietly" "$r"
 
 # 2. The cleanup deletes exactly its own job's devices at the end, and before, only runs without a live lock.
 cleanup_world() {

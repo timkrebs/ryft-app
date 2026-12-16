@@ -49,7 +49,7 @@ final class WorkoutDetailViewModel {
             loadFailure = SleepLoadFailure(error, isOnline: state.isDemo || state.env.connectivity.isOnline,
                                            isDemo: state.isDemo, at: state.env.clock.now())
         }
-        if let detail { sessionRPE.seed(from: detail.workout) }
+        if let detail { sessionRPE.seed(from: detail.workout, readAt: state.repository.workoutFetchedAt(workout.id)) }
         loaded = true
     }
 

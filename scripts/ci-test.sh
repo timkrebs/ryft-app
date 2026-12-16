@@ -90,6 +90,46 @@ boot_device() {
   run_command xcrun simctl bootstatus "$1" -b
 }
 
+# Under 32 GiB of RAM every shard runs on the one main device, one after the other (serial=true); 32 GiB or more, as
+# before: a device per shard, the shards at once. On a 24 GB EC2 Mac two unit shards at once swapped 19.9 GB and a test
+# ran out of time (run 49614652245, docs/CI.md → Runners). CI_RAM_GIB replaces the machine's RAM for `make lint`; CI
+# never sets it. Not with CI_ONLY: one process per runner already.
+select_mode() {
+  serial=false
+  [ -z "$only" ] || return 0
+  ram_source=
+  if [ -n "${CI_RAM_GIB:-}" ]; then
+    case "$CI_RAM_GIB" in ''|*[!0-9]*) fail "CI_RAM_GIB must be a whole number of GiB" ;; esac
+    ram_gib=$CI_RAM_GIB
+    ram_source=' (CI_RAM_GIB)'
+  else
+    ram_bytes=$(sysctl -n hw.memsize 2>/dev/null) || ram_bytes=
+    case "$ram_bytes" in
+      ''|*[!0-9]*) ram_gib= ;;
+      *) ram_gib=$((ram_bytes / 1073741824)) ;;
+    esac
+  fi
+  if [ -z "$ram_gib" ]; then
+    printf 'ci-test: RAM unknown: shards run in parallel\n'
+  elif [ "$ram_gib" -lt 32 ]; then
+    serial=true
+    printf 'ci-test: %s GiB RAM%s, under 32 GiB: shards run one at a time on one simulator\n' "$ram_gib" "$ram_source"
+  else
+    printf 'ci-test: %s GiB RAM%s: shards run in parallel\n' "$ram_gib" "$ram_source"
+  fi
+}
+
+# "repeat_word m 3" → "m m m".
+repeat_word() {
+  words=
+  count=0
+  while [ "$count" -lt "$2" ]; do
+    words="${words:+$words }$1"
+    count=$((count + 1))
+  done
+  printf '%s' "$words"
+}
+
 # Every device this job creates, as "<UDID><tab><name>": the job's cleanup deletes exactly these and their clones
 # (scripts/ci-simulator-cleanup.sh). Written as each device appears, so a step that dies halfway still leaves a record.
 record_device() {
@@ -139,6 +179,10 @@ devices() {
   if [ -n "$only" ]; then
     # One process, one simulator: it runs on the main device.
     ui_devices=$main_device
+  elif [ "${FULL:-false}" != true ] && select_mode && [ "$serial" = true ]; then
+    # One device for every shard, so one simulator is booted at a time; the shards' tests stay as assigned.
+    unit_devices=$(repeat_word "$main_device" "$unit_shards")
+    if [ "$ui_mode" = shards ]; then ui_devices=$(repeat_word "$main_device" "$ui_workers"); fi
   elif [ "${FULL:-false}" != true ]; then
     # Unit devices of their own even for one shard: UI smoke runs at the same time on the main device.
     if [ "$unit_shards" -ge 1 ]; then
@@ -182,7 +226,7 @@ devices() {
   done
   [ "$boot_failed" = false ] || fail "a simulator did not boot"
   for udid in $shutdown_devices; do
-    run_command xcrun simctl shutdown "$udid"
+    run_command sh scripts/ci-simctl-shutdown.sh "$udid"
   done
 
   if [ -n "${GITHUB_ENV:-}" ]; then
@@ -487,7 +531,8 @@ launch_unit() {
 launch_ui() {
   set -- $xcodebuild test-without-building -xctestrun "$ui_plan" -destination "platform=iOS Simulator,id=$UI_DEVICE" \
     -derivedDataPath "$out/DD-ui" -collect-test-diagnostics never -resultBundlePath "$out/UISmoke.xcresult"
-  if [ "$ui_workers" -gt 1 ]; then
+  # Serial mode: no clones next to the booted main device.
+  if [ "$ui_workers" -gt 1 ] && [ "$serial" != true ]; then
     set -- "$@" -parallel-testing-enabled YES -parallel-testing-worker-count "$ui_workers"
   fi
   launch ui "$@"
@@ -559,6 +604,25 @@ launch_uis() {
   fi
 }
 
+# Serial mode: starts the first process left in the queue on its device (the main device for each).
+launch_next() {
+  set -- $queue
+  next=$1
+  shift
+  queue=$*
+  printf 'ci-test: %s starts (one at a time)\n' "$next"
+  case "$next" in
+    unit-*)
+      k=${next#unit-}
+      launch_unit "$k" "$(nth "$k" $UNIT_DEVICES)" ;;
+    ui-*)
+      k=${next#ui-}
+      launch_ui_shard "$k" "$(nth "$k" $UI_DEVICES)" ;;
+    ui)
+      launch_ui ;;
+  esac
+}
+
 merge_units() {
   if [ "$dry_run" = 1 ]; then
     set --
@@ -577,6 +641,8 @@ run_tests() {
   products=${CI_TEST_PRODUCTS:-$out/DerivedData/Build/Products}
   unit_plan=$(find_xctestrun Unit)
   ui_plan=$(find_xctestrun UISmoke)
+  # The same RAM as the Simulator step's, so the same mode: there, serial gave every shard the main device.
+  select_mode
   if [ -n "$only" ]; then
     [ -n "${UNIT_DEVICES:-}" ] && [ -n "${UI_DEVICES:-}" ] || fail "UNIT_DEVICES and UI_DEVICES are missing"
   elif [ "$ui_mode" = shards ]; then
@@ -609,8 +675,27 @@ run_tests() {
 
   started_at=$(date +%s)
   ui_launched=false
+  queue=
   if [ -n "$only" ]; then
     launch_only
+    ui_launched=true
+  elif [ "$serial" = true ]; then
+    # The unit shards, then the UI shards, each started once the one before has its result.
+    shard=1
+    while [ "$shard" -le "$unit_shards" ]; do
+      queue="$queue unit-$shard"
+      shard=$((shard + 1))
+    done
+    if [ "$ui_mode" = shards ]; then
+      shard=1
+      while [ "$shard" -le "$ui_workers" ]; do
+        queue="$queue ui-$shard"
+        shard=$((shard + 1))
+      done
+    else
+      queue="$queue ui"
+    fi
+    launch_next
     ui_launched=true
   else
     shard=1
@@ -688,6 +773,10 @@ run_tests() {
       updated="$updated $process"
     done
     processes=$updated
+    if [ "$pending" = false ] && [ -n "$queue" ]; then
+      launch_next
+      pending=true
+    fi
     if [ "$ui_launched" = false ] && [ "$pending" = false ]; then
       # Only unit shards were running, and all have their result.
       printf 'ci-test: unit shards done after %s; starting UI smoke\n' "$(elapsed "$now")"

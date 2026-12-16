@@ -1,4 +1,4 @@
-.PHONY: orbit-shots config build test icon mark-svg check-mark-svg fonts screenshots ui-shots lint check-entitlements check-auth-entry check-ci-warnings check-workflow-expressions strings style format archive trackers release focused-shots shard-weights
+.PHONY: orbit-shots config build test icon mark-svg check-mark-svg fonts screenshots ui-shots lint check-entitlements check-auth-entry check-ci-warnings check-workflow-expressions check-workflow-runners strings style format archive trackers release focused-shots shard-weights
 
 # Ryft.xcodeproj is the source of truth (CLAUDE.md): change targets, capabilities
 # and packages in Xcode itself.
@@ -86,7 +86,7 @@ strings: build
 # the mark's SVG matches the Swift geometry (needs swiftc, i.e. macOS); no retired colour or button in the app, the widget
 # or Shared/, no misplaced amber or coral in Train, My Day, Activities and the Journal card, and Volt only in its marks
 # (scripts/check-accent-use.py, with its own self-test).
-lint: check-sentry-dsyms check-entitlements check-auth-entry check-mark-svg check-ci-warnings check-workflow-expressions
+lint: check-sentry-dsyms check-entitlements check-auth-entry check-mark-svg check-ci-warnings check-workflow-expressions check-workflow-runners
 	# Every xcodebuild in the Makefile, scripts/ and the workflows builds into its own -derivedDataPath, never the global
 	# DerivedData (each make lint once left 3.9 GB there, 2026-12-11).
 	python3 scripts/check-derived-data.py
@@ -108,15 +108,16 @@ lint: check-sentry-dsyms check-entitlements check-auth-entry check-mark-svg chec
 	sh -n scripts/ci-test.sh
 	sh -n scripts/ci-simulator-cleanup.sh
 	sh scripts/ci-simulator-cleanup.sh --self-test
-	CI_TEST_DRY_RUN=1 UNIT_SHARDS=3 UI_WORKERS=3 UI_MODE=shards GITHUB_ENV= GITHUB_RUN_ID= CI_SIM_NAME= \
+	# CI_RAM_GIB=48: the parallel shards, whatever this machine's RAM (the serial ones: scripts/ci-lint-cases.sh).
+	CI_TEST_DRY_RUN=1 CI_RAM_GIB=48 UNIT_SHARDS=3 UI_WORKERS=3 UI_MODE=shards GITHUB_ENV= GITHUB_RUN_ID= CI_SIM_NAME= \
 		sh scripts/ci-test.sh devices > /dev/null
 	products=$$(mktemp -d) && touch "$$products/Ryft_Unit_x.xctestrun" "$$products/Ryft_UISmoke_x.xctestrun" && \
-		CI_TEST_DRY_RUN=1 CI_TEST_PRODUCTS="$$products" CI_TEST_OUT="$$products/build" UNIT_SHARDS=3 UI_WORKERS=3 UI_MODE=shards \
+		CI_TEST_DRY_RUN=1 CI_RAM_GIB=48 CI_TEST_PRODUCTS="$$products" CI_TEST_OUT="$$products/build" UNIT_SHARDS=3 UI_WORKERS=3 UI_MODE=shards \
 		UNIT_DEVICES="u1 u2 u3" UI_DEVICES="i1 i2 i3" GITHUB_STEP_SUMMARY= sh scripts/ci-test.sh run | grep 'ci-test: | ui-3 | 1 / 1 | passed' > /dev/null; \
 		status=$$?; rm -rf "$$products"; exit $$status
 	# UI_START=after-unit: UI smoke starts only once every unit shard has its result.
 	products=$$(mktemp -d) && touch "$$products/Ryft_Unit_x.xctestrun" "$$products/Ryft_UISmoke_x.xctestrun" && \
-		CI_TEST_DRY_RUN=1 CI_TEST_PRODUCTS="$$products" CI_TEST_OUT="$$products/build" UNIT_SHARDS=2 UI_WORKERS=2 UI_MODE=shards \
+		CI_TEST_DRY_RUN=1 CI_RAM_GIB=48 CI_TEST_PRODUCTS="$$products" CI_TEST_OUT="$$products/build" UNIT_SHARDS=2 UI_WORKERS=2 UI_MODE=shards \
 		UI_START=after-unit UNIT_DEVICES="u1 u2" UI_DEVICES="i1 i2" GITHUB_STEP_SUMMARY= sh scripts/ci-test.sh run > "$$products/out.txt"; \
 		status=$$?; units=$$(grep -n 'Unit-2.xcresult' "$$products/out.txt" | cut -d: -f1 | head -1); \
 		start=$$(grep -n 'unit shards done after' "$$products/out.txt" | cut -d: -f1); \
@@ -144,6 +145,7 @@ lint: check-sentry-dsyms check-entitlements check-auth-entry check-mark-svg chec
 		! echo "$$out" | grep -qE ' (unit|ui)-[0-9]' || { echo "$$out"; echo "CI_ONLY: one device, no shard devices"; exit 1; }
 	python3 scripts/ci-shard-check.py self-test
 	sh -n scripts/ci-fake-xcrun.sh
+	sh -n scripts/ci-simctl-shutdown.sh
 	sh -n scripts/ci-lint-cases.sh
 	# ci-test.sh and the simulator cleanup against fakes (no simulator, never the checkout's build/): every assigned
 	# test ran or the shard is red, the shards split the plan exactly once, a retry only for a start without tests and
@@ -181,6 +183,16 @@ check-workflow-expressions:
 		n=$$(printf '%s\n' "$$out" | grep -c 'inside run:'); \
 		if [ $$status -ne 1 ] || [ "$$n" -ne 3 ]; then \
 			printf '%s\n' "$$out"; echo "check-workflow-expressions: fail.yml gave status $$status, $$n findings (want 1, 3)"; exit 1; fi
+
+# A job that uses secrets on a self-hosted runner carries ryft-release (only the MacBook has it; docs/CI.md → Runners).
+# The fixtures: one file passes, one fails with exactly its three jobs.
+check-workflow-runners:
+	python3 scripts/check-workflow-runners.py
+	python3 scripts/check-workflow-runners.py scripts/fixtures/workflow-runners/pass.yml > /dev/null
+	out=$$(python3 scripts/check-workflow-runners.py scripts/fixtures/workflow-runners/fail.yml); status=$$?; \
+		n=$$(printf '%s\n' "$$out" | grep -c 'without ryft-release'); \
+		if [ $$status -ne 1 ] || [ "$$n" -ne 3 ]; then \
+			printf '%s\n' "$$out"; echo "check-workflow-runners: fail.yml gave status $$status, $$n findings (want 1, 3)"; exit 1; fi
 
 # Every key in Ryft.entitlements has a capability; no empty arrays (CLAUDE.md → signing).
 check-entitlements:
