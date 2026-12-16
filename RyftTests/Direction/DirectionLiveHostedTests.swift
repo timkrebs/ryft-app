@@ -1957,7 +1957,8 @@ struct DirectionLiveHostedTests {
                 Self.node("direction.today.sleep", in: window) != nil && window.node(prefix) != nil
             }
             #expect(window.node(offline) != nil && window.node(partial) != nil)
-            #expect(window.nodes().contains { $0.label.contains(calibration) && $0.label.contains("3") })
+            // Round 4 (owner, 2026-12-15): Today shows today only, without a calibrating line (116:494).
+            #expect(!window.nodes().contains { $0.label.contains(calibration) })
             let recovery = try #require(Self.node("direction.today.recovery", in: window))
             #expect(recovery.label.contains("HRV") && (recovery.label.contains(missing) || recovery.value?.contains(missing) == true))
             #expect(recovery.frame.height >= 44 && recovery.frame.width >= 44)
