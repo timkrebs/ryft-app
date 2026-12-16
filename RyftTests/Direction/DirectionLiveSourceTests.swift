@@ -59,7 +59,7 @@ struct DirectionLiveSourceTests {
             "DirectionLiveGates.swift": ["legal", "addingMethod"],
             "DirectionLivePermissionGates.swift": ["legal", "operation"],
             "DirectionLiveAboutYou.swift": ["draft", "legal"],
-            "DirectionLiveTrackers.swift": ["guide", "showsNoDevice"],
+            "DirectionLiveTrackers.swift": ["destination", "fixture"],
             "DirectionLiveMilestone.swift": ["goal"],
         ]
         let storedAccountData = #"(?m)^\s*(?:private\s+)?(?:let|var)\s+\w+\s*:\s*(?:User\b|DailyScore\b|DayDetail\b|AccountBinding\b|Session\b)(?:\?|\s*$)"#

@@ -75,6 +75,9 @@ struct DirectionLiveMeasurementTests {
                     && nodes.contains { $0.label.contains("No strain recorded yet today") }
                     && nodes.contains { $0.identifier == "direction.today.sleep" && $0.label.contains("No sleep recorded for this night yet") }
             }
+            // 116:494 has no calibrating line: the note stays on the Recovery detail, not on Today.
+            let note = try #require(live.calibration)
+            #expect(!window.nodes().contains { $0.label.contains(note) })
         }
 
         // The same raw score beside the baselines counter is withheld by both variants.
@@ -90,7 +93,7 @@ struct DirectionLiveMeasurementTests {
     }
 
     @Test(arguments: [false, true])
-    func todayUsesTheLastScoredDayEvenWithoutItsReadiness(rangeOnly: Bool) throws {
+    func todayNeverShowsAnEarlierScoredDay(rangeOnly: Bool) throws {
         let rig = DirectionProfileTestRig()
         let reads = Self.reads(rig.state)
         let yesterday = DayFormat.shift(reads.day, days: -1, calendar: reads.calendar)
@@ -110,15 +113,27 @@ struct DirectionLiveMeasurementTests {
 
         let current = rig.screens.today.content
         #expect(current.presentation.previousReadiness == older.readiness)
-        // The flag-off Today keeps its own rule (the last day with a readiness); only Direction moves to the last scored day.
+        // The flag-off Today keeps its own rule (the last day with a readiness); Direction's Today reads today's row only.
         #expect(current.presentation.tiles.source?.day == older.day)
-        #expect(DirectionLiveMeasurements.lastScoredTiles(current).presentation.tiles.source?.day == last.day)
+        #expect(DirectionLiveMeasurements.todayTiles(current, todayKey: reads.key).presentation.tiles.source?.day == reads.key)
         let live = try #require(reads.pages(today: rig.screens.today))
-        #expect(live.today.day == reads.day && live.sleep.day == yesterday)
-        #expect(live.today.measurementDayCaption == String(localized: "Yesterday"))
-        #expect(live.today.strain == 12.4 && live.today.night.score == 91)
-        #expect(live.today.night.duration == .seconds(427 * 60))
-        #expect(live.today.night.bedBy == nil)
+        #expect(live.today.day == reads.day && live.sleep.day == reads.day && live.recovery.day == reads.day)
+        #expect(live.today.measurementDayCaption == nil)
+        #expect(live.today.recovery == nil && live.today.strain == nil && live.today.hrv == nil && live.today.night.score == nil)
+        #expect(live.today.night.duration != .seconds(427 * 60) && live.today.night.duration != .seconds(290 * 60))
+        #expect(live.recovery.recovery == nil)
+    }
+
+    @Test func recoveryMissingDecodesNoNightAndUnknownAsNil() throws {
+        let noNight = try #require(WireCoding.decode(DailyScore.self, Data(
+            #"{"day":"2026-12-15","recovery":null,"strain":3.2,"baseline_days":9,"calibrating":false,"recovery_missing":"no_night"}"#.utf8)))
+        #expect(noNight.recoveryMissing == .noNight && noNight.recovery == nil && noNight.strain == 3.2)
+        let unknown = try #require(WireCoding.decode(DailyScore.self, Data(
+            #"{"day":"2026-12-15","baseline_days":9,"calibrating":false,"recovery_missing":"later_reason"}"#.utf8)))
+        #expect(unknown.recoveryMissing == nil)
+        let scored = try #require(WireCoding.decode(DailyScore.self, Data(
+            #"{"day":"2026-12-15","recovery":56,"baseline_days":9,"calibrating":false}"#.utf8)))
+        #expect(scored.recoveryMissing == nil && scored.recovery == 56)
     }
 
     @Test func todayUsesTheFlagOffCheckInEstimateWithoutAScoreRow() async throws {
@@ -174,14 +189,19 @@ struct DirectionLiveMeasurementTests {
     }
 
     @Test func missingMeasurementCopyIsLocalized() {
+        let english = Locale(identifier: "en")
+        #expect(DirectionUnwiredNotice.localized("live_no_strain_today", locale: english) == "No strain recorded yet today")
+        #expect(DirectionUnwiredNotice.localized("live_no_sleep_for_night", locale: english) == "No sleep recorded for this night yet")
+        #expect(DirectionUnwiredNotice.localized("live_not_available", locale: english) == "Not available")
         let german = Locale(identifier: "de")
+        #expect(DirectionUnwiredNotice.localized("live_not_available", locale: german) == "Nicht verfügbar")
         #expect(DirectionUnwiredNotice.localized("live_no_strain_today", locale: german) == "Heute ist noch keine Belastung erfasst")
         #expect(DirectionUnwiredNotice.localized("live_no_strain_for_day", locale: german) == "Für diesen Tag ist keine Belastung erfasst")
         #expect(DirectionUnwiredNotice.localized("live_no_sleep_for_night", locale: german) == "Für diese Nacht ist noch kein Schlaf erfasst")
     }
 
     @Test(arguments: [false, true])
-    func todayMatchesEarlierTilesWhileTheNightIsScoring(hasUnscoredRow: Bool) throws {
+    func todayShowsOnlyTodaysNoNightRowWhileTheNightIsScoring(hasUnscoredRow: Bool) async throws {
         let rig = DirectionProfileTestRig()
         let now = rig.clock.now()
         let todayKey = DayFormat.string(from: now)
@@ -190,7 +210,10 @@ struct DirectionLiveMeasurementTests {
                                 strain: 12.4, sleepPerformance: 91, sleepActualMin: 427, scoringState: .scored)
         rig.state.history = [scored]
         if hasUnscoredRow {
-            rig.state.today = DayDetail(score: .empty(day: todayKey), sleep: nil, workouts: [])
+            // Today after #385 (D434): no recovery (`no_night`), a partial strain, no night yet.
+            var noNight = DailyScore(day: todayKey, strain: 3.2, baselineDays: 2, calibrating: true)
+            noNight.recoveryMissing = .noNight
+            rig.state.today = DayDetail(score: noNight, sleep: nil, workouts: [])
         }
         rig.state.syncStatus = SyncStatus(gate: nil, lastSyncAt: now, lastSyncDevice: nil, latest: [:],
                                           today: TodayState(day: todayKey, state: .pending, scoredAt: nil, modelVersion: "test"),
@@ -204,15 +227,26 @@ struct DirectionLiveMeasurementTests {
         let reads = Self.reads(rig.state)
         #expect(reads.key == current.facts.scores.day)
         let live = reads.pages(today: rig.screens.today)
-        #expect(live?.today.recovery == tiles.recovery)
-        #expect(live?.today.strain == tiles.strain)
-        #expect(live?.today.night.duration == tiles.sleepMinutes.map { .seconds($0 * 60) })
-        #expect(live?.today.measurementDayCaption == tiles.caption)
-        #expect(live?.recovery.recovery == tiles.recovery)
-        #expect(live?.sleep.night.duration == live?.today.night.duration)
-        #expect(live?.sleep.night.score == tiles.sleepPerformance)
-        #expect(live?.recovery.day == reads.calendar.startOfDay(for: yesterday))
-        #expect(live?.sleep.day == live?.recovery.day)
+        // The flag-off tiles show yesterday; Direction's Today shows today's row or, without one, its read status.
+        #expect((live != nil) == hasUnscoredRow)
+        guard let live else { return }
+        #expect(live.today.recovery == nil && live.recovery.recovery == nil)
+        #expect(live.today.strain == 3.2)
+        #expect(live.today.night.duration == nil && live.today.night.score == nil && !live.today.night.hasMeasurements)
+        #expect(live.today.measurementDayCaption == nil)
+        #expect(live.recovery.day == reads.day && live.sleep.day == reads.day)
+
+        try await HostedWindow.run(width: 393, height: 852, todayView(live.today, reads: reads)) { window in
+            try await window.wait("today's strain and the missing Recovery and Sleep") {
+                let nodes = window.nodes()
+                return nodes.contains { $0.identifier == "direction.today.recovery" }
+                    && nodes.contains { $0.identifier == "direction.today.sleep" && $0.label.contains("No sleep recorded for this night yet") }
+            }
+            let labels = window.nodes().map(\.label)
+            #expect(!labels.contains { $0.contains("79") || $0.contains("12.4") || $0.contains("7:07") })
+            #expect(!labels.contains { $0.contains(String(localized: "Yesterday")) })
+            #expect(!labels.contains { $0.contains("of 7 nights") })
+        }
     }
 
     @Test(arguments: [false, true])
@@ -257,9 +291,10 @@ struct DirectionLiveMeasurementTests {
         #expect(newDay.day == midnight)
         boundary.refresh()
         #expect(boundary.today == midnight)
+        // Past midnight, yesterday's row is no longer Today's: no tiles until the new day has a row.
         let carried = newDay.pages(today: rig.screens.today)
-        #expect(carried?.today.recovery == oldRecovery)
-        #expect(carried?.today.measurementDayCaption == current.tileCaption)
+        #expect(current.facts.today?.day != newDay.key)
+        #expect(carried == nil)
 
         // Yesterday now has a different read key and can refresh while its earlier Today read is still in flight.
         let refreshed = try? await repo.refreshDay(oldDate, mode: .latest)

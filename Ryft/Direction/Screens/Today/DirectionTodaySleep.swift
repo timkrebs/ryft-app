@@ -7,6 +7,7 @@ struct DirectionTodaySleep: View {
     private let dayCaption: String?
     private let prototype: Bool
     @ScaledMetric(relativeTo: .caption2) private var step = DirectionTodayMetrics.stageStep
+    @ScaledMetric(relativeTo: .caption2) private var tickHeight = DirectionTodayMetrics.tickHeight
 
     init(night: DirectionNightData, detail: Bool = false, dayCaption: String? = nil, prototype: Bool = true) {
         self.detail = detail
@@ -28,11 +29,14 @@ struct DirectionTodaySleep: View {
                 measurements
                     .padding(.leading, -DirectionTodayMetrics.scoreOutset)
                     .frame(minHeight: DirectionTodayMetrics.sleepScoreSlot, alignment: .topLeading)
-                if !prototype, !detail, !night.hasMeasurements {
-                    Text("live_no_sleep_for_night", tableName: "Direction").directionText(.caption)
+                if detail {
+                    if night.estimated { Text("live_estimated_sleep", tableName: "Direction").directionText(.caption) }
+                    if !night.stages.isEmpty { stages }
+                } else if night.stages.isEmpty {
+                    emptyChart
+                } else {
+                    stages
                 }
-                if night.estimated { Text("live_estimated_sleep", tableName: "Direction").directionText(.caption) }
-                if !night.stages.isEmpty { stages }
             }
             .padding(.leading, DirectionTodayMetrics.cardInset)
             .padding(.trailing, DirectionTodayMetrics.sleepTrailing)
@@ -51,6 +55,11 @@ struct DirectionTodaySleep: View {
                 DirectionMeasurementText(value: duration).directionText(.bodyM).foregroundStyle(DirectionColor.muted)
                     .accessibilityLabel(Text("live_duration", tableName: "Direction"))
                     .accessibilityValue(spokenDuration)
+            }
+            if !detail, night.estimated {
+                Text("live_estimated_sleep", tableName: "Direction").directionText(.caption)
+                    .foregroundStyle(DirectionColor.muted)
+                    .padding(.leading, DirectionSurfaceMetrics.unitGap)
             }
         }
     }
@@ -87,12 +96,26 @@ struct DirectionTodaySleep: View {
                         Text(String(DirectionDetailFormat.clock(night.ticks[index]))).directionText(.micro)
                     }
                 }
+                .frame(minHeight: detail ? nil : tickHeight, alignment: .top)
             }
         }
         .foregroundStyle(DirectionColor.muted)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("sleep_stages", tableName: "Direction"))
         .accessibilityValue(duration.map { Text(String($0)) } ?? Text("live_not_available", tableName: "Direction"))
+    }
+
+    private var chartHeight: CGFloat {
+        DirectionTodayMetrics.plotHeight + (step - DirectionTodayMetrics.stageStep) * 3
+    }
+
+    private var emptyChart: some View {
+        Text(night.hasMeasurements ? "live_no_sleep_stages" : "live_no_sleep_for_night", tableName: "Direction")
+            .directionText(.caption)
+            .foregroundStyle(DirectionColor.muted)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, minHeight: chartHeight)
+            .padding(.bottom, DirectionTodayMetrics.tickGap + tickHeight)
     }
 
     private var plot: some View {
@@ -134,9 +157,18 @@ struct DirectionTodaySleep: View {
             line(from: CGPoint(x: 0, y: baseline), to: CGPoint(x: size.width, y: baseline), color: DirectionColor.inactive,
                  style: StrokeStyle(lineWidth: DirectionStroke.hairline, dash: [dash, period - dash], dashPhase: dash / 2))
         }
-        .frame(height: DirectionTodayMetrics.plotHeight + (step - DirectionTodayMetrics.stageStep) * 3)
+        .frame(height: chartHeight)
     }
 }
+
+#if DEBUG
+#Preview {
+    DirectionTodaySleep(night: DirectionDeviceFixtures.device.night)
+        .padding(DirectionSpacing.cardPadding)
+        .background(DirectionColor.cloud)
+        .directionPresented()
+}
+#endif
 
 extension DirectionSleepStage {
     var label: LocalizedStringKey {

@@ -3279,6 +3279,15 @@ final class TrackerSelectionStore {
             // "Just my iPhone" stays alone, hidden choices included.
             if picked != [Self.iPhone] { picked += stored?.trackers.filter { catalog.tracker($0) == nil } ?? [] }
         }
+        save(picked)
+    }
+
+    /// Direction's fixed rows are backed by the bundled catalog even if a remote catalog omits one.
+    func setDirectionWear(_ id: String) {
+        save([id])
+    }
+
+    private func save(_ picked: [String]) {
         staged = nil // a real choice replaces a staged one
         mutate { s in
             s.trackers = picked

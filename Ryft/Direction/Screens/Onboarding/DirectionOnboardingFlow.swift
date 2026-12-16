@@ -19,7 +19,7 @@ enum DirectionOnboardingRoute: String, Hashable, CaseIterable {
         case .aboutYou: Self.goal.initialPath + [.aboutYou]
         case .wear: Self.aboutYou.initialPath + [.wear]
         case .direct, .noDevice: Self.wear.initialPath + [self]
-        case .appleHealth: Self.direct.initialPath + [.appleHealth]
+        case .appleHealth: Self.wear.initialPath + [.appleHealth]
         case .connected: Self.appleHealth.initialPath + [.connected]
         case .notifications: Self.connected.initialPath + [.notifications]
         case .allSet: Self.notifications.initialPath + [.allSet]
@@ -39,11 +39,25 @@ enum DirectionOnboardingRoute: String, Hashable, CaseIterable {
     }
 }
 
-#if DEBUG
 enum DirectionWearable: String, CaseIterable {
-    case appleWatch = "profile_apple_watch", garmin = "profile_garmin", suunto, oura, polar, other = "other_via_apple_health"
+    case appleWatch = "apple_watch", garmin, suunto, oura, polar, other, noDevice = "no-device"
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .appleWatch: "profile_apple_watch"
+        case .garmin: "profile_garmin"
+        case .suunto: "suunto"
+        case .oura: "oura"
+        case .polar: "polar"
+        case .other: "other_via_apple_health"
+        case .noDevice: "i_don_t_have_a_device"
+        }
+    }
+
+    static let directProviders: [Self] = [.garmin, .suunto]
 }
 
+#if DEBUG
 /// The onboarding's place and choices. `run` names one pass through it: a new run starts at its first page again.
 struct DirectionOnboardingFlow: Equatable {
     var run: Int
@@ -52,21 +66,31 @@ struct DirectionOnboardingFlow: Equatable {
     var processHealth: Bool
     var anonymousUsage: Bool
     var goal: DirectionProfileGoal
-    var wearables: Set<DirectionWearable>
+    var wearable: DirectionWearable?
 
     init(run: Int = 0, path: [DirectionOnboardingRoute] = [], welcomePage: DirectionWelcomePage = .recovery, processHealth: Bool = true,
-         anonymousUsage: Bool = false, goal: DirectionProfileGoal = .event, wearables: Set<DirectionWearable> = [.appleWatch, .garmin]) {
+         anonymousUsage: Bool = false, goal: DirectionProfileGoal = .event, wearable: DirectionWearable? = nil) {
         self.run = run
         self.path = path
         self.welcomePage = welcomePage
         self.processHealth = processHealth
         self.anonymousUsage = anonymousUsage
         self.goal = goal
-        self.wearables = wearables
+        self.wearable = wearable
     }
 
     mutating func back() {
         _ = path.popLast()
+    }
+
+    mutating func chooseWearable(_ choice: DirectionWearable, directChoices: Set<DirectionWearable>) {
+        guard path.last == .wear else { return }
+        wearable = choice
+        if choice == .noDevice {
+            path.append(.noDevice)
+        } else {
+            path.append(directChoices.contains(choice) ? .direct : .appleHealth)
+        }
     }
 
     mutating func advance(from route: DirectionOnboardingRoute, alternate: Bool = false) {
@@ -77,7 +101,7 @@ struct DirectionOnboardingFlow: Equatable {
         case .consent: path.append(.goal)
         case .goal: path.append(.aboutYou)
         case .aboutYou: path.append(.wear)
-        case .wear: path.append(alternate ? .noDevice : .direct)
+        case .wear: break
         case .direct: path.append(.appleHealth)
         case .noDevice: path.append(.notifications)
         case .appleHealth: path.append(.connected)
@@ -95,38 +119,87 @@ struct DirectionOnboardingFlow: Equatable {
 
 #endif
 
-/// A row of the onboarding's lists: a title, an icon, and a detail or a count.
+/// A row of the onboarding's lists: a title, an icon, and a detail or a readout.
 struct DirectionOnboardingRow {
     let title: LocalizedStringKey
     let icon: DirectionIcon
     let subtitle: String?
-    let count: Int?
+    let value: String?
     let tint: Color?
+    let iconSize: CGFloat
 
-    init(_ title: LocalizedStringKey, _ icon: DirectionIcon, subtitle: String? = nil, count: Int? = nil, tint: Color? = nil) {
+    init(_ title: LocalizedStringKey, _ icon: DirectionIcon, subtitle: String? = nil, value: String? = nil, tint: Color? = nil,
+         iconSize: CGFloat = DirectionSurfaceMetrics.settingsIcon) {
         self.title = title
         self.icon = icon
         self.subtitle = subtitle
-        self.count = count
+        self.value = value
         self.tint = tint
+        self.iconSize = iconSize
     }
 }
 
 enum DirectionOnboardingCopy {
+    static let calibrationNights: Int64 = 7
+
+    static func noDeviceRows(locale: Locale, foodAndJournalAvailable: Bool, checkInAvailable: Bool) -> [DirectionOnboardingRow] {
+        [
+            .init("train", .dumbbell, subtitle: localized("log_workouts_and_track_your_strength", locale: locale), tint: DirectionColor.strain),
+            .init("fuel", .bowl, subtitle: localized(foodAndJournalAvailable ? "log_meals_and_follow_your_targets" : "coming_soon", locale: locale)),
+            .init("journal_tile", .note, subtitle: localized(foodAndJournalAvailable ? "track_habits_and_how_you_feel" : "coming_soon", locale: locale),
+                  tint: DirectionColor.sleep),
+            .init("morning_check_in", .sun, subtitle: localized(checkInAvailable ? "a_readiness_estimate_from_three_questions" : "coming_soon", locale: locale),
+                  tint: DirectionColor.recovery),
+        ]
+    }
+
+    static func notificationSamples(locale: Locale) -> [DirectionNotificationSample] {
+        let bedtime = DirectionDetailFormat.clock(minutes: 22 * 60 + 50)
+        return [
+            .init(title: "recovery_is_ready", message: localized("readiness_and_recommendation", locale: locale, Int64(82))),
+            .init(title: "time_to_wind_down", message: localized("full_night_bedtime", locale: locale, bedtime)),
+        ]
+    }
+
+    static func wearableTimeline(locale: Locale) -> [DirectionTimelineStep] {
+        [
+            .init(title: localized("tonight", locale: locale), detail: "wear_your_device_to_bed"),
+            .init(title: localized("tomorrow", locale: locale), detail: "your_first_recovery_and_sleep_scores"),
+            .init(title: localized("after_nights", locale: locale, calibrationNights), detail: "scores_calibrated_to_your_own_baseline"),
+        ]
+    }
+
+    static func calibrationNote(locale: Locale, nights: Int64 = calibrationNights) -> String {
+        localized("scores_sharpen_over_first_nights", locale: locale, nights)
+    }
+
     static var accountPromises: [DirectionOnboardingRow] {
         [row("never_sold", .lock, "not_shared_for_advertising_ever"),
          row("you_decide_what_syncs", .sliders, "nothing_leaves_your_iphone_before_you_agree"),
          row("export_or_delete_at_any_time", .download, "both_are_two_taps_away_in_profile")]
     }
 
-    static var garminPromises: [DirectionOnboardingRow] {
-        [row("read_only", .lock, "ryft_never_writes_to_your_garmin_account"),
-         row("only_what_your_scores_need", .target, "sleep_heart_rate_hrv_and_workouts"),
-         row("disconnect_at_any_time", .x, "in_profile_devices_and_sync")]
+    static func directDataRows(locale: Locale, suunto: Bool) -> [DirectionOnboardingRow] {
+        func localizedRow(_ title: LocalizedStringKey, _ icon: DirectionIcon, _ detail: String,
+                          iconSize: CGFloat = DirectionSurfaceMetrics.settingsIcon) -> DirectionOnboardingRow {
+            let subtitle = Bundle.main.localizedString(forKey: detail, value: nil, table: "Direction", localizations: [locale.language])
+            return DirectionOnboardingRow(title, icon, subtitle: subtitle, iconSize: iconSize)
+        }
+        return [
+            localizedRow("read_only", .lock, suunto ? "never_writes_suunto" : "ryft_never_writes_to_your_garmin_account"),
+            localizedRow("only_what_your_scores_need", .target, suunto ? "sleep_heart_rate_workouts" : "sleep_heart_rate_hrv_and_workouts"),
+            localizedRow("disconnect_at_any_time", .x, suunto ? "connect_suunto_deletes" : "connect_garmin_deletes"),
+            localizedRow("from_today_on", .calendar, "history_from_apple_health", iconSize: DirectionOnboardingMetrics.garminCalendarGlyph),
+        ]
     }
 
     private static func row(_ title: LocalizedStringKey, _ icon: DirectionIcon, _ detail: String.LocalizationValue) -> DirectionOnboardingRow {
         DirectionOnboardingRow(title, icon, subtitle: String(localized: detail, table: "Direction"))
+    }
+
+    private static func localized(_ key: String, locale: Locale, _ arguments: CVarArg...) -> String {
+        let format = Bundle.main.localizedString(forKey: key, value: nil, table: "Direction", localizations: [locale.language])
+        return String(format: format, locale: locale, arguments: arguments)
     }
 }
 
@@ -161,7 +234,6 @@ struct DirectionOnboardingData {
     /// Minutes.
     let sleepNeed: Int
     let promises: [DirectionOnboardingRow]
-    let garmin: [DirectionOnboardingRow]
     let noDevice: [DirectionOnboardingRow]
     let connected: [DirectionOnboardingRow]
     let nights: Int64
@@ -169,14 +241,13 @@ struct DirectionOnboardingData {
     let timeline: [DirectionTimelineStep]
 
     init(birthYear: Int, weight: Int, heartRate: Int, sleepNeed: Int, promises: [DirectionOnboardingRow],
-         garmin: [DirectionOnboardingRow], noDevice: [DirectionOnboardingRow], connected: [DirectionOnboardingRow],
+         noDevice: [DirectionOnboardingRow], connected: [DirectionOnboardingRow],
          nights: Int64, notifications: [DirectionNotificationSample], timeline: [DirectionTimelineStep]) {
         self.birthYear = birthYear
         self.weight = weight
         self.heartRate = heartRate
         self.sleepNeed = sleepNeed
         self.promises = promises
-        self.garmin = garmin
         self.noDevice = noDevice
         self.connected = connected
         self.nights = nights

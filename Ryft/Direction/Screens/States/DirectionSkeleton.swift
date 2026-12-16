@@ -88,8 +88,13 @@ struct DirectionSkeletonCards: View {
     @Environment(\.directionOpen) private var open
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.directionLoading) private var loading
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .largeTitle) private var todayScoreHeight = DirectionTodayMetrics.scoreHeight
     @State private var shimmer = false
     private var animates: Bool { !reduceMotion && loading.animatesPlaceholders }
+    private var todayScorePair: Bool { screen == .today && cards.count == 2 }
+    private var stacked: Bool { todayScorePair && typeSize.isAccessibilitySize }
+    private var cardHeight: CGFloat { todayScorePair ? max(height, todayScoreHeight) : height }
 
     var body: some View {
         GeometryReader { proxy in
@@ -100,20 +105,21 @@ struct DirectionSkeletonCards: View {
             ZStack(alignment: .topLeading) {
                 ForEach(cards.indices, id: \.self) { index in
                     let card = cards[index]
-                    let width = max(0, card.width + growth)
+                    let width = stacked ? proxy.size.width : max(0, card.width + growth)
+                    let cardGrowth = stacked ? width - card.width : growth
                     let marks = Canvas { context, _ in
                         for mark in card.marks {
                             var rect = mark.rect
                             // Keep edge insets and small glyphs fixed. Stretch a full-width plot with its card.
                             if rect.width > card.width / 2 {
-                                rect.size.width = max(0, rect.width + growth)
+                                rect.size.width = max(0, rect.width + cardGrowth)
                             } else if rect.midX > card.width / 2 {
-                                rect.origin.x += growth
+                                rect.origin.x += cardGrowth
                             }
                             context.fill(Path(roundedRect: rect, cornerRadius: mark.radius), with: .color(DirectionColor.cloud))
                         }
                     }
-                    .frame(width: width, height: height)
+                    .frame(width: width, height: cardHeight)
                     let paint = marks.overlay {
                         if animates {
                             LinearGradient(colors: [.clear, DirectionColor.hairline, .clear], startPoint: .leading, endPoint: .trailing)
@@ -134,11 +140,12 @@ struct DirectionSkeletonCards: View {
                                 .accessibilityLabel(Text(DirectionLoadingScreen(rawValue: route.rawValue)?.title ?? "activity", tableName: "Direction"))
                         } else { paint.accessibilityHidden(true) }
                     }
-                    .offset(x: card.left - DirectionSpacing.cardPadding + CGFloat(index) * growth)
+                    .offset(x: stacked ? 0 : card.left - DirectionSpacing.cardPadding + CGFloat(index) * growth,
+                            y: stacked ? CGFloat(index) * (cardHeight + DirectionSpacing.cardGap) : 0)
                 }
             }
         }
-        .frame(height: height)
+        .frame(height: stacked ? 2 * cardHeight + DirectionSpacing.cardGap : cardHeight)
         .task(id: animates) {
             shimmer = false
             if animates {

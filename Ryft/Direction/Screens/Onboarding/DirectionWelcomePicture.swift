@@ -174,7 +174,7 @@ struct DirectionWelcomePicture: View {
             VStack(alignment: .leading, spacing: metrics.smallGap) {
                 switch page {
                 case .recovery:
-                    DirectionDetailState(DirectionDetailFormat.text("recovery_is_high"), tint: DirectionColor.recovery, style: .bodyMStrong)
+                    Text("recovery_is_high", tableName: "Direction").directionText(.bodyMStrong)
                 case .sleep: Text(String(DirectionDetailFormat.text("bed_by_time", bedtime))).directionText(.bodyMStrong)
                 case .strain: Text("quick_add", tableName: "Direction").directionText(.bodyMStrong)
                 }

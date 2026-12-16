@@ -636,6 +636,13 @@ struct DailyScore: Codable, Identifiable, Hashable {
     /// encoded, so the day cache never keeps one past a withdrawal (like `heartZoneMinutes`); `GET /v1/me/status` is the
     /// source to show. Not `state`, `scoringState` or `coverage.status`.
     var athleteStatus: String? = nil
+    /// D434: why `recovery` is null for the day (`no_night`: no main night yet). Absent for a scored day; an unknown
+    /// value decodes as `nil`. Decoded, never encoded: a reason, not a value the day cache needs.
+    var recoveryMissing: RecoveryMissing? = nil
+
+    enum RecoveryMissing: String, Decodable {
+        case noNight = "no_night"
+    }
 
     var id: String { day }
     var date: Date { DayFormat.date(from: day) ?? .now }
@@ -725,6 +732,8 @@ struct DailyScore: Codable, Identifiable, Hashable {
     /// The same for the status (D332): a health value the day cache must not keep.
     private enum StatusKeys: String, CodingKey { case athleteStatus }
 
+    private enum RecoveryMissingKeys: String, CodingKey { case recoveryMissing }
+
     /// The day cache must not keep an estimate that depends on consent being current at read time.
     private enum EnergyKeys: String, CodingKey { case energy }
 
@@ -785,6 +794,8 @@ struct DailyScore: Codable, Identifiable, Hashable {
         sleepRegularity = (try? c.decodeLenientInt(.sleepRegularity)) ?? nil
         socialJetlagMin = (try? c.decodeLenientInt(.socialJetlagMin)) ?? nil
         athleteStatus = (try? decoder.container(keyedBy: StatusKeys.self).decodeIfPresent(String.self, forKey: .athleteStatus)) ?? nil
+        recoveryMissing = (try? decoder.container(keyedBy: RecoveryMissingKeys.self)
+            .decodeIfPresent(RecoveryMissing.self, forKey: .recoveryMissing)) ?? nil
     }
 
     /// The server's state. `null` (an older cached payload) is read like the

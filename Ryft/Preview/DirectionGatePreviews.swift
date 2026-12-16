@@ -2,7 +2,7 @@
 import SwiftUI
 
 @MainActor
-private func directionGatePreview(trackers: [String] = [], hint: AccountHint? = nil,
+private func directionGatePreview(hint: AccountHint? = nil,
                                   gate: (OnboardingCoordinator, AppEnvironment) -> AppRootGate) -> some View {
     let api = MockPlatformAPI()
     api.accountHint = hint
@@ -10,7 +10,6 @@ private func directionGatePreview(trackers: [String] = [], hint: AccountHint? = 
     let state = AppState(env: env)
     state.user = MockData.user
     let model = OnboardingCoordinator(state: state, apiStatus: APIStatus()) {}
-    if !trackers.isEmpty { model.devices.set(trackers) }
     return DirectionLiveGate(gate: gate(model, env))
         .environment(\.appEnvironment, env)
         .directionPresented()
@@ -33,12 +32,6 @@ private func directionStepPreview(_ step: OnboardingCoordinator.Step) -> some Vi
 #Preview("Direction · Consent") { directionStepPreview(.consent) }
 #Preview("Direction · About you") { directionStepPreview(.aboutYou) }
 #Preview("Direction · Tracker picker") { directionStepPreview(.wear) }
-
-#Preview("Direction · Tracker setup") {
-    directionGatePreview(trackers: ["garmin"]) { model, _ in
-        .trackerSetup(model, FirstRunProgress(step: 7, count: 7), {})
-    }
-}
 
 #Preview("Direction · Analytics") {
     directionGatePreview { _, _ in .analytics(FirstRunProgress(step: 4, count: 7), {}, sheetOwner: nil) { _ in } }

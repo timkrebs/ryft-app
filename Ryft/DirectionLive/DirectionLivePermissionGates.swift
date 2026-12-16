@@ -22,7 +22,6 @@ struct DirectionLiveAnalytics: View {
 
 struct DirectionLiveHealth: View {
     @State private var operation: HealthOnboardingViewModel
-    @State private var legal: LegalPage?
     let back: (() -> Void)?
     let isCurrent: () -> Bool
 
@@ -34,20 +33,15 @@ struct DirectionLiveHealth: View {
     }
 
     var body: some View {
-        DirectionHealthGate(header: .init(route: .appleHealth, back: back, busy: operation.isRequesting),
-                            title: Text("allow_access_to_apple_health", tableName: "Direction"),
-                            lead: Text("ryft_reads_your_data_to_build_your_scores_on", tableName: "Direction"),
-                            points: DirectionGateCopy.healthPoints, policy: Text("Privacy Policy"),
-                            continueTitle: DirectionGateCopy.continueTitle, notNowTitle: DirectionGateCopy.notNowTitle,
-                            busy: operation.isRequesting, openPolicy: { if isCurrent() { legal = .privacy } },
-                            connect: { Task { await operation.connect(isCurrent: isCurrent) } },
-                            notNow: { if isCurrent() { operation.notNow() } })
-            .safariSheet($legal)
+        DirectionHealthGate(header: .init(route: .appleHealth, back: back, busy: operation.isRequesting), busy: operation.isRequesting) {
+            Task { await operation.connect(isCurrent: isCurrent) }
+        }
     }
 }
 
 struct DirectionLiveNotifications: View {
     @Environment(\.appEnvironment) private var env
+    @Environment(\.locale) private var locale
     @State private var operation: NotificationPrimerModel
     let back: (() -> Void)?
     let isCurrent: () -> Bool
@@ -64,24 +58,25 @@ struct DirectionLiveNotifications: View {
     var body: some View {
         let gate = DirectionNotificationsGate(
             header: .init(route: .notifications, back: back, busy: operation.isAsking, sheet: !firstRun, dismissible: false),
-            title: firstRun ? Text("stay_on_top_of_your_day", tableName: "Direction") : Text("Hear from RYFT when it matters"),
-            lead: Text("RYFT can tell you when your morning score is ready, and when your data stops syncing. You choose which in Profile."),
+            title: Text("Hear from RYFT when it matters"),
             note: Text("An example. What your lock screen shows follows your iOS setting for previews. Change what RYFT sends in Profile → Notifications."),
             continueTitle: firstRun ? Text("turn_on_notifications", tableName: "Direction") : DirectionGateCopy.continueTitle,
-            notNowTitle: DirectionGateCopy.notNowTitle, permissionHint: Text("iOS asks next"),
+            notNowTitle: firstRun ? Text("not_now", tableName: "Direction") : DirectionGateCopy.notNowTitle,
+            permissionHint: Text("iOS asks next"),
             busy: operation.isAsking, allow: {
                 Task { if isCurrent() { await operation.allow(in: env, firstRun: firstRun) } }
             }, notNow: {
                 if isCurrent() { operation.notNow(in: env, firstRun: firstRun) }
             }) {
                 if firstRun {
+                    let samples = DirectionOnboardingCopy.notificationSamples(locale: locale)
                     VStack(spacing: DirectionOnboardingMetrics.sampleGap) {
-                        DirectionNotificationPreview("recovery_is_ready", message: String(localized: "Open RYFT to see your morning score."),
-                                                     time: "now", monogram: DirectionDetailFormat.text("ryft_monogram"),
-                                                     monogramTop: DirectionOnboardingMetrics.notificationMonogramTop)
-                        DirectionNotificationPreview("sync_details", message: String(localized: "Check when your data last synced."),
-                                                     time: "now", monogram: DirectionDetailFormat.text("ryft_monogram"),
-                                                     monogramTop: DirectionOnboardingMetrics.notificationMonogramTop)
+                        ForEach(samples.indices, id: \.self) { index in
+                            let sample = samples[index]
+                            DirectionNotificationPreview(sample.title, message: sample.message, time: "now",
+                                                         monogram: DirectionDetailFormat.text("ryft_monogram"),
+                                                         monogramTop: DirectionOnboardingMetrics.notificationMonogramTop)
+                        }
                     }
                 } else {
                     NotificationPrimerExample.mock(style: .card, on: env.clock.now())

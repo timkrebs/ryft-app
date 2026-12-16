@@ -14,6 +14,7 @@ struct DirectionSettingsRow: View {
     private let stateDot: Color?
     private let formattedValue: String?
     private let icon: DirectionIcon?
+    private let iconSize: CGFloat
     private let tint: Color
     private let tile: Color
     private let accessory: DirectionAccessory
@@ -21,17 +22,19 @@ struct DirectionSettingsRow: View {
 
     init(_ title: LocalizedStringKey, icon: DirectionIcon? = nil, subtitle: String? = nil, value: LocalizedStringKey? = nil,
          formattedValue: String? = nil, stateDot: Color? = nil, tint: Color = DirectionColor.carbon, tile: Color = DirectionColor.cloud,
-         accessory: DirectionAccessory, comingSoon: Bool = false) {
+         accessory: DirectionAccessory, comingSoon: Bool = false, iconSize: CGFloat = DirectionSurfaceMetrics.settingsIcon) {
         self.init(text: Text(title, tableName: "Direction"), icon: icon, subtitle: subtitle, value: value,
-                  formattedValue: formattedValue, stateDot: stateDot, tint: tint, tile: tile, accessory: accessory, comingSoon: comingSoon)
+                  formattedValue: formattedValue, stateDot: stateDot, tint: tint, tile: tile, accessory: accessory, comingSoon: comingSoon,
+                  iconSize: iconSize)
     }
 
     init(text: Text, icon: DirectionIcon? = nil, subtitle: String? = nil, value: LocalizedStringKey? = nil,
          formattedValue: String? = nil, stateDot: Color? = nil, tint: Color = DirectionColor.carbon, tile: Color = DirectionColor.cloud,
-         accessory: DirectionAccessory, comingSoon: Bool = false) {
+         accessory: DirectionAccessory, comingSoon: Bool = false, iconSize: CGFloat = DirectionSurfaceMetrics.settingsIcon) {
         self.stateDot = stateDot
         title = text
         self.icon = icon
+        self.iconSize = iconSize
         self.subtitle = subtitle
         self.value = value
         self.formattedValue = formattedValue
@@ -87,7 +90,7 @@ struct DirectionSettingsRow: View {
     private var label: some View {
         HStack(spacing: DirectionSurfaceMetrics.tileGap) {
             if let icon {
-                DirectionIconView(icon, size: DirectionSurfaceMetrics.settingsIcon).foregroundStyle(tint)
+                DirectionIconView(icon, size: iconSize).foregroundStyle(tint)
                     .frame(width: DirectionSurfaceMetrics.settingsTile, height: DirectionSurfaceMetrics.settingsTile)
                     .background(tile, in: RoundedRectangle(cornerRadius: DirectionRadius.iconTileSmall, style: .circular))
                     .accessibilityHidden(true)

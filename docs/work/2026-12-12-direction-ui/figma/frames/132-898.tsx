@@ -1,9 +1,9 @@
-const assetPathPrefix = "https://www.figma.com/api/mcp/asset/c169722f-dd5f-482c-8a93-13e9c4101b52";
+const assetPathPrefix = "https://www.figma.com/api/mcp/asset/7555660b-083f-4a6e-b2d3-88b7786a474e";
 const imgGlass = `${assetPathPrefix}/6614ec47f6ef77be.svg`;
 const imgGroup = `${assetPathPrefix}/d402b08a302c56dc.svg`;
 const imgLight = `${assetPathPrefix}/6f95d7ad04517b45.svg`;
 const imgStatus = `${assetPathPrefix}/a87b5adbf4e73108.svg`;
-const imgGroup1 = `${assetPathPrefix}/0dc6409514044605.svg`;
+const imgGroup1 = `${assetPathPrefix}/32206419a0425c3e.svg`;
 
 type ProgressProps = {
   className?: string;
@@ -69,86 +69,108 @@ export default function Onboarding6WhatDoYouWear() {
         What do you wear?
       </p>
       <p className="-translate-x-1/2 [word-break:break-word] absolute font-['Inter:Regular'] font-normal leading-[22px] left-[196.5px] not-italic text-[15px] text-[color:var(--muted,#6c6c73)] text-center top-[160px] w-[313px]" data-node-id="132:923">
-        Choose everything you use. You can change it later.
+        Choose the one you wear most. You can add more later.
       </p>
-      <div className="absolute h-[56px] left-[16px] top-[224px] w-[361px]" data-node-id="132:924" data-name="Option Apple Watch">
-        <div className="absolute bg-[var(--pure,white)] border-[1.5px] border-[var(--carbon,#151515)] border-solid h-[56px] left-0 overflow-clip rounded-[20px] top-0 w-[361px]" data-node-id="I132:924;131:766" data-name="Row">
-          <p className="[word-break:break-word] absolute font-['Inter:Semi_Bold'] font-semibold leading-[normal] left-[16.5px] not-italic text-[16px] text-[color:var(--carbon,#151515)] top-[16.5px] whitespace-nowrap" data-node-id="I132:924;131:767">
+      <a className="absolute block cursor-pointer h-[56px] left-[16px] top-[224px] w-[361px]" data-node-id="132:924" data-name="Option Apple Watch">
+        <div className="absolute bg-[var(--pure,white)] border border-[var(--hairline,#e4e4e8)] border-solid h-[56px] left-0 overflow-clip rounded-[20px] top-0 w-[361px]" data-node-id="I132:924;208:2016" data-name="Row">
+          <p className="[word-break:break-word] absolute font-['Inter:Semi_Bold'] font-semibold leading-[normal] left-[17px] not-italic text-[16px] text-[color:var(--carbon,#151515)] text-left top-[17px] whitespace-nowrap" data-node-id="I132:924;208:2017">
             Apple Watch
           </p>
-          <div className="absolute bg-[var(--carbon,#151515)] left-[317.5px] rounded-[7px] size-[24px] top-[14.5px]" data-node-id="I132:924;131:768" data-name="Mark" />
-          <div className="absolute left-[321.5px] overflow-clip size-[16px] top-[18.5px]" data-node-id="I132:924;131:769" data-name="Icon/check">
-            <div className="absolute inset-[27.5%_20%]" data-node-id="I132:924;131:770" data-name="Group">
-              <div className="absolute inset-[-12.22%_-9.17%]">
+          <div className="absolute left-[322px] overflow-clip size-[20px] top-[17px]" data-node-id="I132:924;208:2019" data-name="Icon/right">
+            <div className="absolute inset-[20%_30%_20%_40%]" data-node-id="I132:924;208:2020" data-name="Group">
+              <div className="absolute inset-[-6.67%_-13.33%]">
                 <img alt="" className="block max-w-none size-full" src={imgGroup1} />
               </div>
             </div>
           </div>
-        </div>
-      </div>
-      <div className="absolute h-[68px] left-[16px] top-[288px] w-[361px]" data-node-id="132:931" data-name="Option Garmin">
-        <div className="absolute bg-[var(--pure,white)] border-[1.5px] border-[var(--carbon,#151515)] border-solid h-[68px] left-0 overflow-clip rounded-[20px] top-0 w-[361px]" data-node-id="I132:931;131:773" data-name="Row">
-          <p className="[word-break:break-word] absolute font-['Inter:Semi_Bold'] font-semibold leading-[normal] left-[16.5px] not-italic text-[16px] text-[color:var(--carbon,#151515)] top-[12.5px] whitespace-nowrap" data-node-id="I132:931;131:774">
-            Garmin
-          </p>
-          <p className="[word-break:break-word] absolute font-['Inter:Regular'] font-normal leading-[normal] left-[16.5px] not-italic text-[13px] text-[color:var(--muted,#6c6c73)] top-[36.5px] whitespace-nowrap" data-node-id="I132:931;131:775">
-            Direct connection available
-          </p>
-          <div className="absolute bg-[var(--carbon,#151515)] left-[317.5px] rounded-[7px] size-[24px] top-[20.5px]" data-node-id="I132:931;131:776" data-name="Mark" />
-          <div className="absolute left-[321.5px] overflow-clip size-[16px] top-[24.5px]" data-node-id="I132:931;131:777" data-name="Icon/check">
-            <div className="absolute inset-[27.5%_20%]" data-node-id="I132:931;131:778" data-name="Group">
-              <div className="absolute inset-[-12.22%_-9.17%]">
-                <img alt="" className="block max-w-none size-full" src={imgGroup1} />
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div className="absolute h-[68px] left-[16px] top-[364px] w-[361px]" data-node-id="132:939" data-name="Option Suunto">
-        <div className="absolute bg-[var(--pure,white)] border border-[var(--hairline,#e4e4e8)] border-solid h-[68px] left-0 overflow-clip rounded-[20px] top-0 w-[361px]" data-node-id="I132:939;131:761" data-name="Row">
-          <p className="[word-break:break-word] absolute font-['Inter:Semi_Bold'] font-semibold leading-[normal] left-[17px] not-italic text-[16px] text-[color:var(--carbon,#151515)] top-[13px] whitespace-nowrap" data-node-id="I132:939;131:762">
-            Suunto
-          </p>
-          <p className="[word-break:break-word] absolute font-['Inter:Regular'] font-normal leading-[normal] left-[17px] not-italic text-[13px] text-[color:var(--muted,#6c6c73)] top-[37px] whitespace-nowrap" data-node-id="I132:939;131:763">
-            Direct connection available
-          </p>
-          <div className="absolute border-[#c9c9cf] border-[1.5px] border-solid left-[318px] rounded-[7px] size-[24px] top-[21px]" data-node-id="I132:939;131:764" data-name="Mark" />
-        </div>
-      </div>
-      <div className="absolute h-[56px] left-[16px] top-[440px] w-[361px]" data-node-id="132:944" data-name="Option Oura">
-        <div className="absolute bg-[var(--pure,white)] border border-[var(--hairline,#e4e4e8)] border-solid h-[56px] left-0 overflow-clip rounded-[20px] top-0 w-[361px]" data-node-id="I132:944;131:757" data-name="Row">
-          <p className="[word-break:break-word] absolute font-['Inter:Semi_Bold'] font-semibold leading-[normal] left-[17px] not-italic text-[16px] text-[color:var(--carbon,#151515)] top-[17px] whitespace-nowrap" data-node-id="I132:944;131:758">
-            Oura
-          </p>
-          <div className="absolute border-[#c9c9cf] border-[1.5px] border-solid left-[318px] rounded-[7px] size-[24px] top-[15px]" data-node-id="I132:944;131:759" data-name="Mark" />
-        </div>
-      </div>
-      <div className="absolute h-[56px] left-[16px] top-[504px] w-[361px]" data-node-id="132:948" data-name="Option Polar">
-        <div className="absolute bg-[var(--pure,white)] border border-[var(--hairline,#e4e4e8)] border-solid h-[56px] left-0 overflow-clip rounded-[20px] top-0 w-[361px]" data-node-id="I132:948;131:757" data-name="Row">
-          <p className="[word-break:break-word] absolute font-['Inter:Semi_Bold'] font-semibold leading-[normal] left-[17px] not-italic text-[16px] text-[color:var(--carbon,#151515)] top-[17px] whitespace-nowrap" data-node-id="I132:948;131:758">
-            Polar
-          </p>
-          <div className="absolute border-[#c9c9cf] border-[1.5px] border-solid left-[318px] rounded-[7px] size-[24px] top-[15px]" data-node-id="I132:948;131:759" data-name="Mark" />
-        </div>
-      </div>
-      <div className="absolute h-[56px] left-[16px] top-[568px] w-[361px]" data-node-id="132:952" data-name="Option Other via Apple Health">
-        <div className="absolute bg-[var(--pure,white)] border border-[var(--hairline,#e4e4e8)] border-solid h-[56px] left-0 overflow-clip rounded-[20px] top-0 w-[361px]" data-node-id="I132:952;131:757" data-name="Row">
-          <p className="[word-break:break-word] absolute font-['Inter:Semi_Bold'] font-semibold leading-[normal] left-[17px] not-italic text-[16px] text-[color:var(--carbon,#151515)] top-[17px] whitespace-nowrap" data-node-id="I132:952;131:758">
-            Other via Apple Health
-          </p>
-          <div className="absolute border-[#c9c9cf] border-[1.5px] border-solid left-[318px] rounded-[7px] size-[24px] top-[15px]" data-node-id="I132:952;131:759" data-name="Mark" />
-        </div>
-      </div>
-      <a className="absolute block cursor-pointer h-[56px] left-[16px] top-[714px] w-[361px]" data-node-id="132:956" data-name="CTA">
-        <div className="absolute bg-[var(--volt,#d1fa38)] h-[56px] left-0 overflow-clip rounded-[28px] top-0 w-[361px]" data-node-id="I132:956;131:620" data-name="Button">
-          <p className="-translate-x-1/2 [word-break:break-word] absolute font-['Inter:Semi_Bold'] font-semibold leading-[normal] left-[180.5px] not-italic text-[16px] text-[color:var(--carbon,#151515)] text-center top-[19px] w-[361px]" data-node-id="I132:956;131:621">
-            Continue
-          </p>
         </div>
       </a>
-      <a className="absolute block cursor-pointer h-[44px] left-[16px] top-[774px] w-[361px]" data-node-id="132:959" data-name="Quiet">
-        <div className="absolute h-[44px] left-0 overflow-clip rounded-[22px] top-0 w-[361px]" data-node-id="I132:959;131:629" data-name="Button">
-          <p className="-translate-x-1/2 [word-break:break-word] absolute font-['Inter:Medium'] font-medium leading-[normal] left-[180.5px] not-italic text-[15px] text-[color:var(--muted,#6c6c73)] text-center top-[13px] w-[361px]" data-node-id="I132:959;131:630">{`I don't have a device`}</p>
+      <a className="absolute block cursor-pointer h-[68px] left-[16px] top-[288px] w-[361px]" data-node-id="132:931" data-name="Option Garmin">
+        <div className="absolute bg-[var(--pure,white)] border border-[var(--hairline,#e4e4e8)] border-solid h-[68px] left-0 overflow-clip rounded-[20px] top-0 w-[361px]" data-node-id="I132:931;208:2023" data-name="Row">
+          <p className="[word-break:break-word] absolute font-['Inter:Semi_Bold'] font-semibold leading-[normal] left-[17px] not-italic text-[16px] text-[color:var(--carbon,#151515)] text-left top-[13px] whitespace-nowrap" data-node-id="I132:931;208:2024">
+            Garmin
+          </p>
+          <p className="[word-break:break-word] absolute font-['Inter:Regular'] font-normal leading-[normal] left-[17px] not-italic text-[13px] text-[color:var(--muted,#6c6c73)] text-left top-[37px] whitespace-nowrap" data-node-id="I132:931;208:2025">
+            Direct connection available
+          </p>
+          <div className="absolute left-[322px] overflow-clip size-[20px] top-[23px]" data-node-id="I132:931;208:2027" data-name="Icon/right">
+            <div className="absolute inset-[20%_30%_20%_40%]" data-node-id="I132:931;208:2028" data-name="Group">
+              <div className="absolute inset-[-6.67%_-13.33%]">
+                <img alt="" className="block max-w-none size-full" src={imgGroup1} />
+              </div>
+            </div>
+          </div>
+        </div>
+      </a>
+      <a className="absolute block cursor-pointer h-[68px] left-[16px] top-[364px] w-[361px]" data-node-id="132:939" data-name="Option Suunto">
+        <div className="absolute bg-[var(--pure,white)] border border-[var(--hairline,#e4e4e8)] border-solid h-[68px] left-0 overflow-clip rounded-[20px] top-0 w-[361px]" data-node-id="I132:939;208:2023" data-name="Row">
+          <p className="[word-break:break-word] absolute font-['Inter:Semi_Bold'] font-semibold leading-[normal] left-[17px] not-italic text-[16px] text-[color:var(--carbon,#151515)] text-left top-[13px] whitespace-nowrap" data-node-id="I132:939;208:2024">
+            Suunto
+          </p>
+          <p className="[word-break:break-word] absolute font-['Inter:Regular'] font-normal leading-[normal] left-[17px] not-italic text-[13px] text-[color:var(--muted,#6c6c73)] text-left top-[37px] whitespace-nowrap" data-node-id="I132:939;208:2025">
+            Direct connection available
+          </p>
+          <div className="absolute left-[322px] overflow-clip size-[20px] top-[23px]" data-node-id="I132:939;208:2027" data-name="Icon/right">
+            <div className="absolute inset-[20%_30%_20%_40%]" data-node-id="I132:939;208:2028" data-name="Group">
+              <div className="absolute inset-[-6.67%_-13.33%]">
+                <img alt="" className="block max-w-none size-full" src={imgGroup1} />
+              </div>
+            </div>
+          </div>
+        </div>
+      </a>
+      <a className="absolute block cursor-pointer h-[56px] left-[16px] top-[440px] w-[361px]" data-node-id="132:944" data-name="Option Oura">
+        <div className="absolute bg-[var(--pure,white)] border border-[var(--hairline,#e4e4e8)] border-solid h-[56px] left-0 overflow-clip rounded-[20px] top-0 w-[361px]" data-node-id="I132:944;208:2016" data-name="Row">
+          <p className="[word-break:break-word] absolute font-['Inter:Semi_Bold'] font-semibold leading-[normal] left-[17px] not-italic text-[16px] text-[color:var(--carbon,#151515)] text-left top-[17px] whitespace-nowrap" data-node-id="I132:944;208:2017">
+            Oura
+          </p>
+          <div className="absolute left-[322px] overflow-clip size-[20px] top-[17px]" data-node-id="I132:944;208:2019" data-name="Icon/right">
+            <div className="absolute inset-[20%_30%_20%_40%]" data-node-id="I132:944;208:2020" data-name="Group">
+              <div className="absolute inset-[-6.67%_-13.33%]">
+                <img alt="" className="block max-w-none size-full" src={imgGroup1} />
+              </div>
+            </div>
+          </div>
+        </div>
+      </a>
+      <a className="absolute block cursor-pointer h-[56px] left-[16px] top-[504px] w-[361px]" data-node-id="132:948" data-name="Option Polar">
+        <div className="absolute bg-[var(--pure,white)] border border-[var(--hairline,#e4e4e8)] border-solid h-[56px] left-0 overflow-clip rounded-[20px] top-0 w-[361px]" data-node-id="I132:948;208:2016" data-name="Row">
+          <p className="[word-break:break-word] absolute font-['Inter:Semi_Bold'] font-semibold leading-[normal] left-[17px] not-italic text-[16px] text-[color:var(--carbon,#151515)] text-left top-[17px] whitespace-nowrap" data-node-id="I132:948;208:2017">
+            Polar
+          </p>
+          <div className="absolute left-[322px] overflow-clip size-[20px] top-[17px]" data-node-id="I132:948;208:2019" data-name="Icon/right">
+            <div className="absolute inset-[20%_30%_20%_40%]" data-node-id="I132:948;208:2020" data-name="Group">
+              <div className="absolute inset-[-6.67%_-13.33%]">
+                <img alt="" className="block max-w-none size-full" src={imgGroup1} />
+              </div>
+            </div>
+          </div>
+        </div>
+      </a>
+      <a className="absolute block cursor-pointer h-[56px] left-[16px] top-[568px] w-[361px]" data-node-id="132:952" data-name="Option Other via Apple Health">
+        <div className="absolute bg-[var(--pure,white)] border border-[var(--hairline,#e4e4e8)] border-solid h-[56px] left-0 overflow-clip rounded-[20px] top-0 w-[361px]" data-node-id="I132:952;208:2016" data-name="Row">
+          <p className="[word-break:break-word] absolute font-['Inter:Semi_Bold'] font-semibold leading-[normal] left-[17px] not-italic text-[16px] text-[color:var(--carbon,#151515)] text-left top-[17px] whitespace-nowrap" data-node-id="I132:952;208:2017">
+            Other via Apple Health
+          </p>
+          <div className="absolute left-[322px] overflow-clip size-[20px] top-[17px]" data-node-id="I132:952;208:2019" data-name="Icon/right">
+            <div className="absolute inset-[20%_30%_20%_40%]" data-node-id="I132:952;208:2020" data-name="Group">
+              <div className="absolute inset-[-6.67%_-13.33%]">
+                <img alt="" className="block max-w-none size-full" src={imgGroup1} />
+              </div>
+            </div>
+          </div>
+        </div>
+      </a>
+      <a className="absolute block cursor-pointer h-[56px] left-[16px] top-[632px] w-[361px]" data-node-id="208:2062" data-name="Option No device">
+        <div className="absolute bg-[var(--pure,white)] border border-[var(--hairline,#e4e4e8)] border-solid h-[56px] left-0 overflow-clip rounded-[20px] top-0 w-[361px]" data-node-id="I208:2062;208:2016" data-name="Row">
+          <p className="[word-break:break-word] absolute font-['Inter:Semi_Bold'] font-semibold leading-[normal] left-[17px] not-italic text-[16px] text-[color:var(--carbon,#151515)] text-left top-[17px] whitespace-nowrap" data-node-id="I208:2062;208:2017">{`I don't have a device`}</p>
+          <div className="absolute left-[322px] overflow-clip size-[20px] top-[17px]" data-node-id="I208:2062;208:2019" data-name="Icon/right">
+            <div className="absolute inset-[20%_30%_20%_40%]" data-node-id="I208:2062;208:2020" data-name="Group">
+              <div className="absolute inset-[-6.67%_-13.33%]">
+                <img alt="" className="block max-w-none size-full" src={imgGroup1} />
+              </div>
+            </div>
+          </div>
         </div>
       </a>
     </div>

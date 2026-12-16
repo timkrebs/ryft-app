@@ -299,9 +299,9 @@ private final class ConsentChoiceFixture {
             DirectionConsentGate(header: DirectionGateHeader(), title: Text("Consent"), lead: Text("Health data"),
                                  earlierConsent: nil, policy: Text("Policy"),
                                  version: MockData.policyVersion, error: DirectionGateError(message: nil), policyFailure: nil, retry: nil,
-                                 crashChoice: DirectionGateCopy.crashChoices(selection: nil, disabled: false) { _ in
+                                 reconsentCrashChoice: fixture.requiresCrashAnswer ? DirectionGateCopy.crashChoices { _ in
                                      fixture.requiresCrashAnswer = false
-                                 }, offersCrashChoice: fixture.requiresCrashAnswer, needsCrashAnswer: fixture.requiresCrashAnswer,
+                                 } : nil,
                                  busy: false, loadPolicy: {}, openPolicy: {}, agree: { version, _ in fixture.agreedVersion = version })
         }
     }

@@ -25,6 +25,8 @@ enum DirectionOnboardingMetrics {
     static let headerBottom: CGFloat = 96
     static let titleInset: CGFloat = 32
     static let subtitleInset: CGFloat = 40
+    // The consent caption wraps to three lines in 132:774. System text needs a narrower measure than Inter.
+    static let consentSubtitleInset: CGFloat = 48
     static let smallGap: CGFloat = 4
     static let rowGap: CGFloat = 8
     static let listTextInset: CGFloat = 58
@@ -38,6 +40,11 @@ enum DirectionOnboardingMetrics {
     static let deviceGap: CGFloat = 28
     static let linkTile: CGFloat = 32
     static let linkRim: CGFloat = 3 // 132:993
+    static let garminCalendarGlyph: CGFloat = 20 // 208:2081
+    static let connectDotsTop: CGFloat = 62 // 209:2252 starts at y342.
+    static let connectDot: CGFloat = 8
+    static let connectDotGap: CGFloat = 12.5
+    static let connectSingleActionInset = DirectionHeight.quietButton + smallGap // 209:2313 and 209:2468 end at y770.
     static let notificationMonogramTop: CGFloat = 8 // I132:1242;131:866
     static let doneTop: CGFloat = 16
     static let twoLineCaptionSlot: CGFloat = 54 // 132:746 starts at 764; the safe area ends at 818.
@@ -101,6 +108,8 @@ enum DirectionOnboardingMetrics {
     static let summaryTileFill = DirectionColor.volt.opacity(128.0 / 255)
     static let welcomeSwipeDistance: CGFloat = 44
     static let welcomeInset: CGFloat = 28
+    // Fit the Sleep and Strain frame breaks with the system font.
+    static let welcomeLongSubtitleInset: CGFloat = 24
     // 132:642, 167:1923 and 167:1997 share the title, subtitle and dot origins.
     static let welcomeTitleSlot: CGFloat = 88
     static let welcomeSubtitleSlot: CGFloat = 95 // y506 to the start of the dot's 44 pt hit area
