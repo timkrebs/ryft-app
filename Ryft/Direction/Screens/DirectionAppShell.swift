@@ -392,9 +392,15 @@ private struct DirectionTabShell: View {
     private func page(_ tab: DirectionTab) -> some View {
         let busy = tab == active && tab == .today && state.screen == .busy
         let loadingTab = loadingTab(tab)
+        let refresh: DirectionRefreshTarget? = switch tab {
+        case .today: .today
+        case .health: .health
+        case .train: .train
+        case .fuel: nil
+        }
         return pageContent(tab)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("DirectionShell")) } action: { pageBounds[tab] = $0 }
-            .directionTabScroll()
+            .directionTabScroll(refresh: refresh)
             .task(id: busy ? loading.run : nil) {
                 guard busy else { return }
                 await actions.countDown()

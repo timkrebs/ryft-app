@@ -4636,42 +4636,12 @@
         }
       }
     },
-    "Any time" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jederzeit"
-          }
-        }
-      }
-    },
     "As data arrives" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sobald Daten eintreffen"
-          }
-        }
-      }
-    },
-    "Check when your data last synced." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prüfe, wann deine Daten zuletzt synchronisiert wurden."
-          }
-        }
-      }
-    },
-    "Choose a goal to save to your profile." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wähle ein Ziel, das in deinem Profil gespeichert wird."
           }
         }
       }
@@ -4702,26 +4672,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Einrichtung vorerst abschließen"
-          }
-        }
-      }
-    },
-    "More goals are coming soon." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Weitere Ziele folgen bald."
-          }
-        }
-      }
-    },
-    "Open RYFT to see your morning score." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffne RYFT, um deinen Morgenwert zu sehen."
           }
         }
       }
@@ -4762,16 +4712,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dieses iPhone hat bis %@ Daten mit einem anderen RYFT-Konto synchronisiert. Melde dich mit dessen Apple- oder Google-Zugang an. Wenn du keinen Zugriff mehr hast, hilft dir der Support."
-          }
-        }
-      }
-    },
-    "You can add a device later in Profile." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Du kannst später im Profil ein Gerät hinzufügen."
           }
         }
       }
@@ -15863,6 +15803,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tagebuch-Erinnerung"
+          }
+        }
+      }
+    },
+    "HIDDEN_PREVIEW_MORNING_NO_NIGHT" : {
+      "comment" : "Lock screen with previews hidden: the morning push without a night, so without a score. No value.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your day is in"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Tag ist da"
           }
         }
       }

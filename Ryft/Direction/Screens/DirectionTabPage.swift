@@ -5,8 +5,8 @@ extension EnvironmentValues {
 }
 
 extension View {
-    func directionTabScroll() -> some View {
-        let scroll = ScrollView { self }.scrollIndicators(.hidden)
+    func directionTabScroll(refresh: DirectionRefreshTarget? = nil) -> some View {
+        let scroll = ScrollView { self }.scrollIndicators(.hidden).directionPullToRefresh(refresh)
         return Group {
             if #available(iOS 26, *) { scroll.scrollEdgeEffectHidden(true, for: .top) } else { scroll }
         }
@@ -18,26 +18,31 @@ extension View {
 struct DirectionTabPage<Content: View>: View {
     private let status: DirectionSyncStatus?
     private let tab: DirectionTab
+    @Environment(\.directionSyncHeader) private var syncHeader
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
     private let day: Date
     private let calendar: Calendar
+    private let catchUp: DirectionCatchUpData?
     private let content: Content
 
     /// - Parameters:
-    ///   - day: the calendar day under the wordmark, unless a status line replaces it.
+    ///   - day: the calendar day under the wordmark, unless a prototype status replaces it.
+    ///   - catchUp: the banner outside the live shell; inside it the shell's sync state owns the banner.
     init(_ tab: DirectionTab, day: Date, calendar: Calendar = DirectionDetailFormat.utcCalendar,
-         status: DirectionSyncStatus? = nil, @ViewBuilder content: () -> Content) {
+         status: DirectionSyncStatus? = nil, catchUp: DirectionCatchUpData? = nil, @ViewBuilder content: () -> Content) {
         self.status = status
         self.tab = tab
         self.day = day
         self.calendar = calendar
+        self.catchUp = catchUp
         self.content = content()
     }
 
     var body: some View {
         VStack(spacing: 0) {
             header
+            if tab != .fuel { DirectionSyncBannerSlot(fallback: catchUp) }
             content
         }
         .foregroundStyle(DirectionColor.carbon)
@@ -53,7 +58,8 @@ struct DirectionTabPage<Content: View>: View {
             }
             .padding(.trailing, DirectionTodayMetrics.avatarInset)
             Group {
-                if let status {
+                // A prototype's status line, only where no banner carries the sync state.
+                if let status, syncHeader == nil, catchUp == nil {
                     DirectionDetailState(status.text(locale: locale, timeZone: timeZone), tint: status.tint,
                                          style: .label, spacing: DirectionStateMetrics.statusGap)
                 } else {
@@ -63,7 +69,7 @@ struct DirectionTabPage<Content: View>: View {
             }
                 .padding(.top, DirectionTodayMetrics.headerGap)
                 .frame(minHeight: DirectionTodayMetrics.dateHeight, alignment: .topLeading)
-            tab.label.directionText(.titleScreen).accessibilityAddTraits(.isHeader)
+            tab.label.directionText(.titleScreen).accessibilityAddTraits(.isHeader).directionRefreshAccessibilityAction()
         }
         .padding(.leading, DirectionTodayMetrics.titleInset)
         .frame(minHeight: DirectionTodayMetrics.headerHeight, alignment: .topLeading)

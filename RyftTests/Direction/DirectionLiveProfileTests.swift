@@ -21,7 +21,9 @@ struct DirectionLiveProfileTests {
 
     @Test func absentBodyValuesStayMissing() async throws {
         let rig = DirectionProfileTestRig()
-        let user = User(id: rig.session.user.id, name: "Account A", tz: "Europe/Berlin", maxHr: 190,
+        // The device's own zone: with another one, onboarding's check PATCHes `tz`, and the mock answers that PATCH on top
+        // of `MockData.user` (birth year, weight, a learned sleep need), not this user. A UTC runner failed so (run 49656162830).
+        let user = User(id: rig.session.user.id, name: "Account A", tz: TimeZone.current.identifier, maxHr: 190,
                         sleepBaseMin: 460, servesBodyFields: true)
         rig.api.meAnswer = user
         await rig.ready()

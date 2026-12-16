@@ -45,25 +45,23 @@ struct DirectionLiveMeasurements {
     func pages(today model: TodayViewModel, brief: CoachBrief? = nil, planner: BedtimePlanner? = nil,
                recoveryCheckin: RecoveryCheckinStore? = nil) -> DirectionDayPages? {
         guard canRead else { return nil }
-        let current = Self.lastScoredTiles(model.content(recovery: recoveryCheckin))
-        let todayKey = DayFormat.string(from: current.facts.now)
+        // The clock's day, not the model's: right after midnight the model can still hold yesterday's row.
+        let todayKey = key
+        let current = Self.todayTiles(model.content(recovery: recoveryCheckin), todayKey: todayKey)
         let tiles = TodayTilesContent(current, brief: brief)
-        let todayScore = current.facts.today.flatMap { $0.day == todayKey ? $0 : nil }
         // A check-in can supply the tile's Recovery before the day has a score row.
         let estimateDay = tiles.recoveryConfidence.map { _ in DailyScore.empty(day: todayKey) }
-        guard let score = current.presentation.tiles.source ?? todayScore ?? estimateDay else { return nil }
-        let earlier = tiles.isEarlierDay
-        let todayDate = DayFormat.date(from: todayKey, calendar: calendar) ?? day
-        let scoreDate = DayFormat.date(from: score.day, calendar: calendar) ?? todayDate
+        guard let score = current.presentation.tiles.source ?? estimateDay else { return nil }
+        let todayDate = day
         let detail = state.todayScenario == nil ? dayDetail(score.day)?.sleep : nil
         let nights = sleepNights
         let rangeNight = nights[score.day]
-        let sleep = DirectionLiveSleep(day: scoreDate, calendar: calendar, detail: detail, rangeNight: rangeNight)
+        let sleep = DirectionLiveSleep(day: todayDate, calendar: calendar, detail: detail, rangeNight: rangeNight)
         let sleepMinutes = tiles.sleepMinutes ?? score.sleepActualMin ?? detail?.totalMin ?? rangeNight?.totalMin
-        let bedtime = earlier ? nil : planner?.bedtime.flatMap { calendar.isDate($0, inSameDayAs: todayDate) ? $0 : nil }
+        let bedtime = planner?.bedtime.flatMap { calendar.isDate($0, inSameDayAs: todayDate) ? $0 : nil }
         let wake = bedtime == nil ? nil : planner?.plan?.wake
         let night = sleep.night(score: score, minutes: sleepMinutes, bedtime: bedtime, wake: wake)
-        let days = recentDays(Self.historyDays + 1, endingAt: scoreDate)
+        let days = recentDays(Self.historyDays + 1, endingAt: todayDate)
         let hrv = hrvWeek(endingAt: score, days: days)
         let calibration = calibrationText(score: score, today: current, todayKey: todayKey)
         let target = TodayStrainBand.targetZone(score: score, brief: brief)
@@ -78,15 +76,14 @@ struct DirectionLiveMeasurements {
             comparisonDays: Self.historyDays, hrvBars: Self.bars(Array(hrv.values.suffix(Self.historyDays)), height: DirectionTodayMetrics.barSize.height),
             night: night,
             recoveryBand: current.recoveryBand, hrvMetric: Self.hrvName(score), calibration: calibration,
-            recoverySource: tiles.recoverySource, partial: score.energyPartialDay == true,
-            measurementDayCaption: earlier ? tiles.caption : nil)
+            recoverySource: tiles.recoverySource, partial: score.energyPartialDay == true)
         let prior = days.dropLast()
         let efficiencies = prior.map { nights[$0]?.efficiency.map(Double.init) }
         let debts = prior.map { state.repository.latestScore($0)?.sleepDebtMin.map(Double.init) }
         let changes = DirectionLiveSleep.Changes(
             efficiency: Self.relativeChange((detail?.efficiency ?? rangeNight?.efficiency).map(Double.init), prior: efficiencies[...]),
             debt: Self.delta(score.sleepDebtMin.map(Double.init), baseline: Self.mean(debts[...])))
-        return DirectionDayPages(today: today, recovery: recovery(today, score: score, day: scoreDate, briefing: morning),
+        return DirectionDayPages(today: today, recovery: recovery(today, score: score, day: todayDate, briefing: morning),
                                  sleep: sleep.page(score: score, night: night, hrv: today.hrv, hrvMetric: today.hrvMetric,
                                                    hrvDelta: today.hrvDelta, changes: changes))
     }
@@ -187,16 +184,22 @@ struct DirectionLiveMeasurements {
                                      respiratoryRate: score.respRate)
     }
 
-    /// Round 2's R3 in Direction only: while today's night is pending, the tiles show the last scored day, labelled as an
-    /// earlier day, even when that day has no readiness (a tracker that shares no HRV). The flag-off Today keeps its own
-    /// rule (the last day with a readiness).
-    static func lastScoredTiles(_ current: TodayContent) -> TodayContent {
-        let scores = current.facts.scores
-        guard current.presentation.row == .pending, scores.today.map({ $0.standing == .unscored }) ?? true,
-              let last = scores.prior.last(where: { $0.day < scores.day && $0.standing != .unscored }),
-              last.day > current.presentation.tiles.source?.day ?? "" else { return current }
+    /// Round 4 (the owner, 2026-12-15; reverses round 2's R3): Direction's Today shows today only. The tiles read today's
+    /// row (`GET /v1/days/{today}`) and nothing from an earlier day; a value today doesn't have is that tile's missing
+    /// state. A check-in estimate stays, as it is today's. The flag-off Today keeps its own rule (the last day with a
+    /// readiness, dimmed and dated).
+    static func todayTiles(_ current: TodayContent, todayKey: String) -> TodayContent {
+        let shown = current.presentation.tiles
+        if shown.source?.day == todayKey, !shown.isEarlierDay { return current }
+        var tiles = TodayPresentation.Tiles(source: current.facts.today.flatMap { $0.day == todayKey ? $0 : nil })
+        if shown.estimateConfidence != nil, current.facts.scores.day == todayKey {
+            tiles.recoveryRing = shown.recoveryRing
+        } else {
+            // The flag-off Today didn't show today's row: it is still being scored, so its Recovery isn't settled.
+            tiles.withholdsRecovery = true
+        }
         var presentation = current.presentation
-        presentation.tiles = TodayPresentation.Tiles(source: last, isEarlierDay: true)
+        presentation.tiles = tiles
         return TodayContent(facts: current.facts, presentation: presentation, hero: current.hero, hasDataSource: current.hasDataSource,
                             readinessWeek: current.readinessWeek, detailSleepMin: current.detailSleepMin)
     }
@@ -234,5 +237,49 @@ struct DirectionLiveMeasurements {
         guard let maximum = values.compactMap({ $0 }).filter(\.isFinite).max(), maximum > 0 else { return [] }
         // Zero-height slots reserve the day without making a missing reading visible as a value.
         return values.map { CGFloat(($0 ?? 0) / maximum) * height }
+    }
+}
+
+/// Keep the visible day's layout if a provisional read during scoring drops measurements.
+struct DirectionLiveDayPresentation {
+    private var key: String?
+    private var visible: DirectionDayPages?
+    private var health: DirectionHealthData?
+
+    mutating func remember(_ pages: DirectionDayPages?, health: DirectionHealthData?, key: String) {
+        self.key = key
+        visible = pages
+        self.health = health
+    }
+
+    mutating func rememberHealth(_ health: DirectionHealthData?, key: String) {
+        guard key == self.key else { return }
+        self.health = health
+    }
+
+    func resolve(_ pages: DirectionDayPages?, key: String, preserve: Bool) -> DirectionDayPages? {
+        guard preserve, key == self.key, let visible, visible.today.hasMeasurements else { return pages }
+        guard let pages, pages.recovery.day >= visible.recovery.day else { return visible }
+        let new = DirectionDayRevision(pages)
+        let old = DirectionDayRevision(visible)
+        let losesValue = (old.recovery != nil && new.recovery == nil)
+            || (old.strain != nil && new.strain == nil)
+            || (old.hrv != nil && new.hrv == nil)
+            || (old.restingHeartRate != nil && new.restingHeartRate == nil)
+            || (old.sleepScore != nil && new.sleepScore == nil)
+            || (old.sleepDuration != nil && new.sleepDuration == nil)
+            || (!old.sleepStages.isEmpty && new.sleepStages.isEmpty)
+        return losesValue ? visible : pages
+    }
+
+    func resolveHealth(_ incoming: DirectionHealthData?, key: String, preserve: Bool) -> DirectionHealthData? {
+        guard preserve, key == self.key, let health else { return incoming }
+        guard let incoming else { return health }
+        let losesValue = (health.hrv != nil && incoming.hrv == nil)
+            || (health.restingHeartRate != nil && incoming.restingHeartRate == nil)
+            || (health.sleepScore != nil && incoming.sleepScore == nil)
+            || (health.sleepDuration != nil && incoming.sleepDuration == nil)
+            || (health.oxygenPercent != nil && incoming.oxygenPercent == nil)
+        return losesValue ? health : incoming
     }
 }

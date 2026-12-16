@@ -60,7 +60,7 @@ final class ScreenModels {
     /// Train's outbox (the app's; nil in tests and previews that don't upload sessions).
     private let trainSync: TrainSyncService?
     /// Train's plans and reads (the app's: `TrainLibrary.shared`, RyftApp's `trainLibrary`).
-    private let library: TrainLibrary
+    let library: TrainLibrary
 
     /// `train`: the live workout's coordinator, which Profile asks what ending the demo would discard (nil in tests
     /// and previews that don't need it). `plusShipped`: the Plus benefits this build ships (previews inject the designed set).

@@ -250,6 +250,8 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
     case designRyft = "app.design_ryft"
     /// Direction (ADR 0032): selected once per launch.
     case designDirection = "app.design_direction"
+    case connectGarmin = "connect.garmin"
+    case connectSuunto = "connect.suunto"
     /// Morning check-in and session effort for recovery without a watch.
     case recoveryCheckin = "recovery.checkin"
     /// RYFT Age requires a naming privacy version. A bare 404 hides it.
@@ -268,7 +270,7 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
             return true
         case .todayRecommendation, .coachEnabled, .nutritionEnabled, .nutritionRecognition, .plusEnabled,
              .nutritionDiaryEnabled, .hydrationEnabled, .activitiesRecording, .activityLiveHR, .activitiesManual,
-             .trainImport, .appGlass, .pushEnabled, .designRyft, .designDirection:
+             .trainImport, .appGlass, .pushEnabled, .designRyft, .designDirection, .connectGarmin, .connectSuunto:
             return false
         }
     }

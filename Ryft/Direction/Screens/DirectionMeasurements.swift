@@ -70,7 +70,7 @@ struct DirectionMeasurementPages {
         } else if data.hasTracker, state.screen == .loading || read.catchUp != nil {
             // 137:1033 draws the tracker layout; a no-device Today keeps its own page while it loads.
             let updating = DirectionSyncStatus.liveUpdating(syncedTo: read.catchUp?.syncedTo)
-            DirectionTabPage(.today, day: read.day, calendar: read.calendar, status: updating) {
+            DirectionTabPage(.today, day: read.day, calendar: read.calendar, status: updating, catchUp: read.catchUp) {
                 DirectionSkeleton(screen: .today, status: updating, liveToday: true)
                     .environment(\.directionLoading, .liveToday)
             }
@@ -86,7 +86,7 @@ struct DirectionMeasurementPages {
                 DirectionRecoveryDetail(data: day.recovery, calendar: read.calendar, readStatus: status(.recoveryDetail),
                                         dayCaption: data.noNightData ? nil : day.today.measurementDayCaption, noNightData: data.noNightData)
             } else {
-                DirectionDetailPage("recovery") {
+                DirectionDetailPage("recovery", refresh: .recovery) {
                     status(.recoveryDetail, keepsValues: false)
                     if data.noNightData { DirectionNoNightRecovery() }
                 }
@@ -106,7 +106,7 @@ struct DirectionMeasurementPages {
                 DirectionSleepDetail(data: day.sleep, calendar: read.calendar, readStatus: status(.sleepDetail),
                                      dayCaption: day.today.measurementDayCaption)
             } else {
-                DirectionDetailPage("sleep") { status(.sleepDetail, keepsValues: false) }
+                DirectionDetailPage("sleep", refresh: .sleep) { status(.sleepDetail, keepsValues: false) }
             }
         case .effort:
             DirectionEffort(input: data.effort)

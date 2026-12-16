@@ -37,7 +37,7 @@ struct DirectionEffort: View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
-                    DirectionCoverHeader(close: finish)
+                    DirectionCoverHeader(showsSync: true, close: finish)
                     if let data {
                         editor(data)
                     } else {
@@ -46,7 +46,9 @@ struct DirectionEffort: View {
                     }
                 }
                 .frame(minHeight: proxy.size.height, alignment: .top)
-            }.scrollIndicators(.hidden)
+            }
+            .scrollIndicators(.hidden)
+            .directionPullToRefresh(.effort)
         }
         .directionCoverSurface()
         .task(id: submitted) {
@@ -91,6 +93,7 @@ struct DirectionEffort: View {
         VStack(spacing: 0) {
             Text(Self.question, tableName: "Direction").directionText(.titleLarge)
                 .accessibilityAddTraits(.isHeader)
+                .directionRefreshAccessibilityAction()
                 .frame(minHeight: metrics.questionSlot, alignment: .top)
             Text(String(DirectionDetailFormat.text("workout_title_and_duration", locale: locale, data.workoutTitle,
                                                   DirectionDetailFormat.integer(data.workoutMinutes, locale: locale))))

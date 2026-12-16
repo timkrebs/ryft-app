@@ -5,6 +5,10 @@ struct DirectionGateOption: Identifiable {
     let label: Text
 }
 
+enum DirectionAboutYouField: Equatable {
+    case sex, weight
+}
+
 struct DirectionAboutYouGate: View {
     let header: DirectionGateHeader
     let years: [Int]
@@ -13,7 +17,6 @@ struct DirectionAboutYouGate: View {
     let units: String
     let maxHeartRate: Int?
     let sleepMinutes: Int?
-    let keepsBodyDetailsOnDevice: Bool
     let error: DirectionGateError
     let continueTitle: Text
     let busy: Bool
@@ -26,10 +29,6 @@ struct DirectionAboutYouGate: View {
             VStack(spacing: DirectionSpacing.cardGap) {
                 fields.disabled(busy)
                 DirectionAboutYouEstimate(maxHeartRate: maxHeartRate, sleepMinutes: sleepMinutes)
-                if keepsBodyDetailsOnDevice {
-                    DirectionGateNote(text: Text("about_you_kept_on_device", tableName: "Direction"), style: .caption)
-                        .accessibilityIdentifier("aboutYou.keptOnDevice")
-                }
                 error
             }
         } actions: {
@@ -52,7 +51,6 @@ struct DirectionAboutYouGate: View {
             bodyDetails?.fields
             DirectionLabeledField("units", readout: units)
                 .accessibilityIdentifier("aboutYou.units")
-            bodyDetails?.consent
         }
     }
 }
@@ -112,64 +110,84 @@ struct DirectionBodyDetailsDraft {
     @Binding var weight: String
     let weightSpoken: Text
     let weightError: String?
-    let consentVersionAvailable: Bool
-    let consentsToBodyDetails: Bool
-    let toggleConsent: () -> Void
-    let openPolicy: () -> Void
+    let canEdit: Bool
+    @Binding var openedField: DirectionAboutYouField?
+    let open: (DirectionAboutYouField) -> Void
 
     var fields: some View {
         let notSet = Text("about_you_not_set", tableName: "Direction")
         return Group {
-            DirectionGateMenu(title: "sex", value: sexOptions.first { $0.id == sex }?.label ?? notSet) {
-                Picker(selection: $sex) {
-                    notSet.tag(String?.none)
-                    ForEach(sexOptions) { $0.label.tag(String?.some($0.id)) }
-                } label: { Text("sex", tableName: "Direction") }
-            }
-            .accessibilityIdentifier("bodyDetails.sex")
-            DirectionLabeledField("weight", value: $weight, prompt: notSet,
-                                  decimal: .init(unit: Text("about_you_weight_unit", tableName: "Direction"),
-                                                 spokenValue: weightSpoken, identifier: "bodyDetails.weight"))
-            if let weightError { DirectionGateNote(text: Text(String(weightError)), style: .caption) }
-        }
-    }
-
-    var consent: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            DirectionSelectRow("about_you_body_consent", subtitle: "about_you_body_consent_detail", kind: .check,
-                               selected: consentsToBodyDetails, action: toggleConsent)
-                .accessibilityValue(Text(consentsToBodyDetails ? "consent_checked" : "consent_unchecked", tableName: "Direction"))
-                .accessibilityIdentifier("aboutYou.bodyConsent")
-                .disabled(!consentVersionAvailable)
-            DirectionGateLink(title: Text("read_the_privacy_policy", tableName: "Direction"), action: openPolicy)
-                .accessibilityIdentifier("aboutYou.policy")
-        }
-    }
-}
-
-struct DirectionGateReadout: View {
-    let title: Text
-    var value: Text?
-    var detail: Text?
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: DirectionOnboardingMetrics.smallGap) {
-                HStack {
-                    title.directionText(.bodyMStrong)
-                    Spacer(minLength: DirectionSpacing.cardGap)
-                    if let value { value.directionText(.bodyM) }
-                    DirectionIconView(.right).accessibilityHidden(true)
+            let sexValue = canEdit ? sexOptions.first { $0.id == sex }?.label ?? notSet : notSet
+            fieldButton("sex", value: sexValue, field: .sex)
+                .accessibilityIdentifier("bodyDetails.sex")
+                .popover(isPresented: showsSexPicker) {
+                    VStack(spacing: DirectionSpacing.cardGap) {
+                        sexChoice(notSet, id: nil)
+                        ForEach(sexOptions) { option in
+                            sexChoice(option.label, id: option.id)
+                        }
+                    }
+                    .padding(DirectionSpacing.controlPadding)
+                    .presentationCompactAdaptation(.popover)
+                    .directionPresented()
                 }
-                if let detail { DirectionGateNote(text: detail, style: .caption) }
+            if canEdit {
+                DirectionLabeledField("weight", value: $weight, prompt: notSet,
+                                      decimal: .init(unit: Text("about_you_weight_unit", tableName: "Direction"),
+                                                     spokenValue: weightSpoken, identifier: "bodyDetails.weight"),
+                                      requestsFocus: openedField == .weight)
+                if let weightError { DirectionGateNote(text: Text(String(weightError)), style: .caption) }
+            } else {
+                fieldButton("weight", value: notSet, field: .weight)
+                    .accessibilityIdentifier("bodyDetails.weight")
             }
-            .padding(.horizontal, DirectionSpacing.controlPadding)
-            .padding(.vertical, DirectionOnboardingMetrics.smallGap)
-            .frame(minHeight: DirectionHeight.hitArea)
-            .contentShape(Rectangle())
+        }
+    }
+
+    private var showsSexPicker: Binding<Bool> {
+        Binding(get: { canEdit && openedField == .sex }, set: { if !$0, openedField == .sex { openedField = nil } })
+    }
+
+    private func fieldButton(_ title: LocalizedStringKey, value: Text, field: DirectionAboutYouField) -> some View {
+        Button { open(field) } label: {
+            DirectionLabeledField(title, readout: value)
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(title, tableName: "Direction"))
+        .accessibilityValue(value)
+    }
+
+    private func sexChoice(_ title: Text, id: String?) -> some View {
+        DirectionSelectRow(text: title, kind: .radio, selected: sex == id) {
+            sex = id
+            openedField = nil
+        }
+        .accessibilityIdentifier("bodyDetails.sex.option.\(id ?? "none")")
     }
 }
+
+#if DEBUG
+#Preview("About you · Empty") {
+    DirectionAboutYouPreview(filled: false).directionPresented()
+}
+
+#Preview("About you · Filled") {
+    DirectionAboutYouPreview(filled: true).directionPresented()
+}
+
+private struct DirectionAboutYouPreview: View {
+    let filled: Bool
+    @State private var openedField: DirectionAboutYouField?
+
+    var body: some View {
+        let weight = Text(String(DirectionDetailFormat.text("weight_kg", "78")))
+        DirectionAboutYouGate(header: .init(back: {}), years: [1994], year: .constant(filled ? 1994 : nil),
+                              bodyDetails: .init(sexOptions: [.init(id: "male", label: Text("male", tableName: "Direction"))],
+                                                 sex: .constant("male"), weight: .constant("78"), weightSpoken: weight, weightError: nil,
+                                                 canEdit: filled, openedField: $openedField, open: { openedField = $0 }),
+                              units: String(localized: "metric_from_your_iphone", table: "Direction"), maxHeartRate: filled ? 188 : nil,
+                              sleepMinutes: filled ? 465 : nil, error: .init(message: nil), continueTitle: Text("continue", tableName: "Direction"),
+                              busy: false, canSave: filled, save: {})
+    }
+}
+#endif

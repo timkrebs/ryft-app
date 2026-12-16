@@ -5,9 +5,9 @@ struct DirectionSheetHeader: View {
     private let title: LocalizedStringKey
     private let subtitle: Text?
     private let closeLabel: LocalizedStringKey
-    private let close: () -> Void
+    private let close: (() -> Void)?
 
-    init(_ title: LocalizedStringKey, subtitle: Text? = nil, closeLabel: LocalizedStringKey = "close", close: @escaping () -> Void) {
+    init(_ title: LocalizedStringKey, subtitle: Text? = nil, closeLabel: LocalizedStringKey = "close", close: (() -> Void)? = nil) {
         self.title = title
         self.subtitle = subtitle
         self.closeLabel = closeLabel
@@ -28,7 +28,7 @@ struct DirectionSheetHeader: View {
                 }
             }
             .padding(.top, hitOutset)
-            DirectionCircleButton(closeLabel: closeLabel, action: close)
+            if let close { DirectionCircleButton(closeLabel: closeLabel, action: close) }
         }
         .padding(.leading, DirectionSpacing.titlePadding)
         .padding(.trailing, DirectionSpacing.titlePadding - hitOutset)

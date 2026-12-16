@@ -30,7 +30,8 @@ struct DirectionLiveSourceTests {
 
     @Test func measurementAdaptersDoNotLogHealthOrSourceValues() throws {
         let measurementAdapters = ["DirectionLiveMeasurements", "DirectionLiveSleep", "DirectionLiveDevices",
-                                   "DirectionLiveEffort", "DirectionLiveTrain", "DirectionLiveTrainCatalog", "DirectionLiveWorkout"]
+                                   "DirectionLiveEffort", "DirectionLiveTrain", "DirectionLiveTrainCatalog", "DirectionLiveWorkout",
+                                   "DirectionLiveRefresh", "DirectionLiveSyncLine"]
         for name in measurementAdapters {
             let file = try DirectionSources.file("Ryft/DirectionLive/" + name + ".swift")
             let logging = #"\b(?:Logger|OSLog|NSLog|print|track|breadcrumb)\s*\("#
@@ -56,13 +57,14 @@ struct DirectionLiveSourceTests {
         let viewLayer = try DirectionSources.direction().filter { !DirectionDebugOnlyRules.isDebugOnly($0.path) }
         let stateProperty = #"@State(?:\([^)]*\))?\s+(?:private\s+)?var\s+(\w+)"#
         let allowedLiveState: [String: Set<String>] = [
-            "DirectionLiveRoot.swift": ["showsAccount", "showsDeveloperFlags", "sheet", "clockTick", "effort", "trainReads", "trainRetry", "activity", "checkInHistory"],
+            "DirectionLiveRoot.swift": ["showsAccount", "showsDeveloperFlags", "sheet", "clockTick", "effort", "trainReads", "trainRetry", "activity",
+                                        "checkInHistory", "refresh", "syncPresentation", "followsScoring", "visibleDay"],
             "DirectionLiveWorkout.swift": ["selected", "refreshCatalog", "loadingCatalog", "showsEffort", "effort"],
             "DirectionLiveSignIn.swift": ["path", "page", "legal"],
             "DirectionLiveGates.swift": ["legal", "addingMethod"],
             "DirectionLivePermissionGates.swift": ["legal", "operation"],
             "DirectionLiveAboutYou.swift": ["draft", "legal"],
-            "DirectionLiveTrackers.swift": ["guide", "showsNoDevice"],
+            "DirectionLiveTrackers.swift": ["destination", "fixture"],
             "DirectionLiveMilestone.swift": ["goal"],
             "DirectionLiveNoDevice.swift": ["model", "soreness", "quality", "issue"],
             "DirectionLiveJournal.swift": ["model", "page", "choosingDay", "pending", "failure"],

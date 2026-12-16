@@ -1,4 +1,4 @@
-const assetPathPrefix = "https://www.figma.com/api/mcp/asset/a2c368f4-4874-44b9-9bb1-25a71ff596b4";
+const assetPathPrefix = "https://www.figma.com/api/mcp/asset/e18f8b73-19e4-4543-bd2d-0c18993c9c63";
 const imgGlass = `${assetPathPrefix}/6614ec47f6ef77be.svg`;
 const imgGroup = `${assetPathPrefix}/d402b08a302c56dc.svg`;
 const imgLight = `${assetPathPrefix}/6f95d7ad04517b45.svg`;
@@ -9,6 +9,7 @@ const imgGroup2 = `${assetPathPrefix}/7d95ea8dacc784a7.svg`;
 const imgGroup3 = `${assetPathPrefix}/f68619565b7cad7f.svg`;
 const imgGroup4 = `${assetPathPrefix}/352baf132fb2728a.svg`;
 const imgGroup5 = `${assetPathPrefix}/ac8497a6a1ea6ece.svg`;
+const imgGroup6 = `${assetPathPrefix}/e00607d2ab821aad.svg`;
 
 type ProgressProps = {
   className?: string;
@@ -98,9 +99,9 @@ export default function Onboarding7ADirectConnection() {
         Connect Garmin directly
       </p>
       <p className="-translate-x-1/2 [word-break:break-word] absolute font-['Inter:Regular'] font-normal leading-[22px] left-[196.5px] not-italic text-[15px] text-[color:var(--muted,#6c6c73)] text-center top-[224px] w-[313px]" data-node-id="132:998">
-        Sleep and HRV arrive straight from Garmin Connect, without the detour through Apple Health.
+        Sleep and overnight HRV arrive straight from Garmin Connect, from today on.
       </p>
-      <div className="absolute bg-[var(--pure,white)] h-[180px] left-[16px] overflow-clip rounded-[24px] top-[314px] w-[361px]" data-node-id="132:999" data-name="Promises">
+      <div className="absolute bg-[var(--pure,white)] h-[240px] left-[16px] overflow-clip rounded-[24px] top-[292px] w-[361px]" data-node-id="132:999" data-name="Promises">
         <div className="absolute bg-[var(--cloud,#f2f2f4)] left-[14px] overflow-clip rounded-[10px] size-[32px] top-[14px]" data-node-id="132:1000" data-name="Icon tile">
           <div className="absolute left-[7px] overflow-clip size-[18px] top-[7px]" data-node-id="132:1001" data-name="Icon/lock">
             <div className="absolute inset-[17.5%_22.5%_15%_22.5%]" data-node-id="132:1002" data-name="Group">
@@ -113,7 +114,7 @@ export default function Onboarding7ADirectConnection() {
         <p className="[word-break:break-word] absolute font-['Inter:Medium'] font-medium leading-[normal] left-[58px] not-italic text-[15px] text-[color:var(--carbon,#151515)] top-[11px] whitespace-nowrap" data-node-id="132:1005">
           Read only
         </p>
-        <p className="-translate-x-1/2 [word-break:break-word] absolute font-['Inter:Regular'] font-normal leading-[normal] left-[179.5px] not-italic text-[12px] text-[color:var(--muted,#6c6c73)] text-center top-[32px] whitespace-nowrap" data-node-id="132:1006">
+        <p className="[word-break:break-word] absolute font-['Inter:Regular'] font-normal leading-[normal] left-[58px] not-italic text-[12px] text-[color:var(--muted,#6c6c73)] top-[32px] whitespace-nowrap" data-node-id="132:1006">
           RYFT never writes to your Garmin account.
         </p>
         <div className="absolute bg-[var(--hairline,#e4e4e8)] h-px left-[58px] top-[59px] w-[287px]" data-node-id="132:1007" data-name="Hairline" />
@@ -146,7 +147,23 @@ export default function Onboarding7ADirectConnection() {
           Disconnect at any time
         </p>
         <p className="[word-break:break-word] absolute font-['Inter:Regular'] font-normal leading-[normal] left-[58px] not-italic text-[12px] text-[color:var(--muted,#6c6c73)] top-[152px] whitespace-nowrap" data-node-id="132:1021">
-          In Profile → Devices and sync.
+          RYFT then deletes what Garmin sent.
+        </p>
+        <div className="absolute bg-[var(--hairline,#e4e4e8)] h-px left-[58px] top-[179px] w-[287px]" data-node-id="208:2074" data-name="Hairline" />
+        <div className="absolute bg-[var(--cloud,#f2f2f4)] left-[14px] overflow-clip rounded-[10px] size-[32px] top-[194px]" data-node-id="208:2075" data-name="Icon tile">
+          <div className="absolute left-[6px] overflow-clip size-[20px] top-[6px]" data-node-id="208:2081" data-name="Icon/calendar">
+            <div className="absolute inset-[15%_17.5%_17.5%_17.5%]" data-node-id="208:2082" data-name="Group">
+              <div className="absolute inset-[-5.93%_-6.15%]">
+                <img alt="" className="block max-w-none size-full" src={imgGroup6} />
+              </div>
+            </div>
+          </div>
+        </div>
+        <p className="[word-break:break-word] absolute font-['Inter:Medium'] font-medium leading-[normal] left-[58px] not-italic text-[15px] text-[color:var(--carbon,#151515)] top-[191px] whitespace-nowrap" data-node-id="208:2079">
+          From today on
+        </p>
+        <p className="[word-break:break-word] absolute font-['Inter:Regular'] font-normal leading-[normal] left-[58px] not-italic text-[12px] text-[color:var(--muted,#6c6c73)] top-[212px] whitespace-nowrap" data-node-id="208:2080">
+          Your history still comes from Apple Health.
         </p>
       </div>
       <a className="absolute block cursor-pointer h-[56px] left-[16px] top-[714px] w-[361px]" data-node-id="132:1022" data-name="CTA">

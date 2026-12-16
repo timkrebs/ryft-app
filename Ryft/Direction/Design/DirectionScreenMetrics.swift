@@ -26,8 +26,6 @@ enum DirectionTodayMetrics {
     static let strainNumeralWidth: CGFloat = 72 - 14
     static let sleepNumeralWidth: CGFloat = 70 - 16
     static let sleepUnitWidth: CGFloat = 95 - 70 // 116:716 to the duration at 116:717
-    static let rangeNumberInset: CGFloat = 4 + 39
-    static let rangeCaptionInset: CGFloat = 4 + 34
     static let rangeOutline = DirectionColor.color(hex: 0xFFD4C7) // 116:682 composited over Pure
     static let highBadgeTrailing: CGFloat = 14 // 116:541, chip starts at x 124
     static let scoreOutset: CGFloat = 2
@@ -45,6 +43,7 @@ enum DirectionTodayMetrics {
     static let barWidth: CGFloat = 5
     static let barBaselineInset: CGFloat = 0.7
     static let footerGap: CGFloat = 8
+    static let minimumDeltaScale: CGFloat = 0.8
     static let rangeTop: CGFloat = 12
     static let rangeHeight: CGFloat = 52
     static let rangeStroke: CGFloat = 4
@@ -68,6 +67,7 @@ enum DirectionTodayMetrics {
     static let stageStroke: CGFloat = 4.5
     static let stageCap: CGFloat = 2.5
     static let tickGap: CGFloat = 2
+    static let tickHeight: CGFloat = 13
     static let focusHeight: CGFloat = 150
     static let focusDockOverlap: CGFloat = 638 + focusHeight - 776 // 116:758 and 131:541 in 116:494
     static let focusTitleSlot: CGFloat = 21

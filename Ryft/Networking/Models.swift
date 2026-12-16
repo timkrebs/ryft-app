@@ -550,6 +550,8 @@ struct ScoreCoverage: Codable, Hashable, Sendable {
     }
 }
 
+/// D434: why `recovery` is null for the day (`no_night`: no main night yet). Absent for a scored day; an unknown value
+/// decodes as `nil`. Kept in the day cache so a relaunch offline still shows the no-night state.
 enum RecoveryMissing: String, Codable {
     case noNight = "no_night"
 }

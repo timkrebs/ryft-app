@@ -20,7 +20,8 @@ struct DirectionRecoveryDetail: View {
     }
 
     var body: some View {
-        DirectionDetailPage("recovery", date: dayCaption ?? format.text("today_date", format.dayLabel(data.day, locale: locale, calendar: calendar))) {
+        DirectionDetailPage("recovery", date: dayCaption ?? format.text("today_date", format.dayLabel(data.day, locale: locale, calendar: calendar)),
+                            refresh: .recovery) {
             if let readStatus { readStatus }
             if let title = data.briefingTitle, !noNightData {
                 DirectionBannerRow(title, subtitle: data.briefingSubtitle ?? "", icon: .sun, tint: DirectionColor.carbon,
@@ -101,7 +102,7 @@ struct DirectionRecoveryDetail: View {
             Text(title, tableName: "Direction").directionText(.labelMedium)
             Spacer()
             VStack(alignment: .trailing, spacing: DirectionSurfaceMetrics.lineGap) {
-                DirectionMeasurementText(value: reading).directionText(.labelStrong)
+                DirectionMeasurementText(value: reading, numericValue: value.map(Double.init)).directionText(.labelStrong)
                 if let comparison { Text(String(comparison)).directionText(.caption) }
                 if value != nil, delta == nil { Text("live_no_baseline", tableName: "Direction").directionText(.caption) }
             }

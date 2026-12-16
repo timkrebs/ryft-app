@@ -19,15 +19,15 @@ struct DirectionJournalDayChooser: View {
     }
 
     /// The overlay shares the entry's safe area and leaves only the chooser interactive while open.
-    static func presenting<Entry: View, Sheet: View>(
+    static func presenting<Entry: View, Chooser: View>(
         _ entry: Entry, isOpen: Bool, close: @escaping () -> Void,
-        @ViewBuilder sheet: () -> Sheet
+        @ViewBuilder chooser: () -> Chooser
     ) -> some View {
         ZStack(alignment: .bottom) {
             entry.accessibilityHidden(isOpen).allowsHitTesting(!isOpen)
             if isOpen {
                 scrim(close: close).transition(.opacity)
-                sheet().transition(.asymmetric(insertion: .move(edge: .bottom), removal: .opacity))
+                chooser().transition(.asymmetric(insertion: .move(edge: .bottom), removal: .opacity))
             }
         }
     }

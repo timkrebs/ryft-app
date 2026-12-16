@@ -220,6 +220,118 @@ struct HomeSyncModelTests {
         #expect(steps.statusRequestTimes.isEmpty)
     }
 
+    private func scoringCutOff(clock: TestClock, steps: FakeSteps, coordinator: SyncCoordinator) async throws {
+        steps.scored = []
+        steps.expectedScoringSeconds = 180
+        let run = Task { await coordinator.runHomeSync(.appActive, afterUpload: {}) }
+        let deadline = clock.now().addingTimeInterval(180)
+        try #require(await eventually { clock.pendingDeadlines.contains(deadline) })
+        clock.advance(by: .seconds(180))
+        #expect(await run.value.scoringTimedOut)
+        try #require(await eventually { clock.pendingUptimeDeadlines.contains(.seconds(185)) })
+    }
+
+    @Test(arguments: [true, false])
+    func followsCutOffAtFiveFifteenAndFortyFiveSeconds(currentOnSecondRead: Bool) async throws {
+        let clock = TestClock()
+        let steps = FakeSteps(clock: clock)
+        let coordinator = SyncCoordinator(steps: steps, clock: clock)
+        try await scoringCutOff(clock: clock, steps: steps, coordinator: coordinator)
+        clock.advance(by: .seconds(4))
+        #expect(steps.statusRequestTimes.isEmpty)
+        clock.advance(by: .seconds(1))
+        try #require(await eventually { clock.pendingUptimeDeadlines.contains(.seconds(195)) })
+        #expect(steps.statusRequestTimes == [.seconds(185)])
+        #expect(steps.count("home-reload") == 0)
+
+        steps.scored = [currentOnSecondRead]
+        clock.advance(by: .seconds(10))
+        if currentOnSecondRead {
+            try #require(await eventuallyAsync { await !coordinator.hasScoringFollowUp })
+            clock.advance(by: .seconds(60))
+            #expect(steps.statusRequestTimes == [.seconds(185), .seconds(195)])
+            #expect(steps.count("home-reload") == 1 && clock.pendingSleeps == 0)
+        } else {
+            try #require(await eventually { clock.pendingUptimeDeadlines.contains(.seconds(225)) })
+            clock.advance(by: .seconds(30))
+            try #require(await eventuallyAsync { await !coordinator.hasScoringFollowUp })
+            clock.advance(by: .seconds(60))
+            #expect(steps.statusRequestTimes == [.seconds(185), .seconds(195), .seconds(225)])
+            #expect(steps.count("home-reload") == 0 && clock.pendingSleeps == 0)
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func backgroundOrNewRunCancelsFollowUp(goesToBackground: Bool) async throws {
+        let clock = TestClock()
+        let steps = FakeSteps(clock: clock)
+        let coordinator = SyncCoordinator(steps: steps, clock: clock)
+        try await scoringCutOff(clock: clock, steps: steps, coordinator: coordinator)
+        if goesToBackground {
+            await coordinator.windDown()
+        } else {
+            steps.touched = []
+            steps.readsScoringStatus = false
+            await coordinator.run(.healthKit)
+        }
+        #expect(await !coordinator.hasScoringFollowUp)
+        #expect(clock.pendingSleeps == 0)
+        clock.advance(by: .seconds(45))
+        #expect(steps.statusRequestTimes.isEmpty && steps.count("home-reload") == 0)
+    }
+
+    @Test func flagOffPullReturnsAtSpinnerCapAndKeepsReadOrderAndEvents() async throws {
+        let clock = TestClock()
+        let api = MockPlatformAPI()
+        api.beforeDayAnswer = { try? await clock.sleep(untilUptime: .seconds(10)) }
+        let analytics = AnalyticsRig()
+        analytics.optIn()
+        let store = TrainStore(inMemory: true)
+        let env = AppEnvironment.test(api: api, clock: clock, flags: [.designDirection: false], persistence: store)
+        env.analytics = analytics.analytics
+        let app = AppState(env: env)
+        let steps = FakeSteps(clock: clock)
+        steps.touched = []
+        steps.uploadDuration = .seconds(5)
+        let coordinator = SyncCoordinator(steps: steps, clock: clock)
+        let outbox = TrainSyncService.preview(store: store)
+        let library = TrainLibrary(store: store, remote: { api }, outbox: { outbox }, restore: false)
+        let screens = ScreenModels(state: app, sync: SyncService.ungated(env: env), coordinator: coordinator,
+                                   store: store, library: library, apiStatus: APIStatus())
+        #expect(!env.flags.designDirectionLatched)
+
+        let began = clock.now()
+        var pullReturned = false
+        let pull = Task {
+            await screens.pullToRefresh()
+            pullReturned = true
+        }
+        try #require(await eventually {
+            let caps = [AppState.uploadHeadStart, AppState.spinnerCap, steps.uploadDuration]
+            return api.count("day") == 1 && steps.isUploading && clock.pendingUptimeDeadlines.contains(.seconds(10))
+                && caps.allSatisfy { clock.pendingDeadlines.contains(began.addingTimeInterval($0.timeInterval)) }
+        })
+        #expect(api.count("days") + api.count("me") + api.count("trends") + api.count("insights") == 0)
+        #expect(steps.statusRequestTimes.isEmpty)
+        #expect(analytics.sink.captures.map(\.name) == ["sync_triggered"])
+
+        clock.advance(by: .seconds(2))
+        try #require(await eventually { api.count("days") == 1 && api.count("insights") == 1 })
+        #expect(!pullReturned && steps.isUploading)
+        clock.advance(by: .seconds(1))
+        try #require(await eventually { pullReturned })
+        await pull.value
+        #expect(steps.isUploading && analytics.sink.captures.map(\.name) == ["sync_triggered"])
+
+        clock.advance(by: .seconds(2))
+        try #require(await eventually { analytics.sink.captures.count == 2 })
+        #expect(analytics.sink.captures.map(\.name) == ["sync_triggered", "sync_completed"])
+        #expect(analytics.sink.captures.map { $0.properties["trigger_source"] }
+            == ["homescreen_pull_to_refresh", "homescreen_pull_to_refresh"])
+        clock.advance(by: .seconds(5))
+        await app.pullPhases?.value
+    }
+
     @Test func currentStatusMustBeLateEnoughAndTodayAndTheActiveBriefingMustReload() async throws {
         let current = try Fixture.decode(SyncStatus.self, "me_sync_current")
         let uploadedAt = try #require(current.lastSyncAt)

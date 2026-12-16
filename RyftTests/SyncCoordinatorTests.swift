@@ -89,10 +89,12 @@ final class FakeSteps: SyncSteps {
         if statusFails { throw APIError.transport(URLError(.notConnectedToInternet)) }
         if askDuration > .zero { try await clock.sleep(for: askDuration) }
         let done = scored.isEmpty ? false : scored.removeFirst()
+        let day = DayFormat.string(from: clock.now())
+        let pending = done ? [] : listed ?? touched
         return SyncStatus(gate: gate, lastSyncAt: nil, lastSyncDevice: nil, latest: [:],
-                          today: TodayState(day: "2026-10-19", state: done ? .scored : .pending, scoredAt: nil,
+                          today: TodayState(day: day, state: pending.contains(day) ? .pending : .scored, scoredAt: nil,
                                             modelVersion: "2026.10.1"),
-                          pendingDays: done ? [] : listed ?? touched, expectedWithinSec: statusExpected,
+                          pendingDays: pending, expectedWithinSec: statusExpected,
                           resyncRequestedAt: nil)
     }
 

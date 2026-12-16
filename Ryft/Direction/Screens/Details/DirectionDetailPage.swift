@@ -37,13 +37,15 @@ struct DirectionDetailPage<Content: View>: View {
     private let calendarBack: Bool
     private let trailing: DirectionIcon?
     private let content: Content
+    private let refresh: DirectionRefreshTarget?
     @Environment(\.directionDetailBackdrop) private var isBackdrop
     @Environment(\.directionDetailRoute) private var route
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
 
     init(_ title: LocalizedStringKey, date: String? = nil, statusTint: Color? = nil, section: LocalizedStringKey? = nil,
-         calendarBack: Bool = false, trailing: DirectionIcon? = nil, back: (() -> Void)? = nil, @ViewBuilder content: () -> Content) {
+         calendarBack: Bool = false, trailing: DirectionIcon? = nil, back: (() -> Void)? = nil,
+         refresh: DirectionRefreshTarget? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
         self.back = back
         self.statusTint = statusTint
@@ -52,6 +54,7 @@ struct DirectionDetailPage<Content: View>: View {
         self.calendarBack = calendarBack
         self.trailing = trailing
         self.content = content()
+        self.refresh = refresh
     }
 
     var body: some View {
@@ -69,6 +72,7 @@ struct DirectionDetailPage<Content: View>: View {
                     }
                 }
                 .scrollIndicators(.hidden)
+                .directionPullToRefresh(refresh)
                 .clipped()
             }
         }
@@ -80,6 +84,7 @@ struct DirectionDetailPage<Content: View>: View {
     private var pageContent: some View {
         VStack(spacing: 0) {
             header
+            if refresh != nil { DirectionSyncBannerSlot() }
             VStack(spacing: DirectionSpacing.cardGap) { content }
         }.padding(.horizontal, DirectionSpacing.cardPadding)
     }
@@ -106,13 +111,14 @@ struct DirectionDetailPage<Content: View>: View {
                         DirectionDetailState(date, tint: statusTint, style: .label, spacing: DirectionStateMetrics.statusGap)
                     } else { Text(String(date)).directionText(.label).foregroundStyle(DirectionColor.muted) }
                 }
-                    .padding(.top, DirectionDetailMetrics.dateInset)
-                    .padding(.leading, DirectionTodayMetrics.titleInset)
+                .padding(.top, DirectionDetailMetrics.dateInset)
+                .padding(.leading, DirectionTodayMetrics.titleInset)
             }
             if date != nil || section == nil {
                 Text(title, tableName: "Direction").directionText(.titleScreen)
                     .padding(.top, date == nil ? DirectionDetailMetrics.compactTitleInset : 0)
                     .padding(.leading, DirectionTodayMetrics.titleInset).accessibilityAddTraits(.isHeader)
+                    .directionRefreshAccessibilityAction()
             }
             if let section {
                 Text(section, tableName: "Direction").directionText(.titleSection).accessibilityAddTraits(.isHeader)
@@ -184,6 +190,7 @@ struct DirectionDetailPair<Content: View>: View {
 
 extension DirectionMetricTile {
     init(_ metric: DirectionDetailMetric) {
-        self.init(metric.title, icon: metric.icon, value: metric.value, unit: metric.unit, delta: metric.delta, state: metric.state)
+        self.init(metric.title, icon: metric.icon, value: metric.value, unit: metric.unit, delta: metric.delta, state: metric.state,
+                  numericValue: metric.numericValue)
     }
 }

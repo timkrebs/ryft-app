@@ -195,7 +195,7 @@ struct DirectionSelectSample: Hashable, CaseIterable {
     let selected: Bool
     let twoLines: Bool
 
-    static let allCases = DirectionSelectKind.allCases.flatMap { kind in
+    static let allCases = [DirectionSelectKind.radio, .check].flatMap { kind in
         [false, true].flatMap { selected in
             [false, true].map { DirectionSelectSample(kind: kind, selected: selected, twoLines: $0) }
         }

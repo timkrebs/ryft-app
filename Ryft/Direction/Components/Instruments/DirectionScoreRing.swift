@@ -26,15 +26,14 @@ struct DirectionScoreRing: View {
         ZStack {
             ZStack {
                 circle.stroke(DirectionColor.hairline, lineWidth: width)
-                if fraction > 0 {
-                    circle.trim(from: 0, to: fraction)
-                        .stroke(tint, style: StrokeStyle(lineWidth: width, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                }
+                circle.trim(from: 0, to: fraction)
+                    .stroke(tint, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .directionValueAnimation(fraction)
             }
             .frame(width: diameter, height: diameter)
             VStack(spacing: 0) {
-                Text(String(score.formatted())).directionText(.scoreM)
+                Text(String(score.formatted())).directionText(.scoreM).directionNumericTransition(Double(score))
                 if let state { DirectionDetailState(state, tint: DirectionColor.recovery, style: .caption) }
             }
             .foregroundStyle(DirectionColor.carbon)

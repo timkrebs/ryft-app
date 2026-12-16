@@ -86,11 +86,13 @@ final class AppState {
     private(set) var syncStatusAskedAt: Date?
 
     /// `status`, with when its flight was asked for (nil: not known).
-    func setSyncStatus(_ status: SyncStatus, askedAt: Date?) {
+    @discardableResult
+    func setSyncStatus(_ status: SyncStatus, askedAt: Date?) -> Bool {
         // Onboarding can finish applying an earlier flight after the sync poll has stored a newer one.
-        if let askedAt, let current = syncStatusAskedAt, askedAt < current { return }
+        if let current = syncStatusAskedAt, askedAt.map({ $0 >= current }) != true { return false }
         syncStatus = status
         syncStatusAskedAt = askedAt
+        return true
     }
 
     func simulateDemoSync() async throws {
@@ -114,7 +116,7 @@ final class AppState {
     /// Called when a status read confirms scoring is current. A cached day cannot satisfy this reload.
     func reloadTodayAfterCurrent(uploadedAt: Date?, lastUpload: Date? = nil) async {
         let date = now
-        guard syncStatus?.effectiveFreshness(now: date) == .current else { return }
+        guard let syncStatus, syncStatus.confirmsCurrentScores(now: date) else { return }
         if let uploadedAt {
             guard let asked = syncStatusAskedAt,
                   asked.timeIntervalSince(uploadedAt) >= SyncIndicatorState.minimumPollInterval else { return }

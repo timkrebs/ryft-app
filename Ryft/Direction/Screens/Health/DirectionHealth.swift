@@ -20,6 +20,7 @@ struct DirectionHealth: View {
     @Environment(\.locale) private var locale
     private let health: DirectionHealthData
     @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .headline) private var heartValueWidth = DirectionHealthMetrics.heartValueWidth
     @Binding private var selected: DirectionFocusMetric
 
     init(data: DirectionHealthData, selected: Binding<DirectionFocusMetric>) {
@@ -87,7 +88,8 @@ struct DirectionHealth: View {
     private func heartRow(hrv: Bool) -> some View {
         let metric: DirectionFocusMetric = hrv ? .hrv : .rhr
         let title: LocalizedStringKey = hrv ? "hrv" : "resting_heart_rate"
-        let value = (hrv ? health.hrv : health.restingHeartRate).map { DirectionDetailFormat.integer($0, locale: locale) }
+        let number = hrv ? health.hrv : health.restingHeartRate
+        let value = number.map { DirectionDetailFormat.integer($0, locale: locale) }
         let unit = hrv ? [UnitDuration.milliseconds.symbol, health.hrvMetric].compactMap { $0 }.joined(separator: " ")
             : String(localized: "unit_bpm", table: "Direction")
         let signed = if hrv {
@@ -108,8 +110,9 @@ struct DirectionHealth: View {
                 : AnyLayout(HStackLayout(alignment: .top, spacing: DirectionSurfaceMetrics.unitGap))
             layout {
                 HStack(alignment: .firstTextBaseline, spacing: DirectionControlMetrics.tickGap) {
-                    DirectionMeasurementText(value: value).directionText(.headline)
+                    DirectionMeasurementText(value: value, numericValue: number.map(Double.init)).directionText(.headline)
                         .fixedSize(horizontal: true, vertical: false)
+                        .frame(minWidth: heartValueWidth, alignment: .leading)
                     if value != nil || (hrv && health.hrvMetric != nil && hasSamples) {
                         Text(String(unit)).directionText(.small).fixedSize(horizontal: true, vertical: false)
                     }
@@ -152,7 +155,8 @@ struct DirectionHealth: View {
                         .accessibilityHidden(true)
                     Text("sleep", tableName: "Direction").directionText(.labelMedium)
                     Spacer(minLength: 0)
-                    DirectionMeasurementText(value: health.sleepDuration.map { DirectionDetailFormat.duration($0, locale: locale) })
+                    DirectionMeasurementText(value: health.sleepDuration.map { DirectionDetailFormat.duration($0, locale: locale) },
+                                             numericValue: health.sleepDuration.map { Double($0.components.seconds) })
                         .directionText(.label).foregroundStyle(DirectionColor.muted)
                     DirectionIconView(.right).accessibilityHidden(true)
                 }
