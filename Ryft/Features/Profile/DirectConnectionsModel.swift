@@ -71,9 +71,16 @@ final class DirectConnectionsModel {
     private(set) var activeProvider: String?
     private var providerRevocationPending = false
     private var disconnectedProvider: String?
+    private let directionWear: Bool
+    private var wearRouteNotServed = false
+    private var wearUnavailableProviders: Set<String> = []
     @ObservationIgnored private var feedbackGeneration = UUID()
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var activeBrowser: DirectConnectionBrowser?
+
+    init(directionWear: Bool = false) {
+        self.directionWear = directionWear
+    }
 
     var providers: [DirectProviderRow] {
         guard let current else { return [] }
@@ -81,9 +88,11 @@ final class DirectConnectionsModel {
             .filter(DirectConnectionLink.validProvider)
         var seen = Set<String>()
         return ids.filter { seen.insert($0).inserted }.map { id in
-            DirectProviderRow(id: id, availability: current.providers.first(where: { $0.provider == id })?.availability ?? "unavailable",
-                              offer: current.available.first(where: { $0.provider == id }),
-                              connection: current.connections.first(where: { $0.provider == id }))
+            let offer = current.available.first { $0.provider == id }
+            let catalogAvailability = current.providers.first { $0.provider == id }?.availability ?? "unavailable"
+            let availability = directionWear && offer?.accepting == true ? "available" : catalogAvailability
+            return DirectProviderRow(id: id, availability: availability, offer: offer,
+                                     connection: current.connections.first(where: { $0.provider == id }))
         }.filter { $0.connection != nil || $0.offer?.accepting == true }
     }
 
@@ -103,6 +112,10 @@ final class DirectConnectionsModel {
         account != nil && account == self.account && providers.contains { selected.contains($0.id) }
     }
 
+    func canDiscoverForWear(_ provider: String, account: String?) -> Bool {
+        self.account != account || (!wearRouteNotServed && !wearUnavailableProviders.contains(provider))
+    }
+
     func setAccount(_ value: String?) {
         guard account != value else { return }
         generation = UUID()
@@ -110,6 +123,8 @@ final class DirectConnectionsModel {
         current = nil
         loading = false
         loadFailure = nil
+        wearRouteNotServed = false
+        wearUnavailableProviders.removeAll()
         clearActionFeedback()
         activeProvider = nil
         activeBrowser?.cancel()
@@ -124,7 +139,7 @@ final class DirectConnectionsModel {
     }
 
     func refresh(_ api: any DirectConnectionsAPI) async {
-        guard account != nil, !loading, activeProvider == nil else { return }
+        guard account != nil, !loading, activeProvider == nil, !wearRouteNotServed else { return }
         let scope = generation
         loading = true
         loadFailure = nil
@@ -134,7 +149,13 @@ final class DirectConnectionsModel {
             try Task.checkCancellation()
             if generation == scope { current = response }
         } catch {
-            if generation == scope, !error.isCancellation { loadFailure = .from(error) }
+            guard generation == scope, !error.isCancellation, !directionWear || !Task.isCancelled else { return }
+            if directionWear, (error as? APIError)?.status == 404 {
+                current = nil
+                wearRouteNotServed = true
+            } else {
+                loadFailure = .from(error)
+            }
         }
     }
 
@@ -159,7 +180,18 @@ final class DirectConnectionsModel {
             guard result.provider == provider, result.status == "connected" else { throw DirectConnectionFailure.invalidResponse }
             apply(result, to: provider)
         } catch {
-            if generation == scope, !error.isCancellation { actionFailure = .from(error) }
+            if generation == scope, !error.isCancellation {
+                if directionWear, let apiError = error as? APIError, apiError.status == 404 {
+                    if apiError.code == .unknownProvider {
+                        wearUnavailableProviders.insert(provider)
+                    } else {
+                        current = nil
+                        wearRouteNotServed = true
+                    }
+                } else {
+                    actionFailure = .from(error)
+                }
+            }
         }
         guard generation == scope else { return }
         activeBrowser = nil

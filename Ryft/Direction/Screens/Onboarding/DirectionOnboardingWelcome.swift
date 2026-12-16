@@ -111,7 +111,8 @@ struct DirectionOnboardingWelcome: View {
     }
 
     private func pageContent(_ page: DirectionWelcomePage) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let longEnglishSubtitle = page != .recovery && locale.language.languageCode == .english
+        return VStack(alignment: .leading, spacing: 0) {
             DirectionWelcomePicture(page: page).accessibilityHidden(true)
                 .padding(.horizontal, metrics.samplesInset)
                 .padding(.bottom, metrics.samplesBottom)
@@ -125,7 +126,7 @@ struct DirectionOnboardingWelcome: View {
                 .foregroundStyle(DirectionColor.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: metrics.welcomeSubtitleSlot, alignment: .topLeading)
-                .padding(.trailing, metrics.rowGap)
+                .padding(.trailing, longEnglishSubtitle ? metrics.welcomeLongSubtitleInset : metrics.rowGap)
                 .padding(.horizontal, metrics.welcomeInset)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }

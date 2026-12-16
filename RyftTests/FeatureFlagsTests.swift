@@ -57,12 +57,25 @@ struct FlagStoreTests {
         let flags = FlagStore(store: store, defaults: defaults)
         let off: Set<FeatureFlag> = [.nutritionEnabled, .nutritionRecognition, .plusEnabled, .pushEnabled, .appGlass, .designRyft, .designDirection,
                                      .todayRecommendation, .coachEnabled, .nutritionDiaryEnabled, .hydrationEnabled,
-                                     .activitiesRecording, .activityLiveHR, .activitiesManual, .trainImport]
+                                     .activitiesRecording, .activityLiveHR, .activitiesManual, .trainImport, .connectGarmin, .connectSuunto]
         #expect(Set(FeatureFlag.allCases.filter { !$0.compiledDefault }) == off)
         for flag in FeatureFlag.allCases {
             #expect(flags.isOn(flag) == (flag == .designDirection || flag.compiledDefault))
             #expect(flags.source(of: flag) == .compiled)
         }
+    }
+
+    @Test(arguments: [FeatureFlag.connectGarmin, .connectSuunto])
+    func connectionFlagsRequireAnExplicitOn(flag: FeatureFlag) {
+        let flags = FlagStore(store: store, defaults: defaults, account: "first")
+        let now = TestClock().now()
+        #expect(flags.known(flag) == nil && !flags.newest(flag))
+
+        flags.apply(.init(flags: [flag.rawValue: true], evaluatedAt: now, ttlSec: 60), fetchedAt: now)
+        #expect(flags.newest(flag))
+
+        flags.apply(.init(flags: ["connect.unknown": true], evaluatedAt: now, ttlSec: 60), fetchedAt: now)
+        #expect(flags.known(flag) == false && !flags.newest(flag))
     }
 
     @Test func remoteValuesWinOverDefaults() {

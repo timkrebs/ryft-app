@@ -45,11 +45,9 @@ struct DirectionLiveGate: View {
             DirectionLiveHealth(env: env, back: guarded(back, isCurrent), isCurrent: isCurrent, answer: answer)
         case .notifications(let push, _, let back):
             DirectionLiveNotifications(push: push, back: guarded(back, isCurrent), isCurrent: isCurrent)
-        case .trackerSetup(let model, _, let back):
-            if model.ownsCurrentAccount {
-                DirectionLiveTrackerSetup(model: model, header: .init(route: .direct, back: guarded(back, isCurrent), progressStep: 5),
-                                          isCurrent: isCurrent)
-            }
+        case .trackerSetup:
+            // Only the flag-off coordinator routes here.
+            EmptyView()
         case .accountHint(let hint, let model, _, _):
             // A sheet can close after its account changes. Read the current hint before displaying its details.
             if model.ownsCurrentAccount, model.accountHint == hint {
@@ -129,7 +127,6 @@ extension DirectionGateHeader {
 }
 
 struct DirectionLiveConsent: View {
-    @Environment(\.appEnvironment) private var env
     @State private var legal: LegalPage?
     let model: OnboardingCoordinator
     let header: DirectionGateHeader
@@ -144,18 +141,27 @@ struct DirectionLiveConsent: View {
                              policy: model.earlierConsent == nil ? Text("read_the_privacy_policy", tableName: "Direction") : Text("What changed"),
                              version: model.policyVersion,
                              error: model.directionGateError, policyFailure: policyFailure, retry: retry,
-                             crashChoice: DirectionGateCopy.crashChoices(selection: env.crashReporting.answer,
-                                                                         disabled: model.isWorking) { share in
-                                 if isCurrent() { answerCrashReports(share ? .optedIn : .optedOut) }
-                             }, offersCrashChoice: model.showsCrashReportsOnReconsent, needsCrashAnswer: env.crashReporting.answer == nil,
+                             reconsentCrashChoice: reconsentCrashChoice,
                              busy: model.isWorking, loadPolicy: loadPolicy, openPolicy: { if isCurrent() { legal = model.policyPage } },
                              agree: { shown, share in Task { await agree(shown: shown, share: share) } })
             .safariSheet($legal)
     }
 
-    private var earlier: String? {
+    private var earlier: Text? {
         model.earlierConsent.map { earlier in
-            String(localized: "The privacy policy changed since you agreed on \(Fmt.date(earlier.grantedAt)). Read what changed, then agree again.")
+            Text("The privacy policy changed since you agreed on \(Fmt.date(earlier.grantedAt)). Read what changed, then agree again.")
+        }
+    }
+
+    // First run already asks on its own step. Returning accounts re-consenting over the tabs have no such step (ADR 0028).
+    private var asksCrashReportsOnReconsent: Bool {
+        header.isSheet && model.showsCrashReportsOnReconsent
+    }
+
+    private var reconsentCrashChoice: DirectionCrashReportsChoices? {
+        guard asksCrashReportsOnReconsent else { return nil }
+        return DirectionGateCopy.crashChoices(disabled: model.isWorking) { share in
+            if isCurrent(), asksCrashReportsOnReconsent { answerCrashReports(share ? .optedIn : .optedOut) }
         }
     }
 
@@ -175,10 +181,10 @@ struct DirectionLiveConsent: View {
 
     private func agree(shown: String, share: Bool) async {
         guard isCurrent(),
-              model.canAgree(healthConsent: true, showsCrashReportsPrompt: model.showsCrashReportsOnReconsent) else { return }
-        await model.agree(shown: shown) {
+              model.canAgree(healthConsent: true, showsCrashReportsPrompt: asksCrashReportsOnReconsent) else { return }
+        await model.agree(shown: shown, onRecorded: {
             if isCurrent() { answerAnalytics(share) }
-        }
+        })
     }
 }
 

@@ -1,4 +1,4 @@
-const assetPathPrefix = "https://www.figma.com/api/mcp/asset/b6f9428d-2cf0-4f9d-ac69-927c7adfc9f0";
+const assetPathPrefix = "https://www.figma.com/api/mcp/asset/b002d696-ea13-4a94-add9-6eb40d827b34";
 const imgGlass = `${assetPathPrefix}/6614ec47f6ef77be.svg`;
 const imgGroup = `${assetPathPrefix}/d402b08a302c56dc.svg`;
 const imgLight = `${assetPathPrefix}/6f95d7ad04517b45.svg`;

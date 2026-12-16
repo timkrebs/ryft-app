@@ -21,6 +21,15 @@ struct PushStringsTests {
         return try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: url)).strings
     }
 
+    /// Key → (English, German) of every entry with both, for the push tests in other suites.
+    static func catalogEntries() throws -> [String: (en: String, de: String)] {
+        try PushStringsTests().catalog().compactMapValues { entry in
+            guard let en = entry.localizations?["en"]?.stringUnit?.value,
+                  let de = entry.localizations?["de"]?.stringUnit?.value else { return nil }
+            return (en, de)
+        }
+    }
+
     /// Key → (English, German).
     static let keys: [String: (en: String, de: String)] = [
         "MORNING_SCORE_BODY_BRIEF": ("Your brief for today is ready.", "Dein Briefing für heute ist da."),

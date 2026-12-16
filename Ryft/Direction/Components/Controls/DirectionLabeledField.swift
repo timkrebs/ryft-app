@@ -13,15 +13,17 @@ struct DirectionLabeledField: View {
     private let readout: Text?
     private var prompt: Text?
     private var decimal: DecimalEntry?
+    private var requestsFocus = false
     @FocusState private var focused: Bool
     @ScaledMetric(relativeTo: .caption) private var decimalTop = DirectionControlMetrics.fieldHeight - DirectionHeight.hitArea
 
-    init(_ title: LocalizedStringKey, value: Binding<String>, prompt: Text? = nil, decimal: DecimalEntry? = nil) {
+    init(_ title: LocalizedStringKey, value: Binding<String>, prompt: Text? = nil, decimal: DecimalEntry? = nil, requestsFocus: Bool = false) {
         self.title = title
         readout = nil
         _value = value
         self.prompt = prompt
         self.decimal = decimal
+        self.requestsFocus = requestsFocus
     }
 
     init(_ title: LocalizedStringKey, readout: String) {
@@ -41,6 +43,9 @@ struct DirectionLabeledField: View {
                 .accessibilityValue(readout)
         } else {
             field.onTapGesture { focused = true }
+                .onChange(of: requestsFocus, initial: true) { _, requested in
+                    if requested { focused = true }
+                }
         }
     }
 

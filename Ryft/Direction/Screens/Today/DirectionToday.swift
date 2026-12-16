@@ -5,6 +5,7 @@ struct DirectionToday: View {
     @Environment(\.locale) private var locale
     @Environment(\.directionOpen) private var open
     @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .largeTitle) private var minimumTileHeight = DirectionTodayMetrics.scoreHeight
 
     private let data: DirectionTodayData
     private let states: DirectionStateData?
@@ -62,20 +63,14 @@ struct DirectionToday: View {
                 if let states { briefing(states) } else if !data.briefingSubtitle.isEmpty {
                     morningBriefing
                 }
-                if let calibration = data.calibration {
-                    Text(String(calibration)).directionText(.label)
-                }
-                if let caption = data.measurementDayCaption {
-                    Text(String(caption)).directionText(.label)
-                }
+                // 116:494 has no calibrating or date line: Today shows today only (round 4). Calibration is the state
+                // frame 137:1701, and the Recovery detail keeps its progress title.
                 if data.partial { Text("live_partial_day", tableName: "Direction").directionText(.label) }
                 if showsAnnouncement {
                     DirectionAnnouncementCard("bedtime_and_wake", badge: "new", detail: "set_when_you_want_to_go_to_bed_and_when_you_get_up",
                                               link: "take_a_look", open: { open(.bedtime) }, close: actions.dismissAnnouncement)
                 }
-                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: DirectionSpacing.cardGap))
-                    : AnyLayout(HStackLayout(alignment: .top, spacing: DirectionSpacing.cardGap))
-                layout {
+                DirectionTodayTileLayout(stacked: typeSize.isAccessibilitySize, minimumHeight: minimumTileHeight) {
                     Group {
                         if state == .calibrating, let states {
                             DirectionCalibratingScore(night: states.calibrationNight, nights: states.calibrationNights)
@@ -189,14 +184,72 @@ struct DirectionToday: View {
     }
 }
 
+/// Give each tile the same width before measuring it, then use one height for both surfaces.
+private struct DirectionTodayTileLayout: Layout {
+    let stacked: Bool
+    let minimumHeight: CGFloat
+    private let gap = DirectionSpacing.cardGap
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil }
+            ?? DirectionStateMetrics.referenceWidth - 2 * DirectionSpacing.cardPadding
+        let tile = tileSize(width: width, subviews: subviews)
+        return CGSize(width: width, height: stacked ? tile.height * 2 + gap : tile.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
+        let tile = tileSize(width: bounds.width, subviews: subviews)
+        for (index, subview) in subviews.enumerated() {
+            let x = stacked ? bounds.minX : bounds.minX + CGFloat(index) * (tile.width + gap)
+            let y = stacked ? bounds.minY + CGFloat(index) * (tile.height + gap) : bounds.minY
+            subview.place(at: CGPoint(x: x, y: y), anchor: .topLeading, proposal: ProposedViewSize(tile))
+        }
+    }
+
+    private func tileSize(width: CGFloat, subviews: Subviews) -> CGSize {
+        let tileWidth = stacked ? width : max(0, (width - gap) / 2)
+        let proposal = ProposedViewSize(width: tileWidth, height: nil)
+        let height = subviews.map { $0.sizeThatFits(proposal).height }.max() ?? 0
+        return CGSize(width: tileWidth, height: max(minimumHeight, height))
+    }
+}
+
 #if DEBUG
-#Preview {
+#Preview("Today loaded") {
     ScrollView {
-        DirectionToday(data: DirectionDeviceFixtures.device.today, states: DirectionStateFixtures.data, state: .device, showsAnnouncement: true)
+        DirectionToday(data: DirectionDeviceFixtures.device.today, states: DirectionStateFixtures.data, state: .device)
     }
         .background(DirectionColor.cloud)
         .environment(\.directionProfileInitials, DirectionProfileFixtures.data.initials)
         .directionPresented()
+}
+
+#Preview("Today loading") {
+    let states = DirectionStateFixtures.data
+    ScrollView {
+        DirectionTabPage(.today, day: states.day, status: states.updating) {
+            DirectionSkeleton(screen: .today, status: states.updating)
+        }
+    }
+    .background(DirectionColor.cloud)
+    .environment(\.directionProfileInitials, DirectionProfileFixtures.data.initials)
+    .directionPresented()
+}
+
+#Preview("Today without sleep stages") {
+    let fixture = DirectionDeviceFixtures.device
+    let night = DirectionNightData(score: fixture.sleepScore, duration: fixture.sleepDuration,
+                                   bedBy: fixture.bedBy, ticks: [], stages: [])
+    let data = DirectionTodayData(day: fixture.day, briefingSubtitle: fixture.today.briefingSubtitle,
+                                  recovery: fixture.recovery, strain: Double(fixture.strain), strainTarget: fixture.today.strainTarget,
+                                  hrv: fixture.hrv, hrvDelta: fixture.delta, comparisonDays: fixture.comparisonDays,
+                                  hrvBars: fixture.barHeights, night: night)
+    ScrollView {
+        DirectionToday(data: data, states: DirectionStateFixtures.data, state: .device)
+    }
+    .background(DirectionColor.cloud)
+    .environment(\.directionProfileInitials, DirectionProfileFixtures.data.initials)
+    .directionPresented()
 }
 #endif
 

@@ -298,18 +298,74 @@ struct DirectionLiveHostedTests {
             #expect(!health.isSelected && health.value == copy("consent_unchecked"))
             #expect(!analytics.isSelected && analytics.value == copy("consent_unchecked"))
             #expect(!agree.isEnabled && policy.label == copy("read_the_privacy_policy"))
-            #expect(window.node(copy("consent_minimum_age"), exactly: true) != nil)
-            #expect(window.node(copy("you_can_withdraw_either_one_in_profile_priva"), exactly: true) != nil)
             #expect(!window.nodes().contains { $0.label.contains(MockData.policyVersion) })
 
             try await tapGate("consent.analytics", in: window)
             try await window.wait("Only analytics is ticked") { Self.node("consent.analytics", in: window)?.value == copy("consent_checked") }
             #expect(Self.node("consent.agree", in: window)?.isEnabled == false)
+            try await tapGate("consent.analytics", in: window)
             try await tapGate("consent.healthData", in: window)
-            try await window.wait("Health consent enables Agree") {
+            try await window.wait("Only health consent is ticked and Agree is enabled") {
                 Self.node("consent.healthData", in: window)?.value == copy("consent_checked")
+                    && Self.node("consent.analytics", in: window)?.value == copy("consent_unchecked")
                     && Self.node("consent.agree", in: window)?.isEnabled == true
             }
+        }
+    }
+
+    @Test(arguments: [
+        "en": "You must be at least 16 to use RYFT.",
+        "de": "Du musst mindestens 16 Jahre alt sein, um RYFT zu nutzen.",
+    ])
+    func consentFootnoteContainsOnlyTheWithdrawalNotice(language: String, removedAgeCopy: String) async throws {
+        let rig = consentRig()
+        await rig.screens.onboarding.check()
+        let locale = Locale(identifier: language)
+        let withdrawal = Bundle.main.localizedString(forKey: "you_can_withdraw_either_one_in_profile_priva", value: nil,
+                                                     table: "Direction", localizations: [locale.language])
+        try await rig.withWindow(DirectionLiveRoot().environment(\.locale, locale)) { window in
+            let note = try await gateControl("consent.withdrawal", in: window)
+            #expect(note.label == withdrawal)
+            #expect(window.nodes().filter { $0.label == withdrawal }.count == 1)
+            #expect(window.node(removedAgeCopy, exactly: true) == nil)
+        }
+    }
+
+    @Test func firstRunConsentLeavesCrashReportsForTheirOwnStep() async throws {
+        let sink = FakeAnalyticsSink()
+        let rig = consentRig(sink: sink)
+        let model = rig.screens.onboarding
+        let sdk = CrashReportingGateTests.RecordingSDK()
+        rig.env.crashReporting = CrashReporting(sdk: sdk, defaults: rig.env.defaults, configuration: nil,
+                                                accountID: { [weak auth = rig.auth] in auth?.accountID },
+                                                confirmedConsent: { nil }, consentWithdrawn: { false })
+        let policyVersion = try #require(CrashReportingPolicy.namingPolicyVersions.sorted().first)
+        rig.api.remoteConfig.privacyPolicyVersion = policyVersion
+        rig.api.accountConsent = Consent(policyVersion: MockData.policyVersion, grantedAt: MockData.consentedAt)
+        var user = MockData.user
+        user.goal = .health
+        rig.api.meAnswer = user
+        await model.check()
+        try #require(model.isFirstRun && model.flowStep == .consent && model.showsCrashReportsOnReconsent)
+
+        try await rig.withWindow(DirectionLiveRoot()) { window in
+            let agree = try await gateControl("consent.agree", in: window)
+            let analytics = try await gateControl("consent.analytics", in: window)
+            #expect(!agree.isEnabled && !analytics.isSelected)
+            #expect(Self.node("crashReports.decline", in: window) == nil)
+            try await tapGate("consent.healthData", in: window)
+            try await window.wait("Health alone enables Agree") { Self.node("consent.agree", in: window)?.isEnabled == true }
+            try await tapGate("consent.agree", in: window)
+            try await window.wait("The policy is recorded and unchecked analytics is stored as opted out") {
+                rig.api.consentPosts == [policyVersion] && rig.env.analytics.optIn == .optedOut && !model.isWorking
+            }
+            #expect(sink.starts.isEmpty && sink.captures.isEmpty && sdk.starts.isEmpty)
+            #expect(rig.env.crashReporting.answer == nil)
+
+            model.finishAboutYou()
+            model.later(.wear)
+            try await tapGate("crashReports.decline", in: window)
+            #expect(rig.env.crashReporting.answer == .optedOut)
         }
     }
 
@@ -621,6 +677,10 @@ struct DirectionLiveHostedTests {
         #expect(!rig.env.consent.coversBodyDetails(of: model.user), "General onboarding consent contains no body-details opt-in")
 
         let owner = AccountBinding(rig.env)
+        if explicitConsent {
+            try #require(await model.prepareDirectionBodyDetails(shown: version, isCurrent: { owner.isCurrent(in: rig.env) }))
+            #expect(rig.api.consentPosts == [version, version] && rig.api.mePatches.isEmpty)
+        }
         let saved = await DirectionLiveAboutYou.save(model: model, isCurrent: { owner.isCurrent(in: rig.env) },
                                                     locale: Locale(identifier: "de"), year: 1992, sex: Sex.male.rawValue,
                                                     weight: "64,5", consentVersion: explicitConsent ? version : nil)
@@ -637,11 +697,14 @@ struct DirectionLiveHostedTests {
         #expect(model.flowStep != .aboutYou && !model.aboutYouSaved, "One Continue advances past About you")
     }
 
-    @Test func directionAboutYouShowsFilledFieldsAndAnUncheckedConsent() async throws {
-        let rig = aboutYouRig(year: 1998)
+    @Test func directionAboutYouShowsFilledFieldsWithAConfirmedNamedGrant() async throws {
+        let version = "2026-12-01"
+        let rig = aboutYouRig(year: 1998, policy: version)
         let model = rig.screens.onboarding
         await model.check()
         try #require(model.flowStep == .aboutYou)
+        rig.env.consent.consented(to: version, at: rig.clock.now(), settled: true,
+                                  list: ConsentState.bodyDetailsList, grant: MockData.consentedAt)
 
         try await rig.withWindow(DirectionLiveRoot().environment(\.locale, Locale(identifier: "en_GB"))) { window in
             let year = try await gateControl("aboutYou.year", in: window)
@@ -657,14 +720,157 @@ struct DirectionLiveHostedTests {
             #expect(units.label == "Units" && units.value?.contains("Metric") == true)
             #expect([year, sex, units].allSatisfy { $0.frame.width >= 44 && $0.frame.height >= 44 })
 
-            let consent = try await gateControl("aboutYou.bodyConsent", in: window)
-            #expect(!consent.isSelected && consent.value == "Unchecked")
-            try #require(consent.activate())
-            try await window.wait("The body-details consent is checked") { Self.node("aboutYou.bodyConsent", in: window)?.isSelected == true }
-            #expect(Self.node("aboutYou.keptOnDevice", in: window) == nil)
+            #expect(abs(year.frame.height - 60) <= 1 && abs(sex.frame.minY - year.frame.maxY - 10) <= 1)
+            try #require(sex.activate())
+            try await window.wait("A confirmed grant opens the picker") {
+                Self.liveNode("bodyDetails.sex.option.female", in: window) != nil
+            }
+            #expect(Self.liveNode("aboutYou.consent.allow", in: window) == nil)
+            try #require(Self.liveNode("bodyDetails.sex.option.female", in: window)?.activate() == true)
+            try await window.wait("The selected Sex option closes the picker") {
+                Self.liveNode("bodyDetails.sex.option.female", in: window) == nil
+            }
+            try await window.waitForTransitions()
             try await tapGate("aboutYou.continue", in: window)
             try await window.wait("Continue advances to Wear") { model.flowStep == .wear }
             #expect(rig.api.mePatches.isEmpty && rig.api.consentPosts.isEmpty, "Unchanged account fields cause no writes")
+        }
+    }
+
+    @Test func directionAboutYouNotNowSavesOnlyBirthYear() async throws {
+        let rig = aboutYouRig(year: nil, policy: "2026-12-01")
+        let model = rig.screens.onboarding
+        await model.check()
+        try #require(model.flowStep == .aboutYou)
+        let owner = AccountBinding(rig.env)
+        let locale = Locale(identifier: "en_GB")
+        let aboutYou = DirectionLiveAboutYou(model: model, header: .init(), isCurrent: { owner.isCurrent(in: rig.env) })
+
+        try await rig.withWindow(aboutYou.directionPresented().environment(\.locale, locale)) { window in
+            let previousKey = window.window.windowScene?.keyWindow
+            window.window.makeKey()
+            defer { previousKey?.makeKey() }
+            try await window.wait("The About you test window is key") { window.window.isKeyWindow }
+            let sex = try await gateControl("bodyDetails.sex", in: window)
+            let weight = try await gateControl("bodyDetails.weight", in: window)
+            #expect(sex.value == "Not set" && weight.value == "Not set")
+            #expect(Self.field("bodyDetails.weight", in: window) == nil)
+            try #require(sex.activate())
+            try await window.wait("The consent sheet is attached to the About you window") {
+                window.window.isKeyWindow && window.presentedView?.window === window.window
+            }
+            try await window.waitForTransitions()
+            let allow = try await presentationControl("aboutYou.consent.allow", in: window)
+            let notNow = try await presentationControl("aboutYou.consent.notNow", in: window)
+            #expect(allow.label == "Allow" && notNow.label == "Not now")
+            #expect(rig.api.count("consent") == 0 && rig.api.count("patchMe") == 0)
+            try #require(window.window.isKeyWindow && notNow.isEnabled)
+            try #require(notNow.activate())
+            try await window.wait("Not now dismisses the About you window's sheet") { window.presentedView == nil }
+            try await window.waitForTransitions()
+            #expect(try await gateControl("bodyDetails.sex", in: window).value == "Not set")
+            #expect(try await gateControl("bodyDetails.weight", in: window).value == "Not set")
+            #expect(Self.field("bodyDetails.weight", in: window) == nil)
+            #expect(rig.api.count("consent") == 0 && rig.api.count("patchMe") == 0)
+
+            let saved = await DirectionLiveAboutYou.save(model: model, isCurrent: { owner.isCurrent(in: rig.env) },
+                                                        locale: locale, year: 1992, sex: "male", weight: "78")
+            try #require(saved)
+            let patch = try #require(rig.api.mePatches.first)
+            #expect(rig.api.mePatches.count == 1 && patch.birthYear == 1992 && !patch.carriesBodyDetails)
+            #expect(rig.api.count("consent") == 0)
+        }
+    }
+
+    @Test func directionAboutYouConsentActionsHave44PointTargets() async throws {
+        // Give the consent content a full-height window so a sheet detent cannot clip its accessibility frames.
+        let content = DirectionBodyDetailsConsentSheet(busy: false, error: .init(message: nil), openPolicy: {}, allow: {}, deferConsent: {})
+        let actionIDs = ["aboutYou.consent.allow", "aboutYou.consent.notNow"]
+        try await HostedWindow.run(width: 393, height: 852, content.directionPresented()) { window in
+            try await window.wait("Both consent actions have accessibility frames") {
+                let nodes = window.nodes()
+                return actionIDs.allSatisfy { id in nodes.contains { $0.identifier == id && !$0.frame.isEmpty } }
+            }
+            try await window.settle()
+            for id in actionIDs {
+                let button = try #require(Self.node(id, in: window))
+                #expect(button.frame.width >= 44 && button.frame.height >= 44, "\(id): \(button.frame)")
+            }
+        }
+    }
+
+    @Test func directionAboutYouAllowOpensWeightAfterOneNamedAgreement() async throws {
+        let version = "2026-12-01"
+        let rig = aboutYouRig(year: 1998, policy: version)
+        let model = rig.screens.onboarding
+        let health = try #require(rig.env.health as? MockHealthStore)
+        health.bodyMassKg = 81
+        var served = try #require(rig.api.meAnswer)
+        served.weightKg = nil
+        served.weightSource = nil
+        rig.api.meAnswer = served
+        await model.check()
+        let hold = RequestHold()
+        rig.api.beforeConsent = { await hold.wait() }
+        defer { hold.release() }
+
+        try await rig.withWindow(DirectionLiveRoot().environment(\.locale, Locale(identifier: "en_GB"))) { window in
+            let previousKey = window.window.windowScene?.keyWindow
+            window.window.makeKey()
+            defer { previousKey?.makeKey() }
+            let lockedWeight = try await gateControl("bodyDetails.weight", in: window)
+            #expect(lockedWeight.value == "Not set" && Self.field("bodyDetails.weight", in: window) == nil)
+            try #require(lockedWeight.activate())
+            let allow = try await presentationControl("aboutYou.consent.allow", in: window)
+            try #require(allow.activate())
+            _ = allow.activate()
+            try await window.wait("The consent write is busy") {
+                hold.waiting == 1 && Self.liveNode("aboutYou.consent.allow", in: window)?.isEnabled == false
+                    && Self.liveNode("aboutYou.consent.notNow", in: window)?.isEnabled == false
+            }
+            #expect(rig.api.count("consent") == 1 && rig.api.count("patchMe") == 0)
+            #expect(Self.field("bodyDetails.weight", in: window) == nil)
+            health.bodyMassKg = 82
+            hold.release()
+            try await window.wait("Consent closes and Weight takes keyboard focus") {
+                window.window.isKeyWindow && Self.field("bodyDetails.weight", in: window)?.isFirstResponder == true
+            }
+            let weight = try await gateField("bodyDetails.weight", in: window)
+            try await window.wait("Apple Health prefill is shown after consent") { weight.text == "82" }
+            #expect(rig.env.consent.coversBodyDetails(of: model.user))
+            #expect(rig.api.consentPosts == [version] && rig.api.count("patchMe") == 0)
+            weight.selectedTextRange = weight.textRange(from: weight.beginningOfDocument, to: weight.endOfDocument)
+            weight.insertText("83")
+            weight.resignFirstResponder()
+            try await tapGate("aboutYou.continue", in: window)
+            try await window.wait("Continue writes the edited weight") { rig.api.mePatches.last?.weightKg == .some(83) }
+            let consentIndex = try #require(rig.api.calls.firstIndex(of: "consent"))
+            let patchIndex = try #require(rig.api.calls.firstIndex(of: "patchMe"))
+            #expect(consentIndex < patchIndex)
+            #expect(rig.api.count("consent") == 1)
+        }
+    }
+
+    @Test func directionAboutYouConsentFailureKeepsTheSheetAndOpensSexOnRetry() async throws {
+        let rig = aboutYouRig(year: 1998, policy: "2026-12-01")
+        await rig.screens.onboarding.check()
+        rig.api.faults["consent"] = .init(.status(400, retryAfter: nil))
+
+        try await rig.withWindow(DirectionLiveRoot()) { window in
+            try await tapGate("bodyDetails.sex", in: window)
+            try await tapLive("aboutYou.consent.allow", in: window)
+            try await window.wait("The failed agreement keeps the sheet open with its error") {
+                guard let error = rig.screens.onboarding.errorMessage else { return false }
+                return Self.liveNode("aboutYou.consent.allow", in: window)?.isEnabled == true && Self.hasLiveText(error, in: window)
+            }
+            #expect(rig.api.consentPosts.isEmpty && rig.api.count("patchMe") == 0)
+            #expect(Self.liveNode("bodyDetails.sex.option.female", in: window) == nil)
+            rig.api.faults.removeValue(forKey: "consent")
+            try await tapLive("aboutYou.consent.allow", in: window)
+            try await window.wait("Consent closes and opens the Sex picker") {
+                Self.liveNode("bodyDetails.sex.option.female", in: window) != nil
+            }
+            #expect(rig.api.consentPosts == ["2026-12-01"] && rig.api.count("patchMe") == 0)
         }
     }
 
@@ -686,7 +892,7 @@ struct DirectionLiveHostedTests {
             } else {
                 #expect(Self.node("bodyDetails.sex", in: window) == nil)
                 #expect(Self.field("bodyDetails.weight", in: window) == nil)
-                #expect(Self.node("aboutYou.bodyConsent", in: window) == nil)
+                #expect(Self.liveNode("aboutYou.consent.allow", in: window) == nil)
             }
             #expect(Self.node("aboutYou.skip", in: window) == nil)
         }
@@ -711,7 +917,6 @@ struct DirectionLiveHostedTests {
             weight.insertText("10")
             weight.resignFirstResponder()
             try await window.wait("The existing range error is visible") { window.node(BodyWeight.rangeMessage) != nil }
-            try await tapGate("aboutYou.bodyConsent", in: window)
             let button = try await gateControl("aboutYou.continue", in: window)
             #expect(!button.isEnabled && rig.api.mePatches.isEmpty)
         }
@@ -771,6 +976,8 @@ struct DirectionLiveHostedTests {
         rig.api.meAnswer = served
         await model.check()
         let original = model.directionAboutYouBaseline
+        rig.env.consent.consented(to: version, at: rig.clock.now(), settled: true,
+                                  list: ConsentState.bodyDetailsList, grant: MockData.consentedAt)
 
         served.birthYear = 1997
         served.sex = .male
@@ -792,6 +999,8 @@ struct DirectionLiveHostedTests {
         let rig = aboutYouRig(year: 1998, policy: version)
         let model = rig.screens.onboarding
         await model.check()
+        rig.env.consent.consented(to: version, at: rig.clock.now(), settled: true,
+                                  list: ConsentState.bodyDetailsList, grant: MockData.consentedAt)
         let owner = AccountBinding(rig.env)
         let hold = RequestHold()
         rig.api.beforePatchMe = { await hold.wait() }
@@ -812,7 +1021,7 @@ struct DirectionLiveHostedTests {
     }
 
     @Test(arguments: [false, true])
-    func directionAboutYouShowsTheDeviceFootnoteOnlyForKeptDetails(kept: Bool) async throws {
+    func directionAboutYouKeepsTheFrameFreeOfAnInlineConsentOrDeviceNote(kept: Bool) async throws {
         let rig = aboutYouRig(year: 1998)
         let model = rig.screens.onboarding
         await model.check()
@@ -823,12 +1032,9 @@ struct DirectionLiveHostedTests {
         }
         try await rig.withWindow(DirectionLiveRoot().environment(\.locale, Locale(identifier: "en_GB"))) { window in
             _ = try await gateControl("aboutYou.estimate", in: window)
-            if kept {
-                let note = try await gateControl("aboutYou.keptOnDevice", in: window)
-                #expect(note.label == "Your changes are kept on this device for now.")
-            } else {
-                #expect(Self.node("aboutYou.keptOnDevice", in: window) == nil)
-            }
+            #expect(Self.node("aboutYou.keptOnDevice", in: window) == nil)
+            #expect(Self.node("aboutYou.bodyConsent", in: window) == nil)
+            #expect(window.node("Read the privacy policy", exactly: true) == nil)
             #expect(rig.api.mePatches.isEmpty)
         }
     }
@@ -853,7 +1059,25 @@ struct DirectionLiveHostedTests {
         }
     }
 
-    @Test func switchingAccountsDiscardsTheOpenAboutYouDraft() async throws {
+    @Test func directionAboutYouDismissesConsentWhenItsPolicyChanges() async throws {
+        let rig = aboutYouRig(year: 1998, policy: "2026-12-01")
+        await rig.screens.onboarding.check()
+
+        try await rig.withWindow(DirectionLiveRoot()) { window in
+            try await tapGate("bodyDetails.sex", in: window)
+            let staleAllow = try await presentationControl("aboutYou.consent.allow", in: window)
+            // Both versions name the fields, so a save cannot be ruled out based on the new version's capability alone.
+            rig.api.remoteConfig.privacyPolicyVersion = "2026-11-28"
+            try await rig.env.consent.fetchConfig()
+            _ = staleAllow.activate()
+            try await window.wait("The previous policy's consent sheet closes") {
+                Self.liveNode("aboutYou.consent.allow", in: window) == nil
+            }
+            #expect(rig.api.count("consent") == 0 && rig.api.count("patchMe") == 0)
+        }
+    }
+
+    @Test func directionAboutYouAccountSwitchDismissesConsentWithoutWriting() async throws {
         let rig = aboutYouRig(year: 1998, policy: "2026-12-01")
         let model = rig.screens.onboarding
         await model.check()
@@ -861,8 +1085,8 @@ struct DirectionLiveHostedTests {
         try await rig.withWindow(DirectionLiveRoot()) { window in
             let owner = AccountBinding(rig.env)
             let oldBaseline = model.directionAboutYouBaseline
-            try await tapGate("aboutYou.bodyConsent", in: window)
-            let oldContinue = try await gateControl("aboutYou.continue", in: window)
+            try await tapGate("bodyDetails.sex", in: window)
+            let staleAllow = try await presentationControl("aboutYou.consent.allow", in: window)
             let next = Session.preview(id: UUID())
             rig.api.meAnswer = User(id: next.user.id, name: "Account B", tz: MockData.user.tz, maxHr: MockData.maxHR,
                                     sleepBaseMin: MockData.sleepBase, goal: .health, servesBodyFields: true)
@@ -871,14 +1095,19 @@ struct DirectionLiveHostedTests {
                 rig.auth.accountID == next.user.id.uuidString && model.ownsCurrentAccount
             }
             await model.check(force: true)
-            _ = oldContinue.activate()
-            #expect(!(await DirectionLiveAboutYou.save(model: model, isCurrent: { owner.isCurrent(in: rig.env) },
-                                                      locale: Locale(identifier: "en_GB"), year: 1998, sex: Sex.female.rawValue,
-                                                      weight: "78", baseline: oldBaseline, consentVersion: "2026-12-01")))
+            _ = staleAllow.activate()
+            try await window.wait("Account A's consent sheet is gone") {
+                Self.liveNode("aboutYou.consent.allow", in: window) == nil
+            }
+            // Hoisted out of #expect: a closure capturing `owner` and `rig` inside the macro fails SILGen on Xcode 27.2.
+            let staleSaved = await DirectionLiveAboutYou.save(model: model, isCurrent: { owner.isCurrent(in: rig.env) },
+                                                              locale: Locale(identifier: "en_GB"), year: 1998, sex: Sex.female.rawValue,
+                                                              weight: "78", baseline: oldBaseline, consentVersion: "2026-12-01")
+            #expect(!staleSaved)
             let year = try await gateControl("aboutYou.year", in: window)
-            let consent = try await gateControl("aboutYou.bodyConsent", in: window)
-            #expect(year.value == "Choose your birth year" && !consent.isSelected)
-            #expect(rig.api.mePatches.isEmpty && rig.api.consentPosts.isEmpty)
+            let sex = try await gateControl("bodyDetails.sex", in: window)
+            #expect(year.value == "Choose your birth year" && sex.value == "Not set")
+            #expect(rig.api.count("patchMe") == 0 && rig.api.count("consent") == 0)
         }
     }
 
@@ -890,7 +1119,7 @@ struct DirectionLiveHostedTests {
         let model = rig.screens.onboarding
         await model.check()
 
-        try await rig.withWindow(DirectionLiveRoot()) { window in
+        try await withKeyWindow(rig, DirectionLiveRoot()) { window in
             try await tapGate("aboutYou.continue", in: window)
             try await window.wait("Apple Health is current") { model.firstRunScreen == .health && Self.node("firstRun.back", in: window) != nil }
             try await tapGate("firstRun.back", in: window)
@@ -911,9 +1140,12 @@ struct DirectionLiveHostedTests {
             try await tapGate("notifications.notNow", in: window)
 
             _ = try await gateControl("direction.onboarding.all-set", in: window)
-            try await tapGate("firstRun.back", in: window)
-            try await tapGate("onboarding.connected.continue", in: window)
             _ = try await gateControl("onboarding.allSet.openToday", in: window)
+            try #require(model.directionMilestone == .allSet)
+            try await window.settle()
+            let viewport = try #require(window.pageViewport())
+            // SwiftUI can retain the outgoing Notifications node after it slides offscreen.
+            #expect(!window.nodes().contains { $0.identifier == "firstRun.back" && viewport.intersects($0.frame) })
             #expect(health.authorizationRequests == 1)
             #expect(rig.api.mePatches.isEmpty && rig.api.consentPosts.isEmpty && rig.api.count("revokeConsent") == 0)
         }
@@ -937,9 +1169,9 @@ struct DirectionLiveHostedTests {
                    now: Date(timeIntervalSince1970: 1_797_379_200))
     }
 
-    /// `User.maxHr` is a `let`: a copy of `u` with another maximum heart rate.
-    private static func user(_ u: Ryft.User, maxHr: Int) -> Ryft.User {
-        Ryft.User(id: u.id, name: u.name, email: u.email, provider: u.provider, tz: u.tz, maxHr: maxHr, sleepBaseMin: u.sleepBaseMin,
+    /// Copies the user with the estimates required by the fixture.
+    private static func user(_ u: Ryft.User, maxHr: Int, sleepBase: Int? = nil) -> Ryft.User {
+        Ryft.User(id: u.id, name: u.name, email: u.email, provider: u.provider, tz: u.tz, maxHr: maxHr, sleepBaseMin: sleepBase ?? u.sleepBaseMin,
              sleepBaseSource: u.sleepBaseSource, sleepBaseLearnedMin: u.sleepBaseLearnedMin, sleepBaseLearnedAt: u.sleepBaseLearnedAt,
              notifications: u.notifications, betaAccess: u.betaAccess, consent: u.consent, birthYear: u.birthYear,
              maxHrSource: u.maxHrSource, sources: u.sources, accountHint: u.accountHint, goal: u.goal, sex: u.sex,
@@ -1017,28 +1249,439 @@ struct DirectionLiveHostedTests {
         }
     }
 
-    @Test(arguments: ["garmin", TrackerSelectionStore.iPhone])
-    func directionWearUsesTheFallbackAndHonorsIPhoneOnly(selection: String) async throws {
-        let rig = Rig(reachedTabs: false, extraFlags: [.devicesSetup: true])
+    @Test(arguments: ["apple_watch", "oura", "polar", "other"])
+    func directionWearTapReplacesThePreviousChoiceAndOpensAppleHealth(selection: String) async throws {
+        let rig = try await wearRig()
         let model = rig.screens.onboarding
-        await model.check()
-        if model.flowStep == .aboutYou { model.later(.aboutYou) }
-        try #require(model.flowStep == .wear)
+        model.devices.set(["garmin", "oura"])
 
-        try await rig.withWindow(DirectionLiveRoot()) { window in
-            // The mock has no direct provider offer. The iPhone choice replaces any wearable selection.
-            try await tapGate("onboarding.goal.later", in: window)
-            try await tapGate("wear.tile.garmin", in: window)
-            if selection == TrackerSelectionStore.iPhone { try await tapGate("wear.tile.iphone", in: window) }
-            try await tapGate("wear.continue", in: window)
-            if selection == TrackerSelectionStore.iPhone { try await tapGate("wear.noDevice.continue", in: window) }
-            #expect(model.devices.trackers == [selection])
-            #expect(model.flowStep != .wear)
+        try await withKeyWindow(rig, DirectionLiveRoot()) { window in
+            try await tapGate("wear.tile.\(selection)", in: window)
+            _ = try await gateControl("health.continue", in: window)
+            #expect(model.devices.selection?.trackers == [selection])
+            #expect(!model.isDue(.trackerSetup))
+
+            if let scroll = window.pageScrollView() { scroll.contentOffset.y = -scroll.adjustedContentInset.top }
+            try await tapGate("firstRun.back", in: window)
+            _ = try await gateControl("wear.tile.apple_watch", in: window)
+            try await tapGate("wear.tile.polar", in: window)
+            _ = try await gateControl("health.continue", in: window)
+            #expect(model.devices.selection?.trackers == ["polar"])
         }
     }
 
-    @Test(arguments: [false, true])
-    func directionNoDeviceContinuesToAppleHealth(connectsHealth: Bool) async throws {
+    @Test(arguments: ["garmin", "suunto"], ["en", "de"])
+    func directionProviderCardReplacesTheChoiceAndContinuesWithoutDiscovering(provider: String, language: String) async throws {
+        let rig = try await wearRig()
+        let model = rig.screens.onboarding
+        model.devices.set(["apple_watch", "oura"])
+        let api = WearConnections(answer: .notServed)
+        let german = language == "de"
+        let heading = switch (provider, german) {
+        case ("garmin", true): "Garmin direkt verbinden"
+        case ("garmin", false): "Connect Garmin directly"
+        case (_, true): "Suunto direkt verbinden"
+        default: "Connect Suunto directly"
+        }
+        let buttonLabel = switch (provider, german) {
+        case ("garmin", true): "Weiter zu Garmin Connect"
+        case ("garmin", false): "Continue to Garmin Connect"
+        case (_, true): "Weiter zu Suunto"
+        default: "Continue to Suunto"
+        }
+        let view = wearView(rig, api: api).environment(\.locale, Locale(identifier: language))
+
+        try await withKeyWindow(rig, view) { window in
+            let row = try await gateControl("wear.tile.\(provider)", in: window)
+            #expect(row.value == (german ? "Direktverbindung möglich" : "Direct connection available"))
+            try await tapGate("wear.tile.\(provider)", in: window)
+            try await window.wait("The selected provider card owns the Wear screen") {
+                window.window.isKeyWindow && model.devices.selection?.trackers == [provider]
+                    && Self.node("direction.gate.heading", in: window)?.label == heading
+            }
+            let status = try await gateControl("wear.connect.comingSoon", in: window)
+            #expect(status.label == (german ? "Demnächst" : "Coming soon"))
+            #expect(!status.traits.contains(.button))
+            let appleHealth = try await gateControl("wear.connect.continue", in: window)
+            #expect(appleHealth.label == (german ? "Stattdessen Apple Health nutzen" : "Use Apple Health instead"))
+            let button = try await gateControl("wear.connect.\(provider)", in: window)
+            #expect(button.label == buttonLabel && button.traits.contains([.button, .notEnabled]))
+            #expect(button.frame.height >= 44 && button.frame.width >= 44)
+            _ = button.activate()
+            #expect(api.calls.isEmpty)
+            try await tapGate("wear.connect.continue", in: window)
+            try await window.wait("Wear is complete for this account") { model.firstRunScreen == .health }
+            _ = try await gateControl("health.continue", in: window)
+            #expect(model.devices.selection?.trackers == [provider] && !model.isDue(.trackerSetup))
+            #expect(api.calls.isEmpty)
+        }
+    }
+
+    @Test(arguments: [WearConnections.Answer.notServed, .catalogOnly, .full, .both])
+    func flaggedProviderRequiresAnAcceptingOfferAndStopsAfter404(answer: WearConnections.Answer) async throws {
+        let rig = try await wearRig(flags: [.connectGarmin: true])
+        let model = rig.screens.onboarding
+        let api = WearConnections(answer: answer)
+        let view = wearView(rig, api: api).environment(\.locale, Locale(identifier: "en"))
+        try await withKeyWindow(rig, view) { window in
+            try await tapGate("wear.tile.suunto", in: window)
+            _ = try await gateControl("wear.connect.comingSoon", in: window)
+            #expect(api.calls.isEmpty, "Garmin's flag cannot enable discovery from the Suunto card")
+            if let scroll = window.pageScrollView() { scroll.contentOffset.y = -scroll.adjustedContentInset.top }
+            try await tapGate("firstRun.back", in: window)
+
+            try await tapGate("wear.tile.garmin", in: window)
+            try await window.wait("Garmin discovery finished on this card") {
+                api.calls == [.discover] && !model.directionWearConnections.loading
+                    && Self.node("direction.gate.heading", in: window)?.label == "Connect Garmin directly"
+            }
+            if answer == .both {
+                let button = try await gateControl("wear.connect.garmin", in: window)
+                #expect(button.isEnabled && button.label == "Continue to Garmin Connect")
+                #expect(Self.node("wear.connect.comingSoon", in: window) == nil)
+                try await tapGate("wear.connect.garmin", in: window)
+                try await window.wait("The server refused the start") {
+                    api.calls.contains(.start("garmin")) && model.directionWearConnections.activeProvider == nil
+                }
+                #expect(api.calls == [.discover, .start("garmin")])
+            }
+            _ = try await gateControl("wear.connect.comingSoon", in: window)
+            let disabled = try await gateControl("wear.connect.garmin", in: window)
+            #expect(!disabled.isEnabled)
+            if answer == .notServed || answer == .both {
+                if let scroll = window.pageScrollView() { scroll.contentOffset.y = -scroll.adjustedContentInset.top }
+                try await tapGate("firstRun.back", in: window)
+                try await tapGate("wear.tile.garmin", in: window)
+                _ = try await gateControl("wear.connect.comingSoon", in: window)
+            }
+            try await tapGate("wear.connect.continue", in: window)
+            _ = try await gateControl("health.continue", in: window)
+            #expect(api.calls == (answer == .both ? [.discover, .start("garmin")] : [.discover]))
+            #expect(model.devices.selection?.trackers == ["garmin"])
+        }
+    }
+
+    @Test func directionProviderCardBelongsToTheAccountThatChoseIt() async throws {
+        let rig = try await wearRig()
+        let model = rig.screens.onboarding
+        let view = DirectionLiveRoot()
+            .transaction { $0.disablesAnimations = true }
+            .environment(\.locale, Locale(identifier: "en"))
+        try await withKeyWindow(rig, view) { window in
+            try await tapGate("wear.tile.suunto", in: window)
+            _ = try await gateControl("wear.connect.comingSoon", in: window)
+            try #require(model.devices.selection?.trackers == ["suunto"])
+
+            let next = Session.preview(id: UUID())
+            rig.api.meAnswer = Ryft.User(id: next.user.id, name: "Account B", tz: MockData.user.tz, maxHr: MockData.maxHR,
+                                        sleepBaseMin: MockData.sleepBase, goal: .health)
+            rig.client.emit(.signedIn, next)
+            try await window.wait("Account B owns onboarding") {
+                rig.auth.accountID == next.user.id.uuidString && model.ownsCurrentAccount
+            }
+            await model.check(force: true)
+            model.finishAboutYou()
+            _ = try await gateControl("wear.tile.garmin", in: window)
+            #expect(model.devices.selection == nil && model.directionWearConnections.account == nil)
+            #expect(Self.node("wear.connect.comingSoon", in: window) == nil)
+            try await tapGate("wear.tile.garmin", in: window)
+            try await window.wait("Account B sees its Garmin card") {
+                model.devices.selection?.trackers == ["garmin"]
+                    && Self.node("direction.gate.heading", in: window)?.label == "Connect Garmin directly"
+            }
+        }
+    }
+
+    @Test func unknownProviderRefusalKeepsTheOtherProviderAvailable() async throws {
+        let rig = try await wearRig(flags: [.connectGarmin: true, .connectSuunto: true])
+        let model = rig.screens.onboarding.directionWearConnections
+        let api = WearConnections(answer: .both)
+        api.startErrorCode = .unknownProvider
+        try await withKeyWindow(rig, wearView(rig, api: api)) { window in
+            try await tapGate("wear.tile.garmin", in: window)
+            try await window.wait("Garmin discovery finished") { api.calls == [.discover] && !model.loading }
+            try await tapGate("wear.connect.garmin", in: window)
+            _ = try await gateControl("wear.connect.comingSoon", in: window)
+            #expect(api.calls == [.discover, .start("garmin")])
+            if let scroll = window.pageScrollView() { scroll.contentOffset.y = -scroll.adjustedContentInset.top }
+            try await tapGate("firstRun.back", in: window)
+
+            try await tapGate("wear.tile.suunto", in: window)
+            try await window.wait("Suunto discovery finished") {
+                api.calls == [.discover, .start("garmin"), .discover] && !model.loading
+            }
+            let suunto = try await gateControl("wear.connect.suunto", in: window)
+            #expect(suunto.isEnabled)
+        }
+    }
+
+    @Test(arguments: [FeatureFlag.connectGarmin, .connectSuunto], [false, true])
+    func connectionChecksFlagAndConsentAgainBeforeConfirm(flag: FeatureFlag, withdrawConsent: Bool) async throws {
+        let rig = try await wearRig(flags: [flag: true])
+        let choice: DirectionWearable = flag == .connectGarmin ? .garmin : .suunto
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        let connections = rig.screens.onboarding.directionWearConnections
+        let api = WearConnections(answer: .both)
+        let browser = WearBrowser()
+        let url = try #require(URL(string: "https://provider.example/authorize"))
+        api.startAnswer = .init(authorizeUrl: url, expiresAt: rig.clock.now().addingTimeInterval(600))
+        let owner = AccountBinding(rig.env)
+        let view = DirectionLiveDirectTracker(choice: choice, connections: connections, api: api,
+                                              browser: { browser }, isCurrent: { owner.isCurrent(in: rig.env) },
+                                              canShare: { rig.screens.onboarding.uploadGate(for: .healthKit) == nil }, back: {}, proceed: {})
+            .directionPresented()
+        try await withKeyWindow(rig, view) { window in
+            defer { browser.cancel() }
+            try await window.wait("The selected provider is offered") {
+                api.calls == [.discover] && !connections.loading
+            }
+            try await tapGate("wear.connect.\(choice.rawValue)", in: window)
+            try await window.wait("The stubbed browser is handling this provider's request") { browser.isOpen }
+            #expect(api.calls == [.discover, .start(choice.rawValue)])
+
+            if withdrawConsent {
+                rig.env.consent.setWithdrawalHolds(upload: rig.clock.now(), analytics: rig.clock.now())
+                try #require(rig.screens.onboarding.uploadGate(for: .healthKit) == .gate(.consentRequired))
+            } else {
+                flags.overrides.removeValue(forKey: flag)
+            }
+            let callback = try #require(URL(string: "ryft://connect/\(choice.rawValue)?status=ok&ticket=0123456789abcdef0123456789abcdef"))
+            browser.returnCallback(callback)
+            try await window.wait("The pending connection has finished") { connections.activeProvider == nil }
+            #expect(api.calls == [.discover, .start(choice.rawValue)])
+            #expect(connections.current?.connections.isEmpty == true)
+            if withdrawConsent {
+                let button = try await gateControl("wear.connect.\(choice.rawValue)", in: window)
+                #expect(!button.isEnabled)
+            } else {
+                _ = try await gateControl("wear.connect.comingSoon", in: window)
+            }
+        }
+    }
+
+    @Test func directionWearClearsThePreviousAccountChoiceAndDestination() async throws {
+        let rig = try await wearRig()
+        let model = rig.screens.onboarding
+        try await withKeyWindow(rig, DirectionLiveRoot()) { window in
+            try await tapGate("wear.tile.no-device", in: window)
+            _ = try await gateControl("wear.noDevice.continue", in: window)
+            #expect(model.devices.selection?.trackers == [TrackerSelectionStore.iPhone])
+
+            let next = Session.preview(id: UUID())
+            rig.api.meAnswer = Ryft.User(id: next.user.id, name: "Account B", tz: MockData.user.tz, maxHr: MockData.maxHR,
+                                        sleepBaseMin: MockData.sleepBase, goal: .health)
+            rig.client.emit(.signedIn, next)
+            try await window.wait("The new account owns the onboarding coordinator") {
+                rig.auth.accountID == next.user.id.uuidString && model.ownsCurrentAccount
+            }
+            await model.check(force: true)
+            model.finishAboutYou()
+
+            let row = try await gateControl("wear.tile.no-device", in: window)
+            #expect(!row.isSelected)
+            #expect(model.devices.selection == nil)
+            #expect(Self.node("wear.noDevice.continue", in: window) == nil)
+            try await tapGate("wear.tile.oura", in: window)
+            _ = try await gateControl("health.continue", in: window)
+            #expect(model.devices.selection?.trackers == ["oura"])
+        }
+    }
+
+    @Test(arguments: ["en", "de"])
+    func directionWearRowsExposeTheirLabelsAndSupportingLines(language: String) async throws {
+        let rig = try await wearRig()
+        rig.screens.devices.set(["garmin", "oura"])
+        let api = WearConnections(answer: .notServed)
+        let german = language == "de"
+        let ids = ["apple_watch", "garmin", "suunto", "oura", "polar", "other", "no-device"]
+        let labels = ["Apple Watch", "Garmin", "Suunto", "Oura", "Polar", german ? "Andere über Apple Health" : "Other via Apple Health",
+                      german ? "Ich habe kein Gerät" : "I don't have a device"]
+        let detail = german ? "Direktverbindung möglich" : "Direct connection available"
+
+        try await withKeyWindow(rig, wearView(rig, api: api).environment(\.locale, Locale(identifier: language))) { window in
+            try await window.wait("The Wear window is key and shows both provider subtitles") {
+                window.window.isKeyWindow && Self.node("wear.tile.garmin", in: window)?.value == detail
+                    && Self.node("wear.tile.suunto", in: window)?.value == detail
+            }
+
+            var previousRowY: CGFloat = 0
+            for (id, label) in zip(ids, labels) {
+                let row = try await gateControl("wear.tile.\(id)", in: window)
+                try #require(window.window.isKeyWindow && window.host.presentedViewController == nil)
+                #expect(row.label == label && row.traits.contains(.button) && !row.isSelected)
+                #expect((row.value ?? "") == (id == "garmin" || id == "suunto" ? detail : ""))
+                #expect(row.frame.width >= 44 && row.frame.height >= 44)
+                let scroll = try #require(window.pageScrollView())
+                let rowY = row.frame.minY + scroll.contentOffset.y
+                #expect(rowY > previousRowY)
+                previousRowY = rowY
+            }
+            #expect(Self.node("wear.continue", in: window) == nil && Self.node("wear.skip", in: window) == nil)
+        }
+    }
+
+    private func wearRig(flags: [FeatureFlag: Bool] = [:]) async throws -> Rig {
+        let rig = aboutYouRig(year: 1998)
+        let store = try #require(rig.env.flags as? StaticFlags)
+        store.overrides.merge(flags) { _, value in value }
+        let health = try #require(rig.env.health as? MockHealthStore)
+        health.access = .notAsked
+        rig.env.settings.healthIntroDone = false
+        let model = rig.screens.onboarding
+        await model.check()
+        model.finishAboutYou()
+        try #require(model.flowStep == .wear)
+        return rig
+    }
+
+    private func withKeyWindow(_ rig: Rig, _ root: some View, body: (HostedWindow) async throws -> Void) async throws {
+        try await rig.withWindow(root) { window in
+            let previousKey = window.window.windowScene?.keyWindow
+            window.window.makeKey()
+            defer { if previousKey !== window.window { previousKey?.makeKey() } }
+            try #require(window.window.isKeyWindow)
+            try await body(window)
+        }
+    }
+
+    private func wearView(_ rig: Rig, api: WearConnections) -> some View {
+        WearFlow(env: rig.env, model: rig.screens.onboarding, api: api)
+            .directionPresented()
+            .transaction { $0.disablesAnimations = true }
+    }
+
+    private struct WearFlow: View {
+        let env: AppEnvironment
+        let model: OnboardingCoordinator
+        let api: WearConnections
+
+        var body: some View {
+            if model.firstRunScreen == .health {
+                DirectionLiveRoot()
+            } else {
+                let owner = AccountBinding(env)
+                DirectionLiveWear(model: model, header: .init(back: {}),
+                                  isCurrent: { owner.isCurrent(in: env) }, connectionsAPI: api)
+                    .id(owner)
+            }
+        }
+    }
+
+    @MainActor
+    final class WearConnections: DirectConnectionsAPI {
+        enum Answer {
+            case notServed, catalogOnly, full, both
+        }
+
+        enum Call: Equatable {
+            case discover, start(String), confirm(String), delete(String)
+        }
+
+        let answer: Answer
+        private(set) var calls: [Call] = []
+        var startAnswer: DirectConnectionStart?
+        var startErrorCode: APIErrorCode?
+
+        init(answer: Answer) {
+            self.answer = answer
+        }
+
+        func directConnections() async throws -> DirectConnectionsResponse {
+            calls.append(.discover)
+            if answer == .notServed { throw APIError.http(404, "Not found") }
+            let offers: [DirectConnectionOffer] = switch answer {
+            case .notServed, .catalogOnly: []
+            case .full: [.init(provider: "garmin", provides: [], history: "none", accepting: false)]
+            case .both: ["garmin", "suunto"].map { .init(provider: $0, provides: [], history: "none", accepting: true) }
+            }
+            return .init(connections: [], available: offers, providers: [.init(provider: "garmin", availability: "available")])
+        }
+
+        func startDirectConnection(_ provider: String) async throws -> DirectConnectionStart {
+            calls.append(.start(provider))
+            if let startAnswer { return startAnswer }
+            throw APIError.http(404, "Not found", code: startErrorCode)
+        }
+
+        func confirmDirectConnection(_ provider: String, ticket _: String) async throws -> DirectConnection {
+            calls.append(.confirm(provider))
+            throw DirectConnectionFailure.unavailable
+        }
+
+        func deleteDirectConnection(_ provider: String) async throws -> DirectConnectionDeleted {
+            calls.append(.delete(provider))
+            throw DirectConnectionFailure.unavailable
+        }
+    }
+
+    @MainActor private final class WearBrowser: DirectConnectionBrowser {
+        private var response: CheckedContinuation<URL, Error>?
+        var isOpen: Bool { response != nil }
+
+        func authorize(_: URL) async throws -> URL {
+            try await withCheckedThrowingContinuation { response = $0 }
+        }
+
+        func returnCallback(_ callback: URL) {
+            response?.resume(returning: callback)
+            response = nil
+        }
+
+        func cancel() {
+            response?.resume(throwing: CancellationError())
+            response = nil
+        }
+    }
+
+    @Test(arguments: ["en", "de"])
+    func directionAccountKeepsTheTwoLineLegalCaption(language: String) async throws {
+        let rig = Rig(signedIn: false, reachedTabs: false)
+        let content = try await onboardingShot(.account, rig: rig)
+        let locale = Locale(identifier: language)
+        let view = content.environment(\.locale, locale).directionPresented()
+        try await rig.withWindow(view) { window in
+            let legal = try await gateControl("welcome.legal", in: window)
+            let copy = Bundle.main.localizedString(forKey: "by_continuing_you_agree_to_the_terms_and_the", value: nil,
+                                                   table: "Direction", localizations: [locale.language])
+            #expect(legal.label == copy)
+            #expect(legal.frame.height >= 54)
+            #expect(Self.identifiers(in: window).contains("welcome.apple"))
+            _ = try await gateControl("welcome.google", in: window)
+        }
+    }
+
+    @Test(arguments: ["en", "de"])
+    func directionGoalShowsOnlyFrameChoicesForAnExistingGoal(language: String) async throws {
+        let rig = aboutYouRig(year: 1998)
+        var user = try #require(rig.api.meAnswer)
+        user.goal = .endurance
+        rig.api.meAnswer = user
+        let model = rig.screens.onboarding
+        await model.check()
+        let german = language == "de"
+        let lead = german ? "RYFT richtet deine Tagesempfehlung danach aus." : "RYFT shapes your daily recommendation around it."
+        try await rig.withWindow(DirectionLiveRoot().environment(\.locale, Locale(identifier: language))) { window in
+            _ = try await gateControl("aboutYou.year", in: window)
+            try await tapGate("firstRun.back", in: window)
+            let later = try await gateControl("onboarding.goal.later", in: window)
+            #expect(later.label == (german ? "Später entscheiden" : "Decide later"))
+            #expect(window.node(lead, exactly: true) != nil)
+            #expect(window.node(german ? "Weitere Ziele folgen bald." : "More goals are coming soon.", exactly: true) == nil)
+            let choices = window.nodes().compactMap(\.identifier).filter { $0.hasPrefix("onboarding.goal.") }
+            #expect(Set(choices) == Set([
+                "onboarding.goal.get_fitter", "onboarding.goal.build_strength", "onboarding.goal.prepare_for_an_event",
+                "onboarding.goal.sleep_and_recover_better", "onboarding.goal.stay_healthy",
+                "onboarding.goal.continue", "onboarding.goal.later",
+            ]))
+            try await tapGate("onboarding.goal.later", in: window)
+            _ = try await gateControl("aboutYou.year", in: window)
+            #expect(model.user?.goal == .endurance)
+            #expect(rig.api.mePatches.isEmpty)
+        }
+    }
+
+    @Test(arguments: ["en", "de"])
+    func directionNoDeviceShowsTheFrameAndContinuesToNotifications(language: String) async throws {
         let rig = Rig(reachedTabs: false, extraFlags: [.devicesSetup: true, .pushEnabled: true])
         let health = try #require(rig.env.health as? MockHealthStore)
         health.access = .notAsked
@@ -1053,32 +1696,35 @@ struct DirectionLiveHostedTests {
         if model.flowStep == .aboutYou { model.later(.aboutYou) }
         try #require(model.flowStep == .wear)
 
-        try await rig.withWindow(DirectionLiveRoot()) { window in
+        let german = language == "de"
+        let lead = german ? "Das geht vom ersten Tag an. Ein Gerät fügst du später im Profil hinzu."
+            : "These are ready from day one. Add a device later in Profile."
+        try await withKeyWindow(rig, DirectionLiveRoot().environment(\.locale, Locale(identifier: language))) { window in
             try await tapGate("onboarding.goal.later", in: window)
-            try await tapGate("wear.skip", in: window)
-            try await tapGate("wear.noDevice.continue", in: window)
+            try await tapGate("wear.tile.no-device", in: window)
+            _ = try await gateControl("wear.noDevice.continue", in: window)
+            #expect(window.node(lead, exactly: true) != nil)
+            #expect(window.node(german ? "Morgen-Check-in" : "Morning check-in") != nil)
+            #expect(window.node(german ? "Du kannst später im Profil ein Gerät hinzufügen." : "You can add a device later in Profile.",
+                                exactly: true) == nil)
 
+            try await tapGate("wear.noDevice.continue", in: window)
+            try await tapGate("notifications.notNow", in: window)
+            try await tapGate("onboarding.allSet.openToday", in: window)
+            #expect(!model.isFirstRun)
+            #expect(!model.isDue(.health))
             #expect(model.devices.trackers == [TrackerSelectionStore.iPhone])
             #expect(!rig.env.settings.healthIntroDeclined && !rig.env.settings.healthIntroDone)
+            #expect(health.authorizationRequests == 0)
             #expect(healthAnswers.isEmpty)
-            _ = try await gateControl("health.notNow", in: window)
-
-            if connectsHealth {
-                try await tapGate("health.continue", in: window)
-                try await tapGate("onboarding.connected.continue", in: window)
-            } else {
-                try await tapGate("health.notNow", in: window)
-            }
-            _ = try await gateControl("notifications.continue", in: window)
-            #expect(rig.env.settings.healthIntroDeclined == !connectsHealth)
-            #expect(health.authorizationRequests == (connectsHealth ? 1 : 0))
-            #expect(healthAnswers == [connectsHealth ? .continued : .skipped])
         }
     }
 
     @Test(arguments: ["en", "de"])
     func directionHealthUsesLocalizedCopyAndReachableControls(language: String) async throws {
         let rig = Rig(reachedTabs: false)
+        let health = try #require(rig.env.health as? MockHealthStore)
+        health.access = .notAsked
         rig.env.settings.healthIntroDone = false
         let model = rig.screens.onboarding
         let locale = Locale(identifier: language)
@@ -1100,19 +1746,131 @@ struct DirectionLiveHostedTests {
             let illustrationFound = window.node(illustration, exactly: true) != nil
             #expect(illustrationFound, "The illustration's accessible label uses the environment locale")
 
-            let policy = try await gateControl("health.privacy", in: window)
-            let policyTitle = language == "de" ? "Datenschutzerklärung" : "Privacy Policy"
-            #expect(policy.label == policyTitle, "Privacy Policy uses the environment locale")
-            #expect(policy.frame.width >= 44 && policy.frame.height >= 44, "Privacy Policy has a 44-point target")
-            let skip = try await gateControl("health.notNow", in: window)
-            let skipTitle = language == "de" ? "Jetzt nicht" : "Not now"
-            #expect(skip.label == skipTitle, "Not now uses the environment locale")
-            #expect(skip.frame.width >= 44 && skip.frame.height >= 44, "Not now has a 44-point target")
-            let activated = skip.activate()
-            try #require(activated, "Not now accepts activation")
-            let declined = rig.env.settings.healthIntroDeclined
-            let done = rig.env.settings.healthIntroDone
-            #expect(declined && done, "Not now records the deferral and completes the intro")
+            let german = language == "de"
+            let action = try await gateControl("health.continue", in: window)
+            #expect(action.label == (german ? "Weiter" : "Continue"))
+            #expect(Self.node("health.privacy", in: window) == nil)
+            #expect(Self.node("health.notNow", in: window) == nil)
+            #expect(window.node(german ? "Was RYFT liest" : "What RYFT reads", exactly: true) == nil)
+            try await tapGate("health.continue", in: window)
+            try await window.wait("Continue requests Apple Health once") { rig.env.settings.healthIntroDone }
+            #expect(health.authorizationRequests == 1)
+        }
+    }
+
+    @Test(arguments: ["en", "de"])
+    func directionConnectedShowsReceiptsAndReopensWear(language: String) async throws {
+        let rig = Rig(reachedTabs: false, extraFlags: [.devicesSetup: true, .pushEnabled: true])
+        _ = try await onboardingShot(.connected, rig: rig)
+        let model = rig.screens.onboarding
+        let owner = AccountBinding(rig.env)
+        try #require(model.saveDirectionWear("apple_watch", owner: owner))
+        model.finishDirectionWear(owner: owner)
+        model.healthIntroAnswered(.continued)
+        try #require(model.directionMilestone == .connected)
+        let locale = Locale(identifier: language)
+        let german = language == "de"
+        try await withKeyWindow(rig, DirectionLiveRoot().environment(\.locale, locale)) { window in
+            let alternate = try await gateControl("onboarding.connected.anotherDevice", in: window)
+            #expect(alternate.label == (german ? "Weiteres Gerät verbinden" : "Connect another device"))
+            let note = german ? "Deine Scores schärfen sich in 7 Nächten." : "Your scores sharpen over your first 7 nights."
+            #expect(window.node(note, exactly: true) != nil)
+            let receipt = rig.clock.now().formatted(.dateTime.year().month(.abbreviated).day().locale(locale))
+            for label in german ? ["Schlaf", "Trainings", "Herzfrequenz"] : ["Sleep", "Workouts", "Heart rate"] {
+                let row = try #require(window.node(label))
+                #expect(row.label.contains(receipt) || row.value == receipt)
+            }
+            try await tapGate("onboarding.connected.anotherDevice", in: window)
+            _ = try await gateControl("wear.tile.apple_watch", in: window)
+            try await tapGate("wear.tile.no-device", in: window)
+            try await tapGate("wear.noDevice.continue", in: window)
+            _ = try await gateControl("notifications.continue", in: window)
+            #expect(rig.api.mePatches.isEmpty)
+        }
+    }
+
+    @Test(arguments: ["en", "de"])
+    func directionNotificationsShowsTheTwoFrameExamples(language: String) async throws {
+        let rig = Rig(reachedTabs: false, extraFlags: [.pushEnabled: true])
+        let content = try await onboardingShot(.notifications, rig: rig)
+        let german = language == "de"
+        let lead = german ? "Morgens dein Überblick, abends eine Erinnerung. Sonst nichts."
+            : "A morning summary and a wind-down reminder. Nothing else."
+        let view = content.environment(\.locale, Locale(identifier: language)).directionPresented()
+        try await rig.withWindow(view) { window in
+            let enable = try await gateControl("notifications.continue", in: window)
+            let skip = try await gateControl("notifications.notNow", in: window)
+            #expect(enable.label == (german ? "Mitteilungen aktivieren" : "Turn on notifications"))
+            #expect(skip.label == (german ? "Nicht jetzt" : "Not now"))
+            #expect(window.node(lead, exactly: true) != nil)
+            #expect(window.node(german ? "Erholung bereit" : "Recovery is ready")?.label.contains("82") == true)
+            #expect(window.node(german ? "Zeit zum Abschalten" : "Time to wind down")?.label.contains("22:50") == true)
+            let labels = window.nodes().map(\.label)
+            #expect(!labels.contains { $0.contains(german ? "zuletzt synchronisiert" : "Check when your data last synced") })
+            #expect(!labels.contains { $0.contains(german ? "Vorschauen" : "iOS setting for previews") })
+        }
+    }
+
+    @Test(arguments: ["en", "de"])
+    func directionAllSetShowsTheFrameTimelineWithoutBack(language: String) async throws {
+        let rig = Rig(reachedTabs: false)
+        let content = try await onboardingShot(.allSet, rig: rig)
+        let german = language == "de"
+        let timelineCopy = german ? ["Heute Nacht", "Morgen", "Nach 7 Nächten", "Trag dein Gerät im Bett."]
+            : ["Tonight", "Tomorrow", "After 7 nights", "Wear your device to bed."]
+        let view = content.environment(\.locale, Locale(identifier: language)).directionPresented()
+        try await withKeyWindow(rig, view) { window in
+            let today = try await gateControl("onboarding.allSet.openToday", in: window)
+            try await window.wait("The All set timeline is accessible") {
+                let nodes = window.nodes()
+                return timelineCopy.allSatisfy { text in
+                    nodes.contains { $0.label.contains(text) || $0.value?.contains(text) == true }
+                }
+            }
+            #expect(today.label == (german ? "Heute öffnen" : "Open Today"))
+            #expect(Self.node("firstRun.back", in: window) == nil)
+        }
+    }
+
+    @Test(arguments: ["en", "de"])
+    func garminDataCardUsesFrameCopy(language: String) async throws {
+        let rig = Rig(reachedTabs: false)
+        let content = try await onboardingShot(.direct, rig: rig)
+        let view = content.environment(\.locale, Locale(identifier: language)).directionPresented()
+        let german = language == "de"
+        let heading = german ? "Garmin direkt verbinden" : "Connect Garmin directly"
+        let lead = german ? "Schlaf und nächtliche HRV kommen ab heute direkt von Garmin Connect."
+            : "Sleep and overnight HRV arrive straight from Garmin Connect, from today on."
+        let history = german ? "Dein Verlauf kommt weiterhin aus Apple Health." : "Your history still comes from Apple Health."
+        let rows = german ? [
+            ("Nur lesen", "RYFT schreibt nie in dein Garmin-Konto."),
+            ("Nur was deine Scores brauchen", "Schlaf, Herzfrequenz, HRV und Workouts."),
+            ("Jederzeit trennen", "RYFT löscht dann, was Garmin gesendet hat."),
+            ("Ab heute", history),
+        ] : [
+            ("Read only", "RYFT never writes to your Garmin account."),
+            ("Only what your scores need", "Sleep, heart rate, HRV and workouts."),
+            ("Disconnect at any time", "RYFT then deletes what Garmin sent."),
+            ("From today on", history),
+        ]
+        try await withKeyWindow(rig, view) { window in
+            _ = try await gateControl("direction.gate.heading", in: window)
+            #expect(Self.node("direction.gate.heading", in: window)?.label == heading)
+            #expect(window.node(lead, exactly: true) != nil)
+            for (title, detail) in rows {
+                #expect(window.node(title)?.label.contains(detail) == true, "\(title): \(detail)")
+            }
+            let historyWording = ["history", "historical", "past data", "backfill", "Verlauf", "historisch"]
+            let historyLabels = window.nodes().map(\.label).filter { label in
+                historyWording.contains { label.localizedCaseInsensitiveContains($0) }
+            }
+            #expect(!historyLabels.isEmpty && historyLabels.allSatisfy { $0.contains(history) })
+            let status = try await gateControl("wear.connect.comingSoon", in: window)
+            #expect(status.label == (german ? "Demnächst" : "Coming soon"))
+            let alternate = try await gateControl("wear.connect.continue", in: window)
+            #expect(alternate.label == (german ? "Stattdessen Apple Health nutzen" : "Use Apple Health instead"))
+            #expect(alternate.isEnabled && alternate.traits.contains(.button))
+            #expect(alternate.frame.width >= 44 && alternate.frame.height >= 44)
         }
     }
 
@@ -1208,7 +1966,8 @@ struct DirectionLiveHostedTests {
             }
             #expect(window.node(partial) != nil)
             #expect(banners().count == 1, "\(banners())")
-            #expect(window.nodes().contains { $0.label.contains(calibration) && $0.label.contains("3") })
+            // Round 4 (owner, 2026-12-15): Today shows today only, without a calibrating line (116:494).
+            #expect(!window.nodes().contains { $0.label.contains(calibration) })
             let recovery = try #require(Self.node("direction.today.recovery", in: window))
             #expect(recovery.label.contains("HRV") && (recovery.label.contains(missing) || recovery.value?.contains(missing) == true))
             #expect(recovery.frame.height >= 44 && recovery.frame.width >= 44)
@@ -1312,16 +2071,19 @@ struct DirectionLiveHostedTests {
         let rig = Rig(signedIn: !page.signedOut, api: api, authEntry: .legacy, reachedTabs: false,
                       extraFlags: [.devicesSetup: page.usesTrackers, .pushEnabled: page == .notifications])
         let content = try await onboardingShot(page, rig: rig)
-        let root = content.environment(\.locale, Locale(identifier: "en_US")).directionPresented()
+        let locale = Locale(identifier: [.aboutYou, .aboutYouConsent].contains(page) ? "en_GB" : "en_US")
+        let root = content.environment(\.locale, locale).directionPresented()
         try await rig.withWindow(root) { window in
-            if page == .noDevice { try await tapGate("wear.skip", in: window) }
+            if page == .noDevice { try await tapGate("wear.tile.no-device", in: window) }
+            if page == .aboutYouConsent { try await tapGate("bodyDetails.sex", in: window) }
             if page == .consent {
                 // Figma shows the state after choosing health-data processing.
                 try await tapGate("consent.healthData", in: window)
                 try await window.wait("Agree is enabled for the reference capture") { Self.node("consent.agree", in: window)?.isEnabled == true }
             }
             try await window.wait("The live onboarding page is ready") {
-                Self.liveNode(page.readyID, in: window) != nil
+                if page == .wear { return Self.liveNode(page.readyID, in: window)?.value == "Direct connection available" }
+                return Self.liveNode(page.readyID, in: window) != nil
             }
             try await window.waitForTransitions()
             try await window.settle()
@@ -1335,12 +2097,13 @@ struct DirectionLiveHostedTests {
 
     enum OnboardingShot: String, CaseIterable {
         case welcome, welcomeSleep = "welcome-sleep", welcomeStrain = "welcome-strain", account
-        case consent, goal, aboutYou = "about-you", wear, direct, noDevice = "no-device", appleHealth = "apple-health"
+        case consent, goal, aboutYou = "about-you", aboutYouConsent = "about-you-consent", wear, direct
+        case noDevice = "no-device", appleHealth = "apple-health"
         case connected, notifications, allSet = "all-set", analytics, crashReports = "crash-reports"
-        case trackerSetup = "tracker-setup", accountHint = "account-hint", reconsent, bodyDetailsConsent = "body-details-consent"
+        case accountHint = "account-hint", reconsent, bodyDetailsConsent = "body-details-consent"
 
         var signedOut: Bool { [.welcome, .welcomeSleep, .welcomeStrain, .account].contains(self) }
-        var usesTrackers: Bool { [.wear, .noDevice, .trackerSetup].contains(self) }
+        var usesTrackers: Bool { [.wear, .noDevice].contains(self) }
 
         var readyID: String {
             switch self {
@@ -1349,14 +2112,15 @@ struct DirectionLiveHostedTests {
             case .consent, .reconsent, .bodyDetailsConsent: "consent.healthData"
             case .goal: "onboarding.goal.later"
             case .aboutYou: "aboutYou.year"
+            case .aboutYouConsent: "aboutYou.consent.allow"
             case .wear: "wear.tile.garmin"
-            case .direct: "wear.connect.garmin"
+            case .direct: "wear.connect.comingSoon"
             case .noDevice: "direction.onboarding.no-device"
             case .appleHealth: "health.continue"
             case .connected: "onboarding.connected.continue"
             case .notifications: "notifications.continue"
             case .allSet: "onboarding.allSet.openToday"
-            case .analytics, .crashReports, .trackerSetup, .accountHint: "direction.gate.heading"
+            case .analytics, .crashReports, .accountHint: "direction.gate.heading"
             }
         }
     }
@@ -1371,11 +2135,11 @@ struct DirectionLiveHostedTests {
         let owner = AccountBinding(rig.env)
         var user = MockData.user
         user.goal = page == .goal ? nil : .health
-        user.birthYear = page == .aboutYou ? 1998 : 1990
-        if page == .aboutYou {
+        user.birthYear = [.aboutYou, .aboutYouConsent].contains(page) ? 1994 : 1990
+        if [.aboutYou, .aboutYouConsent].contains(page) {
             user.sex = .male
             user.weightKg = 78
-            user = Self.user(user, maxHr: 188)
+            user = Self.user(user, maxHr: 188, sleepBase: 465)
             user.maxHrSource = .estimated
         }
         user.weightMeasuredAt = now
@@ -1383,6 +2147,9 @@ struct DirectionLiveHostedTests {
         switch page {
         case .consent:
             rig.api.accountConsent = nil
+        case .aboutYouConsent:
+            rig.api.remoteConfig.privacyPolicyVersion = "2026-12-01"
+            rig.api.accountConsent = Consent(policyVersion: "2026-12-01", grantedAt: MockData.consentedAt)
         case .accountHint:
             rig.api.accountHint = AccountHint(kind: "other_account_on_device", otherProvider: "apple", otherLastSync: now)
         case .reconsent, .bodyDetailsConsent:
@@ -1396,12 +2163,14 @@ struct DirectionLiveHostedTests {
         }
         rig.api.meAnswer = user
         await model.check()
-        if [.wear, .noDevice, .appleHealth, .connected, .notifications, .allSet, .trackerSetup].contains(page) {
+        if [.wear, .noDevice, .appleHealth, .connected, .notifications, .allSet].contains(page) {
             model.finishAboutYou()
         }
         let gate: AppRootGate
         switch page {
-        case .consent, .reconsent, .aboutYou, .wear, .noDevice:
+        case .wear:
+            return AnyView(wearView(rig, api: WearConnections(answer: .both)))
+        case .consent, .reconsent, .aboutYou, .aboutYouConsent, .noDevice:
             gate = .flow(model)
         case .bodyDetailsConsent:
             _ = await model.bodySettings.saveBodyDetails(UserPatch(sex: .some(.female), weightKg: .some(64)))
@@ -1419,21 +2188,11 @@ struct DirectionLiveHostedTests {
             gate = .notifications(rig.screens.push, nil, model.firstRunBackAction(from: .notifications))
         case .analytics: gate = .analytics(nil, nil, sheetOwner: nil) { model.answerAnalytics($0, for: owner) }
         case .crashReports: gate = .crashReports(nil, nil) { model.answerCrashReports($0, for: owner) }
-        case .trackerSetup:
-            model.devices.stage(["garmin"])
-            gate = .trackerSetup(model, nil, nil)
         case .accountHint:
             let hint = try #require(model.accountHint)
             gate = .accountHint(hint, model, emailSignIn: false, owner: owner)
         case .direct:
-            let api = OnboardingConnectionsSimulatorFixture()
-            let connections = DirectConnectionsModel()
-            let account = try #require(rig.auth.accountID)
-            connections.setAccount(account)
-            await connections.refresh(api)
-            let connection = TrackerWearConnection(model: connections, providers: ["garmin"], account: account,
-                                                   api: api, browser: { api }, back: {}, finish: {})
-            return AnyView(DirectionLiveDirectTracker(connection: connection, isCurrent: { owner.isCurrent(in: rig.env) }))
+            return AnyView(DirectionDirectTrackerGate(choice: .garmin, headingID: "direction.gate.heading", proceed: {}, back: {}))
         case .welcome, .welcomeSleep, .welcomeStrain, .account:
             return AnyView(EmptyView())
         }
@@ -1492,6 +2251,11 @@ struct DirectionLiveHostedTests {
         }
         try await window.wait(id) { Self.liveNode(id, in: window)?.isEnabled == true }
         try #require(Self.liveNode(id, in: window)?.activate() == true)
+    }
+
+    private func presentationControl(_ id: String, in window: HostedWindow) async throws -> HostedWindow.Node {
+        try await window.wait(id) { window.presentedNodes()?.contains { $0.identifier == id } == true }
+        return try #require(window.presentedNodes()?.first { $0.identifier == id })
     }
 
     private static func liveNode(_ id: String, in window: HostedWindow) -> HostedWindow.Node? {

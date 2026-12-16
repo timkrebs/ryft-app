@@ -1,6 +1,6 @@
 {
- "about": "Export of the Figma variable collection 'Strings' (modes English and Deutsch) of the page 'RYFT · Direction', 2026-12-13. 531 entries: 527 checked against Figma by checksum on 2026-12-12, the four strings of the Welcome pages 2 and 3 added on 2026-12-13. Keys are the Figma variable names. Keys ending in _tile are shorter forms for tiles. Entries that contain sample values (numbers, times, dates) show the wording and the German number format; build them from fixture values with format strings.",
- "count": 531,
+ "about": "Export of the Figma variable collection 'Strings' (modes English and Deutsch) of the page 'RYFT · Direction', 2026-12-13. 531 entries: 527 checked against Figma by checksum on 2026-12-12, the four strings of the Welcome pages 2 and 3 added on 2026-12-13. Four About you consent sheet strings were added for Direction round 4. The 24 wearable and connection addendum strings were added on 2026-12-15 and two superseded Garmin strings were removed. Figma keys are the variable names. Keys ending in _tile are shorter forms for tiles. Entries that contain sample values (numbers, times, dates) show the wording and the German number format; build them from fixture values with format strings.",
+ "count": 557,
  "strings": {
   "12_vs_prior_7d": {
    "en": "+12% vs. prior 7d",
@@ -105,6 +105,22 @@
   "access_export_and_deletion_are_available_in_": {
    "en": "Access, export and deletion are available in Profile → Privacy and data.",
    "de": "Auskunft, Export und Löschung findest du unter Profil → Datenschutz und Daten."
+  },
+  "about_you_consent_allow": {
+   "en": "Allow",
+   "de": "Erlauben"
+  },
+  "about_you_consent_estimates": {
+   "en": "They help estimate your RYFT Age and your energy use at rest.",
+   "de": "Die Angaben helfen, dein RYFT Age und deinen Energieverbrauch in Ruhe zu schätzen."
+  },
+  "about_you_consent_title": {
+   "en": "Sex and weight",
+   "de": "Geschlecht und Gewicht"
+  },
+  "about_you_consent_zones": {
+   "en": "Your sex and weight are stored with your RYFT account.",
+   "de": "Dein Geschlecht und dein Gewicht werden in deinem RYFT-Konto gespeichert."
   },
   "account": {
    "en": "Account",
@@ -217,6 +233,10 @@
   "any_muscle_soreness": {
    "en": "Any muscle soreness?",
    "de": "Muskelkater?"
+  },
+  "arrives_on_garmin_schedule": {
+   "en": "Data arrives on Garmin’s schedule.",
+   "de": "Daten kommen im Rhythmus von Garmin an."
   },
   "as_of_sat_dec_12": {
    "en": "As of Sat, Dec 12",
@@ -354,9 +374,9 @@
    "en": "Chicken bowl, quinoa, vegetables",
    "de": "Hähnchen-Bowl, Quinoa, Gemüse"
   },
-  "choose_everything_you_use_you_can_change_it_": {
-   "en": "Choose everything you use. You can change it later.",
-   "de": "Wähle alles, was du nutzt. Du kannst es später ändern."
+  "choose_the_one_you_wear_most": {
+   "en": "Choose the one you wear most. You can add more later.",
+   "de": "Wähle das Gerät, das du am meisten trägst. Weitere kannst du später hinzufügen."
   },
   "coach_note": {
    "en": "Coach note",
@@ -374,13 +394,41 @@
    "en": "Connect another device",
    "de": "Weiteres Gerät verbinden"
   },
+  "connect_cancelled_note": {
+   "en": "The sign-in was cancelled or took too long. Nothing was shared.",
+   "de": "Die Anmeldung wurde abgebrochen oder hat zu lange gedauert. Es wurde nichts geteilt."
+  },
+  "connect_garmin_deletes": {
+   "en": "RYFT then deletes what Garmin sent.",
+   "de": "RYFT löscht dann, was Garmin gesendet hat."
+  },
   "connect_garmin_directly": {
    "en": "Connect Garmin directly",
    "de": "Garmin direkt verbinden"
   },
+  "connect_garmin_lead": {
+   "en": "Sleep and overnight HRV arrive straight from Garmin Connect, from today on.",
+   "de": "Schlaf und nächtliche HRV kommen ab heute direkt von Garmin Connect."
+  },
+  "connect_suunto_deletes": {
+   "en": "RYFT then deletes what Suunto sent.",
+   "de": "RYFT löscht dann, was Suunto gesendet hat."
+  },
+  "connect_suunto_directly": {
+   "en": "Connect Suunto directly",
+   "de": "Suunto direkt verbinden"
+  },
+  "connect_suunto_lead": {
+   "en": "Your data arrives straight from Suunto, from today on.",
+   "de": "Deine Daten kommen ab heute direkt von Suunto."
+  },
   "connected": {
    "en": "Connected",
    "de": "Verbunden"
+  },
+  "connections_full_note": {
+   "en": "We open more places step by step. Until then RYFT reads your Garmin data through Apple Health.",
+   "de": "Wir geben nach und nach mehr Plätze frei. Bis dahin liest RYFT deine Garmin-Daten über Apple Health."
   },
   "consent": {
    "en": "Consent",
@@ -401,6 +449,14 @@
   "continue_to_garmin_connect": {
    "en": "Continue to Garmin Connect",
    "de": "Weiter zu Garmin Connect"
+  },
+  "continue_to_suunto": {
+   "en": "Continue to Suunto",
+   "de": "Weiter zu Suunto"
+  },
+  "continue_with_apple_health": {
+   "en": "Continue with Apple Health",
+   "de": "Weiter mit Apple Health"
   },
   "continue_with_google": {
    "en": "Continue with Google",
@@ -586,6 +642,10 @@
    "en": "Fat",
    "de": "Fett"
   },
+  "finishing_the_connection": {
+   "en": "Finishing the connection",
+   "de": "Verbindung wird abgeschlossen"
+  },
   "follows_your_iphone": {
    "en": "Follows your iPhone",
    "de": "Folgt deinem iPhone"
@@ -626,6 +686,10 @@
    "en": "From this RYFT estimates",
    "de": "Daraus schätzt RYFT"
   },
+  "from_today_on": {
+   "en": "From today on",
+   "de": "Ab heute"
+  },
   "from_your_check_in_last_night_and_recent_tra": {
    "en": "From your check-in, last night and recent training.",
    "de": "Aus Check-in, letzter Nacht und Training."
@@ -649,6 +713,26 @@
   "g_day": {
    "en": "g/day",
    "de": "g/Tag"
+  },
+  "garmin_connected_lead": {
+   "en": "New nights and workouts now arrive straight from Garmin Connect. Next, allow Apple Health for your history.",
+   "de": "Neue Nächte und Workouts kommen jetzt direkt von Garmin Connect. Erlaube als Nächstes Apple Health für deinen Verlauf."
+  },
+  "garmin_connections_full": {
+   "en": "Garmin connections are full right now",
+   "de": "Garmin-Verbindungen sind gerade voll"
+  },
+  "garmin_is_connected": {
+   "en": "Garmin is connected",
+   "de": "Garmin ist verbunden"
+  },
+  "garmin_not_connected": {
+   "en": "Garmin isn’t connected",
+   "de": "Garmin ist nicht verbunden"
+  },
+  "garmin_sign_in_page": {
+   "en": "Garmin’s sign-in page",
+   "de": "Anmeldeseite von Garmin"
   },
   "general": {
    "en": "General",
@@ -746,6 +830,10 @@
    "en": "Hike",
    "de": "Wanderung"
   },
+  "history_from_apple_health": {
+   "en": "Your history still comes from Apple Health.",
+   "de": "Dein Verlauf kommt weiterhin aus Apple Health."
+  },
   "how_did_you_sleep": {
    "en": "How did you sleep?",
    "de": "Wie hast du geschlafen?"
@@ -797,10 +885,6 @@
   "in_bed_by_22_50_for_a_full_night": {
    "en": "In bed by 22:50 for a full night.",
    "de": "Bis 22:50 im Bett für eine volle Nacht."
-  },
-  "in_profile_devices_and_sync": {
-   "en": "In Profile → Devices and sync.",
-   "de": "Unter Profil → Geräte und Sync."
   },
   "in_range": {
    "en": "In range",
@@ -1081,6 +1165,10 @@
   "never_sold": {
    "en": "Never sold",
    "de": "Nie verkauft"
+  },
+  "never_writes_suunto": {
+   "en": "RYFT never writes to your Suunto account.",
+   "de": "RYFT schreibt nie in dein Suunto-Konto."
   },
   "new": {
    "en": "New",
@@ -1530,6 +1618,10 @@
    "en": "Search activities",
    "de": "Aktivitäten suchen"
   },
+  "secure_sheet_note": {
+   "en": "Garmin shows this page in a secure browser sheet. Closing it changes nothing.",
+   "de": "Garmin zeigt diese Seite in einem sicheren Browser-Fenster. Schließen ändert nichts."
+  },
   "see_how_long_and_how_well_you_slept_and_when": {
    "en": "See how long and how well you slept, and when to go to bed for the morning you want.",
    "de": "Sieh, wie lange und wie gut du geschlafen hast und wann du für deinen Morgen ins Bett solltest."
@@ -1565,6 +1657,10 @@
   "showing_your_last_sync_tap_to_try_again": {
    "en": "Showing your last sync. Tap to try again.",
    "de": "Letzter Stand. Tippen zum Wiederholen."
+  },
+  "sign_in_at_garmin_note": {
+   "en": "You sign in at Garmin and choose what to share. RYFT never sees your password.",
+   "de": "Du meldest dich bei Garmin an und wählst, was du teilst. RYFT sieht dein Passwort nie."
   },
   "sign_in_didn_t_complete": {
    "en": "Sign-in didn’t complete",
@@ -1602,10 +1698,6 @@
    "en": "Sleep",
    "de": "Schlaf"
   },
-  "sleep_and_hrv_arrive_straight_from_garmin_co": {
-   "en": "Sleep and HRV arrive straight from Garmin Connect, without the detour through Apple Health.",
-   "de": "Schlaf und HRV kommen direkt von Garmin Connect, ohne Umweg über Apple Health."
-  },
   "sleep_and_recover_better": {
    "en": "Sleep and recover better",
    "de": "Besser schlafen und erholen"
@@ -1617,6 +1709,10 @@
   "sleep_heart_rate_hrv_and_workouts": {
    "en": "Sleep, heart rate, HRV and workouts.",
    "de": "Schlaf, Herzfrequenz, HRV und Workouts."
+  },
+  "sleep_heart_rate_workouts": {
+   "en": "Sleep, heart rate and workouts.",
+   "de": "Schlaf, Herzfrequenz und Workouts."
   },
   "sleep_heart_rate_workouts_and_activity_from_": {
    "en": "Sleep, heart rate, workouts and activity from Apple Health and connected devices, and only after you consent.",
@@ -1749,6 +1845,10 @@
   "take_a_look": {
    "en": "Take a look",
    "de": "Ansehen"
+  },
+  "takes_a_moment_keep_open": {
+   "en": "This takes a moment. Keep RYFT open.",
+   "de": "Das dauert einen Moment. Lass RYFT geöffnet."
   },
   "target_150_min": {
    "en": "TARGET 150 min",

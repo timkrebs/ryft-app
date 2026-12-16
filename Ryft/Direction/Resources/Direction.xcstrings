@@ -205,40 +205,6 @@
         }
       }
     },
-    "about_you_body_consent" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Einwilligung für Geschlecht und Gewicht"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Consent for sex and weight"
-          }
-        }
-      }
-    },
-    "about_you_body_consent_detail" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geschlecht und Gewicht sind freiwillig. Wenn du sie angibst, verarbeitet RYFT sie nach dieser Datenschutzerklärung."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sex and weight are optional. If you enter them, RYFT processes them under this policy."
-          }
-        }
-      }
-    },
     "about_you_choose_birth_year" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -256,6 +222,74 @@
         }
       }
     },
+    "about_you_consent_allow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlauben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow"
+          }
+        }
+      }
+    },
+    "about_you_consent_estimates" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Angaben helfen, dein RYFT Age und deinen Energieverbrauch in Ruhe zu schätzen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They help estimate your RYFT Age and your energy use at rest."
+          }
+        }
+      }
+    },
+    "about_you_consent_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschlecht und Gewicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sex and weight"
+          }
+        }
+      }
+    },
+    "about_you_consent_zones" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Geschlecht und dein Gewicht werden in deinem RYFT-Konto gespeichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your sex and weight are stored with your RYFT account."
+          }
+        }
+      }
+    },
     "about_you_estimate_unavailable" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -269,23 +303,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose a birth year to see your estimates."
-          }
-        }
-      }
-    },
-    "about_you_kept_on_device" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Änderungen bleiben vorerst auf diesem Gerät."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your changes are kept on this device for now."
           }
         }
       }
@@ -1092,6 +1109,23 @@
         }
       }
     },
+    "arrives_on_garmin_schedule" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daten kommen im Rhythmus von Garmin an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data arrives on Garmin’s schedule."
+          }
+        }
+      }
+    },
     "as_of_date" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1816,19 +1850,19 @@
         }
       }
     },
-    "choose_everything_you_use_you_can_change_it_" : {
+    "choose_the_one_you_wear_most" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wähle alles, was du nutzt. Du kannst es später ändern."
+            "value" : "Wähle das Gerät, das du am meisten trägst. Weitere kannst du später hinzufügen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose everything you use. You can change it later."
+            "value" : "Choose the one you wear most. You can add more later."
           }
         }
       }
@@ -1969,6 +2003,40 @@
         }
       }
     },
+    "connect_cancelled_note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anmeldung wurde abgebrochen oder hat zu lange gedauert. Es wurde nichts geteilt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sign-in was cancelled or took too long. Nothing was shared."
+          }
+        }
+      }
+    },
+    "connect_garmin_deletes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT löscht dann, was Garmin gesendet hat."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT then deletes what Garmin sent."
+          }
+        }
+      }
+    },
     "connect_garmin_directly" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1986,6 +2054,74 @@
         }
       }
     },
+    "connect_garmin_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlaf und nächtliche HRV kommen ab heute direkt von Garmin Connect."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleep and overnight HRV arrive straight from Garmin Connect, from today on."
+          }
+        }
+      }
+    },
+    "connect_suunto_deletes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT löscht dann, was Suunto gesendet hat."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT then deletes what Suunto sent."
+          }
+        }
+      }
+    },
+    "connect_suunto_directly" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suunto direkt verbinden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect Suunto directly"
+          }
+        }
+      }
+    },
+    "connect_suunto_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Daten kommen ab heute direkt von Suunto."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your data arrives straight from Suunto, from today on."
+          }
+        }
+      }
+    },
     "connected" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1999,6 +2135,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connected"
+          }
+        }
+      }
+    },
+    "connections_full_note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir geben nach und nach mehr Plätze frei. Bis dahin liest RYFT deine Garmin-Daten über Apple Health."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We open more places step by step. Until then RYFT reads your Garmin data through Apple Health."
           }
         }
       }
@@ -2033,23 +2186,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Checked"
-          }
-        }
-      }
-    },
-    "consent_minimum_age" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Du musst mindestens 16 Jahre alt sein, um RYFT zu nutzen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You must be at least 16 to use RYFT."
           }
         }
       }
@@ -2152,6 +2288,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Continue to Garmin Connect"
+          }
+        }
+      }
+    },
+    "continue_to_suunto" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter zu Suunto"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue to Suunto"
+          }
+        }
+      }
+    },
+    "continue_with_apple_health" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter mit Apple Health"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue with Apple Health"
           }
         }
       }
@@ -3162,6 +3332,23 @@
         }
       }
     },
+    "finishing_the_connection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbindung wird abgeschlossen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finishing the connection"
+          }
+        }
+      }
+    },
     "follows_your_iphone" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3477,6 +3664,23 @@
         }
       }
     },
+    "from_today_on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ab heute"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From today on"
+          }
+        }
+      }
+    },
     "from_your_check_in_last_night_and_recent_tra" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3592,6 +3796,91 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "g/day"
+          }
+        }
+      }
+    },
+    "garmin_connected_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Nächte und Workouts kommen jetzt direkt von Garmin Connect. Erlaube als Nächstes Apple Health für deinen Verlauf."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New nights and workouts now arrive straight from Garmin Connect. Next, allow Apple Health for your history."
+          }
+        }
+      }
+    },
+    "garmin_connections_full" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin-Verbindungen sind gerade voll"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin connections are full right now"
+          }
+        }
+      }
+    },
+    "garmin_is_connected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin ist verbunden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin is connected"
+          }
+        }
+      }
+    },
+    "garmin_not_connected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin ist nicht verbunden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin isn’t connected"
+          }
+        }
+      }
+    },
+    "garmin_sign_in_page" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anmeldeseite von Garmin"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin’s sign-in page"
           }
         }
       }
@@ -4000,6 +4289,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hike"
+          }
+        }
+      }
+    },
+    "history_from_apple_health" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Verlauf kommt weiterhin aus Apple Health."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your history still comes from Apple Health."
           }
         }
       }
@@ -5159,6 +5465,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No sleep recorded for this night yet"
+          }
+        }
+      }
+    },
+    "live_no_sleep_stages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diese Nacht sind keine Schlafphasen verfügbar"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No sleep stages available for this night"
           }
         }
       }
@@ -6471,6 +6794,23 @@
         }
       }
     },
+    "never_writes_suunto" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT schreibt nie in dein Suunto-Konto."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT never writes to your Suunto account."
+          }
+        }
+      }
+    },
     "new" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7025,23 +7365,6 @@
         }
       }
     },
-    "onboarding_all_set_profile" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verwalte Verbindungen und Datenschutz im Profil."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Manage connections and privacy in Profile."
-          }
-        }
-      }
-    },
     "onboarding_all_set_today" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7106,23 +7429,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sex and weight are optional. If you enter them, RYFT processes them under this policy."
-          }
-        }
-      }
-    },
-    "onboarding_what_ryft_reads" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Was RYFT liest"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What RYFT reads"
           }
         }
       }
@@ -9444,6 +9750,23 @@
         }
       }
     },
+    "secure_sheet_note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin zeigt diese Seite in einem sicheren Browser-Fenster. Schließen ändert nichts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin shows this page in a secure browser sheet. Closing it changes nothing."
+          }
+        }
+      }
+    },
     "see_how_long_and_how_well_you_slept_and_when" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9648,6 +9971,23 @@
         }
       }
     },
+    "sign_in_at_garmin_note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du meldest dich bei Garmin an und wählst, was du teilst. RYFT sieht dein Passwort nie."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You sign in at Garmin and choose what to share. RYFT never sees your password."
+          }
+        }
+      }
+    },
     "sign_in_didn_t_complete" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9801,23 +10141,6 @@
         }
       }
     },
-    "sleep_and_hrv_arrive_straight_from_garmin_co" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Schlaf und HRV kommen direkt von Garmin Connect, ohne Umweg über Apple Health."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sleep and HRV arrive straight from Garmin Connect, without the detour through Apple Health."
-          }
-        }
-      }
-    },
     "sleep_and_recover_better" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9865,6 +10188,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sleep, heart rate, HRV and workouts."
+          }
+        }
+      }
+    },
+    "sleep_heart_rate_workouts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlaf, Herzfrequenz und Workouts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleep, heart rate and workouts."
           }
         }
       }
@@ -10732,6 +11072,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Take a look"
+          }
+        }
+      }
+    },
+    "takes_a_moment_keep_open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das dauert einen Moment. Lass RYFT geöffnet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This takes a moment. Keep RYFT open."
           }
         }
       }
