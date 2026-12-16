@@ -229,8 +229,8 @@ struct PushMessageTests {
 
     @Test func categoriesIncludeTheLocalBedtimeReminder() {
         let ids = Set(PushCategories.all.map(\.identifier))
-        #expect(ids == ["MORNING_SCORE", "SESSION_SCORED", "PR", "SYNC_STALE", "COACH_GUARDRAIL", "ACTIVITY_SCORED", "BEDTIME",
-                        "JOURNAL_REMINDER", "WAKE"])
+        #expect(ids == ["MORNING_SCORE", "SESSION_SCORED", "PR", "SYNC_STALE", "COACH_GUARDRAIL", "MORNING_NO_NIGHT",
+                        "RYFT_GENERIC", "ACTIVITY_SCORED", "BEDTIME", "JOURNAL_REMINDER", "WAKE"])
         // No actions yet: a tap opens the app.
         let withActions = PushCategories.all.filter { !$0.actions.isEmpty }
         #expect(withActions.isEmpty)
@@ -379,7 +379,7 @@ struct PushRegistrarTests {
         await push.refresh()
         #expect(notifier.registeredForRemote)
         #expect(Set(notifier.categories.map(\.identifier)) == Set(PushCategories.ids).subtracting(["COACH_GUARDRAIL"]))
-        #expect(notifier.categories.count == 8)
+        #expect(notifier.categories.count == 10)
     }
 
     /// Review S-1: behind the invite gate the platform refuses the `POST`, and the token iOS hands over may still be an
