@@ -87,6 +87,6 @@ struct DirectionConsentGate: View {
                          policy: Text("read_the_privacy_policy", tableName: "Direction"), version: "preview",
                          error: DirectionGateError(message: nil), policyFailure: nil, retry: nil, reconsentCrashChoice: nil,
                          busy: false, loadPolicy: {}, openPolicy: {}, agree: { _, _ in })
-        .preferredColorScheme(.light)
+        .preferredColorScheme(DirectionTheme.colorScheme)
 }
 #endif
