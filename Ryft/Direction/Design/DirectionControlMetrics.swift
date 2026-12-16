@@ -43,6 +43,7 @@ enum DirectionControlMetrics {
     static let singleLineInkOffset: CGFloat = -1
     static let selectHeight: CGFloat = 56
     static let selectTwoLinesHeight: CGFloat = 68
+    static let navigateIcon: CGFloat = 20 // 208:2019 and 208:2027
     static let mark: CGFloat = 24
     static let checkRadius: CGFloat = 7
     static let checkIcon: CGFloat = 16

@@ -37,22 +37,4 @@ enum DirectionGateCopy {
             selection: selection.map { $0 == .optedIn }, disabled: disabled, answer: answer)
     }
 
-    static var healthPoints: [DirectionGatePoint] {
-        [
-            .init(icon: .pulse, title: Text("What RYFT reads"),
-                  detail: Text("""
-                               Heart rate, HRV, resting heart rate, breathing rate, blood oxygen, VO₂ max, steps, active energy, sleep and workouts. \
-                               RYFT writes nothing to Apple Health unless you turn on saving strength workouts.
-                               """)),
-            .init(icon: .shield, title: Text("Where it goes"),
-                  detail: Text("To your RYFT account, where the scores are calculated. Never used for advertising, never sold.")),
-            .init(icon: .sliders, title: Text("You decide"),
-                  detail: Text("You can change what RYFT reads later in the Health app, and delete your account and data in Profile.")),
-            .init(icon: .phone, title: Text("On the next screen"),
-                  detail: Text("""
-                               iOS lists the data types RYFT can read. Tap Turn On All. \
-                               If you switch any off, some scores stay empty, and RYFT can't see which ones you refused.
-                               """)),
-        ]
-    }
 }

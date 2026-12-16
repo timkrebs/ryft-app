@@ -46,8 +46,6 @@ struct DirectionOnboardingPage: View {
     let handlers: DirectionOnboardingActions
     let metrics = DirectionOnboardingMetrics.self
     @Environment(\.accessibilityReduceMotion) var reduceMotion
-    @Environment(\.locale) var locale
-    @Environment(\.directionComingSoon) var comingSoon
 
     init(route: DirectionOnboardingRoute, data: DirectionOnboardingData, flow: Binding<DirectionOnboardingFlow>, signInFailed: Bool,
          handlers: DirectionOnboardingActions) {
@@ -65,14 +63,26 @@ struct DirectionOnboardingPage: View {
                 flow.back()
             }
         }
-        DirectionOnboardingFrame(route: route, back: back) {
-            if route == .welcome {
-                DirectionOnboardingWelcome(page: $flow.welcomePage)
-            } else {
-                details
+        if route == .wear {
+            DirectionWearGate(back: back) { choice in
+                withTransaction(\.disablesAnimations, reduceMotion) {
+                    flow.chooseWearable(choice, directChoices: Set(DirectionWearable.directProviders))
+                }
             }
-        } actions: {
-            actions
+        } else if route == .direct {
+            DirectionDirectTrackerGate(choice: flow.wearable ?? .garmin, proceed: {
+                withTransaction(\.disablesAnimations, reduceMotion) { flow.advance(from: .direct) }
+            }, back: { back?() })
+        } else {
+            DirectionOnboardingFrame(route: route, back: back) {
+                if route == .welcome {
+                    DirectionOnboardingWelcome(page: $flow.welcomePage)
+                } else {
+                    details
+                }
+            } actions: {
+                actions
+            }
         }
     }
 
@@ -86,18 +96,14 @@ struct DirectionOnboardingPage: View {
 
     @ViewBuilder private var details: some View {
         switch route {
-        case .welcome: EmptyView()
+        case .welcome, .wear, .direct: EmptyView()
         case .account: DirectionOnboardingRows(items: data.promises)
-        case .consent, .goal, .aboutYou, .wear: DirectionOnboardingChoices(route: route, data: data, flow: $flow)
-        case .direct: DirectionOnboardingRows(items: data.garmin)
+        case .consent, .goal, .aboutYou: DirectionOnboardingChoices(route: route, data: data, flow: $flow)
         case .noDevice: DirectionOnboardingRows(items: data.noDevice)
         case .appleHealth: DirectionOnboardingHealth()
         case .connected:
             DirectionOnboardingRows(items: data.connected)
-            Text(String(DirectionDetailFormat.text("scores_sharpen_over_first_nights", data.nights)))
-                .directionText(.labelParagraph).foregroundStyle(DirectionColor.muted)
-                .multilineTextAlignment(.center).padding(.horizontal, metrics.subtitleInset - DirectionSpacing.controlPadding)
-                .padding(.top, DirectionSpacing.controlPadding)
+            DirectionConnectionCalibrationNote(nights: data.nights)
         case .notifications:
             VStack(spacing: metrics.sampleGap) {
                 ForEach(data.notifications.indices, id: \.self) { index in
@@ -131,13 +137,20 @@ struct DirectionOnboardingFrame<Details: View, Actions: View>: View {
     var progressStep: Int?
     var headingID: String?
     var connectionConfirmed = true
+    var reservesTwoTitleLines = false
+    var detailGap: CGFloat?
+    var actionBottomInset: CGFloat = 0
+    var actionBottomOutset: CGFloat = 0
     @ViewBuilder let details: () -> Details
     @ViewBuilder let actions: () -> Actions
     private let metrics = DirectionOnboardingMetrics.self
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         GeometryReader { viewport in
+            // Use room below the footer for extra copy while keeping the primary action in its original slot.
+            let outset = min(actionBottomOutset, max(0, viewport.safeAreaInsets.bottom - metrics.rowGap))
             ScrollView {
                 VStack(spacing: 0) {
                     if route == .welcome {
@@ -148,12 +161,15 @@ struct DirectionOnboardingFrame<Details: View, Actions: View>: View {
                         details().padding(.horizontal, DirectionSpacing.controlPadding)
                     }
                     Spacer(minLength: metrics.rowGap)
-                    actions().padding(.horizontal, DirectionSpacing.controlPadding)
+                    actions()
+                        .padding(.horizontal, DirectionSpacing.controlPadding)
+                        .padding(.bottom, actionBottomInset)
                 }
-                .frame(minHeight: viewport.size.height)
+                .frame(minHeight: viewport.size.height + outset)
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
+            .padding(.bottom, -outset)
         }
         .padding(.top, route == .welcome ? 0 : -DirectionCoverMetrics.headerLift)
         .foregroundStyle(DirectionColor.carbon)
@@ -188,6 +204,7 @@ struct DirectionOnboardingFrame<Details: View, Actions: View>: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier(headingID ?? "direction.onboarding." + route.rawValue)
             .padding(.horizontal, metrics.titleInset)
+            .frame(minHeight: reservesTwoTitleLines ? twoTitleLines : nil, alignment: .top)
             .padding(.bottom, metrics.titleSubtitleGap)
             Group {
                 if let lead {
@@ -197,10 +214,15 @@ struct DirectionOnboardingFrame<Details: View, Actions: View>: View {
                 }
             }
             .foregroundStyle(DirectionColor.muted)
-            .padding(.horizontal, metrics.subtitleInset)
-            .padding(.bottom, layout.detailGap)
+            .padding(.horizontal, route == .consent && lead == nil ? metrics.consentSubtitleInset : metrics.subtitleInset)
+            .padding(.bottom, detailGap ?? layout.detailGap)
         }
         .multilineTextAlignment(.center)
+    }
+
+    private var twoTitleLines: CGFloat? {
+        let style = DirectionTextStyle.titleLarge
+        return style.lineHeight(atSize: style.scaledSize(for: typeSize)).map { 2 * $0 }
     }
 
     private var completionColor: Color {
@@ -237,7 +259,7 @@ struct DirectionOnboardingFrame<Details: View, Actions: View>: View {
                     .overlay { Circle().strokeBorder(DirectionColor.cloud, lineWidth: metrics.linkRim) }
             }
             .padding(.top, metrics.rowGap)
-            .accessibilityElement(children: .ignore).accessibilityLabel(Text("connect_garmin_directly", tableName: "Direction"))
+            .accessibilityHidden(true)
         default: Color.clear.frame(height: 0)
         }
     }
@@ -247,7 +269,6 @@ struct DirectionOnboardingFrame<Details: View, Actions: View>: View {
 struct DirectionConnectedCounts: View {
     let rows: [DirectionOnboardingRow]
     let complete: Bool
-    @Environment(\.locale) private var locale
 
     init(rows: [DirectionOnboardingRow], complete: Bool) {
         self.rows = rows
@@ -256,16 +277,15 @@ struct DirectionConnectedCounts: View {
 
     var body: some View {
         DirectionOnboardingRows(items: rows)
-        VStack(spacing: DirectionOnboardingMetrics.smallGap) {
-            Text(String(DirectionDetailFormat.text("scores_sharpen_over_first_nights", locale: locale, Int64(7))))
+        DirectionConnectionCalibrationNote()
+        if !complete {
+            Text("import_counts_pending", tableName: "Direction")
                 .directionText(.labelParagraph)
-            if !complete {
-                Text("import_counts_pending", tableName: "Direction").directionText(.labelParagraph)
-            }
+                .foregroundStyle(DirectionColor.muted)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, DirectionOnboardingMetrics.subtitleInset - DirectionSpacing.controlPadding)
+                .padding(.top, DirectionOnboardingMetrics.smallGap)
         }
-        .foregroundStyle(DirectionColor.muted)
-        .multilineTextAlignment(.center)
-        .padding(.top, DirectionSpacing.controlPadding)
     }
 
     static func rows(sleepNights: Int, workouts: Int, heartRateDays: Int, complete: Bool) -> [DirectionOnboardingRow] {
@@ -294,9 +314,9 @@ struct DirectionOnboardingRows: View {
     }
 
     @ViewBuilder private func readout(_ row: DirectionOnboardingRow) -> some View {
-        let view = DirectionSettingsRow(row.title, icon: row.icon, subtitle: row.subtitle, formattedValue: row.countText(locale: locale),
+        let view = DirectionSettingsRow(row.title, icon: row.icon, subtitle: row.subtitle, formattedValue: row.readoutText(locale: locale),
                                         tint: row.tint ?? DirectionColor.carbon, tile: row.tint?.opacity(metrics.listTintOpacity) ?? DirectionColor.cloud,
-                                        accessory: .readout)
+                                        accessory: .readout, iconSize: row.iconSize)
         if let count = row.spokenCount(locale: locale) {
             view.accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(row.title, tableName: "Direction"))
@@ -307,6 +327,26 @@ struct DirectionOnboardingRows: View {
     }
 }
 
+struct DirectionConnectionCalibrationNote: View {
+    var nights = DirectionOnboardingCopy.calibrationNights
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        Text(String(DirectionOnboardingCopy.calibrationNote(locale: locale, nights: nights)))
+            .directionText(.labelParagraph)
+            .foregroundStyle(DirectionColor.muted)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, DirectionOnboardingMetrics.subtitleInset - DirectionSpacing.controlPadding)
+            .padding(.top, DirectionSpacing.controlPadding)
+    }
+}
+
+#if DEBUG
+#Preview("Connection calibration note") {
+    DirectionConnectionCalibrationNote().directionPresented()
+}
+#endif
+
 extension DirectionOnboardingFrame {
     // The six English frame boxes leave one word on their last line. Fit that break
     // at the proposed width, allowing the entire translation to reflow at larger sizes.
@@ -315,7 +355,7 @@ extension DirectionOnboardingFrame {
         if fitsLastWord, locale.language.languageCode == .english {
             let copy = String(localized: String.LocalizationValue(key), table: "Direction", locale: locale)
             ViewThatFits(in: .horizontal) {
-                label.directionText(style).fixedSize()
+                if route != .goal { label.directionText(style).fixedSize() }
                 if let space = copy.lastIndex(of: " ") {
                     Text(String(copy[..<space] + "\n" + copy[copy.index(after: space)...])).directionText(style).fixedSize()
                 }

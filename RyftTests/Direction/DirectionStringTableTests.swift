@@ -225,7 +225,7 @@ struct DirectionStringTableTests {
         let extra = try json("scripts/direction-strings-extra.json")
         let exported = Set(try #require(source["strings"] as? [String: Any]).keys)
         let prototype = Set(try #require(extra["strings"] as? [String: Any]).keys)
-        #expect(exported.count == 531)
+        #expect(exported.count == 556)
         #expect(exported.isDisjoint(with: prototype))
         let formats = try json("scripts/direction-strings-formats.json")
         let dropped: Set<String> = [
@@ -243,9 +243,27 @@ struct DirectionStringTableTests {
         #expect(catalog["sourceLanguage"] as? String == "en")
         let keys = Set(try Self.catalogStrings().keys)
         let expected = try Self.expectedKeys()
-        #expect(keys.count == 689, "the catalog holds \(keys.count) keys")
+        #expect(keys.count == 710, "the catalog holds \(keys.count) keys")
         #expect(keys.subtracting(expected).sorted().isEmpty, "unexpected catalog keys: \(keys.subtracting(expected).sorted())")
         #expect(expected.subtracting(keys).sorted().isEmpty, "keys missing from the catalog: \(expected.subtracting(keys).sorted())")
+    }
+
+    @Test func directionAboutYouConsentCopyIsBilingual() throws {
+        let catalog = try Self.catalogStrings()
+        let copy = [
+            "about_you_consent_title": ("Sex and weight", "Geschlecht und Gewicht"),
+            "about_you_consent_zones": ("Your sex and weight are stored with your RYFT account.",
+                                      "Dein Geschlecht und dein Gewicht werden in deinem RYFT-Konto gespeichert."),
+            "about_you_consent_estimates": ("They help estimate your RYFT Age and your energy use at rest.",
+                                          "Die Angaben helfen, dein RYFT Age und deinen Energieverbrauch in Ruhe zu schätzen."),
+            "about_you_consent_allow": ("Allow", "Erlauben"),
+            "not_now": ("Not now", "Nicht jetzt"),
+        ]
+        for (key, (english, german)) in copy {
+            let translations = try #require(catalog[key]?["localizations"] as? [String: [String: [String: String]]])
+            #expect(translations["en"]?["stringUnit"]?["value"] == english)
+            #expect(translations["de"]?["stringUnit"]?["value"] == german)
+        }
     }
 
     @Test("Every key has English and German, translated, never stale; every plural has one and other in both")

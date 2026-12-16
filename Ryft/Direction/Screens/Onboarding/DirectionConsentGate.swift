@@ -4,15 +4,13 @@ struct DirectionConsentGate: View {
     let header: DirectionGateHeader
     let title: Text?
     let lead: Text?
-    let earlierConsent: String?
+    let earlierConsent: Text?
     let policy: Text
     let version: String?
     let error: DirectionGateError
     let policyFailure: Text?
     let retry: DirectionGateLink?
-    let crashChoice: DirectionCrashReportsChoices
-    let offersCrashChoice: Bool
-    let needsCrashAnswer: Bool
+    let reconsentCrashChoice: DirectionCrashReportsChoices?
     let busy: Bool
     let loadPolicy: () async -> Void
     let openPolicy: () -> Void
@@ -22,7 +20,7 @@ struct DirectionConsentGate: View {
     @State private var anonymousUsage = false
 
     private var canAgree: Bool {
-        processHealth && version != nil && (!offersCrashChoice || !needsCrashAnswer)
+        processHealth && version != nil && reconsentCrashChoice == nil
     }
 
     var body: some View {
@@ -34,8 +32,8 @@ struct DirectionConsentGate: View {
                 choice("share_anonymous_usage_data", subtitle: "optional_helps_improve_ryft", selection: $anonymousUsage)
                     .accessibilityIdentifier("consent.analytics")
                 footnote
-                if let earlierConsent { DirectionGateNote(text: Text(String(earlierConsent))) }
-                if offersCrashChoice { crashChoice }
+                if let earlierConsent { DirectionGateNote(text: earlierConsent) }
+                if let reconsentCrashChoice { reconsentCrashChoice }
                 error
                 if let policyFailure {
                     DirectionGateNote(text: policyFailure).accessibilityIdentifier("consent.policyFailure")
@@ -75,12 +73,20 @@ struct DirectionConsentGate: View {
     }
 
     private var footnote: some View {
-        VStack(spacing: DirectionOnboardingMetrics.smallGap) {
-            DirectionGateNote(text: Text("you_can_withdraw_either_one_in_profile_priva", tableName: "Direction"), style: .labelParagraph)
-            DirectionGateNote(text: Text("consent_minimum_age", tableName: "Direction"), style: .labelParagraph)
-        }
-        .multilineTextAlignment(.center)
-        .padding(.horizontal, DirectionOnboardingMetrics.subtitleInset - DirectionSpacing.controlPadding)
-        .padding(.top, DirectionOnboardingMetrics.sampleGap)
+        DirectionGateNote(text: Text("you_can_withdraw_either_one_in_profile_priva", tableName: "Direction"), style: .labelParagraph)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, DirectionOnboardingMetrics.subtitleInset - DirectionSpacing.controlPadding)
+            .padding(.top, DirectionOnboardingMetrics.sampleGap)
+            .accessibilityIdentifier("consent.withdrawal")
     }
 }
+
+#if DEBUG
+#Preview {
+    DirectionConsentGate(header: DirectionGateHeader(step: 2, back: {}), title: nil, lead: nil, earlierConsent: nil,
+                         policy: Text("read_the_privacy_policy", tableName: "Direction"), version: "preview",
+                         error: DirectionGateError(message: nil), policyFailure: nil, retry: nil, reconsentCrashChoice: nil,
+                         busy: false, loadPolicy: {}, openPolicy: {}, agree: { _, _ in })
+        .preferredColorScheme(DirectionTheme.colorScheme)
+}
+#endif

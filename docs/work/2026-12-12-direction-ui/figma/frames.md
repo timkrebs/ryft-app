@@ -43,20 +43,20 @@ column; `—` = not read yet.
 | 31 | How RYFT scores | `138:1698` | Profile pages | 5 | read · #118/#119 |
 | 32 | Help and feedback | `138:1769` | Profile pages | 5 | read · #120/#121 |
 | 33 | Legal text | `138:1827` | Profile pages | 5 | read · #122/#123 |
-| 34 | 1 · Welcome (1 of 3) | `132:591` | Onboarding | 6 + follow-up | original #124/#125 · [second read #327/#328](frames/132-591-v2.tsx) · [taps and swipe #329](frames/132-591-v2.interactions.md) |
-| 34b | 1 · Welcome (2 of 3) | `167:1873` | Onboarding | follow-up | [read #330/#331](frames/167-1873.tsx) |
-| 34c | 1 · Welcome (3 of 3) | `167:1947` | Onboarding | follow-up | [read #332/#333](frames/167-1947.tsx) |
-| 35 | 2 · Account | `132:653` | Onboarding | 6 | read · #126/#127 |
-| 36 | 3 · Consent | `132:749` | Onboarding | 6 | read · #128/#129 |
-| 37 | 4 · Goal | `132:795` | Onboarding | 6 | read · #130/#131 |
-| 38 | 5 · About you | `132:850` | Onboarding | 6 | read · #132/#133 |
-| 39 | 6 · What do you wear | `132:898` | Onboarding | 6 | read · #134/#135 |
-| 40 | 7a · Direct connection | `132:962` | Onboarding | 6 | read · #136/#137 |
-| 41 | 7b · No device | `132:1028` | Onboarding | 6 | read · #138/#139 |
-| 42 | 8 · Apple Health | `132:1088` | Onboarding | 6 | read · #140/#141 |
-| 43 | 9 · Connected | `132:1154` | Onboarding | 6 | read · #142/#143 |
-| 44 | 10 · Notifications | `132:1212` | Onboarding | 6 | read · #144/#145 |
-| 45 | 11 · All set | `132:1262` | Onboarding | 6 | read · #146/#147 |
+| 34 | 1 · Welcome (1 of 3) | `132:591` | Onboarding | 6 + follow-up | original #124/#125 · [second read #327/#328](frames/132-591-v2.tsx) · [taps and swipe #329](frames/132-591-v2.interactions.md) · [sweep screenshot #410](frames/132-591-v2.png) · [interactions #420](frames/132-591-v2.interactions.md) |
+| 34b | 1 · Welcome (2 of 3) | `167:1873` | Onboarding | follow-up | [read #330/#331](frames/167-1873.tsx) · [sweep screenshot #411](frames/167-1873.png) · [interactions #427](frames/167-1873.interactions.md) |
+| 34c | 1 · Welcome (3 of 3) | `167:1947` | Onboarding | follow-up | [read #332/#333](frames/167-1947.tsx) · [sweep screenshot #412](frames/167-1947.png) · [interactions #428](frames/167-1947.interactions.md) |
+| 35 | 2 · Account | `132:653` | Onboarding | 6 | read · #126/#127 · [sweep screenshot #413](frames/132-653.png) · [interactions #429](frames/132-653.interactions.md) |
+| 36 | 3 · Consent | `132:749` | Onboarding | 6 | read · #389/#390/#391 |
+| 37 | 4 · Goal | `132:795` | Onboarding | 6 | read · #130/#131 · [sweep screenshot #414](frames/132-795.png) · [interactions #421](frames/132-795.interactions.md) |
+| 38 | 5 · About you | `132:850` | Onboarding | 6 | read · #385/#387, interactions #386 |
+| 39 | 6 · What do you wear | `132:898` | Onboarding | 6 | refreshed · [#397](frames/132-898.tsx) / [#400](frames/132-898.png) / [#403](frames/132-898.interactions.md) |
+| 40 | 7a · Direct connection | `132:962` | Onboarding | 6 | refreshed · #393/#394/#395 |
+| 41 | 7b · No device | `132:1028` | Onboarding | 6 | read · #138/#139 · [sweep screenshot #415](frames/132-1028.png) · [interactions #422](frames/132-1028.interactions.md) |
+| 42 | 8 · Apple Health | `132:1088` | Onboarding | 6 | read · #140/#141 · [sweep screenshot #416](frames/132-1088.png) · [interactions #423](frames/132-1088.interactions.md) |
+| 43 | 9 · Connected | `132:1154` | Onboarding | 6 | read · #142/#143 · [sweep screenshot #417](frames/132-1154.png) · [interactions #424](frames/132-1154.interactions.md) |
+| 44 | 10 · Notifications | `132:1212` | Onboarding | 6 | read · #144/#145 · [sweep screenshot #418](frames/132-1212.png) · [interactions #425](frames/132-1212.interactions.md) |
+| 45 | 11 · All set | `132:1262` | Onboarding | 6 | read · #146/#147 · [sweep screenshot #419](frames/132-1262.png) · [interactions #426](frames/132-1262.interactions.md) |
 | 46 | No device · Today (morning) | `139:1231` | No device · Loading and other states | 7 | read · #149/#150 · [taps #261](frames/139-1231.interactions.md) |
 | 47 | No device · Morning check-in | `139:1318` | No device · Loading and other states | 7 | read · #151/#152 · [taps #262](frames/139-1318.interactions.md) |
 | 48 | No device · Add sleep | `139:1376` | No device · Loading and other states | 7 | read · #153/#154 · [taps #263](frames/139-1376.interactions.md) |
@@ -109,6 +109,19 @@ Compared like the English ones (owner prompt, Verification 4), in the slice of t
 | G7 | Recovery detail (DE) | `148:2495` | `133:841` | 4 | read · #83/#84 |
 | G8 | Today · Announcement (DE) | `157:2137` | `157:1782` | 9 | read · #321/#322 |
 | G9 | Today · What's new (DE) | `157:2265` | `157:1948` | 9 | read · #323/#324 |
+
+## Round 4 additions
+
+| Frame or component variant | Node | Context | Screenshot | Interaction |
+|---|---|---|---|---|
+| Select row · Navigate · One line | `208:2015` | [#398](components/208-2015.tsx) | [#401](components/208-2015.png) | [#404](components/208-2015.interactions.md) |
+| Select row · Navigate · Two lines | `208:2022` | [#399](components/208-2022.tsx) | [#402](components/208-2022.png) | [#405](components/208-2022.interactions.md) |
+| Connect 1 · Suunto · Data card | `209:2023` | [#406](frames/209-2023.tsx) | [#407](frames/209-2023.png) | [#408](frames/209-2023.interactions.md) |
+| Connect 2 · Sign in at the provider | `209:2097` | [#431](frames/209-2097.tsx) | [#432](frames/209-2097.png) | [#433](frames/209-2097.interactions.md) |
+| Connect 3 · Connecting | `209:2178` | [#434](frames/209-2178.tsx) | [#435](frames/209-2178.png) | [#436](frames/209-2178.interactions.md) |
+| Connect 4 · Connected | `209:2256` | [#437](frames/209-2256.tsx) | [#438](frames/209-2256.png) | [#439](frames/209-2256.interactions.md) |
+| Connect 5 · Not connected | `209:2337` | [#440](frames/209-2337.tsx) | [#441](frames/209-2337.png) | [#442](frames/209-2337.interactions.md) |
+| Connect 6 · Provider is full | `209:2411` | [#443](frames/209-2411.tsx) | [#444](frames/209-2411.png) | [#445](frames/209-2411.interactions.md) |
 
 ## Sections
 

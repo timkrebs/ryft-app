@@ -20,7 +20,7 @@ struct DirectionCalibratingScore: View {
             }
             .padding(.horizontal, DirectionSpacing.controlPadding).padding(.top, DirectionSpacing.cardPadding)
             .padding(.bottom, typeSize.isAccessibilitySize ? DirectionTodayMetrics.cardInset : 0)
-            .frame(minHeight: DirectionTodayMetrics.scoreHeight, alignment: .topLeading)
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: DirectionTodayMetrics.scoreHeight, maxHeight: .infinity, alignment: .topLeading)
         }.accessibilityElement(children: .combine)
     }
 

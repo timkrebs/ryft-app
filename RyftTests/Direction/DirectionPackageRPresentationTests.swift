@@ -151,7 +151,7 @@ struct DirectionPackageRPresentationTests {
         let receipts = DirectionLiveMilestone.connection(Self.connectionStatus(on: date, latest: latest, coverage: nil),
                                                          locale: locale, timeZone: calendar.timeZone)
         #expect(receipts.complete == nil && receipts.rows.count == 1)
-        #expect(receipts.rows.first?.count == nil && receipts.rows.first?.subtitle != nil)
+        #expect(receipts.rows.first?.count == nil && receipts.rows.first?.value == "Dec 16, 2026")
         let german = Locale(identifier: "de_DE")
         for complete in [false, true] {
             let coverage = ImportCoverage(from: day, to: day, sleepNights: 22, workouts: 1_234, heartRateDays: 28, complete: complete)

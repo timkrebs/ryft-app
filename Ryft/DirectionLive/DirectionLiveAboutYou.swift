@@ -8,12 +8,22 @@ struct DirectionLiveAboutYou: View {
     let header: DirectionGateHeader
     let isCurrent: () -> Bool
 
+    struct ConsentRequest: Identifiable, Equatable {
+        let id = UUID()
+        let field: DirectionAboutYouField
+        let version: String?
+    }
+
     struct Draft {
         var year: Int?
         var sex: String?
         var weightEdit: String?
         var baseline: OnboardingCoordinator.AboutYouBaseline
-        var consentVersion: String?
+        var consentRequest: ConsentRequest?
+        var consentBusy = false
+        var consentFailed = false
+        var openAfterConsent: ConsentRequest?
+        var openedField: DirectionAboutYouField?
         var saving = false
         var saveFailed = false
 
@@ -44,31 +54,44 @@ struct DirectionLiveAboutYou: View {
     private var offersBodyDetails: Bool { model.user?.servesBodyFields == true }
     private var weight: String { draft.weight(locale: locale) }
     private var weightKg: Double? { BodyWeight.parse(weight, locale: locale) }
-    private var weightIsInvalid: Bool { offersBodyDetails && !weight.isEmpty && weightKg == nil }
-    private var consentVersion: String? { draft.consentVersion == model.policyVersion ? draft.consentVersion : nil }
-    private var canSave: Bool { draft.year != nil && (consentVersion == nil || !weightIsInvalid) }
+    private var weightIsInvalid: Bool { !weight.isEmpty && weightKg == nil }
+    private var editingVersion: String? { model.directionBodyDetailsEditingVersion }
+    private var canSave: Bool { draft.year != nil && (editingVersion == nil || !weightIsInvalid) }
+    private var isCurrentAboutYou: Bool { isCurrent() && model.ownsCurrentAccount && model.flowStep == .aboutYou }
 
     var body: some View {
         DirectionAboutYouGate(header: header, years: model.bodySettings.birthYears, year: $draft.year,
                               bodyDetails: offersBodyDetails ? bodyDetails : nil, units: Self.units(locale: locale),
                               maxHeartRate: draft.year.map { model.aboutYouMaxHeartRate(for: $0) },
                               sleepMinutes: model.user.map { _ in model.bodySettings.sleepBase },
-                              keepsBodyDetailsOnDevice: offersBodyDetails && model.bodySettings.keepsBodyDetailsOnDevice,
-                              error: error, continueTitle: DirectionGateCopy.continueTitle,
+                              error: draft.saveFailed ? saveError : .init(message: nil), continueTitle: DirectionGateCopy.continueTitle,
                               busy: draft.saving || model.isWorking, canSave: canSave, save: submit)
-            .safariSheet($legal)
-            .task(id: offersBodyDetails) {
-                guard offersBodyDetails, isCurrent() else { return }
-                if let kg = await model.bodyDetailsPrefillWeight(), !Task.isCancelled, isCurrent() {
-                    draft.prefillWeight(kg, source: model.bodySettings.weightSource)
-                }
-                if !Task.isCancelled, isCurrent() { await model.loadPolicyIfMissing() }
+            .sheet(item: $draft.consentRequest, onDismiss: openConsentedField) { request in
+                DirectionBodyDetailsConsentSheet(busy: draft.consentBusy || model.isWorking,
+                                                 error: draft.consentFailed ? saveError : .init(message: nil),
+                                                 openPolicy: { if isCurrentConsent(request) { legal = model.policyPage } },
+                                                 allow: { allow(request) }, deferConsent: { deferConsent(request) })
+                    .safariSheet($legal)
+                    .directionPresented()
+                    .presentedRoot()
             }
-            .onChange(of: model.policyVersion) { _, _ in draft.consentVersion = nil }
+            .task(id: offersBodyDetails) {
+                if offersBodyDetails, isCurrentAboutYou { await model.loadPolicyIfMissing() }
+            }
+            .task(id: model.directionBodyDetailsGrantVersion) {
+                guard let version = model.directionBodyDetailsGrantVersion, isCurrentAboutYou,
+                      let kg = await model.bodyDetailsPrefillWeight(), !Task.isCancelled, isCurrentAboutYou,
+                      version == model.directionBodyDetailsGrantVersion else { return }
+                draft.prefillWeight(kg, source: model.bodySettings.weightSource)
+            }
+            .onChange(of: model.policyVersion) { _, _ in
+                clearConsentPresentation()
+            }
             // The page can be built while the coordinator still holds the previous account's user (class 3):
             // another account's /me replaces the whole draft, never merges into it.
-            .onChange(of: model.user?.id) { old, new in
-                if old != new { draft = Draft(baseline: model.directionAboutYouBaseline) }
+            .onChange(of: model.user?.id) { _, _ in
+                draft = Draft(baseline: model.directionAboutYouBaseline)
+                legal = nil
             }
     }
 
@@ -84,22 +107,78 @@ struct DirectionLiveAboutYou: View {
                                   weightSpoken: weightKg.map { Text("\(BodyWeight.number($0, locale: locale)) kilograms") }
                                       ?? (weight.isEmpty ? Text("about_you_not_set", tableName: "Direction") : Text(verbatim: weight)),
                                   weightError: weightIsInvalid ? BodyWeight.rangeMessage : nil,
-                                  consentVersionAvailable: model.policyVersion != nil, consentsToBodyDetails: consentVersion != nil,
-                                  toggleConsent: { draft.consentVersion = consentVersion == nil ? model.policyVersion : nil },
-                                  openPolicy: { if isCurrent() { legal = model.policyPage } })
+                                  canEdit: editingVersion != nil, openedField: $draft.openedField, open: open)
     }
 
-    private var error: DirectionGateError {
-        if draft.saveFailed, model.errorMessage == nil {
-            return DirectionGateError(message: String(localized: "about_you_save_failed", table: "Direction", locale: locale))
+    private func open(_ field: DirectionAboutYouField) {
+        guard isCurrentAboutYou, offersBodyDetails, !model.isWorking, !draft.saving, draft.consentRequest == nil else { return }
+        if editingVersion != nil {
+            draft.openedField = field
+        } else {
+            draft.consentFailed = false
+            draft.consentRequest = ConsentRequest(field: field, version: model.policyVersion)
         }
-        return model.directionGateError
+    }
+
+    private func isCurrentConsent(_ request: ConsentRequest) -> Bool {
+        isCurrentAboutYou && draft.consentRequest == request && model.policyVersion == request.version
+    }
+
+    private func allow(_ request: ConsentRequest) {
+        guard isCurrentConsent(request), !draft.consentBusy, !model.isWorking else { return }
+        draft.consentBusy = true
+        draft.consentFailed = false
+        Task {
+            guard isCurrentConsent(request) else { return }
+            let saved: Bool
+            if let version = request.version {
+                saved = await model.prepareDirectionBodyDetails(shown: version, isCurrent: { isCurrentConsent(request) })
+            } else {
+                await model.loadPolicyIfMissing()
+                saved = false
+            }
+            guard isCurrentConsent(request) else { return }
+            draft.consentBusy = false
+            draft.consentFailed = !saved
+            if saved {
+                draft.openAfterConsent = request
+                draft.consentRequest = nil
+            }
+        }
+    }
+
+    private func deferConsent(_ request: ConsentRequest) {
+        guard isCurrentConsent(request), !draft.consentBusy, !model.isWorking else { return }
+        clearConsentPresentation()
+    }
+
+    private func clearConsentPresentation() {
+        draft.consentRequest = nil
+        draft.consentBusy = false
+        draft.consentFailed = false
+        draft.openAfterConsent = nil
+        draft.openedField = nil
+        legal = nil
+    }
+
+    private func openConsentedField() {
+        guard let request = draft.openAfterConsent else { return }
+        draft.openAfterConsent = nil
+        if isCurrentAboutYou, let version = request.version, editingVersion == version {
+            draft.openedField = request.field
+        }
+    }
+
+    private var saveError: DirectionGateError {
+        model.errorMessage == nil
+            ? DirectionGateError(message: String(localized: "about_you_save_failed", table: "Direction", locale: locale))
+            : model.directionGateError
     }
 
     private func submit() {
-        guard isCurrent(), canSave, !draft.saving, !model.isWorking else { return }
+        guard isCurrentAboutYou, canSave, !draft.saving, !model.isWorking, draft.consentRequest == nil else { return }
         let sent = draft
-        let version = consentVersion
+        let version = editingVersion
         draft.saving = true
         draft.saveFailed = false
         Task {
@@ -115,21 +194,15 @@ struct DirectionLiveAboutYou: View {
     static func save(model: OnboardingCoordinator, isCurrent: () -> Bool, locale: Locale,
                      year: Int?, sex: String?, weight: String, baseline: OnboardingCoordinator.AboutYouBaseline? = nil,
                      consentVersion: String? = nil) async -> Bool {
-        guard let year, isCurrent(), model.ownsCurrentAccount, model.flowStep == .aboutYou, !model.isWorking else { return false }
+        guard let year, isCurrent(), model.ownsCurrentAccount, model.flowStep == .aboutYou, !model.isWorking,
+              consentVersion == nil || consentVersion == model.directionBodyDetailsEditingVersion else { return false }
         var baseline = baseline ?? model.directionAboutYouBaseline
         // The displayed weight is rounded to a tenth. A HealthKit value with more precision is still the same prefill.
         baseline.weightKg = baseline.weightKg.map { ($0 * 10).rounded() / 10 }
-        let includesBodyDetails = model.user?.servesBodyFields == true && consentVersion != nil
         let sex = sex.flatMap(Sex.init(rawValue:))
         let kg = BodyWeight.parse(weight, locale: locale)
-        if includesBodyDetails {
-            guard weight.isEmpty || kg != nil else { return false }
-            let addsBodyDetails = (sex != nil && sex != baseline.sex) || (kg != nil && kg != baseline.weightKg)
-            if addsBodyDetails, let consentVersion {
-                guard await model.prepareDirectionBodyDetails(shown: consentVersion, isCurrent: isCurrent), isCurrent() else { return false }
-            }
-        }
+        guard consentVersion == nil || weight.isEmpty || kg != nil else { return false }
         return await model.saveAboutYou(birthYear: year, sex: sex, weightKg: kg, baseline: baseline,
-                                        bodyDetailsVersion: includesBodyDetails ? consentVersion : nil, finishesOnSave: true)
+                                        bodyDetailsVersion: consentVersion, finishesOnSave: true)
     }
 }

@@ -10,7 +10,7 @@ struct DirectionLiveMilestone: View {
 
     @State private var draftGoal: DirectionProfileGoal?
 
-    private var goal: DirectionProfileGoal? { draftGoal ?? DirectionLiveProfile.goalChoice(for: model.user) }
+    private var goal: DirectionProfileGoal? { draftGoal ?? Self.savedChoice(for: model.user) }
 
     init(milestone: OnboardingCoordinator.DirectionMilestone, model: OnboardingCoordinator, isCurrent: @escaping () -> Bool) {
         self.milestone = milestone
@@ -27,18 +27,15 @@ struct DirectionLiveMilestone: View {
     }
 
     private var goalPage: some View {
-        DirectionOnboardingFrame(route: .goal, lead: Text("Choose a goal to save to your profile.")) {
+        DirectionOnboardingFrame(route: .goal) {
             VStack(spacing: DirectionOnboardingMetrics.rowGap) {
-                ForEach(goalChoices, id: \.self) { choice in
+                ForEach(DirectionProfileGoal.prototypeChoices, id: \.self) { choice in
                     DirectionSelectRow(choice.title, kind: .radio, selected: goal == choice) {
                         if isCurrent() { draftGoal = choice }
                     }
                     .disabled(model.isWorking || goalPatch(choice) == nil)
                     .accessibilityIdentifier("onboarding.goal." + choice.rawValue)
                     .accessibilityHint(goalPatch(choice) == nil ? Text("coming_soon", tableName: "Direction") : Text(""))
-                }
-                if model.user?.servesGoalDetail != true {
-                    DirectionGateNote(text: Text("More goals are coming soon."), style: .caption)
                 }
                 model.directionGateError
             }
@@ -56,12 +53,8 @@ struct DirectionLiveMilestone: View {
         }
     }
 
-    private var goalChoices: [DirectionProfileGoal] {
-        let choices = DirectionProfileGoal.prototypeChoices
-        if let saved = DirectionLiveProfile.goalChoice(for: model.user), !choices.contains(saved) {
-            return choices + [saved]
-        }
-        return choices
+    private static func savedChoice(for user: User?) -> DirectionProfileGoal? {
+        DirectionLiveProfile.goalChoice(for: user).flatMap { DirectionProfileGoal.prototypeChoices.contains($0) ? $0 : nil }
     }
 
     private func goalPatch(_ choice: DirectionProfileGoal) -> UserPatch? {
@@ -88,12 +81,21 @@ struct DirectionLiveMilestone: View {
                 DirectionConnectedCounts(rows: connection.rows, complete: complete)
             } else if !connection.rows.isEmpty {
                 DirectionOnboardingRows(items: connection.rows)
+                DirectionConnectionCalibrationNote()
             }
         } actions: {
-            DirectionPrimaryButton("continue") {
-                if isCurrent() { model.reviewDirectionConnection(owner: owner) }
+            VStack(spacing: 0) {
+                DirectionPrimaryButton("continue") {
+                    if isCurrent() { model.reviewDirectionConnection(owner: owner) }
+                }
+                .accessibilityIdentifier("onboarding.connected.continue")
+                if model.firstRunShown.contains(.wear), env.flags.isOn(.devicesSetup), let back {
+                    DirectionSecondaryButton("connect_another_device", action: back)
+                        .disabled(model.isWorking)
+                        .padding(.vertical, DirectionOnboardingMetrics.rowGap)
+                        .accessibilityIdentifier("onboarding.connected.anotherDevice")
+                }
             }
-            .accessibilityIdentifier("onboarding.connected.continue")
         }
         .task(id: pollOwner) {
             guard let pollOwner, isCurrent() else { return }
@@ -109,32 +111,33 @@ struct DirectionLiveMilestone: View {
             return (counts, coverage.complete)
         }
         let latest = status?.latest ?? [:]
-        let format = Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, timeZone: timeZone)
-        func received(_ kind: SourceKind, label: LocalizedStringKey, icon: DirectionIcon) -> DirectionOnboardingRow? {
-            latest[kind.rawValue].map { DirectionOnboardingRow(label, icon, subtitle: $0.formatted(format)) }
+        let format = Date.FormatStyle(locale: locale, timeZone: timeZone).year().month(.abbreviated).day()
+        func received(_ kind: SourceKind, label: LocalizedStringKey, icon: DirectionIcon, tint: Color) -> DirectionOnboardingRow? {
+            latest[kind.rawValue].map { DirectionOnboardingRow(label, icon, value: $0.formatted(format), tint: tint) }
         }
         let receipts: [DirectionOnboardingRow] = [
-            received(.sleep, label: "sleep", icon: .moon),
-            received(.workout, label: "profile_workouts", icon: .dumbbell),
-            received(.hr, label: "onboarding_heart_rate", icon: .heart),
+            received(.sleep, label: "sleep", icon: .moon, tint: DirectionColor.sleep),
+            received(.workout, label: "profile_workouts", icon: .dumbbell, tint: DirectionColor.strain),
+            received(.hr, label: "onboarding_heart_rate", icon: .heart, tint: DirectionColor.recovery),
         ].compactMap { $0 }
         return (receipts, nil)
     }
 
     private var allSet: some View {
-        DirectionOnboardingFrame(route: .allSet, title: model.pendingGate == nil ? nil : Text("Finish setup for now"),
-                                 back: back, backDisabled: model.isWorking) {
-            DirectionOnboardingTimeline(timeline: [
+        let wearable = model.pendingGate == nil && DirectionLiveInputs.hasTracker(model.devices.trackers)
+        return DirectionOnboardingFrame(route: .allSet, title: model.pendingGate == nil ? nil : Text("Finish setup for now")) {
+            DirectionOnboardingTimeline(timeline: wearable ? DirectionOnboardingCopy.wearableTimeline(locale: locale) : [
                 .init(title: String(localized: "Today"), detail: "onboarding_all_set_today"),
                 .init(title: String(localized: "As data arrives"), detail: "onboarding_all_set_data"),
-                .init(title: String(localized: "Any time"), detail: "onboarding_all_set_profile"),
             ])
         } actions: {
-            VStack(spacing: DirectionOnboardingMetrics.smallGap) {
+            VStack(spacing: 0) {
                 Text("ryft_is_not_a_medical_device_and_does_not_re", tableName: "Direction")
                     .directionText(.caption)
                     .foregroundStyle(DirectionColor.muted)
                     .multilineTextAlignment(.center)
+                    .padding(.horizontal, DirectionOnboardingMetrics.subtitleInset - DirectionSpacing.controlPadding)
+                    .frame(maxWidth: .infinity, minHeight: DirectionOnboardingMetrics.medicalSlot, alignment: .top)
                 DirectionPrimaryButton("open_today") {
                     if isCurrent() { model.finishDirectionRun(owner: AccountBinding(env)) }
                 }

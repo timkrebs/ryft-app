@@ -190,6 +190,7 @@ final class OnboardingCoordinator {
     private var directionConnectionReviewed = false
     private var revisitsDirectionConnection = false
     private var returnsToDirectionMilestone = false
+    @ObservationIgnored private(set) lazy var directionWearConnections = DirectConnectionsModel(directionWear: true)
 
     var ownsCurrentAccount: Bool {
         guard let account else { return false }
@@ -205,11 +206,12 @@ final class OnboardingCoordinator {
         }
         guard flowStep == nil, !showsAnalyticsStep, !showsCrashReportsStep, !isDue(.health) else { return nil }
         let confirmedData = syncStatus?.latest.isEmpty == false
-        if revisitsDirectionConnection || (!directionConnectionReviewed &&
-            (directionHealthSetupAnswered || (confirmedData && devices.trackers != [TrackerSelectionStore.iPhone]))) {
+        if !choseNoDirectionWearable,
+           revisitsDirectionConnection || (!directionConnectionReviewed &&
+               (directionHealthSetupAnswered || (confirmedData && devices.trackers != [TrackerSelectionStore.iPhone]))) {
             return .connected
         }
-        if !isDue(.notifications), !isDue(.trackerSetup), firstRunScreen == nil { return .allSet }
+        if !isDue(.notifications), firstRunScreen == nil { return .allSet }
         return nil
     }
 
@@ -281,18 +283,12 @@ final class OnboardingCoordinator {
     }
 
     func directionBackAction(from milestone: DirectionMilestone) -> (() -> Void)? {
-        guard directionMilestone == milestone, pendingGate == nil else { return nil }
-        let destination = lastEditableDirectionStep
-        let returnsToConnection = milestone == .allSet && directionConnectionReviewed
-        guard milestone != .goal, returnsToConnection || destination != nil else { return nil }
+        guard milestone == .connected, directionMilestone == milestone, pendingGate == nil,
+              let destination = lastEditableDirectionStep else { return nil }
         return guardedFirstRunBack { coordinator in
             guard coordinator.directionMilestone == milestone, coordinator.pendingGate == nil else { return }
-            if returnsToConnection {
-                coordinator.revisitsDirectionConnection = true
-            } else if let destination {
-                coordinator.returnsToDirectionMilestone = true
-                coordinator.firstRunReturnPath = [destination]
-            }
+            coordinator.returnsToDirectionMilestone = true
+            coordinator.firstRunReturnPath = [destination]
         }
     }
 
@@ -599,11 +595,17 @@ final class OnboardingCoordinator {
         case .invite, .consent, .aboutYou, .wear: return step.flowStep.map(missing.contains) ?? false
         case .analytics: return env.analytics.showsPrompt
         case .crashReports: return env.crashReporting.showsPrompt
-        case .health: return HealthBootstrap.needsIntro(in: env)
+        case .health:
+            if env.flags.designDirectionLatched, choseNoDirectionWearable { return false }
+            return HealthBootstrap.needsIntro(in: env)
         // The routing's own predicate (`showsNotificationsStep`): the primer is still to be shown on this phone.
         case .notifications: return push?.showsPrimer == true
         case .trackerSetup: return trackerSetupDue
         }
+    }
+
+    private var choseNoDirectionWearable: Bool {
+        ownsCurrentAccount && wearAsked && devices.trackers == [TrackerSelectionStore.iPhone]
     }
 
     /// The counted screen RootView shows now, in its order; nil on the splash, the tabs, a sheet and outside a first run.
@@ -1102,6 +1104,7 @@ final class OnboardingCoordinator {
         directionConnectionReviewed = false
         revisitsDirectionConnection = false
         returnsToDirectionMilestone = false
+        if env.flags.designDirectionLatched { directionWearConnections.setAccount(nil) }
         switchCheck = nil
         switchWarning = nil
         firstRunShown = []
@@ -1177,7 +1180,8 @@ final class OnboardingCoordinator {
     /// (`/v1/me` only): consent to this version there is the `204` that didn't come, recorded settled; otherwise
     /// `consentUnansweredMessage` (trying again is safe: a repeat keeps the first `granted_at`).
     @discardableResult
-    func agree(shown: String? = nil, bodyDetailsNamed: Bool? = nil, onRecorded: @MainActor () -> Void = {}) async -> Bool {
+    func agree(shown: String? = nil, bodyDetailsNamed: Bool? = nil, maySend: @escaping @MainActor () -> Bool = { true },
+               onRecorded: @MainActor () -> Void = {}) async -> Bool {
         guard let version = policyVersion, shown == nil || shown == version else { return false }
         // A step's request is out, or this version's agreement is being confirmed with the step gone (the re-read below
         // doesn't hold `isWorking`): this tap sends nothing, and the agree line counts it.
@@ -1211,6 +1215,8 @@ final class OnboardingCoordinator {
             do {
                 try await self.failingFast {
                     try await self.env.auth.withBoundAccount(going.binding) {
+                        guard self.policyVersion == version else { throw PolicyChangedOnScreen() }
+                        guard maySend() else { throw CancellationError() }
                         try await self.api.consent(policyVersion: version, appVersion: AppInfo.version)
                     }
                 }
@@ -1355,19 +1361,31 @@ final class OnboardingCoordinator {
         var weightSource: WeightSource?
     }
 
-    func prepareDirectionBodyDetails(shown version: String, isCurrent: () -> Bool) async -> Bool {
+    var directionBodyDetailsGrantVersion: String? {
+        guard ownsCurrentAccount, user?.servesBodyFields == true, !withdrawalHolds, consent.coversBodyDetails(of: user) else { return nil }
+        return policyVersion
+    }
+
+    var directionBodyDetailsEditingVersion: String? {
+        guard ownsCurrentAccount, user?.servesBodyFields == true, !withdrawalHolds else { return nil }
+        if consent.consentCurrentWithoutBodyDetails(of: user) { return policyVersion }
+        return directionBodyDetailsGrantVersion
+    }
+
+    func prepareDirectionBodyDetails(shown version: String, isCurrent: @escaping @MainActor () -> Bool) async -> Bool {
         guard isCurrent(), ownsCurrentAccount, flowStep == .aboutYou, user?.servesBodyFields == true,
               version == policyVersion, !withdrawalHolds else { return false }
         // The body editor can keep values in memory if this version predates named consent.
-        if consent.coversBodyDetails(of: user) || consent.consentCurrentWithoutBodyDetails(of: user) { return true }
+        if directionBodyDetailsEditingVersion == version { return true }
         guard ConsentState.namesProfileBody(version) else { return false }
         if let pending = consent.pendingAgreement, pending.version == version {
             // Confirm the recorded consent before deciding whether a separate named agreement is still needed.
             _ = try? await state.repository.readUserBack(since: pending.at)
             guard isCurrent(), ownsCurrentAccount, flowStep == .aboutYou, version == policyVersion, !withdrawalHolds else { return false }
-            if consent.coversBodyDetails(of: user) { return true }
+            if directionBodyDetailsGrantVersion == version { return true }
         }
-        return await agree(shown: version, bodyDetailsNamed: true)
+        guard await agree(shown: version, bodyDetailsNamed: true, maySend: isCurrent), isCurrent() else { return false }
+        return directionBodyDetailsGrantVersion == version
     }
 
     /// The birth year keeps its own write. Direction finishes on save and requires the policy version shown for body edits.
@@ -1784,9 +1802,16 @@ extension OnboardingCoordinator {
         finishWear()
     }
 
-    func finishDirectionWithoutDevice(owner: AccountBinding) {
-        guard owner.isCurrent(in: env), !env.auth.isLeaving, flowStep == .wear else { return }
-        answerWear([TrackerSelectionStore.iPhone])
+    func saveDirectionWear(_ id: String, owner: AccountBinding) -> Bool {
+        guard env.flags.designDirectionLatched, ownsCurrentAccount, owner.isCurrent(in: env), flowStep == .wear,
+              TrackerCatalog.bundled.tracker(id) != nil else { return false }
+        devices.setDirectionWear(id)
+        return true
+    }
+
+    func finishDirectionWear(owner: AccountBinding) {
+        guard env.flags.designDirectionLatched, ownsCurrentAccount, owner.isCurrent(in: env), flowStep == .wear else { return }
+        finishWear()
     }
 
     /// "What do you wear?" is answered or skipped for good on this phone; Profile → Devices & sync changes it.
@@ -1820,7 +1845,7 @@ extension OnboardingCoordinator {
     }
 
     private var trackerSetupDue: Bool {
-        env.flags.isOn(.devicesSetup) && !trackerSetupDone && !setupTrackers.isEmpty
+        !env.flags.designDirectionLatched && env.flags.isOn(.devicesSetup) && !trackerSetupDone && !setupTrackers.isEmpty
     }
 
     var canStartFirstSync: Bool {

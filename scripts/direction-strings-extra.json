@@ -1,13 +1,5 @@
 {
   "strings": {
-    "about_you_body_consent": {
-      "en": "Consent for sex and weight",
-      "de": "Einwilligung für Geschlecht und Gewicht"
-    },
-    "about_you_body_consent_detail": {
-      "en": "Sex and weight are optional. If you enter them, RYFT processes them under this policy.",
-      "de": "Geschlecht und Gewicht sind freiwillig. Wenn du sie angibst, verarbeitet RYFT sie nach dieser Datenschutzerklärung."
-    },
     "about_you_choose_birth_year": {
       "en": "Choose your birth year",
       "de": "Wähle dein Geburtsjahr"
@@ -15,10 +7,6 @@
     "about_you_estimate_unavailable": {
       "en": "Choose a birth year to see your estimates.",
       "de": "Wähle ein Geburtsjahr, um deine Schätzwerte zu sehen."
-    },
-    "about_you_kept_on_device": {
-      "en": "Your changes are kept on this device for now.",
-      "de": "Deine Änderungen bleiben vorerst auf diesem Gerät."
     },
     "about_you_not_set": {
       "en": "Not set",
@@ -112,10 +100,6 @@
       "en": "Checked",
       "de": "Ausgewählt"
     },
-    "consent_minimum_age": {
-      "en": "You must be at least 16 to use RYFT.",
-      "de": "Du musst mindestens 16 Jahre alt sein, um RYFT zu nutzen."
-    },
     "consent_policy_load_failed": {
       "en": "The privacy policy couldn't load. Try again to continue.",
       "de": "Die Datenschutzerklärung konnte nicht geladen werden. Versuche es erneut, um fortzufahren."
@@ -159,6 +143,10 @@
     "import_counts_pending": {
       "en": "Still importing. These are the counts so far.",
       "de": "Der Import läuft noch. Das sind die Zahlen bis jetzt."
+    },
+    "in_profile_devices_and_sync": {
+      "en": "In Profile → Devices and sync.",
+      "de": "Unter Profil → Geräte und Sync."
     },
     "info": {
       "en": "Info",
@@ -247,6 +235,10 @@
     "live_no_sleep_for_night": {
       "en": "No sleep recorded for this night yet",
       "de": "Für diese Nacht ist noch kein Schlaf erfasst"
+    },
+    "live_no_sleep_stages": {
+      "en": "No sleep stages available for this night",
+      "de": "Für diese Nacht sind keine Schlafphasen verfügbar"
     },
     "live_no_strain_for_day": {
       "en": "No strain recorded for this day",
@@ -356,10 +348,6 @@
       "en": "Your scores appear once enough data reaches RYFT.",
       "de": "Deine Werte erscheinen, sobald RYFT genug Daten erhalten hat."
     },
-    "onboarding_all_set_profile": {
-      "en": "Manage connections and privacy in Profile.",
-      "de": "Verwalte Verbindungen und Datenschutz im Profil."
-    },
     "onboarding_all_set_today": {
       "en": "Open Today to see what’s available.",
       "de": "Öffne Heute und sieh, was verfügbar ist."
@@ -375,10 +363,6 @@
     "onboarding_optional_body_details": {
       "en": "Sex and weight are optional. If you enter them, RYFT processes them under this policy.",
       "de": "Geschlecht und Gewicht sind freiwillig. Wenn du sie angibst, verarbeitet RYFT sie gemäß dieser Datenschutzerklärung."
-    },
-    "onboarding_what_ryft_reads": {
-      "en": "What RYFT reads",
-      "de": "Was RYFT liest"
     },
     "optimal_load_range": {
       "en": "Optimal %1$@ – %2$@",
