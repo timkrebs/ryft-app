@@ -200,8 +200,8 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/SourcePackages
-          # The same hosted key as the test job's (AppleDouble entries in the Mac's archive, see there).
-          key: spm-${{ runner.os }}-hosted-${{ hashFiles('Ryft.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          # The same hosted key as the test job's (AppleDouble entries in the Mac's archive, see there), work path too.
+          key: spm-${{ runner.os }}-hosted-${{ github.workspace }}-${{ hashFiles('Ryft.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       - name: Build for testing
         # As in the test job: ad hoc signing, strict warnings, every compile error in one run. A simulator of its own
         # (created, not booted) so the build is for its one architecture, as the test jobs' devices are.
@@ -383,8 +383,9 @@ jobs:
     # The free pool's Unit + UISmoke run (GATE below) is the jobs above; this job is then their gate on ubuntu.
     runs-on: ${{ (needs.changes.outputs.code == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) || (github.event_name == 'schedule' && vars.MAC_POOL == 'free') || (vars.MAC_POOL == 'free' && inputs.runner != 'avrea' && !(github.event_name == 'workflow_dispatch' && inputs.plans != 'pr'))) && 'ubuntu-latest' || inputs.runner == 'avrea' && 'avrea-macos-27-8-vcpu' || vars.MAC_POOL == 'free' && 'macos-26' || (github.event_name == 'pull_request' && vars.PR_POOL != 'mac') && 'avrea-macos-27-8-vcpu' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
     # GitHub's free macos-26 (MAC_POOL=free) has 3 cores: more time for a manual Full run there, the same per-test
-    # limits. The hosted verdict needs only enough time to check results and coverage.
-    timeout-minutes: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && (github.event_name == 'workflow_dispatch' && inputs.plans != 'pr' && 180 || 5) || 75 }}
+    # limits. The hosted verdict needs only enough time to check results and coverage. The Mac's 100 leaves room for the
+    # test step's 65 on a runner under 32 GB (ci-test.sh runs the shards one at a time there).
+    timeout-minutes: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && (github.event_name == 'workflow_dispatch' && inputs.plans != 'pr' && 180 || 5) || 100 }}
     env:
       FORK: ${{ needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
       # MAC_POOL=free (docs/CI.md → Free runner): the nightly is the Mac's, and it is off.
@@ -499,7 +500,10 @@ jobs:
           # The free macos-26 keeps a cache of its own: the archive the Mac and Avrea save carries macOS AppleDouble
           # entries, which GitHub's image unpacked as `._*.h` files beside posthog-ios's libwebp headers, and its module
           # failed to build ("source file is not valid UTF-8", run 47328389840).
-          key: spm-${{ runner.os }}-${{ env.POOL == 'free' && 'hosted-' || '' }}${{ hashFiles('Ryft.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          # The work path is in the key: SwiftPM's workspace state in build/SourcePackages holds absolute paths, so the
+          # MacBook's archive on an EC2 Mac (/Users/ec2-user/…) found no Sentry.xcframework (run 49575204944). Runners
+          # with the same path (the two EC2 Macs) share a cache.
+          key: spm-${{ runner.os }}-${{ env.POOL == 'free' && 'hosted-' || '' }}${{ github.workspace }}-${{ hashFiles('Ryft.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       - name: Earlier simulators
         # The devices an earlier job on the Mac left behind when it died before its cleanup: only runs whose lock is
         # gone or stale (docs/CI.md → Runners).
@@ -546,8 +550,10 @@ jobs:
         id: tests
         if: env.RUN == 'true' && env.FULL != 'true'
         # About 20 min on the Mac with the UI shards after the unit shards; main's two steps one after the other took 36.
-        # The free macos-26 (3 cores) gets more; each test keeps its own limit (the test plans).
-        timeout-minutes: ${{ env.POOL == 'free' && 120 || 40 }}
+        # The free macos-26 (3 cores) gets more; each test keeps its own limit (the test plans). 65, not 40: on a runner
+        # under 32 GB (the EC2 Macs, 24) the four shards run one after the other, about the sum of their times (unit
+        # 11:07 + 19:09 and UI 10:35 + 9:33 in parallel there, run 49614652245, swapping).
+        timeout-minutes: ${{ env.POOL == 'free' && 120 || 65 }}
         # TestPlans/Unit: parallel, random order, 60 s per test, coverage of Ryft.
         # TestPlans/UISmoke: retries a failing test up to twice.
         # No diagnostics collection: after a failure it waited 600 s on the simulator.
