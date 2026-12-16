@@ -326,7 +326,7 @@ enum PushCategories {
     /// Every category RYFT shows, the server's and the local ones. No actions: a tap already does the one thing each is for
     /// (design.md §7.1).
     static var ids: [String] {
-        NotificationCategory.allCases.map(\.rawValue) + [activityScored, bedtime, journalReminder, wake]
+        NotificationCategory.allCases.map(\.rawValue) + [PushRecipient.morningNoNight, PushRecipient.generic, activityScored, bedtime, journalReminder, wake]
     }
 
     /// With previews hidden iOS shows only this under the app name (no title, no body): what kind it is, never a value, a
@@ -338,37 +338,9 @@ enum PushCategories {
         })
     }
 
+    /// Shared with the notification service extension (`PushRecipient.placeholder`).
     static func placeholder(_ category: String) -> String? {
-        switch category {
-        case NotificationCategory.morningScore.rawValue:
-            String(localized: "HIDDEN_PREVIEW_MORNING_SCORE", defaultValue: "Your morning score is ready",
-                   comment: "Lock screen with previews hidden: a morning score arrived. Shown alone under the app name; no score.")
-        case activityScored:
-            String(localized: "HIDDEN_PREVIEW_ACTIVITY_SCORED", defaultValue: "Activity scored",
-                   comment: "Lock screen with previews hidden: an activity (a run, a ride) was scored. No name, no value.")
-        case NotificationCategory.sessionScored.rawValue:
-            String(localized: "HIDDEN_PREVIEW_SESSION_SCORED", defaultValue: "Strength session scored",
-                   comment: "Lock screen with previews hidden: a logged strength session was scored. No name, no value.")
-        case NotificationCategory.pr.rawValue:
-            String(localized: "HIDDEN_PREVIEW_PR", defaultValue: "New record",
-                   comment: "Lock screen with previews hidden: a new personal record. No exercise, no weight.")
-        case NotificationCategory.syncStale.rawValue:
-            String(localized: "HIDDEN_PREVIEW_SYNC_STALE", defaultValue: "Your data may be behind",
-                   comment: "Lock screen with previews hidden: RYFT hasn't synced for a while (the server's or this iPhone's).")
-        case NotificationCategory.coachGuardrail.rawValue:
-            String(localized: "HIDDEN_PREVIEW_COACH_GUARDRAIL", defaultValue: "Plan update",
-                   comment: "Lock screen with previews hidden: today's coach plan changed (the fuel guardrail). No value, no stance, no number.")
-        case journalReminder:
-            String(localized: "HIDDEN_PREVIEW_JOURNAL_REMINDER", defaultValue: "Journal reminder",
-                   comment: "Lock screen with previews hidden: the journal reminder. No habit names.")
-        case bedtime:
-            String(localized: "HIDDEN_PREVIEW_BEDTIME", defaultValue: "Bedtime reminder",
-                   comment: "Lock screen with previews hidden: the bedtime reminder. No sleep need or goal.")
-        case wake:
-            String(localized: "HIDDEN_PREVIEW_WAKE", defaultValue: "Wake-up time",
-                   comment: "Lock screen with previews hidden: Bedtime & wake's wake notification (below iOS 26). No time.")
-        default: nil
-        }
+        PushRecipient.placeholder(category)
     }
 }
 
@@ -398,7 +370,7 @@ enum PushPresentation {
                                isDemo: Bool) -> Bool {
         // Nobody signed in: nothing here is anyone's (a server alert that arrived after the wipe included).
         guard let currentAccount else { return false }
-        guard isLocal || account != nil else { return true }
+        // A server alert without `ryft.account` could be anyone's: it shows the generic text and opens Today.
         // Demo data hides the account's own, but not the wake notification: it carries no data, and the account's wake
         // time stays set while Demo data is shown (review N-2).
         if isDemo, category != PushCategories.wake { return false }

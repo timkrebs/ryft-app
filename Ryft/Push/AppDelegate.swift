@@ -207,7 +207,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         let request = notification.request
-        let category = request.content.categoryIdentifier
+        let category = PushRecipient.appCategory(request.content.categoryIdentifier)
         let isLocal = !(request.trigger is UNPushNotificationTrigger)
         let account = PushPresentation.account(in: request.content.userInfo)
         willPresent(category: category, isLocal: isLocal, account: account, completion: completionHandler)
@@ -235,7 +235,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let message = PushMessage(userInfo: content.userInfo)
         let isLocal = !(request.trigger is UNPushNotificationTrigger)
         let account = PushPresentation.account(in: content.userInfo)
-        didReceive(message: message, action: actionIdentifier, category: content.categoryIdentifier, isLocal: isLocal,
+        didReceive(message: message, action: actionIdentifier, category: PushRecipient.appCategory(content.categoryIdentifier), isLocal: isLocal,
                    account: account, completion: completionHandler)
     }
 
