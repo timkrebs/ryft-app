@@ -16,20 +16,23 @@ struct DirectionCatchUpBanner: View {
     static let identifier = "direction.sync.banner"
 
     let line: DirectionSyncLine
+    private let now: () -> Date
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(line: DirectionSyncLine) {
+    init(line: DirectionSyncLine, now: @escaping () -> Date = { .now }) {
         self.line = line
+        self.now = now
     }
 
     init(data: DirectionCatchUpData) {
-        line = .catchingUp(syncedTo: data.syncedTo, fraction: data.fraction)
+        self.init(line: .catchingUp(syncedTo: data.syncedTo, fraction: data.fraction))
     }
 
     var body: some View {
+        let referenceDate = now()
         DirectionBannerSurface(tint: DirectionColor.sleep, tile: DirectionSurfaceMetrics.sleepTint) {
             DirectionCloudOutline()
                 .stroke(style: StrokeStyle(lineWidth: DirectionStroke.icon, lineCap: .round, lineJoin: .round))
@@ -38,31 +41,31 @@ struct DirectionCatchUpBanner: View {
             // One row at the default size; the stacked layout only when the row doesn't fit (large Dynamic Type, long German).
             Group {
                 if typeSize.isAccessibilitySize {
-                    stacked
+                    stacked(at: referenceDate)
                 } else {
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: DirectionSurfaceMetrics.iconGap) {
                             title.lineLimit(1).fixedSize(horizontal: true, vertical: false)
                             Spacer(minLength: 0)
-                            syncedTo(alignment: .trailing)
+                            syncedTo(alignment: .trailing, at: referenceDate)
                             progress
                         }
-                        stacked
+                        stacked(at: referenceDate)
                     }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(String(Self.spokenLabel(line, locale: locale, timeZone: timeZone, now: .now))))
+        .accessibilityLabel(Text(String(Self.spokenLabel(line, locale: locale, timeZone: timeZone, now: referenceDate))))
         .accessibilityIdentifier(Self.identifier)
     }
 
-    private var stacked: some View {
+    private func stacked(at referenceDate: Date) -> some View {
         VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.iconGap) {
             title.fixedSize(horizontal: false, vertical: true)
             HStack(spacing: DirectionSurfaceMetrics.iconGap) {
-                syncedTo(alignment: .leading)
+                syncedTo(alignment: .leading, at: referenceDate)
                 progress
             }
         }
@@ -77,14 +80,14 @@ struct DirectionCatchUpBanner: View {
             .contentTransition(reduceMotion ? .identity : .opacity)
     }
 
-    @ViewBuilder private func syncedTo(alignment: HorizontalAlignment) -> some View {
+    @ViewBuilder private func syncedTo(alignment: HorizontalAlignment, at referenceDate: Date) -> some View {
         if let date = line.syncedTo {
             VStack(alignment: alignment, spacing: DirectionSurfaceMetrics.lineGap) {
                 Text("synced_to", tableName: "Direction")
                     .textCase(.uppercase)
                     .directionText(.microStrong)
                     .foregroundStyle(DirectionColor.muted)
-                Text(String(Self.shortTime(date, now: .now, locale: locale, timeZone: timeZone)))
+                Text(String(Self.shortTime(date, now: referenceDate, locale: locale, timeZone: timeZone)))
                     .directionText(.captionStrong)
                     .foregroundStyle(DirectionSurfaceMetrics.bannerTimeTint)
             }

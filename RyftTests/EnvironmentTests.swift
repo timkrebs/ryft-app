@@ -1,3 +1,4 @@
+import Auth
 import Foundation
 import HealthKit
 import Testing
@@ -471,6 +472,31 @@ struct SyncEngineBackgroundTests {
 @Suite("Sync engine: account changes, checkpoints")
 @MainActor
 struct SyncEngineReviewTests {
+    @Test func accountChangeClearsThePreviousSyncErrorBeforeAnotherRun() async throws {
+        let stream = HealthStream.quantity(.heartRate)
+        let health = MockHealthStore(streams: [stream], pages: [stream: [samples(1)]])
+        let api = MockPlatformAPI()
+        api.failNext = APIError.http(500, "upload failed", requestID: "previous-account")
+        let defaults = try #require(UserDefaults(suiteName: "ryft.test.sync-account-change.\(UUID().uuidString)"))
+        let clock = TestClock()
+        let next = UUID()
+        let client = MockAuthClient(session: .preview(), signInSession: .preview(id: next))
+        let auth = AuthService(client: client, settings: Settings(defaults: defaults), defaults: defaults, wipeLocalData: { _ in true },
+                               deleteRemoteAccount: { AccountDeleted(status: "deleted", authUserDeleted: true) },
+                               postAppleAuthorization: { _ in }, now: { clock.now() })
+        let env = AppEnvironment.test(api: api, health: health, clock: clock, auth: auth, defaults: defaults)
+        let sync = SyncService.ungated(env: env)
+        await sync.syncNow()
+        try #require(sync.lastError != nil)
+        try #require(sync.lastErrorDetails?.contains("previous-account") == true)
+
+        try #require(await auth.logIn(email: "alex@example.com", password: "0123456789"))
+        try #require(auth.accountID == next.uuidString)
+        sync.accountChanged()
+
+        #expect(sync.lastError == nil && sync.lastErrorDetails == nil)
+    }
+
     @Test func aWipeDuringARunIsNotUndoneByIt() async {
         let clock = TestClock()
         let health = MockHealthStore(streams: [.quantity(.heartRate)], pages: [.quantity(.heartRate): [samples(2)]])

@@ -186,6 +186,8 @@ final class SyncService {
         isPostingPage = false
         uploadFailure = nil
         healthAccessDenied = false
+        lastError = nil
+        lastErrorDetails = nil
         lastUploadReceipt = nil
         forgetScoringWords()
     }
@@ -323,18 +325,22 @@ final class SyncService {
                 guard let self else { return .gate(.consentRequired) }
                 return await self.gate()
             }
-            // Reads check the account and Apple Health choice. A send also names its already-read stream, so a
-            // weigh-in waiting for credentials or another attempt still needs this account's sharing permission.
+            // Reads check the account and Apple Health choice. Each send rechecks the gate and the consent
+            // under which its page was prepared, including after a withdrawal that has already settled.
             let grant = env.confirmedConsent()
             let withdrawal = env.consent.withdrawalRevision
             let declined: @Sendable (HealthStream?) async throws -> Bool = { @MainActor [weak self] stream in
                 guard let self, owner.isCurrent(in: self.env) else { throw CancellationError() }
                 if self.settings.healthIntroDeclined { return true }
-                guard stream == .quantity(.bodyMass) else { return false }
+                guard let stream else { return false }
                 if let hold = self.gate() { throw SyncEngine.HeldAtGate(gate: hold) }
-                return env.flags.nutritionAccess != .full || !health.allowsBodyMassUpload(for: account)
-                    || grant == nil || env.confirmedConsent() != grant || env.consent.withdrawalRevision != withdrawal
-                    || env.consent.withdrawalUnresolvedSince != nil || env.consent.withdrawalInFlight
+                let isBodyMass = stream == .quantity(.bodyMass)
+                guard env.confirmedConsent() == grant, env.consent.withdrawalRevision == withdrawal,
+                      env.consent.withdrawalUnresolvedSince == nil, !env.consent.withdrawalInFlight,
+                      !isBodyMass || grant != nil else {
+                    throw SyncEngine.HeldAtGate(gate: .gate(.consentRequired))
+                }
+                return isBodyMass && (env.flags.nutritionAccess != .full || !health.allowsBodyMassUpload(for: account))
             }
             let result = try await engine.run(context, gate: gate, declined: declined) { [weak self] event in
                 await self?.apply(event, for: owner)

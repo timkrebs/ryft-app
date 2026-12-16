@@ -160,21 +160,31 @@ struct DirectionSyncLineTests {
         #expect(!DirectionCatchUpBanner.shortTime(today, now: now, locale: german, timeZone: utc).contains("Aug"))
     }
 
-    @Test(arguments: [DirectionSyncLine.updating(lastSynced: .now), .catchingUp(syncedTo: .now, fraction: nil),
-                      .offline(lastSynced: .now), .error(lastSynced: .now)])
-    func todayShowsExactlyOneSyncIndicatorInEveryState(line: DirectionSyncLine) async throws {
+    private nonisolated static let bannerSyncDate = Date(timeIntervalSince1970: 1_786_129_800) // 7 August 2026, 19:10 UTC
+
+    @Test(arguments: [DirectionSyncLine.updating(lastSynced: bannerSyncDate), .catchingUp(syncedTo: bannerSyncDate, fraction: nil),
+                      .offline(lastSynced: bannerSyncDate), .error(lastSynced: bannerSyncDate)], [true, false])
+    func todayShowsExactlyOneSyncIndicatorInEveryState(line: DirectionSyncLine, sameDay: Bool) async throws {
         let fixture = DirectionDeviceFixtures.device
         let content = DirectionUnwiredContent(day: fixture.day, calendar: DirectionDetailFormat.utcCalendar, staleSince: nil,
-                                             requestID: nil, catchUp: DirectionCatchUpData(syncedTo: .now))
+                                             requestID: nil, catchUp: DirectionCatchUpData(syncedTo: Self.bannerSyncDate))
+        let clock = TestClock(now: Self.bannerSyncDate.addingTimeInterval(sameDay ? 3_600 : 21_600))
+        let utc = try #require(TimeZone(secondsFromGMT: 0))
         let today = DirectionToday(data: fixture.today, calendar: content.calendar,
                                    readStatus: DirectionReadStatus(state: .device, data: content, seconds: 0) {},
                                    showsEffort: false, catchUp: content.catchUp)
             .directionTabScroll()
-            .environment(\.directionSyncHeader, DirectionSyncHeader(line: line))
-            .environment(\.locale, Locale(identifier: "en_US"))
+            .environment(\.directionSyncHeader, DirectionSyncHeader(line: line, now: clock.now))
+            .environment(\.locale, Locale(identifier: "en_GB"))
+            .environment(\.timeZone, utc)
+            .presentedRoot()
         try await HostedWindow.run(width: 393, height: 852, today) { window in
             try await window.wait("the banner") { window.nodes().contains { $0.identifier == DirectionCatchUpBanner.identifier } }
-            #expect(window.nodes().filter { $0.identifier == DirectionCatchUpBanner.identifier }.count == 1)
+            let banners = window.nodes().filter { $0.identifier == DirectionCatchUpBanner.identifier }
+            #expect(banners.count == 1)
+            let label = try #require(banners.first?.label)
+            #expect(label.contains("19:10"))
+            #expect(label.contains("7 Aug") == !sameDay)
             let spoken = window.nodes().map(\.label)
             for word in ["Updating", "You’re offline", "You're offline", "Couldn’t update", "Data catching up"] {
                 #expect(spoken.filter { $0.hasPrefix(word) }.count <= 1, "\(word) is said twice")
@@ -188,7 +198,8 @@ struct DirectionSyncLineTests {
         let today = DirectionToday(data: fixture.today, calendar: content.calendar,
                                    readStatus: DirectionReadStatus(state: .device, data: content, seconds: 0) {}, showsEffort: false)
             .directionTabScroll()
-            .environment(\.directionSyncHeader, DirectionSyncHeader(line: .synced(.now)))
+            .environment(\.directionSyncHeader, DirectionSyncHeader(line: .synced(Self.bannerSyncDate)))
+            .presentedRoot()
         try await HostedWindow.run(width: 393, height: 852, today) { window in
             try await window.wait("Today") { window.nodes().contains { $0.identifier == "direction.today.sleep" } }
             #expect(!window.nodes().contains { $0.identifier == DirectionCatchUpBanner.identifier })

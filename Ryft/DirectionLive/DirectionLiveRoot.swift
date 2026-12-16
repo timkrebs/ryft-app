@@ -96,7 +96,7 @@ private struct DirectionLiveShell: View {
                                       profile: Binding(get: { state.showsProfile || state.selectedTab == .profile }, set: showProfile),
                                       actions: actions, liveProfile: profileInput, measurements: measurements)
         let content = shell
-            .environment(\.directionSyncHeader, DirectionSyncHeader(line: reads.canRead ? syncPresentation.line : nil))
+            .environment(\.directionSyncHeader, DirectionSyncHeader(line: reads.canRead ? syncPresentation.line : nil, now: env.clock.now))
             .environment(\.directionRefresh, refreshAction(owner: owner, reads: reads))
             .onChange(of: syncInput, initial: true) { _, input in
                 visibleDay.remember(day, health: health, key: input.key)

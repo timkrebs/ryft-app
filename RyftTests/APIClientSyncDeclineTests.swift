@@ -103,6 +103,46 @@ struct APIClientSyncDeclineTests {
                            osVersion: "iOS 27.1", now: Self.t)
     }
 
+    @MainActor
+    @Test(.timeLimit(.minutes(1)))
+    func withdrawingConsentDuringARetryHoldsTheHeartRatePage() async throws {
+        let clock = TestClock()
+        let api = try await client(tokens: FakeTokens(), sleep: { try await clock.sleep(for: .seconds($0)) })
+        SyncDeclineStubURLProtocol.reset(status: 503, served: try Fixture.data("sync_response"))
+        let health = health()
+        let defaults = try #require(UserDefaults(suiteName: "ryft.test.sync-withdrawal.\(UUID().uuidString)"))
+        let env = AppEnvironment(settings: Settings(defaults: defaults), health: health, liveAPI: api, demoAPI: MockPlatformAPI(),
+                                 auth: .preview(), persistence: TrainStore(inMemory: true), clock: clock, notifier: MockNotifier(),
+                                 flags: StaticFlags([.syncGzip: false]), connectivity: .preview(online: true),
+                                 defaults: defaults, demoOverride: false)
+        let grant = Consent(policyVersion: MockData.policyVersion, grantedAt: clock.now())
+        env.confirmedConsent = { grant }
+        let account = try #require(env.auth.accountID)
+        var engineState = SyncEngineState()
+        engineState.recentDone = true
+        engineState.save(account: account, defaults: defaults)
+        let stream = HealthStream.quantity(.heartRate)
+        let deleted = UUID()
+        PendingDeletions.add([deleted], stream: stream, account: account, defaults: defaults)
+        let sync = SyncService.ungated(env: env)
+        let upload = Task { try await sync.upload() }
+        defer { upload.cancel() }
+        try #require(await eventually { clock.pendingSleeps == 1 })
+        try #require(SyncDeclineStubURLProtocol.bodies.count == 1)
+
+        env.consent.withdrawalUnresolved(since: clock.now())
+        env.consent.withdrawalRequestStarted()
+        defer { env.consent.withdrawalRequestEnded() }
+        SyncDeclineStubURLProtocol.serve()
+        clock.advance(by: .seconds(1))
+
+        #expect(try await upload.value.isEmpty)
+        #expect(SyncDeclineStubURLProtocol.bodies.count == 1)
+        #expect(sync.pausedFor == .gate(.consentRequired) && sync.lastError == nil)
+        #expect(health.committed.isEmpty)
+        #expect(PendingDeletions.load(account: account, defaults: defaults)[stream.anchorID] == [deleted.uuidString.lowercased()])
+    }
+
     enum WeighInChange: CaseIterable, Sendable {
         case pilot, optOut, gate, account, grant, withdrawal, resolvedWithdrawal
     }
@@ -177,7 +217,12 @@ struct APIClientSyncDeclineTests {
             #expect(sync.lastDaysTouched.isEmpty && sync.lastScoring == nil)
         } else {
             _ = try await upload.value
-            #expect(sync.pausedFor == (change == .gate ? .gate(.consentRequired) : nil))
+            switch change {
+            case .gate, .grant, .withdrawal, .resolvedWithdrawal:
+                #expect(sync.pausedFor == .gate(.consentRequired))
+            case .pilot, .optOut, .account:
+                #expect(sync.pausedFor == nil)
+            }
         }
 
         #expect(SyncDeclineStubURLProtocol.bodies.isEmpty)

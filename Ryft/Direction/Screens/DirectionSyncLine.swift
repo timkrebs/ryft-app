@@ -104,6 +104,7 @@ struct DirectionSyncLinePresenter {
 /// The live shell's settled sync state. Pages draw it only as their one banner (`DirectionSyncBannerSlot`).
 struct DirectionSyncHeader {
     let line: DirectionSyncLine?
+    var now: () -> Date = { .now }
 
     var banner: DirectionSyncLine? { line?.banner }
 }
@@ -121,7 +122,7 @@ struct DirectionSyncBannerSlot: View {
     var body: some View {
         let banner = syncHeader != nil ? syncHeader?.banner : fallback.map { DirectionSyncLine.catchingUp(syncedTo: $0.syncedTo, fraction: $0.fraction) }
         if let banner {
-            DirectionCatchUpBanner(line: banner).padding(edge, DirectionSpacing.cardGap)
+            DirectionCatchUpBanner(line: banner, now: syncHeader?.now ?? { .now }).padding(edge, DirectionSpacing.cardGap)
         }
     }
 }
