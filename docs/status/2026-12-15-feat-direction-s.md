@@ -1,6 +1,8 @@
-## feat/direction-s: pull to refresh and automatic freshness (package S), PR to follow after the device test
+## feat/direction-s: pull to refresh and automatic freshness (package S, RFT-222)
 
-**Done** (uncommitted in `.worktrees/direction-s` until the owner's device test; plan, timeline and decisions in
+PR: `direction: sync that feels instant, pull to refresh and one banner` (branch `feat/direction-s`).
+
+**Done** (device-tested by the owner on 2026-12-16 06:20, "passt"; plan, timeline and decisions in
 `docs/work/2026-12-15-direction-sync/`)
 - Timeline of every sync trigger and its gaps (`timeline.md`). Fixed: resting HR and respiratory rate observed
   `.immediate` (G1); a foreground ≤ 5 min after a background upload with days still pending runs the home sync and
@@ -17,8 +19,8 @@
   Profile and its Body, Devices and Apple Health pages. A pull shows the banner in Updating.
 
 **Open**
-- Device test by the owner (checklist in the READY FOR DEVICE report).
-- Simulator capture of the banner states on Today before the commit (no Figma frame for the new states; checked against
-  the banner's own frame and the Direction tokens).
+- Not yet checked on the device (goes into packages M and H): every §0.4 state per screen seen once, and motion,
+  haptics and Reduce Motion per screen.
+- The banner's new states have no Figma frame; checked against the banner's own frame and the Direction tokens.
 
 **Verified only in the simulator and unit tests:** background delivery and `BGAppRefreshTask` timing need the device.
