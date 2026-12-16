@@ -3,6 +3,14 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Suunto direct connection rollout flag (open, 2026-12-15)
+
+- **Current contract.** `GET /v1/me/connections` lists Suunto in the provider catalog (API.md:1387–1391).
+  The `GET /v1/config` flag list names `connect.garmin` (API.md:1725, 1740).
+- **Requested key.** Add `connect.suunto` to `GET /v1/config`, off by default, with the same account rollout and
+  discovery, start and confirm semantics as `connect.garmin`. The app treats an omitted key as off and requires an
+  accepting Suunto offer before enabling the connect button.
+
 ## Hydration: the expected consent grant on data writes (open, 2026-12-08)
 
 Follow-up to platform #342.

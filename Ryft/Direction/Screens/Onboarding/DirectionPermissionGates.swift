@@ -73,37 +73,16 @@ struct DirectionCrashReportsGate: View {
 
 struct DirectionHealthGate: View {
     let header: DirectionGateHeader
-    let title: Text
-    let lead: Text
-    let points: [DirectionGatePoint]
-    let policy: Text
-    let continueTitle: Text
-    let notNowTitle: Text
     let busy: Bool
-    let openPolicy: () -> Void
     let connect: () -> Void
-    let notNow: () -> Void
 
     var body: some View {
-        DirectionOnboardingFrame(route: .appleHealth, title: title, lead: lead, back: header.back, backDisabled: busy,
+        DirectionOnboardingFrame(route: .appleHealth, back: header.back, backDisabled: busy,
                                  showsProgress: !header.isSheet, headingID: "direction.gate.heading") {
-            VStack(spacing: DirectionOnboardingMetrics.rowGap) {
-                DirectionOnboardingHealth()
-                DisclosureGroup {
-                    DirectionGatePoints(points: points)
-                } label: {
-                    Text("onboarding_what_ryft_reads", tableName: "Direction").directionText(.labelStrong).frame(minHeight: DirectionHeight.hitArea)
-                }
-                DirectionGateLink(title: policy, action: openPolicy).accessibilityIdentifier("health.privacy")
-            }
+            DirectionOnboardingHealth()
         } actions: {
-            VStack(spacing: DirectionOnboardingMetrics.smallGap) {
-                DirectionGateButton(title: continueTitle, busy: busy, action: connect)
-                    .accessibilityIdentifier("health.continue")
-                DirectionGateButton(title: notNowTitle, style: .quiet, action: notNow)
-                    .disabled(busy)
-                    .accessibilityIdentifier("health.notNow")
-            }
+            DirectionGateButton(title: Text("continue", tableName: "Direction"), busy: busy, action: connect)
+                .accessibilityIdentifier("health.continue")
         }
     }
 }
@@ -111,7 +90,6 @@ struct DirectionHealthGate: View {
 struct DirectionNotificationsGate<Example: View>: View {
     let header: DirectionGateHeader
     let title: Text
-    let lead: Text
     let note: Text
     let continueTitle: Text
     let notNowTitle: Text
@@ -122,9 +100,10 @@ struct DirectionNotificationsGate<Example: View>: View {
     @ViewBuilder let example: () -> Example
 
     var body: some View {
-        DirectionOnboardingFrame(route: .notifications, title: title, lead: lead, back: header.back, backDisabled: busy,
-                                 headingID: "direction.gate.heading") {
-            details
+        DirectionOnboardingFrame(route: .notifications, back: header.back, backDisabled: busy, headingID: "direction.gate.heading") {
+            example()
+                .padding(.horizontal, DirectionSpacing.controlPadding)
+                .accessibilityIdentifier("notifications.example")
         } actions: {
             actions
         }

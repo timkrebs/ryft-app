@@ -74,8 +74,8 @@ struct DirectionLiveMeasurements {
         let today = DirectionTodayData(
             day: todayDate, briefingSubtitle: morning?.line ?? "", recovery: tiles.recovery,
             strain: score.strain, strainTarget: target,
-            hrv: Self.whole(score.hrvMs), hrvDelta: Self.relativeChange(score.hrvMs, prior: hrv.dropLast()),
-            comparisonDays: Self.historyDays, hrvBars: Self.bars(Array(hrv.suffix(Self.historyDays)), height: DirectionTodayMetrics.barSize.height),
+            hrv: Self.whole(score.hrvMs), hrvDelta: hrv.delta,
+            comparisonDays: Self.historyDays, hrvBars: Self.bars(Array(hrv.values.suffix(Self.historyDays)), height: DirectionTodayMetrics.barSize.height),
             night: night,
             recoveryBand: current.recoveryBand, hrvMetric: Self.hrvName(score), calibration: calibration,
             recoverySource: tiles.recoverySource, partial: score.energyPartialDay == true,
@@ -103,15 +103,15 @@ struct DirectionLiveMeasurements {
             nights[id]?.totalMin.map(Double.init) ?? history[id]?.sleepActualMin.map(Double.init)
         }
         let oxygen = days.suffix(Self.historyDays).map { history[$0]?.spo2 }
-        guard score != nil || nights[key] != nil || [hrv, resting, sleep, oxygen].contains(where: { $0.contains { $0 != nil } })
+        guard score != nil || nights[key] != nil || [hrv.values, resting, sleep, oxygen].contains(where: { $0.contains { $0 != nil } })
         else { return nil }
         let rest = score?.rhr
-        return DirectionHealthData(hrv: Self.whole(score?.hrvMs), hrvDelta: Self.relativeChange(score?.hrvMs, prior: hrv.dropLast()),
+        return DirectionHealthData(hrv: Self.whole(hrv.values.last.flatMap { $0 }), hrvDelta: hrv.delta,
                                    restingHeartRate: Self.whole(rest), heartRateDelta: Self.delta(rest, baseline: Self.mean(resting.dropLast())),
                                    comparisonDays: Self.historyDays, sleepScore: score?.sleepPerformance,
                                    sleepDuration: (score?.sleepActualMin ?? dayDetail(key)?.sleep?.totalMin ?? nights[key]?.totalMin).map(Self.duration),
-                                   oxygenPercent: Self.whole(score?.spo2), hrvMetric: Self.hrvName(score),
-                                   hrvTrend: Array(hrv.suffix(Self.historyDays)), heartRateTrend: Array(resting.suffix(Self.historyDays)),
+                                   oxygenPercent: Self.whole(score?.spo2), hrvMetric: hrv.metric,
+                                   hrvTrend: Array(hrv.values.suffix(Self.historyDays)), heartRateTrend: Array(resting.suffix(Self.historyDays)),
                                    sleepBars: Self.bars(sleep, height: DirectionInstrumentMetrics.barsSize.height),
                                    oxygenBars: Self.bars(oxygen, height: DirectionInstrumentMetrics.barsSize.height))
     }
@@ -141,16 +141,19 @@ struct DirectionLiveMeasurements {
         }
     }
 
-    private func hrvWeek(endingAt score: DailyScore?, days: [String]) -> [Double?] {
+    private func hrvWeek(endingAt score: DailyScore?, days: [String]) -> (values: [Double?], metric: String?, delta: Int?) {
         let rows = weekRows(days)
         let values = weekValues(.hrv, days: days, rows: rows, value: \.hrvMs)
-        let name = Self.hrvName(score)
-        return zip(days, values).map { id, value in
-            if id == days.last { return score?.hrvMs }
-            // When the server names a metric, compare it only with points known to use that metric.
-            if let name, Self.hrvName(rows[id]) != name { return nil }
-            return value
+        let scoreMetric = Self.hrvName(score)
+        let metric = scoreMetric ?? days.dropLast().reversed().lazy.compactMap { Self.hrvName(rows[$0]) }.first
+        let series = zip(days, values).map { id, value -> Double? in
+            let isShownDay = id == days.last
+            let row = isShownDay ? score : rows[id]
+            if let metric, Self.hrvName(row) != metric { return nil }
+            return isShownDay ? score?.hrvMs : value
         }
+        let delta = scoreMetric.flatMap { _ in Self.relativeChange(score?.hrvMs, prior: series.dropLast()) }
+        return (series, metric, delta)
     }
 
     private func calibrationText(score: DailyScore, today: TodayContent, todayKey: String) -> String? {

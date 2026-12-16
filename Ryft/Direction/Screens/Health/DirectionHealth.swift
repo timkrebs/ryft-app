@@ -97,6 +97,7 @@ struct DirectionHealth: View {
         }
         let delta = signed.map { DirectionDetailFormat.text("delta_vs_days", $0, health.comparisonDays.formatted()) }
         let samples = hrv ? health.hrvTrend : health.heartRateTrend
+        let hasSamples = samples.contains { $0 != nil }
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: DirectionSurfaceMetrics.iconGap) {
                 metric.icon(size: DirectionSurfaceMetrics.smallIcon, measurement: true).accessibilityHidden(true)
@@ -108,7 +109,9 @@ struct DirectionHealth: View {
             layout {
                 HStack(alignment: .firstTextBaseline, spacing: DirectionControlMetrics.tickGap) {
                     DirectionMeasurementText(value: value).directionText(.headline)
-                    if value != nil { Text(String(unit)).directionText(.small).fixedSize(horizontal: true, vertical: false) }
+                    if value != nil || (hrv && health.hrvMetric != nil && hasSamples) {
+                        Text(String(unit)).directionText(.small).fixedSize(horizontal: true, vertical: false)
+                    }
                     if let delta {
                         DirectionStateDot(DirectionColor.recovery, alignedTo: .smallMedium)
                             .padding(.leading, DirectionTodayMetrics.scoreOutset)
@@ -116,7 +119,7 @@ struct DirectionHealth: View {
                     }
                 }
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-                if samples.contains(where: { $0 != nil }) {
+                if hasSamples {
                     Group {
                         if samples.allSatisfy({ $0 != nil }) {
                             DirectionTrend(title, samples: samples.compactMap { $0 }, value: "", tint: DirectionColor.recovery)

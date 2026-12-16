@@ -25,8 +25,8 @@ extension DirectionOnboardingRoute {
         case .consent: "ryft_needs_your_permission_to_process_health"
         case .goal: "ryft_shapes_your_daily_recommendation_around"
         case .aboutYou: "used_for_your_heart_rate_zones_and_ryft_age"
-        case .wear: "choose_everything_you_use_you_can_change_it_"
-        case .direct: "sleep_and_hrv_arrive_straight_from_garmin_co"
+        case .wear: "choose_the_one_you_wear_most"
+        case .direct: "connect_garmin_lead"
         case .noDevice: "these_are_ready_from_day_one_add_a_device_la"
         case .appleHealth: "ryft_reads_your_data_to_build_your_scores_on"
         case .connected: "here_is_what_ryft_found_on_your_iphone"
@@ -53,7 +53,6 @@ extension DirectionOnboardingRoute {
         case .account: "continue_with_google"
         case .connected: "connect_another_device"
         case .goal: "decide_later"
-        case .wear: "i_don_t_have_a_device"
         case .direct: "use_apple_health_instead"
         case .notifications: "not_now"
         default: nil
@@ -84,7 +83,7 @@ extension DirectionOnboardingPage {
                     caption("ryft_is_not_a_medical_device_and_does_not_re", height: metrics.medicalSlot)
                     DirectionPrimaryButton(route.primary) { handlers.finish() }
                 } else {
-                    DirectionPrimaryButton(route.primary, comingSoon: route == .direct && comingSoon.contains(.garmin)) { forward() }
+                    DirectionPrimaryButton(route.primary) { forward() }
                 }
                 if route == .consent {
                     DirectionQuietButton("read_the_privacy_policy") {}

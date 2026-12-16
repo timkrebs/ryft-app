@@ -59,7 +59,8 @@ struct DirectionLiveSignIn: View {
             }
             DirectionGateError(message: auth.errorMessage ?? SupabaseConfig.problem)
         } actions: {
-            VStack(spacing: DirectionOnboardingMetrics.rowGap) {
+            let metrics = DirectionOnboardingMetrics.self
+            VStack(spacing: metrics.rowGap) {
                 providers.disabled(SupabaseConfig.problem != nil || !auth.isConfigured || auth.isWorking || auth.isLeaving)
                 Menu {
                     Button(action: { legal = .terms }) { Text("Terms of Use") }
@@ -69,10 +70,13 @@ struct DirectionLiveSignIn: View {
                         .directionText(.caption)
                         .multilineTextAlignment(.center)
                         .foregroundStyle(DirectionColor.muted)
-                        .frame(maxWidth: .infinity, minHeight: DirectionHeight.hitArea)
+                        .padding(.horizontal, metrics.subtitleInset - DirectionSpacing.controlPadding)
+                        .frame(maxWidth: .infinity, minHeight: metrics.twoLineCaptionSlot, alignment: .top)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("welcome.legal")
+                .padding(.top, metrics.legalTop - metrics.rowGap)
             }
         }
         .accessibilityIdentifier("direction.signIn")

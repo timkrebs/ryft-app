@@ -317,10 +317,11 @@ struct SessionSummarySheet: View {
     private func loadHeartRate() async {
         guard let id = completed?.workoutId else { return }
         let owner = AccountBinding(state.env)
+        let requestedAt = state.env.clock.now()
         guard let detail = try? await state.source.workout(id: id), owner.isCurrent(in: state.env), !Task.isCancelled else { return }
         heartRate = SummaryHeartRate(detail.workout)
         summaryWorkout = detail.workout
-        sessionRPE?.seed(from: detail.workout)
+        sessionRPE?.seed(from: detail.workout, readAt: requestedAt)
     }
 
     static func heartRateLine(_ workout: Workout) -> String {

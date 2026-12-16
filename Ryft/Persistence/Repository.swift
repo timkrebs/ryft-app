@@ -355,11 +355,16 @@ final class Repository {
         }
     }
 
-    func workout(_ id: UUID) -> WorkoutDetail? {
+    func workout(_ id: UUID) -> WorkoutDetail? { workoutRead(id).detail }
+
+    func workoutFetchedAt(_ id: UUID) -> Date? { workoutRead(id).fetchedAt }
+
+    private func workoutRead(_ id: UUID) -> (detail: WorkoutDetail?, fetchedAt: Date?) {
         memoized(.workouts, id.uuidString) {
             var d = FetchDescriptor<CachedWorkout>(predicate: #Predicate { $0.id == id })
             d.fetchLimit = 1
-            return WireCoding.decode(WorkoutDetail.self, (try? context.fetch(d))?.first?.data)
+            let row = (try? context.fetch(d))?.first
+            return (WireCoding.decode(WorkoutDetail.self, row?.data), row?.fetchedAt)
         }
     }
 
