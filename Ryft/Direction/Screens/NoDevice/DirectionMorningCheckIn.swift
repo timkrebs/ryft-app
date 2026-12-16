@@ -7,17 +7,26 @@ struct DirectionMorningCheckIn: View {
     private let ratings: ClosedRange<Int>
     @Binding private var entry: DirectionNoDeviceEntry
     @Environment(\.directionFinishEntry) private var finish
+    private let canSave: Bool
+    private let issue: Text?
+    private let save: (() -> Void)?
+    private let skip: (() -> Void)?
 
-    init(ratings: ClosedRange<Int>, entry: Binding<DirectionNoDeviceEntry>) {
+    init(ratings: ClosedRange<Int>, entry: Binding<DirectionNoDeviceEntry>, canSave: Bool = true, issue: Text? = nil,
+         save: (() -> Void)? = nil, skip: (() -> Void)? = nil) {
         self.ratings = ratings
         _entry = entry
+        self.canSave = canSave
+        self.issue = issue
+        self.save = save
+        self.skip = skip
     }
 
     var body: some View {
-        GeometryReader { proxy in
+        VStack(spacing: 0) {
+            DirectionCoverHeader { finish(false) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    DirectionCoverHeader { finish(false) }
                     VStack(alignment: .leading, spacing: 0) {
                         Text("morning_check_in", tableName: "Direction").directionText(.titleLarge)
                             .accessibilityAddTraits(.isHeader).frame(minHeight: Metrics.introTitleSlot, alignment: .topLeading)
@@ -28,14 +37,30 @@ struct DirectionMorningCheckIn: View {
                     rating("how_rested_do_you_feel", id: "rested", low: "drained", high: "fresh", answer: $entry.rested)
                     question("any_muscle_soreness")
                     DirectionEntryChips(options: DirectionSoreness.allCases, widths: Metrics.sorenessWidths, selection: $entry.soreness)
-                    Spacer(minLength: DirectionSpacing.controlPadding)
-                    VStack(spacing: DirectionOnboardingMetrics.smallGap) {
-                        DirectionPrimaryButton("save_check_in") { finish(true) }.accessibilityIdentifier("direction.checkIn.save")
-                        DirectionQuietButton("skip_today") { finish(false) }.accessibilityIdentifier("direction.checkIn.skip")
-                    }.padding(.horizontal, DirectionSpacing.controlPadding)
-                }.frame(minHeight: proxy.size.height)
-            }.scrollIndicators(.hidden)
-        }.directionCoverSurface()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, DirectionSpacing.controlPadding)
+            }
+            .scrollIndicators(.hidden)
+            .clipped()
+            footer
+        }
+        .directionCoverSurface()
+    }
+
+    private var footer: some View {
+        VStack(spacing: DirectionOnboardingMetrics.smallGap) {
+            if let issue {
+                issue.directionText(.caption).foregroundStyle(DirectionColor.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            DirectionPrimaryButton("save_check_in") {
+                if let save { save() } else { finish(true) }
+            }.disabled(!canSave).accessibilityIdentifier("direction.checkIn.save")
+            DirectionQuietButton("skip_today") {
+                if let skip { skip() } else { finish(false) }
+            }.accessibilityIdentifier("direction.checkIn.skip")
+        }.padding(.horizontal, DirectionSpacing.controlPadding)
     }
 
     private func question(_ key: LocalizedStringKey) -> some View {

@@ -92,13 +92,14 @@ struct DirectionEffort: View {
             Text(Self.question, tableName: "Direction").directionText(.titleLarge)
                 .accessibilityAddTraits(.isHeader)
                 .frame(minHeight: metrics.questionSlot, alignment: .top)
-            Text(String(DirectionDetailFormat.text("workout_title_and_duration", data.workoutTitle, data.workoutMinutes.formatted())))
+            Text(String(DirectionDetailFormat.text("workout_title_and_duration", locale: locale, data.workoutTitle,
+                                                  DirectionDetailFormat.integer(data.workoutMinutes, locale: locale))))
                 .directionText(.bodyLParagraph).foregroundStyle(DirectionColor.muted)
                 .frame(minHeight: metrics.sessionSlot, alignment: .top)
             DirectionMeasurementText(value: value.map { Self.rating($0, locale: locale) }).directionText(.scoreXL)
                 .frame(minHeight: metrics.scoreSlot, alignment: .top)
                 .accessibilityHidden(true)
-            Text(String(DirectionEffortScale.maximum(data.range))).directionText(.label).foregroundStyle(DirectionColor.muted)
+            Text(String(DirectionEffortScale.maximum(data.range, locale: locale))).directionText(.label).foregroundStyle(DirectionColor.muted)
                 .frame(minHeight: metrics.maximumSlot, alignment: .top)
                 .accessibilityHidden(true)
             if input == nil {
@@ -136,7 +137,9 @@ struct DirectionEffortScale: View {
     }
 
     /// "of 10": the top of the scale.
-    static func maximum(_ range: ClosedRange<Int>) -> String { DirectionDetailFormat.text("of_scale_maximum", range.upperBound) }
+    static func maximum(_ range: ClosedRange<Int>, locale: Locale) -> String {
+        DirectionDetailFormat.text("of_scale_maximum", locale: locale, range.upperBound)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -173,7 +176,7 @@ struct DirectionEffortScale: View {
         .padding(.horizontal, metrics.scaleInset)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(DirectionEffort.question, tableName: "Direction"))
-        .accessibilityValue(value.map { Text(String(DirectionEffort.rating($0, locale: locale) + " " + Self.maximum(range))) }
+        .accessibilityValue(value.map { Text(String(DirectionEffort.rating($0, locale: locale) + " " + Self.maximum(range, locale: locale))) }
             ?? Text("live_not_available", tableName: "Direction"))
         .accessibilityAdjustableAction { direction in
             switch direction {

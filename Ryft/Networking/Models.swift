@@ -550,11 +550,16 @@ struct ScoreCoverage: Codable, Hashable, Sendable {
     }
 }
 
+enum RecoveryMissing: String, Codable {
+    case noNight = "no_night"
+}
+
 struct DailyScore: Codable, Identifiable, Hashable {
     let day: String // YYYY-MM-DD
     var readiness: Int?
     var state: ReadinessState?
     var recovery: Int?
+    var recoveryMissing: RecoveryMissing?
     var strain: Double?
     var steps: Int?
     var activeKcal: Int?
@@ -659,8 +664,9 @@ struct DailyScore: Codable, Identifiable, Hashable {
          trainingLoad: TrainingLoad? = nil, vo2max: Double? = nil, vo2maxDelta7D: Double? = nil,
          hrrBpm: Double? = nil, activeMin: Int? = nil, sleepRegularity: Int? = nil, socialJetlagMin: Int? = nil,
          athleteStatus: String? = nil, strainTarget: StrainTarget? = nil, energy: DayEnergy? = nil,
-         coverage: ScoreCoverage? = nil) {
+         coverage: ScoreCoverage? = nil, recoveryMissing: RecoveryMissing? = nil) {
         self.day = day
+        self.recoveryMissing = recoveryMissing
         self.strainTarget = strainTarget
         self.sleepRegularity = sleepRegularity
         self.socialJetlagMin = socialJetlagMin
@@ -709,7 +715,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case day, readiness, state, recovery, strain, steps, activeKcal, strengthMin, volumeKg, sleepPerformance, sleepNeedMin,
+        case day, readiness, state, recovery, recoveryMissing, strain, steps, activeKcal, strengthMin, volumeKg, sleepPerformance, sleepNeedMin,
              sleepActualMin, sleepDebtMin, hrvMs, rhr, respRate, spo2, hrvBaselineMs, rhrBaseline,
              baselineDays, calibrating, computedAt, sleepNeedBaseMin, sleepNeedStrainMin, sleepNeedDebtMin,
              sleepNeedNapMin, napMin, sleepQuality, sleepEstimated, sleepConsistency, modelVersion, scoringState,
@@ -734,6 +740,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
         readiness = try c.decodeLenientInt(.readiness)
         state = try? c.decodeIfPresent(ReadinessState.self, forKey: .state)
         recovery = try c.decodeLenientInt(.recovery)
+        recoveryMissing = try? c.decodeIfPresent(RecoveryMissing.self, forKey: .recoveryMissing)
         strain = try c.decodeIfPresent(Double.self, forKey: .strain)
         steps = try c.decodeLenientInt(.steps)
         activeKcal = try c.decodeLenientInt(.activeKcal)

@@ -29,7 +29,9 @@ struct DirectionLiveSourceTests {
     }
 
     @Test func measurementAdaptersDoNotLogHealthOrSourceValues() throws {
-        for name in ["DirectionLiveMeasurements", "DirectionLiveSleep", "DirectionLiveDevices", "DirectionLiveEffort"] {
+        let measurementAdapters = ["DirectionLiveMeasurements", "DirectionLiveSleep", "DirectionLiveDevices",
+                                   "DirectionLiveEffort", "DirectionLiveTrain", "DirectionLiveTrainCatalog", "DirectionLiveWorkout"]
+        for name in measurementAdapters {
             let file = try DirectionSources.file("Ryft/DirectionLive/" + name + ".swift")
             let logging = #"\b(?:Logger|OSLog|NSLog|print|track|breadcrumb)\s*\("#
             #expect(try !DirectionSources.contains(logging, in: file.bare), "\(file.path)")
@@ -54,13 +56,16 @@ struct DirectionLiveSourceTests {
         let viewLayer = try DirectionSources.direction().filter { !DirectionDebugOnlyRules.isDebugOnly($0.path) }
         let stateProperty = #"@State(?:\([^)]*\))?\s+(?:private\s+)?var\s+(\w+)"#
         let allowedLiveState: [String: Set<String>] = [
-            "DirectionLiveRoot.swift": ["showsAccount", "showsDeveloperFlags", "sheet", "clockTick", "effort"],
+            "DirectionLiveRoot.swift": ["showsAccount", "showsDeveloperFlags", "sheet", "clockTick", "effort", "trainReads", "trainRetry", "activity", "checkInHistory"],
+            "DirectionLiveWorkout.swift": ["selected", "refreshCatalog", "loadingCatalog", "showsEffort", "effort"],
             "DirectionLiveSignIn.swift": ["path", "page", "legal"],
             "DirectionLiveGates.swift": ["legal", "addingMethod"],
             "DirectionLivePermissionGates.swift": ["legal", "operation"],
             "DirectionLiveAboutYou.swift": ["draft", "legal"],
             "DirectionLiveTrackers.swift": ["guide", "showsNoDevice"],
             "DirectionLiveMilestone.swift": ["goal"],
+            "DirectionLiveNoDevice.swift": ["model", "soreness", "quality", "issue"],
+            "DirectionLiveJournal.swift": ["model", "page", "choosingDay", "pending", "failure"],
         ]
         let storedAccountData = #"(?m)^\s*(?:private\s+)?(?:let|var)\s+\w+\s*:\s*(?:User\b|DailyScore\b|DayDetail\b|AccountBinding\b|Session\b)(?:\?|\s*$)"#
         for file in live + viewLayer {

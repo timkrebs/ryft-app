@@ -98,7 +98,7 @@ extension DirectionProfilePage {
         }
         let lastSeen = String(format: DirectionUnwiredNotice.localized("live_source_last_seen", locale: locale), locale: locale, seen)
         let subtitle = [source.origin, lastSeen, samples].joined(separator: "\n")
-        return DirectionSettingsRow(text: Text(String(source.name)), icon: .watch, subtitle: subtitle, accessory: .readout)
+        return DirectionSettingsRow(text: Text(String(source.name)), icon: source.icon, subtitle: subtitle, accessory: .readout)
             .padding(.bottom, DirectionSurfaceMetrics.tileGap)
     }
 

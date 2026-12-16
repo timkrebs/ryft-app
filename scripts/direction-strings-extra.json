@@ -84,6 +84,10 @@
       "en": "Calendar",
       "de": "Kalender"
     },
+    "cancel": {
+      "en": "Cancel",
+      "de": "Abbrechen"
+    },
     "cardio": {
       "en": "Cardio",
       "de": "Kardio"
@@ -91,6 +95,22 @@
     "changes_the_icon_on_your_home_screen": {
       "en": "Changes the icon on your Home Screen.",
       "de": "Ändert das Icon auf deinem Home-Bildschirm."
+    },
+    "check_in_needs_sleep_times" : {
+      "en" : "Bedtime and wake time are needed to save a check-in.",
+      "de" : "Zum Speichern brauchst du eine Einschlaf- und Aufwachzeit."
+    },
+    "check_in_queue_note" : {
+      "en" : "Your answers are saved on this iPhone.",
+      "de" : "Deine Antworten sind auf diesem iPhone gespeichert."
+    },
+    "check_in_queued" : {
+      "en" : "Check-in waiting",
+      "de" : "Check-in wartet"
+    },
+    "clear_search": {
+      "en": "Clear search",
+      "de": "Suche leeren"
     },
     "close": {
       "en": "Close",
@@ -136,6 +156,18 @@
       "en": "%1$@ kcal",
       "de": "%1$@ kcal"
     },
+    "estimate_high_confidence" : {
+      "en" : "Estimate · high confidence",
+      "de" : "Schätzung · hohe Sicherheit"
+    },
+    "estimate_low_confidence" : {
+      "en" : "Estimate · low confidence",
+      "de" : "Schätzung · geringe Sicherheit"
+    },
+    "estimate_medium_confidence" : {
+      "en" : "Estimate · medium confidence",
+      "de" : "Schätzung · mittlere Sicherheit"
+    },
     "event": {
       "en": "Event",
       "de": "Wettkampf"
@@ -156,9 +188,173 @@
       "en": "Info",
       "de": "Info"
     },
+    "journal" : {
+      "en" : "Journal",
+      "de" : "Journal"
+    },
+    "journal_add" : {
+      "en" : "Add",
+      "de" : "Hinzufügen"
+    },
+    "journal_add_habit" : {
+      "en" : "Add a habit",
+      "de" : "Gewohnheit hinzufügen"
+    },
+    "journal_answer" : {
+      "en" : "Answer",
+      "de" : "Antwort"
+    },
+    "journal_answered" : {
+      "en" : "Answered",
+      "de" : "Beantwortet"
+    },
+    "journal_category" : {
+      "en" : "Category",
+      "de" : "Kategorie"
+    },
+    "journal_choose_day" : {
+      "en" : "Choose a day",
+      "de" : "Wähle einen Tag"
+    },
+    "journal_choose_habits" : {
+      "en" : "Choose habits",
+      "de" : "Gewohnheiten wählen"
+    },
+    "journal_clear_time" : {
+      "en" : "Clear time",
+      "de" : "Uhrzeit entfernen"
+    },
+    "journal_count" : {
+      "en" : "Count",
+      "de" : "Anzahl"
+    },
+    "journal_day_offline" : {
+      "en" : "This journal day isn’t on this iPhone yet.",
+      "de" : "Dieser Journaltag ist noch nicht auf diesem iPhone."
+    },
+    "journal_day_yesterday" : {
+      "en" : "Yesterday",
+      "de" : "Gestern"
+    },
+    "journal_days_with_without" : {
+      "en" : "%1$lld days with, %2$lld without",
+      "de" : "%1$lld Tage mit, %2$lld ohne"
+    },
+    "journal_delete_body" : {
+      "en" : "This removes the habit from your Journal.",
+      "de" : "Das entfernt die Gewohnheit aus deinem Journal."
+    },
+    "journal_delete_habit" : {
+      "en" : "Delete habit",
+      "de" : "Gewohnheit löschen"
+    },
+    "journal_delete_name" : {
+      "en" : "Delete “%1$@”?",
+      "de" : "„%1$@“ löschen?"
+    },
+    "journal_discard" : {
+      "en" : "Discard",
+      "de" : "Verwerfen"
+    },
+    "journal_discard_title" : {
+      "en" : "Discard your answers?",
+      "de" : "Antworten verwerfen?"
+    },
+    "journal_effects_method" : {
+      "en" : "From the last %1$lld days: mornings after a day with the habit against mornings without.",
+      "de" : "Aus den letzten %1$lld Tagen: Morgen nach einem Tag mit der Gewohnheit im Vergleich zu Morgen danach ohne sie."
+    },
+    "journal_effects_title" : {
+      "en" : "What changes your mornings",
+      "de" : "Was deinen Morgen beeinflusst"
+    },
+    "journal_effects_unavailable" : {
+      "en" : "No effects available yet.",
+      "de" : "Noch keine Auswirkungen verfügbar."
+    },
+    "journal_entry_intro" : {
+      "en" : "Your answers show what changes your mornings.",
+      "de" : "Deine Antworten zeigen, was deinen Morgen beeinflusst."
+    },
+    "journal_last_seven_days" : {
+      "en" : "Last 7 days",
+      "de" : "Letzte 7 Tage"
+    },
+    "journal_less" : {
+      "en" : "Decrease count",
+      "de" : "Anzahl verringern"
+    },
+    "journal_limit" : {
+      "en" : "You’ve reached the limit of %1$lld habits of your own. Delete one to add another.",
+      "de" : "Du hast das Limit von %1$lld eigenen Gewohnheiten erreicht. Lösche eine, um eine hinzuzufügen."
+    },
+    "journal_more" : {
+      "en" : "Increase count",
+      "de" : "Anzahl erhöhen"
+    },
+    "journal_name" : {
+      "en" : "Name",
+      "de" : "Name"
+    },
+    "journal_needs_no" : {
+      "en" : "Needs 3 more days without it",
+      "de" : "Noch 3 Tage ohne diese Gewohnheit nötig"
+    },
+    "journal_needs_yes" : {
+      "en" : "Needs 3 more days with it",
+      "de" : "Noch 3 Tage mit dieser Gewohnheit nötig"
+    },
+    "journal_no_clear_effect" : {
+      "en" : "No clear effect",
+      "de" : "Kein klarer Effekt"
+    },
+    "journal_no_habits" : {
+      "en" : "Choose habits to answer your journal.",
+      "de" : "Wähle Gewohnheiten, um dein Journal auszufüllen."
+    },
+    "journal_not_answered" : {
+      "en" : "Not answered yet",
+      "de" : "Noch nicht beantwortet"
+    },
+    "journal_how_was_day" : {
+      "en" : "How was %@?",
+      "de" : "Wie war dein %@?"
+    },
+    "journal_save_failed" : {
+      "en" : "Couldn't save your answers. Try again.",
+      "de" : "Deine Antworten konnten nicht gespeichert werden. Versuch es erneut."
+    },
+    "journal_save_offline" : {
+      "en" : "Offline. You can save once you’re back online.",
+      "de" : "Offline. Du kannst speichern, sobald du wieder online bist."
+    },
+    "journal_set_time" : {
+      "en" : "Set time",
+      "de" : "Uhrzeit festlegen"
+    },
+    "journal_settings_failed" : {
+      "en" : "Couldn’t change your habits. Try again.",
+      "de" : "Deine Gewohnheiten konnten nicht geändert werden. Versuch es erneut."
+    },
     "journal_tile": {
       "en": "Journal",
       "de": "Journal"
+    },
+    "journal_time" : {
+      "en" : "Time",
+      "de" : "Uhrzeit"
+    },
+    "journal_week_answered" : {
+      "en" : "%1$lld of %2$lld answered",
+      "de" : "%1$lld von %2$lld beantwortet"
+    },
+    "journal_yes_or_no" : {
+      "en" : "Yes or no",
+      "de" : "Ja oder nein"
+    },
+    "journal_yesterday" : {
+      "en" : "How was yesterday?",
+      "de" : "Wie war dein gestriger Tag?"
     },
     "label": {
       "en": "Label",
@@ -236,6 +432,10 @@
       "en": "No wearable connected",
       "de": "Kein Wearable verbunden"
     },
+    "live_no_logged_workout" : {
+      "en" : "No workout logged yesterday",
+      "de" : "Gestern kein Training erfasst"
+    },
     "live_no_sleep_for_night": {
       "en": "No sleep recorded for this night yet",
       "de": "Für diese Nacht ist noch kein Schlaf erfasst"
@@ -283,6 +483,10 @@
     "live_sign_in_title": {
       "en": "Sign in to RYFT",
       "de": "Bei RYFT anmelden"
+    },
+    "live_sleep_save_failed" : {
+      "en" : "Couldn’t save this night. Try again.",
+      "de" : "Die Nacht konnte nicht gespeichert werden. Versuch es erneut."
     },
     "live_source_last_seen": {
       "en": "Last data %@",
@@ -339,6 +543,22 @@
     "next_day": {
       "en": "Next day",
       "de": "Nächster Tag"
+    },
+    "no" : {
+      "en" : "No",
+      "de" : "Nein"
+    },
+    "no_device_check_in_estimate" : {
+      "en" : "Check in for an estimate.",
+      "de" : "Mach einen Check-in für eine Schätzung."
+    },
+    "no_night_data" : {
+      "en" : "No night data",
+      "de" : "Keine Nachtdaten"
+    },
+    "no_night_instruction" : {
+      "en" : "Wear your device tonight, or check in for an estimate.",
+      "de" : "Trag dein Gerät heute Nacht oder mach einen Check-in für eine Schätzung."
     },
     "omega_3": {
       "en": "Omega-3",
@@ -544,6 +764,10 @@
       "en": "OK",
       "de": "OK"
     },
+    "sleep_stays_on_iphone" : {
+      "en" : "This night stays on this iPhone and isn’t synced.",
+      "de" : "Diese Nacht bleibt auf diesem iPhone und wird nicht synchronisiert."
+    },
     "sleep_time_range": {
       "en": "%1$@ – %2$@",
       "de": "%1$@ – %2$@"
@@ -600,6 +824,78 @@
       "en": "Trends",
       "de": "Trends"
     },
+    "time_in_bed" : {
+      "en" : "Time in bed",
+      "de" : "Zeit im Bett"
+    },
+    "train_activity_effort": {
+      "en": "RPE %1$@",
+      "de": "RPE %1$@"
+    },
+    "train_activity_minutes": {
+      "en": "%1$lld min",
+      "de": "%1$lld Min."
+    },
+    "train_activity_unavailable": {
+      "en": "Activity logging is unavailable.",
+      "de": "Aktivitäten können derzeit nicht erfasst werden."
+    },
+    "train_average_daily_strain": {
+      "en": "Average daily strain",
+      "de": "Ø Tagesbelastung"
+    },
+    "train_clear_search": {
+      "en": "Clear search",
+      "de": "Suche löschen"
+    },
+    "train_daily_default_goal": {
+      "en": "Default goal %1$@/day",
+      "de": "Standardziel %1$@/Tag"
+    },
+    "train_duration_unavailable": {
+      "en": "Duration unavailable",
+      "de": "Dauer unbekannt"
+    },
+    "train_load_baseline": {
+      "en": "Baseline %1$lld of %2$lld days",
+      "de": "Basis %1$lld von %2$lld Tagen"
+    },
+    "train_measured_days": {
+      "en": "%1$lld of %2$lld days",
+      "de": "%1$lld von %2$lld Tagen"
+    },
+    "train_more_activities": {
+      "en": "More activities",
+      "de": "Weitere Aktivitäten"
+    },
+    "train_muscle_one_set_history": {
+      "en": "%3$@ · %1$lld set in %2$lld days",
+      "de": "%3$@ · %1$lld Satz in %2$lld Tagen"
+    },
+    "train_muscle_set_history": {
+      "en": "%3$@ · %1$lld sets in %2$lld days",
+      "de": "%3$@ · %1$lld Sätze in %2$lld Tagen"
+    },
+    "train_muscle_sets": {
+      "en": "Sets in 7 days",
+      "de": "Sätze in 7 Tagen"
+    },
+    "train_no_activities_today": {
+      "en": "No activities today",
+      "de": "Heute keine Aktivitäten"
+    },
+    "train_try_another_search": {
+      "en": "Try a different search.",
+      "de": "Versuche einen anderen Suchbegriff."
+    },
+    "train_weekly_active_time": {
+      "en": "Weekly active time",
+      "de": "Aktivzeit pro Woche"
+    },
+    "train_weekly_default_goal": {
+      "en": "Default goal %1$@ min/week",
+      "de": "Standardziel %1$@ Min./Woche"
+    },
     "unavailable_readout": {
       "en": "—",
       "de": "—"
@@ -632,9 +928,437 @@
       "en": "Page %1$lld of %2$lld",
       "de": "Seite %1$lld von %2$lld"
     },
+    "workout_add": {
+      "en": "Add",
+      "de": "Hinzufügen"
+    },
+    "workout_add_count": {
+      "en": "Add %lld exercises",
+      "de": "%lld Übungen hinzufügen"
+    },
+    "workout_add_exercise": {
+      "en": "Add exercise",
+      "de": "Übung hinzufügen"
+    },
+    "workout_add_set": {
+      "en": "Add set",
+      "de": "Satz hinzufügen"
+    },
+    "workout_all_exercises": {
+      "en": "All exercises",
+      "de": "Alle Übungen"
+    },
+    "workout_all_sets_done": {
+      "en": "All sets done",
+      "de": "Alle Sätze erledigt"
+    },
+    "workout_also_plan": {
+      "en": "Also change the plan",
+      "de": "Plan ebenfalls ändern"
+    },
+    "workout_apple_health": {
+      "en": "Save to Apple Health",
+      "de": "In Apple Health speichern"
+    },
+    "workout_backspace": {
+      "en": "Delete last digit",
+      "de": "Letzte Ziffer löschen"
+    },
+    "workout_bodyweight": {
+      "en": "Bodyweight",
+      "de": "Körpergewicht"
+    },
+    "workout_bpm": {
+      "en": "bpm",
+      "de": "bpm"
+    },
+    "workout_catalog_empty": {
+      "en": "No exercise matches. Create it as a custom exercise.",
+      "de": "Keine passende Übung. Lege eine eigene Übung an."
+    },
+    "workout_catalog_offline": {
+      "en": "Offline. Showing your saved exercise library.",
+      "de": "Offline. Du siehst deine gespeicherten Übungen."
+    },
+    "workout_character_count": {
+      "en": "%lld of 500",
+      "de": "%lld von 500"
+    },
+    "workout_check": {
+      "en": "Complete set",
+      "de": "Satz abschließen"
+    },
+    "workout_counts": {
+      "en": "%1$@ · %2$@",
+      "de": "%1$@ · %2$@"
+    },
+    "workout_custom": {
+      "en": "Custom exercise",
+      "de": "Eigene Übung"
+    },
+    "workout_custom_failed": {
+      "en": "Couldn’t add the exercise. Try again.",
+      "de": "Übung konnte nicht hinzugefügt werden. Versuche es erneut."
+    },
+    "workout_delete_set": {
+      "en": "Delete set",
+      "de": "Satz löschen"
+    },
+    "workout_discard": {
+      "en": "Discard workout",
+      "de": "Workout verwerfen"
+    },
+    "workout_discard_failed": {
+      "en": "Couldn’t discard the workout. Try again.",
+      "de": "Workout konnte nicht verworfen werden. Versuche es erneut."
+    },
+    "workout_distance": {
+      "en": "Distance",
+      "de": "Distanz"
+    },
+    "workout_done": {
+      "en": "Done",
+      "de": "Fertig"
+    },
+    "workout_duration": {
+      "en": "Duration",
+      "de": "Dauer"
+    },
+    "workout_effort": {
+      "en": "Effort",
+      "de": "Anstrengung"
+    },
+    "workout_effort_short" : {
+      "en" : "Effort",
+      "de" : "Anstrengung"
+    },
+    "workout_effort_unit": {
+      "en": "of 10",
+      "de": "von 10"
+    },
+    "workout_empty_finish": {
+      "en": "Nothing logged yet",
+      "de": "Noch nichts erfasst"
+    },
+    "workout_empty_finish_detail": {
+      "en": "There is nothing to save from this workout.",
+      "de": "Für dieses Workout gibt es nichts zu speichern."
+    },
+    "workout_empty_session": {
+      "en": "Empty session",
+      "de": "Leeres Workout"
+    },
+    "workout_empty_session_detail": {
+      "en": "Add exercises as you go",
+      "de": "Füge Übungen während des Workouts hinzu"
+    },
+    "workout_energy": {
+      "en": "Active energy",
+      "de": "Aktivitätsenergie"
+    },
+    "workout_exercise_count": {
+      "en": "%lld exercises",
+      "de": "%lld Übungen"
+    },
+    "workout_exercise_count_one": {
+      "en": "%lld exercise",
+      "de": "%lld Übung"
+    },
+    "workout_exercise_position": {
+      "en": "Exercise %1$lld of %2$lld",
+      "de": "Übung %1$lld von %2$lld"
+    },
+    "workout_exercise_rest": {
+      "en": "Rest for this exercise",
+      "de": "Pause für diese Übung"
+    },
+    "workout_finish": {
+      "en": "Finish workout",
+      "de": "Workout beenden"
+    },
+    "workout_finish_detail": {
+      "en": "%1$lld min · %2$@",
+      "de": "%1$lld Min. · %2$@"
+    },
+    "workout_finish_question": {
+      "en": "Finish workout?",
+      "de": "Workout beenden?"
+    },
+    "workout_finish_short": {
+      "en": "Finish",
+      "de": "Beenden"
+    },
+    "workout_first_exercise": {
+      "en": "Add your first exercise",
+      "de": "Füge deine erste Übung hinzu"
+    },
+    "workout_first_exercise_detail": {
+      "en": "Pick one from your recent exercises or search the library.",
+      "de": "Wähle eine deiner letzten Übungen oder suche in der Bibliothek."
+    },
+    "workout_from_plan": {
+      "en": "From today's plan",
+      "de": "Aus deinem heutigen Plan"
+    },
+    "workout_heart_rate": {
+      "en": "Heart rate",
+      "de": "Puls"
+    },
+    "workout_keep_going": {
+      "en": "Keep going",
+      "de": "Weitertrainieren"
+    },
+    "workout_kg": {
+      "en": "kg",
+      "de": "kg"
+    },
+    "workout_kind": {
+      "en": "Kind",
+      "de": "Art"
+    },
+    "workout_last_reps": {
+      "en": "%1$@ · last time %2$lld reps",
+      "de": "%1$@ · zuletzt %2$lld Wdh."
+    },
+    "workout_last_time": {
+      "en": "%1$@ · last time %2$@ kg × %3$lld",
+      "de": "%1$@ · zuletzt %2$@ kg × %3$lld"
+    },
+    "workout_loading_exercises": {
+      "en": "Loading exercises",
+      "de": "Übungen werden geladen"
+    },
+    "workout_main_muscle": {
+      "en": "Main muscle",
+      "de": "Hauptmuskel"
+    },
+    "workout_minimise": {
+      "en": "Minimise workout",
+      "de": "Workout minimieren"
+    },
     "workout_minutes_rpe": {
       "en": "%1$@ min · RPE %2$@",
       "de": "%1$@ min · RPE %2$@"
+    },
+    "workout_more": {
+      "en": "More",
+      "de": "Mehr"
+    },
+    "workout_name": {
+      "en": "Name",
+      "de": "Name"
+    },
+    "workout_name_limit": {
+      "en": "Up to 80 characters.",
+      "de": "Bis zu 80 Zeichen."
+    },
+    "workout_next": {
+      "en": "Next",
+      "de": "Weiter"
+    },
+    "workout_next_set": {
+      "en": "Next · %lld set",
+      "de": "Als Nächstes · %lld Satz"
+    },
+    "workout_next_sets": {
+      "en": "Next · %lld sets",
+      "de": "Als Nächstes · %lld Sätze"
+    },
+    "workout_no_last": {
+      "en": "No previous session",
+      "de": "Kein früheres Workout"
+    },
+    "workout_no_plan": {
+      "en": "No workout planned today",
+      "de": "Heute ist kein Workout geplant"
+    },
+    "workout_notes": {
+      "en": "Notes",
+      "de": "Notizen"
+    },
+    "workout_notes_detail": {
+      "en": "Notes for this exercise",
+      "de": "Notizen zu dieser Übung"
+    },
+    "workout_offline_sets": {
+      "en": "Offline. Your sets are saved on this iPhone.",
+      "de": "Offline. Deine Sätze sind auf diesem iPhone gespeichert."
+    },
+    "workout_pace": {
+      "en": "Pace",
+      "de": "Tempo"
+    },
+    "workout_pause": {
+      "en": "Pause",
+      "de": "Pause"
+    },
+    "workout_paused": {
+      "en": "Paused",
+      "de": "Pausiert"
+    },
+    "workout_plan_info": {
+      "en": "%1$@ · %2$@",
+      "de": "%1$@ · %2$@"
+    },
+    "workout_recent": {
+      "en": "Recent",
+      "de": "Zuletzt verwendet"
+    },
+    "workout_records": {
+      "en": "Personal records",
+      "de": "Persönliche Bestleistungen"
+    },
+    "workout_remove_exercise": {
+      "en": "Remove exercise",
+      "de": "Übung entfernen"
+    },
+    "workout_reorder": {
+      "en": "Reorder",
+      "de": "Reihenfolge ändern"
+    },
+    "workout_repeat": {
+      "en": "Repeat last session",
+      "de": "Letztes Workout wiederholen"
+    },
+    "workout_replace": {
+      "en": "Replace",
+      "de": "Ersetzen"
+    },
+    "workout_replace_named": {
+      "en": "Replace %@",
+      "de": "%@ ersetzen"
+    },
+    "workout_reps": {
+      "en": "Reps",
+      "de": "Wdh."
+    },
+    "workout_rest": {
+      "en": "Rest",
+      "de": "Pause"
+    },
+    "workout_rest_add": {
+      "en": "Add 15 seconds",
+      "de": "15 Sekunden hinzufügen"
+    },
+    "workout_rest_subtract": {
+      "en": "Subtract 15 seconds",
+      "de": "15 Sekunden abziehen"
+    },
+    "workout_rest_timer": {
+      "en": "Rest timer",
+      "de": "Pausentimer"
+    },
+    "workout_resume": {
+      "en": "Resume",
+      "de": "Fortsetzen"
+    },
+    "workout_scoring": {
+      "en": "Strain is being scored",
+      "de": "Belastung wird berechnet"
+    },
+    "workout_scoring_detail": {
+      "en": "It appears on Today after the next sync.",
+      "de": "Sie erscheint nach dem nächsten Sync unter Heute."
+    },
+    "workout_search_exercises": {
+      "en": "Search exercises",
+      "de": "Übungen suchen"
+    },
+    "workout_set": {
+      "en": "Set",
+      "de": "Satz"
+    },
+    "workout_set_count": {
+      "en": "%lld sets",
+      "de": "%lld Sätze"
+    },
+    "workout_set_count_one": {
+      "en": "%lld set",
+      "de": "%lld Satz"
+    },
+    "workout_set_index": {
+      "en": "Set %lld",
+      "de": "Satz %lld"
+    },
+    "workout_set_rest": {
+      "en": "Set as rest for this exercise",
+      "de": "Als Pause für diese Übung speichern"
+    },
+    "workout_similar": {
+      "en": "Similar",
+      "de": "Ähnliche Übungen"
+    },
+    "workout_skip": {
+      "en": "Skip",
+      "de": "Überspringen"
+    },
+    "workout_start": {
+      "en": "Start workout",
+      "de": "Workout starten"
+    },
+    "workout_steps": {
+      "en": "Steps",
+      "de": "Schritte"
+    },
+    "workout_sync_failed": {
+      "en": "Couldn’t sync",
+      "de": "Sync fehlgeschlagen"
+    },
+    "workout_sync_pending": {
+      "en": "Saved on this iPhone. Waiting to sync.",
+      "de": "Auf diesem iPhone gespeichert. Der Sync steht noch aus."
+    },
+    "workout_this_rest_only": {
+      "en": "Changes the length of this rest only.",
+      "de": "Ändert nur die Dauer dieser Pause."
+    },
+    "workout_time": {
+      "en": "Time",
+      "de": "Zeit"
+    },
+    "workout_title": {
+      "en": "Workout",
+      "de": "Workout"
+    },
+    "workout_total_sets": {
+      "en": "Total sets",
+      "de": "Sätze insgesamt"
+    },
+    "workout_try_again": {
+      "en": "Try again",
+      "de": "Erneut versuchen"
+    },
+    "workout_uncheck": {
+      "en": "Mark set incomplete",
+      "de": "Satz wieder öffnen"
+    },
+    "workout_undo": {
+      "en": "Undo",
+      "de": "Rückgängig"
+    },
+    "workout_volume": {
+      "en": "Volume",
+      "de": "Volumen"
+    },
+    "workout_weight": {
+      "en": "Weight",
+      "de": "Gewicht"
+    },
+    "workout_weight_and_reps": {
+      "en": "Weight and reps",
+      "de": "Gewicht und Wiederholungen"
+    },
+    "workout_zone": {
+      "en": "Zone",
+      "de": "Zone"
+    },
+    "workout_zone_minutes": {
+      "en": "%1$lld min in zone %2$lld",
+      "de": "%1$lld Min. in Zone %2$lld"
+    },
+    "yes" : {
+      "en" : "Yes",
+      "de" : "Ja"
     }
   }
 }

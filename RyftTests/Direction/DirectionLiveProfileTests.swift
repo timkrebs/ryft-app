@@ -264,7 +264,7 @@ final class DirectionProfileTestRig {
     static func auth(client: MockAuthClient, api: MockPlatformAPI, store: TrainStore,
                      clock: TestClock, defaults: UserDefaults) -> AuthService {
         AuthService(client: client, settings: Settings(defaults: defaults), defaults: defaults,
-                    wipeLocalData: { store.wipe(parkingActivitiesOf: $0.parking, at: clock.now()) },
+                    wipeLocalData: { store.wipe($0) },
                     launchNotificationStep: { _ in }, deleteRemoteAccount: { try await api.deleteMe() },
                     now: { clock.now() }, authEntry: .social, restoreClock: clock)
     }
@@ -285,8 +285,9 @@ final class DirectionProfileTestRig {
                         maxHr: 180, sleepBaseMin: 420, weightKg: 58, servesBodyFields: true)
         api.meAnswer = user
         let previous = auth.accountID
-        client.emit(.signedIn, next)
-        try #require(await eventually { auth.accountID == next.user.id.uuidString })
+        client.signInSession = next
+        await auth.signInWithApple(idToken: "test", nonce: "test", fullName: nil, directionEntry: true)
+        try #require(auth.accountID == next.user.id.uuidString, Comment(rawValue: auth.errorMessage ?? "Account B was not published"))
         state.accountChanged(from: previous)
         screens.onboarding.switchAccount(auth.accountID)
         state.user = user

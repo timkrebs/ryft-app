@@ -796,7 +796,7 @@ struct AppRootContent<SignedOut: View, Tabs: View, Gate: View>: View {
         }
         // The live workout, from Today, Strain or the Live Activity. While the Profile sheet is up (`app.structure_v2`)
         // the sheet presents it: a Live Activity's or Siri's resume would otherwise set `live` under the sheet, unseen.
-        .liveSessionCover(train, active: !profileSheetUp)
+        .liveSessionCover(train, active: !profileSheetUp, direction: direction, owner: AccountBinding(env), reduceMotion: reduceMotion)
         // A password-reset link signed the user in; ask for the new password now.
         .sheet(isPresented: Binding(get: { !direction && auth.needsNewPassword },
                                     set: { if !direction { auth.needsNewPassword = $0 } })) {
@@ -833,9 +833,25 @@ struct AppRootContent<SignedOut: View, Tabs: View, Gate: View>: View {
 extension View {
     /// The live workout's cover. `active` false: this presenter steps aside (the root's while the Profile sheet is up,
     /// which presents it itself); `live` stays, so the other presenter shows it.
-    func liveSessionCover(_ train: TrainCoordinator, active: Bool = true) -> some View {
-        fullScreenCover(item: Binding(get: { active ? train.live : nil }, set: { if active { train.live = $0 } })) {
-            SessionView(controller: $0).hydrationScanSurface().presentedRoot()
+    func liveSessionCover(_ train: TrainCoordinator, active: Bool = true, direction: Bool = false,
+                          owner: AccountBinding? = nil, reduceMotion: Bool = false) -> some View {
+        fullScreenCover(item: Binding<SessionController?>(get: {
+            guard active, let live = train.live else { return nil }
+            return !direction || DirectionLiveWorkout.admits(live, in: train) ? live : nil
+        }, set: { if active { train.live = $0 } })) { controller in
+            Group {
+                if direction, let owner {
+                    DirectionLiveWorkout(controller: controller, owner: owner)
+                        .directionPresented()
+                } else {
+                    SessionView(controller: controller)
+                }
+            }
+            .hydrationScanSurface()
+            .presentedRoot()
+        }
+        .transaction {
+            if direction && reduceMotion { $0.disablesAnimations = true }
         }
     }
 }

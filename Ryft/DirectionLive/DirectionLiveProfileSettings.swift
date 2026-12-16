@@ -76,6 +76,40 @@ extension DirectionLiveProfile {
         }
     }
 
+    func training(_ owner: AccountBinding, openHealth: @escaping () -> Void,
+                  export: WorkoutHealthExport? = nil) -> DirectionProfileTraining {
+        let export = export ?? .shared
+        let autoAdvance = Binding(get: { isCurrent(owner) && env.settings.jumpToNextExercise }, set: {
+            if isCurrent(owner) { env.settings.jumpToNextExercise = $0 }
+        })
+        let allowsLayout = model.showsSessionLayout
+        let stored = env.settings.sessionLayout
+        let shown = SessionLayout.effective(flagOn: allowsLayout, stored: stored)
+        var layout = DirectionProfileEdit(id: "training.sessionLayout", title: Text("session_layout", tableName: "Direction"), value: shown.title,
+                                          field: .choices { SessionLayout.allCases.map { .init(id: $0.rawValue, title: Text(verbatim: $0.title)) } },
+                                          draft: shown.rawValue)
+        if allowsLayout {
+            layout.save = { raw in
+                if isCurrent(owner), model.showsSessionLayout, let value = SessionLayout(rawValue: raw) { env.settings.sessionLayout = value }
+                return nil
+            }
+        }
+        let exportBinding = Binding(get: { isCurrent(owner) && export.isWriting }, set: { enabled in
+            guard isCurrent(owner) else { return }
+            if enabled {
+                Task {
+                    guard isCurrent(owner) else { return }
+                    await export.turnOn(ifCurrent: { isCurrent(owner) })
+                }
+            } else {
+                export.turnOff()
+            }
+        })
+        let help = export.needsAccess ? DirectionProfileAction(title: Text("open_health", tableName: "Direction"), run: openHealth) : nil
+        let detail = String(localized: "Jumps to the next set when you finish an exercise.", locale: locale)
+        return DirectionProfileTraining(autoAdvance: autoAdvance, autoAdvanceDetail: detail, layout: layout, export: exportBinding, exportHelp: help)
+    }
+
     func numerals(_ owner: AccountBinding) -> DirectionProfileEdit {
         DirectionProfileEdit(id: "numerals", title: Text("Hero numbers"), value: env.settings.heroNumerals.title,
                              detail: String(localized: "Large numbers on Today, Sleep and Strain.", locale: locale),

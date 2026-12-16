@@ -38,6 +38,11 @@ enum DirectionColor {
     static let hairline = DirectionColorToken.hairline.color
     static let inactive = DirectionColorToken.inactive.color
 
+    // The disabled Journal action is Volt and Carbon at 40% over Cloud (248:3428, 248:3509).
+    static let journalSaveDisabledFill = color(hex: 0xE5F5A8)
+    static let journalSaveDisabledInk = color(hex: 0x99999A)
+    static let workoutHeartRateTraceFill = color(hex: 0xFFECE6)
+
     /// The ink of every shadow Figma exports (`#14141F` at 10–16 %, figma/effects.md). Not a variable in Figma.
     static let shadowInkHex: UInt32 = 0x14141F
     static let shadowInk = color(hex: shadowInkHex)

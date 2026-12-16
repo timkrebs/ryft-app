@@ -58,19 +58,28 @@ struct DirectionLiveHostedTests {
         }
     }
 
-    @Test func startWorkoutInQuickAddUsesTheExistingPresenter() async throws {
-        let rig = Rig()
-        try await rig.withWindow(DirectionLiveTabs().directionPresented()) { window in
-            try await window.wait("the Quick Add button is visible") { window.nodes().contains { $0.identifier == "direction.quick-add" } }
-            try #require(window.nodes().first { $0.identifier == "direction.quick-add" }?.activate() == true)
-            try await window.wait("Quick Add is presented") {
-                window.presentedNodes()?.contains { $0.identifier == "direction.quick.start" } == true
+    @Test func startWorkoutInQuickAddOpensTheDirectionStartSheet() async throws {
+        let rig = Rig(extraFlags: [.trainEnabled: true], isolatedTrain: true)
+        await rig.screens.onboarding.check()
+        try await rig.withWindow(DirectionLiveRoot()) { window in
+            try await window.wait("the Quick Add button is visible") { Self.node("direction.quick-add", in: window) != nil }
+            try #require(Self.node("direction.quick-add", in: window)?.activate() == true)
+            let start = "direction.quick.start"
+            try await window.wait("Quick Add presents Start workout") {
+                window.presentedNodes()?.contains { $0.identifier == start && $0.isEnabled } == true
             }
-            try #require(window.presentedNodes()?.first { $0.identifier == "direction.quick.start" }?.activate() == true)
-            try await window.wait("the existing Start Workout sheet replaces Quick Add") {
-                rig.train.showsStart && window.presentedView != nil
-                    && window.presentedNodes()?.contains { $0.identifier == "direction.quick.start" } == false
+            try #require(window.presentedNodes()?.first { $0.identifier == start }?.activate() == true)
+
+            let title = String(localized: "workout_start", table: "Direction")
+            try await window.wait("the Direction start sheet replaces Quick Add") {
+                guard let nodes = window.presentedNodes() else { return false }
+                return nodes.contains { $0.label == title && $0.traits.contains(.header) }
+                    && nodes.contains { $0.identifier == "direction.workout.startPlan" }
+                    && nodes.contains { $0.identifier == "direction.workout.repeatLast" }
+                    && nodes.contains { $0.identifier == "direction.workout.startEmpty" && $0.isEnabled }
+                    && !nodes.contains { $0.identifier == start }
             }
+            #expect(!rig.train.showsStart && rig.train.live == nil)
         }
     }
 
@@ -84,8 +93,13 @@ struct DirectionLiveHostedTests {
             }
             try #require(window.presentedNodes()?.first { $0.identifier == "direction.quick.sleep" }?.activate() == true)
             let title = String(localized: "add_sleep", table: "Direction")
+            // The live entry slides in over the tabs in the same hosting controller after Quick Add dismisses.
             try await window.wait("Add sleep has a heading") {
-                window.presentedNodes()?.contains { $0.label == title && $0.traits.contains(.header) } == true
+                let nodes = window.nodes()
+                return window.presentedView == nil
+                    && nodes.contains { $0.label == title && $0.traits.contains(.header) }
+                    && nodes.contains { $0.identifier == "direction.sleep.localOnly" }
+                    && !nodes.contains { $0.identifier == "direction.quick-add" }
             }
         }
     }
@@ -1527,7 +1541,7 @@ struct DirectionLiveHostedTests {
         return window.nodes().contains { $0.identifier == identifier && $0.isSelected }
     }
 
-    @MainActor private final class Rig {
+    @MainActor final class Rig {
         let env: AppEnvironment
         let clock: TestClock
         let api: MockPlatformAPI
@@ -1541,7 +1555,7 @@ struct DirectionLiveHostedTests {
         init(signedIn: Bool = true, direction: Bool? = true, api: MockPlatformAPI = MockPlatformAPI(),
              authEntry: AuthEntry = .social, reachedTabs: Bool = true, extraFlags: [FeatureFlag: Bool] = [:],
              online: Bool = true, hydration: Bool = false, analyticsSink: AnalyticsSink = NoopAnalyticsSink(), demo: Bool = false,
-             now: Date = MockData.today) {
+             now: Date = MockData.today, isolatedTrain: Bool = false) {
             self.api = api
             clock = TestClock(now: now)
             let defaults = UserDefaults(suiteName: "ryft.test.direction.live.\(UUID().uuidString)") ?? .standard
@@ -1562,13 +1576,23 @@ struct DirectionLiveHostedTests {
             state = AppState(env: env)
             let sync = SyncService(env: env)
             let coordinator = SyncCoordinator(steps: LiveSyncSteps(state: state, sync: sync), clock: env.clock)
-            train = TrainCoordinator(sync: TrainPreview.sync, library: TrainPreview.library, liveActivities: false)
-            screens = ScreenModels(state: state, sync: sync, coordinator: coordinator, store: TrainPreview.store,
-                                   library: TrainPreview.library, apiStatus: status, train: train)
+            if isolatedTrain {
+                let trainSync = TrainSyncService(store: store, remote: { api }, owner: { [auth] in auth.accountID },
+                                                 monitorsNetwork: false, defaults: defaults, clock: clock)
+                trainSync.gate = { _ in nil }
+                let library = TrainLibrary(store: store, remote: { api }, outbox: { trainSync }, defaults: defaults)
+                train = TrainCoordinator(sync: trainSync, library: library, liveActivities: false, clock: clock)
+                train.sessionLayout = { .list }
+            } else {
+                train = TrainCoordinator(sync: TrainPreview.sync, library: TrainPreview.library, liveActivities: false)
+            }
+            screens = ScreenModels(state: state, sync: sync, coordinator: coordinator, store: train.sync.store,
+                                   library: train.library, apiStatus: status, train: train)
             state.bindAccountHooks(auth, apiStatus: status)
             if reachedTabs { screens.onboarding.reachedTabs() }
         }
 
+        // The window hosts the view without RyftApp's scene bootstrap. Full-root tests supply the onboarding check.
         func withWindow(_ root: some View, body: (HostedWindow) async throws -> Void) async throws {
             try await HostedWindow.run(width: 393, height: 852, Color.clear) { window in
                 window.host.rootView = AnyView(root
@@ -1577,6 +1601,7 @@ struct DirectionLiveHostedTests {
                     .environment(env.settings)
                     .environment(auth)
                     .environment(state)
+                    .environment(train.sync)
                     .environment(train)
                     .environment(env.connectivityMonitor)
                     .modifier(AccountHooks(auth: auth, train: train, state: state, screens: screens)))

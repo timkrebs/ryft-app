@@ -59,8 +59,8 @@ struct DirectionLoadFixture {
     ]
 
     func data(comparisonDays: Int) -> DirectionLoadData {
-        DirectionLoadData(cardio: cardio, muscular: muscular, activeTime: activeTime, activeEnergy: activeEnergy, vo2: vo2, hrRecovery: hrRecovery,
-                          sets: sets, volume: volume, timeDelta: timeDelta, energyDelta: energyDelta, hrDelta: hrDelta, volumeDelta: volumeDelta,
+        DirectionLoadData(cardio: cardio, muscular: muscular, activeTime: activeTime, activeEnergy: activeEnergy, vo2: Double(vo2), hrRecovery: hrRecovery,
+                          sets: sets, volume: Double(volume), timeDelta: timeDelta, energyDelta: energyDelta, hrDelta: hrDelta, volumeDelta: volumeDelta,
                           comparisonDays: comparisonDays, freshness: freshness)
     }
 }

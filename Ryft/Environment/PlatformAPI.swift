@@ -769,16 +769,16 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     func journal(day: String) async throws -> JournalDay {
         try enterJournal("journal")
         // Read when the request arrives, as the platform reads it.
-        let answer = lock.withLock { journals[day] } ?? MockJournal.journal(day: day)
+        let answer = lock.withLock { journals[day] } ?? MockJournal.journal(day: day, today: now())
         await holdJournalAnswer("journal")
         return answer
     }
 
     func putJournal(day: String, _ body: JournalPut) async throws -> JournalDay {
         try enterJournal("putJournal")
-        guard MockJournal.isEditable(day) else { throw APIError.http(422, "not editable") }
+        guard MockJournal.isEditable(day, today: now()) else { throw APIError.http(422, "not editable") }
         await holdJournalAnswer("putJournal")
-        let saved = JournalDay(day: day, answered: true, answeredAt: .now, editable: true, entries: body.entries)
+        let saved = JournalDay(day: day, answered: true, answeredAt: now(), editable: true, entries: body.entries)
         lock.withLock {
             journals[day] = saved
             journalPuts[day] = body

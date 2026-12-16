@@ -109,6 +109,7 @@ struct DirectionHealth: View {
             layout {
                 HStack(alignment: .firstTextBaseline, spacing: DirectionControlMetrics.tickGap) {
                     DirectionMeasurementText(value: value).directionText(.headline)
+                        .fixedSize(horizontal: true, vertical: false)
                     if value != nil || (hrv && health.hrvMetric != nil && hasSamples) {
                         Text(String(unit)).directionText(.small).fixedSize(horizontal: true, vertical: false)
                     }

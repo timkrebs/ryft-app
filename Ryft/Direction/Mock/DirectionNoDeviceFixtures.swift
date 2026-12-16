@@ -35,15 +35,17 @@ enum DirectionNoDeviceFixtures {
         DirectionNoDeviceEntry(sleep: sleepRating, rested: restedRating, soreness: soreness, quality: quality, bedtime: bedtime, wake: wake)
     }
 
-    static var data: DirectionNoDeviceData {
+    static var data: DirectionNoDeviceData { data(locale: .current) }
+
+    static func data(locale: Locale) -> DirectionNoDeviceData {
         let device = DirectionDeviceFixtures.device
         return DirectionNoDeviceData(day: device.day, checkInSeconds: seconds, ratings: ratings, readiness: readiness,
-                                     readinessEstimate: DirectionDetailFormat.text("moderate_to_high"), range: range,
+                                     readinessEstimate: DirectionDetailFormat.text("moderate_to_high", locale: locale), range: range,
                                      morningBand: morningBand, checkedBand: checkedBand, needle: needle, consistencyFill: consistencyFill,
                                      bedtime: bedtime, wake: wake, asleep: asleep, quality: quality, need: need, debt: debt,
                                      windowMinutes: windowMinutes, consistentNights: consistentNights, nights: nights, days: days,
                                      sleepBars: sleepBars, healthBars: healthBars, trend: trend,
-                                     workoutType: DirectionDetailFormat.text("strength"), workoutMinutes: device.workoutMinutes,
+                                     workoutType: DirectionDetailFormat.text("strength", locale: locale), workoutMinutes: device.workoutMinutes,
                                      exertion: device.exertion)
     }
 }

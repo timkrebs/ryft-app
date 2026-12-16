@@ -268,20 +268,29 @@ final class ActivityStore {
     /// Add sleep, or its edit: the night that ends on `day`, at the next revision (the first is 1). A deleted
     /// night comes back. No change, no new revision. Nil when signed out.
     @discardableResult
-    func saveSleep(day: String, bed: Date, wake: Date) -> ManualSleepSnapshot? {
+    func saveSleep(day: String, bed: Date, wake: Date, localOnly: Bool = false, perceivedQuality: String? = nil) -> ManualSleepSnapshot? {
         guard let account else { return nil }
-        guard let night = sleepRow(day) else {
+        let existing = sleepRow(day)
+        // Settle other pending writes before making a local-only change we may have to roll back.
+        if (localOnly || existing?.localOnly == true), context.hasChanges, !store.save() { return nil }
+        guard let night = existing else {
             let night = LocalManualSleep(day: day, account: account, bed: bed, wake: wake)
+            if localOnly { night.localOnly = true }
+            night.perceivedQuality = perceivedQuality
             context.insert(night)
-            return wrote(night)
+            return commitSleep(night)
         }
-        guard night.bed != bed || night.wake != wake || night.deletedAt != nil else { return night.snapshot }
+        let quality = perceivedQuality ?? night.perceivedQuality
+        guard night.bed != bed || night.wake != wake || night.deletedAt != nil || night.perceivedQuality != quality
+            || (localOnly && night.localOnly != true) else { return night.snapshot }
+        if localOnly { night.localOnly = true }
+        night.perceivedQuality = quality
         night.bed = bed
         night.wake = wake
         night.deletedAt = nil
         night.localRevision += 1
         night.lastAttemptData = nil
-        return wrote(night)
+        return commitSleep(night)
     }
 
     /// Delete a night: a tombstone until the platform confirms the `DELETE` (the uploader then calls
@@ -516,6 +525,16 @@ final class ActivityStore {
         var d = FetchDescriptor<LocalManualSleep>(predicate: #Predicate { $0.key == key && $0.account == account })
         d.fetchLimit = 1
         return fetch(d).first
+    }
+
+    private func commitSleep(_ night: LocalManualSleep) -> ManualSleepSnapshot? {
+        guard night.localOnly == true else { return wrote(night) }
+        guard store.save() else {
+            if let train = store as? TrainStore { train.rollBack() } else { context.rollback() }
+            return nil
+        }
+        revision += 1
+        return night.snapshot
     }
 
     private func wrote(_ night: LocalManualSleep) -> ManualSleepSnapshot {

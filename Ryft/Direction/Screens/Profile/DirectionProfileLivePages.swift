@@ -48,6 +48,24 @@ struct DirectionProfileScheduleExit {
     let action: DirectionProfileAction
 }
 
+struct DirectionProfileTraining {
+    let autoAdvance: Binding<Bool>
+    let autoAdvanceDetail: String
+    let layout: DirectionProfileEdit
+    let export: Binding<Bool>
+    let exportHelp: DirectionProfileAction?
+
+    // swiftlint:disable:next unneeded_synthesized_initializer
+    init(autoAdvance: Binding<Bool>, autoAdvanceDetail: String, layout: DirectionProfileEdit,
+         export: Binding<Bool>, exportHelp: DirectionProfileAction?) {
+        self.autoAdvance = autoAdvance
+        self.autoAdvanceDetail = autoAdvanceDetail
+        self.layout = layout
+        self.export = export
+        self.exportHelp = exportHelp
+    }
+}
+
 struct DirectionProfileLivePages {
     let body: [DirectionProfileEdit]
     let baselines: [DirectionProfileEdit]
@@ -77,7 +95,9 @@ struct DirectionProfileLivePages {
     let units: String
     let language: String
     let numerals: DirectionProfileEdit
+    let training: DirectionProfileTraining
     var developerFlags: (() -> Void)?
+    var journal: ((@escaping () -> Void) -> AnyView)?
 }
 
 extension DirectionProfilePage {
@@ -106,8 +126,23 @@ extension DirectionProfilePage {
             if let data = profile.devices { liveDevices(data) }
         case .appleHealth:
             if let data = profile.devices { liveAppleHealth(data) }
-        case .training, .journal, .advanced, .whatsNew, .scores, .help, .appIcon:
+        case .training:
+            liveTraining(live.training)
+        case .journal, .advanced, .whatsNew, .scores, .help, .appIcon:
             DirectionUnwiredNotice(comingSoon: false)
+        }
+    }
+
+    @ViewBuilder private func liveTraining(_ training: DirectionProfileTraining) -> some View {
+        group {
+            liveToggle(Text("auto_advance", tableName: "Direction"),
+                       detail: training.autoAdvanceDetail, binding: training.autoAdvance, id: "training.autoAdvance").directionProfileDivider()
+            liveEditorRow(training.layout).directionProfileDivider()
+            liveToggle(Text("save_to_apple_health", tableName: "Direction"), detail: DirectionDetailFormat.text("strength_workouts"),
+                       binding: training.export, id: "training.export")
+        }
+        if let help = training.exportHelp {
+            DirectionGateLink(title: help.title, action: help.run)
         }
     }
 
