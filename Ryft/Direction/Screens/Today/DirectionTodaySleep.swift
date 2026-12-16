@@ -48,7 +48,8 @@ struct DirectionTodaySleep: View {
             DirectionTodayScore(value: night.score, style: .scoreL, numeralWidth: prototype ? DirectionTodayMetrics.sleepNumeralWidth : 0,
                                 unitWidth: DirectionTodayMetrics.sleepUnitWidth, dayCaption: duration == nil ? dayCaption : nil)
             if night.score != nil || night.duration != nil {
-                DirectionMeasurementText(value: duration).directionText(.bodyM).foregroundStyle(DirectionColor.muted)
+                DirectionMeasurementText(value: duration, numericValue: night.duration.map { Double($0.components.seconds) })
+                    .directionText(.bodyM).foregroundStyle(DirectionColor.muted)
                     .accessibilityLabel(Text("live_duration", tableName: "Direction"))
                     .accessibilityValue(spokenDuration)
             }

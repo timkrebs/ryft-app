@@ -29,7 +29,8 @@ struct DirectionLiveSourceTests {
     }
 
     @Test func measurementAdaptersDoNotLogHealthOrSourceValues() throws {
-        for name in ["DirectionLiveMeasurements", "DirectionLiveSleep", "DirectionLiveDevices", "DirectionLiveEffort"] {
+        for name in ["DirectionLiveMeasurements", "DirectionLiveSleep", "DirectionLiveDevices", "DirectionLiveEffort",
+                     "DirectionLiveRefresh", "DirectionLiveSyncLine"] {
             let file = try DirectionSources.file("Ryft/DirectionLive/" + name + ".swift")
             let logging = #"\b(?:Logger|OSLog|NSLog|print|track|breadcrumb)\s*\("#
             #expect(try !DirectionSources.contains(logging, in: file.bare), "\(file.path)")
@@ -54,7 +55,8 @@ struct DirectionLiveSourceTests {
         let viewLayer = try DirectionSources.direction().filter { !DirectionDebugOnlyRules.isDebugOnly($0.path) }
         let stateProperty = #"@State(?:\([^)]*\))?\s+(?:private\s+)?var\s+(\w+)"#
         let allowedLiveState: [String: Set<String>] = [
-            "DirectionLiveRoot.swift": ["showsAccount", "showsDeveloperFlags", "sheet", "clockTick", "effort"],
+            "DirectionLiveRoot.swift": ["showsAccount", "showsDeveloperFlags", "sheet", "clockTick", "effort", "refresh", "syncPresentation",
+                                        "followsScoring", "visibleDay"],
             "DirectionLiveSignIn.swift": ["path", "page", "legal"],
             "DirectionLiveGates.swift": ["legal", "addingMethod"],
             "DirectionLivePermissionGates.swift": ["legal", "operation"],

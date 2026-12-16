@@ -68,11 +68,13 @@ struct DirectionLiveInputs {
         let staleSince = ownsReadRecord && (offline || issue != nil || backoff != nil || state.staleSince != nil)
             ? state.staleSince ?? lastUpdate : nil
         let auth = state.env.auth
+        let firstImport = sync?.engineState.backfillDone == false && state.hasDataSource
+            && state.env.health.isAvailable && !state.env.settings.healthIntroDeclined
         let catchUp: DirectionCatchUpData? = if ownsReadRecord, !state.env.isDemo, auth.isSignedIn, !auth.isLeaving,
                                                !auth.isDeletingAccount, case .tabs(let screen) = scenario {
-            DirectionLiveCatchUp.derive(screen: screen, hasUploadWork: sync?.isSyncing == true || sync?.hasBacklog == true,
+            DirectionLiveCatchUp.derive(screen: screen, hasBacklog: sync?.hasBacklog == true,
                                         status: state.syncStatus, day: key, scoringLedger: sync?.scoringLedger ?? [:],
-                                        importProgress: sync?.engineState.backfillDone == false ? importProgress() : nil)
+                                        firstImport: firstImport, importProgress: firstImport ? importProgress() : nil)
         } else {
             nil
         }

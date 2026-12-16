@@ -1,0 +1,37 @@
+import Foundation
+import Observation
+
+/// Owns one pull across the live shell. Once admitted, the screen read belongs to the captured account.
+@MainActor
+@Observable
+final class DirectionLiveRefresh {
+    private(set) var isRunning = false
+
+    func run(in env: AppEnvironment, owner: AccountBinding, sync: () async -> Void,
+             read: @escaping @MainActor () async -> Void, started: () -> Void = {}) async {
+        func canContinue() -> Bool {
+            owner.isCurrent(in: env) && !env.auth.isLeaving && !env.auth.isDeletingAccount
+                && (owner.demo || (env.auth.isSignedIn && env.connectivity.isOnline))
+        }
+        guard !isRunning, canContinue() else { return }
+        isRunning = true
+        defer { isRunning = false }
+        let deadline = env.clock.uptime() + AppState.spinnerCap
+        started()
+        await sync()
+        guard canContinue() else { return }
+        let (settled, signal) = AsyncStream<Void>.makeStream()
+        // The spinner may stop waiting before a shared repository read lands.
+        Task {
+            defer { signal.finish() }
+            guard canContinue() else { return }
+            await ReadScheduler.$requiredBinding.withValue(owner) { await read() }
+        }
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { for await _ in settled {} }
+            group.addTask { try? await env.clock.sleep(untilUptime: deadline) }
+            await group.next()
+            group.cancelAll()
+        }
+    }
+}

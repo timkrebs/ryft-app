@@ -9,7 +9,7 @@ enum DirectionSleepStage: Int, CaseIterable {
 }
 
 /// One stage change in the hypnogram: where it starts on the 284 pt-wide drawing, and the stage.
-struct DirectionStageStart {
+struct DirectionStageStart: Equatable {
     let start: CGFloat
     let stage: DirectionSleepStage
     let end: CGFloat?

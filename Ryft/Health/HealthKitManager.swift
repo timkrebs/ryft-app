@@ -223,9 +223,12 @@ final class HealthKitManager {
     // launch (RyftApp.init): in a background launch nothing else runs before HealthKit
     // delivers. Needs the HealthKit "Background Delivery" entitlement.
 
-    /// Sleep, workouts and HRV: the records that change a score. Heart rate arrives
-    /// constantly and would wake the app too often; it rides along with these syncs.
-    var observedTypes: [HKSampleType] { [sleepType, workoutType, HKQuantityType(.heartRateVariabilitySDNN)] }
+    /// Sleep, workouts, HRV, resting heart rate and respiratory rate can all change a score.
+    /// Continuous heart rate rides along with these syncs.
+    var observedTypes: [HKSampleType] {
+        [sleepType, workoutType, HKQuantityType(.heartRateVariabilitySDNN),
+         HKQuantityType(.restingHeartRate), HKQuantityType(.respiratoryRate)]
+    }
 
     /// `.immediate` for the observed types only. Idempotent: called on every launch.
     /// Registrations outlive launches: earlier versions asked `.hourly` for every read

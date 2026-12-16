@@ -42,7 +42,7 @@ struct DirectionTodayScores: View {
                         .accessibilityValue(Text("live_not_available", tableName: "Direction"), isEnabled: missingRecoveryAndHRV)
                 } else {
                     let strain = data.strain.map { DirectionDetailFormat.decimal($0, locale: locale) }
-                    DirectionMeasurementText(value: strain)
+                    DirectionMeasurementText(value: strain, numericValue: data.strain)
                         .directionText(.scoreXL)
                         .accessibilityLabel(Text(String([strain, data.measurementDayCaption].compactMap { $0 }.joined(separator: ", "))),
                                             isEnabled: strain != nil && data.measurementDayCaption != nil)
@@ -57,7 +57,7 @@ struct DirectionTodayScores: View {
                 if !data.hrvBars.isEmpty { hrvPlot.accessibilityHidden(true) }
                 if data.recovery != nil || data.hrv != nil {
                     HStack(alignment: .firstTextBaseline, spacing: DirectionTodayMetrics.footerGap) {
-                        DirectionMeasurementText(value: localizedHRV).directionText(.smallStrong)
+                        DirectionMeasurementText(value: localizedHRV, numericValue: data.hrv.map(Double.init)).directionText(.smallStrong)
                             .accessibilityLabel(Text("hrv", tableName: "Direction"))
                             .accessibilityValue(localizedHRV.map { Text(String($0)) } ?? Text("live_not_available", tableName: "Direction"))
                         if let delta { Text(String(delta)).directionText(.small).opacity(DirectionTodayMetrics.deltaOpacity) }
@@ -204,6 +204,7 @@ struct DirectionTodayScore: View {
         if let value {
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 Text(String(DirectionDetailFormat.integer(value, locale: locale))).directionText(style)
+                    .directionNumericTransition(Double(value))
                     .fixedSize()
                     .frame(minWidth: numeralWidth > 0 ? numeralWidth : nil, alignment: .leading)
                 Text(String(NumberFormatter().percentSymbol)).directionText(.cardTitle)

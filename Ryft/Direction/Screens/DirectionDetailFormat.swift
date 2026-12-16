@@ -101,31 +101,40 @@ struct DirectionDetailMetric {
     let unit: String
     let delta: String
     let state: DirectionMetricState?
+    let numericValue: Double?
 
     // Explicit, since other files build it (ci-quality trap 12).
     // swiftlint:disable:next unneeded_synthesized_initializer
-    init(title: LocalizedStringKey, icon: DirectionIcon, value: String, unit: String, delta: String, state: DirectionMetricState?) {
+    init(title: LocalizedStringKey, icon: DirectionIcon, value: String, unit: String, delta: String, state: DirectionMetricState?, numericValue: Double? = nil) {
         self.title = title
         self.icon = icon
         self.value = value
         self.unit = unit
         self.delta = delta
         self.state = state
+        self.numericValue = numericValue
     }
 
     /// The breathing-rate tile that Recovery and Sleep share.
     static func respiration(_ rate: Double?, locale: Locale) -> Self {
         .init(title: "resp_rate", icon: .wind, value: rate.map { DirectionDetailFormat.decimal($0, locale: locale) } ?? "—",
-              unit: rate == nil ? "" : DirectionDetailFormat.text("per_minute"), delta: "", state: nil)
+              unit: rate == nil ? "" : DirectionDetailFormat.text("per_minute"), delta: "", state: nil, numericValue: rate)
     }
 }
 
 /// The same visual placeholder and spoken state wherever a server measurement is absent.
 struct DirectionMeasurementText: View {
     let value: String?
+    let numericValue: Double?
+
+    init(value: String?, numericValue: Double? = nil) {
+        self.value = value
+        self.numericValue = numericValue
+    }
 
     var body: some View {
         Text(String(value ?? "—"))
+            .directionNumericTransition(numericValue)
             .accessibilityLabel(value.map { Text(String($0)) } ?? Text("live_not_available", tableName: "Direction"))
     }
 }

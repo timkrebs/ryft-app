@@ -375,6 +375,154 @@ struct TodayPendingPathTests {
         await backgroundThenForeground(h)
     }
 
+    @Test(arguments: [true, false])
+    func recentBackgroundUploadResumesScoringFromPendingToday(listed: Bool) async throws {
+        let h = Harness(inBackground: true)
+        let home = HomeSyncModel(state: h.state, sync: h.sync, coordinator: h.pipeline)
+        await h.pipeline.run(.healthKit)
+        try #require(h.api.count("sync") == 1 && h.statusReads == 0)
+        h.lists(listed ? [h.today] : [])
+        h.clock.advance(by: .seconds(120))
+
+        let foreground = Task { await home.enterForeground() }
+        try #require(await eventually { home.runInFlight && h.sync.phase == .awaitingScores })
+        try #require(await h.pullsOwnWaitsEnded(start: h.clock.now()))
+        try #require(await h.waitsOnTheClock())
+        let dayReads = h.api.count("day")
+        let healthReads = h.health.limits.count
+        #expect(h.statusReads == 1 && h.api.count("sync") == 1)
+
+        var joined = false
+        let concurrentTrigger = Task {
+            joined = true
+            return await home.sync(trigger: .homescreenTopRight)
+        }
+        try #require(await eventually { joined })
+        h.scores()
+        await h.nextPoll(after: 20)
+        await foreground.value
+        #expect(await concurrentTrigger.value == .success)
+        #expect(h.api.count("day") > dayReads && h.state.syncTodayReloadedAt == h.clock.now())
+        #expect(await h.lands())
+        #expect(h.api.count("sync") == 1 && h.health.limits.count == healthReads)
+    }
+
+    @Test func recentForegroundRerunRespectsWithdrawnConsent() async throws {
+        let h = Harness(inBackground: true)
+        let home = HomeSyncModel(state: h.state, sync: h.sync, coordinator: h.pipeline)
+        await h.pipeline.run(.healthKit)
+        try #require(h.api.count("sync") == 1)
+        h.health.pages = [Harness.stream: [Harness.night(), Harness.night()]]
+        h.lists()
+        h.clock.advance(by: .seconds(120))
+        var consentChecks = 0
+        h.sync.gate = {
+            consentChecks += 1
+            return .gate(.consentRequired)
+        }
+
+        let foreground = Task { await home.enterForeground() }
+        try #require(await eventually { consentChecks == 1 })
+        try #require(await h.pullsOwnWaitsEnded(start: h.clock.now()))
+        try #require(await eventually { h.clock.pendingSleeps == 1 })
+        h.scores()
+        h.clock.advance(by: .seconds(20))
+        await foreground.value
+        #expect(h.api.count("sync") == 1 && h.health.pageReads == 1)
+    }
+
+    private func cutOffHomeScoring(_ h: Harness) async throws {
+        h.lists()
+        let run = Task { await h.pipeline.runHomeSync(.appActive, afterUpload: {}) }
+        try #require(await h.waitsOnTheClock())
+        h.clock.advance(by: .seconds(180))
+        #expect(await run.value.scoringTimedOut)
+        try #require(await eventually { h.clock.pendingUptimeDeadlines.contains(.seconds(185)) })
+    }
+
+    @Test(arguments: [true, false])
+    func olderOnboardingStatusCannotUndoCurrentFollowUp(olderAnswerFirst: Bool) async throws {
+        let h = Harness(expected: 180)
+        try await cutOffHomeScoring(h)
+        h.clock.advance(by: .seconds(4))
+        let oldAsked = h.clock.now()
+        let hold = RequestHold()
+        h.api.beforeConfig = { await hold.wait() }
+        defer { hold.release() }
+        let onboarding = OnboardingCoordinator(state: h.state, apiStatus: APIStatus()) {}
+        var storedByOnboarding = 0
+        onboarding.statusReceived = { status, asked in
+            storedByOnboarding += 1
+            h.sync.receive(status, requestedAt: asked)
+        }
+        let check = Task { await onboarding.check(force: true) }
+        try #require(await eventually {
+            hold.waiting == 1 && h.statusReads == 1 && !h.state.env.reads.inFlight.contains(ReadKey(.syncStatus))
+        })
+        if olderAnswerFirst {
+            hold.release()
+            await check.value
+            #expect(h.state.syncStatusAskedAt == oldAsked && h.state.syncStatus?.today.state == .pending)
+        }
+
+        h.scores()
+        h.clock.advance(by: .seconds(1))
+        try #require(await eventually { h.state.syncTodayReloadedAt == h.clock.now() })
+        let currentAsked = h.clock.now()
+        if !olderAnswerFirst {
+            hold.release()
+            await check.value
+        }
+        #expect(storedByOnboarding == (olderAnswerFirst ? 1 : 0))
+        #expect(h.state.syncStatusAskedAt == currentAsked && h.state.syncStatus?.today.state == .scored)
+        #expect(h.sync.scoringWaitStart == nil)
+        try #require(await eventually { h.clock.pendingSleeps == 0 })
+        h.clock.advance(by: .seconds(60))
+        #expect(h.statusReads == 2 && h.state.syncTodayReloadedAt == currentAsked)
+    }
+
+    @Test func accountSwitchCancelsAnInFlightFollowUp() async throws {
+        let accounts = Switches()
+        let h = Harness(expected: 180, switches: accounts)
+        let home = HomeSyncModel(state: h.state, sync: h.sync, coordinator: h.pipeline)
+        h.state.bindAccountHooks(accounts.auth, apiStatus: APIStatus())
+        try await cutOffHomeScoring(h)
+        let hold = RequestHold()
+        h.api.beforeSyncStatus = { await hold.wait() }
+        defer { hold.release() }
+
+        h.clock.advance(by: .seconds(5))
+        try #require(await eventually { hold.waiting == 1 })
+        #expect(!home.runInFlight)
+        await h.switches(.anotherAccount, accounts)
+        try #require(await eventually { h.clock.pendingSleeps == 0 })
+        hold.release()
+        h.clock.advance(by: .seconds(60))
+        #expect(h.statusReads == 1 && h.state.syncStatus == nil && h.state.syncTodayReloadedAt == nil)
+        #expect(h.sync.scoringLedger.isEmpty)
+    }
+
+    @Test func rateLimitedFollowUpKeepsLastStatusAndChecksAtTheNextAvailableSlot() async throws {
+        let h = Harness(expected: 180)
+        let steps = LiveSyncSteps(state: h.state, sync: h.sync, apiStatus: APIStatus())
+        h.lists()
+        let pending = try await steps.syncStatus()
+        try await cutOffHomeScoring(h)
+        h.api.faults["syncStatus"] = .init(.status(429, retryAfter: 20), times: 1)
+
+        h.clock.advance(by: .seconds(5))
+        try #require(await eventually { h.clock.pendingUptimeDeadlines.contains(.seconds(195)) })
+        #expect(h.statusReads == 2 && h.state.syncStatus == pending)
+        h.clock.advance(by: .seconds(10))
+        try #require(await eventually { h.clock.pendingUptimeDeadlines.contains(.seconds(225)) })
+        #expect(h.statusReads == 2 && h.state.syncStatus == pending)
+
+        h.scores()
+        h.clock.advance(by: .seconds(30))
+        try #require(await eventually { h.state.syncTodayReloadedAt == h.clock.now() })
+        #expect(h.statusReads == 3 && h.state.syncStatus?.today.state == .scored)
+    }
+
     /// An hour later the user opens the app; nothing new to upload. The platform still lists today.
     private func backgroundThenForeground(_ h: Harness) async {
         h.clock.advance(by: .seconds(3_600))
@@ -572,17 +720,20 @@ struct TodayPendingPathTests {
     /// yet; the phone's word is waited for all the same.
     @Test func openingTheAppRightAfterABackgroundUploadWaitsForItsWord() async {
         let h = Harness(inBackground: true)
+        let home = HomeSyncModel(state: h.state, sync: h.sync, coordinator: h.pipeline)
         _ = await h.pipeline.run(.healthKit)
         #expect(h.sync.scoringLedger[h.today]?.kind == .pending)
         h.clock.advance(by: .seconds(5))
-        await h.pipeline.enterForeground()
-        let run = Task { await h.pipeline.run(.appActive) } // the status still says waiting for sleep
+        let run = Task { await home.enterForeground() } // the status still says waiting for sleep
+        #expect(await eventually { home.runInFlight && h.sync.phase == .awaitingScores })
+        #expect(await h.pullsOwnWaitsEnded(start: h.clock.now()))
         #expect(await h.waitsOnTheClock())
         #expect(h.state.syncStatus?.pendingDays == [] && h.scoresTheNight, "\(h.vm.hero)")
         h.scores()
         await h.nextPoll(after: 20)
         #expect(await h.lands())
-        _ = await run.value
+        await run.value
+        #expect(h.api.count("sync") == 1)
     }
 }
 

@@ -1180,6 +1180,7 @@ struct DirectionLiveHostedTests {
     @Test(arguments: ["en", "de"])
     func honestStateIsAnnouncedInBothLanguages(language: String) async throws {
         let rig = Rig(online: false)
+        rig.env.settings.devAPIURLOverride = "https://api.example.test"
         var detail = DirectionLiveMeasurementTests.seedDay(rig.state)
         detail.score.calibrating = true
         detail.score.baselineDays = 3
@@ -1188,17 +1189,25 @@ struct DirectionLiveHostedTests {
         try #require(detail.score.energy?.partialDay == true)
         rig.state.today = detail
         let locale = Locale(identifier: language)
-        let prefix = language == "en" ? "Last update" : "Letzte Aktualisierung"
         let missing = language == "en" ? "Not available" : "Nicht verfügbar"
         let partial = language == "en" ? "Partial day" : "Tag noch nicht vollständig"
         let calibration = language == "en" ? "Calibrating" : "Kalibrierung"
-        let offline = DirectionUnwiredNotice.localized("live_offline", locale: locale)
+        let offline = language == "en" ? "You're offline" : "Du bist offline"
         let tabs = DirectionLiveTabs().directionPresented().environment(\.locale, locale)
         try await rig.withWindow(tabs) { window in
-            try await window.wait("the stale day retains its measurements") {
-                Self.node("direction.today.sleep", in: window) != nil && window.node(prefix) != nil
+            // Tabs the shell keeps alive off screen carry their own banner, and the shell's tree lists the visible page's
+            // banner twice at one frame; a second indicator would sit at a second place.
+            @MainActor func banners() -> [String] {
+                let visible = window.nodes().filter {
+                    $0.identifier == DirectionCatchUpBanner.identifier && window.window.bounds.intersects($0.frame)
+                }
+                return Dictionary(visible.map { ("\($0.frame)", $0.label) }, uniquingKeysWith: { first, _ in first }).values.sorted()
             }
-            #expect(window.node(offline) != nil && window.node(partial) != nil)
+            try await window.wait("the stale day retains its measurements, offline in the one banner") {
+                Self.node("direction.today.sleep", in: window) != nil && banners().first?.hasPrefix(offline) == true
+            }
+            #expect(window.node(partial) != nil)
+            #expect(banners().count == 1, "\(banners())")
             #expect(window.nodes().contains { $0.label.contains(calibration) && $0.label.contains("3") })
             let recovery = try #require(Self.node("direction.today.recovery", in: window))
             #expect(recovery.label.contains("HRV") && (recovery.label.contains(missing) || recovery.value?.contains(missing) == true))

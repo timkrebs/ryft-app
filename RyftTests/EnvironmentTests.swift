@@ -402,6 +402,16 @@ struct SyncEngineBackgroundTests {
         #expect(SyncEngineState.backlogEstimate([:], remaining: ["heart_rate"]) == SyncEngineState.unmeasuredStreamBytes)
     }
 
+    @Test func observesRestingHeartRateAndRespiratoryRate() {
+        let manager = HealthKitManager()
+        #expect(Set(manager.observedTypes.map(\.identifier)) == [
+            manager.sleepType.identifier, manager.workoutType.identifier,
+            HKQuantityTypeIdentifier.heartRateVariabilitySDNN.rawValue,
+            HKQuantityTypeIdentifier.restingHeartRate.rawValue,
+            HKQuantityTypeIdentifier.respiratoryRate.rawValue,
+        ])
+    }
+
     @Test func observersAreRegisteredOnceAndADeliveryCompletesAfterItsUpload() async {
         let health = MockHealthStore(streams: [.quantity(.heartRate)], pages: [.quantity(.heartRate): [samples(1)]])
         let api = MockPlatformAPI()

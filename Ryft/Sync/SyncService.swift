@@ -236,6 +236,7 @@ final class SyncService {
     }
 
     private func run() async throws -> [String] {
+        if let binding = ReadScheduler.requiredBinding, !binding.isCurrent(in: env) { throw CancellationError() }
         // Only this run's outcome counts: an early return (offline, gated) leaves no backlog, and touched nothing.
         hasBacklog = false
         lastDaysTouched = []
@@ -502,7 +503,7 @@ final class SyncService {
         if let requestedAt {
             if let receipt = pendingUploadReceipt,
                requestedAt.timeIntervalSince(receipt.at) >= SyncIndicatorState.minimumPollInterval,
-               status.effectiveFreshness(now: env.clock.now()) == .current {
+               status.confirmsCurrentScores(now: env.clock.now()) {
                 pendingUploadReceipt = nil
             }
             let open = scoringLedger.filter { !$0.value.isAnswered(byStatusRequestedAt: requestedAt) }
@@ -510,7 +511,7 @@ final class SyncService {
         }
         if let requested = status.resyncRequestedAt { fullResyncRequested(at: requested) }
         statusReadAt = env.clock.now()
-        if status.pendingDays.isEmpty {
+        if status.daysAwaitingScores.isEmpty {
             // Nothing pending: no wait is slow any more. Not mid-wait, where a read can predate the upload; the
             // wait ends on its own.
             if phase != .awaitingScores { scoringWaitStart = nil }

@@ -39,10 +39,15 @@ final class HomeSyncModel {
         state.forgetsAccountState { [weak self] in self?.reset() }
     }
 
-    var state: SyncIndicatorState {
+    var state: SyncIndicatorState { indicatorState(holdingManualFeedback: true) }
+
+    /// The live line applies its own timing to the actual sync state.
+    var actualState: SyncIndicatorState { indicatorState(holdingManualFeedback: false) }
+
+    private func indicatorState(holdingManualFeedback: Bool) -> SyncIndicatorState {
         let now = now
         let localUpload = app.isDemo ? app.demoSyncAt : app.env.settings.lastSync
-        let shown = syncingShownUntil.map { now < $0 } ?? false
+        let shown = holdingManualFeedback && (syncingShownUntil.map { now < $0 } ?? false)
         let posting = app.isDemo ? app.demoSyncInFlight : upload.isPostingPage
         return .resolve(.init(uploading: runInFlight || shown || posting,
                               lastUpload: localUpload,
@@ -109,7 +114,7 @@ final class HomeSyncModel {
 
     /// The scene became active (or bootstrap made the account eligible after it did, `checkedSince`: when its onboarding
     /// check began, whose status read this one may reuse). More than 5 minutes since the last sync, or none: the quiet
-    /// `auto_foreground` sync. Otherwise one status read, the "once at the next foreground" after a scoring wait.
+    /// `auto_foreground` sync. A recent upload gets one status read and a home run if scoring is still pending.
     func enterForeground(eligible: Bool = true, checkedSince: Date? = nil) async {
         await coordinator.enterForeground()
         guard eligible, app.hasDataSource, !app.isDemo else { return }
@@ -120,26 +125,42 @@ final class HomeSyncModel {
         foregroundBinding = binding
         let generation = generation
         let check = Task {
-            let started = checkedSince ?? now
-            let access = await app.env.health.accessStatus()
-            guard !Task.isCancelled, binding.isCurrent(in: app.env) else { return }
-            healthAccess = access
-            guard app.env.connectivity.isOnline else { return }
-            let alreadyRead = app.syncStatusAskedAt.map { $0 >= started } ?? false
-            if let pending = scoringWaitStartedAt, now.timeIntervalSince(pending) >= SyncIndicatorState.scoringLimit {
-                // A previous wait expired. Give it the foreground read even if a new upload is due.
-                await coordinator.refreshHomeStatus(alreadyRead: alreadyRead)
-            } else if let lastSync, now.timeIntervalSince(lastSync) <= SyncIndicatorState.foregroundInterval {
-                await coordinator.refreshHomeStatus(alreadyRead: alreadyRead)
-                return
-            }
-            if lastSync.map({ now.timeIntervalSince($0) > SyncIndicatorState.foregroundInterval }) ?? true {
+            SyncLog.start(.foregroundCheck)
+            let result = await checkForeground(binding: binding, started: checkedSince ?? now)
+            SyncLog.end(.foregroundCheck, result)
+            if result == .foregroundPendingRerun || result == .foregroundDue {
                 await sync(trigger: .autoForeground)
             }
         }
         foregroundCheck = check
         await check.value
         if generation == self.generation { foregroundCheck = nil }
+    }
+
+    private func checkForeground(binding: AccountBinding, started: Date) async -> SyncLog.Result {
+        let access = await app.env.health.accessStatus()
+        guard !Task.isCancelled, binding.isCurrent(in: app.env) else { return .skipped }
+        healthAccess = access
+        guard app.env.connectivity.isOnline else { return .offline }
+        let alreadyRead = app.syncStatusAskedAt.map { $0 >= started } ?? false
+        let recent = lastSync.map { now.timeIntervalSince($0) <= SyncIndicatorState.foregroundInterval } ?? false
+        let previousWaitExpired = scoringWaitStartedAt.map {
+            now.timeIntervalSince($0) >= SyncIndicatorState.scoringLimit
+        } ?? false
+        if recent || previousWaitExpired {
+            await coordinator.refreshHomeStatus(alreadyRead: alreadyRead, binding: binding)
+        }
+        guard !Task.isCancelled, binding.isCurrent(in: app.env) else { return .skipped }
+        guard app.env.connectivity.isOnline else { return .offline }
+        if recent {
+            let pending = app.syncStatus.map { !$0.daysAwaitingScores.isEmpty } == true
+                || upload.scoringLedger.values.contains { $0.kind == .pending }
+            return pending ? .foregroundPendingRerun : .foregroundRecent
+        }
+        if lastSync.map({ now.timeIntervalSince($0) > SyncIndicatorState.foregroundInterval }) ?? true {
+            return .foregroundDue
+        }
+        return .foregroundRecent
     }
 
     func resumeHeldSync() async {
@@ -176,6 +197,12 @@ final class HomeSyncModel {
 
     /// `trigger` nil: not tracked (`syncUntracked`).
     private func start(_ trigger: SyncTriggerSource?) -> Run {
+        let logTrigger: SyncLog.Trigger = switch trigger {
+        case .autoForeground: .foreground
+        case .homescreenPullToRefresh: .pull
+        default: .manual
+        }
+        SyncLog.start(logTrigger)
         let previous = state
         let started = clock.uptime()
         let binding = AccountBinding(app.env)
@@ -195,13 +222,17 @@ final class HomeSyncModel {
                 }
                 app.env.analytics.track(.syncTriggered(trigger, previousState: token))
             }
-            let run = await app.pullToRefreshRun(coordinator: coordinator,
-                                                homeTrigger: trigger == .autoForeground ? .appActive : .userInitiated)
+            let run = await ReadScheduler.$requiredBinding.withValue(binding) {
+                await app.pullToRefreshRun(coordinator: coordinator,
+                                           homeTrigger: trigger == .autoForeground ? .appActive : .userInitiated)
+            }
             return (run, tracks)
         }
         let completion = Task {
             let (run, track) = await spinner.value
             let outcome = await run?.value
+            let online = app.isDemo || app.env.connectivity.isOnline
+            SyncLog.end(logTrigger, outcome?.logResult(online: online) ?? (online ? .skipped : .offline))
             // Privacy 2026-11-28 §7: "how long the app showed the sync as running". The button spins for the whole run
             // (`runInFlight`, its scoring wait included), so the duration ends here, not when the pull spinner does.
             // A tap's `minimumSyncingTime` (0.8 s) stays inside `lt_1000`, so it never changes the bucket.
@@ -244,5 +275,6 @@ final class HomeSyncModel {
         foregroundCheck = nil
         foregroundBinding = nil
         healthAccess = .unknown
+        Task { await coordinator.cancelStaleFollowUp() }
     }
 }

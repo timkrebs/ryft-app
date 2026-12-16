@@ -10,6 +10,7 @@ struct DirectionProfileHeading: View {
             .padding(.leading, DirectionProfileMetrics.textInset)
             .frame(minHeight: DirectionProfileMetrics.headingSlot, alignment: .topLeading)
             .accessibilityAddTraits(.isHeader)
+            .directionRefreshAccessibilityAction()
     }
 }
 
@@ -48,16 +49,27 @@ struct DirectionProfilePage: View {
         self.push = push
     }
 
+    private var refresh: DirectionRefreshTarget? {
+        switch route {
+        case .body: .profileBody
+        case .devices: .devices
+        case .appleHealth: .appleHealth
+        default: nil
+        }
+    }
+
     var body: some View {
         VStack(spacing: metrics.contentTop) {
-            DirectionCoverHeader(route.title, back: true) {
+            DirectionCoverHeader(route.title, back: true, showsSync: refresh != nil) {
                 withTransaction(\.disablesAnimations, reduceMotion) { dismiss() }
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) { content }
                     .padding(.horizontal, DirectionSpacing.cardPadding)
                     .frame(maxWidth: .infinity, alignment: .leading)
-            }.scrollIndicators(.hidden)
+            }
+            .scrollIndicators(.hidden)
+            .directionPullToRefresh(refresh)
             if route == .appleHealth, profile.devices != nil || profile.live == nil {
                 DirectionSecondaryButton("open_health", action: profile.devices?.openHealth ?? {})
                     .padding(.horizontal, DirectionSpacing.controlPadding)

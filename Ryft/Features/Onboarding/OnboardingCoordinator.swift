@@ -923,10 +923,9 @@ final class OnboardingCoordinator {
         let user = answer.user == nil ? nil : state.repository.user()
         // The config was recorded inside its read (`ConsentState.fetchConfig`).
         var refusesConsent = false
-        if let status = answer.status {
+        if let status = answer.status, state.setSyncStatus(status, askedAt: answer.statusAskedAt) {
             syncStatus = status
             syncStatusAskedAt = answer.statusAskedAt
-            state.setSyncStatus(status, askedAt: answer.statusAskedAt)
             statusReceived?(status, answer.statusAskedAt)
             // R2: asked within the platform's cache time of this phone's consent `204`, it may be from before it, so it
             // says nothing about consent either way. Its other fields count, the invite's gate too.
@@ -960,7 +959,7 @@ final class OnboardingCoordinator {
            let version = answer.config?.privacyPolicyVersion, user.consent?.policyVersion == version {
             consent.cleared(.consentRequired)
         }
-        if let user, user.betaAccess, answer.status?.gate != .inviteRequired {
+        if let user, user.betaAccess, state.syncStatus?.gate != .inviteRequired {
             consent.cleared(.inviteRequired)
         }
         lastCheck = env.clock.now()

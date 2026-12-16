@@ -584,6 +584,26 @@
       "en": "Switch",
       "de": "Schalter"
     },
+    "sync_banner_updating": {
+      "en": "Updating",
+      "de": "Wird aktualisiert"
+    },
+    "sync_refresh": {
+      "en": "Refresh",
+      "de": "Aktualisieren"
+    },
+    "sync_synced_at": {
+      "en": "Synced %1$@",
+      "de": "Synchronisiert %1$@"
+    },
+    "sync_up_to_date": {
+      "en": "Up to date",
+      "de": "Aktuell"
+    },
+    "sync_updating": {
+      "en": "Updating…",
+      "de": "Wird aktualisiert …"
+    },
     "synced_to": {
       "en": "Synced to",
       "de": "Synchronisiert bis"

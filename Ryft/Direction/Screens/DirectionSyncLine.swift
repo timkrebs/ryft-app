@@ -1,0 +1,127 @@
+import Foundation
+import SwiftUI
+
+enum DirectionSyncLine: Equatable {
+    case updating(lastSynced: Date?)
+    case synced(Date)
+    case upToDate
+    case offline(lastSynced: Date?)
+    case error(lastSynced: Date?)
+    /// A backlog, the first import or days the server still scores (`DirectionLiveCatchUp`).
+    case catchingUp(syncedTo: Date?, fraction: Double?)
+
+    enum Kind: Equatable {
+        case updating, synced, upToDate, offline, error, catchingUp
+    }
+
+    var kind: Kind {
+        switch self {
+        case .updating: .updating
+        case .synced: .synced
+        case .upToDate: .upToDate
+        case .offline: .offline
+        case .error: .error
+        case .catchingUp: .catchingUp
+        }
+    }
+
+    /// The banner's state; idle and up to date show no banner (owner, 2026-12-15).
+    var banner: DirectionSyncLine? {
+        switch kind {
+        case .synced, .upToDate: nil
+        case .updating, .offline, .error, .catchingUp: self
+        }
+    }
+
+    /// The banner's "Synced to" time.
+    var syncedTo: Date? {
+        switch self {
+        case .updating(let date), .offline(let date), .error(let date), .catchingUp(let date, _): date
+        case .synced(let date): date
+        case .upToDate: nil
+        }
+    }
+
+    func text(locale: Locale, timeZone: TimeZone) -> String {
+        switch self {
+        case .updating(let lastSynced): Self.text("updating_last_sync", at: lastSynced, fallback: "sync_updating", locale: locale, timeZone: timeZone)
+        case .synced(let date): Self.text("sync_synced_at", at: date, fallback: "sync_up_to_date", locale: locale, timeZone: timeZone)
+        case .upToDate: DirectionUnwiredNotice.localized("sync_up_to_date", locale: locale)
+        case .offline(let lastSynced): Self.text("offline_last_sync", at: lastSynced, fallback: "live_offline", locale: locale, timeZone: timeZone)
+        case .error(let lastSynced):
+            Self.text("update_failed_last_sync", at: lastSynced, fallback: "live_sync_error", locale: locale, timeZone: timeZone)
+        case .catchingUp: DirectionUnwiredNotice.localized("data_catching_up", locale: locale)
+        }
+    }
+
+    private static func text(_ key: String, at date: Date?, fallback: String, locale: Locale, timeZone: TimeZone) -> String {
+        guard let date else { return DirectionUnwiredNotice.localized(fallback, locale: locale) }
+        let clock = Date.FormatStyle(locale: locale, timeZone: timeZone)
+        let uses24Hours = locale.hourCycle == .zeroToTwentyThree || locale.hourCycle == .oneToTwentyFour
+        let style = uses24Hours ? clock.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)
+            : clock.hour(.defaultDigits(amPM: .abbreviated)).minute(.twoDigits)
+        return String(format: DirectionUnwiredNotice.localized(key, locale: locale), locale: locale, date.formatted(style))
+    }
+}
+
+/// A candidate must settle before replacing the current line. Copy changes within one state keep its timing.
+struct DirectionSyncLinePresenter {
+    struct Presentation: Equatable {
+        let line: DirectionSyncLine?
+        let nextChange: Date?
+    }
+
+    private static let delay: TimeInterval = 0.4
+    private static let minimumVisible: TimeInterval = 0.6
+    private var candidate: DirectionSyncLine?
+    private var candidateSince: Date?
+    private var shown: DirectionSyncLine?
+    private var shownSince: Date?
+
+    mutating func update(_ line: DirectionSyncLine?, at now: Date) -> Presentation {
+        if candidateSince == nil || candidate?.kind != line?.kind {
+            if candidateSince == nil, line?.kind != .updating {
+                // A view first appearing in a settled state can display it immediately.
+                shown = line
+                if line?.kind == .offline || line?.kind == .error { shownSince = now }
+            }
+            candidateSince = now
+        }
+        candidate = line
+        guard shown?.kind != candidate?.kind else {
+            shown = candidate
+            return Presentation(line: shown, nextChange: nil)
+        }
+        let settled = (candidateSince ?? now).addingTimeInterval(Self.delay)
+        let deadline = max(settled, shownSince?.addingTimeInterval(Self.minimumVisible) ?? settled)
+        guard now >= deadline else { return Presentation(line: shown, nextChange: deadline) }
+        shown = candidate
+        shownSince = now
+        return Presentation(line: shown, nextChange: nil)
+    }
+}
+
+/// The live shell's settled sync state. Pages draw it only as their one banner (`DirectionSyncBannerSlot`).
+struct DirectionSyncHeader {
+    let line: DirectionSyncLine?
+
+    var banner: DirectionSyncLine? { line?.banner }
+}
+
+extension EnvironmentValues {
+    @Entry var directionSyncHeader: DirectionSyncHeader?
+}
+
+/// The banner's place below a page title. Outside the live shell a Today fixture's catch-up still draws.
+struct DirectionSyncBannerSlot: View {
+    @Environment(\.directionSyncHeader) private var syncHeader
+    var fallback: DirectionCatchUpData?
+    var edge: Edge.Set = .bottom
+
+    var body: some View {
+        let banner = syncHeader != nil ? syncHeader?.banner : fallback.map { DirectionSyncLine.catchingUp(syncedTo: $0.syncedTo, fraction: $0.fraction) }
+        if let banner {
+            DirectionCatchUpBanner(line: banner).padding(edge, DirectionSpacing.cardGap)
+        }
+    }
+}

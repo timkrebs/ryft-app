@@ -10,12 +10,24 @@ struct DirectionCatchUpData: Equatable {
     }
 }
 
+/// The one sync indicator (owner, 2026-12-15): every sync state in the "Data catching up" banner, below the title.
+/// Idle and up to date shows nothing; the state changes inside this banner, never as a second element.
 struct DirectionCatchUpBanner: View {
-    let data: DirectionCatchUpData
+    static let identifier = "direction.sync.banner"
+
+    let line: DirectionSyncLine
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(line: DirectionSyncLine) {
+        self.line = line
+    }
+
+    init(data: DirectionCatchUpData) {
+        line = .catchingUp(syncedTo: data.syncedTo, fraction: data.fraction)
+    }
 
     var body: some View {
         DirectionBannerSurface(tint: DirectionColor.sleep, tile: DirectionSurfaceMetrics.sleepTint) {
@@ -23,65 +35,78 @@ struct DirectionCatchUpBanner: View {
                 .stroke(style: StrokeStyle(lineWidth: DirectionStroke.icon, lineCap: .round, lineJoin: .round))
                 .frame(width: DirectionControlMetrics.circleIcon, height: DirectionControlMetrics.circleIcon)
         } content: {
-            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: DirectionSurfaceMetrics.iconGap))
-                : AnyLayout(HStackLayout(spacing: DirectionSurfaceMetrics.iconGap))
-            layout {
-                let size = DirectionTextStyle.captionStrong.scaledSize(for: typeSize)
-                Text("data_catching_up", tableName: "Direction")
-                    .textCase(.uppercase)
-                    .font(DirectionTextStyle.captionStrong.font(scaledSize: size))
-                    .tracking(size * DirectionSurfaceMetrics.bannerTitleTracking)
-                    .fixedSize(horizontal: false, vertical: true)
-                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-                if let syncedTo = data.syncedTo {
-                    VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: DirectionSurfaceMetrics.lineGap) {
-                        Text("synced_to", tableName: "Direction")
-                            .textCase(.uppercase)
-                            .directionText(.microStrong)
-                            .foregroundStyle(DirectionColor.muted)
-                        Text(syncedTo, format: dateFormat)
-                            .directionText(.captionStrong)
-                            .foregroundStyle(DirectionSurfaceMetrics.bannerTimeTint)
+            // One row at the default size; the stacked layout only when the row doesn't fit (large Dynamic Type, long German).
+            Group {
+                if typeSize.isAccessibilitySize {
+                    stacked
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: DirectionSurfaceMetrics.iconGap) {
+                            title.lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                            Spacer(minLength: 0)
+                            syncedTo(alignment: .trailing)
+                            progress
+                        }
+                        stacked
                     }
-                    .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
-                    .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
                 }
-                progress
-                    .frame(width: DirectionSurfaceMetrics.smallIcon, height: DirectionSurfaceMetrics.smallIcon)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(String(spokenLabel)))
-        .accessibilityIdentifier("direction.today.catchUp")
+        .accessibilityLabel(Text(String(Self.spokenLabel(line, locale: locale, timeZone: timeZone, now: .now))))
+        .accessibilityIdentifier(Self.identifier)
     }
 
-    private var dateFormat: Date.FormatStyle {
-        Date.FormatStyle(locale: locale, timeZone: timeZone).day().month(.wide).hour().minute()
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.iconGap) {
+            title.fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: DirectionSurfaceMetrics.iconGap) {
+                syncedTo(alignment: .leading)
+                progress
+            }
+        }
     }
 
-    private var spokenLabel: String {
-        var parts = [DirectionUnwiredNotice.localized("data_catching_up", locale: locale)]
-        if let date = data.syncedTo {
-            let prefix = DirectionUnwiredNotice.localized("synced_to", locale: locale).lowercased(with: locale)
-            parts.append(prefix + " " + date.formatted(dateFormat))
+    private var title: some View {
+        let size = DirectionTextStyle.captionStrong.scaledSize(for: typeSize)
+        return Text(LocalizedStringKey(Self.titleKey(line)), tableName: "Direction")
+            .textCase(.uppercase)
+            .font(DirectionTextStyle.captionStrong.font(scaledSize: size))
+            .tracking(size * DirectionSurfaceMetrics.bannerTitleTracking)
+            .contentTransition(reduceMotion ? .identity : .opacity)
+    }
+
+    @ViewBuilder private func syncedTo(alignment: HorizontalAlignment) -> some View {
+        if let date = line.syncedTo {
+            VStack(alignment: alignment, spacing: DirectionSurfaceMetrics.lineGap) {
+                Text("synced_to", tableName: "Direction")
+                    .textCase(.uppercase)
+                    .directionText(.microStrong)
+                    .foregroundStyle(DirectionColor.muted)
+                Text(String(Self.shortTime(date, now: .now, locale: locale, timeZone: timeZone)))
+                    .directionText(.captionStrong)
+                    .foregroundStyle(DirectionSurfaceMetrics.bannerTimeTint)
+            }
+            .multilineTextAlignment(alignment == .trailing ? .trailing : .leading)
+            .fixedSize(horizontal: true, vertical: true)
         }
-        if let fraction = data.fraction {
-            parts.append(fraction.formatted(.percent.precision(.fractionLength(0)).locale(locale))) // rounding: not a served value
-        }
-        return parts.joined(separator: ", ")
     }
 
     @ViewBuilder private var progress: some View {
-        if let fraction = data.fraction {
-            ring(fraction: fraction)
-        } else {
+        switch line {
+        case .catchingUp(_, let fraction?):
+            ring(fraction: fraction).frame(width: DirectionSurfaceMetrics.smallIcon, height: DirectionSurfaceMetrics.smallIcon)
+        case .updating, .catchingUp:
             TimelineView(.animation(paused: reduceMotion)) { context in
                 let turn = DirectionSurfaceMetrics.bannerSpinnerTurn
                 let elapsed = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: turn)
                 ring(fraction: 0.25)
                     .rotationEffect(.degrees(reduceMotion ? 0 : elapsed / turn * 360))
             }
+            .frame(width: DirectionSurfaceMetrics.smallIcon, height: DirectionSurfaceMetrics.smallIcon)
+        default:
+            EmptyView()
         }
     }
 
@@ -91,7 +116,38 @@ struct DirectionCatchUpBanner: View {
                 Circle().trim(from: 0, to: fraction)
                     .stroke(DirectionColor.sleep, style: StrokeStyle(lineWidth: DirectionStroke.icon, lineCap: .round))
                     .rotationEffect(.degrees(-90))
+                    .directionValueAnimation(fraction)
             }
+    }
+
+    static func titleKey(_ line: DirectionSyncLine) -> String {
+        switch line {
+        case .updating: "sync_banner_updating"
+        case .offline: "you_re_offline"
+        case .error: "couldn_t_update"
+        case .catchingUp, .synced, .upToDate: "data_catching_up"
+        }
+    }
+
+    /// "19:10" for today, "Dec 13, 19:10" for another day, in the locale's own clock and order.
+    static func shortTime(_ date: Date, now: Date, locale: Locale, timeZone: TimeZone) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let clock = Date.FormatStyle(locale: locale, timeZone: timeZone)
+        let style = calendar.isDate(date, inSameDayAs: now) ? clock.hour().minute() : clock.month(.abbreviated).day().hour().minute()
+        return date.formatted(style)
+    }
+
+    static func spokenLabel(_ line: DirectionSyncLine, locale: Locale, timeZone: TimeZone, now: Date) -> String {
+        var parts = [DirectionUnwiredNotice.localized(titleKey(line), locale: locale)]
+        if let date = line.syncedTo {
+            let prefix = DirectionUnwiredNotice.localized("synced_to", locale: locale).lowercased(with: locale)
+            parts.append(prefix + " " + shortTime(date, now: now, locale: locale, timeZone: timeZone))
+        }
+        if case .catchingUp(_, let fraction?) = line {
+            parts.append(fraction.formatted(.percent.precision(.fractionLength(0)).locale(locale))) // rounding: not a served value
+        }
+        return parts.joined(separator: ", ")
     }
 }
 
@@ -109,10 +165,14 @@ private struct DirectionCloudOutline: Shape {
 }
 
 #if DEBUG
-#Preview("Data catching up") {
+#Preview("Sync banner") {
+    let synced = Date.now.addingTimeInterval(-600)
     VStack(spacing: DirectionSpacing.cardGap) {
-        DirectionCatchUpBanner(data: .init(syncedTo: Date(timeIntervalSince1970: 1_786_145_700), fraction: 0.6))
+        DirectionCatchUpBanner(line: .updating(lastSynced: synced))
+        DirectionCatchUpBanner(data: .init(syncedTo: synced.addingTimeInterval(-2 * 86_400), fraction: 0.6))
         DirectionCatchUpBanner(data: .init())
+        DirectionCatchUpBanner(line: .offline(lastSynced: synced))
+        DirectionCatchUpBanner(line: .error(lastSynced: synced))
     }
     .padding(DirectionSpacing.cardPadding)
     .background(DirectionColor.cloud)

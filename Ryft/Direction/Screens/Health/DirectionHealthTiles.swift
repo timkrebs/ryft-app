@@ -12,12 +12,12 @@ struct DirectionHealthTiles: View {
         let column = GridItem(.flexible(), spacing: DirectionSpacing.cardGap)
         LazyVGrid(columns: Array(repeating: column, count: typeSize.isAccessibilitySize ? 1 : 2), spacing: DirectionSpacing.cardGap) {
             let duration = health.sleepDuration.map { DirectionDetailFormat.duration($0, locale: locale) }
-            metric(.sleep, value: duration, change: health.sleepScore.map { DirectionDetailFormat.percent($0, locale: locale) }) {
+            metric(.sleep, value: duration, number: health.sleepDuration.map { Double($0.components.seconds) }) {
                 if !health.sleepBars.isEmpty { bars(.sleep, heights: health.sleepBars, value: duration ?? "").accessibilityHidden(true) }
             }
             .directionRoute(.sleepDetail, id: "direction.health.sleep")
             let oxygen = health.oxygenPercent.map { DirectionDetailFormat.percent($0, locale: locale) }
-            metric(.spo2, value: oxygen, change: nil) {
+            metric(.spo2, value: oxygen, number: health.oxygenPercent.map(Double.init)) {
                 if !health.oxygenBars.isEmpty { bars(.spo2, heights: health.oxygenBars, value: oxygen ?? "").accessibilityHidden(true) }
             }
             trends
@@ -32,7 +32,7 @@ struct DirectionHealthTiles: View {
                              barWidth: DirectionHealthMetrics.barsWidth, pitch: DirectionHealthMetrics.barsPitch, radius: DirectionHealthMetrics.barsRadius)
     }
 
-    private func metric(_ metric: DirectionFocusMetric, value: String?, change: String?, @ViewBuilder plot: () -> some View) -> some View {
+    private func metric(_ metric: DirectionFocusMetric, value: String?, number: Double?, @ViewBuilder plot: () -> some View) -> some View {
         DirectionCard(radius: DirectionRadius.banner) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: DirectionSurfaceMetrics.iconGap) {
@@ -40,7 +40,8 @@ struct DirectionHealthTiles: View {
                     Text(metric.title, tableName: "Direction").directionText(.labelStrong)
                 }
                 .frame(minHeight: DirectionHealthMetrics.metricTitleSlot, alignment: .top)
-                let measurement = DirectionMeasurementText(value: value).directionText(.headline)
+                let measurement = DirectionMeasurementText(value: value, numericValue: number).directionText(.headline)
+                let change = metric == .sleep ? health.sleepScore : nil
                 let stacked = VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
                     measurement
                     if let change { changeLabel(change) }
@@ -71,10 +72,11 @@ struct DirectionHealthTiles: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func changeLabel(_ change: String) -> some View {
-        HStack(alignment: typeSize.isAccessibilitySize ? .firstTextBaseline : .center, spacing: DirectionControlMetrics.tickGap) {
+    private func changeLabel(_ value: Int) -> some View {
+        let change = DirectionDetailFormat.percent(value, locale: locale)
+        return HStack(alignment: typeSize.isAccessibilitySize ? .firstTextBaseline : .center, spacing: DirectionControlMetrics.tickGap) {
             DirectionStateDot(DirectionColor.recovery, alignedTo: .smallMedium)
-            Text(String(change)).directionText(.smallMedium)
+            Text(String(change)).directionText(.smallMedium).directionNumericTransition(Double(value))
                 .accessibilityLabel(Text("sleep_score", tableName: "Direction"))
                 .accessibilityValue(Text(String(change)))
         }
