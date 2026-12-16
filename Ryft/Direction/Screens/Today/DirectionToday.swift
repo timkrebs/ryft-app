@@ -57,9 +57,8 @@ struct DirectionToday: View {
     }
 
     var body: some View {
-        DirectionTabPage(.today, day: data.day, calendar: calendar, status: status) {
+        DirectionTabPage(.today, day: data.day, calendar: calendar, status: status, catchUp: catchUp) {
             VStack(spacing: DirectionSpacing.cardGap) {
-                if let catchUp { DirectionCatchUpBanner(data: catchUp) }
                 if let readStatus { readStatus }
                 if let states { briefing(states) } else if !data.briefingSubtitle.isEmpty {
                     morningBriefing
@@ -169,7 +168,8 @@ struct DirectionToday: View {
 
     private var hrvMeasurement: some View {
         HStack(alignment: .firstTextBaseline, spacing: DirectionSurfaceMetrics.unitGap) {
-            DirectionMeasurementText(value: data.hrv.map { DirectionDetailFormat.integer($0, locale: locale) }).directionText(.cardTitle)
+            DirectionMeasurementText(value: data.hrv.map { DirectionDetailFormat.integer($0, locale: locale) },
+                                     numericValue: data.hrv.map(Double.init)).directionText(.cardTitle)
             if data.hrv != nil { Text(String(UnitDuration.milliseconds.symbol)).directionText(.small) }
             if let delta = data.hrvDelta {
                 HStack(spacing: DirectionControlMetrics.dotGap) {
@@ -250,5 +250,35 @@ private struct DirectionTodayTileLayout: Layout {
     .background(DirectionColor.cloud)
     .environment(\.directionProfileInitials, DirectionProfileFixtures.data.initials)
     .directionPresented()
+}
+#endif
+
+#if DEBUG
+#Preview("Today sync states") {
+    @Previewable @State var index = 0
+    let cached = DirectionDeviceFixtures.device.today
+    let syncedAt = cached.day.addingTimeInterval(7 * 3600 + 12 * 60)
+    let updatedAt = cached.day.addingTimeInterval(8 * 3600 + 17 * 60)
+    let states: [DirectionSyncLine] = [
+        .synced(syncedAt), .updating(lastSynced: syncedAt), .synced(updatedAt),
+        .catchingUp(syncedTo: updatedAt, fraction: 0.6), .offline(lastSynced: updatedAt), .error(lastSynced: updatedAt),
+    ]
+    let night = index < 2 ? cached.night : DirectionNightData(
+        score: 91, duration: .seconds(29_280), bedBy: cached.night.bedBy, ticks: cached.night.ticks, stages: cached.night.stages)
+    let day = DirectionTodayData(day: cached.day, briefingSubtitle: cached.briefingSubtitle,
+                                 recovery: index < 2 ? cached.recovery : 88, strain: cached.strain, strainTarget: cached.strainTarget,
+                                 hrv: index < 2 ? cached.hrv : 100, hrvDelta: cached.hrvDelta, comparisonDays: cached.comparisonDays,
+                                 hrvBars: index < 2 ? cached.hrvBars : cached.hrvBars.dropLast() + [DirectionTodayMetrics.barSize.height], night: night)
+    let content = DirectionUnwiredContent(day: cached.day, calendar: DirectionDetailFormat.utcCalendar, staleSince: nil, requestID: nil)
+    DirectionToday(data: day, calendar: content.calendar, readStatus: DirectionReadStatus(state: .device, data: content, seconds: 0) {},
+                   showsEffort: false)
+        .directionTabScroll()
+        .safeAreaInset(edge: .bottom) {
+            DirectionSecondaryButton("continue") { index = (index + 1) % states.count }
+                .padding(.horizontal, DirectionSpacing.controlPadding)
+        }
+        .environment(\.directionSyncHeader, DirectionSyncHeader(line: states[index]))
+        .environment(\.timeZone, content.calendar.timeZone)
+        .directionPresented()
 }
 #endif

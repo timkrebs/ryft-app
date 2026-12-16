@@ -11,6 +11,7 @@ private struct DirectionRowTrack: View {
             track.fill(DirectionColor.cloud)
                 .overlay(alignment: .leading) {
                     track.fill(tint).frame(width: proxy.size.width * min(1, max(0, fraction)))
+                        .directionValueAnimation(fraction)
                 }
         }
         .frame(height: height)
@@ -27,17 +28,22 @@ struct DirectionStageRow: View {
     private let percentOutset: CGFloat
     private let duration: String
     private let percentage: String
+    private let minutes: Int?
+    private let percent: Int?
     private let fraction: CGFloat
     private let tint: Color
 
     init(_ title: LocalizedStringKey, duration: String, percentage: String, fraction: CGFloat, tint: Color,
-         trackDrop: CGFloat = 0, trailingPercentColumn: CGFloat? = nil, percentOutset: CGFloat = 0) {
+         trackDrop: CGFloat = 0, trailingPercentColumn: CGFloat? = nil, percentOutset: CGFloat = 0,
+         minutes: Int? = nil, percent: Int? = nil) {
         self.trackDrop = trackDrop
         self.trailingPercentColumn = trailingPercentColumn
         self.percentOutset = percentOutset
         self.title = title
         self.duration = duration
         self.percentage = percentage
+        self.minutes = minutes
+        self.percent = percent
         self.fraction = fraction
         self.tint = tint
     }
@@ -72,10 +78,10 @@ struct DirectionStageRow: View {
 
     private var values: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text(String(duration)).directionText(.captionMedium)
+            Text(String(duration)).directionText(.captionMedium).directionNumericTransition(minutes.map(Double.init))
                 .frame(minWidth: typeSize.isAccessibilitySize ? nil : DirectionSurfaceMetrics.stageDurationColumn,
                        alignment: trailingPercentColumn == nil ? .leading : .trailing)
-            let percent = DirectionMeasurementText(value: percentage == "—" ? nil : percentage).directionText(.caption).foregroundStyle(DirectionColor.muted)
+            let percent = DirectionMeasurementText(value: percentage == "—" ? nil : percentage, numericValue: self.percent.map(Double.init)).directionText(.caption).foregroundStyle(DirectionColor.muted)
             if typeSize.isAccessibilitySize || trailingPercentColumn != nil {
                 percent.fixedSize()
                     .offset(x: typeSize.isAccessibilitySize ? 0 : percentOutset)

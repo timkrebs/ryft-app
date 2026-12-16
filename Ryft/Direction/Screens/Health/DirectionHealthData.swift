@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What the Health tab shows: the heart measurements, the sleep and oxygen tiles and their small plots.
-struct DirectionHealthData {
+struct DirectionHealthData: Equatable {
     let hrv: Int?
     let hrvMetric: String?
     /// The HRV change in percent against the comparison period.

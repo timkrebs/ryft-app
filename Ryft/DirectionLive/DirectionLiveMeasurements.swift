@@ -239,3 +239,47 @@ struct DirectionLiveMeasurements {
         return values.map { CGFloat(($0 ?? 0) / maximum) * height }
     }
 }
+
+/// Keep the visible day's layout if a provisional read during scoring drops measurements.
+struct DirectionLiveDayPresentation {
+    private var key: String?
+    private var visible: DirectionDayPages?
+    private var health: DirectionHealthData?
+
+    mutating func remember(_ pages: DirectionDayPages?, health: DirectionHealthData?, key: String) {
+        self.key = key
+        visible = pages
+        self.health = health
+    }
+
+    mutating func rememberHealth(_ health: DirectionHealthData?, key: String) {
+        guard key == self.key else { return }
+        self.health = health
+    }
+
+    func resolve(_ pages: DirectionDayPages?, key: String, preserve: Bool) -> DirectionDayPages? {
+        guard preserve, key == self.key, let visible, visible.today.hasMeasurements else { return pages }
+        guard let pages, pages.recovery.day >= visible.recovery.day else { return visible }
+        let new = DirectionDayRevision(pages)
+        let old = DirectionDayRevision(visible)
+        let losesValue = (old.recovery != nil && new.recovery == nil)
+            || (old.strain != nil && new.strain == nil)
+            || (old.hrv != nil && new.hrv == nil)
+            || (old.restingHeartRate != nil && new.restingHeartRate == nil)
+            || (old.sleepScore != nil && new.sleepScore == nil)
+            || (old.sleepDuration != nil && new.sleepDuration == nil)
+            || (!old.sleepStages.isEmpty && new.sleepStages.isEmpty)
+        return losesValue ? visible : pages
+    }
+
+    func resolveHealth(_ incoming: DirectionHealthData?, key: String, preserve: Bool) -> DirectionHealthData? {
+        guard preserve, key == self.key, let health else { return incoming }
+        guard let incoming else { return health }
+        let losesValue = (health.hrv != nil && incoming.hrv == nil)
+            || (health.restingHeartRate != nil && incoming.restingHeartRate == nil)
+            || (health.sleepScore != nil && incoming.sleepScore == nil)
+            || (health.sleepDuration != nil && incoming.sleepDuration == nil)
+            || (health.oxygenPercent != nil && incoming.oxygenPercent == nil)
+        return losesValue ? health : incoming
+    }
+}

@@ -30,15 +30,17 @@ struct DirectionMetricTile: View {
     private let delta: String
     private let state: DirectionMetricState?
     private let stateLabel: LocalizedStringKey?
+    private let numericValue: Double?
 
     init(_ title: LocalizedStringKey, icon: DirectionIcon, value: String, unit: String, delta: String, state: DirectionMetricState?,
-         stateLabel: LocalizedStringKey? = nil) {
+         stateLabel: LocalizedStringKey? = nil, numericValue: Double? = nil) {
         self.title = title
         self.icon = icon
         self.value = value
         self.unit = unit
         self.delta = delta
         self.state = state
+        self.numericValue = numericValue
         self.stateLabel = stateLabel ?? state?.label
     }
 
@@ -73,7 +75,7 @@ struct DirectionMetricTile: View {
 
     private var measurement: some View {
         HStack(alignment: .firstTextBaseline, spacing: DirectionSurfaceMetrics.unitGap) {
-            DirectionMeasurementText(value: value == "—" ? nil : value).directionText(.headline)
+            DirectionMeasurementText(value: value == "—" ? nil : value, numericValue: numericValue).directionText(.headline)
             if !unit.isEmpty { Text(String(unit)).directionText(.small).foregroundStyle(DirectionColor.muted) }
         }
     }
