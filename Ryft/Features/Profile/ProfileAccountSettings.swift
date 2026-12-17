@@ -11,7 +11,7 @@ final class ProfileAccountSettings {
 
     private struct GoalDraft {
         let owner: AccountBinding
-        let goal: UserGoal?
+        let patch: UserPatch
         var failure: SettingsWriteFailure?
     }
 
@@ -19,7 +19,9 @@ final class ProfileAccountSettings {
 
     private var env: AppEnvironment { state.env }
     private var currentDraft: GoalDraft? { goalDraft.flatMap { $0.owner.isCurrent(in: env) ? $0 : nil } }
-    var goal: UserGoal? { currentDraft.map(\.goal) ?? state.user?.goal }
+    var goal: UserGoal? { currentDraft?.patch.goal ?? state.user?.goal }
+    var goalDetail: String? { currentDraft?.patch.goalDetail ?? state.user?.goalDetail }
+    var isClearingGoalDetail: Bool { currentDraft?.patch.goalDetail == .some(nil) }
     var goalFailure: SettingsWriteFailure? { currentDraft?.failure }
     var isSaving: Bool { writingFor?.isCurrent(in: env) == true }
 
@@ -28,16 +30,21 @@ final class ProfileAccountSettings {
         writingFor = nil
     }
 
-    func setGoal(_ goal: UserGoal?, for owner: AccountBinding) {
-        guard owner.isCurrent(in: env), !isSaving, state.user?.servesBodyFields == true else { return }
-        guard goal != state.user?.goal else {
+    func setGoal(_ patch: UserPatch, for owner: AccountBinding) {
+        guard owner.isCurrent(in: env), !isSaving else { return }
+        if patch.goalDetail != nil {
+            guard state.user?.servesGoalDetail == true else { return }
+        } else {
+            guard patch.goal != nil, state.user?.servesBodyFields == true, state.user?.servesGoalDetail != true else { return }
+        }
+        guard !matches(patch) else {
             goalDraft = nil
             return
         }
-        goalDraft = GoalDraft(owner: owner, goal: goal)
+        goalDraft = GoalDraft(owner: owner, patch: patch)
         writingFor = owner
         Task {
-            let failure = await save(UserPatch(goal: .some(goal)), for: owner)
+            let failure = await save(patch, for: owner)
             guard owner.isCurrent(in: env) else { return }
             if let failure { goalDraft?.failure = failure } else { goalDraft = nil }
         }
@@ -45,7 +52,7 @@ final class ProfileAccountSettings {
 
     func retryGoal(for owner: AccountBinding) {
         guard let draft = currentDraft, draft.failure != nil else { return }
-        setGoal(draft.goal, for: owner)
+        setGoal(draft.patch, for: owner)
     }
 
     func setTimeZone(_ zone: String, for owner: AccountBinding) async -> SettingsWriteFailure? {
@@ -93,6 +100,9 @@ final class ProfileAccountSettings {
     }
 
     private func matches(_ patch: UserPatch) -> Bool {
+        if let detail = patch.goalDetail {
+            return state.user?.goalDetail == detail && (detail != nil || state.user?.goal == nil)
+        }
         if let goal = patch.goal { return state.user?.goal == goal }
         return state.user?.tz == patch.tz
     }

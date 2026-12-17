@@ -5,15 +5,17 @@ struct DirectionLiveMilestone: View {
     let model: OnboardingCoordinator
     @Environment(\.appEnvironment) private var env
     @Environment(\.locale) private var locale
+    @Environment(\.timeZone) private var timeZone
     let isCurrent: () -> Bool
 
-    @State private var goal: DirectionProfileGoal?
+    @State private var draftGoal: DirectionProfileGoal?
+
+    private var goal: DirectionProfileGoal? { draftGoal ?? Self.savedChoice(for: model.user) }
 
     init(milestone: OnboardingCoordinator.DirectionMilestone, model: OnboardingCoordinator, isCurrent: @escaping () -> Bool) {
         self.milestone = milestone
         self.model = model
         self.isCurrent = isCurrent
-        _goal = State(initialValue: Self.choice(for: model.user?.goal))
     }
 
     var body: some View {
@@ -29,20 +31,20 @@ struct DirectionLiveMilestone: View {
             VStack(spacing: DirectionOnboardingMetrics.rowGap) {
                 ForEach(DirectionProfileGoal.prototypeChoices, id: \.self) { choice in
                     DirectionSelectRow(choice.title, kind: .radio, selected: goal == choice) {
-                        if isCurrent() { goal = choice }
+                        if isCurrent() { draftGoal = choice }
                     }
-                    .disabled(model.isWorking || wireGoal(choice) == nil)
+                    .disabled(model.isWorking || goalPatch(choice) == nil)
                     .accessibilityIdentifier("onboarding.goal." + choice.rawValue)
-                    .accessibilityHint(wireGoal(choice) == nil ? Text("coming_soon", tableName: "Direction") : Text(""))
+                    .accessibilityHint(goalPatch(choice) == nil ? Text("coming_soon", tableName: "Direction") : Text(""))
                 }
                 model.directionGateError
             }
         } actions: {
             VStack(spacing: DirectionOnboardingMetrics.smallGap) {
                 DirectionGateButton(title: DirectionGateCopy.continueTitle, busy: model.isWorking) {
-                    if let goal, let wire = wireGoal(goal) { answerGoal(wire) }
+                    if let goal, let patch = goalPatch(goal) { answerGoal(patch) }
                 }
-                .disabled(goal == nil)
+                .disabled(goal.flatMap(goalPatch) == nil)
                 .accessibilityIdentifier("onboarding.goal.continue")
                 DirectionQuietButton("decide_later") { answerGoal(nil) }
                     .disabled(model.isWorking)
@@ -51,40 +53,40 @@ struct DirectionLiveMilestone: View {
         }
     }
 
-    private static func choice(for saved: UserGoal?) -> DirectionProfileGoal? {
-        DirectionLiveProfile.wireGoals.first { $0.1 == saved && DirectionProfileGoal.prototypeChoices.contains($0.0) }?.0
+    private static func savedChoice(for user: User?) -> DirectionProfileGoal? {
+        DirectionLiveProfile.goalChoice(for: user).flatMap { DirectionProfileGoal.prototypeChoices.contains($0) ? $0 : nil }
     }
 
-    private func wireGoal(_ choice: DirectionProfileGoal) -> UserGoal? {
-        DirectionLiveProfile.wireGoals.first { $0.0 == choice }?.1
+    private func goalPatch(_ choice: DirectionProfileGoal) -> UserPatch? {
+        DirectionLiveProfile.goalPatch(for: choice, user: model.user)
     }
 
-    private func answerGoal(_ goal: UserGoal?) {
+    private func answerGoal(_ patch: UserPatch?) {
         let owner = AccountBinding(env)
-        Task { if isCurrent() { await model.answerDirectionGoal(goal, owner: owner) } }
+        Task { if isCurrent() { await model.answerDirectionGoal(patch, owner: owner) } }
     }
 
     private var connected: some View {
-        let latest = model.syncStatus?.latest ?? [:]
-        let received: [DirectionOnboardingRow] = [
-            received(.sleep, in: latest, label: "sleep", icon: .moon, tint: DirectionColor.sleep),
-            received(.workout, in: latest, label: "profile_workouts", icon: .dumbbell, tint: DirectionColor.strain),
-            received(.hr, in: latest, label: "onboarding_heart_rate", icon: .heart, tint: DirectionColor.recovery),
-        ].compactMap { $0 }
+        let connection = Self.connection(model.syncStatus, locale: locale, timeZone: timeZone)
+        let owner = AccountBinding(env)
+        let hasCoverage = connection.complete != nil
+        let pollOwner = connection.complete == false ? owner : nil
         return DirectionOnboardingFrame(route: .connected,
-                                        title: received.isEmpty ? Text("Connection status") : nil,
-                                        lead: received.isEmpty ? Text("RYFT has no confirmed data from this setup yet.")
+                                        title: connection.rows.isEmpty ? Text("Connection status") : nil,
+                                        lead: hasCoverage ? nil : connection.rows.isEmpty ? Text("RYFT has no confirmed data from this setup yet.")
                                             : Text("These records have reached your RYFT account."),
                                         back: back, backDisabled: model.isWorking,
-                                        connectionConfirmed: !received.isEmpty) {
-            if !received.isEmpty {
-                DirectionOnboardingRows(items: received)
+                                        connectionConfirmed: !connection.rows.isEmpty) {
+            if let complete = connection.complete {
+                DirectionConnectedCounts(rows: connection.rows, complete: complete)
+            } else if !connection.rows.isEmpty {
+                DirectionOnboardingRows(items: connection.rows)
                 DirectionConnectionCalibrationNote()
             }
         } actions: {
             VStack(spacing: 0) {
                 DirectionPrimaryButton("continue") {
-                    if isCurrent() { model.reviewDirectionConnection(owner: AccountBinding(env)) }
+                    if isCurrent() { model.reviewDirectionConnection(owner: owner) }
                 }
                 .accessibilityIdentifier("onboarding.connected.continue")
                 if model.firstRunShown.contains(.wear), env.flags.isOn(.devicesSetup), let back {
@@ -95,12 +97,30 @@ struct DirectionLiveMilestone: View {
                 }
             }
         }
+        .task(id: pollOwner) {
+            guard let pollOwner, isCurrent() else { return }
+            await model.followDirectionImport(owner: pollOwner)
+        }
     }
 
-    private func received(_ kind: SourceKind, in latest: [String: Date], label: LocalizedStringKey, icon: DirectionIcon,
-                          tint: Color) -> DirectionOnboardingRow? {
-        guard let date = latest[kind.rawValue] else { return nil }
-        return DirectionOnboardingRow(label, icon, value: date.formatted(.dateTime.year().month(.abbreviated).day().locale(locale)), tint: tint)
+    static func connection(_ status: SyncStatus?, locale: Locale = .autoupdatingCurrent,
+                           timeZone: TimeZone = .autoupdatingCurrent) -> (rows: [DirectionOnboardingRow], complete: Bool?) {
+        if let coverage = status?.importCoverage {
+            let counts = DirectionConnectedCounts.rows(sleepNights: coverage.sleepNights, workouts: coverage.workouts,
+                                                       heartRateDays: coverage.heartRateDays, complete: coverage.complete)
+            return (counts, coverage.complete)
+        }
+        let latest = status?.latest ?? [:]
+        let format = Date.FormatStyle(locale: locale, timeZone: timeZone).year().month(.abbreviated).day()
+        func received(_ kind: SourceKind, label: LocalizedStringKey, icon: DirectionIcon, tint: Color) -> DirectionOnboardingRow? {
+            latest[kind.rawValue].map { DirectionOnboardingRow(label, icon, value: $0.formatted(format), tint: tint) }
+        }
+        let receipts: [DirectionOnboardingRow] = [
+            received(.sleep, label: "sleep", icon: .moon, tint: DirectionColor.sleep),
+            received(.workout, label: "profile_workouts", icon: .dumbbell, tint: DirectionColor.strain),
+            received(.hr, label: "onboarding_heart_rate", icon: .heart, tint: DirectionColor.recovery),
+        ].compactMap { $0 }
+        return (receipts, nil)
     }
 
     private var allSet: some View {

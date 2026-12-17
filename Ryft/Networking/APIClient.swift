@@ -337,12 +337,11 @@ final class APIClient: RyftDataSource {
     /// The hydration outbox checks which grant a data write's refusal belongs to.
     @TaskLocal static var deferredConsentGate = false
 
-    /// A `PATCH /v1/me` that sets sex or weight (#170, Codex round 2): asked right before each attempt leaves, after the
-    /// bearer and App Attest awaits and every retry's wait, since consent or the capability can change meanwhile. It
-    /// throws to stop the request (`AppState.BodyDetailsHeld`). Set by `AppState.patchUser`; other routes never ask it.
-    @TaskLocal static var bodyDetailsCheck: (@MainActor @Sendable () throws -> Void)? = nil
+    /// Rechecks the account, capability and any required consent before each `PATCH /v1/me` attempt, after token and
+    /// App Attest awaits or a retry's wait. Set by `AppState.patchUser` for capability-dependent writes.
+    @TaskLocal static var userPatchCheck: (@MainActor @Sendable () throws -> Void)? = nil
 
-    static func isBodyDetailsRoute(_ method: String, _ path: String) -> Bool {
+    static func isUserPatchRoute(_ method: String, _ path: String) -> Bool {
         method == "PATCH" && route(path) == "/v1/me"
     }
 
@@ -638,7 +637,7 @@ final class APIClient: RyftDataSource {
             if let allowed = Self.recoveryRequestAllowed, Self.isRecoveryRoute(path), !(await allowed()) {
                 throw CancellationError()
             }
-            if let check = Self.bodyDetailsCheck, Self.isBodyDetailsRoute(method, path) {
+            if let check = Self.userPatchCheck, Self.isUserPatchRoute(method, path) {
                 do {
                     try await check()
                 } catch {

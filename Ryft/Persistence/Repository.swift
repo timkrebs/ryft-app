@@ -984,10 +984,11 @@ final class Repository {
 
     /// A learning change that overlaps a stored GET needs a read after the PATCH answered. The GET in flight may
     /// already have read the user, even when it started in the same tick of the clock.
-    func storePatchedUser(_ user: User, asOf change: UserChange, changesRecognitionMemory: Bool) async -> Bool {
+    func storePatchedUser(_ user: User, asOf change: UserChange, changesRecognitionMemory: Bool,
+                          changesGoalDetail: Bool = false) async -> Bool {
         let readsBack = changesRecognitionMemory && change.fetched != fetchedUsers
             && isCurrent(change) && change.began == userChanges
-        let ticket = store(user: user, asOf: change)
+        let ticket = store(user: user, asOf: change, changesGoalDetail: changesGoalDetail)
         let since = now
         if readsBack { env.reads.supersede(ReadKey(.me)) }
         guard !(await ticket.committed()).dropped else { return false }
@@ -1007,7 +1008,7 @@ final class Repository {
     ///   may have read the user before that one, a withdrawn consent with it. It's no change of its own then (a `/v1/me`
     ///   asked after the newer one still counts), and the user is asked again, so what the request changed shows.
     @discardableResult
-    func store(user: User, asOf change: UserChange) -> WriteTicket {
+    func store(user: User, asOf change: UserChange, changesGoalDetail: Bool = false) -> WriteTicket {
         // A PATCH answer without the key `goal` is a server without the body fields, whoever's answer it is (#170).
         if !user.servesBodyFields { loseBodyFields() }
         guard isCurrent(change) else { return .dropped }
@@ -1019,6 +1020,19 @@ final class Repository {
         // The last GET (a cached one included) decides whether this server has the body fields: a PATCH answer doesn't.
         var user = user
         let cached = self.user()
+        if changesGoalDetail, let cached {
+            // This edit owns only the fields the platform derives together.
+            let patched = user
+            user = cached
+            user.goal = patched.goal
+            user.goalDetail = patched.goalDetail
+            user.focusMetrics = patched.focusMetrics
+        } else if change.fetched != fetchedUsers || !user.servesGoalDetail {
+            user.goalDetail = cached?.goalDetail
+            user.focusMetrics = cached?.focusMetrics
+            if change.fetched != fetchedUsers, cached?.servesGoalDetail == true { user.goal = cached?.goal }
+        }
+        user.servesGoalDetail = cached?.servesGoalDetail == true
         user.servesBodyFields = cached?.servesBodyFields == true
         // The last GET decides availability, and its setting wins over a PATCH that was already out.
         if cached?.recognitionMemory == nil || change.fetched != fetchedUsers {

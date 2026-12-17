@@ -8,6 +8,31 @@ import UIKit
 @MainActor
 @Suite(.serialized)
 struct DirectionLiveProfileHostedTests {
+    @Test(arguments: ["en", "de"])
+    func supportMailContainsOnlyTheRowTitle(language: String) async throws {
+        let rig = DirectionProfileTestRig()
+        let locale = Locale(identifier: language)
+        var opened: URL?
+        let profile = DirectionLiveProfile(state: rig.state, screens: rig.screens, locale: locale, openSupportURL: { opened = $0 })
+        let input = profile.input(prompts: ProfilePrompts(), appIcons: DirectionAppIconPicker(client: DirectionMemoryAppIcons()),
+                                  policy: {}, signInMethods: {})
+        let page = DirectionProfilePage(.help, profile: input).directionPresented().environment(\.locale, locale)
+        try await HostedWindow.run(width: 393, height: 650, page) { window in
+            for key in ["report_a_problem", "request_a_feature", "contact_support"] {
+                let title = DirectionUnwiredNotice.localized(key, locale: locale)
+                try await window.wait("Support row \(title)") { window.node(title) != nil }
+                let row = try #require(window.node(title))
+                opened = nil
+                try #require(row.activate())
+                let url = try #require(opened)
+                let mail = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
+                #expect(url.absoluteString.hasPrefix("mailto:support@ryftlab.de?"))
+                #expect(mail.queryItems == [URLQueryItem(name: "subject", value: title)])
+                #expect(mail.fragment == nil)
+            }
+        }
+    }
+
     @Test func analyticsToggleFollowsAvailabilityAndStillOffersOptOut() async throws {
         let rig = DirectionProfileTestRig(flags: [.analyticsEnabled: false], analyticsSink: FakeAnalyticsSink())
         await rig.ready()

@@ -32,6 +32,10 @@
       "en": "padel",
       "de": "padel"
     },
+    "an_easy_day_helps_most": {
+      "en": "An easy day helps most.",
+      "de": "Ein leichter Tag hilft am meisten."
+    },
     "app_icon": {
       "en": "App icon",
       "de": "App-Icon"
@@ -167,6 +171,14 @@
     "hrv_value": {
       "en": "HRV %1$@",
       "de": "HRV %1$@"
+    },
+    "import_count_so_far": {
+      "en": "%@ so far",
+      "de": "bisher %@"
+    },
+    "import_counts_pending": {
+      "en": "Still importing. These are the counts so far.",
+      "de": "Der Import läuft noch. Das sind die Zahlen bis jetzt."
     },
     "in_profile_devices_and_sync": {
       "en": "In Profile → Devices and sync.",
@@ -536,21 +548,21 @@
       "en": "Next day",
       "de": "Nächster Tag"
     },
-    "no" : {
-      "en" : "No",
-      "de" : "Nein"
+    "no": {
+      "en": "No",
+      "de": "Nein"
     },
-    "no_device_check_in_estimate" : {
-      "en" : "Check in for an estimate.",
-      "de" : "Mach einen Check-in für eine Schätzung."
+    "no_device_check_in_estimate": {
+      "en": "Check in for an estimate.",
+      "de": "Mach einen Check-in für eine Schätzung."
     },
-    "no_night_data" : {
-      "en" : "No night data",
-      "de" : "Keine Nachtdaten"
+    "no_night_data": {
+      "en": "No night data",
+      "de": "Keine Nachtdaten"
     },
-    "no_night_instruction" : {
-      "en" : "Wear your device tonight, or check in for an estimate.",
-      "de" : "Trag dein Gerät heute Nacht oder mach einen Check-in für eine Schätzung."
+    "no_night_instruction": {
+      "en": "Wear your device tonight, or check in for an estimate.",
+      "de": "Trag dein Gerät heute Nacht oder mach einen Check-in für eine Schätzung."
     },
     "omega_3": {
       "en": "Omega-3",
@@ -700,6 +712,30 @@
       "en": "%1$@ · %2$@ %%",
       "de": "%1$@ · %2$@ %%"
     },
+    "recovery_is_low": {
+      "en": "Recovery is low",
+      "de": "Erholung ist niedrig"
+    },
+    "recovery_is_low_keep_today_easy": {
+      "en": "Recovery is low. Keep today easy.",
+      "de": "Erholung ist niedrig. Mach heute langsam."
+    },
+    "recovery_is_moderate": {
+      "en": "Recovery is moderate",
+      "de": "Erholung ist mittel"
+    },
+    "recovery_is_moderate_keep_something_in_reserve": {
+      "en": "Recovery is moderate. Train, but keep something in reserve.",
+      "de": "Erholung ist mittel. Trainiere, aber lass Reserven."
+    },
+    "recovery_not_enough_data": {
+      "en": "Not enough data yet",
+      "de": "Noch nicht genug Daten"
+    },
+    "recovery_usual_range": {
+      "en": "Compared with your usual range",
+      "de": "Im Vergleich zu deinem üblichen Bereich"
+    },
     "rem": {
       "en": "REM",
       "de": "REM"
@@ -816,9 +852,17 @@
       "en": "Synced to",
       "de": "Synchronisiert bis"
     },
+    "tell_us_what_works_and_what_doesnt": {
+      "en": "Tell us what works and what doesn't. Every note reaches us.",
+      "de": "Sag uns, was funktioniert und was nicht. Jede Nachricht erreicht uns."
+    },
     "temperature_celsius": {
       "en": "%1$@ °C",
       "de": "%1$@ °C"
+    },
+    "train_but_keep_something_in_reserve": {
+      "en": "Train, but keep something in reserve.",
+      "de": "Trainiere, aber halte etwas in Reserve."
     },
     "training": {
       "en": "Training",
@@ -916,6 +960,22 @@
       "en": "kcal",
       "de": "kcal"
     },
+    "usual_range_above": {
+      "en": "above your usual range",
+      "de": "über deinem üblichen Bereich"
+    },
+    "usual_range_below": {
+      "en": "below your usual range",
+      "de": "unter deinem üblichen Bereich"
+    },
+    "usual_range_bounds": {
+      "en": "%1$@ to %2$@",
+      "de": "%1$@ bis %2$@"
+    },
+    "usual_range_within": {
+      "en": "within your usual range",
+      "de": "in deinem üblichen Bereich"
+    },
     "value": {
       "en": "Value",
       "de": "Wert"
@@ -924,6 +984,14 @@
       "en": "VO₂ max",
       "de": "VO₂max"
     },
+    "wear_your_device_or_check_in": {
+      "en": "Wear your device tonight, or check in for an estimate.",
+      "de": "Trag dein Gerät heute Nacht oder mach den Check-in für eine Schätzung."
+    },
+    "wear_your_device_tonight": {
+      "en": "Wear your device tonight.",
+      "de": "Trag dein Gerät heute Nacht."
+    },
     "weight_kg": {
       "en": "%1$@ kg",
       "de": "%1$@ kg"
@@ -931,6 +999,10 @@
     "welcome_page_position": {
       "en": "Page %1$lld of %2$lld",
       "de": "Seite %1$lld von %2$lld"
+    },
+    "welcome_to_the_ryft_beta": {
+      "en": "Welcome to the RYFT beta",
+      "de": "Willkommen in der RYFT Beta"
     },
     "workout_add": {
       "en": "Add",

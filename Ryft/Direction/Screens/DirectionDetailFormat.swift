@@ -36,8 +36,8 @@ enum DirectionDetailFormat {
     // The stage and debt rows use compact h/m unit labels in both frame languages.
     static func duration(minutes: Int, locale: Locale, includeZeroHours: Bool = false) -> String {
         let remainder = integer(minutes % 60, locale: locale)
-        if minutes < 60, !includeZeroHours { return text("compact_minutes", remainder) }
-        return text("compact_hours_minutes", integer(minutes / 60, locale: locale), remainder)
+        if minutes < 60, !includeZeroHours { return text("compact_minutes", locale: locale, remainder) }
+        return text("compact_hours_minutes", locale: locale, integer(minutes / 60, locale: locale), remainder)
     }
 
     static func duration(_ duration: Duration, locale: Locale) -> String {
@@ -122,10 +122,12 @@ struct DirectionDetailMetric {
         self.numericValue = numericValue
     }
 
-    /// The breathing-rate tile that Recovery and Sleep share.
-    static func respiration(_ rate: Double?, locale: Locale) -> Self {
+    /// The breathing-rate tile that Recovery and Sleep share. "Stable" only from K2's `position: within` (frame 133:841);
+    /// the tile draws its state text only through `delta`, so the word goes there, once, without a second spoken state.
+    static func respiration(_ rate: Double?, locale: Locale, stable: Bool = false) -> Self {
         .init(title: "resp_rate", icon: .wind, value: rate.map { DirectionDetailFormat.decimal($0, locale: locale) } ?? "—",
-              unit: rate == nil ? "" : DirectionDetailFormat.text("per_minute"), delta: "", state: nil, numericValue: rate)
+              unit: rate == nil ? "" : DirectionDetailFormat.text("per_minute", locale: locale),
+              delta: stable ? DirectionDetailFormat.text("stable", locale: locale) : "", state: nil, numericValue: rate)
     }
 }
 

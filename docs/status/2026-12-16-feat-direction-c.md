@@ -30,4 +30,6 @@ PR: #252 (`18bf549c` as device-tested 2026-12-16, merge with `main` `84f85254`; 
   hidden by "No night data".
 
 ## Blocked on Apple, Supabase or the owner
-- The owner's device test of the review fixes (3 steps in the lead report).
+- Nothing. The owner tested the review fixes on his iPhone on 2026-12-17 ("passt"). The second merge with `main`
+  (#251, #253) came after that test: with a tracker and no night, Today's check-in offer now opens the real check-in
+  and Add sleep pages. That combination is simulator-tested only.

@@ -200,8 +200,8 @@ final class OnboardingCoordinator {
     var directionMilestone: DirectionMilestone? {
         guard env.flags.designDirectionLatched, phase == .ready, isFirstRun, !env.isDemo, ownsCurrentAccount else { return nil }
         guard flowStep?.isGate != true else { return nil }
-        if pendingGate == nil, user?.servesBodyFields == true,
-           revisitsDirectionGoal || (!directionGoalAnswered && user?.goal == nil && activeFirstRunScreen == nil) {
+        if pendingGate == nil, user?.servesBodyFields == true || user?.servesGoalDetail == true,
+           revisitsDirectionGoal || (!directionGoalAnswered && user?.goal == nil && user?.goalDetail == nil && activeFirstRunScreen == nil) {
             return .goal
         }
         guard flowStep == nil, !showsAnalyticsStep, !showsCrashReportsStep, !isDue(.health) else { return nil }
@@ -215,14 +215,17 @@ final class OnboardingCoordinator {
         return nil
     }
 
-    func answerDirectionGoal(_ goal: UserGoal?, owner: AccountBinding) async {
+    func answerDirectionGoal(_ patch: UserPatch?, owner: AccountBinding) async {
         guard owner.isCurrent(in: env), directionMilestone == .goal, !isWorking else { return }
-        if revisitsDirectionGoal, goal == nil || goal == user?.goal {
+        let unchanged = if let detail = patch?.goalDetail { detail == user?.goalDetail }
+            else if let goal = patch?.goal { goal == user?.goal }
+            else { true }
+        if revisitsDirectionGoal, unchanged {
             revisitsDirectionGoal = false
             clearError()
             return
         }
-        guard let goal else {
+        guard let patch else {
             // "Decide later" holds through a relaunch: Goal doesn't ask this account again (Profile still sets one).
             directionGoalAnswered = true
             if let account { defaults.set(true, forKey: Self.key("goalDeferred", account)) }
@@ -235,12 +238,12 @@ final class OnboardingCoordinator {
         let saved = await perform { sent in
             try self.answered(sent)
             let change = self.state.repository.userChange()
-            let patched = try await self.env.auth.withBoundAccount(owner) {
+            try await self.env.auth.withBoundAccount(owner) {
                 guard self.uploadGate(for: .healthKit) == nil else { throw CancellationError() }
-                return try await self.api.patchMe(UserPatch(goal: .some(goal)))
+                // Not stored (nothing sent on a server without the fields, or an answer overtaken): not answered yet.
+                guard try await self.state.patchUser(patch, begun: change, via: self.api) else { throw CancellationError() }
             }
             try self.answered(sent)
-            await self.state.repository.store(user: patched, asOf: change).committed()
         } message: { _ in nil }
         if saved, owner.isCurrent(in: env) {
             directionGoalAnswered = true
@@ -252,6 +255,31 @@ final class OnboardingCoordinator {
         guard owner.isCurrent(in: env), directionMilestone == .connected else { return }
         directionConnectionReviewed = true
         revisitsDirectionConnection = false
+    }
+
+    func followDirectionImport(owner: AccountBinding) async {
+        while !Task.isCancelled, owner.isCurrent(in: env), directionMilestone == .connected,
+              let status = syncStatus, status.importCoverage?.complete == false {
+            let interval = max(status.expectedWithinSec, 10)
+            do { try await env.clock.sleep(for: .seconds(interval)) } catch { return }
+            guard !Task.isCancelled, owner.isCurrent(in: env), directionMilestone == .connected,
+                  syncStatus?.importCoverage?.complete == false else { return }
+            let answer = await ReadScheduler.$automaticRetries.withValue(false) {
+                try? await Self.readSyncStatus(via: env.reads, api: api, mode: .latest, userInitiated: false)
+            }
+            guard !Task.isCancelled, owner.isCurrent(in: env), directionMilestone == .connected else { return }
+            guard let answer, (syncStatusAskedAt.map { answer.asked >= $0 } ?? true) else { continue }
+            // A shared read may have already been overtaken while onboarding was waiting.
+            if let asked = state.syncStatusAskedAt, asked > answer.asked, let current = state.syncStatus {
+                syncStatus = current
+                syncStatusAskedAt = asked
+            } else {
+                syncStatus = answer.value
+                syncStatusAskedAt = answer.asked
+                state.setSyncStatus(answer.value, askedAt: answer.asked)
+                statusReceived?(answer.value, answer.asked)
+            }
+        }
     }
 
     func directionBackAction(from milestone: DirectionMilestone) -> (() -> Void)? {
@@ -1015,9 +1043,7 @@ final class OnboardingCoordinator {
                 async let config = try? consent.fetchConfig(userInitiated: userInitiated)
                 // The same mode: after a withdrawal, a status asked for before it would say no gate. With when its flight
                 // was asked for, without taking over its store (the sync's poll may have started it): R2 decides by it.
-                async let status = try? reads.runAsked(ReadKey(.syncStatus), mode: meMode, userInitiated: userInitiated) {
-                    try await api.syncStatus()
-                }
+                async let status = try? Self.readSyncStatus(via: reads, api: api, mode: meMode, userInitiated: userInitiated)
                 let read = await me
                 var user = read.value
                 // New users start in Europe/Berlin, which defines every day boundary.
@@ -1039,6 +1065,13 @@ final class OnboardingCoordinator {
             let first = await group.next() ?? nil
             group.cancelAll()
             return first ?? Answer()
+        }
+    }
+
+    private static func readSyncStatus(via reads: ReadScheduler, api: PlatformAPI, mode: ReadMode,
+                                       userInitiated: Bool) async throws -> (value: SyncStatus, asked: Date)? {
+        try await reads.runAsked(ReadKey(.syncStatus), mode: mode, userInitiated: userInitiated) {
+            try await api.syncStatus()
         }
     }
 

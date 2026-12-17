@@ -98,6 +98,8 @@ struct DirectionProfileLivePages {
     let training: DirectionProfileTraining
     var developerFlags: (() -> Void)?
     var journal: ((@escaping () -> Void) -> AnyView)?
+    var contactSupport: ((String) -> Void)?
+    var shareSyncLog: (() -> Void)?
 }
 
 extension DirectionProfilePage {
@@ -126,9 +128,11 @@ extension DirectionProfilePage {
             if let data = profile.devices { liveDevices(data) }
         case .appleHealth:
             if let data = profile.devices { liveAppleHealth(data) }
+        case .help:
+            help
         case .training:
             liveTraining(live.training)
-        case .journal, .advanced, .whatsNew, .scores, .help, .appIcon:
+        case .journal, .advanced, .whatsNew, .scores, .appIcon:
             DirectionUnwiredNotice(comingSoon: false)
         }
     }
