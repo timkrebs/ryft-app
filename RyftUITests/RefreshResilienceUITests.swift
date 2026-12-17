@@ -13,7 +13,7 @@ final class RefreshResilienceUITests: XCTestCase {
         app.launchArguments = ["-demoMode", "YES", "-RyftTab", "today",
                                "-coachMarks.today.done", "YES", "-RyftFault", fault,
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.launchWithDirectionOffByDefault()
         return app
     }
 

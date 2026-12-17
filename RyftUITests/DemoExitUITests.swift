@@ -17,7 +17,7 @@ final class DemoExitUITests: XCTestCase {
         app.launchArguments = ["-demoMode", "YES", "-RyftTab", "strain", "-coachMarks.today.done", "YES",
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-RyftAuthEntry", "legacy"]
             + (resetTrain ? ["-RyftResetTrain", "YES"] : [])
-        app.launch()
+        app.launchWithDirectionOffByDefault()
         return app
     }
 

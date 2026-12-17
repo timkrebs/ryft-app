@@ -12,7 +12,7 @@ final class TodayStatesUITests: XCTestCase {
         app.launchArguments = ["-demoMode", "YES", "-RyftTab", "today",
                                "-coachMarks.today.done", "YES", "-RyftScenario", scenario,
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.launchWithDirectionOffByDefault()
         return app
     }
 

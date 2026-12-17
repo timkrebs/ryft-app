@@ -18,7 +18,7 @@ final class FocusedSessionUITests: XCTestCase {
         app.launchArguments = ["-demoMode", "YES", "-RyftTab", "strain",
                                "-coachMarks.today.done", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
             + (reset ? ["-RyftResetTrain", "YES"] : []) + extra
-        app.launch()
+        app.launchWithDirectionOffByDefault()
         // The first launch of a run now and then came up on Today with the coach marks, as if it had no launch arguments
         // (seen 3 times in 6 runs on a loaded Mac, pid of an earlier instance terminated by `launch`). The Strain tab
         // being selected proves the arguments arrived; if not, one relaunch.
@@ -27,7 +27,7 @@ final class FocusedSessionUITests: XCTestCase {
         let arrived = XCTNSPredicateExpectation(predicate: selected, object: strain)
         if XCTWaiter.wait(for: [arrived], timeout: 15) != .completed {
             app.terminate()
-            app.launch()
+            app.launchWithDirectionOffByDefault()
         }
         return app
     }

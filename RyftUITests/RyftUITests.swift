@@ -11,7 +11,7 @@ final class TrainSessionUITests: XCTestCase {
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
         app.launchArguments = ["-demoMode", "YES", "-RyftTab", "strain", "-coachMarks.today.done", "YES"]
         if resetTrain { app.launchArguments += ["-RyftResetTrain", "YES"] }
-        app.launch()
+        app.launchWithDirectionOffByDefault()
         return app
     }
 

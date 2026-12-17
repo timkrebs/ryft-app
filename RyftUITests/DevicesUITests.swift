@@ -17,7 +17,7 @@ final class DevicesUITests: XCTestCase {
         if let trackers { arguments += ["-RyftTrackers", trackers] }
         if let flags { arguments += ["-RyftFlags", flags] }
         app.launchArguments = arguments + extra
-        app.launch()
+        app.launchWithDirectionOffByDefault()
         return app
     }
 

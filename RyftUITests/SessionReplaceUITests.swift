@@ -12,7 +12,7 @@ final class SessionReplaceUITests: XCTestCase {
         app.launchArguments = ["-demoMode", "YES", "-RyftTab", "strain",
                                "-coachMarks.today.done", "YES", "-RyftResetTrain", "YES",
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.launchWithDirectionOffByDefault()
         return app
     }
 

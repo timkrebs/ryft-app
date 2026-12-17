@@ -455,7 +455,7 @@ struct DirectionShotNameTests {
     @Test("Screen captures use the system face, choose no scenario or start by argument, and keep the prototype on")
     func capturesUseTheSystemFace() {
         #expect(DirectionLaunchOptions.parse(DirectionShot.launchArguments) == DirectionLaunchOptions())
-        #expect(DirectionSwitch.launchValue(arguments: DirectionShot.launchArguments, local: nil, remote: nil))
+        #expect(DirectionSwitch.launchValue(arguments: DirectionShot.launchArguments, local: nil) == true)
         #expect(DirectionTextStyle.bodyM.uiFont(scaledSize: 14).familyName == UIFont.systemFont(ofSize: 14).familyName)
     }
 }

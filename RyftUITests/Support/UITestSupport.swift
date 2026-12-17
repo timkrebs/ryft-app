@@ -13,7 +13,7 @@ extension XCTestCase {
                          "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if let openMyDayDaysBack { arguments += ["-RyftOpenMyDay", "\(openMyDayDaysBack)"] }
         app.launchArguments = arguments + extra
-        app.launch()
+        app.launchWithDirectionOffByDefault()
         return app
     }
 
@@ -58,6 +58,14 @@ extension XCTestCase {
 }
 
 extension XCUIApplication {
+    /// Legacy UI tests explicitly select the old app. Direction fixtures and explicit overrides keep their choice.
+    func launchWithDirectionOffByDefault() {
+        if !launchArguments.contains(where: { $0 == "-RyftDirection" || $0.hasPrefix("-Direction") }) {
+            launchArguments.insert(contentsOf: ["-RyftDirection", "0"], at: 0)
+        }
+        launch()
+    }
+
     /// The tab bar (`RyftTabBar`, design.md §P5-2): a container, identifier `tab.bar`. The system tab bar is hidden, so
     /// `tabBars` finds nothing.
     var tabBar: XCUIElement { otherElements["tab.bar"] }

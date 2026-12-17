@@ -12,9 +12,9 @@ enum DirectionSwitch {
     /// Every prototype launch argument starts with this: `-DirectionScenario`, `-DirectionStart`.
     static let argumentPrefix = "-Direction"
 
-    /// Debug precedence: explicit launch argument, Developer override, harness, cached remote, build default.
+    /// Debug precedence: explicit launch argument, Developer flags, then the harness.
     /// The full argument vector includes the executable at index zero.
-    static func launchValue(arguments: [String], local: Bool?, remote: Bool?) -> Bool {
+    static func launchValue(arguments: [String], local: Bool?) -> Bool? {
         let launch = appArguments(arguments.dropFirst())
         if let index = launch.firstIndex(of: overrideArgument), index + 1 < launch.count,
            let value = boolValue(launch[index + 1]) {
@@ -23,7 +23,7 @@ enum DirectionSwitch {
         if let local { return local }
         if launch.contains(where: { $0.hasPrefix(argumentPrefix) }) { return true }
         if otherArgumentCount(launch) > 0 { return false }
-        return remote ?? branchDefault
+        return nil
     }
 
     static func requestsFixtures(_ arguments: [String]) -> Bool {
