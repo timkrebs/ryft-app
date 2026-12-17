@@ -16,7 +16,7 @@ struct DirectionToday: View {
     private let state: DirectionScreenState
     private let showsAnnouncement: Bool
     private let actions: DirectionTodayActions
-    private let openHRV: (() -> Void)?
+    private let openFocus: ((DirectionFocusMetric) -> Void)?
 
     init(data: DirectionTodayData, states: DirectionStateData, state: DirectionScreenState, showsAnnouncement: Bool = false,
          actions: DirectionTodayActions = DirectionTodayActions()) {
@@ -29,17 +29,17 @@ struct DirectionToday: View {
         readStatus = nil
         catchUp = nil
         showsEffort = false
-        openHRV = nil
+        openFocus = nil
     }
 
     init(data: DirectionTodayData, calendar: Calendar, readStatus: DirectionReadStatus, showsEffort: Bool,
-         catchUp: DirectionCatchUpData? = nil, openHRV: (() -> Void)? = nil) {
+         catchUp: DirectionCatchUpData? = nil, openFocus: ((DirectionFocusMetric) -> Void)? = nil) {
         self.data = data
         self.calendar = calendar
         self.readStatus = readStatus
         self.catchUp = catchUp
         self.showsEffort = showsEffort
-        self.openHRV = openHRV
+        self.openFocus = openFocus
         states = nil
         state = .device
         showsAnnouncement = false
@@ -85,7 +85,7 @@ struct DirectionToday: View {
                 }
                 DirectionTodaySleep(night: data.night, dayCaption: data.measurementDayCaption, prototype: states != nil)
                     .directionRoute(.sleepDetail, id: "direction.today.sleep")
-                if states != nil || data.hrv != nil { focus }
+                if states != nil || data.focus != nil { focus }
                 if showsEffort {
                     DirectionSettingsRow("live_effort", accessory: .chevron { open(.effort) })
                         .accessibilityIdentifier("direction.today.effort")
@@ -122,22 +122,24 @@ struct DirectionToday: View {
     }
 
     private var focus: some View {
-        DirectionCard {
+        let liveFocus = states == nil ? data.focus : nil
+        let metric = liveFocus?.metric ?? .hrv
+        return DirectionCard {
             VStack(alignment: .leading, spacing: 0) {
                 Text("my_focus", tableName: "Direction").directionText(.cardTitle)
                     .frame(minHeight: DirectionTodayMetrics.focusTitleSlot, alignment: .topLeading)
                     .padding(.leading, DirectionSpacing.cardGap)
-                if states != nil {
+                if states != nil || liveFocus?.basedOnGoals == true {
                     Text("based_on_your_goals", tableName: "Direction").directionText(.small).foregroundStyle(DirectionColor.muted)
                         .frame(minHeight: DirectionTodayMetrics.focusSubtitleSlot, alignment: .topLeading)
                         .padding(.leading, DirectionSpacing.cardGap)
                 }
-                if let openHRV {
-                    Button(action: openHRV) { focusRow.contentShape(Rectangle()) }
+                if let openFocus {
+                    Button { openFocus(metric) } label: { focusRow(metric, reading: liveFocus?.reading).contentShape(Rectangle()) }
                         .buttonStyle(.plain)
-                        .accessibilityIdentifier("direction.today.focus.hrv")
+                        .accessibilityIdentifier("direction.today.focus." + metric.rawValue)
                 } else {
-                    focusRow.accessibilityIdentifier("direction.today.focus.hrv")
+                    focusRow(metric, reading: liveFocus?.reading).accessibilityIdentifier("direction.today.focus." + metric.rawValue)
                 }
             }
             .padding(.horizontal, DirectionTodayMetrics.titleInset)
@@ -147,23 +149,38 @@ struct DirectionToday: View {
         .contentShape(Rectangle())
     }
 
-    private var focusRow: some View {
+    private func focusRow(_ metric: DirectionFocusMetric, reading: DirectionHealthReading?) -> some View {
         HStack(spacing: DirectionSurfaceMetrics.tileGap) {
-            DirectionIconView(.heart).accessibilityHidden(true)
+            metric.icon(size: DirectionControlMetrics.circleIcon).accessibilityHidden(true)
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading))
                 : AnyLayout(HStackLayout(spacing: DirectionSurfaceMetrics.unitGap))
             layout {
-                Text("hrv", tableName: "Direction").directionText(.bodyMStrong)
+                Text(metric.measurementTitle, tableName: "Direction").directionText(.bodyMStrong)
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-                hrvMeasurement
+                if let reading { focusMeasurement(reading) } else { hrvMeasurement }
             }
-            if states != nil || openHRV != nil { DirectionIconView(.right).accessibilityHidden(true) }
+            if states != nil || openFocus != nil { DirectionIconView(.right).accessibilityHidden(true) }
         }
         .padding(.leading, DirectionSpacing.cardPadding)
         .padding(.trailing, DirectionTodayMetrics.focusChevronInset)
         .frame(minHeight: DirectionTodayMetrics.focusRowHeight)
         .background(DirectionColor.cloud, in: RoundedRectangle(cornerRadius: DirectionControlMetrics.setRadius, style: .circular))
         .accessibilityElement(children: .combine)
+    }
+
+    private func focusMeasurement(_ reading: DirectionHealthReading) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: DirectionSurfaceMetrics.unitGap) {
+            DirectionMeasurementText(value: reading.value).directionText(.cardTitle)
+            if let unit = reading.unit { Text(String(unit)).directionText(.small) }
+            if let change = reading.change {
+                HStack(spacing: DirectionControlMetrics.dotGap) {
+                    Circle().fill(DirectionColor.recovery)
+                        .frame(width: DirectionControlMetrics.dot, height: DirectionControlMetrics.dot).accessibilityHidden(true)
+                    Text(String(change)).directionText(.small)
+                        .accessibilityLabel(Text(String(reading.changeLabel ?? change)))
+                }
+            }
+        }
     }
 
     private var hrvMeasurement: some View {
@@ -215,6 +232,30 @@ private struct DirectionTodayTileLayout: Layout {
 }
 
 #if DEBUG
+private struct DirectionTodayFocusPreview: View {
+    let basedOnGoals: Bool
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        let calendar = DirectionPackageRFixtures.calendar
+        let data = DirectionPackageRFixtures.today(basedOnGoals: basedOnGoals, locale: locale)
+        let read = DirectionUnwiredContent(day: data.day, calendar: calendar, staleSince: nil, requestID: nil)
+        let status = DirectionReadStatus(state: .device, data: read, seconds: 0, retry: {})
+        DirectionToday(data: data, calendar: calendar, readStatus: status, showsEffort: false, openFocus: { _ in })
+            .directionTabScroll()
+            .environment(\.directionProfileInitials, DirectionProfileFixtures.data.initials)
+            .directionPresented()
+    }
+}
+
+#Preview("Today · Goal-based resting heart rate") {
+    DirectionTodayFocusPreview(basedOnGoals: true)
+}
+
+#Preview("Today · HRV without a goal") {
+    DirectionTodayFocusPreview(basedOnGoals: false)
+}
+
 #Preview("Today loaded") {
     ScrollView {
         DirectionToday(data: DirectionDeviceFixtures.device.today, states: DirectionStateFixtures.data, state: .device)

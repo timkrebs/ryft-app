@@ -47,6 +47,18 @@ struct DirectionNightData {
     }
 }
 
+struct DirectionTodayFocus {
+    let metric: DirectionFocusMetric
+    let reading: DirectionHealthReading
+    let basedOnGoals: Bool
+
+    init(metric: DirectionFocusMetric, reading: DirectionHealthReading, basedOnGoals: Bool) {
+        self.metric = metric
+        self.reading = reading
+        self.basedOnGoals = basedOnGoals
+    }
+}
+
 struct DirectionTodayData {
     /// The calendar day shown, at 00:00 UTC.
     let day: Date
@@ -68,13 +80,14 @@ struct DirectionTodayData {
     /// Heights of the HRV bars in the 50 pt plot.
     let hrvBars: [CGFloat]
     let night: DirectionNightData
+    let focus: DirectionTodayFocus?
 
-    var hasMeasurements: Bool { recovery != nil || strain != nil || hrv != nil || night.hasMeasurements }
+    var hasMeasurements: Bool { recovery != nil || strain != nil || hrv != nil || night.hasMeasurements || focus != nil }
 
     init(day: Date, briefingSubtitle: String = "", recovery: Int?, strain: Double?, strainTarget: ClosedRange<Double>?,
          hrv: Int?, hrvDelta: Int?, comparisonDays: Int, hrvBars: [CGFloat], night: DirectionNightData,
          recoveryBand: String? = nil, hrvMetric: String? = nil, calibration: String? = nil,
-         recoverySource: String? = nil, partial: Bool = false, measurementDayCaption: String? = nil) {
+         recoverySource: String? = nil, partial: Bool = false, measurementDayCaption: String? = nil, focus: DirectionTodayFocus? = nil) {
         self.day = day
         self.briefingSubtitle = briefingSubtitle
         self.recovery = recovery
@@ -91,6 +104,7 @@ struct DirectionTodayData {
         self.comparisonDays = comparisonDays
         self.hrvBars = hrvBars
         self.night = night
+        self.focus = focus
     }
 }
 

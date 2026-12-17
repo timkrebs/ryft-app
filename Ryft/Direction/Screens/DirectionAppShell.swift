@@ -405,7 +405,7 @@ private struct DirectionTabShell: View {
         case .unwired(let read, _, let measurements):
             if let measurements {
                 DirectionMeasurementPages(data: measurements, read: read, state: state, actions: actions).tab(tab, selected: $healthMetric) {
-                    healthMetric = .hrv
+                    healthMetric = $0
                     resetPath(.health)
                     select(.health)
                 }
