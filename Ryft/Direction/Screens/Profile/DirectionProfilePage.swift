@@ -67,6 +67,14 @@ struct DirectionProfilePage: View {
     }
 
     var body: some View {
+        if route == .journal, let journal = profile.live?.journal {
+            journal { withTransaction(\.disablesAnimations, reduceMotion) { dismiss() } }
+        } else {
+            standardPage
+        }
+    }
+
+    private var standardPage: some View {
         VStack(spacing: metrics.contentTop) {
             DirectionCoverHeader(route.title, back: true, showsSync: refresh != nil) {
                 withTransaction(\.disablesAnimations, reduceMotion) { dismiss() }

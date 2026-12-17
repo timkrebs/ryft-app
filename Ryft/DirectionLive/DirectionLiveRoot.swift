@@ -43,6 +43,10 @@ private struct DirectionLiveShell: View {
     @State private var clockTick = 0
     @State private var effort = DirectionLiveEffort()
     @State private var workoutExport = DirectionLiveWorkoutExport()
+    @State private var trainReads = DirectionLiveTrainReads()
+    @State private var trainRetry = 0
+    @State private var activity: AddActivityModel?
+    @State private var checkInHistory: [RecoveryCheckin] = []
     @State private var refresh = DirectionLiveRefresh()
     @State private var syncPresentation = DirectionLiveSyncPresentation()
     @State private var followsScoring = false
@@ -52,6 +56,11 @@ private struct DirectionLiveShell: View {
     #if DEBUG
     @State private var showsDeveloperFlags = false
     #endif
+
+    private struct TrainLoadID: Equatable {
+        let read: String
+        let retry: Int
+    }
 
     private var inputs: DirectionLiveInputs {
         _ = clockTick
@@ -95,14 +104,33 @@ private struct DirectionLiveShell: View {
                                    recoveryCheckin: screens.recoveryCheckin, health: health, hasTracker: hasTracker)
         let day = visibleDay.resolve(measured, key: reads.key, preserve: preserve)
         let syncInput = DirectionLiveSyncPresentation.Input(line: bannerLine, key: reads.key, day: day.map(DirectionDayRevision.init))
+        let entries = DirectionLiveNoDevice(state: state, checkIn: screens.recoveryCheckin, planner: screens.bedtime, locale: locale)
+        let journal = DirectionLiveJournal(store: screens.journal, notifications: screens.profileNotifications)
+        let noDevice = hasTracker ? nil : entries.readings(day: inputs.content.day, calendar: inputs.content.calendar, history: checkInHistory)
+        let noNightData = reads.canRead && screens.today.content(recovery: nil).noNightData
         let measurements = DirectionMeasurements(hasTracker: hasTracker, day: day,
                                                  health: health, showsEffort: env.recoveryCheckinEnabled,
-                                                 effort: effort.input(for: workout, from: reads), closeWelcome: welcomeAction(owner: owner))
+                                                 effort: effort.input(for: workout, from: reads),
+                                                 noDevice: noDevice, noNightData: noNightData,
+                                                 closeWelcome: welcomeAction(owner: owner), entryPage: { route in
+            guard owner.isCurrent(in: env), entries.canRead else { return nil }
+            switch route {
+            case .morningCheckIn: return AnyView(entries.checkInPage(owner: owner))
+            case .addSleep: return AnyView(entries.sleepPage(day: inputs.content.day, owner: owner))
+            case .journal: return AnyView(DirectionLiveJournalPage(adapter: journal, isCurrentAccount: { journal.isCurrent(owner) }))
+            default: return nil
+            }
+        })
+        let trainAdapter = DirectionLiveTrain(reads: reads, strain: screens.strain, library: train.library)
+        let picker = trainPages(trainAdapter, opensEffort: measurements.effort != nil)
+        let trainLoad = trainAdapter.isCurrent && state.selectedTab == .strain ? TrainLoadID(read: trainAdapter.id, retry: trainRetry) : nil
+        let pending: Set<DirectionLoadingScreen> = picker.status == .loading ? [.train, .trainLoad] : []
+        let loading = DirectionLoading(run: 0, pending: pending, animatesPlaceholders: !pending.isEmpty, repeatsShimmer: true)
         var comingSoon: Set<DirectionComingSoonArea> = [.fuel, .nutrition, .plus, .garmin]
         if age?.visibility != .available { comingSoon.insert(.ryftAge) }
         // screens.md §2.2: once per installed build after an update, on Today only, never over Profile.
         let showsWhatsNew = env.directionWhatsNew.shouldShow() && state.selectedTab == .today && !state.showsProfile
-        let shellState = DirectionShellState(screen: screen, loading: .none, busySecondsRemaining: inputs.busySeconds,
+        let shellState = DirectionShellState(screen: screen, loading: loading, busySecondsRemaining: inputs.busySeconds,
                                              showsAnnouncement: false, showsWhatsNew: showsWhatsNew, generation: 0, comingSoon: comingSoon)
         let navigationRevision = screens.router.navigationRevision
         let shell = DirectionAppShell(unwired: inputs.content, state: shellState, sheet: $sheet,
@@ -110,11 +138,12 @@ private struct DirectionLiveShell: View {
                                           fuelNavigationRevision == navigationRevision ? .fuel : DirectionTab(appTab: state.selectedTab)
                                       }, set: select),
                                       profile: Binding(get: { state.showsProfile || state.selectedTab == .profile }, set: showProfile),
-                                      actions: actions, liveProfile: profileInput, measurements: measurements)
+                                      actions: actions, liveProfile: profileInput, measurements: measurements, train: picker,
+                                      workoutStart: env.flags.isOn(.trainEnabled) ? workoutStart : nil)
         let content = shell
             .onChange(of: state.selectedTab) { _, _ in fuelNavigationRevision = nil }
             .environment(\.directionSyncHeader, DirectionSyncHeader(line: reads.canRead ? syncPresentation.line : nil, now: env.clock.now))
-            .environment(\.directionRefresh, refreshAction(owner: owner, reads: reads))
+            .environment(\.directionRefresh, refreshAction(owner: owner, reads: reads, trainAdapter: trainAdapter))
             .onChange(of: syncInput, initial: true) { _, input in
                 visibleDay.remember(day, health: health, key: input.key)
                 updateSyncLine(input, owner: owner)
@@ -150,6 +179,27 @@ private struct DirectionLiveShell: View {
                 guard reads.canRead, state.hasDataSource, hasTracker || state.selectedTab == .insights else { return }
                 _ = try? await state.dayDetail(for: reads.day)
             }
+            .task(id: !hasTracker && entries.canRead && connectivity.isOnline && env.recoveryCheckinEnabled ? reads.key : nil) {
+                guard !hasTracker, entries.canRead, owner.isCurrent(in: env) else { return }
+                await screens.recoveryCheckin.load()
+            }
+            .task(id: !hasTracker && entries.canRead && connectivity.isOnline && state.selectedTab == .today ? reads.key : nil) {
+                guard !hasTracker, entries.canRead, connectivity.isOnline, state.selectedTab == .today else { return }
+                let yesterday = DayFormat.shift(reads.day, days: -1, calendar: reads.calendar)
+                _ = try? await state.dayDetail(for: yesterday)
+            }
+            .task(id: !hasTracker && entries.canRead && connectivity.isOnline && state.selectedTab == .insights
+                ? reads.key + (screens.recoveryCheckin.status?.checkin?.updatedAt.description ?? "") : nil) {
+                guard !hasTracker, entries.canRead, connectivity.isOnline, state.selectedTab == .insights,
+                      screens.recoveryCheckin.enabled else { return }
+                if let history = try? await screens.recoveryCheckin.history(), owner.isCurrent(in: env), entries.canRead, !Task.isCancelled {
+                    checkInHistory = history
+                }
+            }
+            .task(id: trainLoad) {
+                guard let trainLoad else { return }
+                await trainAdapter.load(into: trainReads, userInitiated: trainLoad.retry != 0 && picker.status == .failed)
+            }
             .task(id: healthReadKey(reads, hasTracker: hasTracker)) {
                 guard healthReadKey(reads, hasTracker: hasTracker) != nil else { return }
                 await loadHealth()
@@ -182,7 +232,11 @@ private struct DirectionLiveShell: View {
     private func appPresentations(_ content: some View) -> some View {
         content
             .sheet(isPresented: Bindable(train).showsStart) {
-                StartWorkoutSheet().hydrationScanSurface().presentedRoot()
+                DirectionWorkoutStart(data: workoutStart, close: { train.showsStart = false })
+                    .directionPresented().presentedRoot()
+            }
+            .sheet(item: $activity) { model in
+                AddActivitySheet(model: model).presentedRoot()
             }
             .hydrationScanSurface()
             .environment(\.hydrationScan, screens.hydrationScan)
@@ -204,8 +258,6 @@ private struct DirectionLiveShell: View {
                     await loadHealth()
                 }
             }
-        }, startWorkout: {
-            if train.active != nil { train.resume() } else { train.showsStart = true }
         })
         #if DEBUG
         actions.developerFlags = { showsDeveloperFlags = true }
@@ -213,6 +265,42 @@ private struct DirectionLiveShell: View {
         // Close, Continue and the dimmed ground all settle What's new; the shell wraps this in the Reduce Motion transaction.
         actions.settle = { if $0 == .whatsNew { env.directionWhatsNew.markSeen() } }
         return actions
+    }
+
+    private var workoutStart: DirectionWorkoutStartData {
+        let binding = AccountBinding(env)
+        return DirectionLiveWorkoutStart(coordinator: train, locale: locale, now: env.clock.now(), calendar: state.pickerDayBoundary.phoneCalendar) {
+            binding.isCurrent(in: env) && !env.auth.isLeaving && !env.auth.isDeletingAccount && env.flags.isOn(.trainEnabled)
+        }.data
+    }
+
+    private func trainPages(_ adapter: DirectionLiveTrain, opensEffort: Bool) -> DirectionTrainInput {
+        let resume: (() -> Void)? = if train.active != nil {
+            { if adapter.isCurrent { train.resume() } }
+        } else { nil }
+        return adapter.pages(readState: trainReads, opensEffort: opensEffort, catalog: { query, filter, log in
+            guard adapter.isCurrent else { return nil }
+            let canLog = screens.myDay.isEnabled && screens.myDay.canAdd(on: adapter.reads.day)
+            let canStart = !log && env.flags.isOn(.trainEnabled)
+            let sports = canLog ? Sport.allCases : canStart ? [.strength] : []
+            return DirectionLiveTrain.catalog(recents: ActivityPreferences(env: env).recentSports, query: query, filter: filter,
+                                              locale: locale, sports: sports)
+        }, choose: { id, log in
+            guard adapter.isCurrent, let sport = Sport(rawValue: id) else { return }
+            if sport == .strength, !log, env.flags.isOn(.trainEnabled) {
+                train.refreshActive()
+                if train.active != nil {
+                    train.resume()
+                } else {
+                    train.startEmpty()
+                    ActivityPreferences(env: env).noteUsed(sport)
+                }
+            } else if screens.myDay.isEnabled, screens.myDay.canAdd(on: adapter.reads.day) {
+                let model = screens.myDay.addActivityModel(on: adapter.reads.day)
+                model.sport = sport
+                activity = model
+            }
+        }, resume: resume, retry: { if adapter.isCurrent { trainRetry += 1 } })
     }
 
     private func healthReadKey(_ reads: DirectionLiveMeasurements, hasTracker: Bool) -> String? {
@@ -230,7 +318,7 @@ private struct DirectionLiveShell: View {
         AccessibilityNotification.Announcement(text).post()
     }
 
-    private func refreshAction(owner: AccountBinding, reads: DirectionLiveMeasurements) -> DirectionRefreshAction {
+    private func refreshAction(owner: AccountBinding, reads: DirectionLiveMeasurements, trainAdapter: DirectionLiveTrain) -> DirectionRefreshAction {
         { target, started in
             guard state.hasDataSource else { return }
             await refresh.run(in: env, owner: owner, sync: { await screens.pullToRefresh() }, read: {
@@ -240,7 +328,8 @@ private struct DirectionLiveShell: View {
                 case .health:
                     await loadHealth(userInitiated: true)
                 case .train:
-                    await screens.library.refresh(userInitiated: true)
+                    // Train reads its own state (package C): reload exactly what the page shows.
+                    await trainAdapter.load(into: trainReads, userInitiated: true)
                 case .profile, .profileBody, .devices, .appleHealth:
                     try? await state.repository.refreshUser(mode: .latest, userInitiated: true)
                 }

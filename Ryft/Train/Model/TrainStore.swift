@@ -218,14 +218,14 @@ final class TrainStore {
 
     /// The workout being logged, if any (the newest one if several survived). Never a parked one (`parkedFor`), nor
     /// one `readScope` keeps out.
-    func activeSession() -> LocalSession? {
+    func activeSession(admitting accepts: ((LocalSession) -> Bool)? = nil) -> LocalSession? {
         let raw = SessionStatus.inProgress.rawValue
         let scope = readScope()
         if scope == .nothing { return nil }
         var d = FetchDescriptor<LocalSession>(predicate: #Predicate { $0.statusRaw == raw && $0.parkedFor == nil },
                                               sortBy: [SortDescriptor(\.startedAt, order: .reverse)])
-        if scope == .everything { d.fetchLimit = 1 }
-        return ((try? context.fetch(d)) ?? []).first(where: scope.admits)
+        if scope == .everything, accepts == nil { d.fetchLimit = 1 }
+        return ((try? context.fetch(d)) ?? []).first { scope.admits($0) && (accepts?($0) ?? true) }
     }
 
     /// Finished sessions, newest first. Never a parked one (`parkedFor`), nor one `readScope` keeps out.

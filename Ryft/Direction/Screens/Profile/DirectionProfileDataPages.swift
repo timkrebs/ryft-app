@@ -109,7 +109,16 @@ extension DirectionProfilePage {
     }
 
     private func sourceRow(_ source: DirectionDeviceSource) -> some View {
-        DirectionSettingsRow(text: Text(String(source.name)), icon: .watch, subtitle: source.origin, accessory: .readout)
+        let seen = source.lastSeen.formatted(.dateTime.month().day().hour().minute().locale(locale))
+        let samples: String = switch source.samples {
+        case 0?: DirectionUnwiredNotice.localized("live_nothing_yet", locale: locale)
+        case let count?: String(format: DirectionUnwiredNotice.localized("live_week_samples", locale: locale), locale: locale, count)
+        case nil: DirectionUnwiredNotice.localized("live_samples_unavailable", locale: locale)
+        }
+        let lastSeen = String(format: DirectionUnwiredNotice.localized("live_source_last_seen", locale: locale), locale: locale, seen)
+        let subtitle = [source.origin, lastSeen, samples].joined(separator: "\n")
+        return DirectionSettingsRow(text: Text(String(source.name)), icon: source.icon, subtitle: subtitle, accessory: .readout)
+            .padding(.bottom, DirectionSurfaceMetrics.tileGap)
     }
 
     @ViewBuilder func liveAppleHealth(_ data: DirectionDevicesData) -> some View {

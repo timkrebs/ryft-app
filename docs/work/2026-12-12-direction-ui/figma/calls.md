@@ -396,6 +396,184 @@ Times recorded to the minute where the tool returned no timestamp.
 | 381 | 2026-12-15 04:40:47 | 2026-12-15 05:40:47 | get_design_context | 167:1947 | Confirm the Strain illustration duration | — | ok |
 | 382 | 2026-12-15 04:40:47 | 2026-12-15 05:40:47 | get_screenshot | 167:1947 | Compare the Strain illustration and actions | — | ok |
 | 383 | 2026-12-15 04:42:09 | 2026-12-15 05:42:09 | get_interaction_context | 167:1947 | Confirm wrap to the first Welcome page | — | ok |
+
+## Package C calls (2026-12-15)
+
+| # | Time (UTC) | Time (Berlin) | Tool | Node | Purpose | Saved as | Result |
+|---|---|---|---|---|---|---|---|
+| C1 | 2026-12-15 22:39 | 2026-12-15 23:39 | create_session | — | Start read-only Package C Figma session | — | ok |
+| C2 | 2026-12-15 22:39:53 | 2026-12-15 23:39:53 | get_metadata | — | List Figma pages | — | ok |
+| C3 | 2026-12-15 22:39:59 | 2026-12-15 23:39:59 | get_metadata | 116:483 | Inventory Direction app page | — | ok |
+| C4 | 2026-12-15 22:39:59 | 2026-12-15 23:39:59 | get_metadata | 0:1 | Check Prototyp page for related frames | — | ok |
+| C5 | 2026-12-15 22:40:09 | 2026-12-15 23:40:09 | get_metadata | 140:1322 | Inventory App Tabs and details | — | ok |
+| C6 | 2026-12-15 22:40:09 | 2026-12-15 23:40:09 | get_metadata | 140:1323 | Inventory App Train, Fuel, Health, Profile | — | ok |
+| C7 | 2026-12-15 22:40:15 | 2026-12-15 23:40:15 | get_metadata | 176:1896 | Inventory workout, meal and journal flow section | — | ok |
+| C8 | 2026-12-15 22:40:15 | 2026-12-15 23:40:15 | get_metadata | 226:2126 | Inventory Missing screens for additional Package C variants | — | ok |
+| C9 | 2026-12-15 22:40:22 | 2026-12-15 23:40:22 | get_metadata | 144:1321 | Check States for missing Recovery | — | ok |
+| C10 | 2026-12-15 22:40:22 | 2026-12-15 23:40:22 | get_metadata | 140:1325 | Check No device for missing Recovery | — | ok |
+| C11 | 2026-12-15 22:40:35 | 2026-12-15 23:40:35 | get_metadata | 148:1648 | Check German section for localized Package C frames | — | ok |
+| C12 | 2026-12-15 22:40:35 | 2026-12-15 23:40:35 | get_metadata | 185:2016 | Inventory new Direction Web page for app variants | — | ok |
+| C13 | 2026-12-15 22:40:42 | 2026-12-15 23:40:42 | get_design_context | 176:1897 | Archive Workout Strength design | frames/176-1897.tsx, frames/176-1897.md | ok |
+| C14 | 2026-12-15 22:40:42 | 2026-12-15 23:40:42 | get_screenshot | 176:1897 | Export Workout Strength screenshot URL | — | ok, curl DNS failed; see C17 |
+| C15 | 2026-12-15 22:40:51 | 2026-12-15 23:40:51 | get_interaction_context | 176:1897 | Read Workout Strength prototype | frames/176-1897.interactions.md | ok |
+| C16 | 2026-12-15 22:40:51 | 2026-12-15 23:40:51 | get_interaction_context | 148:1774 | Read Train DE prototype | frames/148-1774.interactions.md | ok |
+| C17 | 2026-12-15 22:41:05 | 2026-12-15 23:41:05 | get_screenshot | 176:1897 | Export Workout Strength PNG inline after curl DNS failure | frames/176-1897.png | ok |
+| C18 | 2026-12-15 22:41:05 | 2026-12-15 23:41:05 | get_interaction_context | 137:1205 | Read Train Loading prototype | frames/137-1205.interactions.md | ok |
+| C19 | 2026-12-15 22:41:43 | 2026-12-15 23:41:43 | get_interaction_context | 144:1690 | Read Train Load Loading prototype | frames/144-1690.interactions.md | ok |
+| C20 | 2026-12-15 22:41:53 | 2026-12-15 23:41:53 | get_design_context | 176:2001 | Archive design for Workout · Rest | frames/176-2001.tsx, frames/176-2001.md | ok |
+| C21 | 2026-12-15 22:41:53 | 2026-12-15 23:41:53 | get_interaction_context | 176:2001 | Read prototype for Workout · Rest | frames/176-2001.interactions.md | ok |
+| C22 | 2026-12-15 22:41:58 | 2026-12-15 23:41:58 | get_screenshot | 176:2001 | Export inline PNG for Workout · Rest | frames/176-2001.png | ok |
+| C23 | 2026-12-15 22:41:58 | 2026-12-15 23:41:58 | get_design_context | 176:2118 | Archive design for Workout · Timed activity | frames/176-2118.tsx, frames/176-2118.md | ok |
+| C24 | 2026-12-15 22:42:02 | 2026-12-15 23:42:02 | get_interaction_context | 176:2118 | Read prototype for Workout · Timed activity | frames/176-2118.interactions.md | ok |
+| C25 | 2026-12-15 22:42:02 | 2026-12-15 23:42:02 | get_screenshot | 176:2118 | Export inline PNG for Workout · Timed activity | frames/176-2118.png | ok |
+| C26 | 2026-12-15 22:42:05 | 2026-12-15 23:42:05 | get_design_context | 176:2200 | Archive design for Workout · Finish | frames/176-2200.tsx, frames/176-2200.md | ok |
+| C27 | 2026-12-15 22:42:05 | 2026-12-15 23:42:05 | get_interaction_context | 176:2200 | Read prototype for Workout · Finish | frames/176-2200.interactions.md | ok |
+| C28 | 2026-12-15 22:42:10 | 2026-12-15 23:42:10 | get_screenshot | 176:2200 | Export inline PNG for Workout · Finish | frames/176-2200.png | ok |
+| C29 | 2026-12-15 22:42:10 | 2026-12-15 23:42:10 | get_design_context | 176:2324 | Archive design for Workout · Summary | frames/176-2324.tsx, frames/176-2324.md | ok |
+| C30 | 2026-12-15 22:42:14 | 2026-12-15 23:42:14 | get_interaction_context | 176:2324 | Read prototype for Workout · Summary | frames/176-2324.interactions.md | ok |
+| C31 | 2026-12-15 22:42:14 | 2026-12-15 23:42:14 | get_screenshot | 176:2324 | Export inline PNG for Workout · Summary | frames/176-2324.png | ok |
+| C32 | 2026-12-15 22:42:16 | 2026-12-15 23:42:16 | get_design_context | 176:2404 | Archive design for Today · Workout running | frames/176-2404.tsx, frames/176-2404.md | ok |
+| C33 | 2026-12-15 22:42:16 | 2026-12-15 23:42:16 | get_interaction_context | 176:2404 | Read prototype for Today · Workout running | frames/176-2404.interactions.md | ok |
+| C34 | 2026-12-15 22:42:21 | 2026-12-15 23:42:21 | get_screenshot | 176:2404 | Export inline PNG for Today · Workout running | frames/176-2404.png | ok |
+| C35 | 2026-12-15 22:42:21 | 2026-12-15 23:42:21 | get_design_context | 178:1985 | Archive design for Journal | frames/178-1985.tsx, frames/178-1985.md | ok |
+| C36 | 2026-12-15 22:42:25 | 2026-12-15 23:42:25 | get_interaction_context | 178:1985 | Read prototype for Journal | frames/178-1985.interactions.md | ok |
+| C37 | 2026-12-15 22:42:25 | 2026-12-15 23:42:25 | get_screenshot | 178:1985 | Export inline PNG for Journal | frames/178-1985.png | ok |
+| C38 | 2026-12-15 22:42:28 | 2026-12-15 23:42:28 | get_design_context | 178:2064 | Archive design for Journal · Habits and effects | frames/178-2064.tsx, frames/178-2064.md | ok |
+| C39 | 2026-12-15 22:42:28 | 2026-12-15 23:42:28 | get_interaction_context | 178:2064 | Read prototype for Journal · Habits and effects | frames/178-2064.interactions.md | ok |
+| C40 | 2026-12-15 22:42:33 | 2026-12-15 23:42:33 | get_screenshot | 178:2064 | Export inline PNG for Journal · Habits and effects | frames/178-2064.png | ok |
+| C41 | 2026-12-15 22:42:33 | 2026-12-15 23:42:33 | get_design_context | 178:2156 | Archive design for Today · Journal prompt | frames/178-2156.tsx, frames/178-2156.md | ok |
+| C42 | 2026-12-15 22:42:38 | 2026-12-15 23:42:38 | get_interaction_context | 178:2156 | Read prototype for Today · Journal prompt | frames/178-2156.interactions.md | ok |
+| C43 | 2026-12-15 22:42:38 | 2026-12-15 23:42:38 | get_screenshot | 178:2156 | Export inline PNG for Today · Journal prompt | frames/178-2156.png | ok |
+| C44 | 2026-12-15 22:42:41 | 2026-12-15 23:42:41 | get_design_context | 139:1231 | Archive design for No device · Today (morning) | frames/139-1231.tsx, frames/139-1231.md | ok, existing TSX matches apart from temporary asset URL |
+| C45 | 2026-12-15 22:42:41 | 2026-12-15 23:42:41 | get_screenshot | 139:1231 | Export inline PNG for No device · Today (morning) | frames/139-1231.png | ok, PNG matches existing file |
+| C46 | 2026-12-15 22:42:45 | 2026-12-15 23:42:45 | get_design_context | 139:1468 | Archive design for No device · Today (checked in) | frames/139-1468.tsx, frames/139-1468.md | ok, existing TSX matches apart from temporary asset URL |
+| C47 | 2026-12-15 22:42:45 | 2026-12-15 23:42:45 | get_screenshot | 139:1468 | Export inline PNG for No device · Today (checked in) | frames/139-1468.png | ok, PNG matches existing file |
+| C48 | 2026-12-15 22:42:50 | 2026-12-15 23:42:50 | get_design_context | 236:3031 | Archive design for Today · No night | frames/236-3031.tsx, frames/236-3031.md | ok |
+| C49 | 2026-12-15 22:42:50 | 2026-12-15 23:42:50 | get_screenshot | 236:3031 | Export inline PNG for Today · No night | frames/236-3031.png | ok |
+| C50 | 2026-12-15 22:42:54 | 2026-12-15 23:42:54 | get_design_context | 238:2528 | Archive design for Today · No night · After check-in | frames/238-2528.tsx, frames/238-2528.md | ok |
+| C51 | 2026-12-15 22:42:54 | 2026-12-15 23:42:54 | get_screenshot | 238:2528 | Export inline PNG for Today · No night · After check-in | frames/238-2528.png | ok |
+| C52 | 2026-12-15 22:42:59 | 2026-12-15 23:42:59 | get_design_context | 226:2127 | Archive design for Workout · Start | frames/226-2127.tsx, frames/226-2127.md | ok |
+| C53 | 2026-12-15 22:42:59 | 2026-12-15 23:42:59 | get_interaction_context | 226:2127 | Read prototype for Workout · Start | frames/226-2127.interactions.md | ok |
+| C54 | 2026-12-15 22:43:03 | 2026-12-15 23:43:03 | get_screenshot | 226:2127 | Export inline PNG for Workout · Start | frames/226-2127.png | ok |
+| C55 | 2026-12-15 22:43:03 | 2026-12-15 23:43:03 | get_design_context | 226:2298 | Archive design for Workout · Empty | frames/226-2298.tsx, frames/226-2298.md | ok |
+| C56 | 2026-12-15 22:43:07 | 2026-12-15 23:43:07 | get_interaction_context | 226:2298 | Read prototype for Workout · Empty | frames/226-2298.interactions.md | ok |
+| C57 | 2026-12-15 22:43:07 | 2026-12-15 23:43:07 | get_screenshot | 226:2298 | Export inline PNG for Workout · Empty | frames/226-2298.png | ok |
+| C58 | 2026-12-15 22:43:10 | 2026-12-15 23:43:10 | get_design_context | 226:2415 | Archive design for Workout · Empty · Finish | frames/226-2415.tsx, frames/226-2415.md | ok |
+| C59 | 2026-12-15 22:43:10 | 2026-12-15 23:43:10 | get_interaction_context | 226:2415 | Read prototype for Workout · Empty · Finish | frames/226-2415.interactions.md | ok |
+| C60 | 2026-12-15 22:43:14 | 2026-12-15 23:43:14 | get_screenshot | 226:2415 | Export inline PNG for Workout · Empty · Finish | frames/226-2415.png | ok |
+| C61 | 2026-12-15 22:43:14 | 2026-12-15 23:43:14 | get_design_context | 226:2535 | Archive design for Workout · More | frames/226-2535.tsx, frames/226-2535.md | ok |
+| C62 | 2026-12-15 22:43:18 | 2026-12-15 23:43:18 | get_interaction_context | 226:2535 | Read prototype for Workout · More | frames/226-2535.interactions.md | ok |
+| C63 | 2026-12-15 22:43:18 | 2026-12-15 23:43:18 | get_screenshot | 226:2535 | Export inline PNG for Workout · More | frames/226-2535.png | ok |
+| C64 | 2026-12-15 22:43:21 | 2026-12-15 23:43:21 | get_design_context | 226:2726 | Archive design for Workout · Keypad | frames/226-2726.tsx, frames/226-2726.md | ok |
+| C65 | 2026-12-15 22:43:21 | 2026-12-15 23:43:21 | get_interaction_context | 226:2726 | Read prototype for Workout · Keypad | frames/226-2726.interactions.md | ok |
+| C66 | 2026-12-15 22:43:26 | 2026-12-15 23:43:26 | get_screenshot | 226:2726 | Export inline PNG for Workout · Keypad | frames/226-2726.png | ok |
+| C67 | 2026-12-15 22:43:26 | 2026-12-15 23:43:26 | get_design_context | 226:2863 | Archive design for Workout · All sets done | frames/226-2863.tsx, frames/226-2863.md | ok |
+| C68 | 2026-12-15 22:43:30 | 2026-12-15 23:43:30 | get_interaction_context | 226:2863 | Read prototype for Workout · All sets done | frames/226-2863.interactions.md | ok |
+| C69 | 2026-12-15 22:43:30 | 2026-12-15 23:43:30 | get_screenshot | 226:2863 | Export inline PNG for Workout · All sets done | frames/226-2863.png | ok |
+| C70 | 2026-12-15 22:43:32 | 2026-12-15 23:43:32 | get_design_context | 231:2196 | Archive design for Workout · Add exercise | frames/231-2196.tsx, frames/231-2196.md | ok |
+| C71 | 2026-12-15 22:43:32 | 2026-12-15 23:43:32 | get_interaction_context | 231:2196 | Read prototype for Workout · Add exercise | frames/231-2196.interactions.md | ok |
+| C72 | 2026-12-15 22:43:40 | 2026-12-15 23:43:40 | get_screenshot | 231:2196 | Export inline PNG for Workout · Add exercise | frames/231-2196.png | ok |
+| C73 | 2026-12-15 22:43:40 | 2026-12-15 23:43:40 | get_design_context | 231:2397 | Archive design for Workout · Add exercise · Replace | frames/231-2397.tsx, frames/231-2397.md | ok |
+| C74 | 2026-12-15 22:43:46 | 2026-12-15 23:43:46 | get_interaction_context | 231:2397 | Read prototype for Workout · Add exercise · Replace | frames/231-2397.interactions.md | ok |
+| C75 | 2026-12-15 22:43:46 | 2026-12-15 23:43:46 | get_screenshot | 231:2397 | Export inline PNG for Workout · Add exercise · Replace | frames/231-2397.png | ok |
+| C76 | 2026-12-15 22:43:49 | 2026-12-15 23:43:49 | get_design_context | 231:2577 | Archive design for Workout · Add exercise · Loading | frames/231-2577.tsx, frames/231-2577.md | ok |
+| C77 | 2026-12-15 22:43:49 | 2026-12-15 23:43:49 | get_interaction_context | 231:2577 | Read prototype for Workout · Add exercise · Loading | frames/231-2577.interactions.md | ok |
+| C78 | 2026-12-15 22:43:54 | 2026-12-15 23:43:54 | get_screenshot | 231:2577 | Export inline PNG for Workout · Add exercise · Loading | frames/231-2577.png | ok |
+| C79 | 2026-12-15 22:43:54 | 2026-12-15 23:43:54 | get_design_context | 231:2735 | Archive design for Workout · Add exercise · No results | frames/231-2735.tsx, frames/231-2735.md | ok |
+| C80 | 2026-12-15 22:43:59 | 2026-12-15 23:43:59 | get_interaction_context | 231:2735 | Read prototype for Workout · Add exercise · No results | frames/231-2735.interactions.md | ok |
+| C81 | 2026-12-15 22:43:59 | 2026-12-15 23:43:59 | get_screenshot | 231:2735 | Export inline PNG for Workout · Add exercise · No results | frames/231-2735.png | ok |
+| C82 | 2026-12-15 22:44:02 | 2026-12-15 23:44:02 | get_design_context | 231:2875 | Archive design for Workout · Add exercise · Offline | frames/231-2875.tsx, frames/231-2875.md | ok |
+| C83 | 2026-12-15 22:44:02 | 2026-12-15 23:44:02 | get_interaction_context | 231:2875 | Read prototype for Workout · Add exercise · Offline | frames/231-2875.interactions.md | ok |
+| C84 | 2026-12-15 22:44:07 | 2026-12-15 23:44:07 | get_screenshot | 231:2875 | Export inline PNG for Workout · Add exercise · Offline | frames/231-2875.png | ok |
+| C85 | 2026-12-15 22:44:07 | 2026-12-15 23:44:07 | get_design_context | 231:3082 | Archive design for Workout · Custom exercise | frames/231-3082.tsx, frames/231-3082.md | ok |
+| C86 | 2026-12-15 22:44:11 | 2026-12-15 23:44:11 | get_interaction_context | 231:3082 | Read prototype for Workout · Custom exercise | frames/231-3082.interactions.md | ok |
+| C87 | 2026-12-15 22:44:11 | 2026-12-15 23:44:11 | get_screenshot | 231:3082 | Export inline PNG for Workout · Custom exercise | frames/231-3082.png | ok |
+| C88 | 2026-12-15 22:44:16 | 2026-12-15 23:44:16 | get_design_context | 232:2285 | Archive design for Workout · Reorder | frames/232-2285.tsx, frames/232-2285.md | ok |
+| C89 | 2026-12-15 22:44:16 | 2026-12-15 23:44:16 | get_interaction_context | 232:2285 | Read prototype for Workout · Reorder | frames/232-2285.interactions.md | ok |
+| C90 | 2026-12-15 22:44:22 | 2026-12-15 23:44:22 | get_screenshot | 232:2285 | Export inline PNG for Workout · Reorder | frames/232-2285.png | ok |
+| C91 | 2026-12-15 22:44:22 | 2026-12-15 23:44:22 | get_design_context | 232:2457 | Archive design for Workout · Notes | frames/232-2457.tsx, frames/232-2457.md | ok |
+| C92 | 2026-12-15 22:44:27 | 2026-12-15 23:44:27 | get_interaction_context | 232:2457 | Read prototype for Workout · Notes | frames/232-2457.interactions.md | ok |
+| C93 | 2026-12-15 22:44:27 | 2026-12-15 23:44:27 | get_screenshot | 232:2457 | Export inline PNG for Workout · Notes | frames/232-2457.png | ok |
+| C94 | 2026-12-15 22:44:30 | 2026-12-15 23:44:30 | get_design_context | 232:2580 | Archive design for Workout · Rest length | frames/232-2580.tsx, frames/232-2580.md | ok |
+| C95 | 2026-12-15 22:44:30 | 2026-12-15 23:44:30 | get_interaction_context | 232:2580 | Read prototype for Workout · Rest length | frames/232-2580.interactions.md | ok |
+| C96 | 2026-12-15 22:44:35 | 2026-12-15 23:44:35 | get_screenshot | 232:2580 | Export inline PNG for Workout · Rest length | frames/232-2580.png | ok |
+| C97 | 2026-12-15 22:44:35 | 2026-12-15 23:44:35 | get_design_context | 232:2703 | Archive design for Workout · Rest length · Running rest | frames/232-2703.tsx, frames/232-2703.md | ok |
+| C98 | 2026-12-15 22:44:40 | 2026-12-15 23:44:40 | get_interaction_context | 232:2703 | Read prototype for Workout · Rest length · Running rest | frames/232-2703.interactions.md | ok |
+| C99 | 2026-12-15 22:44:40 | 2026-12-15 23:44:40 | get_screenshot | 232:2703 | Export inline PNG for Workout · Rest length · Running rest | frames/232-2703.png | ok |
+| C100 | 2026-12-15 22:44:43 | 2026-12-15 23:44:43 | get_design_context | 232:2840 | Archive design for Workout · Not synced | frames/232-2840.tsx, frames/232-2840.md | ok |
+| C101 | 2026-12-15 22:44:43 | 2026-12-15 23:44:43 | get_interaction_context | 232:2840 | Read prototype for Workout · Not synced | frames/232-2840.interactions.md | ok |
+| C102 | 2026-12-15 22:44:47 | 2026-12-15 23:44:47 | get_screenshot | 232:2840 | Export inline PNG for Workout · Not synced | frames/232-2840.png | ok |
+| C103 | 2026-12-15 22:44:47 | 2026-12-15 23:44:47 | get_design_context | 232:2953 | Archive design for Workout · Not synced · Offline | frames/232-2953.tsx, frames/232-2953.md | ok |
+| C104 | 2026-12-15 22:44:52 | 2026-12-15 23:44:52 | get_interaction_context | 232:2953 | Read prototype for Workout · Not synced · Offline | frames/232-2953.interactions.md | ok |
+| C105 | 2026-12-15 22:44:52 | 2026-12-15 23:44:52 | get_screenshot | 232:2953 | Export inline PNG for Workout · Not synced · Offline | frames/232-2953.png | ok |
+| C106 | 2026-12-15 22:44:54 | 2026-12-15 23:44:54 | get_design_context | 242:3494 | Archive design for Journal · Add a habit | frames/242-3494.tsx, frames/242-3494.md | ok |
+| C107 | 2026-12-15 22:44:54 | 2026-12-15 23:44:54 | get_interaction_context | 242:3494 | Read prototype for Journal · Add a habit | frames/242-3494.interactions.md | ok |
+| C108 | 2026-12-15 22:44:59 | 2026-12-15 23:44:59 | get_screenshot | 242:3494 | Export inline PNG for Journal · Add a habit | frames/242-3494.png | ok |
+| C109 | 2026-12-15 22:44:59 | 2026-12-15 23:44:59 | get_design_context | 242:3581 | Archive design for Journal · Add a habit · Limit | frames/242-3581.tsx, frames/242-3581.md | ok |
+| C110 | 2026-12-15 22:45:04 | 2026-12-15 23:45:04 | get_interaction_context | 242:3581 | Read prototype for Journal · Add a habit · Limit | frames/242-3581.interactions.md | ok |
+| C111 | 2026-12-15 22:45:04 | 2026-12-15 23:45:04 | get_screenshot | 242:3581 | Export inline PNG for Journal · Add a habit · Limit | frames/242-3581.png | ok |
+| C112 | 2026-12-15 22:45:07 | 2026-12-15 23:45:07 | get_design_context | 242:3671 | Archive design for Journal · Add a habit · Delete | frames/242-3671.tsx, frames/242-3671.md | ok |
+| C113 | 2026-12-15 22:45:07 | 2026-12-15 23:45:07 | get_interaction_context | 242:3671 | Read prototype for Journal · Add a habit · Delete | frames/242-3671.interactions.md | ok |
+| C114 | 2026-12-15 22:45:12 | 2026-12-15 23:45:12 | get_screenshot | 242:3671 | Export inline PNG for Journal · Add a habit · Delete | frames/242-3671.png | ok |
+| C115 | 2026-12-15 22:48:32 | 2026-12-15 23:48:32 | get_metadata | 209:2022 | Check new onboarding connection section for Package C variants | — | ok |
+| C116 | 2026-12-15 22:48:32 | 2026-12-15 23:48:32 | get_metadata | 215:2090 | Check new onboarding setup section for Package C variants | — | ok |
+| C117 | 2026-12-15 22:48:34 | 2026-12-15 23:48:34 | get_metadata | 140:1324 | Check Profile pages for journal-entry variants | — | ok |
+| C118 | 2026-12-15 22:48:34 | 2026-12-15 23:48:34 | get_metadata | 130:519 | Check Direction Components page for standalone Package C variants | — | ok |
+| C119 | 2026-12-15 22:48:35 | 2026-12-15 23:48:35 | get_metadata | 58:447 | Check Website page inventory for Package C variants | — | ok |
+| C120 | 2026-12-15 22:48:35 | 2026-12-15 23:48:35 | get_metadata | 3:2 | Check _build page inventory for Package C variants | — | ok |
+
+## Package C round-five calls (2026-12-16)
+
+| # | Time (UTC) | Time (Berlin) | Tool | Node | Purpose | Saved as | Result |
+|---|---|---|---|---|---|---|---|
+| C121 | 2026-12-16 13:21 | 2026-12-16 14:21 | create_session | — | Start read-only Package C round-five session | — | ok |
+| C122 | 2026-12-16 13:21:35 | 2026-12-16 14:21:35 | get_design_context | 248:3035 | Archive design for Workout · Timed activity · Paused | frames/248-3035.tsx, frames/248-3035.md | ok |
+| C123 | 2026-12-16 13:21:35 | 2026-12-16 14:21:35 | get_screenshot | 248:3035 | Get screenshot download URL for Workout · Timed activity · Paused | — | ok · shell download failed (DNS) |
+| C124 | 2026-12-16 13:21:38 | 2026-12-16 14:21:38 | get_metadata | 248:3035 | Read layer geometry for Workout · Timed activity · Paused | frames/248-3035.md, package-c-frames.md | ok |
+| C125 | 2026-12-16 13:21:39 | 2026-12-16 14:21:39 | get_interaction_context | 248:3035 | Read prototype for Workout · Timed activity · Paused | frames/248-3035.interactions.md | ok |
+| C126 | 2026-12-16 13:21:39 | 2026-12-16 14:21:39 | get_design_context | 248:3119 | Archive design for Add sleep · On this iPhone | frames/248-3119.tsx, frames/248-3119.md | ok |
+| C127 | 2026-12-16 13:21:41 | 2026-12-16 14:21:41 | get_screenshot | 248:3119 | Get screenshot download URL for Add sleep · On this iPhone | — | ok |
+| C128 | 2026-12-16 13:21:42 | 2026-12-16 14:21:42 | get_metadata | 248:3119 | Read layer geometry for Add sleep · On this iPhone | frames/248-3119.md, package-c-frames.md | ok |
+| C129 | 2026-12-16 13:21:43 | 2026-12-16 14:21:43 | get_interaction_context | 248:3119 | Read prototype for Add sleep · On this iPhone | frames/248-3119.interactions.md | ok |
+| C130 | 2026-12-16 13:21:44 | 2026-12-16 14:21:44 | get_design_context | 248:3213 | Archive design for Journal · Day | frames/248-3213.tsx, frames/248-3213.md | ok |
+| C131 | 2026-12-16 13:21:46 | 2026-12-16 14:21:46 | get_screenshot | 248:3213 | Get screenshot download URL for Journal · Day | — | ok |
+| C132 | 2026-12-16 13:21:48 | 2026-12-16 14:21:48 | get_metadata | 248:3213 | Read layer geometry for Journal · Day | frames/248-3213.md, package-c-frames.md | ok |
+| C133 | 2026-12-16 13:21:48 | 2026-12-16 14:21:48 | get_interaction_context | 248:3213 | Read prototype for Journal · Day | frames/248-3213.interactions.md | ok |
+| C134 | 2026-12-16 13:21:49 | 2026-12-16 14:21:49 | get_design_context | 248:3343 | Archive design for Journal · Day · Earlier day | frames/248-3343.tsx, frames/248-3343.md | ok |
+| C135 | 2026-12-16 13:21:51 | 2026-12-16 14:21:51 | get_screenshot | 248:3343 | Get screenshot download URL for Journal · Day · Earlier day | — | ok |
+| C136 | 2026-12-16 13:21:53 | 2026-12-16 14:21:53 | get_metadata | 248:3343 | Read layer geometry for Journal · Day · Earlier day | frames/248-3343.md, package-c-frames.md | ok |
+| C137 | 2026-12-16 13:21:54 | 2026-12-16 14:21:54 | get_interaction_context | 248:3343 | Read prototype for Journal · Day · Earlier day | frames/248-3343.interactions.md | ok |
+| C138 | 2026-12-16 13:21:54 | 2026-12-16 14:21:54 | get_design_context | 248:3428 | Archive design for Journal · Offline | frames/248-3428.tsx, frames/248-3428.md | ok |
+| C139 | 2026-12-16 13:21:56 | 2026-12-16 14:21:56 | get_screenshot | 248:3428 | Get screenshot download URL for Journal · Offline | — | ok |
+| C140 | 2026-12-16 13:21:58 | 2026-12-16 14:21:58 | get_metadata | 248:3428 | Read layer geometry for Journal · Offline | frames/248-3428.md, package-c-frames.md | ok |
+| C141 | 2026-12-16 13:21:58 | 2026-12-16 14:21:58 | get_interaction_context | 248:3428 | Read prototype for Journal · Offline | frames/248-3428.interactions.md | ok |
+| C142 | 2026-12-16 13:21:59 | 2026-12-16 14:21:59 | get_design_context | 248:3509 | Archive design for Journal · Offline · Day not loaded | frames/248-3509.tsx, frames/248-3509.md | ok |
+| C143 | 2026-12-16 13:22:01 | 2026-12-16 14:22:01 | get_screenshot | 248:3509 | Get screenshot download URL for Journal · Offline · Day not loaded | — | ok |
+| C144 | 2026-12-16 13:22:03 | 2026-12-16 14:22:03 | get_metadata | 248:3509 | Read layer geometry for Journal · Offline · Day not loaded | frames/248-3509.md, package-c-frames.md | ok |
+| C145 | 2026-12-16 13:22:03 | 2026-12-16 14:22:03 | get_interaction_context | 248:3509 | Read prototype for Journal · Offline · Day not loaded | frames/248-3509.interactions.md | ok |
+| C146 | 2026-12-16 13:22:04 | 2026-12-16 14:22:04 | get_design_context | 248:3593 | Archive design for Journal · Couldn't save | frames/248-3593.tsx, frames/248-3593.md | ok |
+| C147 | 2026-12-16 13:22:05 | 2026-12-16 14:22:05 | get_screenshot | 248:3593 | Get screenshot download URL for Journal · Couldn't save | — | ok |
+| C148 | 2026-12-16 13:22:07 | 2026-12-16 14:22:07 | get_metadata | 248:3593 | Read layer geometry for Journal · Couldn't save | frames/248-3593.md, package-c-frames.md | ok |
+| C149 | 2026-12-16 13:22:08 | 2026-12-16 14:22:08 | get_interaction_context | 248:3593 | Read prototype for Journal · Couldn't save | frames/248-3593.interactions.md | ok |
+| C150 | 2026-12-16 13:22:20 | 2026-12-16 14:22:20 | send_feedback | — | Report that shell DNS blocked screenshot download and switch to inline PNG | — | ok |
+| C151 | 2026-12-16 13:22:20 | 2026-12-16 14:22:20 | get_screenshot | 248:3035 | Retrieve inline PNG for Workout · Timed activity · Paused | frames/248-3035.png | ok |
+| C152 | 2026-12-16 13:22:20 | 2026-12-16 14:22:20 | get_screenshot | 248:3119 | Retrieve inline PNG for Add sleep · On this iPhone | frames/248-3119.png | ok |
+| C153 | 2026-12-16 13:22:22 | 2026-12-16 14:22:22 | get_screenshot | 248:3213 | Retrieve inline PNG for Journal · Day | frames/248-3213.png | ok |
+| C154 | 2026-12-16 13:22:22 | 2026-12-16 14:22:22 | get_screenshot | 248:3343 | Retrieve inline PNG for Journal · Day · Earlier day | frames/248-3343.png | ok |
+| C155 | 2026-12-16 13:22:24 | 2026-12-16 14:22:24 | get_screenshot | 248:3428 | Retrieve inline PNG for Journal · Offline | frames/248-3428.png | ok |
+| C156 | 2026-12-16 13:22:25 | 2026-12-16 14:22:25 | get_screenshot | 248:3509 | Retrieve inline PNG for Journal · Offline · Day not loaded | frames/248-3509.png | ok |
+| C157 | 2026-12-16 13:22:26 | 2026-12-16 14:22:26 | get_screenshot | 248:3593 | Retrieve inline PNG for Journal · Couldn't save | frames/248-3593.png | ok |
+| C158 | 2026-12-16 13:22:27 | 2026-12-16 14:22:27 | get_metadata | 226:2126 | Verify direct children of Missing screens and locate all seven round-five frames | package-c-frames.md | ok |
+| C159 | 2026-12-16 13:22:28 | 2026-12-16 14:22:28 | get_metadata | 176:2118 | Compare base geometry for Workout · Timed activity | — | ok |
+| C160 | 2026-12-16 13:22:30 | 2026-12-16 14:22:30 | get_metadata | 139:1376 | Compare base geometry for No device · Add sleep | — | ok |
+| C161 | 2026-12-16 13:22:31 | 2026-12-16 14:22:31 | get_metadata | 178:1985 | Compare base geometry for Journal | — | ok |
+| C162 | 2026-12-16 13:24:21 | 2026-12-16 14:24:21 | get_interaction_context | 176:2118 | Verify the round-five entry reaction on Workout · Timed activity | — | ok |
+| C163 | 2026-12-16 13:24:21 | 2026-12-16 14:24:21 | get_interaction_context | 178:1985 | Verify the round-five entry reaction on Journal | — | ok |
+
+## Round 4 calls (main, continuing 1–383, 2026-12-15)
+
+| # | Time (UTC) | Time (Berlin) | Tool | Node | Purpose | Saved as | Result |
+|---|---|---|---|---|---|---|---|
 | 384 | 2026-12-15 17:23 | 2026-12-15 18:23 | create_session | — | Round 4 About you design review | — | ok |
 | 385 | 2026-12-15 17:23 | 2026-12-15 18:23 | get_design_context | 132:850 | Refresh About you design and reference render | frames/132-850.tsx, frames/132-850.md | ok |
 | 386 | 2026-12-15 17:23 | 2026-12-15 18:23 | get_interaction_context | 132:850 | Refresh About you Back and Continue prototype taps | frames/132-850.interactions.md | ok |

@@ -5,7 +5,12 @@ struct DirectionTrain: View {
     private let train: DirectionTrainData
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(data: DirectionTrainData) { train = data }
+    private let opensEffort: Bool
+
+    init(data: DirectionTrainData, opensEffort: Bool = true) {
+        train = data
+        self.opensEffort = opensEffort
+    }
 
     var body: some View {
         VStack(spacing: DirectionSpacing.cardGap) {
@@ -15,8 +20,11 @@ struct DirectionTrain: View {
                 summary(active: false)
                 summary(active: true)
             }
-            activities
-                .directionRoute(.effort, id: "direction.train.activity")
+            if opensEffort, !train.activities.isEmpty {
+                activities.directionRoute(.effort, id: "direction.train.activity")
+            } else {
+                activities
+            }
             performance
                 .directionRoute(.trainLoad, id: "direction.train.strain")
         }
@@ -24,22 +32,24 @@ struct DirectionTrain: View {
 
     private func summary(active: Bool) -> some View {
         let title: LocalizedStringKey = active ? "active_time" : "steps"
-        let percent = DirectionDetailFormat.percent(active ? train.activePercent : train.stepPercent, locale: locale)
-        let stepGoal = DirectionDetailFormat.integer(train.stepGoal, locale: locale)
-        let goal = active ? String.localizedStringWithFormat(String(localized: "active_minutes_target", table: "Direction"), train.minuteGoal.formatted())
-            : String.localizedStringWithFormat(String(localized: "step_goal", table: "Direction"), stepGoal)
+        let percent = (active ? train.activePercent : train.stepPercent).map { DirectionDetailFormat.percent($0, locale: locale) }
+        let value = (active ? train.activeMinutes : train.steps).map { DirectionDetailFormat.integer($0, locale: locale) }
+        let goal = goalCaption(active: active)
         return DirectionCard {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: DirectionSurfaceMetrics.unitGap) {
                     Text(title, tableName: "Direction").directionText(.bodyMStrong)
+                        .accessibilityLabel(Text(train.live && active ? "train_weekly_active_time" : title, tableName: "Direction"))
                     Spacer(minLength: 0)
-                    DirectionJournalBadge(percent, dot: active ? DirectionColor.strain : nil)
-                        .padding(.trailing, -DirectionTodayMetrics.scoreOutset)
+                    if let percent {
+                        DirectionJournalBadge(percent, dot: active ? DirectionColor.strain : nil)
+                            .padding(.trailing, -DirectionTodayMetrics.scoreOutset)
+                    }
                 }
                 .frame(minHeight: DirectionTrainMetrics.titleSlot, alignment: .top)
                 HStack(alignment: .firstTextBaseline, spacing: DirectionTrainMetrics.minuteUnitGap) {
-                    Text(String(DirectionDetailFormat.integer(active ? train.activeMinutes : train.steps, locale: locale))).directionText(.scoreM)
-                    if active { Text(String(UnitDuration.minutes.symbol)).directionText(.label).foregroundStyle(DirectionColor.muted) }
+                    DirectionMeasurementText(value: value).directionText(.scoreM)
+                    if active, value != nil { Text(String(UnitDuration.minutes.symbol)).directionText(.label).foregroundStyle(DirectionColor.muted) }
                 }
                 .padding(.leading, -DirectionStroke.hairline)
                 .frame(minHeight: DirectionTrainMetrics.scoreSlot, alignment: .topLeading)
@@ -49,7 +59,7 @@ struct DirectionTrain: View {
                     } else {
                         GeometryReader { proxy in
                             Capsule().fill(DirectionColor.cloud).overlay(alignment: .leading) {
-                                Capsule().fill(DirectionColor.carbon).frame(width: proxy.size.width * DirectionTrainMetrics.stepFill)
+                                Capsule().fill(DirectionColor.carbon).frame(width: proxy.size.width * stepFill)
                             }
                         }
                         .frame(height: DirectionTrainMetrics.trackHeight)
@@ -68,14 +78,37 @@ struct DirectionTrain: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func minuteBars(_ title: LocalizedStringKey, value: String) -> some View {
+    private var stepFill: CGFloat {
+        train.live ? min(1, max(0, CGFloat(train.stepPercent ?? 0) / 100)) : DirectionTrainMetrics.stepFill
+    }
+
+    private func goalCaption(active: Bool) -> String {
+        let key = if active {
+            train.live ? "train_weekly_default_goal" : "active_minutes_target"
+        } else {
+            train.live ? "train_daily_default_goal" : "step_goal"
+        }
+        let goal = DirectionDetailFormat.integer(active ? train.minuteGoal : train.stepGoal, locale: locale)
+        let format = DirectionUnwiredNotice.localized(key, locale: locale)
+        return String(format: format, locale: locale, goal)
+    }
+
+    private func minuteBars(_ title: LocalizedStringKey, value: String?) -> some View {
         let paints = DirectionTrainMetrics.minuteOpacities
         let plot = DirectionTrainMetrics.minutePlot
         return GeometryReader { proxy in
-            // Distribute the extra width between bars, keeping the read's bar width and end inset.
-            let pitch = DirectionTrainMetrics.minutePitch + (proxy.size.width - plot.width) / CGFloat(paints.count - 1)
-            DirectionBars(title, fractions: Array(repeating: 1, count: paints.count), activeCount: paints.count, value: value,
-                          tint: DirectionColor.strain, size: proxy.size, barWidth: DirectionTrainMetrics.minuteWidth, pitch: pitch, opacities: paints)
+            if train.live {
+                let peak = max(1, train.dailyMinutes.compactMap { $0 }.max() ?? 0)
+                let fractions = train.dailyMinutes.map { CGFloat($0 ?? 0) / CGFloat(peak) }
+                DirectionBars(title, fractions: fractions, activeCount: fractions.count, tint: DirectionColor.strain,
+                              size: proxy.size, barWidth: DirectionTrainMetrics.minuteWidth)
+                    .accessibilityHidden(true)
+            } else {
+                // Distribute the extra width between bars, keeping the read's bar width and end inset.
+                let pitch = DirectionTrainMetrics.minutePitch + (proxy.size.width - plot.width) / CGFloat(paints.count - 1)
+                DirectionBars(title, fractions: Array(repeating: 1, count: paints.count), activeCount: paints.count, value: value,
+                              tint: DirectionColor.strain, size: proxy.size, barWidth: DirectionTrainMetrics.minuteWidth, pitch: pitch, opacities: paints)
+            }
         }
         .frame(height: plot.height)
         .frame(minWidth: typeSize.isAccessibilitySize ? nil : plot.width)
@@ -87,40 +120,45 @@ struct DirectionTrain: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text("today", tableName: "Direction").directionText(.cardTitle)
                     Spacer()
-                    Text(String(String.localizedStringWithFormat(String(localized: "activity_count", table: "Direction"), train.activityCount)))
+                    Text(String(DirectionDetailFormat.text("activity_count", locale: locale, train.activities.count)))
                         .directionText(.caption).foregroundStyle(DirectionColor.muted)
                 }
                 .padding(.leading, DirectionTodayMetrics.scoreOutset)
                 .frame(minHeight: DirectionTrainMetrics.activityTitleSlot, alignment: .top)
-                activityRow(strength: true)
-                DirectionColor.hairline.frame(height: DirectionStroke.hairline)
-                    .padding(.leading, DirectionHeight.hitArea + DirectionSpacing.cardPadding)
-                    .padding(.top, DirectionTrainMetrics.activityRuleTop)
-                    .padding(.bottom, DirectionTrainMetrics.activityRuleBottom)
-                activityRow(strength: false)
+                if train.activities.isEmpty {
+                    if train.activitiesUnavailable {
+                        DirectionMeasurementText(value: nil).directionText(.small).foregroundStyle(DirectionColor.muted)
+                    } else {
+                        Text("train_no_activities_today", tableName: "Direction").directionText(.small).foregroundStyle(DirectionColor.muted)
+                    }
+                }
+                ForEach(train.activities) { row in
+                    if row.id != train.activities.first?.id {
+                        DirectionColor.hairline.frame(height: DirectionStroke.hairline)
+                            .padding(.leading, DirectionHeight.hitArea + DirectionSpacing.cardPadding)
+                            .padding(.top, DirectionTrainMetrics.activityRuleTop)
+                            .padding(.bottom, DirectionTrainMetrics.activityRuleBottom)
+                    }
+                    activityRow(row)
+                }
             }
             .padding(.leading, DirectionSpacing.controlPadding)
             .padding(.trailing, DirectionTodayMetrics.cardInset)
             .padding(.top, DirectionSpacing.cardPadding)
+            .padding(.bottom, train.activities.count > 2 ? DirectionSpacing.cardPadding : 0)
             .frame(minHeight: DirectionTrainMetrics.activitiesHeight, alignment: .top)
         }
         .contentShape(Rectangle())
     }
 
-    private func activityRow(strength: Bool) -> some View {
-        let distance = train.runDistance.formatted(.number.served(digits: 1).locale(locale))
-        let title = strength ? train.strengthTitle
-            : String.localizedStringWithFormat(String(localized: "run_distance", table: "Direction"), distance)
-        let detail = strength ? String.localizedStringWithFormat(String(localized: "strength_session_detail", table: "Direction"),
-                                                                 DirectionDetailFormat.clock(train.strengthTime), train.workoutMinutes.formatted(),
-                                                                 train.exertion.formatted())
-            : String.localizedStringWithFormat(String(localized: "run_session_detail", table: "Direction"),
-                                               DirectionDetailFormat.clock(train.runTime), train.runMinutes.formatted(),
-                                               train.pace.formatted(.time(pattern: .minuteSecond)))
+    private func activityRow(_ row: DirectionTrainActivity) -> some View {
+        let strength = row.strength
         return HStack(spacing: DirectionSpacing.cardPadding) {
             Group {
-                if strength { DirectionIconView(.dumbbell) } else {
+                if row.icon == .run {
                     DirectionGlyph.trainTab.frame(width: DirectionControlMetrics.circleIcon, height: DirectionControlMetrics.circleIcon)
+                } else {
+                    DirectionIconView(row.icon)
                 }
             }
             .frame(width: DirectionHeight.hitArea, height: DirectionHeight.hitArea)
@@ -128,8 +166,8 @@ struct DirectionTrain: View {
                         in: RoundedRectangle(cornerRadius: DirectionSpacing.cardPadding, style: .circular))
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: DirectionTrainMetrics.activityTextGap) {
-                Text(String(title)).directionText(.bodyMStrong)
-                Text(String(detail)).directionText(.small).foregroundStyle(DirectionColor.muted)
+                Text(String(row.title)).directionText(.bodyMStrong)
+                Text(String(row.detail)).directionText(.small).foregroundStyle(DirectionColor.muted)
             }
             .offset(y: -DirectionTodayMetrics.scoreOutset)
             Spacer(minLength: 0)
@@ -137,7 +175,7 @@ struct DirectionTrain: View {
                 DirectionIconView(.check).foregroundStyle(DirectionColor.pure)
                     .frame(width: DirectionTrainMetrics.checkSize, height: DirectionTrainMetrics.checkSize)
                     .background(DirectionColor.carbon, in: Circle()).accessibilityHidden(true)
-            } else { DirectionIconView(.right).accessibilityHidden(true) }
+            } else if opensEffort { DirectionIconView(.right).accessibilityHidden(true) }
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -145,12 +183,13 @@ struct DirectionTrain: View {
     }
 
     private var performance: some View {
-        let value = train.performance.formatted(.number.served(digits: 1).locale(locale))
-        let period = String.localizedStringWithFormat(String(localized: "last_days", table: "Direction"), train.comparisonDays)
+        let value = train.performance.map { DirectionDetailFormat.decimal($0, locale: locale) }
+        let period = String.localizedStringWithFormat(String(localized: "last_days", table: "Direction", locale: locale), train.comparisonDays)
+        let title: LocalizedStringKey = train.live ? "train_average_daily_strain" : "strain_performance"
         return DirectionCard {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: DirectionSurfaceMetrics.unitGap) {
-                    Text("strain_performance", tableName: "Direction").directionText(.cardTitle)
+                    Text(title, tableName: "Direction").directionText(.cardTitle)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     DirectionJournalBadge(period)
                         .frame(minWidth: DirectionTrainMetrics.periodSlot, alignment: .leading)
@@ -160,15 +199,23 @@ struct DirectionTrain: View {
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) :
                     AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: DirectionSpacing.controlPadding))
                 layout {
-                    Text(String(value)).directionText(.scoreL)
-                    HStack(alignment: typeSize.isAccessibilitySize ? .firstTextBaseline : .center, spacing: DirectionControlMetrics.tickGap) {
-                        DirectionStateDot(DirectionColor.recovery, alignedTo: .captionMedium)
-                        Text(String(performanceCaption))
-                            .directionText(.captionMedium)
+                    DirectionMeasurementText(value: value).directionText(.scoreL)
+                    if let delta = train.performanceDelta {
+                        HStack(alignment: typeSize.isAccessibilitySize ? .firstTextBaseline : .center, spacing: DirectionControlMetrics.tickGap) {
+                            DirectionStateDot(DirectionColor.recovery, alignedTo: .captionMedium)
+                            Text(String(Self.performanceCaption(delta, days: train.comparisonDays, locale: locale)))
+                                .directionText(.captionMedium)
+                        }
                     }
                 }
                 .frame(minHeight: DirectionTrainMetrics.performanceScoreSlot, alignment: .topLeading)
-                DirectionTrend("strain_performance", areaPoints: train.trend, value: value, tint: DirectionColor.recovery)
+                if train.live, train.trend.isEmpty {
+                    DirectionTrend(title, dailySamples: train.dailyStrain, tint: DirectionColor.recovery,
+                                   size: DirectionTrainMetrics.trendSize, value: value ?? "")
+                        .accessibilityHidden(true)
+                } else {
+                    DirectionTrend(title, areaPoints: train.trend, value: value ?? "", tint: DirectionColor.recovery)
+                }
                 DirectionWeekAxis {
                     ForEach(train.week.indices, id: \.self) { index in
                         let last = index == train.week.indices.last
@@ -186,12 +233,9 @@ struct DirectionTrain: View {
         .contentShape(Rectangle())
     }
 
-    private var performanceCaption: String {
-        Self.performanceCaption(train.performanceDelta, days: train.comparisonDays, locale: locale)
-    }
-
     /// "+12% vs. prior 7d", in the frame's language.
-    static func performanceCaption(_ delta: Int, days: Int, locale: Locale) -> String {
+    static func performanceCaption(_ delta: Int?, days: Int, locale: Locale) -> String {
+        guard let delta else { return "" }
         let format = Bundle.main.localizedString(forKey: "percent_vs_prior_days", value: nil, table: "Direction", localizations: [locale.language])
         return String(format: format, locale: locale, DirectionDetailFormat.percentChange(delta, locale: locale),
                       DirectionDetailFormat.integer(days, locale: locale))

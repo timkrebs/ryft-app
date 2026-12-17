@@ -173,6 +173,8 @@ final class LocalManualSleep {
     var confirmedRevision: Int
     var deletedAt: Date?
     var lastAttemptData: Data?
+    var localOnly: Bool?
+    var perceivedQuality: String?
     /// As `LocalActivity.sentAt`, for the night's `PUT`.
     var sentAt: Date?
 
@@ -191,12 +193,13 @@ extension LocalManualSleep {
     static func key(account: String, day: String) -> String { "\(account)|\(day)" }
 
     /// A revision or a delete the platform hasn't confirmed: what a session expiry parks (design.md §8.4).
-    var isUnconfirmed: Bool { localRevision > confirmedRevision || deletedAt != nil }
+    var isUnconfirmed: Bool { localOnly != true && (localRevision > confirmedRevision || deletedAt != nil) }
 
     var snapshot: ManualSleepSnapshot {
         ManualSleepSnapshot(day: day, bed: bed, wake: wake, localRevision: localRevision,
                             confirmedRevision: confirmedRevision, deletedAt: deletedAt,
-                            lastAttempt: WireCoding.decode(UploadAttempt.self, lastAttemptData), sentAt: sentAt)
+                            lastAttempt: WireCoding.decode(UploadAttempt.self, lastAttemptData), sentAt: sentAt,
+                            localOnly: localOnly == true, perceivedQuality: perceivedQuality)
     }
 }
 
@@ -268,9 +271,11 @@ struct ManualSleepSnapshot: Equatable, Sendable {
     let lastAttempt: UploadAttempt?
     /// `LocalManualSleep.sentAt`.
     var sentAt: Date?
+    var localOnly = false
+    var perceivedQuality: String?
 
     var isTombstone: Bool { deletedAt != nil }
-    var needsUpload: Bool { localRevision > confirmedRevision || deletedAt != nil }
+    var needsUpload: Bool { !localOnly && (localRevision > confirmedRevision || deletedAt != nil) }
 }
 
 /// A value copy of an `ActivityTrackChunk`, for the payload (A4) and charts. `route` and `heartRate` data

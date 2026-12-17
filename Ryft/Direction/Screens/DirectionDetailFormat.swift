@@ -13,6 +13,7 @@ enum DirectionDetailFormat {
         String(format: String(localized: key, table: "Direction"), locale: Locale.current, arguments: arguments)
     }
 
+    /// The key in `locale`'s language, whatever the app's: dynamic keys (`String`) and literals alike.
     static func text(_ key: String, locale: Locale, _ arguments: CVarArg...) -> String {
         String(format: DirectionUnwiredNotice.localized(key, locale: locale), locale: locale, arguments: arguments)
     }

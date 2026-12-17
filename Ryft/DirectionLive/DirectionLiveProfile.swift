@@ -53,7 +53,10 @@ struct DirectionLiveProfile {
             schedule: schedule,
             units: String(localized: unitsKey, table: "Direction", locale: locale),
             language: locale.localizedString(forLanguageCode: locale.language.languageCode?.identifier ?? "en") ?? "",
-            developerFlags: developerFlags)
+            training: training(owner, openHealth: openHealth), developerFlags: developerFlags, journal: { close in
+                AnyView(DirectionLiveJournalSettings(adapter: DirectionLiveJournal(store: screens.journal, notifications: screens.profileNotifications),
+                                                     isCurrentAccount: isCurrent, close: close))
+            })
         let devices = DirectionLiveDevices(state: state, model: model, locale: locale)
         let deviceInput = devices.input(openHealth: openHealth, syncLine: syncLine)
         let resources = resources(devices, owner: owner, rate: rate, contact: contact, workoutExport: workoutExport ?? DirectionLiveWorkoutExport())
