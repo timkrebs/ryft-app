@@ -735,6 +735,7 @@ final class AppState {
             patched = try await source.patchMe(patch)
         }
         return await repository.storePatchedUser(patched, asOf: change, sentAtFetchRevision: fetchRevision,
+                                                 changesRecognitionMemory: patch.recognitionMemory != nil,
                                                  changesGoalDetail: patch.goalDetail != nil)
     }
 

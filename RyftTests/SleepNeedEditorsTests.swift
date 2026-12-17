@@ -31,6 +31,9 @@ final class C3Platform: RyftDataSource, @unchecked Sendable {
 
     var user: User { lock.withLock { held } }
 
+    /// What RYFT holds from now on: a change it took only after `patchMe` began (`applies` false).
+    func hold(_ user: User) { lock.withLock { held = user } }
+
     static func api(user: User = MockSleepNeedStates.user) -> (MockPlatformAPI, C3Platform) {
         let platform = C3Platform(user: user)
         return (MockPlatformAPI(screens: platform), platform)
@@ -651,7 +654,12 @@ struct BodySettingsWaitTests {
         let (api, platform) = C3Platform.api()
         let gate = Gate()
         platform.applies = false
-        platform.onPatch = { await gate.wait() }
+        // RYFT takes the change just before it answers, so the read after the late answer sees it.
+        let saved = MockSleepNeedStates.user(sleepBaseMin: 465)
+        platform.onPatch = { [weak platform] in
+            await gate.wait()
+            platform?.hold(saved)
+        }
         let clock = TestClock()
         let state = AppState(env: .test(api: api, clock: clock))
         state.user = MockSleepNeedStates.user

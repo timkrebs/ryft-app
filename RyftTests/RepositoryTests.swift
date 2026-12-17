@@ -99,6 +99,26 @@ struct RepositoryRecognitionMemoryTests {
         #expect(!model.isWriting && !model.enabled && model.failure == nil)
     }
 
+    @Test func aGetBetweenTheLearningTapAndItsPatchDoesNotRestoreTheOldSwitch() async throws {
+        let api = MockPlatformAPI(recognitionMemory: .init(enabled: true, applies: true))
+        let clock = TestClock(now: MockData.today)
+        let state = AppState(env: .test(api: api, clock: clock))
+        let repository = state.repository
+        try await repository.refreshUser()
+        let change = repository.userChange()
+        clock.advance(by: .seconds(1))
+        try await repository.refreshUser(mode: .latest)
+        try #require(state.user?.recognitionMemory?.enabled == true)
+
+        // The server applies the PATCH, so the read after it answers with learning off.
+        var saved = try #require(state.user)
+        saved.recognitionMemory = .init(enabled: false, applies: true)
+        api.beforePatchMe = { [saved] in await MainActor.run { api.meAnswer = saved } }
+        #expect(try await state.patchUser(UserPatch(recognitionMemory: .init(enabled: false)), begun: change, via: api))
+        #expect(api.count("me") == 3)
+        #expect(state.user?.recognitionMemory?.enabled == false)
+    }
+
     @Test(arguments: [false, true])
     func userReadbackConfirmsOnlyAnAcceptedGetAcrossPlusWrites(_ replacementFails: Bool) async throws {
         let api = MockPlatformAPI()

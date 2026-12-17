@@ -994,16 +994,22 @@ final class Repository {
 
     /// A GET accepted while the PATCH was out owns the current snapshot. Ask again after the PATCH
     /// answers to learn whether the GET saw the write. A goal detail needs no second read: its answer is merged
-    /// into the fetched user field by field (`store(user:asOf:changesGoalDetail:)`).
+    /// into the fetched user field by field (`store(user:asOf:changesGoalDetail:)`). A learning change counts every GET
+    /// since `change` began, also one stored before the PATCH left: the store would keep that GET's setting.
     func storePatchedUser(_ user: User, asOf change: UserChange, sentAtFetchRevision: Int,
-                          changesGoalDetail: Bool = false) async -> Bool {
+                          changesRecognitionMemory: Bool = false, changesGoalDetail: Bool = false) async -> Bool {
+        // Before any early return, whoever's answer it is (#170), as in `store(user:asOf:)`.
+        if !user.servesBodyFields { loseBodyFields() }
         guard isCurrent(change) else { return false }
-        if changesGoalDetail || sentAtFetchRevision == fetchedUsers || change.began != userChanges {
+        let newerRead = fetchedUsers != (changesRecognitionMemory ? change.fetched : sentAtFetchRevision)
+        if changesGoalDetail || !newerRead || change.began != userChanges {
             return !(await store(user: user, asOf: change, changesGoalDetail: changesGoalDetail).committed()).dropped
         }
         let since = now
         env.reads.supersede(ReadKey(.me))
-        let confirmed = (try? await readUserBack(since: since)) == true
+        // In a task of its own: the page that sent the PATCH may have stopped waiting and cancelled it (`SettingsWrite`),
+        // and its late answer still counts.
+        let confirmed = await Task { (try? await self.readUserBack(since: since)) == true }.value
         guard isCurrent(change) else { return false }
         if !confirmed { userMayDiffer() }
         return confirmed

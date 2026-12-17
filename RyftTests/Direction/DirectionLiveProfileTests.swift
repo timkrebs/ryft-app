@@ -360,6 +360,36 @@ struct DirectionLiveProfileTests {
         #expect(rig.state.user?.id == currentID && rig.state.user?.servesBodyFields == true)
     }
 
+    @Test func aLegacyPatchAnswerClearsTheBodyFieldsCapabilityOnEveryPathOfThePatch() async throws {
+        let rig = DirectionProfileTestRig()
+        await rig.ready()
+        let repository = rig.state.repository
+        var legacy = MockData.user
+        legacy.servesBodyFields = false
+
+        // A newer GET landed while the PATCH was out, and the read after it fails.
+        try await repository.refreshUser(mode: .latest)
+        let overlapped = repository.userChange(), sentAt = repository.userFetchRevision
+        rig.clock.advance(by: .seconds(1))
+        try await repository.refreshUser(mode: .latest)
+        try #require(repository.takesBodyFields && repository.userFetchRevision != sentAt)
+        rig.api.faults["me"] = .init(.status(403, retryAfter: nil))
+        #expect(await !repository.storePatchedUser(legacy, asOf: overlapped, sentAtFetchRevision: sentAt))
+        #expect(!repository.takesBodyFields)
+        rig.api.faults["me"] = nil
+
+        // The account changed while the PATCH was out.
+        let previous = repository.userChange(), revision = repository.userFetchRevision
+        try await rig.switchToB()
+        rig.clock.advance(by: .seconds(1))
+        try await repository.refreshUser(mode: .latest)
+        try #require(!repository.isCurrent(previous) && repository.takesBodyFields)
+        let currentID = try #require(rig.state.user?.id)
+        #expect(await !repository.storePatchedUser(legacy, asOf: previous, sentAtFetchRevision: revision))
+        #expect(!repository.takesBodyFields)
+        #expect(rig.state.user?.id == currentID)
+    }
+
     @Test func aLateGoalAnswerNeverReplacesTheNextAccountsGoalOrFocus() async throws {
         let rig = DirectionProfileTestRig()
         var user = MockData.user

@@ -129,3 +129,17 @@ conflicted files:
 | `DirectionLiveProfileHostedTests` | T's mail test now checks the decided behaviour: the form opens, and only Contact support opens a mail. |
 | `DirectionLiveSourceTests` | The union of the allowed view state, without `showsSyncLog`. |
 | `DirectionStringTableTests` | 736 keys in the merged catalog. |
+
+**Codex review of the merge (`--base 65c7a1dd`).** One blocker, three should-fixes and two nits.
+- Fixed, the blocker: a PATCH answer from a server without the body fields didn't clear that capability when the account
+  had changed or the read after it failed.
+- Fixed, a safeguard of `main` the merge had dropped: a GET stored between the tap on the learning switch and its PATCH
+  put the old setting back while the save said it worked.
+- Open, should-fix: a goal save clears the "ask again" mark that an earlier, unconfirmed body save left, so the next
+  refresh can be skipped for up to an hour.
+- Open, should-fix: on Fuel with Nutrition hidden, the selected tab stays Today, so the coach's brief can load there.
+- Open, nits: the Help test runs in English only, and no test shows What's new and the welcome card together.
+
+**Found by the gate, from D itself:** when a body save got no answer within 25 s, its late answer was dropped until the
+next refresh, because the read after it ran in the cancelled request. It now runs in a task of its own. The test's mock
+platform now holds the change it confirms.
