@@ -121,7 +121,7 @@ struct DirectionTodayScores: View {
 
     private var hrvText: String? {
         data.hrv.map {
-            DirectionDetailFormat.text("hrv_value", DirectionDetailFormat.integer($0, locale: locale))
+            DirectionDetailFormat.text("hrv_value", locale: locale, DirectionDetailFormat.integer($0, locale: locale))
         }
     }
 
@@ -131,7 +131,8 @@ struct DirectionTodayScores: View {
 
     private var delta: String? {
         data.hrvDelta.map {
-            DirectionDetailFormat.text(comparison, DirectionDetailFormat.percentChange($0, locale: locale), data.comparisonDays.formatted())
+            DirectionDetailFormat.text(comparison, locale: locale, DirectionDetailFormat.percentChange($0, locale: locale),
+                                       DirectionDetailFormat.integer(data.comparisonDays, locale: locale))
         }
     }
 
@@ -191,10 +192,10 @@ struct DirectionTodayScores: View {
 
     private func rangeText(_ range: ClosedRange<Double>) -> String {
         if prototype {
-            return DirectionDetailFormat.text("percent_range", DirectionDetailFormat.integer(Int(range.lowerBound), locale: locale),
+            return DirectionDetailFormat.text("percent_range", locale: locale, DirectionDetailFormat.integer(Int(range.lowerBound), locale: locale),
                                               DirectionDetailFormat.percent(Int(range.upperBound), locale: locale))
         }
-        return DirectionDetailFormat.text("percent_range", DirectionDetailFormat.decimal(range.lowerBound, locale: locale),
+        return DirectionDetailFormat.text("percent_range", locale: locale, DirectionDetailFormat.decimal(range.lowerBound, locale: locale),
                                           DirectionDetailFormat.decimal(range.upperBound, locale: locale))
     }
 

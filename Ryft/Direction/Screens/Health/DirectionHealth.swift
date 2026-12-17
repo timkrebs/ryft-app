@@ -4,6 +4,7 @@ enum DirectionFocusMetric: String, CaseIterable {
     case hrv, rhr, sleep, spo2
 
     var title: LocalizedStringKey { .init(rawValue) }
+    var measurementTitle: LocalizedStringKey { self == .rhr ? "resting_heart_rate" : title }
 
     @ViewBuilder func icon(size: CGFloat, measurement: Bool = false) -> some View {
         switch self {
@@ -87,17 +88,12 @@ struct DirectionHealth: View {
 
     private func heartRow(hrv: Bool) -> some View {
         let metric: DirectionFocusMetric = hrv ? .hrv : .rhr
-        let title: LocalizedStringKey = hrv ? "hrv" : "resting_heart_rate"
+        let title = metric.measurementTitle
+        let reading = health.reading(for: metric, locale: locale)
         let number = hrv ? health.hrv : health.restingHeartRate
-        let value = number.map { DirectionDetailFormat.integer($0, locale: locale) }
-        let unit = hrv ? [UnitDuration.milliseconds.symbol, health.hrvMetric].compactMap { $0 }.joined(separator: " ")
-            : String(localized: "unit_bpm", table: "Direction")
-        let signed = if hrv {
-            health.hrvDelta.map { DirectionDetailFormat.percentChange($0, locale: locale) }
-        } else {
-            health.heartRateDelta.map { DirectionDetailFormat.text("heart_rate_bpm", DirectionDetailFormat.signed($0, locale: locale)) }
-        }
-        let delta = signed.map { DirectionDetailFormat.text("delta_vs_days", $0, health.comparisonDays.formatted()) }
+        let value = reading.value
+        let unit = [reading.unit, hrv ? health.hrvMetric : nil].compactMap { $0 }.joined(separator: " ")
+        let delta = reading.changeLabel
         let samples = hrv ? health.hrvTrend : health.heartRateTrend
         let hasSamples = samples.contains { $0 != nil }
         return VStack(alignment: .leading, spacing: 0) {

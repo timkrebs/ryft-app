@@ -828,15 +828,15 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
 
     func patchMe(_ p: UserPatch) async throws -> User {
         try enter("patchMe")
-        // APIClient's last check before the request leaves (`bodyDetailsCheck`), mirrored so tests see it.
-        if let check = APIClient.bodyDetailsCheck { try await check() }
+        // APIClient's last check before the request leaves, mirrored so tests see it.
+        if let check = APIClient.userPatchCheck { try await check() }
         // Applied and answered when the request arrives, as the platform does: on top of the earlier patches, with the
         // consent as it is then. An answer held on its way back (`beforePatchMe`) is from then.
         let user: User
         if let mock = screens as? MockDataSource {
             user = try lock.withLock {
                 mePatches.append(p)
-                var base = patchedUser ?? MockData.user
+                var base = (p.goalDetail != nil ? scriptedMe : nil) ?? patchedUser ?? MockData.user
                 if let latest = scriptedMe ?? patchedUser {
                     base.recognitionMemory = latest.recognitionMemory
                 } else {
@@ -844,6 +844,11 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
                 }
                 let updated = try mock.applying(p, to: base, now: now())
                 patchedUser = updated
+                if p.goalDetail != nil {
+                    scriptedMe?.goal = updated.goal
+                    scriptedMe?.goalDetail = updated.goalDetail
+                    scriptedMe?.focusMetrics = updated.focusMetrics
+                }
                 if let memory = p.recognitionMemory {
                     if !memory.enabled { eraseRecognitionMemory() }
                     scriptedMe?.recognitionMemory = updated.recognitionMemory
