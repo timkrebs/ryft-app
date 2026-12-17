@@ -120,7 +120,6 @@ final class HostedWindow {
     /// `content` gets the preview environment. `typeSize`: the Dynamic Type size, as the shots set it.
     static func run<Content: View>(width: CGFloat, height: CGFloat, bottomInset: CGFloat = 34,
                                    typeSize: DynamicTypeSize = .large, category: UIContentSizeCategory = .large,
-                                   deviceInsets: UIEdgeInsets? = nil,
                                    _ content: Content, body: (HostedWindow) async throws -> Void) async throws {
         try await admission.acquire()
         defer { admission.release() }
@@ -131,7 +130,7 @@ final class HostedWindow {
         let scene = try await windowScene()
         let root = AnyView(content.previewEnvironment().environment(\.dynamicTypeSize, typeSize))
         let hosted = HostedWindow(scene: scene, root: root, size: CGSize(width: width, height: height),
-                                  bottomInset: bottomInset, category: category, deviceInsets: deviceInsets)
+                                  bottomInset: bottomInset, category: category)
         defer { hosted.close() }
         let result: Result<Void, Error>
         do {
@@ -144,28 +143,17 @@ final class HostedWindow {
         try result.get()
     }
 
-    private init(scene: UIWindowScene, root: AnyView, size: CGSize, bottomInset: CGFloat,
-                 category: UIContentSizeCategory, deviceInsets: UIEdgeInsets? = nil) {
+    private init(scene: UIWindowScene, root: AnyView, size: CGSize, bottomInset: CGFloat, category: UIContentSizeCategory) {
         Self.automationEnabled = true
         host = UIHostingController(rootView: root)
         host.traitOverrides.preferredContentSizeCategory = category
-        if deviceInsets == nil {
-            host.additionalSafeAreaInsets = UIEdgeInsets(top: 0, left: 0, bottom: bottomInset, right: 0)
-        }
+        host.additionalSafeAreaInsets = UIEdgeInsets(top: 0, left: 0, bottom: bottomInset, right: 0)
         window = UIWindow(windowScene: scene)
         window.frame = CGRect(origin: .zero, size: size)
         window.windowLevel = .alert + 1
         window.overrideUserInterfaceStyle = .dark
         window.rootViewController = host
         window.isHidden = false
-        if let deviceInsets {
-            window.layoutIfNeeded()
-            // The test window may already inherit some of the simulator's insets.
-            let inherited = host.view.safeAreaInsets
-            host.additionalSafeAreaInsets = UIEdgeInsets(top: deviceInsets.top - inherited.top, left: deviceInsets.left - inherited.left,
-                                                         bottom: deviceInsets.bottom - inherited.bottom, right: deviceInsets.right - inherited.right)
-            window.layoutIfNeeded()
-        }
     }
 
     /// The setting while a window is open and once it has gone, with `before` set first. For `HostedWindowTests`; the real

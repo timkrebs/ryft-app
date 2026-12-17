@@ -102,13 +102,14 @@ struct DirectionStageRow: View {
 
 struct DirectionMacroRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
     private let title: LocalizedStringKey
-    private let amount: String
+    private let amount: String?
     private let amountMinWidth: CGFloat
     private let fraction: CGFloat
     private let tint: Color
 
-    init(_ title: LocalizedStringKey, amount: String, fraction: CGFloat, tint: Color, amountMinWidth: CGFloat = 0) {
+    init(_ title: LocalizedStringKey, amount: String?, fraction: CGFloat, tint: Color, amountMinWidth: CGFloat = 0) {
         self.title = title
         self.amount = amount
         self.amountMinWidth = amountMinWidth
@@ -118,7 +119,8 @@ struct DirectionMacroRow: View {
 
     var body: some View {
         let label = Text(title, tableName: "Direction").directionText(.caption)
-        let value = Text(String(amount)).directionText(.small).foregroundStyle(DirectionColor.muted)
+        let value = DirectionMeasurementText(value: amount, placeholder: DirectionDetailFormat.text("macro_grams", locale: locale, "—", "—"))
+            .directionText(.small).foregroundStyle(DirectionColor.muted)
         let track = DirectionRowTrack(fraction: fraction, tint: tint, height: DirectionSurfaceMetrics.macroTrackHeight)
         VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
             if typeSize.isAccessibilitySize {

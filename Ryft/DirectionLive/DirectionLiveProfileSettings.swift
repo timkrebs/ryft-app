@@ -79,7 +79,6 @@ extension DirectionLiveProfile {
             }
             if old.anonymousUsage != updated.anonymousUsage { env.analytics.setOptIn(updated.anonymousUsage) }
             if old.crashReports != updated.crashReports { env.crashReporting.setEnabled(updated.crashReports) }
-            if old.largeNumbers != updated.largeNumbers { env.settings.heroNumerals = updated.largeNumbers ? .dots : .thin }
         })
     }
 
@@ -89,8 +88,8 @@ extension DirectionLiveProfile {
         let wake = planner.draft.nextWake(after: now, calendar: calendar)
         var preferences = DirectionProfilePreferences(
             goal: goal, yearly: false, morning: notifications.isOn(.morningScore), windDown: planner.draft.reminderOn,
-            workout: notifications.isOn(.sessionScored), newData: notifications.isOn(.syncStale),
-            largeNumbers: env.settings.heroNumerals == .dots, autoAdvance: false, demoData: env.isDemo,
+            workout: notifications.isOn(.sessionScored), newData: false,
+            largeNumbers: false, autoAdvance: false, demoData: env.isDemo,
             anonymousUsage: env.analytics.optIn == .optedIn, saveWorkouts: false, caffeine: false, alcohol: false,
             lateMeal: false, stress: false, screen: false,
             bedtime: planner.bedtime.map { NotificationSettingsViewModel.minutes($0, calendar: calendar) } ?? 0,
@@ -112,50 +111,6 @@ extension DirectionLiveProfile {
         ) { zone in
             guard isCurrent(owner) else { return nil }
             return await accountSettings.setTimeZone(zone, for: owner)?.saveMessage
-        }
-    }
-
-    func training(_ owner: AccountBinding, openHealth: @escaping () -> Void,
-                  export: WorkoutHealthExport? = nil) -> DirectionProfileTraining {
-        let export = export ?? .shared
-        let autoAdvance = Binding(get: { isCurrent(owner) && env.settings.jumpToNextExercise }, set: {
-            if isCurrent(owner) { env.settings.jumpToNextExercise = $0 }
-        })
-        let allowsLayout = model.showsSessionLayout
-        let stored = env.settings.sessionLayout
-        let shown = SessionLayout.effective(flagOn: allowsLayout, stored: stored)
-        var layout = DirectionProfileEdit(id: "training.sessionLayout", title: Text("session_layout", tableName: "Direction"), value: shown.title,
-                                          field: .choices { SessionLayout.allCases.map { .init(id: $0.rawValue, title: Text(verbatim: $0.title)) } },
-                                          draft: shown.rawValue)
-        if allowsLayout {
-            layout.save = { raw in
-                if isCurrent(owner), model.showsSessionLayout, let value = SessionLayout(rawValue: raw) { env.settings.sessionLayout = value }
-                return nil
-            }
-        }
-        let exportBinding = Binding(get: { isCurrent(owner) && export.isWriting }, set: { enabled in
-            guard isCurrent(owner) else { return }
-            if enabled {
-                Task {
-                    guard isCurrent(owner) else { return }
-                    await export.turnOn(ifCurrent: { isCurrent(owner) })
-                }
-            } else {
-                export.turnOff()
-            }
-        })
-        let help = export.needsAccess ? DirectionProfileAction(title: Text("open_health", tableName: "Direction"), run: openHealth) : nil
-        let detail = String(localized: "Jumps to the next set when you finish an exercise.", locale: locale)
-        return DirectionProfileTraining(autoAdvance: autoAdvance, autoAdvanceDetail: detail, layout: layout, export: exportBinding, exportHelp: help)
-    }
-
-    func numerals(_ owner: AccountBinding) -> DirectionProfileEdit {
-        DirectionProfileEdit(id: "numerals", title: Text("Hero numbers"), value: env.settings.heroNumerals.title,
-                             detail: String(localized: "Large numbers on Today, Sleep and Strain.", locale: locale),
-                             field: .choices { HeroNumerals.allCases.map { .init(id: $0.rawValue, title: Text(verbatim: $0.title)) } },
-                             draft: env.settings.heroNumerals.rawValue) { raw in
-            if let value = HeroNumerals(rawValue: raw) { preferences(owner).wrappedValue.largeNumbers = value == .dots }
-            return nil
         }
     }
 }

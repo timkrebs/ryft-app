@@ -13,23 +13,16 @@ struct DirectionMeasurements {
     let health: DirectionHealthData?
     let showsEffort: Bool
     let effort: DirectionEffortInput?
-    let noDevice: DirectionNoDeviceReadings?
-    let noNightData: Bool
     let closeWelcome: (() -> Void)?
-    let entryPage: ((DirectionRoute) -> AnyView?)?
 
     init(hasTracker: Bool, day: DirectionDayPages?, health: DirectionHealthData?, showsEffort: Bool, effort: DirectionEffortInput?,
-         noDevice: DirectionNoDeviceReadings? = nil, noNightData: Bool = false, closeWelcome: (() -> Void)? = nil,
-         entryPage: ((DirectionRoute) -> AnyView?)? = nil) {
+         closeWelcome: (() -> Void)? = nil) {
         self.hasTracker = hasTracker
         self.day = day
         self.health = health
         self.showsEffort = showsEffort
         self.effort = effort
-        self.noDevice = noDevice
-        self.noNightData = noNightData
         self.closeWelcome = closeWelcome
-        self.entryPage = entryPage
     }
 }
 
@@ -44,12 +37,7 @@ struct DirectionMeasurementPages {
         switch tab {
         case .today: today(openFocus: data.health == nil ? nil : openFocus, isVisible: isVisible)
         case .health:
-            if !data.hasTracker, let noDevice = data.noDevice {
-                DirectionTabPage(.health, day: read.day, calendar: read.calendar) {
-                    status(.health)
-                    DirectionNoDeviceHealth(live: noDevice)
-                }
-            } else if let health = data.health {
+            if let health = data.health {
                 DirectionTabPage(.health, day: read.day, calendar: read.calendar) {
                     status(.health)
                     DirectionHealth(data: health, selected: selected)
@@ -63,12 +51,7 @@ struct DirectionMeasurementPages {
     }
 
     @ViewBuilder private func today(openFocus: ((DirectionFocusMetric) -> Void)?, isVisible: Bool) -> some View {
-        if !data.hasTracker, let noDevice = data.noDevice {
-            DirectionTabPage(.today, day: read.day, calendar: read.calendar) {
-                status(.today)
-                DirectionNoDeviceToday(live: noDevice)
-            }
-        } else if data.hasTracker, let today = data.day?.today, today.hasMeasurements || today.noNight != nil {
+        if data.hasTracker, let today = data.day?.today, today.hasMeasurements || today.noNight != nil {
             DirectionToday(data: today, calendar: read.calendar, readStatus: status(.today), showsEffort: data.showsEffort,
                            catchUp: read.catchUp, openFocus: openFocus, closeWelcome: data.closeWelcome, isVisible: isVisible)
         } else if data.hasTracker, state.screen == .loading || read.catchUp != nil {
@@ -88,25 +71,12 @@ struct DirectionMeasurementPages {
         case .recoveryDetail:
             if let day = data.day {
                 DirectionRecoveryDetail(data: day.recovery, calendar: read.calendar, readStatus: status(.recoveryDetail),
-                                        dayCaption: data.noNightData ? nil : day.today.measurementDayCaption, noNightData: data.noNightData)
+                                        dayCaption: day.today.measurementDayCaption)
             } else {
-                DirectionDetailPage("recovery", refresh: .recovery) {
-                    status(.recoveryDetail, keepsValues: false)
-                    if data.noNightData { DirectionNoNightRecovery() }
-                }
-            }
-        case .enteredSleep:
-            if let noDevice = data.noDevice { DirectionEnteredSleep(live: noDevice) }
-        case .morningCheckIn, .addSleep, .journal:
-            if let page = data.entryPage?(route) {
-                page
-            } else {
-                DirectionUnwiredRoute(route, state: state, actions: actions)
+                DirectionDetailPage("recovery", refresh: .recovery) { status(.recoveryDetail, keepsValues: false) }
             }
         case .sleepDetail:
-            if !data.hasTracker, let noDevice = data.noDevice {
-                DirectionEnteredSleep(live: noDevice)
-            } else if let day = data.day {
+            if let day = data.day {
                 DirectionSleepDetail(data: day.sleep, calendar: read.calendar, readStatus: status(.sleepDetail),
                                      dayCaption: day.today.measurementDayCaption)
             } else {

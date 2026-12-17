@@ -149,10 +149,8 @@ struct DirectionStateFlowTests {
             let key: String.LocalizationValue = screen == .syncError
                 ? "showing_your_last_sync_tap_to_try_again" : screen == .pageError ? "try_again" : "sync_now"
             let label = DirectionDetailFormat.text(key)
-            // A banner row reads its title as the label and its subtitle as the value (package C).
-            @MainActor func names(_ node: HostedWindow.Node) -> Bool { node.label.contains(label) || node.value?.contains(label) == true }
-            try await window.wait(label) { window.nodes().contains { $0.traits.contains(.button) && names($0) } }
-            let button = try #require(window.nodes().first { $0.traits.contains(.button) && names($0) })
+            try await window.wait(label) { window.nodes().contains { $0.traits.contains(.button) && $0.label.contains(label) } }
+            let button = try #require(window.nodes().first { $0.traits.contains(.button) && $0.label.contains(label) })
             #expect(button.activate())
             try await window.wait("retry sets a deadline") { source.deadline != nil }
             let target: DirectionLoadingScreen = screen == .syncError ? .today : screen == .pageError ? .recoveryDetail : .sleepDetail

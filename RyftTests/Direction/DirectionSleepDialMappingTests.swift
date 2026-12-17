@@ -5,6 +5,17 @@ import Testing
 
 @MainActor
 struct DirectionSleepDialMappingTests {
+    @Test func dragFinalizesWhenGestureStateResets() throws {
+        let source = try DirectionSources.file("Ryft/Direction/Components/Instruments/DirectionSleepDial.swift")
+        #expect(try DirectionSources.contains(#"\.onChange\(of: initialTime\)\s*\{[^}]*if time == nil \{ finishDrag\(\) \}"#, in: source.bare))
+        var dragPending = true
+        var commits = 0
+        DirectionSleepHandle.finishDrag(&dragPending) { commits += 1 }
+        #expect(!dragPending && commits == 1)
+        DirectionSleepHandle.finishDrag(&dragPending) { commits += 1 }
+        #expect(commits == 1)
+    }
+
     @Test func handlesSnapAcrossMidnight() {
         let clock = DirectionSleepClock.self
         for minute in stride(from: 0, to: 1440, by: 5) {

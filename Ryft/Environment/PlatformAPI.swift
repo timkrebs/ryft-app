@@ -772,16 +772,16 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     func journal(day: String) async throws -> JournalDay {
         try enterJournal("journal")
         // Read when the request arrives, as the platform reads it.
-        let answer = lock.withLock { journals[day] } ?? MockJournal.journal(day: day, today: now())
+        let answer = lock.withLock { journals[day] } ?? MockJournal.journal(day: day)
         await holdJournalAnswer("journal")
         return answer
     }
 
     func putJournal(day: String, _ body: JournalPut) async throws -> JournalDay {
         try enterJournal("putJournal")
-        guard MockJournal.isEditable(day, today: now()) else { throw APIError.http(422, "not editable") }
+        guard MockJournal.isEditable(day) else { throw APIError.http(422, "not editable") }
         await holdJournalAnswer("putJournal")
-        let saved = JournalDay(day: day, answered: true, answeredAt: now(), editable: true, entries: body.entries)
+        let saved = JournalDay(day: day, answered: true, answeredAt: .now, editable: true, entries: body.entries)
         lock.withLock {
             journals[day] = saved
             journalPuts[day] = body
@@ -972,7 +972,16 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     }
     func insights() async throws -> [Insight] { try enter("insights"); return try await screens.insights() }
     func age() async throws -> RyftAge { try enter("age"); return try await screens.age() }
-    func recompute(from: Date, to: Date) async throws { try enter("recompute") }
+    #if DEBUG
+    var beforeRecompute: (@Sendable () async throws -> Void)?
+    #endif
+
+    func recompute(from: Date, to: Date) async throws {
+        #if DEBUG
+        try await beforeRecompute?()
+        #endif
+        try enter("recompute")
+    }
     func deleteMe() async throws -> AccountDeleted { try enter("deleteMe"); return try await screens.deleteMe() }
 
     // MARK: Train

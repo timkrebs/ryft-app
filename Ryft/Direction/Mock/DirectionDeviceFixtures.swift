@@ -49,25 +49,13 @@ struct DirectionDeviceFixtures {
 
     static var workoutTitle: String { DirectionDetailFormat.text("strength_upper_body") }
 
-    var trainData: DirectionTrainData { trainData(locale: .current) }
-
-    func trainData(locale: Locale) -> DirectionTrainData {
-        let distance = train.runDistance.formatted(.number.served(digits: 1).locale(locale))
-        let rows: [DirectionTrainActivity] = [
-            .init(id: "strength", title: DirectionWorkoutFormat.text("strength_upper_body", locale: locale),
-                  detail: DirectionWorkoutFormat.text("strength_session_detail", locale: locale, DirectionDetailFormat.clock(train.strengthTime),
-                                                      DirectionDetailFormat.integer(workoutMinutes, locale: locale),
-                                                      DirectionDetailFormat.integer(exertion, locale: locale)),
-                  icon: .dumbbell, strength: true),
-            .init(id: "run", title: DirectionWorkoutFormat.text("run_distance", locale: locale, distance),
-                  detail: DirectionWorkoutFormat.text("run_session_detail", locale: locale, DirectionDetailFormat.clock(train.runTime),
-                                                      DirectionDetailFormat.integer(train.runMinutes, locale: locale),
-                                                      train.pace.formatted(.time(pattern: .minuteSecond))),
-                  icon: .run, strength: false),
-        ]
-        return DirectionTrainData(steps: train.steps, stepGoal: train.stepGoal, stepPercent: train.stepPercent, activeMinutes: train.activeMinutes,
-                                  minuteGoal: train.minuteGoal, activePercent: train.activePercent, activities: rows, performance: train.performance,
-                                  performanceDelta: train.performanceDelta, comparisonDays: comparisonDays, week: train.week, trend: train.trend)
+    var trainData: DirectionTrainData {
+        DirectionTrainData(steps: train.steps, stepGoal: train.stepGoal, stepPercent: train.stepPercent, activeMinutes: train.activeMinutes,
+                           minuteGoal: train.minuteGoal, activePercent: train.activePercent, activityCount: train.activityCount,
+                           strengthTitle: Self.workoutTitle, strengthTime: train.strengthTime, workoutMinutes: workoutMinutes, exertion: exertion,
+                           runTime: train.runTime, runDistance: train.runDistance, runMinutes: train.runMinutes, pace: train.pace,
+                           performance: train.performance, performanceDelta: train.performanceDelta,
+                           comparisonDays: comparisonDays, week: train.week, trend: train.trend)
     }
 
     var fuelData: DirectionFuelData { fuel.data }
@@ -92,25 +80,17 @@ struct DirectionDeviceFixtures {
     var nutritionData: DirectionNutritionData { DirectionNutritionFixture().data(day: day, comparisonDays: comparisonDays) }
     var muscleData: DirectionMuscleData { DirectionMuscleFixture().data(day: day, comparisonDays: comparisonDays) }
     var activityData: DirectionActivityData { DirectionActivityFixture().data }
-    var effortData: DirectionEffortData { effortData(locale: .current) }
-    func effortData(locale: Locale) -> DirectionEffortData {
-        let baseline = DirectionEffortFixture.data(initial: exertion, workoutMinutes: workoutMinutes)
-        return DirectionEffortData(range: baseline.range, initial: baseline.initial,
-                                   workoutTitle: DirectionWorkoutFormat.text("strength_upper_body", locale: locale),
-                                   workoutMinutes: baseline.workoutMinutes)
-    }
+    var effortData: DirectionEffortData { DirectionEffortFixture.data(initial: exertion, workoutMinutes: workoutMinutes) }
 }
 
 extension DirectionAppData {
     /// Every screen's values as the prototype's frames draw them.
-    static var fixture: DirectionAppData { fixture(locale: .current) }
-
-    static func fixture(locale: Locale) -> DirectionAppData {
+    static var fixture: DirectionAppData {
         let device = DirectionDeviceFixtures.device
-        return DirectionAppData(today: device.today, train: device.trainData(locale: locale), fuel: device.fuelData, health: device.healthData,
+        return DirectionAppData(today: device.today, train: device.trainData, fuel: device.fuelData, health: device.healthData,
                                 quickAdd: device.quickAdd, recovery: device.recoveryData, sleep: device.sleepData, load: device.loadData,
                                 age: device.ageData, nutrition: device.nutritionData, muscles: device.muscleData,
-                                activities: device.activityData, effort: device.effortData(locale: locale), noDevice: DirectionNoDeviceFixtures.data(locale: locale),
+                                activities: device.activityData, effort: device.effortData, noDevice: DirectionNoDeviceFixtures.data,
                                 profile: DirectionProfileFixtures.data, states: DirectionStateFixtures.data)
     }
 }

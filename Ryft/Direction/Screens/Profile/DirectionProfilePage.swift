@@ -40,8 +40,16 @@ struct DirectionProfilePage: View {
     var settings: DirectionProfilePreferences { profile.settings }
 
     let push: (DirectionProfileRoute) -> Void
+    @State var presentation: DirectionProfilePresentation?
+    @State var isRescoring = false
     @State var editor: DirectionProfileEdit?
     @State var confirmsScheduleExit = false
+    @State var showsConsentActions = false
+    @State var showsPerDaySchedule = false
+    @State var showsTrackerPicker = false
+    @State var draftDialWake: Int?
+    @State var savingWindDown = false
+    @State var windDownFailure: String?
 
     init(_ route: DirectionProfileRoute, profile: DirectionProfileInput, push: @escaping (DirectionProfileRoute) -> Void = { _ in }) {
         self.route = route
@@ -59,14 +67,6 @@ struct DirectionProfilePage: View {
     }
 
     var body: some View {
-        if route == .journal, let journal = profile.live?.journal {
-            journal { withTransaction(\.disablesAnimations, reduceMotion) { dismiss() } }
-        } else {
-            standardPage
-        }
-    }
-
-    private var standardPage: some View {
         VStack(spacing: metrics.contentTop) {
             DirectionCoverHeader(route.title, back: true, showsSync: refresh != nil) {
                 withTransaction(\.disablesAnimations, reduceMotion) { dismiss() }
@@ -88,6 +88,12 @@ struct DirectionProfilePage: View {
         .directionCoverSurface()
         .sheet(item: $editor) { edit in
             DirectionProfileEditor(edit: edit).directionPresented()
+        }
+        .sheet(item: $presentation) { destination in
+            profile.resources?.destination(destination).directionPresented()
+        }
+        .task(id: route == .appleHealth && scenePhase == .active) {
+            if route == .appleHealth, scenePhase == .active { await profile.resources?.refreshHealthStatus() }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, route == .appIcon || route == .units { appIcons.refresh() }
@@ -187,10 +193,7 @@ struct DirectionProfilePage: View {
 
     private var goals: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("ryft_shapes_your_daily_recommendation_around", tableName: "Direction").directionText(.label)
-                .foregroundStyle(DirectionColor.muted).padding(.horizontal, metrics.textInset)
-                .padding(.bottom, DirectionSpacing.controlPadding)
-                .frame(minHeight: metrics.goalIntroHeight, alignment: .top)
+            goalIntro
             VStack(spacing: metrics.textInset) {
                 ForEach(DirectionProfileGoal.prototypeChoices, id: \.self) { goal in
                     DirectionSelectRow(goal.title, kind: .radio, selected: settings.goal == goal) { profile.preferences.wrappedValue.goal = goal }
@@ -198,6 +201,13 @@ struct DirectionProfilePage: View {
                 }
             }.padding(.horizontal, DirectionSpacing.controlPadding - DirectionSpacing.cardPadding)
         }
+    }
+
+    var goalIntro: some View {
+        Text("ryft_shapes_your_daily_recommendation_around", tableName: "Direction").directionText(.label)
+            .foregroundStyle(DirectionColor.muted).padding(.horizontal, metrics.textInset)
+            .padding(.bottom, DirectionSpacing.controlPadding)
+            .frame(minHeight: metrics.goalIntroHeight, alignment: .top)
     }
 
     private var account: some View {
@@ -235,8 +245,10 @@ struct DirectionProfilePage: View {
         }
         group("display") {
             Group {
-                if let live = profile.live {
-                    liveEditorRow(live.numerals)
+                if profile.live != nil {
+                    DirectionSettingsRow("large_numbers", subtitle: DirectionDetailFormat.text("on_today_sleep_and_train"),
+                                         accessory: .chevron {}, comingSoon: true)
+                        .accessibilityIdentifier("direction.profile.largeNumbers")
                 } else {
                     toggle("large_numbers", \.largeNumbers, detail: DirectionDetailFormat.text("on_today_sleep_and_train"))
                 }

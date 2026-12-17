@@ -8,28 +8,24 @@ struct DirectionRecoveryDetail: View {
     private let calendar: Calendar
     private let readStatus: DirectionReadStatus?
     private let dayCaption: String?
-    private let noNightData: Bool
 
     init(data: DirectionRecoveryData, calendar: Calendar = DirectionDetailFormat.utcCalendar, readStatus: DirectionReadStatus? = nil,
-         dayCaption: String? = nil, noNightData: Bool = false) {
+         dayCaption: String? = nil) {
         self.data = data
         self.calendar = calendar
         self.readStatus = readStatus
         self.dayCaption = dayCaption
-        self.noNightData = noNightData
     }
 
     var body: some View {
         let date = dayCaption ?? format.text("today_date", locale: locale, format.dayLabel(data.day, locale: locale, calendar: calendar))
         DirectionDetailPage("recovery", date: date, refresh: .recovery) {
             if let readStatus { readStatus }
-            if let title = data.briefingTitle, !noNightData {
+            if let title = data.briefingTitle {
                 DirectionBannerRow(title, subtitle: data.briefingSubtitle ?? "", icon: .sun, tint: DirectionColor.carbon,
                                    tile: DirectionDetailMetrics.sunTile, showsChevron: false, action: nil)
             }
-            Group {
-                if noNightData { DirectionNoNightRecovery() } else { score }
-            }.accessibilityIdentifier("direction.detail.recoveryDetail")
+            score.accessibilityIdentifier("direction.detail.recoveryDetail")
             driverRows
             if let rate = data.respiratoryRate {
                 DirectionMetricTile(.respiration(rate, locale: locale, stable: data.respiratoryStable))
@@ -134,22 +130,7 @@ struct DirectionRecoveryDetail: View {
     }
 }
 
-struct DirectionNoNightRecovery: View {
-    var body: some View {
-        DirectionDetailCard(height: DirectionDetailMetrics.scoreHeight) {
-            Text("recovery", tableName: "Direction").directionText(.bodyMStrong)
-            Text("no_night_data", tableName: "Direction").directionText(.cardTitle)
-                .padding(.top, DirectionSpacing.cardGap)
-            Text("no_night_instruction", tableName: "Direction").directionText(.label)
-                .foregroundStyle(DirectionColor.muted)
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
 #if DEBUG
-#Preview("Recovery without a night") { DirectionNoNightRecovery().directionPresented() }
-
 #Preview {
     DirectionRecoveryDetail(data: DirectionDeviceFixtures.device.recoveryData).directionPresented()
 }

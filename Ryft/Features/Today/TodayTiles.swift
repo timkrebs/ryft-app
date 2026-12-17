@@ -153,10 +153,8 @@ struct TodayTilesContent: Equatable {
     var isEarlierDay: Bool
     var recoveryConfidence: RecoveryConfidence?
     var strainTargetZone: ClosedRange<Double>? = nil
-    var noNightData = false
 
     var recoverySource: String? { recoveryConfidence.map(RecoveryRing.source) }
-    var recoveryDetail: String? { noNightData ? TodayContent.noNightInstruction : recoverySource }
 
     var recoveryText: String { recovery.map(String.init) ?? Fmt.placeholder }
     var sleepText: String { Fmt.clock(minutes: sleepMinutes) }
@@ -175,7 +173,7 @@ struct TodayTilesContent: Equatable {
         // The measured band stays in VoiceOver. Dates, estimates and calibration qualify the visible value.
         let qualifier = recoveryConfidence != nil || recovery == nil ? recoveryCaption : caption
         return TodayTwoUpWords(title: String(localized: "Recovery"), value: recoveryText, unit: recovery == nil ? nil : "%",
-                               caption: qualifier, detail: recoveryDetail)
+                               caption: qualifier, detail: recoverySource)
     }
 
     private var sleepEstimateQualifier: String? {
@@ -217,7 +215,6 @@ struct TodayTilesContent: Equatable {
 
     /// "82 percent, High. HRV 66 milliseconds, …"; "75 percent, Yesterday, not today's score. …"; "No data, calibrating".
     var recoverySpoken: String {
-        if noNightData { return TodayContent.noNightTitle + ". " + TodayContent.noNightInstruction }
         if let recovery, let recoveryConfidence {
             return RecoveryRing.spokenEstimate(recovery, confidence: recoveryConfidence)
         }
@@ -302,7 +299,7 @@ extension TodayTilesContent {
                   sleepMinutes: day.sleepMinutes, sleepPerformance: score?.sleepPerformance, sleepEstimated: score?.sleepEstimated == true,
                   caption: day.tileCaption, sleepWeek: day.sleepWeek, strain: day.strain,
                   isEarlierDay: day.tilesDimmed, recoveryConfidence: day.recoveryConfidence,
-                  strainTargetZone: showsTarget ? TodayStrainBand.targetZone(score: day.strainScore, brief: brief) : nil, noNightData: day.noNightData)
+                  strainTargetZone: showsTarget ? TodayStrainBand.targetZone(score: day.strainScore, brief: brief) : nil)
     }
 }
 
@@ -381,7 +378,7 @@ struct TodayTiles: View {
 
     private var recoveryWords: TodayTwoUpWords {
         TodayTwoUpWords(title: String(localized: "Recovery"), value: content.recoveryText,
-                        unit: content.recovery == nil ? nil : "%", caption: content.recoveryCaption, detail: content.recoveryDetail)
+                        unit: content.recovery == nil ? nil : "%", caption: content.recoveryCaption, detail: content.recoverySource)
     }
 
     private var sleepWords: TodayTwoUpWords {
@@ -394,7 +391,7 @@ struct TodayTiles: View {
                        hint: String(localized: "Opens Insights"),
                        identifier: "today.tile.recovery", section: .recovery,
                        reduceTransparency: reduceTransparency, action: { open(.insights) }, explain: { explain(.recovery) }) {
-            if content.recoveryConfidence == nil, !content.noNightData { Sparkline(values: content.hrvWeek) }
+            if content.recoveryConfidence == nil { Sparkline(values: content.hrvWeek) }
         }
     }
 

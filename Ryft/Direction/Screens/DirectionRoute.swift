@@ -4,7 +4,7 @@ enum DirectionRoute: String, Hashable, Identifiable, CaseIterable {
     case recoveryDetail, sleepDetail, trainLoad, ryftAge, nutritionScore, nutritionQuality
     case muscleGroups, selectActivity, effort, profile
 
-    case morningCheckIn, addSleep, enteredSleep, journal, bedtime, devices, advanced, appleHealth, help
+    case morningCheckIn, addSleep, enteredSleep, bedtime, devices, advanced, appleHealth, help
 
     var profilePage: DirectionProfileRoute? {
         switch self {
@@ -21,7 +21,7 @@ enum DirectionRoute: String, Hashable, Identifiable, CaseIterable {
 
     var isCover: Bool {
         switch self {
-        case .muscleGroups, .selectActivity, .effort, .profile, .morningCheckIn, .addSleep, .journal: true
+        case .muscleGroups, .selectActivity, .effort, .profile, .morningCheckIn, .addSleep: true
         default: false
         }
     }
@@ -43,7 +43,6 @@ enum DirectionRoute: String, Hashable, Identifiable, CaseIterable {
         case .morningCheckIn: DirectionMorningCheckIn(ratings: data.noDevice.ratings, entry: content.entry)
         case .addSleep: DirectionAddSleep(entry: content.entry)
         case .enteredSleep: DirectionEnteredSleep(data: data.noDevice)
-        case .journal: DirectionDetailPage("journal") { DirectionUnwiredNotice() }
         case .bedtime, .devices, .advanced, .appleHealth, .help:
             if let profilePage { DirectionProfilePage(profilePage, profile: content.profile, push: pushProfile) }
         }
@@ -63,7 +62,6 @@ extension EnvironmentValues {
 
 private struct DirectionRouteButton: ViewModifier {
     @Environment(\.directionOpen) private var open
-    @Environment(\.directionDetailBackdrop) private var isBackdrop
     let route: DirectionRoute
     let identifier: String
     let comingSoon: Bool
@@ -75,27 +73,24 @@ private struct DirectionRouteButton: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        if comingSoon {
-            VStack(alignment: .leading, spacing: 0) {
-                content
-                DirectionComingSoonTag()
-                    .padding(.horizontal, DirectionSpacing.cardPadding)
-                    .padding(.bottom, DirectionSpacing.cardGap)
+        Group {
+            if comingSoon {
+                VStack(alignment: .leading, spacing: 0) {
+                    content
+                    DirectionComingSoonTag()
+                        .padding(.horizontal, DirectionSpacing.cardPadding)
+                        .padding(.bottom, DirectionSpacing.cardGap)
+                }
+                .frame(minWidth: DirectionHeight.hitArea, minHeight: DirectionHeight.hitArea)
+                .background(DirectionColor.pure, in: RoundedRectangle(cornerRadius: DirectionRadius.banner))
+                .accessibilityElement(children: .combine)
+                .accessibilityRemoveTraits(.isButton)
+            } else {
+                Button { open(route) } label: { content.contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
             }
-            .frame(minWidth: DirectionHeight.hitArea, minHeight: DirectionHeight.hitArea)
-            .background(DirectionColor.pure, in: RoundedRectangle(cornerRadius: DirectionRadius.banner))
-            .accessibilityElement(children: .combine)
-            .accessibilityRemoveTraits(.isButton)
-            .accessibilityIdentifier(identifier)
-        } else if isBackdrop {
-            content
-        } else {
-            Button { open(route) } label: {
-                content.contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier(identifier)
         }
+        .accessibilityIdentifier(identifier)
     }
 }
 

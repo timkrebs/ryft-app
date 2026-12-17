@@ -82,8 +82,8 @@ struct DirectionTabBar<Backdrop: View>: View {
     @ViewBuilder private func tabItem(_ tab: DirectionTab) -> some View {
         if comingSoon.contains(tab) {
             let name = Bundle.main.localizedString(forKey: tab.rawValue, value: nil, table: "Direction", localizations: [locale.language])
-            tabFace(tab, comingSoon: true)
-                .accessibilityElement(children: .ignore)
+            Button { active = tab } label: { tabFace(tab, comingSoon: true) }
+                .buttonStyle(.plain)
                 .accessibilityLabel(Text(String(DirectionComingSoonTag.accessibilityLabel(for: name, locale: locale))))
         } else {
             Button { active = tab } label: { tabFace(tab, comingSoon: false) }

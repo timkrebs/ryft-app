@@ -537,20 +537,6 @@ struct ActivityUploaderDeleteTests {
         #expect(h.platform.sleepDeletes == [night.day] && h.store.manualSleep(onDay: night.day) == nil)
     }
 
-    @Test func editingAConfirmedNightWithALocalOnlyDefaultStillDeletesItOnThePlatform() async throws {
-        let h = UploadHarness()
-        let night = h.night()
-        h.store.saveSleep(day: night.day, bed: night.bed, wake: night.wake)
-        await h.uploader.flush()
-        try #require(h.store.manualSleep(onDay: night.day)?.confirmedRevision == 1)
-        let edited = h.store.saveSleep(day: night.day, bed: night.bed.addingTimeInterval(-1_800), wake: night.wake, localOnly: true)
-        #expect(edited?.localOnly == false)
-        h.uploader.sleepDeleted(day: night.day)
-        #expect(h.store.manualSleep(onDay: night.day)?.isTombstone == true)
-        await h.uploader.flush()
-        #expect(h.platform.sleepDeletes == [night.day] && h.store.manualSleep(onDay: night.day) == nil)
-    }
-
     @Test func aRefusedNightIsFailedUntilRetried() async throws {
         let h = UploadHarness()
         let night = h.night()

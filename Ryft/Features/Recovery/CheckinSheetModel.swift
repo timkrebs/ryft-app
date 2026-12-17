@@ -13,7 +13,6 @@ final class CheckinSheetModel: Identifiable {
     private let usesExplicitWakeDay: Bool
     private let explicitCheckin: RecoveryCheckin?
     let canDelete: Bool
-    let hasReportedTimes: Bool
     var timeZoneName: String? {
         guard timeZone.identifier != phoneTimeZone.identifier else { return nil }
         return timeZone.localizedName(for: .generic, locale: .current) ?? timeZone.identifier
@@ -87,8 +86,6 @@ final class CheckinSheetModel: Identifiable {
         let stored = queued.map { Stored(bedtime: $0.bedtime, wakeTime: $0.wakeTime, tzOffsetSec: $0.tzOffsetSec) }
             ?? checkin.map { Stored(bedtime: $0.bedtime, wakeTime: $0.wakeTime, tzOffsetSec: $0.tzOffsetSec) }
         original = stored
-        hasReportedTimes = stored != nil || (status.suggestedBedtime.flatMap(SleepDialMath.parse) != nil
-            && status.suggestedWakeTime.flatMap(SleepDialMath.parse) != nil)
         if let wakeDayClock {
             self.timeZone = wakeDayClock.timeZone
         } else if let stored {

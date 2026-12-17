@@ -15,37 +15,30 @@ struct DirectionAppShell: View {
     var actions = DirectionShellActions()
     var selection: Binding<DirectionTab>?
     var profile: Binding<Bool>?
-    private var train: DirectionTrainInput?
-    private var workoutStart: DirectionWorkoutStartData?
 
     init(content: DirectionContent, state: DirectionShellState, sheet: Binding<DirectionShellSheet?>,
-         launchFinished: Bool = true, selection: Binding<DirectionTab>? = nil,
-         actions: DirectionShellActions = DirectionShellActions()) {
+         launchFinished: Bool = true, actions: DirectionShellActions = DirectionShellActions()) {
         self.content = .screens(content)
         self.state = state
         _sheet = sheet
         self.launchFinished = launchFinished
-        self.selection = selection
         self.actions = actions
     }
 
     init(unwired: DirectionUnwiredContent, state: DirectionShellState, sheet: Binding<DirectionShellSheet?>,
          selection: Binding<DirectionTab>, profile: Binding<Bool>, actions: DirectionShellActions,
-         liveProfile: DirectionProfileInput? = nil, measurements: DirectionMeasurements? = nil, train: DirectionTrainInput? = nil,
-         workoutStart: DirectionWorkoutStartData? = nil) {
+         liveProfile: DirectionProfileInput? = nil, measurements: DirectionMeasurements? = nil) {
         content = .unwired(unwired, profile: liveProfile, measurements: measurements)
         self.state = state
         _sheet = sheet
         self.selection = selection
         self.profile = profile
         self.actions = actions
-        self.train = train
-        self.workoutStart = workoutStart
     }
 
     var body: some View {
         DirectionTabShell(content: content, state: state, sheet: $sheet, launchFinished: launchFinished, actions: actions,
-                          selection: selection, profile: profile, train: train, workoutStart: workoutStart)
+                          selection: selection, profile: profile)
             .id(state.generation)
     }
 }
@@ -56,16 +49,11 @@ private struct DirectionTabShell: View {
     let actions: DirectionShellActions
     private let selection: Binding<DirectionTab>?
     private let profile: Binding<Bool>?
-    private let train: DirectionTrainInput?
-    private let workoutStart: DirectionWorkoutStartData?
     private var loading: DirectionLoading { state.loading }
     @Binding private var sheet: DirectionShellSheet?
     @State private var shakeRearm = 0
     @State private var localSelection = DirectionTab.today
     @State private var startsWorkoutOnDismiss = false
-    @State private var logsActivity = false
-    @State private var showsWorkoutStart = false
-    @State private var afterActivityPicker: (() -> Void)?
     private var active: DirectionTab {
         get { selection?.wrappedValue ?? localSelection }
         nonmutating set {
@@ -84,16 +72,14 @@ private struct DirectionTabShell: View {
     @State private var barHeight = DirectionHeight.tabBar
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.directionHostControls) private var hostControls
+    @Environment(\.directionLiveAge) private var age
 
     let launchFinished: Bool
 
     init(content: DirectionShellContent, state: DirectionShellState, sheet: Binding<DirectionShellSheet?>, launchFinished: Bool,
-         actions: DirectionShellActions, selection: Binding<DirectionTab>?, profile: Binding<Bool>?, train: DirectionTrainInput?,
-         workoutStart: DirectionWorkoutStartData?) {
+         actions: DirectionShellActions, selection: Binding<DirectionTab>?, profile: Binding<Bool>?) {
         self.selection = selection
         self.profile = profile
-        self.train = train
-        self.workoutStart = workoutStart
         self.launchFinished = launchFinished
         self.content = content
         self.state = state
@@ -110,83 +96,71 @@ private struct DirectionTabShell: View {
             let inset: CGFloat = if #available(iOS 26, *) { DirectionQuickAddMetrics.floatingInset } else { 0 }
             let scale = size.width > 2 * inset ? (size.width - 2 * inset) / size.width : 1
             let height = (drawnHeight - inset) / scale - device.safeAreaInsets.bottom
-            // Entry pages retain the device safe area. Only the tab canvas extends under the home indicator.
-            ZStack {
-                ZStack(alignment: .bottom) {
-                    ForEach(DirectionTab.allCases, id: \.self) { tab in
-                        stack(tab, bottomInset: device.safeAreaInsets.bottom)
-                            .onPreferenceChange(DirectionDetailBounds.self) { detailBounds[tab] = $0 }
-                            .contentMargins(.bottom, barHeight + DirectionTodayMetrics.tabBottom + DirectionSpacing.cardGap, for: .scrollContent)
-                            .scrollDisabled(active != tab)
-                            .opacity(active == tab ? 1 : 0)
-                            .allowsHitTesting(active == tab && !showsWhatsNew && !profileShown && entryOverlay == nil)
-                            .accessibilityHidden(active != tab || showsWhatsNew || profileShown || entryOverlay != nil)
+            ZStack(alignment: .bottom) {
+                ForEach(DirectionTab.allCases, id: \.self) { tab in
+                    stack(tab, bottomInset: device.safeAreaInsets.bottom)
+                        // The stacks stay mounted behind Fuel, which has no read status of its own.
+                        .environment(\.directionShowsReadStatus, active != .fuel)
+                        .onPreferenceChange(DirectionDetailBounds.self) { detailBounds[tab] = $0 }
+                        .contentMargins(.bottom, barHeight + DirectionTodayMetrics.tabBottom + DirectionSpacing.cardGap, for: .scrollContent)
+                        .scrollDisabled(active != tab)
+                        .opacity(active == tab ? 1 : 0)
+                        .allowsHitTesting(active == tab)
+                        .accessibilityHidden(active != tab || showsWhatsNew || profileShown)
+                }
+                if paths[active]?.last?.profilePage == nil {
+                    DirectionTabBar(active: Binding(get: { active }, set: select), backdrop: glassBackdrop(width: size.width),
+                                    comingSoon: state.comingSoon.contains(.fuel) ? [.fuel] : []) {
+                        if cover == nil, pendingCover == nil, sheet == nil {
+                            withTransaction(\.disablesAnimations, reduceMotion) { sheet = .quickAdd }
+                        }
                     }
-                    if paths[active]?.last?.profilePage == nil {
-                        DirectionTabBar(active: Binding(get: { active }, set: select), backdrop: glassBackdrop(width: size.width),
-                                        comingSoon: state.comingSoon.contains(.fuel) ? [.fuel] : []) {
-                            if cover == nil, pendingCover == nil, sheet == nil {
-                                withTransaction(\.disablesAnimations, reduceMotion) { sheet = .quickAdd }
+                    .overlay { focusCardCutout.blendMode(.destinationOut) }
+                    .compositingGroup()
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
+                    .padding(.leading, DirectionSpacing.cardPadding)
+                    .padding(.trailing, DirectionTodayMetrics.tabTrailing)
+                    .padding(.bottom, DirectionTodayMetrics.tabBottom)
+                    .accessibilityHidden(true, isEnabled: showsWhatsNew || profileShown)
+                }
+                if profileShown, case let .unwired(_, liveProfile, _) = content {
+                    if let liveProfile {
+                        DirectionProfile(profile: liveProfile, onClose: {
+                            withAnimation(reduceMotion ? nil : .easeOut(duration: DirectionProfileMetrics.closeDuration)) {
+                                profile?.wrappedValue = false
                             }
-                        }
-                        .overlay { focusCardCutout.blendMode(.destinationOut) }
-                        .compositingGroup()
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
-                        .padding(.leading, DirectionSpacing.cardPadding)
-                        .padding(.trailing, DirectionTodayMetrics.tabTrailing)
-                        .padding(.bottom, DirectionTodayMetrics.tabBottom)
-                        .allowsHitTesting(!showsWhatsNew && !profileShown && entryOverlay == nil)
-                        .accessibilityHidden(true, isEnabled: showsWhatsNew || profileShown || entryOverlay != nil)
-                    }
-                    if profileShown, case let .unwired(_, liveProfile, _) = content {
-                        if let liveProfile {
-                            DirectionProfile(profile: liveProfile, onClose: { profile?.wrappedValue = false })
-                                .background { DirectionPageBackground() }
-                        } else {
-                            DirectionUnwiredRoute(.profile, state: state, actions: actions) { profile?.wrappedValue = false }
-                                .background { DirectionPageBackground() }
-                        }
-                    }
-                    if showsWhatsNew {
-                        Button(action: dismissWhatsNew) {
-                            DirectionQuickAddMetrics.dim.contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text("close", tableName: "Direction"))
-                        .accessibilityIdentifier("direction.whatsNew.ground")
-                        .ignoresSafeArea()
+                        })
+                        .background { DirectionPageBackground() }
+                        .transition(reduceMotion ? .identity : .move(edge: .bottom))
+                    } else {
+                        DirectionUnwiredRoute(.profile, state: state, actions: actions) { profile?.wrappedValue = false }
+                            .background { DirectionPageBackground() }
                     }
                 }
-                .coordinateSpace(name: "DirectionShell")
-                .ignoresSafeArea(.container, edges: .bottom)
-                .background(DirectionColor.cloud.ignoresSafeArea())
-                .background {
-                    if let hostControls {
-                        hostControls.detector(shakeRearm) {
-                            if cover == nil, pendingCover == nil { sheet = .controls }
-                        }
-                        .accessibilityHidden(true).allowsHitTesting(false)
+                if showsWhatsNew {
+                    Button(action: dismissWhatsNew) {
+                        DirectionQuickAddMetrics.dim.contentShape(Rectangle())
                     }
-                }
-                if let route = entryOverlay {
-                    statePage(route, visible: true)
-                        .background(DirectionPageBackground())
-                        .environment(\.directionFinishEntry) { _ in
-                            if route == .morningCheckIn { active = .today }
-                            presentCover(nil, replacing: route)
-                        }
-                        .directionPresented()
-                        .transition(reduceMotion || route == .journal ? .opacity : .move(edge: .bottom))
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("close", tableName: "Direction"))
+                    .accessibilityIdentifier("direction.whatsNew.ground")
+                    .ignoresSafeArea()
                 }
             }
-            .fullScreenCover(item: nativeCover, onDismiss: {
+            .coordinateSpace(name: "DirectionShell")
+            .ignoresSafeArea(.container, edges: .bottom)
+            .background(DirectionColor.cloud.ignoresSafeArea())
+            .background {
+                if let hostControls {
+                    hostControls.detector(shakeRearm) {
+                        if cover == nil, pendingCover == nil { sheet = .controls }
+                    }
+                    .accessibilityHidden(true).allowsHitTesting(false)
+                }
+            }
+            .fullScreenCover(item: $cover, onDismiss: {
                 shakeRearm += 1
                 if loggingOut { actions.logOut() }
-                let choose = afterActivityPicker
-                afterActivityPicker = nil
-                logsActivity = false
-                showsWorkoutStart = false
-                choose?()
             }) { route in
                 statePage(route, visible: true)
                     .modifier(DirectionHostControlsModifier())
@@ -205,11 +179,8 @@ private struct DirectionTabShell: View {
                             } else {
                                 paths.removeAll()
                             }
-                            if case .screens = content {
-                                actions.finishEntry(saved)
-                                active = .today
-                            }
-                            if route == .morningCheckIn { active = .today }
+                            actions.finishEntry(saved)
+                            active = .today
                             cover = nil
                         }
                     }
@@ -227,8 +198,8 @@ private struct DirectionTabShell: View {
                     switch item {
                     case .quickAdd: quickAdd.directionSheet(height: height, backdrop: sheetBackdrop(size: size, height: height))
                     case .whatsNew:
-                        if case .screens(let content) = content {
-                            DirectionWhatsNewSheet(version: content.data.profile.version, close: dismissWhatsNew)
+                        if let whatsNewInput {
+                            DirectionWhatsNewSheet(input: whatsNewInput)
                                 .modifier(DirectionHostControlsModifier())
                                 .directionSheet(height: height, backdrop: sheetBackdrop(size: size, height: height))
                                 .presentationBackgroundInteraction(.enabled)
@@ -240,48 +211,46 @@ private struct DirectionTabShell: View {
                 .environment(\.directionHostControls, hostControls)
                 .directionPresented()
             }
+            .transaction {
+                if reduceMotion, showsWhatsNew {
+                    $0.animation = nil
+                    $0.disablesAnimations = true
+                }
+            }
         }
         .environment(\.directionLoading, loading)
         .environment(\.directionProfileInitials, content.profileInitials)
         .environment(\.directionComingSoon, state.comingSoon)
-    }
-
-    private var entryOverlay: DirectionRoute? { cover.flatMap { usesEntryOverlay($0) ? $0 : nil } }
-
-    private func usesEntryOverlay(_ route: DirectionRoute) -> Bool {
-        guard case .unwired = content else { return false }
-        return route == .morningCheckIn || route == .addSleep || route == .journal
-    }
-
-    private var nativeCover: Binding<DirectionRoute?> {
-        Binding(get: { entryOverlay == nil ? cover : nil }, set: { cover = $0 })
-    }
-
-    private func presentCover(_ route: DirectionRoute?, replacing dismissed: DirectionRoute? = nil) {
-        if let page = route ?? dismissed, usesEntryOverlay(page) {
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) { cover = route }
-        } else {
-            withTransaction(\.disablesAnimations, reduceMotion) { cover = route }
+        .onChange(of: age?.visibility) { _, visibility in
+            if let visibility, visibility != .available, paths[.health]?.contains(.ryftAge) == true {
+                resetPath(.health)
+            }
         }
     }
 
     private var presentedSheet: Binding<DirectionShellSheet?> {
         guard launchFinished else { return .constant(nil) }
-        guard sheet == nil, state.showsWhatsNew else { return $sheet }
+        guard sheet == nil, state.showsWhatsNew, content.profileInput?.releaseNotes != nil else { return $sheet }
         let showsWhatsNew = state.showsWhatsNew
         return Binding(get: { showsWhatsNew ? .whatsNew : nil }, set: { item in
             if item == nil { dismissWhatsNew() }
         })
     }
 
+    private var whatsNewInput: DirectionWhatsNewInput? {
+        guard let profile = content.profileInput, let notes = profile.releaseNotes else { return nil }
+        return DirectionWhatsNewInput(versionTitle: profile.releaseVersionTitle, highlights: notes.highlights,
+                                      onContinue: dismissWhatsNew, close: dismissWhatsNew)
+    }
+
     private func dismissWhatsNew() {
         guard state.showsWhatsNew else { return }
-        withTransaction(\.disablesAnimations, reduceMotion) { actions.settle() }
+        withTransaction(\.disablesAnimations, reduceMotion) { actions.settle(.whatsNew) }
     }
 
     private func select(_ tab: DirectionTab) {
         var screen = state.screen
-        if case .screens = content, tab == .today, screen == .noDevice, active == .health || active == .today {
+        if tab == .today, screen == .noDevice, active == .health || active == .today {
             actions.checkIn()
             screen = .noDeviceCheckedIn
         }
@@ -291,8 +260,13 @@ private struct DirectionTabShell: View {
         case .pageError: paths[active]?.last == .recoveryDetail
         default: false
         }
-        if leavesState { actions.settle() }
-        if leavesState || active == tab || (tab == .today && screen.usesNoDeviceFrames) { resetPath(tab) }
+        if leavesState { actions.settle(.state) }
+        if paths[active]?.last == .ryftAge {
+            resetPath(active)
+            if tab != active { resetPath(tab) }
+        } else if leavesState || active == tab || (tab == .today && screen.usesNoDeviceFrames) {
+            resetPath(tab)
+        }
         active = tab
     }
 
@@ -304,11 +278,13 @@ private struct DirectionTabShell: View {
         shakeRearm += 1
         if startsWorkoutOnDismiss {
             startsWorkoutOnDismiss = false
-            (train?.resume ?? actions.startWorkout)?()
+            actions.startWorkout?()
         }
         if let pendingCover {
-            self.pendingCover = nil
-            presentCover(pendingCover)
+            withTransaction(\.disablesAnimations, reduceMotion) {
+                cover = pendingCover
+                self.pendingCover = nil
+            }
         }
     }
 
@@ -337,11 +313,11 @@ private struct DirectionTabShell: View {
                 }
         }
         .environment(\.directionOpen) { route in
-            guard active == tab, sheet == nil, cover == nil, pendingCover == nil else { return }
+            guard sheet == nil, cover == nil, pendingCover == nil else { return }
             if route == .profile, let profile {
                 profile.wrappedValue = true
             } else if route.isCover {
-                presentCover(route)
+                withTransaction(\.disablesAnimations, reduceMotion) { cover = route }
             } else {
                 withTransaction(\.disablesAnimations, reduceMotion) { paths[tab, default: []].append(route) }
             }
@@ -349,10 +325,11 @@ private struct DirectionTabShell: View {
     }
 
     private var quickAdd: some View {
-        DirectionQuickAdd(data: content.quickAdd, startWorkout: quickStart, addActivity: train == nil ? nil : {
-            logsActivity = true
-            pendingCover = .selectActivity
-            sheet = nil
+        DirectionQuickAdd(data: content.quickAdd, startWorkout: actions.startWorkout.map { _ in
+            {
+                startsWorkoutOnDismiss = true
+                sheet = nil
+            }
         }) {
             withTransaction(\.disablesAnimations, reduceMotion) {
                 active = .fuel
@@ -373,20 +350,6 @@ private struct DirectionTabShell: View {
                         .allowsHitTesting(false)
                 }
             }
-    }
-
-    private var quickStart: (() -> Void)? {
-        guard actions.startWorkout != nil || train?.resume != nil || workoutStart != nil else { return nil }
-        return {
-            if train?.resume == nil, workoutStart != nil {
-                logsActivity = false
-                showsWorkoutStart = true
-                pendingCover = .selectActivity
-            } else {
-                startsWorkoutOnDismiss = true
-            }
-            sheet = nil
-        }
     }
 
     private func page(_ tab: DirectionTab) -> some View {
@@ -419,20 +382,16 @@ private struct DirectionTabShell: View {
     }
 
     @ViewBuilder private func statePage(_ route: DirectionRoute, visible: Bool, push: @escaping (DirectionProfileRoute) -> Void = { _ in }) -> some View {
-        if let train, route == .trainLoad || route == .muscleGroups || route == .selectActivity {
-            trainPage(route, input: train)
-        } else {
-            liveOrPrototypePage(route, visible: visible, push: push)
-        }
-    }
-
-    @ViewBuilder private func liveOrPrototypePage(_ route: DirectionRoute, visible: Bool, push: @escaping (DirectionProfileRoute) -> Void) -> some View {
         switch content {
         case let .unwired(read, profile, measurements):
             if let profile, route == .profile {
                 DirectionProfile(profile: profile)
             } else if let profile, let page = route.profilePage, route == .devices || route == .appleHealth || route == .help {
                 DirectionProfilePage(page, profile: profile, push: push)
+            } else if route == .ryftAge, let age {
+                if let page = age.page {
+                    DirectionRyftAge(page: page, openMethod: age.openMethod, openBirthYear: age.openBirthYear, retry: age.retry)
+                }
             } else if let measurements {
                 DirectionMeasurementPages(data: measurements, read: read, state: state, actions: actions).page(route)
             } else {
@@ -442,74 +401,11 @@ private struct DirectionTabShell: View {
         }
     }
 
-    @ViewBuilder private func trainPage(_ route: DirectionRoute, input: DirectionTrainInput) -> some View {
-        switch route {
-        case .trainLoad:
-            if input.status == .loading {
-                DirectionLoadingPage(screen: .trainLoad, status: .liveUpdating(syncedTo: nil), close: {})
-            } else {
-                DirectionTrainLoad(data: input.load)
-            }
-        case .muscleGroups:
-            DirectionMuscleGroups(data: input.muscles)
-        case .selectActivity:
-            ZStack {
-                DirectionSelectActivity(catalog: { input.catalog?($0, $1, logsActivity) }, choose: { id in
-                    let log = logsActivity
-                    if id == "strength", !log, input.resume == nil, workoutStart != nil {
-                        setWorkoutStart(true)
-                    } else {
-                        leaveActivityPicker { input.choose(id, log) }
-                    }
-                }, close: { leaveActivityPicker() })
-                    .accessibilityHidden(showsWorkoutStart)
-                if showsWorkoutStart, let workoutStart {
-                    DirectionWorkoutStart(data: .init(plan: workoutStart.plan, last: workoutStart.last,
-                                                      startPlan: { leaveActivityPicker(workoutStart.startPlan) },
-                                                      repeatLast: { leaveActivityPicker(workoutStart.repeatLast) },
-                                                      startEmpty: { leaveActivityPicker(workoutStart.startEmpty) }, onOpen: workoutStart.onOpen)) {
-                        setWorkoutStart(false)
-                    }
-                    .transition(.opacity)
-                }
-            }
-        default:
-            EmptyView()
-        }
-    }
-
-    private func setWorkoutStart(_ shown: Bool) {
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.20)) { showsWorkoutStart = shown }
-    }
-
-    private func leaveActivityPicker(_ action: (() -> Void)? = nil) {
-        afterActivityPicker = action
-        withTransaction(\.disablesAnimations, reduceMotion) { cover = nil }
-    }
-
-    private func trainTab(_ input: DirectionTrainInput) -> some View {
-        let updating: DirectionSyncStatus = .liveUpdating(syncedTo: nil)
-        return DirectionTabPage(.train, day: input.day, calendar: input.calendar, status: input.status == .loading ? updating : nil) {
-            switch input.status {
-            case .loading:
-                DirectionSkeleton(screen: .train, status: updating)
-            case .empty:
-                DirectionEmptyTrain(data: input.data)
-            case .loaded:
-                DirectionTrain(data: input.data, opensEffort: input.opensEffort)
-            case .failed:
-                DirectionEmptyState(title: Text("couldn_t_load_this_page", tableName: "Direction"),
-                                    message: Text("live_sync_error", tableName: "Direction"), icon: .info,
-                                    layout: .error, action: ("try_again", input.retry))
-            }
-        }
-    }
-
     @ViewBuilder private func screenPage(_ route: DirectionRoute, content: DirectionContent, visible: Bool,
                                          push: @escaping (DirectionProfileRoute) -> Void) -> some View {
         let data = content.data
         if let screen = DirectionLoadingScreen(rawValue: route.rawValue), loading.isLoading(screen) {
-            DirectionLoadingPage(screen: screen, status: data.states.updating, ageNextUpdate: data.age.nextUpdate) {
+            DirectionLoadingPage(screen: screen, status: data.states.updating) {
                 withTransaction(\.disablesAnimations, reduceMotion) {
                     if route == .selectActivity || route == .profile {
                         paths[.today] = []
@@ -534,24 +430,20 @@ private struct DirectionTabShell: View {
     }
 
     private func returnToToday() {
-        actions.settle()
+        actions.settle(.state)
         paths[active] = []
         paths[.today] = []
         active = .today
     }
 
     @ViewBuilder private func pageContent(_ tab: DirectionTab, isVisible: Bool = false) -> some View {
-        if tab == .train, let train {
-            trainTab(train)
-        } else {
-            liveOrPrototypeTab(tab, isVisible: isVisible)
-        }
-    }
-
-    @ViewBuilder private func liveOrPrototypeTab(_ tab: DirectionTab, isVisible: Bool) -> some View {
         switch content {
         case .unwired(let read, _, let measurements):
-            if let measurements {
+            if tab == .fuel {
+                DirectionTabPage(.fuel, day: read.day, calendar: read.calendar) {
+                    DirectionFuel(data: .comingSoon, isComingSoon: true)
+                }
+            } else if let measurements {
                 let pages = DirectionMeasurementPages(data: measurements, read: read, state: state, actions: actions)
                 pages.tab(tab, selected: $healthMetric, isVisible: isVisible) {
                     healthMetric = $0
@@ -569,7 +461,7 @@ private struct DirectionTabShell: View {
         let day = data.today.day
         if let screen = DirectionLoadingScreen(rawValue: tab.rawValue), loading.isLoading(screen) {
             DirectionTabPage(tab, day: day, status: data.states.updating) {
-                DirectionSkeleton(screen: screen, status: data.states.updating, ageNextUpdate: data.age.nextUpdate)
+                DirectionSkeleton(screen: screen, status: data.states.updating)
             }
         } else if state.screen == .busy && tab == .today {
             DirectionTabPage(.today, day: day) {
@@ -577,7 +469,7 @@ private struct DirectionTabShell: View {
             }
         } else if state.screen == .empty, let journal = DirectionEmptyJournal(rawValue: tab.rawValue) {
             DirectionTabPage(tab, day: day) {
-                DirectionEmptyTab(tab: journal, trainData: data.train, fuelData: data.fuel, emptyCount: data.states.emptyCount) { actions.settle() }
+                DirectionEmptyTab(tab: journal, trainData: data.train, fuelData: data.fuel, emptyCount: data.states.emptyCount) { actions.settle(.state) }
             }
         } else if tab == .today && !state.screen.usesNoDeviceFrames {
             DirectionToday(data: data.today, states: data.states, state: state.screen, showsAnnouncement: state.showsAnnouncement,
@@ -645,7 +537,6 @@ private struct DirectionTabShell: View {
             ZStack(alignment: .topLeading) {
                 if let bounds = pageBounds[active] {
                     pageContent(active)
-                        .environment(\.directionDetailBackdrop, true)
                         .frame(width: bounds.width)
                         .fixedSize(horizontal: false, vertical: true)
                         .offset(x: bounds.minX - origin.x, y: bounds.minY - origin.y)

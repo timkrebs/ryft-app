@@ -96,73 +96,18 @@ struct DirectionNoDeviceData {
         self.exertion = exertion
     }
 
-    func rangeLabel(locale: Locale) -> String {
-        DirectionDetailFormat.text("estimate_range", locale: locale, range.lowerBound, range.upperBound)
-    }
+    var rangeLabel: String { DirectionDetailFormat.text("estimate_range", range.lowerBound, range.upperBound) }
 
     var times: String {
         DirectionDetailFormat.text("sleep_time_range", DirectionDetailFormat.clock(minutes: bedtime), DirectionDetailFormat.clock(minutes: wake))
     }
 
-    func sleepSummary(locale: Locale) -> String {
-        DirectionDetailFormat.text("sleep_interval_and_quality", locale: locale,
-                                   DirectionDetailFormat.clock(minutes: bedtime), DirectionDetailFormat.clock(minutes: wake),
-                                   DirectionDetailFormat.text(String.LocalizationValue(quality.rawValue), locale: locale))
+    var sleepSummary: String {
+        DirectionDetailFormat.text("sleep_interval_and_quality", DirectionDetailFormat.clock(minutes: bedtime), DirectionDetailFormat.clock(minutes: wake),
+                                   DirectionDetailFormat.text(String.LocalizationValue(quality.rawValue)))
     }
 
     var consistency: String {
         DirectionDetailFormat.text("bedtime_consistency", windowMinutes.formatted(), consistentNights, nights)
-    }
-}
-
-/// The no-device frames' live values. Missing readings stay optional all the way to the view.
-struct DirectionNoDeviceReadings {
-    struct Night {
-        let minutes: Int
-        let bedtime: Date
-        let wake: Date
-        let quality: String?
-
-        // swiftlint:disable:next unneeded_synthesized_initializer
-        init(minutes: Int, bedtime: Date, wake: Date, quality: String?) {
-            self.minutes = minutes
-            self.bedtime = bedtime
-            self.wake = wake
-            self.quality = quality
-        }
-    }
-
-    let day: Date
-    let calendar: Calendar
-    let checkIn: CheckIn
-    let readiness: Int?
-    let confidence: String?
-    let night: Night?
-    let week: [Night?]
-    let readinessWeek: [Double?]
-    let need: Int?
-    let debt: Int?
-    let consistency: Int?
-    let loggedWorkout: String?
-    let canAddSleep: Bool
-
-    enum CheckIn: Equatable { case unavailable, due, skipped, waiting, saved }
-
-    // swiftlint:disable:next unneeded_synthesized_initializer
-    init(day: Date, calendar: Calendar, checkIn: CheckIn, readiness: Int?, confidence: String?, night: Night?,
-         week: [Night?], readinessWeek: [Double?], need: Int?, debt: Int?, consistency: Int?, loggedWorkout: String?, canAddSleep: Bool) {
-        self.day = day
-        self.calendar = calendar
-        self.checkIn = checkIn
-        self.readiness = readiness
-        self.confidence = confidence
-        self.night = night
-        self.week = week
-        self.readinessWeek = readinessWeek
-        self.need = need
-        self.debt = debt
-        self.consistency = consistency
-        self.loggedWorkout = loggedWorkout
-        self.canAddSleep = canAddSleep
     }
 }

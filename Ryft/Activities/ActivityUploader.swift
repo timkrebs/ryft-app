@@ -167,10 +167,6 @@ final class ActivityUploader {
     /// Delete a night, like `deleted(_:)`.
     func sleepDeleted(day: String) {
         guard let night = store.manualSleep(onDay: day) else { return }
-        if night.localOnly {
-            store.removeSleep(day: day)
-            return
-        }
         backoffs[.sleep(day)] = nil
         guard mayBeOnPlatform(.sleep(day), confirmed: night.confirmedRevision, sentAt: night.sentAt) else {
             store.removeSleep(day: day)
@@ -661,7 +657,6 @@ final class ActivityUploader {
     }
 
     func sleepState(for night: ManualSleepSnapshot) -> UploadState {
-        if night.localOnly { return .pending(.notAvailableYet) }
         guard night.needsUpload else { return .confirmed }
         return pending(.sleep(night.day), write: night.isTombstone ? .erasure : .data, lastAttempt: night.lastAttempt)
     }

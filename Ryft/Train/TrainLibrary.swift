@@ -460,14 +460,8 @@ final class TrainLibrary {
     }
 
     /// Sessions already known for instant paint.
-    func cachedSessions(showLocalCompletion: Bool = false) -> [SessionSummary] {
-        let local = store.completedSessions().map { session in
-            var summary = session.summary(exercise: exercise(id:))
-            // The PUT stays in progress until the queued completion reaches RYFT.
-            if showLocalCompletion { summary.status = session.status }
-            return summary
-        }
-        return Self.merged(local: local, remote: storedSessions())
+    func cachedSessions() -> [SessionSummary] {
+        Self.merged(local: store.completedSessions().map { $0.summary(exercise: exercise(id:)) }, remote: storedSessions())
     }
 
     /// The demo's discard (ADR 0019, `TrainCoordinator.discardDemoWorkouts`): these sessions leave what Train shows
@@ -835,14 +829,12 @@ extension TrainLibrary {
 
     /// `sessions()`, saying whether the platform answered (History's offline and failed states). The one writer of the
     /// cached list, always for History's 90 days. Nil when the caller was cancelled.
-    func sessionsRead(now: Date = .now, userInitiated: Bool = false,
-                      isCurrent: () -> Bool = { true }) async -> TrainRead<[SessionSummary]>? {
+    func sessionsRead(now: Date = .now, userInitiated: Bool = false) async -> TrainRead<[SessionSummary]>? {
         let from = Self.sessionsWindowStart(now: now)
         let client = client()
         let fetched = await fetch("sessions/\(DayFormat.string(from: from))", from: client, userInitiated: userInitiated) {
             try await $0.sessions(from: from, to: now)
         }
-        guard isCurrent() else { return nil }
         let remoteList: [SessionSummary]
         switch fetched {
         case .cancelled:
@@ -864,9 +856,9 @@ extension TrainLibrary {
     }
 
     /// `cachedSessions()` within History's window, so its first paint shows what the read will (nothing that vanishes).
-    func cachedSessions(now: Date, showLocalCompletion: Bool = false) -> [SessionSummary] {
+    func cachedSessions(now: Date) -> [SessionSummary] {
         let from = Self.sessionsWindowStart(now: now)
-        return cachedSessions(showLocalCompletion: showLocalCompletion).filter { $0.startedAt >= from }
+        return cachedSessions().filter { $0.startedAt >= from }
     }
 
     /// `history(for:)`, saying whether the platform answered (the exercise page's offline and failed states). A history

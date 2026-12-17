@@ -160,8 +160,9 @@ final class LocalSession {
     /// What a session finished on the phone sends as `volume_kg` until `…/complete` answers: Σ reps × kg of the
     /// completed working sets, as before RFT-173. Wire only — the screens show `Volume.of` (SCORING.md) or the served
     /// volume; the platform scores its own. Kept so this PR doesn't change the PUT body.
-    var checkedVolumeKg: Double {
-        allSets.lazy.filter { !$0.isWarmup && $0.isCompleted }
+    private var wireVolumeEstimateKg: Double? {
+        guard pendingCompletion else { return nil }
+        return allSets.map(\.wire).filter { !$0.isWarmup && $0.completedAt != nil }
             .reduce(0) { $0 + Double($1.reps ?? 0) * ($1.weightKg ?? 0) }
     }
 
@@ -171,7 +172,7 @@ final class LocalSession {
     var wire: TrainSession {
         TrainSession(id: id, title: title, startedAt: startedAt, endedAt: endedAt, status: wireStatus,
                      planDayId: planDayId, workoutId: workoutId, notes: notes, bodyweightKg: bodyweightKg,
-                     muscularTrimp: muscularTrimp, strain: strain, volumeKg: volumeKg ?? (pendingCompletion ? checkedVolumeKg : nil),
+                     muscularTrimp: muscularTrimp, strain: strain, volumeKg: volumeKg ?? wireVolumeEstimateKg,
                      deviceId: Settings.shared.deviceId, exercises: orderedExercises.map(\.wire), prs: prs)
     }
 

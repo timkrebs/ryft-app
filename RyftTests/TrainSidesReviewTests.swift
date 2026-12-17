@@ -583,50 +583,6 @@ struct MyDayDetailsTests {
 @MainActor
 @Suite("R4T N-C: Train's other paths across a switch", .serialized)
 struct TrainOtherPathsSidesTests {
-    @Test(arguments: [false, true])
-    func finishingOwnsTheSessionAndOnlyPublishesAnAvailableWorkout(removeRow: Bool) async throws {
-        let source = SideTrainSource(.demo, holding: [.complete])
-        defer { source.release() }
-        let clock = TestClock(now: MockData.today)
-        let store = TrainStore(inMemory: true)
-        let defaults = UserDefaults.isolated()
-        let sync = TrainSyncService(store: store, remote: { source }, owner: { SideSwitch.alex }, monitorsNetwork: false,
-                                    defaults: defaults, clock: clock)
-        sync.gate = { _ in nil }
-        let library = TrainLibrary(store: store, remote: { source }, outbox: { sync }, restore: false, defaults: defaults)
-        let train = TrainCoordinator(sync: sync, library: library, liveActivities: false, clock: clock)
-        let health = MockHealthStore()
-        let export = WorkoutHealthExport(health: health, defaults: defaults, account: { SideSwitch.alex }, isDemo: { false })
-        try #require(await export.turnOn())
-        train.startEmpty()
-        let controller = try #require(train.live)
-        let id = controller.id
-        controller.session.startedAt = clock.now().addingTimeInterval(-120)
-        controller.add(MockTrain.bench)
-        let set = try #require(controller.exercises.first?.orderedSets.first)
-        set.reps = 8
-        set.weightKg = 60
-        set.completedAt = clock.now()
-        let finish = Task { await train.finish(controller, export: export) }
-        try #require(await eventually { source.count(.complete) == 1 })
-        #expect(controller.isFinishing)
-        if removeRow {
-            store.delete(controller.session)
-            #expect(store.session(id: id) == nil)
-        } else {
-            #expect(train.discard(controller) == .blocked)
-            #expect(store.session(id: id) != nil)
-        }
-        source.release()
-        await finish.value
-        if removeRow {
-            #expect(train.summary == nil && health.savedWorkouts.isEmpty)
-        } else {
-            #expect(train.summary?.id == id && health.savedWorkouts.first?.sessionID == id)
-            #expect(!source.order.contains(.discard))
-        }
-    }
-
     /// A cached plan shows at once and is read again quietly: Alex's answer after the switch isn't written.
     @Test func aCachedPlansQuietReadAfterTheSwitchWritesNothing() async throws {
         let alex = SideTrainSource(.demo, holding: [.plan])

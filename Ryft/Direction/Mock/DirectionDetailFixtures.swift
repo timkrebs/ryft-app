@@ -59,28 +59,25 @@ struct DirectionLoadFixture {
     ]
 
     func data(comparisonDays: Int) -> DirectionLoadData {
-        DirectionLoadData(cardio: cardio, muscular: muscular, activeTime: activeTime, activeEnergy: activeEnergy, vo2: Double(vo2), hrRecovery: hrRecovery,
-                          sets: sets, volume: Double(volume), timeDelta: timeDelta, energyDelta: energyDelta, hrDelta: hrDelta, volumeDelta: volumeDelta,
+        DirectionLoadData(cardio: cardio, muscular: muscular, activeTime: activeTime, activeEnergy: activeEnergy, vo2: vo2, hrRecovery: hrRecovery,
+                          sets: sets, volume: volume, timeDelta: timeDelta, energyDelta: energyDelta, hrDelta: hrDelta, volumeDelta: volumeDelta,
                           comparisonDays: comparisonDays, freshness: freshness)
     }
 }
 
 struct DirectionAgeFixture {
     let age = 28.4
-    let younger = 2.6
+    let delta = -2.6
     let calendarAge = 31
-    let range = 21...41
-    let nextUpdate = 6
-    let activityHours = 5.2
-    let gauge: CGFloat = 122 / 329
-    let calendarMark: CGFloat = 165 / 329
-    let band: ClosedRange<CGFloat> = 0...(165 / 329)
+    let range = 21.0...41.0
 
     func data(_ device: DirectionDeviceFixtures) -> DirectionAgeData {
-        DirectionAgeData(day: device.day, age: age, younger: younger, calendarAge: calendarAge, range: range, nextUpdate: nextUpdate, gauge: gauge,
-                         calendarMark: calendarMark, band: band, restingHeartRate: device.health.restingHeartRate, restingEffect: -1.4,
-                         sleepDuration: device.sleepDuration, sleepEffect: -0.9, activityHours: activityHours, activityEffect: -0.8,
-                         vo2: DirectionLoadFixture().vo2, vo2Effect: 0.5)
+        DirectionAgeData(day: device.day, age: age, delta: delta, calendarAge: calendarAge, interval: range, components: [
+            .init(input: .restingHeartRate, value: Double(device.health.restingHeartRate), unit: "bpm", years: -1.4, state: .ok),
+            .init(input: .sleep, value: Double(device.sleepDuration.components.seconds) / 60, unit: "min", years: -0.9, state: .ok),
+            .init(input: .heartZones, value: 312, unit: "min_per_week", years: -0.8, state: .ok),
+            .init(input: .cardioFitness, value: Double(DirectionLoadFixture().vo2), unit: "ml_kg_min", years: 0.5, state: .ok),
+        ])
     }
 }
 

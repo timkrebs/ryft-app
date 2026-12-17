@@ -2,14 +2,20 @@ import SwiftUI
 
 struct DirectionFeatureRow: View {
     private let icon: DirectionIcon
-    private let title: LocalizedStringKey
-    private let detail: LocalizedStringKey
+    private let title: Text
+    private let detail: Text
 
     private let compact: Bool
     private let leadingInset: CGFloat
     private let minHeight: CGFloat
 
     init(_ title: LocalizedStringKey, detail: LocalizedStringKey, icon: DirectionIcon, compact: Bool = false,
+         leadingInset: CGFloat = DirectionSpacing.cardPadding, minHeight: CGFloat = DirectionHeight.featureRow) {
+        self.init(title: Text(title, tableName: "Direction"), detail: Text(detail, tableName: "Direction"), icon: icon, compact: compact,
+                  leadingInset: leadingInset, minHeight: minHeight)
+    }
+
+    init(title: Text, detail: Text, icon: DirectionIcon, compact: Bool = false,
          leadingInset: CGFloat = DirectionSpacing.cardPadding, minHeight: CGFloat = DirectionHeight.featureRow) {
         self.leadingInset = leadingInset
         self.minHeight = minHeight
@@ -30,8 +36,8 @@ struct DirectionFeatureRow: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
-                Text(title, tableName: "Direction").directionText(compact ? .bodyMStrong : .cardTitle)
-                Text(detail, tableName: "Direction").directionText(compact ? .caption : .labelParagraph).foregroundStyle(DirectionColor.muted)
+                title.directionText(compact ? .bodyMStrong : .cardTitle)
+                detail.directionText(compact ? .caption : .labelParagraph).foregroundStyle(DirectionColor.muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

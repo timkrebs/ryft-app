@@ -235,7 +235,7 @@ enum DataExport {
             return RyftAgeHistory(status: .included, history: answer.history)
         } catch where error.isCancellation {
             throw error
-        } catch let error as APIError where error.status == 404 {
+        } catch where error is CodedAgeNotFound || (error as? APIError)?.status == 404 {
             return .notIncluded(.notServed)
         } catch let error as APIError where error.status == 403 {
             return .notIncluded(.refused)

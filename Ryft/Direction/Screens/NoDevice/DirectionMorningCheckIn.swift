@@ -2,89 +2,40 @@ import SwiftUI
 
 private typealias Metrics = DirectionNoDeviceMetrics
 
-/// What the check-in's dial needs beside its values: the clock it shows, named only when it isn't the phone's.
-struct DirectionCheckInTimes {
-    let zone: String?
-}
-
 struct DirectionMorningCheckIn: View {
     /// The answers each rating offers.
     private let ratings: ClosedRange<Int>
     @Binding private var entry: DirectionNoDeviceEntry
     @Environment(\.directionFinishEntry) private var finish
-    @Environment(\.locale) private var locale
-    private let times: DirectionCheckInTimes?
-    private let canSave: Bool
-    private let issue: Text?
-    private let actions: (save: () -> Void, skip: () -> Void)?
 
-    /// `times`: the dial for bedtime and wake, when nothing suggested them; nil leaves it out.
-    init(ratings: ClosedRange<Int>, entry: Binding<DirectionNoDeviceEntry>, times: DirectionCheckInTimes? = nil, canSave: Bool = true,
-         issue: Text? = nil, actions: (save: () -> Void, skip: () -> Void)? = nil) {
+    init(ratings: ClosedRange<Int>, entry: Binding<DirectionNoDeviceEntry>) {
         self.ratings = ratings
         _entry = entry
-        self.times = times
-        self.canSave = canSave
-        self.issue = issue
-        self.actions = actions
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            DirectionCoverHeader { finish(false) }
+        GeometryReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    DirectionCoverHeader { finish(false) }
                     VStack(alignment: .leading, spacing: 0) {
                         Text("morning_check_in", tableName: "Direction").directionText(.titleLarge)
                             .accessibilityAddTraits(.isHeader).frame(minHeight: Metrics.introTitleSlot, alignment: .topLeading)
                         Text("your_answers_give_today_a_number_instead_of_", tableName: "Direction").directionText(.bodyLParagraph)
                             .foregroundStyle(DirectionColor.muted).frame(minHeight: Metrics.introCopySlot, alignment: .topLeading)
                     }.padding(.horizontal, DirectionSpacing.titlePadding).padding(.top, DirectionSpacing.controlPadding)
-                    if let times { sleepTimes(times) }
                     rating("how_did_you_sleep", id: "sleep", low: "poorly", high: "very_well", answer: $entry.sleep)
                     rating("how_rested_do_you_feel", id: "rested", low: "drained", high: "fresh", answer: $entry.rested)
                     question("any_muscle_soreness")
                     DirectionEntryChips(options: DirectionSoreness.allCases, widths: Metrics.sorenessWidths, selection: $entry.soreness)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.bottom, DirectionSpacing.controlPadding)
-            }
-            .scrollIndicators(.hidden)
-            .clipped()
-            footer
-        }
-        .directionCoverSurface()
-    }
-
-    private func sleepTimes(_ times: DirectionCheckInTimes) -> some View {
-        VStack(alignment: .leading, spacing: DirectionSpacing.cardGap) {
-            question("bedtime_and_wake")
-            DirectionCard {
-                DirectionSleepDial(bedtime: $entry.bedtime, wake: $entry.wake, diameter: Metrics.dialDiameter)
-                    .frame(maxWidth: .infinity).padding(.vertical, DirectionProfileMetrics.dialInset)
-            }.padding(.horizontal, DirectionSpacing.cardPadding)
-            if let zone = times.zone {
-                Text(String(DirectionDetailFormat.text("times_in_zone", locale: locale, zone))).directionText(.caption)
-                    .foregroundStyle(DirectionColor.muted)
-                    .padding(.horizontal, DirectionSpacing.titlePadding)
-                    .accessibilityIdentifier("direction.checkIn.zone")
-            }
-        }.padding(.bottom, DirectionSpacing.controlPadding)
-    }
-
-    private var footer: some View {
-        VStack(spacing: DirectionOnboardingMetrics.smallGap) {
-            if let issue {
-                issue.directionText(.caption).foregroundStyle(DirectionColor.muted)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            DirectionPrimaryButton("save_check_in") {
-                if let actions { actions.save() } else { finish(true) }
-            }.disabled(!canSave).accessibilityIdentifier("direction.checkIn.save")
-            DirectionQuietButton("skip_today") {
-                if let actions { actions.skip() } else { finish(false) }
-            }.accessibilityIdentifier("direction.checkIn.skip")
-        }.padding(.horizontal, DirectionSpacing.controlPadding)
+                    Spacer(minLength: DirectionSpacing.controlPadding)
+                    VStack(spacing: DirectionOnboardingMetrics.smallGap) {
+                        DirectionPrimaryButton("save_check_in") { finish(true) }.accessibilityIdentifier("direction.checkIn.save")
+                        DirectionQuietButton("skip_today") { finish(false) }.accessibilityIdentifier("direction.checkIn.skip")
+                    }.padding(.horizontal, DirectionSpacing.controlPadding)
+                }.frame(minHeight: proxy.size.height)
+            }.scrollIndicators(.hidden)
+        }.directionCoverSurface()
     }
 
     private func question(_ key: LocalizedStringKey) -> some View {

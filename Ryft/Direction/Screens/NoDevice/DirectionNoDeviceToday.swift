@@ -4,48 +4,32 @@ private typealias Metrics = DirectionNoDeviceMetrics
 
 /// The shell supplies the shared date, wordmark, avatar and tab bar.
 struct DirectionNoDeviceToday: View {
-    private let prototype: DirectionNoDeviceData?
-    private let live: DirectionNoDeviceReadings?
+    private let data: DirectionNoDeviceData
     let checkedIn: Bool
     @Environment(\.locale) private var locale
     @Environment(\.directionOpen) private var open
     @Environment(\.dynamicTypeSize) private var typeSize
 
     init(data: DirectionNoDeviceData, checkedIn: Bool) {
-        prototype = data
-        live = nil
+        self.data = data
         self.checkedIn = checkedIn
     }
 
-    init(live: DirectionNoDeviceReadings) {
-        prototype = nil
-        self.live = live
-        checkedIn = live.checkIn == .saved
-    }
-
     var body: some View {
-        if let live {
-            liveBody(live)
-        } else if let prototype {
-            prototypeBody(prototype)
-        }
-    }
-
-    private func prototypeBody(_ data: DirectionNoDeviceData) -> some View {
         VStack(spacing: DirectionSpacing.cardGap) {
-            banner(data)
+            banner
             if checkedIn {
-                readiness(data).directionRoute(.morningCheckIn, id: "direction.noDevice.readiness")
-                sleepCard(data).directionRoute(.enteredSleep, id: "direction.noDevice.sleep")
+                readiness.directionRoute(.morningCheckIn, id: "direction.noDevice.readiness")
+                sleepCard.directionRoute(.enteredSleep, id: "direction.noDevice.sleep")
             } else {
-                readiness(data)
-                sleepCard(data).directionRoute(.addSleep, id: "direction.noDevice.sleep")
+                readiness
+                sleepCard.directionRoute(.addSleep, id: "direction.noDevice.sleep")
             }
             DirectionDetailCard(height: DirectionHeight.featureRow) {
                 heading("strain", tag: "from_logged_workouts", width: Metrics.strainBadgeWidth)
                     .frame(minHeight: Metrics.strainHeadingSlot, alignment: .top)
-                Text(String(DirectionDetailFormat.text("yesterday_workout_duration_and_effort", locale: locale, data.workoutType,
-                                                       DirectionDetailFormat.integer(data.workoutMinutes, locale: locale), data.exertion)))
+                Text(String(DirectionDetailFormat.text("yesterday_workout_duration_and_effort", data.workoutType,
+                                                       data.workoutMinutes.formatted(), data.exertion)))
                     .directionText(.label).foregroundStyle(DirectionColor.muted)
             }
             if checkedIn {
@@ -56,17 +40,17 @@ struct DirectionNoDeviceToday: View {
         }
     }
 
-    private func banner(_ data: DirectionNoDeviceData) -> some View {
-        DirectionBannerRow(DirectionDetailFormat.text(checkedIn ? "check_in_saved" : "morning_check_in", locale: locale),
-                           subtitle: checkedIn ? DirectionDetailFormat.text("your_estimate_uses_it_until_tomorrow_morning", locale: locale)
-                               : DirectionDetailFormat.text("three_questions_duration", locale: locale, data.checkInSeconds),
+    private var banner: some View {
+        DirectionBannerRow(DirectionDetailFormat.text(checkedIn ? "check_in_saved" : "morning_check_in"),
+                           subtitle: checkedIn ? DirectionDetailFormat.text("your_estimate_uses_it_until_tomorrow_morning")
+                               : DirectionDetailFormat.text("three_questions_duration", data.checkInSeconds),
                            icon: checkedIn ? .check : .sun, tint: DirectionColor.carbon,
                            tile: checkedIn ? DirectionColor.recovery.opacity(Metrics.savedTileOpacity) : DirectionDetailMetrics.sunTile,
-                           showsChevron: !checkedIn,
-                           identifier: "direction.noDevice.banner", action: checkedIn ? nil : { open(.morningCheckIn) })
+                           showsChevron: !checkedIn, stateDot: checkedIn ? DirectionColor.recovery : nil, action: checkedIn ? nil : { open(.morningCheckIn) })
+            .accessibilityIdentifier("direction.noDevice.banner")
     }
 
-    private func heading(_ title: LocalizedStringKey, tag: LocalizedStringKey, width: CGFloat) -> some View {
+    private func heading(_ title: LocalizedStringKey, tag: LocalizedStringKey, width: CGFloat, state: Bool = false) -> some View {
         let stacked = typeSize.isAccessibilitySize
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: DirectionControlMetrics.dotGap))
             : AnyLayout(HStackLayout(alignment: .top, spacing: DirectionControlMetrics.dotGap))
@@ -74,30 +58,33 @@ struct DirectionNoDeviceToday: View {
             Text(title, tableName: "Direction").directionText(.cardTitle)
                 .offset(y: stacked ? 0 : -1)
             if !stacked { Spacer(minLength: 0) }
-            Text(tag, tableName: "Direction").directionText(.microMedium)
-                .foregroundStyle(DirectionColor.muted)
-                .padding(.horizontal, DirectionControlMetrics.dotGap)
-                .frame(minWidth: width, minHeight: Metrics.badgeHeight)
-                .background(DirectionColor.cloud, in: Capsule())
-                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: DirectionControlMetrics.dotGap) {
+                if state { DirectionStateDot(DirectionColor.recovery, alignedTo: .microMedium) }
+                Text(tag, tableName: "Direction").directionText(.microMedium)
+            }
+            .foregroundStyle(state ? DirectionColor.carbon : DirectionColor.muted)
+            .padding(.horizontal, DirectionControlMetrics.dotGap)
+            .frame(minWidth: width, minHeight: Metrics.badgeHeight)
+            .background(DirectionColor.cloud, in: Capsule())
+            .fixedSize(horizontal: stacked && state, vertical: true)
         }
     }
 
-    private func readiness(_ data: DirectionNoDeviceData) -> some View {
+    private var readiness: some View {
         DirectionDetailCard(height: Metrics.readinessHeight) {
-            heading("readiness", tag: "estimate", width: Metrics.estimateWidth)
+            heading("readiness", tag: "estimate", width: Metrics.estimateWidth, state: true)
                 .frame(minHeight: checkedIn ? Metrics.badgeHeight : Metrics.morningReadinessHeadingSlot, alignment: .top)
             if checkedIn {
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
                 layout {
                     Text(String(data.readiness.formatted())).directionText(.scoreXL)
                         .frame(minWidth: Metrics.scoreWidth, alignment: .leading)
-                    Text(String(data.rangeLabel(locale: locale))).directionText(.labelMedium).foregroundStyle(DirectionColor.muted)
+                    Text(String(data.rangeLabel)).directionText(.labelMedium).foregroundStyle(DirectionColor.muted)
                         .padding(.top, typeSize.isAccessibilitySize ? 0 : Metrics.rangeTop)
                 }
                 .padding(.leading, -DirectionTodayMetrics.scoreOutset)
                 .frame(minHeight: Metrics.scoreSlot, alignment: .topLeading)
-                DirectionRulerGauge("readiness", value: data.rangeLabel(locale: locale), fraction: data.needle,
+                DirectionRulerGauge("readiness", value: data.rangeLabel, fraction: data.needle,
                                     band: data.checkedBand, tint: DirectionColor.recovery)
                     .padding(.bottom, DirectionSpacing.cardPadding)
             } else {
@@ -121,7 +108,7 @@ struct DirectionNoDeviceToday: View {
         }
     }
 
-    private func sleepCard(_ data: DirectionNoDeviceData) -> some View {
+    private var sleepCard: some View {
         DirectionDetailCard(height: Metrics.sleepHeight) {
             if checkedIn {
                 heading("sleep", tag: "entered_by_you", width: Metrics.enteredBadgeWidth).frame(minHeight: Metrics.sleepHeadingSlot, alignment: .top)
@@ -131,7 +118,7 @@ struct DirectionNoDeviceToday: View {
                     layout {
                         Text(String(DirectionDetailFormat.duration(minutes: data.asleep, locale: locale))).directionText(.scoreS)
                             .frame(minWidth: Metrics.sleepValueSlot, alignment: .leading)
-                        Text(String(data.sleepSummary(locale: locale))).directionText(.label).foregroundStyle(DirectionColor.muted)
+                        Text(String(data.sleepSummary)).directionText(.label).foregroundStyle(DirectionColor.muted)
                             .padding(.top, typeSize.isAccessibilitySize ? 0 : Metrics.sleepSummaryInset)
                     }
                     Spacer(minLength: 0)
@@ -142,7 +129,9 @@ struct DirectionNoDeviceToday: View {
                 Text("sleep", tableName: "Direction").directionText(.cardTitle).frame(minHeight: Metrics.morningSleepHeadingSlot, alignment: .top)
                 if typeSize <= .large, locale.language.languageCode == .english {
                     // In 139:1272 the one-line label extends behind the opaque Add sleep pill.
-                    inlineSleepPrompt
+                    morningSleepCopy(inline: true)
+                        .frame(maxWidth: .infinity, minHeight: DirectionHeight.actionPill, alignment: .leading)
+                        .overlay(alignment: .trailing) { sleepPill }
                 } else {
                     VStack(alignment: .leading, spacing: DirectionOnboardingMetrics.smallGap) {
                         morningSleepCopy(inline: false)
@@ -151,112 +140,6 @@ struct DirectionNoDeviceToday: View {
                 }
             }
         }
-    }
-
-    private func liveBody(_ input: DirectionNoDeviceReadings) -> some View {
-        VStack(spacing: DirectionSpacing.cardGap) {
-            liveBanner(input.checkIn)
-            if checkedIn {
-                liveReadiness(input).directionRoute(.morningCheckIn, id: "direction.noDevice.readiness")
-            } else {
-                liveReadiness(input)
-            }
-            if input.night != nil {
-                liveSleep(input).directionRoute(.enteredSleep, id: "direction.noDevice.sleep")
-            } else if input.canAddSleep {
-                liveSleep(input).directionRoute(.addSleep, id: "direction.noDevice.sleep")
-            } else {
-                liveSleep(input)
-            }
-            DirectionDetailCard(height: DirectionHeight.featureRow) {
-                heading("strain", tag: "from_logged_workouts", width: Metrics.strainBadgeWidth)
-                    .frame(minHeight: Metrics.strainHeadingSlot, alignment: .top)
-                if let workout = input.loggedWorkout {
-                    Text(String(workout)).directionText(.label).foregroundStyle(DirectionColor.muted)
-                } else {
-                    Text("live_no_logged_workout", tableName: "Direction").directionText(.label).foregroundStyle(DirectionColor.muted)
-                }
-            }
-            if checkedIn {
-                DirectionNoDeviceHealth.deviceRow("for_measured_recovery_and_sleep_stages", action: { open(.devices) })
-            } else {
-                benefits.directionRoute(.devices, id: "direction.noDevice.devices")
-            }
-        }
-    }
-
-    @ViewBuilder private func liveBanner(_ status: DirectionNoDeviceReadings.CheckIn) -> some View {
-        switch status {
-        case .due:
-            DirectionBannerRow(DirectionDetailFormat.text("morning_check_in", locale: locale),
-                               subtitle: DirectionDetailFormat.text("three_questions_duration", locale: locale, 20),
-                               icon: .sun, tint: DirectionColor.carbon, tile: DirectionDetailMetrics.sunTile,
-                               identifier: "direction.noDevice.banner", action: { open(.morningCheckIn) })
-        case .saved, .waiting:
-            DirectionBannerRow(DirectionDetailFormat.text(status == .saved ? "check_in_saved" : "check_in_queued"),
-                               subtitle: DirectionDetailFormat.text(status == .saved ? "your_estimate_uses_it_until_tomorrow_morning" : "check_in_queue_note"),
-                               icon: status == .saved ? .check : .clock, tint: DirectionColor.carbon,
-                               tile: DirectionColor.recovery.opacity(Metrics.savedTileOpacity), showsChevron: false,
-                               identifier: status == .saved ? "direction.noDevice.saved" : "direction.noDevice.waiting", action: nil)
-        case .unavailable, .skipped:
-            EmptyView()
-        }
-    }
-
-    private func liveReadiness(_ input: DirectionNoDeviceReadings) -> some View {
-        DirectionDetailCard(height: Metrics.readinessHeight) {
-            heading("readiness", tag: "estimate", width: Metrics.estimateWidth)
-                .frame(minHeight: Metrics.badgeHeight, alignment: .top)
-            if let value = input.readiness {
-                Text(String(value.formatted())).directionText(.scoreXL).padding(.leading, -DirectionTodayMetrics.scoreOutset)
-                    .accessibilityIdentifier("direction.noDevice.readiness.value")
-                if let confidence = input.confidence {
-                    Text(String(confidence)).directionText(.labelMedium).foregroundStyle(DirectionColor.muted)
-                }
-                Text("from_check_ins", tableName: "Direction").directionText(.caption).foregroundStyle(DirectionColor.muted)
-            } else {
-                DirectionNoNightReadiness(offersCheckIn: input.checkIn == .due)
-                    .padding(.top, DirectionSpacing.cardGap)
-            }
-        }
-    }
-
-    private func liveSleep(_ input: DirectionNoDeviceReadings) -> some View {
-        DirectionDetailCard(height: Metrics.sleepHeight) {
-            if let night = input.night {
-                heading("sleep", tag: "entered_by_you", width: Metrics.enteredBadgeWidth)
-                    .frame(minHeight: Metrics.sleepHeadingSlot, alignment: .top)
-                Text("time_in_bed", tableName: "Direction").directionText(.caption)
-                Text(String(DirectionDetailFormat.duration(minutes: night.minutes, locale: locale))).directionText(.scoreS)
-                Text(String(DirectionEnteredSleep.times(night, locale: locale, calendar: input.calendar)))
-                    .directionText(.label).foregroundStyle(DirectionColor.muted)
-                if let quality = night.quality { Text(String(quality)).directionText(.caption).foregroundStyle(DirectionColor.muted) }
-            } else {
-                Text("sleep", tableName: "Direction").directionText(.cardTitle)
-                    .frame(minHeight: Metrics.morningSleepHeadingSlot, alignment: .top)
-                if input.canAddSleep, typeSize <= .large, locale.language.languageCode == .english {
-                    inlineSleepPrompt
-                } else {
-                    ViewThatFits(in: .horizontal) {
-                        HStack {
-                            morningSleepCopy(inline: false)
-                            Spacer(minLength: 0)
-                            if input.canAddSleep { sleepPill }
-                        }
-                        VStack(alignment: .leading) {
-                            morningSleepCopy(inline: false)
-                            if input.canAddSleep { sleepPill }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private var inlineSleepPrompt: some View {
-        morningSleepCopy(inline: true)
-            .frame(maxWidth: .infinity, minHeight: DirectionHeight.actionPill, alignment: .leading)
-            .overlay(alignment: .trailing) { sleepPill }
     }
 
     private func morningSleepCopy(inline: Bool) -> some View {
@@ -291,22 +174,7 @@ struct DirectionNoDeviceToday: View {
     }
 }
 
-struct DirectionNoNightReadiness: View {
-    let offersCheckIn: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: DirectionSpacing.cardGap) {
-            Text("no_night_data", tableName: "Direction").directionText(.cardTitle)
-            if offersCheckIn {
-                Text("no_device_check_in_estimate", tableName: "Direction").directionText(.caption)
-                    .foregroundStyle(DirectionColor.muted)
-            }
-        }
-    }
-}
-
 #if DEBUG
-#Preview("Readiness without a night") { DirectionNoNightReadiness(offersCheckIn: true).directionPresented() }
 #Preview("Morning Today") { DirectionRoot(arguments: ["RYFT", "-DirectionStart", "app", "-DirectionScenario", "noDevice"]).directionPresented() }
 #Preview("Checked-in Today") { DirectionRoot(arguments: ["RYFT", "-DirectionStart", "app", "-DirectionScenario", "noDeviceCheckedIn"]).directionPresented() }
 #endif

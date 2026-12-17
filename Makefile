@@ -67,13 +67,17 @@ direction-strings:
 direction-shots: config
 	sh scripts/direction-shots.sh "$(DERIVED)"
 
+# Override per package: LIVE_SHOTS_TESTS (the -only-testing flags), LIVE_SHOTS_DEST, LIVE_SHOTS_DIR.
+LIVE_SHOTS_DIR ?= $(CURDIR)/build/scratch/shots
+LIVE_SHOTS_LANG ?= en
+LIVE_SHOTS_DEST ?= platform=iOS Simulator,name=iPhone 18 Pro
+LIVE_SHOTS_TESTS ?= '-only-testing:RyftTests/DirectionLiveHostedTests/capturesLivePackageB()' \
+	'-only-testing:RyftTests/DirectionLiveHostedTests/capturesLiveOnboarding(_:)'
 direction-live-shots:
-	mkdir -p "$(CURDIR)/build/scratch/shots"
-	TEST_RUNNER_RYFT_DIRECTION_LIVE_SHOTS_DIR="$(CURDIR)/build/scratch/shots" \
+	mkdir -p "$(LIVE_SHOTS_DIR)"
+	TEST_RUNNER_RYFT_DIRECTION_LIVE_SHOTS_DIR="$(LIVE_SHOTS_DIR)" TEST_RUNNER_RYFT_SHOT_LANG="$(LIVE_SHOTS_LANG)" \
 		xcodebuild test-without-building -scheme Ryft -testPlan Unit -derivedDataPath build/DerivedData \
-		-destination 'platform=iOS Simulator,name=iPhone 18 Pro' -testLanguage en -testRegion US \
-		'-only-testing:RyftTests/DirectionLiveHostedTests/capturesLivePackageB()' \
-		'-only-testing:RyftTests/DirectionLiveHostedTests/capturesLiveOnboarding(_:)'
+		-destination '$(LIVE_SHOTS_DEST)' -testLanguage en -testRegion US $(LIVE_SHOTS_TESTS)
 
 # The string catalog from the last build's extracted strings (what Xcode does on build;
 # for sessions without it). Then `make lint` checks the catalogs.

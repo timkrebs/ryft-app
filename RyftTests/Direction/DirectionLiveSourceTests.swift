@@ -29,14 +29,24 @@ struct DirectionLiveSourceTests {
     }
 
     @Test func measurementAdaptersDoNotLogHealthOrSourceValues() throws {
-        let measurementAdapters = ["DirectionLiveMeasurements", "DirectionLiveSleep", "DirectionLiveDevices",
-                                   "DirectionLiveEffort", "DirectionLiveTrain", "DirectionLiveTrainCatalog", "DirectionLiveWorkout",
-                                   "DirectionLiveRefresh", "DirectionLiveSyncLine", "DirectionWelcomeCardStore"]
-        for name in measurementAdapters {
+        for name in ["DirectionLiveMeasurements", "DirectionLiveSleep", "DirectionLiveDevices", "DirectionLiveEffort",
+                     "DirectionLiveRefresh", "DirectionLiveSyncLine", "DirectionWelcomeCardStore"] {
             let file = try DirectionSources.file("Ryft/DirectionLive/" + name + ".swift")
             let logging = #"\b(?:Logger|OSLog|NSLog|print|track|breadcrumb)\s*\("#
             #expect(try !DirectionSources.contains(logging, in: file.bare), "\(file.path)")
         }
+    }
+
+    @Test func comingSoonScreensHaveNoPurchaseOrNutritionClient() throws {
+        let paths = ["Ryft/Direction/Screens/Fuel/DirectionFuel.swift", "Ryft/Direction/Screens/Profile/DirectionRyftPlus.swift"]
+        for path in paths {
+            let file = try DirectionSources.file(path)
+            let clients = #"\b(StoreKit|PlusStore|Product|Transaction|NutritionSource|NutritionStore)\b"#
+            #expect(try !DirectionSources.contains(clients, in: file.bare), "\(file.path)")
+        }
+        let legal = try DirectionSources.file("Ryft/DirectionLive/DirectionLiveProfileResources.swift")
+        #expect(legal.bare.contains("SafariView(url: LegalPage.terms.url)"))
+        #expect(legal.bare.contains("SafariView(url: model.policyPage.url)"))
     }
 
     @Test func directionUsesTheSharedProfileLogOutPrompt() throws {
@@ -57,18 +67,17 @@ struct DirectionLiveSourceTests {
         let viewLayer = try DirectionSources.direction().filter { !DirectionDebugOnlyRules.isDebugOnly($0.path) }
         let stateProperty = #"@State(?:\([^)]*\))?\s+(?:private\s+)?var\s+(\w+)"#
         let allowedLiveState: [String: Set<String>] = [
-            "DirectionLiveRoot.swift": ["showsAccount", "showsDeveloperFlags", "sheet", "clockTick", "effort", "trainReads", "trainRetry", "activity",
-                                        "checkInHistory", "refresh", "syncPresentation", "followsScoring", "visibleDay", "closedWelcome",
-                                        "showsSyncLog"],
-            "DirectionLiveWorkout.swift": ["selected", "refreshCatalog", "loadingCatalog", "showsEffort", "effort"],
+            "DirectionLiveRoot.swift": ["showsAccount", "showsDeveloperFlags", "sheet", "clockTick", "effort", "refresh", "syncPresentation",
+                                        // Which tab is drawn while Fuel (Coming soon) has no app tab: presentation only.
+                                        "followsScoring", "visibleDay", "workoutExport", "fuelNavigationRevision", "closedWelcome"],
             "DirectionLiveSignIn.swift": ["path", "page", "legal"],
             "DirectionLiveGates.swift": ["legal", "addingMethod"],
             "DirectionLivePermissionGates.swift": ["legal", "operation"],
             "DirectionLiveAboutYou.swift": ["draft", "legal"],
+            "DirectionLiveAge.swift": ["showsMethod"], // The method sheet's presentation only.
+            "DirectionLiveProfileBody.swift": ["policy"], // The Safari sheet's presentation only.
             "DirectionLiveTrackers.swift": ["destination", "fixture"],
             "DirectionLiveMilestone.swift": ["draftGoal"],
-            "DirectionLiveNoDevice.swift": ["model", "soreness", "quality", "issue"],
-            "DirectionLiveJournal.swift": ["model", "page", "choosingDay", "pending", "failure"],
         ]
         let storedAccountData = #"(?m)^\s*(?:private\s+)?(?:let|var)\s+\w+\s*:\s*(?:User\b|DailyScore\b|DayDetail\b|AccountBinding\b|Session\b)(?:\?|\s*$)"#
         for file in live + viewLayer {

@@ -24,7 +24,7 @@ extension DirectionLiveProfile {
 
     private func sex(_ editor: BodySettingsEditor, _ isCurrent: @escaping () -> Bool) -> DirectionProfileEdit {
         let sex = editor.sex
-        return DirectionProfileEdit(id: "sex", title: Text("Sex"), value: sex.map { String(localized: $0.word, locale: locale) } ?? notSet,
+        var edit = DirectionProfileEdit(id: "sex", title: Text("Sex"), value: sex.map { String(localized: $0.word, locale: locale) } ?? notSet,
                                     busy: editor.isSavingSex,
                                     field: .choices { Sex.allCases.map { .init(id: $0.rawValue, title: Text($0.title)) } },
                                     draft: sex?.rawValue ?? "", reset: sex == nil ? nil : Text("Remove")) { text in
@@ -32,12 +32,14 @@ extension DirectionLiveProfile {
             let saved = await saveForAccount { await editor.setSex(Sex(rawValue: text)) }
             return saved || !isCurrent() ? nil : editor.bodyDetailsMessage ?? SettingsWriteFailure.refused.saveMessage
         }
+        edit.authorization = bodyAuthorization(isCurrent)
+        return edit
     }
 
     private func weight(_ editor: BodySettingsEditor, _ isCurrent: @escaping () -> Bool) -> DirectionProfileEdit {
         let weight = editor.weightKg.map { BodyWeight.number($0, locale: locale) }
         let value = weight.map { String(localized: "\($0) kg", locale: locale) } ?? notSet
-        return DirectionProfileEdit(id: "weight", title: Text("Weight"), value: value, busy: editor.isSavingWeight,
+        var edit = DirectionProfileEdit(id: "weight", title: Text("Weight"), value: value, busy: editor.isSavingWeight,
                                     field: .number(.decimalPad), draft: weight ?? "",
                                     allowUnchanged: editor.weightSource == .healthkit,
                                     reset: editor.weightSource == .manual ? Text("Remove") : nil) { text in
@@ -59,12 +61,16 @@ extension DirectionLiveProfile {
             }
             return saved || !isCurrent() ? nil : editor.bodyDetailsMessage ?? SettingsWriteFailure.refused.saveMessage
         }
+        edit.authorization = bodyAuthorization(isCurrent)
+        return edit
     }
 
     private func maxHeartRate(_ editor: BodySettingsEditor, _ isCurrent: @escaping () -> Bool) -> DirectionProfileEdit {
         let value = state.user.map { String($0.maxHr) }
-        return DirectionProfileEdit(id: "maxHR", title: Text("Max heart rate"), value: value.map { "\($0) bpm" } ?? notSet,
-                                    detail: editor.maxHRSourceText, busy: editor.isWriting(.maxHR), draft: value ?? "",
+        let detail = state.user?.maxHrSource == .estimated
+            ? DirectionUnwiredNotice.localized("estimated_from_your_age", locale: locale) : editor.maxHRSourceText
+        return DirectionProfileEdit(id: "maxHR", title: Text("Max heart rate"), value: value == nil ? notSet : editor.maxHRText,
+                                    detail: detail, busy: editor.isWriting(.maxHR), draft: value ?? "",
                                     allowUnchanged: !editor.canUseMaxHREstimate,
                                     reset: editor.canUseMaxHREstimate ? Text(verbatim: editor.usesMaxHREstimateTitle) : nil) { text in
             guard isCurrent() else { return nil }
@@ -82,9 +88,12 @@ extension DirectionLiveProfile {
 
     private func sleepNeed(_ editor: BodySettingsEditor, _ isCurrent: @escaping () -> Bool) -> DirectionProfileEdit {
         let minutes = state.user?.sleepBaseMin
-        return DirectionProfileEdit(id: "sleepNeed", title: Text("Baseline sleep need"),
-                                    value: minutes.map { DirectionDetailFormat.duration(minutes: $0, locale: locale) } ?? notSet,
-                                    detail: editor.sleepBaseSourceText, inputTitle: Text("Minutes"), busy: editor.isWriting(.sleepBase),
+        let detail = if editor.sleepBaseSource == .learned || editor.sleepBaseSource == .default {
+            DirectionUnwiredNotice.localized("adjusts_as_ryft_learns_your_nights", locale: locale)
+        } else { editor.sleepBaseSourceText }
+        return DirectionProfileEdit(id: "sleepNeed", title: Text("sleep_need", tableName: "Direction"),
+                                    value: minutes == nil ? notSet : editor.sleepBaseText,
+                                    detail: detail, inputTitle: Text("Minutes"), busy: editor.isWriting(.sleepBase),
                                     field: .number(.numberPad), draft: String(minutes ?? BodySettingsEditor.defaultSleepBase),
                                     allowUnchanged: !editor.canUseLearnedBase,
                                     reset: editor.canUseLearnedBase ? Text(verbatim: editor.usesLearnedTitle) : nil) { text in
@@ -98,6 +107,16 @@ extension DirectionLiveProfile {
                 return String(localized: "RYFT takes a baseline between 4 and 12\u{00A0}hours.", locale: locale)
             }
             return saved || !isCurrent() ? nil : editor.error ?? SettingsWriteFailure.refused.saveMessage
+        }
+    }
+
+    private func bodyAuthorization(_ isCurrent: @escaping () -> Bool) -> () -> ((@escaping () -> Void) -> AnyView)? {
+        let onboarding = screens.onboarding
+        return {
+            guard isCurrent(), !env.isDemo, onboarding.directionBodyDetailsEditingVersion == nil else { return nil }
+            return { proceed in
+                AnyView(DirectionLiveProfileBodyConsent(model: onboarding, editor: screens.bodySettings, isCurrent: isCurrent, proceed: proceed))
+            }
         }
     }
 
@@ -116,6 +135,40 @@ private extension Sex {
         case .female: "Female"
         case .male: "Male"
         case .unspecified: "Prefer not to say"
+        }
+    }
+}
+
+private struct DirectionLiveProfileBodyConsent: View {
+    let model: OnboardingCoordinator
+    let editor: BodySettingsEditor
+    let isCurrent: () -> Bool
+    let proceed: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var policy: LegalPage?
+
+    var body: some View {
+        let version = model.policyVersion
+        DirectionBodyDetailsConsentSheet(busy: editor.isConfirmingProfileBodyConsent || model.isWorking,
+                                         error: .init(message: editor.profileBodyConsentError),
+                                         openPolicy: { if isCurrent() { policy = model.policyPage } },
+                                         allow: { allow(version) }, deferConsent: { dismiss() })
+            .safariSheet($policy)
+            .task {
+                guard isCurrent() else { return }
+                editor.beginProfileBodyConsent()
+                await model.loadPolicyIfMissing()
+            }
+            .onChange(of: version) { old, _ in if old != nil { dismiss() } }
+    }
+
+    private func allow(_ version: String?) {
+        guard let version else { return }
+        Task {
+            if await editor.confirmProfileBodyConsent(shown: version, using: model, isCurrent: isCurrent),
+               isCurrent(), model.policyVersion == version {
+                proceed()
+            }
         }
     }
 }

@@ -89,7 +89,7 @@ struct DirectionToday: View {
                         if state == .calibrating, let states {
                             DirectionCalibratingScore(night: states.calibrationNight, nights: states.calibrationNights)
                         } else {
-                            let comparison: String.LocalizationValue = state == .offline || state == .syncError
+                            let comparison = state == .offline || state == .syncError
                                 ? "last_sync_delta_vs_days" : "delta_vs_days"
                             DirectionTodayScores(data: data, recovery: true, comparison: comparison, prototype: states != nil)
                         }

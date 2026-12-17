@@ -7,9 +7,7 @@ struct DirectionActionButton: View {
     var bordered = false
     var quiet = false
     var busy = false
-    let disabledOpacity: Double
     let action: () -> Void
-    private let icon: DirectionIcon?
 
     @Environment(\.isEnabled) private var isEnabled
 
@@ -17,24 +15,20 @@ struct DirectionActionButton: View {
         self.init(text: Text(title, tableName: "Direction"), fill: fill, ink: ink, bordered: bordered, quiet: quiet, action: action)
     }
 
-    init(text: Text, fill: Color, ink: Color, bordered: Bool = false, quiet: Bool = false, busy: Bool = false,
-         icon: DirectionIcon? = nil, disabledOpacity: Double = 0.6, action: @escaping () -> Void) {
+    init(text: Text, fill: Color, ink: Color, bordered: Bool = false, quiet: Bool = false, busy: Bool = false, action: @escaping () -> Void) {
         title = text
         self.fill = fill
         self.ink = ink
         self.bordered = bordered
         self.quiet = quiet
         self.busy = busy
-        self.icon = icon
-        self.disabledOpacity = disabledOpacity
         self.action = action
     }
 
     var body: some View {
-        let button = Button(action: action) {
+        Button(action: action) {
             HStack(spacing: DirectionSpacing.cardGap) {
                 if busy { ProgressView().tint(ink).accessibilityHidden(true) }
-                if let icon { DirectionIconView(icon, size: 16).accessibilityHidden(true) }
                 title
             }
                 .directionText(quiet ? .bodyLMedium : .button)
@@ -49,33 +43,20 @@ struct DirectionActionButton: View {
                 }
                 .contentShape(Rectangle())
         }
-        Group {
-            if !isEnabled, disabledOpacity == 1 {
-                button.buttonStyle(DirectionActionButtonStyle())
-            } else {
-                button.buttonStyle(.plain)
-            }
-        }
-        .opacity(isEnabled && !busy ? 1 : disabledOpacity)
+        .buttonStyle(.plain)
+        .opacity(isEnabled && !busy ? 1 : 0.6)
         .disabled(busy)
     }
-}
-
-/// Draw the supplied disabled palette without the plain style's extra attenuation.
-private struct DirectionActionButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { configuration.label }
 }
 
 struct DirectionPrimaryButton: View {
     private let title: LocalizedStringKey
     private let comingSoon: Bool
-    private let disabledOpacity: Double
     private let action: () -> Void
 
-    init(_ title: LocalizedStringKey, comingSoon: Bool = false, disabledOpacity: Double = 0.6, action: @escaping () -> Void) {
+    init(_ title: LocalizedStringKey, comingSoon: Bool = false, action: @escaping () -> Void) {
         self.title = title
         self.comingSoon = comingSoon
-        self.disabledOpacity = disabledOpacity
         self.action = action
     }
 
@@ -92,8 +73,7 @@ struct DirectionPrimaryButton: View {
             .background(DirectionControlMetrics.activeTab, in: Capsule())
             .accessibilityElement(children: .combine)
         } else {
-            DirectionActionButton(text: Text(title, tableName: "Direction"), fill: DirectionColor.volt, ink: DirectionColor.carbon,
-                                  disabledOpacity: disabledOpacity, action: action)
+            DirectionActionButton(title: title, fill: DirectionColor.volt, ink: DirectionColor.carbon, action: action)
         }
     }
 }

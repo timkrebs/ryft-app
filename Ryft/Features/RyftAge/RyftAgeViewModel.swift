@@ -41,7 +41,7 @@ struct RyftAgePresentation: Equatable {
             guard answer.window != nil || (heldWeek != nil && heldWeek == served.history.first) else { return nil }
             content = .reading(.init(age: age, calendarAge: calendarAge, delta: delta,
                                      interval: interval, confidence: confidence, window: answer.window, heldWeek: heldWeek))
-        case .locked, RyftAgeStatus(rawValue: "not_enough_data"):
+        case .locked, .notEnoughData:
             switch answer.locked?.reason {
             case .birthYearMissing?: content = .birthYear
             case .notEnoughData?, nil:
@@ -186,56 +186,130 @@ final class RyftAgeViewModel {
     /// the answer and drops one still out; nothing shows until a fresh answer for the new basis (Codex round 1, 2).
     struct Basis: Equatable {
         let binding: AccountBinding
-        /// `ConsentState.withdrawnAt`, `withdrawalUnresolvedSince`: either one hides RYFT Age and asks nothing.
-        let withdrawnAt: Date?
-        let withdrawalUnresolvedSince: Date?
+        let ownsRecord: Bool
+        let isWithdrawn: Bool
         /// The stored `GET /v1/me`'s consent and birth year (RYFT's word, not an edit still on its way).
         let consent: Consent?
+        let policyVersion: String?
         let birthYear: Int?
+        let sex: Sex?
+        let weightKg: Double?
 
-        var isWithdrawn: Bool { withdrawnAt != nil || withdrawalUnresolvedSince != nil }
+    }
+
+    enum Availability: Equatable {
+        case hidden, loading, ready
+        case failed(requestID: String?)
     }
 
     private let env: AppEnvironment
     /// The stored user (`AppState.user`); nil in tests that don't need it.
     @ObservationIgnored private let storedUser: @MainActor () -> User?
     @ObservationIgnored private let refreshConsent: @MainActor (Date) async throws -> Bool
+    @ObservationIgnored private let offerConsent: @MainActor () -> Void
     private var lastAnswer: RyftAgePresentation?
     private var basis: Basis?
+    private var availability: Availability = .loading
+    private var consentRefused = false
+    private(set) var retryRevision = 0
     @ObservationIgnored private var generation = 0
-    @ObservationIgnored private var retryNotBefore: Date?
+    private var retryNotBefore: Duration?
+    /// Direction's one quiet retry after a `503` with `Retry-After` (the server's save lost its lock to a running sync):
+    /// until it has answered, the screen stays as it is. A success or a new basis allows the next one.
+    private enum QuietRetry { case unused, waiting, used }
+    private var quietRetry = QuietRetry.unused
+    /// The sync time the last request was sent for: a settled burst already covered by a read asks nothing.
+    @ObservationIgnored private var readSync: Date?
+    /// Longer than the gap between two pages of a history sync (1–3 s).
+    static let syncSettle = Duration.seconds(5)
+    /// With no reading on screen, a longer hold shows the failed card instead of an endless "loading".
+    static let longestQuietLoading = 10
 
     init(env: AppEnvironment, storedUser: @escaping @MainActor () -> User? = { nil },
-         refreshConsent: @escaping @MainActor (Date) async throws -> Bool = { _ in false }) {
+         refreshConsent: @escaping @MainActor (Date) async throws -> Bool = { _ in false },
+         offerConsent: @escaping @MainActor () -> Void = {}) {
         self.env = env
         self.storedUser = storedUser
         self.refreshConsent = refreshConsent
+        self.offerConsent = offerConsent
     }
 
     /// The basis now. The screen's load task is keyed on it, so a change reloads (and clears) at once.
     var currentBasis: Basis {
-        let user = storedUser()
-        return Basis(binding: AccountBinding(env), withdrawnAt: env.consent.withdrawnAt,
-                     withdrawalUnresolvedSince: env.consent.withdrawalUnresolvedSince,
-                     consent: user?.consent, birthYear: user?.birthYear)
+        let ownsRecord = env.reads.ownsRecord
+        let user = ownsRecord ? storedUser() : nil
+        let consent = ownsRecord ? env.confirmedConsent() : nil
+        return Basis(binding: AccountBinding(env), ownsRecord: ownsRecord,
+                     isWithdrawn: env.consentWithdrawn || env.consent.withdrawalUnresolvedSince != nil,
+                     consent: consent, policyVersion: env.consent.latestPolicyVersion ?? consent?.policyVersion,
+                     birthYear: user?.birthYear, sex: user?.sex, weightKg: user?.weightKg)
     }
 
     var presentation: RyftAgePresentation? {
-        guard env.ageEnabled, let basis, basis == currentBasis, !basis.isWithdrawn else { return nil }
+        guard let basis, basis == currentBasis, canRead(basis) else { return nil }
         return lastAnswer
+    }
+
+    var entryAvailability: Availability {
+        let current = currentBasis
+        guard canRead(current) else { return .hidden }
+        if basis == current { return availability }
+        return env.isDemo || env.connectivity.isOnline ? .loading : .failed(requestID: nil)
+    }
+
+    private func canRead(_ basis: Basis) -> Bool {
+        guard env.ageEnabled, basis.ownsRecord, !basis.isWithdrawn, !env.auth.isLeaving,
+              !env.auth.isDeletingAccount else { return false }
+        if basis.binding.demo { return true }
+        let version = basis.consent?.policyVersion
+        return ConsentState.namesRyftAge(version) && (basis.policyVersion == nil || basis.policyVersion == version)
     }
 
     func forget() {
         generation += 1
         lastAnswer = nil
+        availability = .loading
+        consentRefused = false
         basis = nil
         retryNotBefore = nil
+        quietRetry = .unused
+        readSync = nil
     }
 
-    func load() async {
+    func retry() { retryRevision += 1 }
+
+    /// The quiet retry and the visible failed card ask again when the hold ends. A reading marked stale waits for the
+    /// next load.
+    var retryDeadline: Duration? {
+        guard basis == currentBasis, env.isDemo || env.connectivity.isOnline else { return nil }
+        if quietRetry == .waiting, entryAvailability != .hidden { return retryNotBefore }
+        guard lastAnswer == nil, case .failed = entryAvailability else { return nil }
+        return retryNotBefore
+    }
+
+    /// Reads again once a burst of syncs has settled. The view's task is keyed on the sync time, so each further page
+    /// cancels this wait and starts it over: one read for the burst, not one per page.
+    func loadAfterSync(_ sync: Date?) async {
+        guard sync != readSync else { return }
+        do { try await env.clock.sleep(untilUptime: env.clock.uptime() + Self.syncSettle) } catch { return }
+        guard !Task.isCancelled, sync != readSync else { return }
+        await load(syncedTo: sync, retriesQuietly: true)
+    }
+
+    func waitToRetry(at deadline: Duration) async {
+        do {
+            try await env.clock.sleep(untilUptime: deadline)
+            guard !Task.isCancelled, retryDeadline == deadline else { return }
+            retry()
+        } catch { return }
+    }
+
+    /// `retriesQuietly`: the caller also runs `waitToRetry(at:)` (Direction), so a `503` with `Retry-After` may wait for
+    /// its retry before anything on screen changes.
+    func load(syncedTo sync: Date? = nil, retriesQuietly: Bool = false) async {
         guard !Task.isCancelled else { return }
         let requestBasis = currentBasis
-        guard env.ageEnabled, !requestBasis.isWithdrawn else {
+        guard canRead(requestBasis) else {
             forget()
             return
         }
@@ -243,41 +317,85 @@ final class RyftAgeViewModel {
             forget()
             basis = requestBasis
         }
-        generation += 1
-        let request = generation
+        guard !consentRefused else { return }
         guard env.isDemo || env.connectivity.isOnline else {
+            if availability == .loading { availability = .failed(requestID: nil) }
             lastAnswer?.isStale = true
             return
         }
-        if let retryNotBefore, env.clock.now() < retryNotBefore { return }
+        if let retryNotBefore, env.clock.uptime() < retryNotBefore { return }
+        retryNotBefore = nil
+        if quietRetry == .waiting { quietRetry = .used }
+        readSync = sync
+        generation += 1
+        let request = generation
+        if case .failed = availability { availability = .loading }
+        let api = requestBasis.binding.demo ? env.demoAPI : env.liveAPI
 
         do {
             // One attempt: this model handles backoff itself, without the app-wide retry banner.
-            let answer = try await APIClient.$singleAttempt.withValue(true) { try await env.api.age() }
-            guard request == generation, requestBasis == currentBasis, env.ageEnabled, !Task.isCancelled else { return }
+            let answer = try await APIClient.$singleAttempt.withValue(true) {
+                if requestBasis.binding.demo { return try await api.age() }
+                return try await env.auth.withBoundAccount(requestBasis.binding) {
+                    try await APIClient.$ageRequestAllowed.withValue({
+                        request == self.generation && requestBasis == self.currentBasis && self.canRead(requestBasis)
+                    }) {
+                        try await api.age()
+                    }
+                }
+            }
+            guard request == generation, requestBasis == currentBasis, canRead(requestBasis), !Task.isCancelled else { return }
             lastAnswer = RyftAgePresentation(answer, at: env.clock.now())
+            availability = lastAnswer == nil ? .hidden : .ready
             retryNotBefore = nil
+            quietRetry = .unused
         } catch {
-            guard request == generation, requestBasis == currentBasis, env.ageEnabled,
+            guard request == generation, requestBasis == currentBasis, canRead(requestBasis),
                   !Task.isCancelled, FailureKind.of(error) != .cancelled else { return }
+            let apiError = error as? APIError
+            let requestID = apiError?.requestID ?? (error as? CodedAgeNotFound)?.requestID
             // No answer, a timeout, 408, 429 or 5xx: keep this session's answer, marked stale. Anything else
             // (404, every 403, a decode failure…) leaves no trace.
             guard FailureKind.of(error) == .transient else {
                 lastAnswer = nil
                 retryNotBefore = nil
-                if (error as? APIError)?.gate == .consentRequired, !requestBasis.binding.demo {
-                    let refusedAt = env.clock.now()
-                    _ = try? await env.consent.fetchConfig()
-                    guard requestBasis.binding.isCurrent(in: env), !Task.isCancelled else { return }
-                    _ = try? await refreshConsent(refusedAt)
+                if apiError?.gate == .consentRequired {
+                    availability = .hidden
+                    consentRefused = true
+                    if !requestBasis.binding.demo {
+                        // Refreshing consent can change the view's load key and cancel its task.
+                        let refusedAt = env.clock.now()
+                        await Task { await revalidateConsent(requestBasis.binding, refusedAt: refusedAt) }.value
+                    }
+                } else {
+                    availability = apiError?.status == 404 && apiError?.code == nil ? .hidden : .failed(requestID: requestID)
                 }
                 return
             }
-            if let status = (error as? APIError)?.status, status == 429 || status == 503 {
+            if let status = apiError?.status, status == 429 || status == 503 {
                 let seconds = RetryPolicy.retryAfter(error) ?? 5
-                retryNotBefore = env.clock.now().addingTimeInterval(TimeInterval(seconds))
+                retryNotBefore = env.clock.uptime() + .seconds(seconds)
             }
+            if retriesQuietly, quietRetry == .unused, apiError?.status == 503, let hold = RetryPolicy.retryAfter(error),
+               lastAnswer != nil || hold <= Self.longestQuietLoading {
+                quietRetry = .waiting
+                return
+            }
+            if lastAnswer == nil, availability != .hidden { availability = .failed(requestID: requestID) }
             lastAnswer?.isStale = true
         }
+    }
+
+    private func revalidateConsent(_ binding: AccountBinding, refusedAt: Date) async {
+        func isCurrent() -> Bool {
+            binding.isCurrent(in: env) && env.ageEnabled && !env.auth.isLeaving && !env.auth.isDeletingAccount
+                && !env.consentWithdrawn && env.consent.withdrawalUnresolvedSince == nil
+        }
+        guard isCurrent() else { return }
+        let config = try? await env.consent.fetchConfig()
+        guard isCurrent(), (try? await refreshConsent(refusedAt)) == true, isCurrent(),
+              config?.privacyPolicyVersion != nil,
+              ConsentState.namesRyftAge(env.consent.latestPolicyVersion), env.consent.policyConsentCanHelp() else { return }
+        offerConsent()
     }
 }

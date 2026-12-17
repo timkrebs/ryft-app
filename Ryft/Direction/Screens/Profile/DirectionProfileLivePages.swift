@@ -11,7 +11,6 @@ struct DirectionProfilePrivacy {
     let detail: String?
     let consentActions: [DirectionProfileAction]
     let withdraw: DirectionProfileAction
-    let analytics: Text?
     let analyticsDetail: String
     let crashReports: Text
     let crashDetail: String
@@ -32,13 +31,32 @@ struct DirectionProfileNotifications {
     }
 
     let categories: [Category]
+    let windDown: DirectionProfileReminder?
     let saving: Bool
     let permission: DirectionProfileAction?
     let note: String?
-    let edits: [DirectionProfileEdit]
     let failure: String?
     let retry: DirectionProfileAction?
     let load: () async -> Void
+}
+
+struct DirectionProfileReminder {
+    let minutes: Int
+    let isOn: Bool
+    let set: (Bool) async -> String?
+}
+
+struct DirectionProfileSchedule {
+    let bedtime: Int?
+    let bedtimeEdit: DirectionProfileEdit?
+    let wake: DirectionProfileEdit
+    let reminder: DirectionProfileReminder?
+    let alarm: DirectionProfileEdit?
+    let perDayEditor: (() -> AnyView)?
+    let setWake: (Int) -> Void
+    let sleepForDialAdjustment: (Duration) async throws -> Void
+    let note: String?
+    let turnOff: DirectionProfileScheduleExit?
 }
 
 struct DirectionProfileScheduleExit {
@@ -46,24 +64,6 @@ struct DirectionProfileScheduleExit {
     let confirmation: Text
     let message: Text
     let action: DirectionProfileAction
-}
-
-struct DirectionProfileTraining {
-    let autoAdvance: Binding<Bool>
-    let autoAdvanceDetail: String
-    let layout: DirectionProfileEdit
-    let export: Binding<Bool>
-    let exportHelp: DirectionProfileAction?
-
-    // swiftlint:disable:next unneeded_synthesized_initializer
-    init(autoAdvance: Binding<Bool>, autoAdvanceDetail: String, layout: DirectionProfileEdit,
-         export: Binding<Bool>, exportHelp: DirectionProfileAction?) {
-        self.autoAdvance = autoAdvance
-        self.autoAdvanceDetail = autoAdvanceDetail
-        self.layout = layout
-        self.export = export
-        self.exportHelp = exportHelp
-    }
 }
 
 struct DirectionProfileLivePages {
@@ -76,9 +76,9 @@ struct DirectionProfileLivePages {
     let goalFailure: String?
     let retryGoal: DirectionProfileAction?
     let selectGoal: (String) -> Void
-    let accountNameTitle: Text?
     let timeZone: DirectionProfileEdit
     let signInMethods: DirectionProfileAction?
+    let loadSignInMethods: () async -> Void
     let logOut: DirectionProfileAction
     let logOutHoldReason: String?
     let accountError: String?
@@ -86,20 +86,11 @@ struct DirectionProfileLivePages {
     let privacy: DirectionProfilePrivacy
     let notifications: DirectionProfileNotifications
     let notificationsEnabled: Bool?
-    let bedtime: Int?
-    let wake: Int?
     let bedtimeSummary: String?
-    let schedule: [DirectionProfileEdit]
-    let scheduleNote: String?
-    let turnOffSchedule: DirectionProfileScheduleExit?
+    let schedule: DirectionProfileSchedule?
     let units: String
     let language: String
-    let numerals: DirectionProfileEdit
-    let training: DirectionProfileTraining
     var developerFlags: (() -> Void)?
-    var journal: ((@escaping () -> Void) -> AnyView)?
-    var contactSupport: ((String) -> Void)?
-    var shareSyncLog: (() -> Void)?
 }
 
 extension DirectionProfilePage {
@@ -108,9 +99,10 @@ extension DirectionProfilePage {
         case .body:
             group("about_you") { editRows(live.body) }
             group("baselines") { editRows(live.baselines) }.padding(.top, metrics.detailSectionGap)
+            note("used_for_heart_rate_zones_your_sleep_need_an")
             profileError(live.bodyNote)
         case .goal:
-            if live.goals.isEmpty { DirectionUnwiredNotice(comingSoon: false) } else { liveGoals(live) }
+            if live.goals.isEmpty { note("live_not_available") } else { liveGoals(live) }
         case .account:
             liveAccount(live)
         case .privacy:
@@ -118,105 +110,110 @@ extension DirectionProfilePage {
         case .notifications:
             liveNotifications(live.notifications)
         case .bedtime:
-            if live.schedule.isEmpty { DirectionUnwiredNotice(comingSoon: true) } else { liveBedtime(live) }
+            if let schedule = live.schedule { liveBedtime(schedule) } else { DirectionUnwiredNotice(comingSoon: true) }
         case .units:
             units
         case .legal:
-            DirectionGateLink(title: live.privacy.policy.title, action: live.privacy.policy.run)
-                .accessibilityIdentifier("direction.profile.policy")
+            legal
+        case .whatsNew:
+            whatsNew
+        case .scores:
+            scores
+        case .help:
+            help
+        case .advanced:
+            advanced
         case .devices:
             if let data = profile.devices { liveDevices(data) }
         case .appleHealth:
             if let data = profile.devices { liveAppleHealth(data) }
-        case .help:
-            help
-        case .training:
-            liveTraining(live.training)
-        case .journal, .advanced, .whatsNew, .scores, .appIcon:
+        case .training, .journal, .appIcon:
             DirectionUnwiredNotice(comingSoon: false)
         }
     }
 
-    @ViewBuilder private func liveTraining(_ training: DirectionProfileTraining) -> some View {
-        group {
-            liveToggle(Text("auto_advance", tableName: "Direction"),
-                       detail: training.autoAdvanceDetail, binding: training.autoAdvance, id: "training.autoAdvance").directionProfileDivider()
-            liveEditorRow(training.layout).directionProfileDivider()
-            liveToggle(Text("save_to_apple_health", tableName: "Direction"), detail: DirectionDetailFormat.text("strength_workouts"),
-                       binding: training.export, id: "training.export")
-        }
-        if let help = training.exportHelp {
-            DirectionGateLink(title: help.title, action: help.run)
-        }
-    }
-
     private func liveGoals(_ live: DirectionProfileLivePages) -> some View {
-        VStack(spacing: metrics.textInset) {
-            ForEach(live.goals) { goal in
-                DirectionSelectRow(text: goal.title, kind: .radio, selected: live.goalSelection == goal.id) { live.selectGoal(goal.id) }
-                    .disabled(live.goalSaving)
-                    .accessibilityIdentifier("direction.profile.goal." + goal.id)
+        VStack(alignment: .leading, spacing: 0) {
+            goalIntro
+            VStack(spacing: metrics.textInset) {
+                ForEach(live.goals) { goal in
+                    DirectionSelectRow(text: goal.title, kind: .radio, selected: live.goalSelection == goal.id) { live.selectGoal(goal.id) }
+                        .disabled(live.goalSaving)
+                        .accessibilityIdentifier("direction.profile.goal." + goal.id)
+                }
+                profileError(live.goalFailure, retry: live.retryGoal)
             }
-            profileError(live.goalFailure, retry: live.retryGoal)
+            .padding(.horizontal, DirectionSpacing.controlPadding - DirectionSpacing.cardPadding)
         }
-        .padding(.horizontal, DirectionSpacing.controlPadding - DirectionSpacing.cardPadding)
     }
 
     private func liveAccount(_ live: DirectionProfileLivePages) -> some View {
         VStack(spacing: metrics.detailSectionGap) {
             group {
-                if let title = live.accountNameTitle {
-                    DirectionSettingsRow(text: title, formattedValue: values.name, accessory: .readout)
-                        .directionProfileDivider()
-                }
-                if let email = values.email {
-                    DirectionSettingsRow("email", formattedValue: email, accessory: .readout)
-                        .accessibilityIdentifier("direction.profile.email")
-                        .directionProfileDivider()
-                }
-                liveEditorRow(live.timeZone)
+                DirectionSettingsRow("email", formattedValue: values.email ?? "—", accessory: .readout)
+                    .accessibilityIdentifier("direction.profile.email")
+                    .directionProfileDivider()
+                liveEditorRow(live.timeZone).directionProfileDivider()
                 if let signIn = live.signInMethods {
-                    actionRow(signIn, id: "signInMethods", value: values.signInProviders)
+                    actionRow(signIn, id: "signInMethods", value: values.signInProviders ?? "—")
                 }
             }
             group {
                 actionRow(live.logOut, id: "logOut")
                     .accessibilityHint(Text(String(live.logOutHoldReason ?? "")))
                     .directionProfileDivider()
-                actionRow(live.privacy.delete, id: "deleteAccount")
+                actionRow(live.privacy.delete, id: "deleteAccount", detail: "permanent_asks_you_to_confirm")
             }
             if let reason = live.logOutHoldReason {
                 Text(String(reason)).directionText(.caption).accessibilityHidden(true)
             }
             profileError(live.accountError, details: live.accountDetails)
         }
+        .task { await live.loadSignInMethods() }
     }
 
     private func livePrivacy(_ live: DirectionProfileLivePages) -> some View {
         let privacy = live.privacy
         return VStack(alignment: .leading, spacing: metrics.detailSectionGap) {
             group("consent") {
-                DirectionSettingsRow("health_data_processing", formattedValue: privacy.consent, accessory: .readout)
+                DirectionSettingsRow("health_data_processing", formattedValue: privacy.consent,
+                                     accessory: .chevron { showsConsentActions = true })
+                    .accessibilityActions {
+                        if !privacy.withdraw.disabled {
+                            Button(action: privacy.withdraw.run) { privacy.withdraw.title }
+                        }
+                    }
                     .accessibilityIdentifier("direction.profile.consent")
                     .directionProfileDivider()
-                ForEach(privacy.consentActions.indices, id: \.self) { index in
-                    actionRow(privacy.consentActions[index], id: "consentAction.\(index)").directionProfileDivider()
-                }
-                actionRow(privacy.withdraw, id: "withdrawConsent").directionProfileDivider()
-                actionRow(privacy.policy, id: "policy")
-            }
-            if let detail = privacy.detail { DirectionGateNote(text: Text(String(detail))).padding(.horizontal, metrics.textInset) }
-            profileError(privacy.error, details: privacy.errorDetails)
-            group {
-                if let analytics = privacy.analytics {
-                    liveToggle(analytics, detail: privacy.analyticsDetail, binding: profile.preferences.anonymousUsage, id: "analytics")
-                        .directionProfileDivider()
-                }
+                    .confirmationDialog(Text("health_data_processing", tableName: "Direction"), isPresented: $showsConsentActions,
+                                        titleVisibility: .visible) {
+                        ForEach(privacy.consentActions.indices, id: \.self) { index in
+                            let action = privacy.consentActions[index]
+                            if !action.disabled { Button(action: action.run) { action.title } }
+                        }
+                        if !privacy.withdraw.disabled {
+                            Button(role: .destructive) {
+                                showsConsentActions = false
+                                Task { @MainActor in
+                                    await Task.yield()
+                                    privacy.withdraw.run()
+                                }
+                            } label: { privacy.withdraw.title }
+                            .accessibilityIdentifier("direction.profile.withdrawConsent")
+                        }
+                        Button(action: privacy.policy.run) { privacy.policy.title }
+                    }
+                liveToggle(Text("anonymous_usage_data", tableName: "Direction"), detail: privacy.analyticsDetail,
+                           binding: profile.preferences.anonymousUsage, id: "analytics")
+                    .directionProfileDivider()
                 liveToggle(privacy.crashReports, detail: privacy.crashDetail, binding: profile.preferences.crashReports, id: "crashReports")
             }
+            note("withdrawing_consent_stops_all_syncing")
+            if let detail = privacy.detail { DirectionGateNote(text: Text(String(detail))).padding(.horizontal, metrics.textInset) }
+            profileError(privacy.error, details: privacy.errorDetails)
             group("your_data") {
-                actionRow(privacy.export, id: "export").directionProfileDivider()
-                actionRow(privacy.delete, id: "deleteAccount")
+                actionRow(privacy.export, id: "export", detail: "a_copy_of_everything_ryft_stores").directionProfileDivider()
+                actionRow(privacy.delete, id: "deleteAccount", detail: "permanent_asks_you_to_confirm")
             }
             profileError(privacy.exportError)
             profileError(live.accountError, details: live.accountDetails)
@@ -224,53 +221,115 @@ extension DirectionProfilePage {
     }
 
     private func liveNotifications(_ notifications: DirectionProfileNotifications) -> some View {
-        VStack(alignment: .leading, spacing: metrics.detailSectionGap) {
+        let morning = notifications.categories.first { $0.id == "MORNING_SCORE" }
+        let workout = notifications.categories.first { $0.id == "SESSION_SCORED" }
+        let other = notifications.categories.filter { $0.id != morning?.id && $0.id != workout?.id }
+        return VStack(alignment: .leading, spacing: metrics.detailSectionGap) {
+            if morning != nil || notifications.windDown != nil {
+                group("daily") {
+                    if let morning {
+                        categoryRow(morning, saving: notifications.saving).directionProfileDivider(after: notifications.windDown != nil)
+                    }
+                    if let reminder = notifications.windDown { windDownRow(reminder) }
+                }
+            }
+            group("activity") {
+                if let workout { categoryRow(workout, saving: notifications.saving).directionProfileDivider() }
+                DirectionSettingsRow("new_data", subtitle: DirectionDetailFormat.text("when_your_device_has_synced", locale: locale),
+                                     accessory: .chevron {}, comingSoon: true)
+                    .accessibilityIdentifier("direction.profile.notification.newData")
+            }
+            note("sounds_and_banners_are_managed_in_ios_settin")
+            if !other.isEmpty {
+                group {
+                    ForEach(other) { category in
+                        categoryRow(category, saving: notifications.saving).directionProfileDivider(after: category.id != other.last?.id)
+                    }
+                }
+            }
             if let permission = notifications.permission {
                 group { actionRow(permission, id: "notificationsPermission") }
             }
             if let note = notifications.note { DirectionGateNote(text: Text(String(note))).padding(.horizontal, metrics.textInset) }
-            if !notifications.categories.isEmpty {
-                group {
-                    ForEach(notifications.categories) { category in
-                        let id = "notification." + category.id
-                        Group {
-                            if let isOn = category.isOn {
-                                liveToggle(category.title, detail: category.detail, binding: isOn, id: id)
-                                    .disabled(notifications.saving)
-                            } else {
-                                DirectionSettingsRow(text: category.title, subtitle: category.detail, accessory: .readout)
-                            }
-                        }
-                        .directionProfileDivider(after: category.id != notifications.categories.last?.id)
-                    }
-                }
-            }
-            if !notifications.edits.isEmpty { group { editRows(notifications.edits) } }
+            profileError(windDownFailure)
             profileError(notifications.failure, retry: notifications.retry)
         }
         .task { await notifications.load() }
     }
 
-    private func liveBedtime(_ live: DirectionProfileLivePages) -> some View {
+    @ViewBuilder private func categoryRow(_ category: DirectionProfileNotifications.Category, saving: Bool) -> some View {
+        let id = "notification." + category.id
+        if let isOn = category.isOn {
+            liveToggle(category.title, detail: category.detail, binding: isOn, id: id).disabled(saving)
+        } else {
+            DirectionSettingsRow(text: category.title, subtitle: category.detail, formattedValue: "—", accessory: .readout)
+                .accessibilityIdentifier("direction.profile." + id)
+        }
+    }
+
+    private func windDownRow(_ reminder: DirectionProfileReminder) -> some View {
+        liveToggle(Text("wind_down_reminder", tableName: "Direction"),
+                   detail: DirectionDetailFormat.text("minutes_before_bedtime", locale: locale, DirectionDetailFormat.integer(reminder.minutes, locale: locale)),
+                   binding: Binding(get: { reminder.isOn }, set: { on in
+                       guard !savingWindDown else { return }
+                       savingWindDown = true
+                       Task {
+                           windDownFailure = await reminder.set(on)
+                           savingWindDown = false
+                       }
+                   }), id: "windDown")
+            .disabled(savingWindDown)
+    }
+
+    private func liveBedtime(_ schedule: DirectionProfileSchedule) -> some View {
         VStack(alignment: .leading, spacing: metrics.dialGap) {
-            if let bedtime = live.bedtime, let wake = live.wake {
+            if let bedtime = schedule.bedtime, let wake = Int(schedule.wake.draft) {
                 DirectionCard {
-                    DirectionSleepDial(bedtime: .constant(bedtime), wake: .constant(wake), inBed: true, isEditable: false)
-                        .frame(maxWidth: .infinity).padding(.vertical, metrics.dialInset)
+                    if schedule.perDayEditor != nil {
+                        Button { showsPerDaySchedule = true } label: {
+                            DirectionSleepDial(bedtime: .constant(bedtime), wake: .constant(wake), inBed: true, isEditable: false)
+                                .frame(maxWidth: .infinity).padding(.vertical, metrics.dialInset)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("bedtime_and_wake", tableName: "Direction"))
+                        .accessibilityValue(Text(String(DirectionDetailFormat.text("sleep_time_range", locale: locale,
+                                                                                 DirectionDetailFormat.clock(minutes: bedtime),
+                                                                                 DirectionDetailFormat.clock(minutes: wake)))))
+                    } else {
+                        liveSleepDial(bedtime: bedtime, wake: wake, schedule: schedule)
+                            .frame(maxWidth: .infinity).padding(.vertical, metrics.dialInset)
+                    }
                 }
             }
             group {
-                DirectionSettingsRow("bedtime", formattedValue: live.bedtime.map { DirectionDetailFormat.clock(minutes: $0) },
-                                     accessory: .readout)
-                    .directionProfileDivider()
-                if let wake = live.wake {
-                    DirectionSettingsRow("wake", formattedValue: DirectionDetailFormat.clock(minutes: wake), accessory: .readout)
-                        .directionProfileDivider()
+                let hasTrailingRow = schedule.reminder != nil || schedule.alarm != nil
+                if let bedtime = schedule.bedtimeEdit {
+                    if schedule.perDayEditor != nil {
+                        DirectionSettingsRow("bedtime", formattedValue: bedtime.value, accessory: .chevron { showsPerDaySchedule = true })
+                            .directionProfileDivider()
+                    } else {
+                        liveEditorRow(bedtime).directionProfileDivider()
+                    }
+                } else {
+                    DirectionSettingsRow("bedtime", formattedValue: "—", accessory: .readout).directionProfileDivider()
                 }
-                editRows(live.schedule)
+                if schedule.perDayEditor != nil {
+                    DirectionSettingsRow("wake", formattedValue: schedule.wake.value, accessory: .chevron { showsPerDaySchedule = true })
+                        .accessibilityIdentifier("direction.profile.wake")
+                        .directionProfileDivider(after: hasTrailingRow)
+                } else {
+                    liveEditorRow(schedule.wake).directionProfileDivider(after: hasTrailingRow)
+                }
+                if let reminder = schedule.reminder {
+                    windDownRow(reminder).directionProfileDivider(after: schedule.alarm != nil)
+                }
+                if let alarm = schedule.alarm { liveEditorRow(alarm) }
             }
-            if let note = live.scheduleNote { DirectionGateNote(text: Text(String(note))).padding(.horizontal, metrics.textInset) }
-            if let turnOff = live.turnOffSchedule {
+            wrappingNote("suggested_from_your_sleep_need_drag_the_hand")
+            profileError(schedule.note)
+            profileError(windDownFailure)
+            if let turnOff = schedule.turnOff {
                 group {
                     DirectionSettingsRow(text: turnOff.rowTitle, accessory: .chevron { confirmsScheduleExit = true })
                         .confirmationDialog(turnOff.confirmation, isPresented: $confirmsScheduleExit, titleVisibility: .visible) {
@@ -278,6 +337,18 @@ extension DirectionProfilePage {
                         } message: { turnOff.message }
                 }
             }
+        }
+        .sheet(isPresented: $showsPerDaySchedule) { schedule.perDayEditor?().directionPresented() }
+    }
+
+    private func liveSleepDial(bedtime: Int, wake: Int, schedule: DirectionProfileSchedule) -> some View {
+        let need = DirectionSleepClock.duration(from: bedtime, to: wake)
+        let wakeBinding = Binding(get: { draftDialWake ?? wake }, set: { draftDialWake = $0 })
+        let bedtimeBinding = Binding(get: { DirectionSleepClock.wrapped(wakeBinding.wrappedValue - need) },
+                                     set: { wakeBinding.wrappedValue = DirectionSleepClock.wrapped($0 + need) })
+        return DirectionSleepDial(bedtime: bedtimeBinding, wake: wakeBinding, inBed: true, sleepForAdjustment: schedule.sleepForDialAdjustment) {
+            if let minute = draftDialWake, minute != wake { schedule.setWake(minute) }
+            draftDialWake = nil
         }
     }
 
@@ -294,8 +365,9 @@ extension DirectionProfilePage {
         }
     }
 
-    private func actionRow(_ action: DirectionProfileAction, id: String, value: String? = nil) -> some View {
-        DirectionSettingsRow(text: action.title, formattedValue: value, accessory: .chevron(action.run))
+    private func actionRow(_ action: DirectionProfileAction, id: String, value: String? = nil, detail: String? = nil) -> some View {
+        DirectionSettingsRow(text: action.title, subtitle: detail.map { DirectionDetailFormat.text($0, locale: locale) },
+                             formattedValue: value, accessory: .chevron(action.run))
             .disabled(action.disabled)
             .accessibilityIdentifier("direction.profile." + id)
     }
@@ -305,7 +377,7 @@ extension DirectionProfilePage {
             .accessibilityIdentifier("direction.profile." + id)
     }
 
-    @ViewBuilder private func profileError(_ message: String?, details: String? = nil, retry: DirectionProfileAction? = nil) -> some View {
+    @ViewBuilder func profileError(_ message: String?, details: String? = nil, retry: DirectionProfileAction? = nil) -> some View {
         if let message {
             DirectionGateError(message: message, details: details, detailsTitle: Text("profile_details", tableName: "Direction"))
                 .accessibilityIdentifier("direction.profile.error")

@@ -258,8 +258,7 @@ protocol HealthStore: AnyObject {
     /// A strength workout RYFT logged, as an `HKWorkout`: start, end, brand "RYFT" and the
     /// session's id as its external UUID. No heart-rate samples: the watch records those.
     /// Once per session, and not when the watch (or another app) recorded it.
-    @MainActor
-    func saveStrengthWorkout(sessionID: UUID, start: Date, end: Date, ifCurrent: @MainActor () -> Bool) async throws -> WorkoutSaveResult
+    func saveStrengthWorkout(sessionID: UUID, start: Date, end: Date) async throws -> WorkoutSaveResult
     /// RYFT's workouts since `since` that another app or the watch recorded too (the watch's
     /// ended after the session): deleted, so Fitness lists each once. How many.
     func removeOwnWorkoutsRecordedElsewhere(since: Date) async throws -> Int
@@ -501,8 +500,7 @@ extension HealthKitManager: HealthStore {
 
     var canWriteWorkouts: Bool { store.authorizationStatus(for: workoutType) == .sharingAuthorized }
 
-    @MainActor
-    func saveStrengthWorkout(sessionID: UUID, start: Date, end: Date, ifCurrent: @MainActor () -> Bool) async throws -> WorkoutSaveResult {
+    func saveStrengthWorkout(sessionID: UUID, start: Date, end: Date) async throws -> WorkoutSaveResult {
         let session = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: [sessionID.uuidString])
         let ours = NSCompoundPredicate(andPredicateWithSubpredicates: [session, HKQuery.predicateForObjects(from: .default())])
         if try await !workouts(ours, limit: 1).isEmpty { return .alreadySaved }
@@ -515,7 +513,6 @@ extension HealthKitManager: HealthStore {
             try await builder.addMetadata([HKMetadataKeyWorkoutBrandName: "RYFT",
                                            HKMetadataKeyExternalUUID: sessionID.uuidString])
             try await builder.endCollection(at: end)
-            guard ifCurrent() else { throw CancellationError() }
             _ = try await builder.finishWorkout()
         } catch {
             builder.discardWorkout()
@@ -712,6 +709,11 @@ final class MockHealthStore: HealthStore, @unchecked Sendable {
         get { locked { _allowsWorkoutWrites } }
         set { locked { _allowsWorkoutWrites = newValue } }
     }
+    var beforeWorkoutWriteAccess: (@Sendable () async -> Void)? {
+        get { locked { _beforeWorkoutWriteAccess } }
+        set { locked { _beforeWorkoutWriteAccess = newValue } }
+    }
+
     var writeRequests: Int { locked { _writeRequests } }
     var savedWorkouts: [(sessionID: UUID, start: Date, end: Date)] { locked { _savedWorkouts } }
     /// Other sources' strength workouts.
@@ -719,25 +721,23 @@ final class MockHealthStore: HealthStore, @unchecked Sendable {
         get { locked { _otherWorkouts } }
         set { locked { _otherWorkouts = newValue } }
     }
+    private var _beforeWorkoutWriteAccess: (@Sendable () async -> Void)?
     private var _allowsWorkoutWrites = true
     private var _writeRequests = 0
     private var _savedWorkouts: [(sessionID: UUID, start: Date, end: Date)] = []
     private var _otherWorkouts: [DateInterval] = []
     var canWriteWorkouts: Bool { locked { _writeRequests > 0 && _allowsWorkoutWrites } }
-    @MainActor var beforeWorkoutSave: (() async throws -> Void)?
 
     func requestWorkoutWriteAccess() async throws -> Bool {
-        locked {
+        await beforeWorkoutWriteAccess?()
+        return locked {
             _writeRequests += 1
             return _allowsWorkoutWrites
         }
     }
 
-    @MainActor
-    func saveStrengthWorkout(sessionID: UUID, start: Date, end: Date, ifCurrent: @MainActor () -> Bool) async throws -> WorkoutSaveResult {
-        try await beforeWorkoutSave?()
-        guard ifCurrent() else { throw CancellationError() }
-        return locked {
+    func saveStrengthWorkout(sessionID: UUID, start: Date, end: Date) async throws -> WorkoutSaveResult {
+        locked {
             if _savedWorkouts.contains(where: { $0.sessionID == sessionID }) { return .alreadySaved }
             let session = DateInterval(start: start, end: end)
             if _otherWorkouts.contains(where: { StrengthOverlap.covers($0, session: session) }) { return .recordedElsewhere }

@@ -5,15 +5,6 @@ struct DirectionDeviceSource {
     let origin: String
     let lastSeen: Date
     let samples: Int?
-    let icon: DirectionIcon
-
-    init(name: String, origin: String, lastSeen: Date, samples: Int?, icon: DirectionIcon = .watch) {
-        self.name = name
-        self.origin = origin
-        self.lastSeen = lastSeen
-        self.samples = samples
-        self.icon = icon
-    }
 }
 
 struct DirectionHealthStream {
@@ -26,10 +17,13 @@ struct DirectionDevicesData {
     let streams: [DirectionHealthStream]
     let sourceStatus: String?
     let lastSync: String?
+    let syncHeadline: String
+    let allSynced: Bool
     let syncing: Bool
     let canSync: Bool
     let syncError: String?
     let syncDetails: String?
     let sync: () async -> Void
+    let addDevice: (() -> AnyView)?
     let openHealth: () -> Void
 }

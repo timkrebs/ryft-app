@@ -17,7 +17,6 @@ enum DirectionCoverMetrics {
     static let pagerLeading: CGFloat = 56 - 44 // 133:1242, after the previous-day target
     static let pagerTrailing: CGFloat = 8
     static let muscleTextInset: CGFloat = 42
-    static let muscleRowDot: CGFloat = 12 // 133:1233
 
     // 133:1295–1413.
     static let chipHeight: CGFloat = 36

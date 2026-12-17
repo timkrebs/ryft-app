@@ -20,9 +20,7 @@ struct DirectionTrainLoad: View {
                     DirectionMetricTile(activeEnergyTile)
                 }
                 DirectionDetailPair {
-                    if data.vo2 != nil {
-                        DirectionMetricTile(vo2MaxTile)
-                    }
+                    DirectionMetricTile(vo2MaxTile)
                     DirectionMetricTile(hrRecoveryTile)
                 }
             }
@@ -36,45 +34,33 @@ struct DirectionTrainLoad: View {
         }
     }
 
-    private func delta(_ percent: Int?, coverage: String) -> String {
-        percent.map { format.percentChange($0, locale: locale) } ?? coverage
-    }
-
-    private func integer(_ value: Int?) -> String {
-        value.map { format.integer($0, locale: locale) } ?? "—"
-    }
-
     private var activeTimeTile: DirectionDetailMetric {
-        .init(title: "active_time", icon: .clock, value: data.activeTime?.formatted(.time(pattern: .hourMinute)) ?? "—",
-              unit: data.activeTime == nil ? "" : format.text("unit_h"), delta: delta(data.timeDelta, coverage: data.timeCoverage),
-              state: data.timeDelta == nil ? nil : .recovery)
+        .init(title: "active_time", icon: .clock, value: data.activeTime.formatted(.time(pattern: .hourMinute)),
+              unit: format.text("unit_h"), delta: format.percentChange(data.timeDelta, locale: locale), state: .recovery)
     }
 
     private var activeEnergyTile: DirectionDetailMetric {
-        .init(title: "active_energy", icon: .flame, value: integer(data.activeEnergy),
-              unit: data.activeEnergy == nil ? "" : format.text("unit_kcal"), delta: delta(data.energyDelta, coverage: data.energyCoverage),
-              state: data.energyDelta == nil ? nil : .recovery)
+        .init(title: "active_energy", icon: .flame, value: format.integer(data.activeEnergy, locale: locale),
+              unit: format.text("unit_kcal"), delta: format.percentChange(data.energyDelta, locale: locale), state: .recovery)
     }
 
     private var vo2MaxTile: DirectionDetailMetric {
-        .init(title: "vo2_max", icon: .wind, value: data.vo2.map { format.decimal($0, locale: locale) } ?? "—",
-              unit: format.text("oxygen_uptake_unit"), delta: data.vo2Change ?? "", state: nil)
+        .init(title: "vo2_max", icon: .wind, value: data.vo2.formatted(), unit: format.text("oxygen_uptake_unit"), delta: "", state: nil)
     }
 
     private var hrRecoveryTile: DirectionDetailMetric {
-        .init(title: "hr_recovery", icon: .heart, value: integer(data.hrRecovery), unit: data.hrRecovery == nil ? "" : format.text("unit_bpm"),
-              delta: data.hrDelta.map { format.signed($0, locale: locale) } ?? "", state: data.hrDelta == nil ? nil : .recovery)
+        .init(title: "hr_recovery", icon: .heart, value: data.hrRecovery.formatted(), unit: format.text("unit_bpm"),
+              delta: format.signed(data.hrDelta, locale: locale), state: .recovery)
     }
 
     private var totalSetsTile: DirectionDetailMetric {
-        .init(title: "total_sets", icon: .dumbbell, value: integer(data.sets), unit: "",
-              delta: data.sets == nil ? "" : format.text("day_count", data.comparisonDays), state: nil)
+        .init(title: "total_sets", icon: .dumbbell, value: data.sets.formatted(), unit: "",
+              delta: format.text("day_count", data.comparisonDays), state: nil)
     }
 
     private var volumeTile: DirectionDetailMetric {
-        .init(title: "volume", icon: .chart, value: data.volume.map { format.decimal($0, locale: locale) } ?? "—",
-              unit: data.volume == nil ? "" : UnitMass.kilograms.symbol,
-              delta: delta(data.volumeDelta, coverage: data.volumeCoverage), state: data.volumeDelta == nil ? nil : .recovery)
+        .init(title: "volume", icon: .chart, value: format.integer(data.volume, locale: locale), unit: UnitMass.kilograms.symbol,
+              delta: format.percentChange(data.volumeDelta, locale: locale), state: .recovery)
     }
 
     private func section(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
@@ -103,17 +89,14 @@ struct DirectionTrainLoad: View {
                         Spacer()
                         DirectionIconView(.right, size: DirectionSurfaceMetrics.smallIcon).foregroundStyle(DirectionColor.inactive).accessibilityHidden(true)
                     }
-                    DirectionDetailState(dial.status ?? format.text(dial.state), tint: dial.tint, style: .cardTitle)
+                    DirectionDetailState(format.text(dial.state), tint: dial.tint, style: .cardTitle)
                 }.frame(minHeight: metrics.loadTop - metrics.cardTop, alignment: .top)
                 VStack(spacing: 0) {
-                    DirectionLoadDial(dial.title, value: dial.value.map { format.decimal($0, locale: locale) } ?? "—", position: dial.position, domain: 0...1,
+                    DirectionLoadDial(dial.title, value: dial.value.formatted(), position: dial.position, domain: 0...1,
                                       optimal: dial.band, tint: dial.tint, compact: true)
-                    if let optimal = dial.optimal {
-                        Text(String(format.text("optimal_load_range", format.decimal(optimal.lowerBound, locale: locale),
-                                                format.decimal(optimal.upperBound, locale: locale))))
-                            .directionText(.small).foregroundStyle(DirectionColor.muted)
-                            .padding(.top, metrics.loadCaptionTop - metrics.loadDiameter)
-                    }
+                    Text(String(format.text("optimal_load_range", dial.optimal.lowerBound.formatted(), dial.optimal.upperBound.formatted())))
+                        .directionText(.small).foregroundStyle(DirectionColor.muted)
+                        .padding(.top, metrics.loadCaptionTop - metrics.loadDiameter)
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -129,15 +112,12 @@ struct DirectionTrainLoad: View {
                 Spacer()
                 DirectionIconView(.right, size: DirectionSurfaceMetrics.smallIcon).foregroundStyle(DirectionColor.inactive).accessibilityHidden(true)
             }.padding(.bottom, DirectionSurfaceMetrics.tileGap)
-            if data.freshness.isEmpty {
-                DirectionMeasurementText(value: nil).directionText(.small).foregroundStyle(DirectionColor.muted)
-            }
             Grid(horizontalSpacing: metrics.cardInset, verticalSpacing: 0) {
-                ForEach(Array(stride(from: 0, to: data.freshness.count, by: 2)), id: \.self) { first in
+                ForEach([0, 2], id: \.self) { first in
                     GridRow {
-                        ForEach(first..<min(first + 2, data.freshness.count), id: \.self) { index in
+                        ForEach(first..<(first + 2), id: \.self) { index in
                             let row = data.freshness[index]
-                            let value = DirectionDetailFormat.percent(row.percent, locale: locale)
+                            let value = row.percent.formatted() + " " + NumberFormatter().percentSymbol
                             VStack(spacing: 0) {
                                 // 133:1063 / 133:1068: the percentages are Direction/Small.
                                 DirectionDetailHeading(row.title, note: value, style: .labelMedium, noteStyle: .small)

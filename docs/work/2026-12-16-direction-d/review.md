@@ -1,0 +1,145 @@
+# Package D · lead review log
+
+Each Codex task's diff is verified by the lead: gate lines, captures against frames, and the review classes.
+
+## D1 · Profile root, More, resources
+code-reviewer (read-only, on the near-final diff) found nothing blocking. These go back to Codex as D1b:
+1. Legal: the live page still shows Figma's "Placeholder" paragraph, which falsely says the page loads the full legal
+   text. Draw it only in the Debug prototype. Paragraphs 1–3 are Figma's summaries; the owner decides whether they ship.
+2. Apple Health "Connected" uses `canWriteWorkouts`, which is the write permission. Use: asked + a HealthKit source with
+   data; otherwise `healthStatusText`.
+3. "Share sync log" copies silently. Show "Copied" (the existing `copied` state). The label is the frame's; keep it.
+4. A refused workout-write permission flips the switch back silently. Show the existing `HealthWriteAccessHint`
+   (exception 2).
+5. The Profile root shows only the loading page while `/v1/me` fails, so Log out, withdraw and delete can't be reached
+   (class 7). After the first failure, show the root with "—".
+6. ReportProblemView: base the title on `model.category`, not on `initialCategory`.
+7. Request ID: add a Copy context menu with the full ID.
+
+security-privacy-reviewer found nothing blocking. Rescore now goes through `withBoundAccount`, the `UserDefaults`
+subclass is replaced by a seam, and the device ID shows with "…". All of these went into D1b.
+
+**Lead verification.** `make lint` passes. The strict build passes: `** TEST BUILD SUCCEEDED **`. The tests run serially
+because the parallel runner hides the messages; 188 tests in 10 suites:
+- First run: two failures from `MisuseRecorder` ("Repository.seed while read-model writes are pending"), both in the
+  test harness. The lead fixed them by seeding through the read path in one test and with `await settled()` in
+  `switchToB`.
+- Rerun: green.
+
+Captures (EN) are in `shots/`. Against the frames, 134:1268 and 134:1384 match except for three items:
+- the sync caption's colour (D2);
+- "1.0.0" against "1.0" (D2);
+- Plus's "Coming soon" (the owner's rule).
+
+Separate ticket (flag-off, pre-existing): a workout-write permission answer for account A that arrives after a switch
+to B is saved under B (`WorkoutHealthExport.shared` reads `AccountScope.current` at write time). The fix is a
+`canWrite` parameter. Reported, not fixed here.
+
+## D2 · live pages 1:1
+Codex applied the lead's decisions page by page; the exceptions and the removed controls are listed in the Codex report
+quoted in the final report. Class 2 (shared models, so it fixes the flag-off app too): a late PATCH reply no longer
+overwrites a newer GET, for both body and notifications (`userFetchRevision`), tested in both orders.
+
+The lead's serial run found 6 failures, which went back to Codex as D2b:
+- the string-table rule (`Text(verbatim:)`);
+- a live view storing state;
+- two test expectations;
+- the withdrawal test, after withdrawal moved into the consent dialog;
+- the deletion error missing on Privacy.
+
+D2 changed one flag-off behaviour: a failed notification PATCH shows the server value with the error and Retry, where
+it used to show the failed answer.
+
+## D3 · RYFT Age
+- Codex's runner was cut at 20 min. The job kept editing for a few more minutes, and its report was lost.
+- The lead's build passed. The Age suites passed: 105 tests.
+- The broader run found 16 Profile hosted tests timing out. The cause was D3's `DirectionLiveAge`, which set
+  `directionProfileEntry = .top` on every render and so overrode the entry from outside. The lead fixed it with
+  `.transformEnvironment`, and only for the birth-year jump.
+- What remains (`Text(verbatim:)`, live-view state, and the German VoiceOver action name) went to Codex as D3b.
+- code-reviewer found a **blocker**: `namesRyftAge` is an exact match on `2026-12-01`, so the next policy would silently
+  hide Age for everyone. It also found should-fixes on the bare-404 row test, a coded 404 in the export, and the
+  `Retry-After` reload, plus nits. All of these went to Codex as D3c.
+
+### D3c and the reviews after it
+- D3c fixed the blocker: Age now accepts every policy version from `2026-12-01` on. It also:
+  - added the bare-404 row test;
+  - keeps the request ID on a coded 404, and the export reports `not_served` for any 404;
+  - logs Age errors with the route redacted again;
+  - reloads after `Retry-After`;
+  - shows the collecting card for a top-level `not_enough_data`;
+  - stops recording an account-wide refusal for an Age 403;
+  - pins the demo API before the call.
+- security-privacy-reviewer: no Art. 9 leak, nothing of Age in logs, analytics or Sentry, and demo never reaches the
+  platform.
+- The lead's run then found two failures, which went to Codex as D3d:
+  - the config re-read after an Age 403 was dropped;
+  - four `Text(verbatim:)` and one table-less `Text`.
+
+### D2c and D2d
+code-reviewer checked the D2c fixes:
+- the reply-order fix (1) is correct;
+- the rollout readouts, the alarm opt-out row and the dial cancel are fixed.
+
+It also found a regression: `noteNotificationsSaved` bumped `userChanges` and so dropped other in-flight user writes.
+D2d fixed it, added the missing dial-cancel test, and coalesces the VoiceOver dial saves (300 ms on the injected clock).
+
+## D4 · What's new
+- The sheet's input and the Profile page share `DirectionReleaseNotes`.
+- `Settings` stores the last seen build, at install scope.
+- Continue, Close and the backdrop dismiss the sheet, with Reduce Motion handled.
+- The sheet is **not mounted**: `showsWhatsNew` stays `false`. The two lines for the head architect are in the report.
+
+## D5 · Fuel and Plus
+- **Fuel `116:1024`/`148:1864`:**
+  - every value is "—", which VoiceOver reads as "Not available";
+  - meal rows and tiles are disabled;
+  - "Coming soon" sits below the tiles and in the tab bar;
+  - no nutrition call (tested with the flag off and unknown).
+- **Plus `134:1505`:**
+  - the banner opens the cover;
+  - Continue is disabled with the tag below it, and Restore is disabled;
+  - Yearly/Monthly toggles locally;
+  - Terms and Privacy Policy open the legal destinations;
+  - no StoreKit, `PlusStore` or `/v1/me/plus`.
+- **Lead fix:** the prototype-only Nutrition detail views didn't compile once Fuel's values became optional (Codex's
+  swiftc check skipped them). They now show "—".
+- **The gate run** (29 classes, serial): 372 Swift tests and the XCTest classes. There was one failure: Fuel in the
+  busy scenario showed the app-wide request ID.
+- **code-reviewer:** nothing blocking. The should-fix is that a deep link to the already-selected tab can leave the user
+  on Fuel. Nits: Daily balance stays tappable, and the Plus test asserts too early.
+- Both the failure and the review findings went to Codex as D5b. Capture tests for Age, Fuel, Plus and the sheet went to
+  Codex as D6.
+
+## Merge of `main` with packages R and T (2026-12-17)
+The head architect decided two product questions: Help keeps D's form, and Goal keeps R's "Skip for now". The 13
+conflicted files:
+
+| File | Resolution |
+|---|---|
+| `DirectionProfileResourcePages` | Decided: D's Help page. Problem and feature open the form, support opens a mail, the sync log is copied. |
+| `DirectionLiveProfile` | D's input. T's mail action and share-sheet closure are gone with the rows that used them. |
+| `DirectionProfileLivePages` | D's page switch, which already routes Help. T's two unused closures are removed. |
+| `DirectionLiveProfileSettings` | Decided: R's goal details, body-composition fallback and "Skip for now", in D's Goal page. |
+| `DirectionLiveRoot` | Both: D's Fuel, Coming soon and What's new, T's welcome card. T's sync-log share sheet is removed. |
+| `DirectionAppShell` | Both: D's Fuel page, and R and T's metric selection and visibility for the other tabs. |
+| `DirectionDetailFormat` | D's `text(_:locale:)`, which looks the key up in the given language. T's comparison key is now a `String`. |
+| `AppState`, `Repository` | Both: a goal-detail answer is merged field by field (R); any other answer that overlaps a newer GET is read back (D). |
+| `DirectionLiveHostedTests` | Both rig parameters, `nutritionDiary` and `welcomeOpen`. |
+| `DirectionLiveProfileHostedTests` | T's mail test now checks the decided behaviour: the form opens, and only Contact support opens a mail. |
+| `DirectionLiveSourceTests` | The union of the allowed view state, without `showsSyncLog`. |
+| `DirectionStringTableTests` | 736 keys in the merged catalog. |
+
+**Codex review of the merge (`--base 65c7a1dd`).** One blocker, three should-fixes and two nits.
+- Fixed, the blocker: a PATCH answer from a server without the body fields didn't clear that capability when the account
+  had changed or the read after it failed.
+- Fixed, a safeguard of `main` the merge had dropped: a GET stored between the tap on the learning switch and its PATCH
+  put the old setting back while the save said it worked.
+- Open, should-fix: a goal save clears the "ask again" mark that an earlier, unconfirmed body save left, so the next
+  refresh can be skipped for up to an hour.
+- Open, should-fix: on Fuel with Nutrition hidden, the selected tab stays Today, so the coach's brief can load there.
+- Open, nits: the Help test runs in English only, and no test shows What's new and the welcome card together.
+
+**Found by the gate, from D itself:** when a body save got no answer within 25 s, its late answer was dropped until the
+next refresh, because the read after it ran in the cancelled request. It now runs in a task of its own. The test's mock
+platform now holds the change it confirms.
