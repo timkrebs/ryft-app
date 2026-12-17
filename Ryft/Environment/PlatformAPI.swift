@@ -188,8 +188,11 @@ extension APIClient: PlatformAPI {
 /// cleared) or `failNext`.
 final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     /// The demo account has a scored wearable night by default. A debug launch can show the check-in flow instead.
+    /// `noNight` is `checkin` whose week of nights also lacks today's (the Debug toggle "a morning without a night").
     enum RecoveryDemo {
-        case wearable, checkin
+        case wearable, checkin, noNight
+
+        var withoutWearable: Bool { self != .wearable }
     }
 
     private let lock = NSLock()
@@ -889,7 +892,7 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     func days(from: Date, to: Date) async throws -> [DailyScore] {
         try enter("days")
         let days = try await screens.days(from: from, to: to)
-        guard recoveryDemo == .checkin else { return days }
+        guard recoveryDemo?.withoutWearable == true else { return days }
         let today = recoveryClock.day(at: now())
         return days.map { $0.day == today ? withoutWearableRecovery($0) : $0 }
     }
@@ -902,8 +905,9 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         try enter("day")
         var detail = try await screens.day(date)
         detail.workouts = lock.withLock { detail.workouts.map { ratedWorkouts[$0.id] ?? $0 } }
-        if recoveryDemo == .checkin, detail.score.day == recoveryClock.day(at: now()) {
+        if recoveryDemo?.withoutWearable == true, detail.score.day == recoveryClock.day(at: now()) {
             detail.score = withoutWearableRecovery(detail.score)
+            detail.sleep = nil
         }
         #if DEBUG
         await beforeDayAnswer?()
@@ -915,10 +919,24 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         var score = score
         score.readiness = nil
         score.recovery = nil
+        score.recoveryMissing = .noNight
+        score.sleepActualMin = nil
+        score.sleepPerformance = nil
+        score.sleepQuality = nil
+        score.sleepEstimated = false
+        score.hrvMs = nil
+        score.respRate = nil
+        score.spo2 = nil
+        score.coverage = nil
         return score
     }
+
     func sleep(range: SleepRangeKind) async throws -> SleepRange {
-        try enter("sleep"); return try await screens.sleep(range: range)
+        try enter("sleep")
+        if recoveryDemo == .noNight, let source = screens as? MockDataSource {
+            return MockData.sleepRange(range, in: source.window, excludingNight: recoveryClock.day(at: now()))
+        }
+        return try await screens.sleep(range: range)
     }
     func workouts(from: Date, to: Date) async throws -> [Workout] {
         try enter("workouts")

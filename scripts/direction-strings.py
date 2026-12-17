@@ -87,6 +87,8 @@ def main():
             formats[key]["de"] = replacement
         else:
             source[key]["de"] = replacement
+    # The approved beta sentence can wrap in Today's briefing banner.
+    source["recovery_is_high_great_day_for_a_workout"]["de"] = "Erholung ist hoch. Guter Tag für ein Training."
     if unknown := DROPPED - source.keys():
         raise ValueError(f"Dropped keys missing from the sources: {', '.join(sorted(unknown))}")
     entries = {}

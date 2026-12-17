@@ -47,6 +47,17 @@ struct DirectionNightData {
     }
 }
 
+enum DirectionTodayNoNight: Equatable {
+    case wearDevice, checkInOffered
+
+    var helperKey: String {
+        switch self {
+        case .wearDevice: "wear_your_device_tonight"
+        case .checkInOffered: "wear_your_device_or_check_in"
+        }
+    }
+}
+
 struct DirectionTodayFocus {
     let metric: DirectionFocusMetric
     let reading: DirectionHealthReading
@@ -73,6 +84,7 @@ struct DirectionTodayData {
     /// The displayed measurements' day when they come from before Today.
     let measurementDayCaption: String?
     let recoverySource: String?
+    let noNight: DirectionTodayNoNight?
     let partial: Bool
     /// The HRV change in percent against the comparison period.
     let hrvDelta: Int?
@@ -87,7 +99,8 @@ struct DirectionTodayData {
     init(day: Date, briefingSubtitle: String = "", recovery: Int?, strain: Double?, strainTarget: ClosedRange<Double>?,
          hrv: Int?, hrvDelta: Int?, comparisonDays: Int, hrvBars: [CGFloat], night: DirectionNightData,
          recoveryBand: String? = nil, hrvMetric: String? = nil, calibration: String? = nil,
-         recoverySource: String? = nil, partial: Bool = false, measurementDayCaption: String? = nil, focus: DirectionTodayFocus? = nil) {
+         recoverySource: String? = nil, partial: Bool = false, measurementDayCaption: String? = nil, focus: DirectionTodayFocus? = nil,
+         noNight: DirectionTodayNoNight? = nil) {
         self.day = day
         self.briefingSubtitle = briefingSubtitle
         self.recovery = recovery
@@ -98,6 +111,7 @@ struct DirectionTodayData {
         self.calibration = calibration
         self.measurementDayCaption = measurementDayCaption
         self.recoverySource = recoverySource
+        self.noNight = noNight
         self.partial = partial
         self.hrv = hrv
         self.hrvDelta = hrvDelta

@@ -43,6 +43,8 @@ private struct DirectionLiveShell: View {
     @State private var syncPresentation = DirectionLiveSyncPresentation()
     @State private var followsScoring = false
     @State private var visibleDay = DirectionLiveDayPresentation()
+    @State private var closedWelcome = false
+    @State private var showsSyncLog = false
     #if DEBUG
     @State private var showsDeveloperFlags = false
     #endif
@@ -57,7 +59,8 @@ private struct DirectionLiveShell: View {
         let inputs = inputs
         if case .tabs(let screen) = inputs.scenario {
             ProfileAccountScope(model: screens.profile) { presentation in
-                let profile = DirectionLiveProfile(state: state, screens: screens, locale: locale)
+                let profile = DirectionLiveProfile(state: state, screens: screens, locale: locale,
+                                                   openSupportURL: { openURL($0) }, shareSyncLog: { showsSyncLog = true })
                 let input = profile.input(prompts: presentation.prompts, appIcons: DirectionAppIconPicker.system, policy: presentation.openPolicy,
                                           signInMethods: presentation.openSignInMethods,
                                           developerFlags: actions.developerFlags, openHealth: { HealthLinks.open(with: openURL) })
@@ -71,6 +74,7 @@ private struct DirectionLiveShell: View {
         let dayBoundary = state.pickerDayBoundary
         let reads = DirectionLiveMeasurements(state: state, day: inputs.content.day, calendar: inputs.content.calendar, locale: locale)
         let hasTracker = DirectionLiveInputs.hasTracker(screens.devices.trackers)
+        let loadsCheckInOffer = reads.canRead && hasTracker && reads.checkInOfferConfigured && screens.recoveryCheckin.enabled
         let workout = hasTracker && env.recoveryCheckinEnabled ? reads.workout : nil
         let effortRead = workout.map {
             DirectionLiveEffort.WorkoutRead(workout: $0, fetchedAt: state.repository.detailFetchedAt(reads.key))
@@ -83,12 +87,12 @@ private struct DirectionLiveShell: View {
         let health = visibleDay.resolveHealth(reads.health, key: reads.key, preserve: preserve)
         // My Focus (K1) reads the same health the Health tab shows, so the two never disagree.
         let measured = reads.pages(today: screens.today, brief: screens.coachBrief.brief, planner: screens.bedtime,
-                                   recoveryCheckin: screens.recoveryCheckin, health: health)
+                                   recoveryCheckin: screens.recoveryCheckin, health: health, hasTracker: hasTracker)
         let day = visibleDay.resolve(measured, key: reads.key, preserve: preserve)
         let syncInput = DirectionLiveSyncPresentation.Input(line: bannerLine, key: reads.key, day: day.map(DirectionDayRevision.init))
         let measurements = DirectionMeasurements(hasTracker: hasTracker, day: day,
                                                  health: health, showsEffort: env.recoveryCheckinEnabled,
-                                                 effort: effort.input(for: workout, from: reads))
+                                                 effort: effort.input(for: workout, from: reads), closeWelcome: welcomeAction(owner: owner))
         let shellState = DirectionShellState(screen: screen, loading: .none, busySecondsRemaining: inputs.busySeconds,
                                              showsAnnouncement: false, showsWhatsNew: false, generation: 0,
                                              comingSoon: [.fuel, .nutrition, .plus, .ryftAge, .garmin])
@@ -146,12 +150,31 @@ private struct DirectionLiveShell: View {
                 if presenting { sheet = nil }
             }
         return appPresentations(content)
+            .coachBriefLoad(screens.coachBrief, state: state, active: hasTracker && state.selectedTab == .today)
+            .task(id: loadsCheckInOffer ? screens.recoveryCheckin.today : nil) {
+                guard loadsCheckInOffer else { return }
+                await screens.recoveryCheckin.load()
+            }
+    }
+
+    private func welcomeAction(owner: AccountBinding) -> (() -> Void)? {
+        let store = DirectionWelcomeCardStore(accountID: owner.account, isDemo: owner.demo, settings: env.settings)
+        guard !closedWelcome, store.isVisible else { return nil }
+        return {
+            guard owner.isCurrent(in: env), !env.auth.isLeaving, !env.auth.isDeletingAccount else { return }
+            store.close()
+            closedWelcome = true
+        }
     }
 
     private func appPresentations(_ content: some View) -> some View {
         content
             .sheet(isPresented: Bindable(train).showsStart) {
                 StartWorkoutSheet().hydrationScanSurface().presentedRoot()
+            }
+            .sheet(isPresented: $showsSyncLog) {
+                ShareSheet(items: [screens.profile.syncDetails.diagnostics]) { showsSyncLog = false }
+                    .presentedRoot()
             }
             .hydrationScanSurface()
             .environment(\.hydrationScan, screens.hydrationScan)

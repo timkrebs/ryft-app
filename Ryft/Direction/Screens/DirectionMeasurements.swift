@@ -13,6 +13,17 @@ struct DirectionMeasurements {
     let health: DirectionHealthData?
     let showsEffort: Bool
     let effort: DirectionEffortInput?
+    let closeWelcome: (() -> Void)?
+
+    init(hasTracker: Bool, day: DirectionDayPages?, health: DirectionHealthData?, showsEffort: Bool, effort: DirectionEffortInput?,
+         closeWelcome: (() -> Void)? = nil) {
+        self.hasTracker = hasTracker
+        self.day = day
+        self.health = health
+        self.showsEffort = showsEffort
+        self.effort = effort
+        self.closeWelcome = closeWelcome
+    }
 }
 
 struct DirectionMeasurementPages {
@@ -21,9 +32,10 @@ struct DirectionMeasurementPages {
     let state: DirectionShellState
     let actions: DirectionShellActions
 
-    @ViewBuilder func tab(_ tab: DirectionTab, selected: Binding<DirectionFocusMetric>, openFocus: ((DirectionFocusMetric) -> Void)? = nil) -> some View {
+    @ViewBuilder func tab(_ tab: DirectionTab, selected: Binding<DirectionFocusMetric>, isVisible: Bool = true,
+                          openFocus: ((DirectionFocusMetric) -> Void)? = nil) -> some View {
         switch tab {
-        case .today: today(openFocus: data.health == nil ? nil : openFocus)
+        case .today: today(openFocus: data.health == nil ? nil : openFocus, isVisible: isVisible)
         case .health:
             if let health = data.health {
                 DirectionTabPage(.health, day: read.day, calendar: read.calendar) {
@@ -38,10 +50,10 @@ struct DirectionMeasurementPages {
         }
     }
 
-    @ViewBuilder private func today(openFocus: ((DirectionFocusMetric) -> Void)?) -> some View {
-        if data.hasTracker, let today = data.day?.today, today.hasMeasurements {
+    @ViewBuilder private func today(openFocus: ((DirectionFocusMetric) -> Void)?, isVisible: Bool) -> some View {
+        if data.hasTracker, let today = data.day?.today, today.hasMeasurements || today.noNight != nil {
             DirectionToday(data: today, calendar: read.calendar, readStatus: status(.today), showsEffort: data.showsEffort,
-                           catchUp: read.catchUp, openFocus: openFocus)
+                           catchUp: read.catchUp, openFocus: openFocus, closeWelcome: data.closeWelcome, isVisible: isVisible)
         } else if data.hasTracker, state.screen == .loading || read.catchUp != nil {
             // 137:1033 draws the tracker layout; a no-device Today keeps its own page while it loads.
             let updating = DirectionSyncStatus.liveUpdating(syncedTo: read.catchUp?.syncedTo)
