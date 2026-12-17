@@ -186,6 +186,8 @@ final class SyncService {
         isPostingPage = false
         uploadFailure = nil
         healthAccessDenied = false
+        lastError = nil
+        lastErrorDetails = nil
         lastUploadReceipt = nil
         forgetScoringWords()
     }
@@ -236,6 +238,7 @@ final class SyncService {
     }
 
     private func run() async throws -> [String] {
+        if let binding = ReadScheduler.requiredBinding, !binding.isCurrent(in: env) { throw CancellationError() }
         // Only this run's outcome counts: an early return (offline, gated) leaves no backlog, and touched nothing.
         hasBacklog = false
         lastDaysTouched = []
@@ -322,18 +325,22 @@ final class SyncService {
                 guard let self else { return .gate(.consentRequired) }
                 return await self.gate()
             }
-            // Reads check the account and Apple Health choice. A send also names its already-read stream, so a
-            // weigh-in waiting for credentials or another attempt still needs this account's sharing permission.
+            // Reads check the account and Apple Health choice. Each send rechecks the gate and the consent
+            // under which its page was prepared, including after a withdrawal that has already settled.
             let grant = env.confirmedConsent()
             let withdrawal = env.consent.withdrawalRevision
             let declined: @Sendable (HealthStream?) async throws -> Bool = { @MainActor [weak self] stream in
                 guard let self, owner.isCurrent(in: self.env) else { throw CancellationError() }
                 if self.settings.healthIntroDeclined { return true }
-                guard stream == .quantity(.bodyMass) else { return false }
+                guard let stream else { return false }
                 if let hold = self.gate() { throw SyncEngine.HeldAtGate(gate: hold) }
-                return env.flags.nutritionAccess != .full || !health.allowsBodyMassUpload(for: account)
-                    || grant == nil || env.confirmedConsent() != grant || env.consent.withdrawalRevision != withdrawal
-                    || env.consent.withdrawalUnresolvedSince != nil || env.consent.withdrawalInFlight
+                let isBodyMass = stream == .quantity(.bodyMass)
+                guard env.confirmedConsent() == grant, env.consent.withdrawalRevision == withdrawal,
+                      env.consent.withdrawalUnresolvedSince == nil, !env.consent.withdrawalInFlight,
+                      !isBodyMass || grant != nil else {
+                    throw SyncEngine.HeldAtGate(gate: .gate(.consentRequired))
+                }
+                return isBodyMass && (env.flags.nutritionAccess != .full || !health.allowsBodyMassUpload(for: account))
             }
             let result = try await engine.run(context, gate: gate, declined: declined) { [weak self] event in
                 await self?.apply(event, for: owner)
@@ -502,7 +509,7 @@ final class SyncService {
         if let requestedAt {
             if let receipt = pendingUploadReceipt,
                requestedAt.timeIntervalSince(receipt.at) >= SyncIndicatorState.minimumPollInterval,
-               status.effectiveFreshness(now: env.clock.now()) == .current {
+               status.confirmsCurrentScores(now: env.clock.now()) {
                 pendingUploadReceipt = nil
             }
             let open = scoringLedger.filter { !$0.value.isAnswered(byStatusRequestedAt: requestedAt) }
@@ -510,7 +517,7 @@ final class SyncService {
         }
         if let requested = status.resyncRequestedAt { fullResyncRequested(at: requested) }
         statusReadAt = env.clock.now()
-        if status.pendingDays.isEmpty {
+        if status.daysAwaitingScores.isEmpty {
             // Nothing pending: no wait is slow any more. Not mid-wait, where a read can predate the upload; the
             // wait ends on its own.
             if phase != .awaitingScores { scoringWaitStart = nil }

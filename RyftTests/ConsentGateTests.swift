@@ -734,6 +734,36 @@ struct ConsentWriterTests {
         #expect(h.consent.refusals.isEmpty)
     }
 
+    @Test(.timeLimit(.minutes(1)), arguments: [APIErrorCode.consentRequired, nil])
+    func lateOnboardingCheckUsesTheNewerPollForConsent(newerGate: APIErrorCode?) async throws {
+        let h = ConsentHarness()
+        try await h.cachedUser()
+        h.consent.refused(.consentRequired, at: h.clock.now())
+        let oldAsked = h.clock.now()
+        h.api.scoringToday = TodayState(day: DayFormat.string(from: oldAsked), state: .scored, scoredAt: oldAsked, modelVersion: "test")
+        let me = RequestHold()
+        defer { me.release() }
+        h.api.beforeMe = { await me.wait() }
+        let check = Task { await h.onboarding.check(force: true) }
+        defer { check.cancel() }
+        try #require(await eventually { me.waiting == 1 && h.env.reads.states[.syncStatus]?.fetchedAt == oldAsked })
+
+        h.clock.advance(by: .seconds(1))
+        h.api.syncStatusOverride = SyncStatus(gate: newerGate, lastSyncAt: nil, lastSyncDevice: nil, latest: [:],
+                                              today: h.api.scoringToday, pendingDays: [], expectedWithinSec: 20, resyncRequestedAt: nil)
+        let poll = LiveSyncSteps(state: h.state, sync: SyncService(env: h.env), apiStatus: h.status)
+        _ = try await poll.homeSyncStatus(since: h.clock.now(), deadline: nil)
+        try #require(h.state.syncStatusAskedAt == h.clock.now())
+        try #require(h.state.syncStatus?.gate == newerGate)
+
+        me.release()
+        await check.value
+
+        #expect(h.state.syncStatusAskedAt == h.clock.now())
+        #expect(h.state.user?.consent?.policyVersion == MockData.policyVersion)
+        #expect(h.consent.refusals.contains(.consentRequired) == (newerGate == .consentRequired))
+    }
+
     @Test func checkRecordsNothingForTheInviteGate() async {
         let h = ConsentHarness()
         h.consent.refused(.consentRequired, at: h.clock.now())

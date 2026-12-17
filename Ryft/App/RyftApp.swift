@@ -382,7 +382,7 @@ struct RyftApp: App {
                 screens.hydrationHealth?.retryPending()
                 Task { await screens.plus.revalidateIfStale() }
                 Task {
-                    // The quiet foreground sync (> 5 min since the last) or one status read: HomeSyncModel. Also after
+                    // The quiet foreground sync when due or still scoring: HomeSyncModel. Also after
                     // "Not now": the sync's Apple Health part is skipped in `SyncService`, the rest runs.
                     await screens.homeSync.enterForeground(eligible: settings.healthIntroDone)
                 }

@@ -19,7 +19,8 @@ struct DirectionSleepDetail: View {
     }
 
     var body: some View {
-        DirectionDetailPage("sleep", date: dayCaption ?? format.text("last_night_date", format.dayLabel(data.day, locale: locale, calendar: calendar))) {
+        DirectionDetailPage("sleep", date: dayCaption ?? format.text("last_night_date", format.dayLabel(data.day, locale: locale, calendar: calendar)),
+                            refresh: .sleep) {
             if let readStatus { readStatus }
             if let bedBy = night.bedBy, let wake = night.wakeGoal {
                 DirectionBannerRow(format.text("bed_by_time", format.clock(bedBy)),
@@ -50,19 +51,22 @@ struct DirectionSleepDetail: View {
 
     private var efficiencyTile: DirectionDetailMetric {
         .init(title: "efficiency", icon: .gauge, value: integer(data.efficiency), unit: data.efficiency == nil ? "" : NumberFormatter().percentSymbol,
-              delta: comparison(data.efficiencyChange.map { format.percentChange($0, locale: locale) }), state: .recovery)
+              delta: comparison(data.efficiencyChange.map { format.percentChange($0, locale: locale) }), state: .recovery,
+              numericValue: data.efficiency.map(Double.init))
     }
 
     private var hrvTile: DirectionDetailMetric {
         let unit = [UnitDuration.milliseconds.symbol, data.hrvMetric].compactMap { $0 }.joined(separator: " ")
         return .init(title: "hrv", icon: .pulse, value: integer(data.hrv), unit: data.hrv == nil ? "" : unit,
-                     delta: comparison(data.hrvDelta.map { format.percentChange($0, locale: locale) }), state: .recovery)
+                     delta: comparison(data.hrvDelta.map { format.percentChange($0, locale: locale) }), state: .recovery,
+                     numericValue: data.hrv.map(Double.init))
     }
 
     private var sleepDebtTile: DirectionDetailMetric {
         let debt = data.debtMinutes.map { format.duration(minutes: $0, locale: locale, includeZeroHours: true) }
         let change = data.debtChange.map { ($0 < 0 ? "−" : "+") + format.duration(minutes: abs($0), locale: locale) }
-        return .init(title: "sleep_debt", icon: .clock, value: debt ?? "—", unit: "", delta: comparison(change), state: .recovery)
+        return .init(title: "sleep_debt", icon: .clock, value: debt ?? "—", unit: "", delta: comparison(change), state: .recovery,
+                     numericValue: data.debtMinutes.map(Double.init))
     }
 
     private func integer(_ value: Int?) -> String {
@@ -84,7 +88,8 @@ struct DirectionSleepDetail: View {
                                   percentage: row.percent.map { format.percent($0, locale: locale) } ?? "—",
                                   fraction: row.bar, tint: row.stage.color,
                                   trackDrop: DirectionDetailMetrics.stageTrackDrop, trailingPercentColumn: DirectionDetailMetrics.stagePercentColumn,
-                                  percentOutset: DirectionDetailMetrics.stagePercentOutset)
+                                  percentOutset: DirectionDetailMetrics.stagePercentOutset,
+                                  minutes: row.minutes, percent: row.percent)
                     .frame(minHeight: DirectionDetailMetrics.stageRow)
             }
         }

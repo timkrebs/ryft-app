@@ -49,7 +49,7 @@ struct DirectionTodayScores: View {
                 }
                 if data.recovery != nil || data.hrv != nil {
                     HStack(alignment: .firstTextBaseline, spacing: DirectionTodayMetrics.footerGap) {
-                        DirectionMeasurementText(value: hrvText).directionText(.smallStrong)
+                        DirectionMeasurementText(value: hrvText, numericValue: data.hrv.map(Double.init)).directionText(.smallStrong)
                             .layoutPriority(1)
                             .accessibilityLabel(Text("hrv", tableName: "Direction"))
                             .accessibilityValue(spokenHRV.map { Text(String($0)) } ?? Text("live_not_available", tableName: "Direction"))
@@ -99,7 +99,7 @@ struct DirectionTodayScores: View {
             let value = DirectionDetailFormat.decimal(strain, locale: locale)
             let unit = DirectionUnwiredNotice.localized("live_strain_scale_max", locale: locale)
             HStack(alignment: .firstTextBaseline, spacing: DirectionSurfaceMetrics.unitGap) {
-                Text(String(value)).directionText(.scoreXL).fixedSize()
+                Text(String(value)).directionText(.scoreXL).directionNumericTransition(strain).fixedSize()
                 Text(String(unit)).directionText(.small).foregroundStyle(DirectionColor.muted)
             }
             .accessibilityElement(children: .ignore)
@@ -228,6 +228,7 @@ struct DirectionTodayScore: View {
         if let value {
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 Text(String(DirectionDetailFormat.integer(value, locale: locale))).directionText(style)
+                    .directionNumericTransition(Double(value))
                     .fixedSize()
                     .frame(minWidth: numeralWidth > 0 ? numeralWidth : nil, alignment: .leading)
                 Text(String(NumberFormatter().percentSymbol)).directionText(.cardTitle)

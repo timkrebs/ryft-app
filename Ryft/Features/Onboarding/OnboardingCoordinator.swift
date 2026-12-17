@@ -956,11 +956,9 @@ final class OnboardingCoordinator {
         // withdrawal) was dropped there, and its consent mustn't clear a gate here either.
         let user = answer.user == nil ? nil : state.repository.user()
         // The config was recorded inside its read (`ConsentState.fetchConfig`).
-        var refusesConsent = false
-        if let status = answer.status {
+        if let status = answer.status, state.setSyncStatus(status, askedAt: answer.statusAskedAt) {
             syncStatus = status
             syncStatusAskedAt = answer.statusAskedAt
-            state.setSyncStatus(status, askedAt: answer.statusAskedAt)
             statusReceived?(status, answer.statusAskedAt)
             // R2: asked within the platform's cache time of this phone's consent `204`, it may be from before it, so it
             // says nothing about consent either way. Its other fields count, the invite's gate too.
@@ -976,7 +974,6 @@ final class OnboardingCoordinator {
                 apiStatus.resolved(.inviteRequired)
                 if speaks {
                     consent.refused(.consentRequired, at: env.clock.now())
-                    refusesConsent = true
                 }
             // The App Attest codes are never a `gate` (API.md → Errors → App Attest).
             case .inviteRequired?, .importInProgress?, .importNotEnabled?, .appAttestRequired?,
@@ -988,13 +985,14 @@ final class OnboardingCoordinator {
                 break
             }
         }
-        // This same check's answers show a gate kept from before is passed, and its status didn't name it: the
-        // account's consent matches the policy it heard, or the account has beta access.
+        // A newer sync poll may have stored a refusal while this check waited for its other answers.
+        let refusesConsent = state.syncStatus?.gate == .consentRequired
+            && (state.syncStatusAskedAt.map(consent.statusSpeaksForConsent(askedAt:)) ?? true)
         if let user, !refusesConsent,
            let version = answer.config?.privacyPolicyVersion, user.consent?.policyVersion == version {
             consent.cleared(.consentRequired)
         }
-        if let user, user.betaAccess, answer.status?.gate != .inviteRequired {
+        if let user, user.betaAccess, state.syncStatus?.gate != .inviteRequired {
             consent.cleared(.inviteRequired)
         }
         lastCheck = env.clock.now()

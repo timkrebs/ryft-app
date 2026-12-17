@@ -11,6 +11,7 @@ enum DirectionSpacing {
     static let titlePadding: CGFloat = 22
     /// The gap between cards.
     static let cardGap: CGFloat = 10
+    static let refreshPull: CGFloat = 64
 }
 
 enum DirectionRadius {

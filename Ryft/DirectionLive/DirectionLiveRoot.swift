@@ -34,10 +34,15 @@ private struct DirectionLiveShell: View {
     @Environment(TrainCoordinator.self) private var train
     @Environment(ConnectivityMonitor.self) private var connectivity
     @Environment(\.locale) private var locale
+    @Environment(\.timeZone) private var timeZone
     @Environment(\.openURL) private var openURL
     @State private var sheet: DirectionShellSheet?
     @State private var clockTick = 0
     @State private var effort = DirectionLiveEffort()
+    @State private var refresh = DirectionLiveRefresh()
+    @State private var syncPresentation = DirectionLiveSyncPresentation()
+    @State private var followsScoring = false
+    @State private var visibleDay = DirectionLiveDayPresentation()
     #if DEBUG
     @State private var showsDeveloperFlags = false
     #endif
@@ -62,6 +67,7 @@ private struct DirectionLiveShell: View {
     }
 
     private func tabs(_ inputs: DirectionLiveInputs, screen: DirectionScreenState, profileInput: DirectionProfileInput) -> some View {
+        let owner = AccountBinding(env)
         let dayBoundary = state.pickerDayBoundary
         let reads = DirectionLiveMeasurements(state: state, day: inputs.content.day, calendar: inputs.content.calendar, locale: locale)
         let hasTracker = DirectionLiveInputs.hasTracker(screens.devices.trackers)
@@ -69,9 +75,17 @@ private struct DirectionLiveShell: View {
         let effortRead = workout.map {
             DirectionLiveEffort.WorkoutRead(workout: $0, fetchedAt: state.repository.detailFetchedAt(reads.key))
         }
-        let health = reads.health
-        let day = reads.pages(today: screens.today, brief: screens.coachBrief.brief, planner: screens.bedtime,
-                              recoveryCheckin: screens.recoveryCheckin, health: health)
+        let rawLine = DirectionLiveSyncLine.current(state: state, screens: screens, online: connectivity.isOnline,
+                                                    working: refresh.isRunning || followsScoring)
+        // The one banner's state: the routine line merged with a real catch-up (owner, 2026-12-15).
+        let bannerLine = DirectionLiveSyncLine.merge(rawLine, catchUp: inputs.content.catchUp)
+        let preserve = reads.canRead && rawLine?.kind == .updating
+        let health = visibleDay.resolveHealth(reads.health, key: reads.key, preserve: preserve)
+        // My Focus (K1) reads the same health the Health tab shows, so the two never disagree.
+        let measured = reads.pages(today: screens.today, brief: screens.coachBrief.brief, planner: screens.bedtime,
+                                   recoveryCheckin: screens.recoveryCheckin, health: health)
+        let day = visibleDay.resolve(measured, key: reads.key, preserve: preserve)
+        let syncInput = DirectionLiveSyncPresentation.Input(line: bannerLine, key: reads.key, day: day.map(DirectionDayRevision.init))
         let measurements = DirectionMeasurements(hasTracker: hasTracker, day: day,
                                                  health: health, showsEffort: env.recoveryCheckinEnabled,
                                                  effort: effort.input(for: workout, from: reads))
@@ -83,6 +97,26 @@ private struct DirectionLiveShell: View {
                                       profile: Binding(get: { state.showsProfile || state.selectedTab == .profile }, set: showProfile),
                                       actions: actions, liveProfile: profileInput, measurements: measurements)
         let content = shell
+            .environment(\.directionSyncHeader, DirectionSyncHeader(line: reads.canRead ? syncPresentation.line : nil, now: env.clock.now))
+            .environment(\.directionRefresh, refreshAction(owner: owner, reads: reads))
+            .onChange(of: syncInput, initial: true) { _, input in
+                visibleDay.remember(day, health: health, key: input.key)
+                updateSyncLine(input, owner: owner)
+            }
+            .onChange(of: health) { _, health in visibleDay.rememberHealth(health, key: reads.key) }
+            .task(id: syncPresentation.nextChange) {
+                guard let deadline = syncPresentation.nextChange else { return }
+                do { try await env.clock.sleep(for: .seconds(deadline.timeIntervalSince(env.clock.now()))) } catch { return }
+                guard !Task.isCancelled else { return }
+                updateSyncLine(owner: owner)
+            }
+            .task(id: screens.homeSync.nextStateChange) { await screens.homeSync.updateState(at: screens.homeSync.nextStateChange) }
+            .task {
+                for await binding in await screens.coordinator.scoringFollowUps() {
+                    guard !Task.isCancelled, owner.isCurrent(in: env) else { return }
+                    followsScoring = binding == owner
+                }
+            }
             .safeAreaInset(edge: .top) {
                 if DirectionTab(appTab: state.selectedTab) == .today, state.selectedTab != .profile,
                    !state.showsProfile, screens.push.showsPrePrompt {
@@ -153,10 +187,39 @@ private struct DirectionLiveShell: View {
         return showsHealth && reads.canRead && state.hasDataSource ? reads.key : nil
     }
 
-    private func loadHealth() async {
-        async let hrv = state.trend(.hrv, range: .week)
-        async let rest = state.trend(.rhr, range: .week)
-        async let sleep = state.sleepRange(.week)
+    private func updateSyncLine(_ input: DirectionLiveSyncPresentation.Input? = nil, owner: AccountBinding) {
+        guard owner.isCurrent(in: env), env.reads.ownsRecord, !env.auth.isLeaving, !env.auth.isDeletingAccount else { return }
+        let now = env.clock.now()
+        let announcement = if let input { syncPresentation.update(input, at: now) } else { syncPresentation.tick(at: now) }
+        guard let announcement else { return }
+        let text = announcement.banner == nil ? announcement.text(locale: locale, timeZone: timeZone)
+            : DirectionCatchUpBanner.spokenLabel(announcement, locale: locale, timeZone: timeZone, now: now)
+        AccessibilityNotification.Announcement(text).post()
+    }
+
+    private func refreshAction(owner: AccountBinding, reads: DirectionLiveMeasurements) -> DirectionRefreshAction {
+        { target, started in
+            guard state.hasDataSource else { return }
+            await refresh.run(in: env, owner: owner, sync: { await screens.pullToRefresh() }, read: {
+                switch target {
+                case .today, .recovery, .sleep, .effort:
+                    _ = try? await state.dayDetail(for: reads.day)
+                case .health:
+                    await loadHealth(userInitiated: true)
+                case .train:
+                    await screens.library.refresh(userInitiated: true)
+                case .profile, .profileBody, .devices, .appleHealth:
+                    try? await state.repository.refreshUser(mode: .latest, userInitiated: true)
+                }
+            }, started: started)
+        }
+    }
+
+    private func loadHealth(userInitiated: Bool = false) async {
+        let mode: ReadMode = userInitiated ? .latest : .ifStale
+        async let hrv: Void? = try? state.repository.refreshTrend(.hrv, .week, mode: mode, userInitiated: userInitiated)
+        async let rest: Void? = try? state.repository.refreshTrend(.rhr, .week, mode: mode, userInitiated: userInitiated)
+        async let sleep: Void? = try? state.repository.refreshSleepRange(.week, mode: mode)
         _ = await (hrv, rest, sleep)
     }
 

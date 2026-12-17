@@ -35,6 +35,8 @@ struct ReduceMotionScanTests {
     }
 
     nonisolated static let guarded: [Guarded] = [
+        Guarded(file: "Direction/Design/DirectionValueMotion.swift", call: ".animation(DirectionValueMotion.animation(reduceMotion: reduceMotion)",
+                count: 1, reason: "DirectionValueMotion.animation returns nil under Reduce Motion."),
         Guarded(file: "App/LaunchHost.swift", call: "TimelineView(.animation(paused: !model.isAnimating)",
                 reason: "The launch's clock: under Reduce Motion `LaunchSequence` plays `.reduced`, the last frame faded in and out."),
         Guarded(file: "Design/ChartStyle.swift", call: "withAnimation(ChartStyle.appear",

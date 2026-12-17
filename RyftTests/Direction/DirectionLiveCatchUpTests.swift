@@ -17,17 +17,26 @@ struct DirectionLiveCatchUpTests {
         #expect(banner(queued: true, status: status()) != nil)
     }
 
-    @Test func runningUploadShowsUntilItEnds() {
+    @Test func routineSyncDoesNotShowCatchUp() throws {
         let state = AppState(env: .test(clock: TestClock(now: shownAt)))
+        let account = try #require(state.env.auth.accountID)
+        var engine = SyncEngineState()
+        engine.backfillDone = true
+        engine.save(account: account, defaults: state.env.defaults)
         let sync = SyncService(env: state.env)
-        func input() -> DirectionCatchUpData? {
-            DirectionLiveInputs(state: state, trackers: [], online: true, sync: sync).content.catchUp
-        }
         sync.advance(to: .reading)
-        #expect(input() != nil)
-        #expect(input()?.syncedTo == nil)
-        sync.advance(to: .idle)
-        #expect(input() == nil)
+        #expect(sync.isSyncing)
+        #expect(DirectionLiveInputs(state: state, trackers: [], online: true, sync: sync).content.catchUp == nil)
+    }
+
+    @Test func firstImportShowsWithoutAnActiveUpload() throws {
+        let state = AppState(env: .test(clock: TestClock(now: shownAt)))
+        state.env.settings.devAPIURLOverride = "https://api.example.test"
+        let sync = SyncService(env: state.env)
+        #expect(!sync.isSyncing && !sync.engineState.backfillDone)
+        #expect(DirectionLiveInputs(state: state, trackers: [], online: true, sync: sync).content.catchUp != nil)
+        state.env.settings.healthIntroDeclined = true
+        #expect(DirectionLiveInputs(state: state, trackers: [], online: true, sync: sync).content.catchUp == nil)
     }
 
     @Test func pendingDaysShowWithoutHealthUpload() {
@@ -43,8 +52,13 @@ struct DirectionLiveCatchUpTests {
         #expect(banner(status: status(latest: ["sleep": newerRecord])) == nil)
     }
 
-    @Test func scoredPushClearsOnlyTheDaysItConfirmed() {
+    @Test func scoredPushClearsOnlyTheDaysItConfirmed() throws {
         let state = AppState(env: .test(clock: TestClock(now: shownAt)))
+        // The first import is done: only the pending days can hold the banner here.
+        let account = try #require(state.env.auth.accountID)
+        var engine = SyncEngineState()
+        engine.backfillDone = true
+        engine.save(account: account, defaults: state.env.defaults)
         let sync = SyncService(env: state.env)
         state.setSyncStatus(status(pending: [day, "2026-08-06"], scoring: .pending), askedAt: shownAt)
         func input() -> DirectionCatchUpData? {
@@ -111,9 +125,10 @@ struct DirectionLiveCatchUpTests {
         let berlin = try #require(TimeZone(identifier: "Europe/Berlin"))
         let tab = todayTab(catchUp: catchUp()).environment(\.timeZone, berlin)
         try await HostedWindow.run(width: 393, height: 852, tab) { window in
-            // 23:35 UTC on the last confirmed sample is 01:35 in Berlin. The sync attempt was an hour later.
-            try await window.wait("the latest confirmed sample in the phone time zone") {
-                window.node("Updating · last synced 01:35", exactly: true) != nil
+            // 23:35 UTC on the last confirmed sample is 01:35 in Berlin, the next day. The sync attempt was an hour later.
+            try await window.wait("the latest confirmed sample in the phone time zone, in the one banner") {
+                let label = node(DirectionCatchUpBanner.identifier, in: window)?.label ?? ""
+                return label.hasPrefix("Data catching up, synced to ") && label.contains("Aug 8") && label.contains("1:35")
             }
         }
     }
@@ -140,14 +155,14 @@ struct DirectionLiveCatchUpTests {
             .environment(\.timeZone, utc)
         try await HostedWindow.run(width: 393, height: 852, view) { window in
             try await window.wait("the catch-up banner") {
-                window.nodes().contains { $0.identifier == "direction.today.catchUp" }
+                window.nodes().contains { $0.identifier == DirectionCatchUpBanner.identifier }
             }
             let nodes = window.nodes()
             let banner = try #require(nodes.first)
             #expect(nodes.count == 1)
             if measured {
                 #expect(banner.label.hasPrefix("Data catching up, synced to "))
-                #expect(banner.label.contains("7 August"))
+                #expect(banner.label.contains("7 Aug"))
                 #expect(banner.label.contains("23:35"))
                 #expect(banner.label.contains("50%"))
             } else {
@@ -161,8 +176,9 @@ struct DirectionLiveCatchUpTests {
         let tab = todayTab(hasDay ? todayData() : nil, screen: catchingUp ? .device : .loading, catchUp: catchingUp ? .init() : nil)
         try await HostedWindow.run(width: 393, height: 852, tab) { window in
             try await window.wait("Today is loading") { node("direction.loading.today", in: window) != nil }
-            #expect(window.node("Updating", exactly: true) != nil)
-            #expect(node("direction.today.catchUp", in: window) == nil)
+            // One indicator: the banner when catching up, otherwise the skeleton's own status line.
+            #expect((window.node("Updating", exactly: true) != nil) == !catchingUp)
+            #expect((node(DirectionCatchUpBanner.identifier, in: window) != nil) == catchingUp)
             #expect(node("direction.today.recovery", in: window) == nil)
         }
     }
@@ -191,10 +207,10 @@ struct DirectionLiveCatchUpTests {
         let values = sleepDurationOnly ? todayData(duration: .seconds(60)) : todayData(recovery: 1)
         try await HostedWindow.run(width: 393, height: 852, todayTab(todayData(), screen: .loading, catchUp: catchUp)) { window in
             try await window.wait("Today is loading") { node("direction.loading.today", in: window) != nil }
-            #expect(node("direction.today.catchUp", in: window) == nil)
+            #expect(node(DirectionCatchUpBanner.identifier, in: window) != nil)
             window.host.rootView = AnyView(todayTab(values, screen: .loading, catchUp: catchUp))
             try await window.wait("the real cards and banner replace loading") {
-                node("direction.today.catchUp", in: window) != nil && node("direction.today.sleep", in: window) != nil
+                node(DirectionCatchUpBanner.identifier, in: window) != nil && node("direction.today.sleep", in: window) != nil
             }
             #expect(node("direction.loading.today", in: window) == nil)
             let recovery = try #require(node("direction.today.recovery", in: window))
@@ -209,7 +225,7 @@ struct DirectionLiveCatchUpTests {
         try await HostedWindow.run(width: 393, height: 852, todayTab(todayData())) { window in
             try await window.wait("the empty page") { window.node("No health data yet", exactly: true) != nil }
             #expect(node("direction.loading.today", in: window) == nil)
-            #expect(node("direction.today.catchUp", in: window) == nil)
+            #expect(node(DirectionCatchUpBanner.identifier, in: window) == nil)
             #expect(node("direction.today.recovery", in: window) == nil)
         }
     }
@@ -229,7 +245,7 @@ struct DirectionLiveCatchUpTests {
             }
             #expect(window.node("Couldn’t update your data", exactly: true) != nil)
             #expect(node("direction.loading.today", in: window) == nil)
-            #expect(node("direction.today.catchUp", in: window) == nil)
+            #expect(node(DirectionCatchUpBanner.identifier, in: window) == nil)
         }
     }
 
@@ -301,7 +317,7 @@ struct DirectionLiveCatchUpTests {
 
     private func banner(screen: DirectionScreenState = .device, queued: Bool = false,
                         status: SyncStatus? = nil, progress: ImportProgress? = nil) -> DirectionCatchUpData? {
-        DirectionLiveCatchUp.derive(screen: screen, hasUploadWork: queued, status: status, day: day,
+        DirectionLiveCatchUp.derive(screen: screen, hasBacklog: queued, status: status, day: day,
                                     scoringLedger: [:], importProgress: progress)
     }
 

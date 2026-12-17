@@ -61,7 +61,7 @@ private struct DirectionProfileContent: View {
     var body: some View {
         NavigationStack(path: $path) {
             VStack(spacing: metrics.contentTop) {
-                DirectionCoverHeader("profile") {
+                DirectionCoverHeader("profile", showsSync: true) {
                     withTransaction(\.disablesAnimations, reduceMotion) { if let onClose { onClose() } else { dismiss() } }
                 }
                 GeometryReader { viewport in
@@ -76,6 +76,7 @@ private struct DirectionProfileContent: View {
                     }
                     .scrollIndicators(.hidden)
                     .scrollPosition($position)
+                    .directionPullToRefresh(.profile)
                 }
             }
             .directionCoverSurface()

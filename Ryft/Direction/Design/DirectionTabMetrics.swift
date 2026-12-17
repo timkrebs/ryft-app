@@ -61,6 +61,7 @@ enum DirectionFuelMetrics {
 }
 
 enum DirectionHealthMetrics {
+    static let heartValueWidth: CGFloat = 36
     // 116:1325–1377.
     static let focusHeight: CGFloat = 116
     static let focusChevronInset: CGFloat = 18 - 12 // 116:1332 relative to the header
