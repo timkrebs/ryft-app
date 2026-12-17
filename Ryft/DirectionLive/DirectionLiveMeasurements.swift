@@ -26,6 +26,12 @@ struct DirectionLiveMeasurements {
         return env.reads.ownsRecord && (env.isDemo || (env.auth.isSignedIn && !env.auth.isLeaving && !env.auth.isDeletingAccount))
     }
 
+    var checkInOfferConfigured: Bool {
+        let flags = state.env.flags
+        // The legacy flow's compiled default predates the beta. Today needs an explicit rollout or local override.
+        return flags.source(of: .recoveryCheckin) == .override || flags.remoteValue(.recoveryCheckin) == true
+    }
+
     private func dayDetail(_ key: String) -> DayDetail? {
         guard canRead, let detail = state.repository.day(key), detail.score.day == key else { return nil }
         return detail
@@ -43,7 +49,7 @@ struct DirectionLiveMeasurements {
     }
 
     func pages(today model: TodayViewModel, brief: CoachBrief? = nil, planner: BedtimePlanner? = nil,
-               recoveryCheckin: RecoveryCheckinStore? = nil) -> DirectionDayPages? {
+               recoveryCheckin: RecoveryCheckinStore? = nil, hasTracker: Bool = true) -> DirectionDayPages? {
         guard canRead else { return nil }
         // The clock's day, not the model's: right after midnight the model can still hold yesterday's row.
         let todayKey = key
@@ -65,27 +71,52 @@ struct DirectionLiveMeasurements {
         let hrv = hrvWeek(endingAt: score, days: days)
         let calibration = calibrationText(score: score, today: current, todayKey: todayKey)
         let target = TodayStrainBand.targetZone(score: score, brief: brief)
-        let morning = brief.flatMap { brief -> CoachBriefPresentation? in
-            guard brief.day == score.day, !brief.stale else { return nil }
-            return CoachBriefPresentation(brief, strainSoFar: score.strain, now: current.facts.now, calendar: calendar, locale: locale)
-        }
+        let morning = morningBrief(brief, score: score, now: current.facts.now)
+        let band = tiles.recovery.map(DirectionRecoveryBand.from)
+        let recoveryStatus = recoveryCheckin?.todayOfferStatus
+        let noNight = Self.noNight(hasTracker: hasTracker, missingNight: score.recoveryMissing == .noNight,
+                                   hasRecovery: score.recovery != nil || tiles.recovery != nil, day: score.day,
+                                   status: recoveryStatus.map { ($0.date, $0.needsCheckin) },
+                                   enabled: checkInOfferConfigured && recoveryCheckin?.enabled == true)
         let today = DirectionTodayData(
-            day: todayDate, briefingSubtitle: morning?.line ?? "", recovery: tiles.recovery,
+            day: todayDate, briefingSubtitle: Self.briefing(band: band, calibrating: score.calibrating, estimated: tiles.recoverySource != nil,
+                                                          coachLine: morning?.line, locale: locale), recovery: tiles.recovery,
             strain: score.strain, strainTarget: target,
             hrv: Self.whole(score.hrvMs), hrvDelta: hrv.delta,
             comparisonDays: Self.historyDays, hrvBars: Self.bars(Array(hrv.values.suffix(Self.historyDays)), height: DirectionTodayMetrics.barSize.height),
             night: night,
-            recoveryBand: current.recoveryBand, hrvMetric: Self.hrvName(score), calibration: calibration,
-            recoverySource: tiles.recoverySource, partial: score.energyPartialDay == true)
+            recoveryBand: current.presentation.tiles.calibrating || tiles.recoverySource != nil ? nil : band.map { localized($0.rawValue) },
+            hrvMetric: Self.hrvName(score), calibration: calibration,
+            recoverySource: tiles.recoverySource, partial: score.energyPartialDay == true, noNight: noNight)
         let prior = days.dropLast()
         let efficiencies = prior.map { nights[$0]?.efficiency.map(Double.init) }
         let debts = prior.map { state.repository.latestScore($0)?.sleepDebtMin.map(Double.init) }
         let changes = DirectionLiveSleep.Changes(
             efficiency: Self.relativeChange((detail?.efficiency ?? rangeNight?.efficiency).map(Double.init), prior: efficiencies[...]),
             debt: Self.delta(score.sleepDebtMin.map(Double.init), baseline: Self.mean(debts[...])))
-        return DirectionDayPages(today: today, recovery: recovery(today, score: score, day: todayDate, briefing: morning),
+        return DirectionDayPages(today: today, recovery: recovery(today, score: score, day: todayDate, briefing: morning, band: band),
                                  sleep: sleep.page(score: score, night: night, hrv: today.hrv, hrvMetric: today.hrvMetric,
                                                    hrvDelta: today.hrvDelta, changes: changes))
+    }
+
+    private func morningBrief(_ brief: CoachBrief?, score: DailyScore, now: Date) -> CoachBriefPresentation? {
+        guard state.env.coachBriefEnabled, let brief, brief.day == key, brief.day == score.day, !brief.stale else { return nil }
+        return CoachBriefPresentation(brief, strainSoFar: score.strain, now: now, calendar: calendar, locale: locale)
+    }
+
+    private func localized(_ key: String) -> String {
+        DirectionUnwiredNotice.localized(key, locale: locale)
+    }
+
+    static func briefing(band: DirectionRecoveryBand?, calibrating: Bool, estimated: Bool, coachLine: String?, locale: Locale) -> String {
+        guard let band, !calibrating, !estimated else { return "" }
+        return coachLine ?? DirectionUnwiredNotice.localized(band.briefingKey, locale: locale)
+    }
+
+    static func noNight(hasTracker: Bool, missingNight: Bool, hasRecovery: Bool, day: String,
+                        status: (wakeDay: String, needsCheckIn: Bool)?, enabled: Bool) -> DirectionTodayNoNight? {
+        guard hasTracker, missingNight, !hasRecovery else { return nil }
+        return enabled && day == status?.wakeDay && status?.needsCheckIn == true ? .checkInOffered : .wearDevice
     }
 
     var health: DirectionHealthData? {
@@ -170,14 +201,18 @@ struct DirectionLiveMeasurements {
         return String(format: key, locale: locale, nights, DailyScore.baselineNightsRequired)
     }
 
-    private func recovery(_ today: DirectionTodayData, score: DailyScore, day: Date, briefing: CoachBriefPresentation?) -> DirectionRecoveryData {
+    private func recovery(_ today: DirectionTodayData, score: DailyScore, day: Date, briefing: CoachBriefPresentation?,
+                          band: DirectionRecoveryBand?) -> DirectionRecoveryData {
         var recent = recentDays(Self.recoveryDays, endingAt: day).map { state.repository.latestScore($0)?.recovery.map(Double.init) }
         recent[recent.count - 1] = today.recovery.map(Double.init)
         let previous = recent.dropLast().last.flatMap { $0 }
         let change = Self.delta(today.recovery.map(Double.init), baseline: previous)
         let estimate = today.recoverySource.map { _ in DirectionUnwiredNotice.localized("estimated", locale: locale) }
-        return DirectionRecoveryData(day: day, recovery: today.recovery, briefingTitle: today.calibration ?? estimate ?? briefing?.stanceWord,
-                                     briefingSubtitle: today.recoverySource ?? briefing?.line, scoreState: today.recoveryBand, change: change,
+        let fallbackBand = today.calibration == nil && estimate == nil ? band : nil
+        return DirectionRecoveryData(day: day, recovery: today.recovery,
+                                     briefingTitle: today.calibration ?? estimate ?? briefing?.stanceWord ?? fallbackBand.map { localized($0.detailTitleKey) },
+                                     briefingSubtitle: today.recoverySource ?? briefing?.line ?? fallbackBand.map { localized($0.detailSubtitleKey) },
+                                     scoreState: today.recoveryBand, change: change,
                                      days: Self.recoveryDays, bars: Self.bars(recent, height: DirectionDetailMetrics.recoveryPlot.height),
                                      hrv: today.hrv, hrvMetric: today.hrvMetric, hrvDelta: Self.delta(score.hrvMs, baseline: score.hrvBaselineMs),
                                      restingHeartRate: Self.whole(score.rhr), restingDelta: Self.delta(score.rhr, baseline: score.rhrBaseline),
@@ -259,7 +294,11 @@ struct DirectionLiveDayPresentation {
 
     func resolve(_ pages: DirectionDayPages?, key: String, preserve: Bool) -> DirectionDayPages? {
         guard preserve, key == self.key, let visible, visible.today.hasMeasurements else { return pages }
+        // The current offer comes from the current status even while measurements are updating.
+        guard pages?.today.noNight == visible.today.noNight else { return pages }
         guard let pages, pages.recovery.day >= visible.recovery.day else { return visible }
+        guard pages.today.recoverySource == visible.today.recoverySource, pages.today.calibration == visible.today.calibration else { return pages }
+        if pages.today.recovery != nil, pages.today.briefingSubtitle != visible.today.briefingSubtitle { return pages }
         let new = DirectionDayRevision(pages)
         let old = DirectionDayRevision(visible)
         let losesValue = (old.recovery != nil && new.recovery == nil)

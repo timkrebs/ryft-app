@@ -6,6 +6,8 @@ struct DirectionLiveProfile {
     let state: AppState
     let screens: ScreenModels
     let locale: Locale
+    var openSupportURL: ((URL) -> Void)?
+    var shareSyncLog: (() -> Void)?
 
     var env: AppEnvironment { state.env }
     var model: ProfileViewModel { screens.profile }
@@ -46,9 +48,22 @@ struct DirectionLiveProfile {
             turnOffSchedule: turnOffSchedule(owner),
             units: String(localized: unitsKey, table: "Direction", locale: locale),
             language: locale.localizedString(forLanguageCode: locale.language.languageCode?.identifier ?? "en") ?? "",
-            numerals: numerals(owner), developerFlags: developerFlags)
+            numerals: numerals(owner), developerFlags: developerFlags, contactSupport: supportAction(owner),
+            shareSyncLog: shareSyncLog.map { share in { if isCurrent() { share() } } })
         return DirectionProfileInput(data: data, preferences: preferences(owner), appIcons: appIcons, live: pages,
                                      devices: DirectionLiveDevices(state: state, model: model, locale: locale).input(openHealth: openHealth))
+    }
+
+    private func supportAction(_ owner: AccountBinding) -> ((String) -> Void)? {
+        guard let openSupportURL else { return nil }
+        return { subject in
+            guard isCurrent(owner) else { return }
+            var mail = URLComponents()
+            mail.scheme = "mailto"
+            mail.path = DirectionUnwiredNotice.localized("profile_support_email", locale: locale)
+            mail.queryItems = [URLQueryItem(name: "subject", value: subject)]
+            if let url = mail.url { openSupportURL(url) }
+        }
     }
 
     private var notificationsEnabled: Bool? {
@@ -72,7 +87,8 @@ struct DirectionLiveProfile {
             legal: [.init(.legal, .doc)], features: [],
             birthYear: body.birthYear, weight: body.weightKg, heartRate: state.user?.maxHr, sleepNeed: state.user?.sleepBaseMin,
             reminder: 0, windDownMinutes: planner.draft.windDownMin, syncTime: nil, sourceCount: 0, version: 0, build: 0,
-            policyDay: env.clock.now(), healthReads: [], requestID: "", deviceID: "",
+            policyDay: env.clock.now(), healthReads: [],
+            requestID: model.syncDetails.requests.lazy.compactMap(\.requestID).first ?? "", deviceID: "",
             name: identity.title, initials: identity.initials ?? "", syncSources: "", email: model.accountEmail,
             timeZone: model.timezone, signInProviders: socialProvider)
     }

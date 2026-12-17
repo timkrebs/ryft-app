@@ -239,8 +239,10 @@ final class DirectionProfileTestRig {
     let screens: ScreenModels
     let train: TrainCoordinator
 
-    init(flags: [FeatureFlag: Bool] = [:], analyticsSink: AnalyticsSink = NoopAnalyticsSink()) {
-        let defaults = UserDefaults(suiteName: "ryft.test.direction.profile.\(UUID().uuidString)") ?? .standard
+    init(flags: [FeatureFlag: Bool] = [:], analyticsSink: AnalyticsSink = NoopAnalyticsSink(), welcomeOpen: Bool = false) {
+        guard let defaults = UserDefaults(suiteName: "ryft.test.direction.profile.\(UUID().uuidString)") else {
+            preconditionFailure("Could not create the Direction profile defaults suite")
+        }
         self.defaults = defaults
         client = MockAuthClient(session: session)
         auth = Self.auth(client: client, api: api, store: store, clock: clock, defaults: defaults)
@@ -255,6 +257,15 @@ final class DirectionProfileTestRig {
         screens = ScreenModels(state: state, sync: sync, coordinator: coordinator, store: store,
                                library: TrainPreview.library, apiStatus: status, train: train)
         state.bindAccountHooks(auth, apiStatus: status)
+        if !welcomeOpen {
+            env.settings.closeDirectionWelcome(account: "demo")
+            env.settings.closeDirectionWelcome(account: session.user.id.uuidString)
+            let accountWillChange = auth.onAccountWillChange
+            auth.onAccountWillChange = { [settings = env.settings] from, to, reason in
+                if let to { settings.closeDirectionWelcome(account: to) }
+                accountWillChange?(from, to, reason)
+            }
+        }
         auth.beforeSignOut = { [push = screens.push] in await push.signOut() }
         var user = MockData.user
         user.email = session.user.email

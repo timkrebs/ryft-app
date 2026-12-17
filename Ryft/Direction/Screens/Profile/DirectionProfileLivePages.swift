@@ -78,6 +78,8 @@ struct DirectionProfileLivePages {
     let language: String
     let numerals: DirectionProfileEdit
     var developerFlags: (() -> Void)?
+    var contactSupport: ((String) -> Void)?
+    var shareSyncLog: (() -> Void)?
 }
 
 extension DirectionProfilePage {
@@ -106,7 +108,9 @@ extension DirectionProfilePage {
             if let data = profile.devices { liveDevices(data) }
         case .appleHealth:
             if let data = profile.devices { liveAppleHealth(data) }
-        case .training, .journal, .advanced, .whatsNew, .scores, .help, .appIcon:
+        case .help:
+            help
+        case .training, .journal, .advanced, .whatsNew, .scores, .appIcon:
             DirectionUnwiredNotice(comingSoon: false)
         }
     }

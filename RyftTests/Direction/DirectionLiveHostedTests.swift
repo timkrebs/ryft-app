@@ -1935,6 +1935,21 @@ struct DirectionLiveHostedTests {
         return views(in: window, under: root).lazy.compactMap { $0 as? UITextField }.first { $0.accessibilityIdentifier == id }
     }
 
+    @Test(arguments: [false, true])
+    func closingWelcomePersistsInTheLiveSettings(demo: Bool) async throws {
+        let rig = Rig(online: false, demo: demo, welcomeOpen: true)
+        let account = try #require(demo ? "demo" : rig.auth.accountID)
+        rig.state.selectedTab = .today
+        DirectionLiveMeasurementTests.seedDay(rig.state)
+        let tabs = DirectionLiveTabs().directionPresented()
+        try await rig.withWindow(tabs) { window in
+            let close = "direction.today.welcome.close"
+            try await tapLive(close, in: window)
+            #expect(rig.env.settings.isDirectionWelcomeClosed(account: account))
+            try await window.wait("Welcome is dismissed") { Self.node(close, in: window) == nil }
+        }
+    }
+
     @Test(arguments: ["en", "de"])
     func honestStateIsAnnouncedInBothLanguages(language: String) async throws {
         let rig = Rig(online: false)
@@ -2314,10 +2329,12 @@ struct DirectionLiveHostedTests {
         init(signedIn: Bool = true, direction: Bool? = true, api: MockPlatformAPI = MockPlatformAPI(),
              authEntry: AuthEntry = .social, reachedTabs: Bool = true, extraFlags: [FeatureFlag: Bool] = [:],
              online: Bool = true, hydration: Bool = false, analyticsSink: AnalyticsSink = NoopAnalyticsSink(), demo: Bool = false,
-             now: Date = MockData.today) {
+             now: Date = MockData.today, welcomeOpen: Bool = false) {
             self.api = api
             clock = TestClock(now: now)
-            let defaults = UserDefaults(suiteName: "ryft.test.direction.live.\(UUID().uuidString)") ?? .standard
+            guard let defaults = UserDefaults(suiteName: "ryft.test.direction.live.\(UUID().uuidString)") else {
+                preconditionFailure("Could not create the hosted Direction defaults suite")
+            }
             let settings = Settings(defaults: defaults)
             settings.demoMode = false
             let store = TrainStore(inMemory: true)
@@ -2339,6 +2356,15 @@ struct DirectionLiveHostedTests {
             screens = ScreenModels(state: state, sync: sync, coordinator: coordinator, store: TrainPreview.store,
                                    library: TrainPreview.library, apiStatus: status, train: train)
             state.bindAccountHooks(auth, apiStatus: status)
+            if !welcomeOpen {
+                env.settings.closeDirectionWelcome(account: "demo")
+                if let account = auth.accountID { env.settings.closeDirectionWelcome(account: account) }
+                let accountWillChange = auth.onAccountWillChange
+                auth.onAccountWillChange = { [settings = env.settings] from, to, reason in
+                    if let to { settings.closeDirectionWelcome(account: to) }
+                    accountWillChange?(from, to, reason)
+                }
+            }
             if reachedTabs { screens.onboarding.reachedTabs() }
         }
 

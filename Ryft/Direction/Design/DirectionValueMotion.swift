@@ -1,6 +1,9 @@
 import SwiftUI
 
 enum DirectionValueMotion {
+    static let banner = Animation.easeOut(duration: 0.25)
+    static let collapse = Animation.easeInOut(duration: 0.25)
+
     static func animation(reduceMotion: Bool) -> Animation? {
         reduceMotion ? nil : .easeInOut(duration: 0.24)
     }

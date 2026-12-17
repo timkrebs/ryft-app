@@ -189,10 +189,10 @@ enum MockData {
         return WorkoutDetail(workout: w, hr: hr, zoneMin: zones, trimp: trimp.rounded())
     }
 
-    static func sleepRange(_ kind: SleepRangeKind, in window: Window = Self.window) -> SleepRange {
+    static func sleepRange(_ kind: SleepRangeKind, in window: Window = Self.window, excludingNight: String? = nil) -> SleepRange {
         let keys = window.dayKeys(endingAt: window.lastDay, count: kind.days)
         let days = Set(keys)
-        let selected = window.nights.filter { days.contains($0.score.day) }
+        let selected = window.nights.filter { days.contains($0.score.day) && $0.score.day != excludingNight }
         let list = selected.map { n in
             SleepNight(day: n.score.day, totalMin: n.sleep.totalMin, stages: n.sleep.stages,
                        quality: n.sleep.quality, start: n.sleep.start, end: n.sleep.end,

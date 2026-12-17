@@ -23,7 +23,7 @@ struct DirectionRecoveryDetail: View {
             if let readStatus { readStatus }
             if let title = data.briefingTitle {
                 DirectionBannerRow(title, subtitle: data.briefingSubtitle ?? "", icon: .sun, tint: DirectionColor.carbon,
-                                   tile: DirectionDetailMetrics.sunTile, showsChevron: false) {}
+                                   tile: DirectionDetailMetrics.sunTile, showsChevron: false, action: nil)
             }
             score.accessibilityIdentifier("direction.detail.recoveryDetail")
             driverRows

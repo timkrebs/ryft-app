@@ -637,10 +637,10 @@ struct DailyScore: Codable, Identifiable, Hashable {
     /// source to show. Not `state`, `scoringState` or `coverage.status`.
     var athleteStatus: String? = nil
     /// D434: why `recovery` is null for the day (`no_night`: no main night yet). Absent for a scored day; an unknown
-    /// value decodes as `nil`. Decoded, never encoded: a reason, not a value the day cache needs.
+    /// value decodes as `nil`. Kept in the day cache so Today can distinguish a missing night from other missing scores.
     var recoveryMissing: RecoveryMissing? = nil
 
-    enum RecoveryMissing: String, Decodable {
+    enum RecoveryMissing: String, Codable {
         case noNight = "no_night"
     }
 
@@ -721,7 +721,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
              baselineDays, calibrating, computedAt, sleepNeedBaseMin, sleepNeedStrainMin, sleepNeedDebtMin,
              sleepNeedNapMin, napMin, sleepQuality, sleepEstimated, sleepConsistency, modelVersion, scoringState,
              baselineHrvDays, baselineRhrDays, calibratingReason, trainingLoad, vo2max, vo2maxDelta7D, hrrBpm, activeMin,
-             strainTarget, sleepRegularity, socialJetlagMin, coverage, energyPartialDay
+             strainTarget, sleepRegularity, socialJetlagMin, coverage, energyPartialDay, recoveryMissing
     }
 
     /// Decoded, never encoded: the synthesized encoder writes the day cache (`CachedDay`), and a withdrawal strips these
@@ -731,8 +731,6 @@ struct DailyScore: Codable, Identifiable, Hashable {
 
     /// The same for the status (D332): a health value the day cache must not keep.
     private enum StatusKeys: String, CodingKey { case athleteStatus }
-
-    private enum RecoveryMissingKeys: String, CodingKey { case recoveryMissing }
 
     /// The day cache must not keep an estimate that depends on consent being current at read time.
     private enum EnergyKeys: String, CodingKey { case energy }
@@ -794,8 +792,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
         sleepRegularity = (try? c.decodeLenientInt(.sleepRegularity)) ?? nil
         socialJetlagMin = (try? c.decodeLenientInt(.socialJetlagMin)) ?? nil
         athleteStatus = (try? decoder.container(keyedBy: StatusKeys.self).decodeIfPresent(String.self, forKey: .athleteStatus)) ?? nil
-        recoveryMissing = (try? decoder.container(keyedBy: RecoveryMissingKeys.self)
-            .decodeIfPresent(RecoveryMissing.self, forKey: .recoveryMissing)) ?? nil
+        recoveryMissing = try? c.decodeIfPresent(RecoveryMissing.self, forKey: .recoveryMissing)
     }
 
     /// The server's state. `null` (an older cached payload) is read like the
