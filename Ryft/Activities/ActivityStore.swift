@@ -266,15 +266,14 @@ final class ActivityStore {
     // MARK: manual sleep
 
     /// Add sleep, or its edit: the night that ends on `day`, at the next revision (the first is 1). A deleted
-    /// night comes back. Existing nights retain their sync mode. No change, no new revision. Nil when signed out.
+    /// night comes back. Existing nights retain their sync mode. No change, no new revision. Nil when signed out
+    /// or when the store refuses the write: then nothing changed, and the form keeps its draft.
     @discardableResult
     func saveSleep(day: String, bed: Date, wake: Date, localOnly: Bool = false, perceivedQuality: String? = nil) -> ManualSleepSnapshot? {
         guard let account else { return nil }
-        let existing = sleepRow(day)
-        let staysOnDevice = existing.map { $0.localOnly == true } ?? localOnly
-        // Settle other pending writes before making a local-only change we may have to roll back.
-        if staysOnDevice, context.hasChanges, !store.save() { return nil }
-        guard let night = existing else {
+        // Settle other pending writes before making a change we may have to roll back.
+        if context.hasChanges, !store.save() { return nil }
+        guard let night = sleepRow(day) else {
             let night = LocalManualSleep(day: day, account: account, bed: bed, wake: wake)
             if localOnly { night.localOnly = true }
             night.perceivedQuality = perceivedQuality
@@ -527,7 +526,6 @@ final class ActivityStore {
     }
 
     private func commitSleep(_ night: LocalManualSleep) -> ManualSleepSnapshot? {
-        guard night.localOnly == true else { return wrote(night) }
         guard store.save() else {
             if let train = store as? TrainStore { train.rollBack() } else { context.rollback() }
             return nil

@@ -2,21 +2,28 @@ import SwiftUI
 
 private typealias Metrics = DirectionNoDeviceMetrics
 
+/// What the check-in's dial needs beside its values: the clock it shows, named only when it isn't the phone's.
+struct DirectionCheckInTimes {
+    let zone: String?
+}
+
 struct DirectionMorningCheckIn: View {
     /// The answers each rating offers.
     private let ratings: ClosedRange<Int>
     @Binding private var entry: DirectionNoDeviceEntry
     @Environment(\.directionFinishEntry) private var finish
-    private let showsSleepTimes: Bool
+    @Environment(\.locale) private var locale
+    private let times: DirectionCheckInTimes?
     private let canSave: Bool
     private let issue: Text?
     private let actions: (save: () -> Void, skip: () -> Void)?
 
-    init(ratings: ClosedRange<Int>, entry: Binding<DirectionNoDeviceEntry>, showsSleepTimes: Bool = false, canSave: Bool = true, issue: Text? = nil,
-         actions: (save: () -> Void, skip: () -> Void)? = nil) {
+    /// `times`: the dial for bedtime and wake, when nothing suggested them; nil leaves it out.
+    init(ratings: ClosedRange<Int>, entry: Binding<DirectionNoDeviceEntry>, times: DirectionCheckInTimes? = nil, canSave: Bool = true,
+         issue: Text? = nil, actions: (save: () -> Void, skip: () -> Void)? = nil) {
         self.ratings = ratings
         _entry = entry
-        self.showsSleepTimes = showsSleepTimes
+        self.times = times
         self.canSave = canSave
         self.issue = issue
         self.actions = actions
@@ -33,7 +40,7 @@ struct DirectionMorningCheckIn: View {
                         Text("your_answers_give_today_a_number_instead_of_", tableName: "Direction").directionText(.bodyLParagraph)
                             .foregroundStyle(DirectionColor.muted).frame(minHeight: Metrics.introCopySlot, alignment: .topLeading)
                     }.padding(.horizontal, DirectionSpacing.titlePadding).padding(.top, DirectionSpacing.controlPadding)
-                    if showsSleepTimes { sleepTimes }
+                    if let times { sleepTimes(times) }
                     rating("how_did_you_sleep", id: "sleep", low: "poorly", high: "very_well", answer: $entry.sleep)
                     rating("how_rested_do_you_feel", id: "rested", low: "drained", high: "fresh", answer: $entry.rested)
                     question("any_muscle_soreness")
@@ -49,13 +56,19 @@ struct DirectionMorningCheckIn: View {
         .directionCoverSurface()
     }
 
-    private var sleepTimes: some View {
+    private func sleepTimes(_ times: DirectionCheckInTimes) -> some View {
         VStack(alignment: .leading, spacing: DirectionSpacing.cardGap) {
             question("bedtime_and_wake")
             DirectionCard {
                 DirectionSleepDial(bedtime: $entry.bedtime, wake: $entry.wake, diameter: Metrics.dialDiameter)
                     .frame(maxWidth: .infinity).padding(.vertical, DirectionProfileMetrics.dialInset)
             }.padding(.horizontal, DirectionSpacing.cardPadding)
+            if let zone = times.zone {
+                Text(String(DirectionDetailFormat.text("times_in_zone", locale: locale, zone))).directionText(.caption)
+                    .foregroundStyle(DirectionColor.muted)
+                    .padding(.horizontal, DirectionSpacing.titlePadding)
+                    .accessibilityIdentifier("direction.checkIn.zone")
+            }
         }.padding(.bottom, DirectionSpacing.controlPadding)
     }
 

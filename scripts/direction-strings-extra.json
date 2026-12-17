@@ -988,6 +988,10 @@
       "en": "Wear your device tonight, or check in for an estimate.",
       "de": "Trag dein Gerät heute Nacht oder mach den Check-in für eine Schätzung."
     },
+    "times_in_zone": {
+      "en": "Times in %@",
+      "de": "Zeiten in %@"
+    },
     "wear_your_device_tonight": {
       "en": "Wear your device tonight.",
       "de": "Trag dein Gerät heute Nacht."

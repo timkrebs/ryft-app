@@ -72,8 +72,7 @@ struct DirectionLiveWorkout: View {
     static func admits(_ controller: SessionController, in train: TrainCoordinator) -> Bool {
         guard train.live === controller, !controller.isReleased, controller.phase != .discarded,
               controller.openedAs == train.sync.binding else { return false }
-        let owner = train.sync.owner(of: controller.session)
-        return (owner == nil || owner == train.sync.binding.owner) && controller.store.readScope().admits(controller.session)
+        return TrainCoordinator.mayShow(controller.session, in: train.sync) && controller.store.readScope().admits(controller.session)
     }
 
     private var export: WorkoutHealthExport { .shared }

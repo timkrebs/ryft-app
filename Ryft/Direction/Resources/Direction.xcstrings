@@ -12636,6 +12636,23 @@
         }
       }
     },
+    "times_in_zone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeiten in %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Times in %@"
+          }
+        }
+      }
+    },
     "to_calculate_your_scores_and_show_them_to_yo" : {
       "extractionState" : "manual",
       "localizations" : {

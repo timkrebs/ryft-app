@@ -222,15 +222,17 @@ final class TrainCoordinator {
     }
 
     private static func activeSession(in sync: TrainSyncService) -> LocalSession? {
-        let binding = sync.binding
-        // Auth publishes a new owner separately from the account-change hook. Keep a known old owner out of the
-        // resume path even while its rows are still present. Unbound legacy rows retain the store's read policy, and so
-        // does Demo data: it is no account switch, so the account's workout that went on during the demo stays (AC9).
-        guard binding.owner != TrainSyncService.demoOwner else { return sync.store.activeSession() }
-        return sync.store.activeSession { session in
-            let owner = sync.owner(of: session)
-            return owner == nil || owner == binding.owner
-        }
+        sync.store.activeSession { mayShow($0, in: sync) }
+    }
+
+    /// The one owner rule for resuming a workout and for Direction's cover (`DirectionLiveWorkout.admits`), beside the
+    /// store's read scope. Auth publishes a new owner separately from the account-change hook: a known old owner stays
+    /// out even while its rows are still present. Unbound legacy rows retain the store's read policy, and so does Demo
+    /// data: it is no account switch, so the account's workout that went on during the demo stays (AC9).
+    static func mayShow(_ session: LocalSession, in sync: TrainSyncService) -> Bool {
+        let current = sync.binding.owner
+        let owner = sync.owner(of: session)
+        return owner == nil || owner == current || current == TrainSyncService.demoOwner
     }
 
     /// `ryft://train/session` from the Live Activity (`ryft://train/session/<id>`

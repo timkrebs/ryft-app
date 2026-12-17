@@ -74,6 +74,26 @@ struct DirectionLiveNoDeviceTests {
         #expect(rig.api.count("putRecoveryCheckin") == 1)
     }
 
+    @Test(arguments: ["Asia/Tokyo", "Europe/Berlin"])
+    func theDialNamesItsClockOnlyWhenItIsNotThePhones(phone: String) async throws {
+        let rig = Rig()
+        let account = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let status = RecoveryStatus(date: rig.checkIn.ringDay, source: .none, confidence: nil, recoveryScore: nil, needsCheckin: true,
+                                    checkin: nil, suggestedBedtime: nil, suggestedWakeTime: nil, suggestionBasis: nil)
+        let model = CheckinSheetModel(store: rig.checkIn, status: status, canSkip: true, timeZone: try #require(TimeZone(identifier: phone)),
+                                      wakeDayClock: (status.date, account))
+        let zone = try #require(account.localizedName(for: .generic, locale: .current))
+        let page = DirectionLiveCheckIn(model: model, isCurrent: { true })
+            .directionPresented().environment(\.locale, Locale(identifier: "en"))
+        try await HostedWindow.run(width: 393, height: 852, page) { window in
+            try await window.wait("check-in form") {
+                window.nodes().contains { $0.identifier == "direction.checkIn.save" }
+            }
+            let label = window.nodes().first { $0.identifier == "direction.checkIn.zone" }?.label
+            #expect(label == (phone == "Asia/Tokyo" ? "Times in " + zone : nil))
+        }
+    }
+
     @Test func refusedCheckinKeepsAnswers() async throws {
         let rig = Rig()
         await rig.checkIn.load()

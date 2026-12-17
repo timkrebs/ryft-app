@@ -124,7 +124,8 @@ struct DirectionLiveCheckIn: View {
 
     var body: some View {
         if isCurrent(), let model {
-            DirectionMorningCheckIn(ratings: 1...5, entry: entry(model), showsSleepTimes: !model.hasReportedTimes, canSave: model.canSave,
+            DirectionMorningCheckIn(ratings: 1...5, entry: entry(model),
+                                    times: model.hasReportedTimes ? nil : DirectionCheckInTimes(zone: model.timeZoneName), canSave: model.canSave,
                                     issue: (model.error?.message ?? model.validation?.message).map { Text(verbatim: $0) },
                                     actions: (save: {
                                         Task {

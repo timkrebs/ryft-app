@@ -28,8 +28,16 @@ PR: #252 (`18bf549c` as device-tested 2026-12-16, merge with `main` `84f85254`; 
   conflict retry across accounts, `train.enabled` not gating uploads, Direction Privacy without check-in deletion,
   Train finish's non-atomic ops, refused workout DELETE dropped, journal and Train stale responses, check-in estimate
   hidden by "No night data".
+- Second review, residuals: a finished workout handed to Apple Health before sign-out can still be written after it; with a
+  tracker and no night, Today's Add sleep keeps the night on this iPhone while Today still says "No sleep recorded";
+  with a tracker, "Skip today" doesn't hide Today's check-in offer. The last two come from joining C with #253.
+
+## Second review's fixes (after `b4f8f0da`)
+- An edited synced night whose write the disk refuses is no longer reported as saved (also on the flag-off sheet).
+- Demo data on during a running workout: Resume opens the account's workout in Direction, as with the flag off.
+- The check-in's dial names its time zone when it isn't the phone's ("Times in …").
 
 ## Blocked on Apple, Supabase or the owner
-- Nothing. The owner tested the review fixes on his iPhone on 2026-12-17 ("passt"). The second merge with `main`
+- Nothing. The owner tested both rounds of review fixes on his iPhone on 2026-12-17 ("passt" each time; round 2 at 15:15). The second merge with `main`
   (#251, #253) came after that test: with a tracker and no night, Today's check-in offer now opens the real check-in
   and Add sleep pages. That combination is simulator-tested only.
