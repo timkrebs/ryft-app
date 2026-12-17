@@ -2,9 +2,12 @@ import SwiftUI
 
 /// The scroll content of 116:494 and its state variants. The shell owns the scroll view so tabs keep their positions.
 struct DirectionToday: View {
+    static let strainRoute: DirectionRoute = .trainLoad
+
     @Environment(\.locale) private var locale
     @Environment(\.directionOpen) private var open
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var minimumTileHeight = DirectionTodayMetrics.scoreHeight
 
     private let data: DirectionTodayData
@@ -17,6 +20,8 @@ struct DirectionToday: View {
     private let showsAnnouncement: Bool
     private let actions: DirectionTodayActions
     private let openFocus: ((DirectionFocusMetric) -> Void)?
+    private let closeWelcome: (() -> Void)?
+    private let isVisible: Bool
 
     init(data: DirectionTodayData, states: DirectionStateData, state: DirectionScreenState, showsAnnouncement: Bool = false,
          actions: DirectionTodayActions = DirectionTodayActions()) {
@@ -30,16 +35,21 @@ struct DirectionToday: View {
         catchUp = nil
         showsEffort = false
         openFocus = nil
+        closeWelcome = nil
+        isVisible = true
     }
 
     init(data: DirectionTodayData, calendar: Calendar, readStatus: DirectionReadStatus, showsEffort: Bool,
-         catchUp: DirectionCatchUpData? = nil, openFocus: ((DirectionFocusMetric) -> Void)? = nil) {
+         catchUp: DirectionCatchUpData? = nil, openFocus: ((DirectionFocusMetric) -> Void)? = nil,
+         closeWelcome: (() -> Void)? = nil, isVisible: Bool = true) {
         self.data = data
         self.calendar = calendar
         self.readStatus = readStatus
         self.catchUp = catchUp
         self.showsEffort = showsEffort
         self.openFocus = openFocus
+        self.closeWelcome = closeWelcome
+        self.isVisible = isVisible
         states = nil
         state = .device
         showsAnnouncement = false
@@ -57,18 +67,22 @@ struct DirectionToday: View {
     }
 
     var body: some View {
+        let showsWelcome = closeWelcome != nil
+        let welcomeAnimation = showsWelcome ? DirectionValueMotion.banner : DirectionValueMotion.collapse
         DirectionTabPage(.today, day: data.day, calendar: calendar, status: status, catchUp: catchUp) {
             VStack(spacing: DirectionSpacing.cardGap) {
                 if let readStatus { readStatus }
-                if let states { briefing(states) } else if !data.briefingSubtitle.isEmpty {
-                    morningBriefing
-                }
+                if let states { briefing(states) } else { liveBriefing }
                 // 116:494 has no calibrating or date line: Today shows today only (round 4). Calibration is the state
                 // frame 137:1701, and the Recovery detail keeps its progress title.
                 if data.partial { Text("live_partial_day", tableName: "Direction").directionText(.label) }
                 if showsAnnouncement {
                     DirectionAnnouncementCard("bedtime_and_wake", badge: "new", detail: "set_when_you_want_to_go_to_bed_and_when_you_get_up",
                                               link: "take_a_look", open: { open(.bedtime) }, close: actions.dismissAnnouncement)
+                }
+                if let closeWelcome {
+                    DirectionWelcomeCard(close: closeWelcome)
+                        .transition(reduceMotion ? .identity : .asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
                 }
                 DirectionTodayTileLayout(stacked: typeSize.isAccessibilitySize, minimumHeight: minimumTileHeight) {
                     Group {
@@ -82,15 +96,32 @@ struct DirectionToday: View {
                     }
                     .directionRoute(.recoveryDetail, id: "direction.today.recovery")
                     DirectionTodayScores(data: data, recovery: false, prototype: states != nil)
+                        .directionRoute(Self.strainRoute, id: "direction.today.strain")
                 }
-                DirectionTodaySleep(night: data.night, dayCaption: data.measurementDayCaption, prototype: states != nil)
-                    .directionRoute(.sleepDetail, id: "direction.today.sleep")
+                DirectionTodaySleep(night: data.night, dayCaption: data.measurementDayCaption, prototype: states != nil,
+                                    noNight: data.noNight)
+                    .directionRoute(DirectionTodaySleep.route(data.noNight, night: data.night), id: "direction.today.sleep")
                 if states != nil || data.focus != nil { focus }
                 if showsEffort {
                     DirectionSettingsRow("live_effort", accessory: .chevron { open(.effort) })
                         .accessibilityIdentifier("direction.today.effort")
                 }
             }
+            // A card already on Today is laid out with the page. Only changes while it is visible animate.
+            .transaction(value: isVisible) { $0.animation = nil }
+            .animation(reduceMotion ? nil : (isVisible ? welcomeAnimation : nil), value: showsWelcome)
+        }
+    }
+
+    @ViewBuilder private var liveBriefing: some View {
+        if data.noNight == .checkInOffered {
+            DirectionBannerRow(DirectionUnwiredNotice.localized("morning_check_in", locale: locale),
+                               subtitle: DirectionDetailFormat.text("three_questions_duration", 20),
+                               icon: .sun, tint: DirectionColor.carbon, tile: DirectionDetailMetrics.sunTile,
+                               action: { open(.morningCheckIn) })
+                .accessibilityIdentifier("direction.today.checkin")
+        } else if !data.briefingSubtitle.isEmpty {
+            morningBriefing
         }
     }
 

@@ -39,15 +39,23 @@ extension DirectionProfilePage {
     }
 
     @ViewBuilder var help: some View {
+        let support = DirectionUnwiredNotice.localized("profile_support_email", locale: locale)
         group {
-            iconRow("report_a_problem", icon: .chat).directionProfileDivider(leading: iconDivider)
-            iconRow("request_a_feature", icon: .sparkle).directionProfileDivider(leading: iconDivider)
-            iconRow("contact_support", icon: .note, formattedValue: String(localized: "profile_support_email", table: "Direction", locale: locale))
+            DirectionSettingsRow("report_a_problem", icon: .chat, accessory: .chevron {
+                profile.live?.contactSupport?(DirectionUnwiredNotice.localized("report_a_problem", locale: locale))
+            }).directionProfileDivider(leading: iconDivider)
+            DirectionSettingsRow("request_a_feature", icon: .sparkle, accessory: .chevron {
+                profile.live?.contactSupport?(DirectionUnwiredNotice.localized("request_a_feature", locale: locale))
+            }).directionProfileDivider(leading: iconDivider)
+            DirectionSettingsRow("contact_support", icon: .note, formattedValue: support, accessory: .chevron {
+                profile.live?.contactSupport?(DirectionUnwiredNotice.localized("contact_support", locale: locale))
+            })
         }
         group("diagnostics") {
-            DirectionSettingsRow("request_id", formattedValue: DirectionDetailFormat.text("profile_request_id", values.requestID), accessory: .readout)
+            let requestID = values.requestID.isEmpty ? DirectionUnwiredNotice.localized("live_not_available", locale: locale) : values.requestID
+            DirectionSettingsRow("request_id", formattedValue: DirectionDetailFormat.text("profile_request_id", requestID), accessory: .readout)
                 .directionProfileDivider()
-            DirectionSettingsRow("share_sync_log", accessory: .chevron {})
+            DirectionSettingsRow("share_sync_log", accessory: .chevron { profile.live?.shareSyncLog?() })
         }.padding(.top, metrics.detailSectionGap)
         note("include_the_request_id_when_you_write_to_us")
     }

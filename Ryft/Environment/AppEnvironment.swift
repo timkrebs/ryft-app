@@ -209,6 +209,12 @@ final class AppEnvironment {
         self.connectivityMonitor = connectivity
     }
 
+    #if DEBUG
+    static let demoWithoutWearableKey = "RyftDemoWithoutWearable"
+    /// Debug toggle (Feature flags): demo data on a morning without a night, read at the next launch.
+    static let demoNoNightKey = "RyftDemoNoNight"
+    #endif
+
     /// The app's graph, built once at launch.
     static let live: AppEnvironment = {
         #if canImport(Sentry)
@@ -222,9 +228,14 @@ final class AppEnvironment {
         let crashConfiguration = CrashReportingConfiguration.current()
         #endif
         #if DEBUG
-        // The check-in walkthrough needs a day without wearable recovery.
-        let recoveryDemo: MockPlatformAPI.RecoveryDemo = UserDefaults.standard.bool(forKey: "RyftDemoWithoutWearable")
-            ? .checkin : .wearable
+        // The check-in walkthrough starts on a morning without a wearable night; the Debug toggle also drops the night.
+        let recoveryDemo: MockPlatformAPI.RecoveryDemo = if UserDefaults.standard.bool(forKey: demoNoNightKey) {
+            .noNight
+        } else if UserDefaults.standard.bool(forKey: demoWithoutWearableKey) {
+            .checkin
+        } else {
+            .wearable
+        }
         #else
         let recoveryDemo: MockPlatformAPI.RecoveryDemo = .wearable
         #endif

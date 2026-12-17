@@ -17,6 +17,28 @@ struct DirectionTodayScores: View {
     }
 
     var body: some View {
+        if recovery, let noNight = data.noNight {
+            noNightTile(noNight)
+        } else {
+            scoreTile
+        }
+    }
+
+    private func noNightTile(_ noNight: DirectionTodayNoNight) -> some View {
+        let helper = DirectionUnwiredNotice.localized(noNight.helperKey, locale: locale)
+        return VStack(alignment: .leading, spacing: DirectionSpacing.cardGap) {
+            Text("recovery", tableName: "Direction").directionText(.bodyMStrong)
+            Text("no_night_data", tableName: "Direction").directionText(.cardTitle)
+            Text(String(helper)).directionText(.labelParagraph).foregroundStyle(DirectionColor.muted)
+        }
+        .padding(DirectionSpacing.controlPadding)
+        .frame(maxWidth: .infinity, minHeight: DirectionTodayMetrics.scoreHeight, maxHeight: .infinity, alignment: .topLeading)
+        .foregroundStyle(DirectionColor.carbon)
+        .background(DirectionColor.pure, in: RoundedRectangle(cornerRadius: DirectionRadius.card, style: .circular))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var scoreTile: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: DirectionSurfaceMetrics.unitGap) {
                 Text(recovery ? "recovery" : "strain", tableName: "Direction").directionText(.bodyMStrong)
