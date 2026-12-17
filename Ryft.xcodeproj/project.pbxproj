@@ -865,7 +865,7 @@
 			repositoryURL = "https://github.com/getsentry/sentry-cocoa";
 			requirement = {
 				kind = exactVersion;
-				version = 9.36.1;
+				version = 9.37.0;
 			};
 		};
 		34D3469830B31FF600B5514C /* XCRemoteSwiftPackageReference "posthog-ios" */ = {
