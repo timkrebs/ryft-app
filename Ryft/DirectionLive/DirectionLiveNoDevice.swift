@@ -124,26 +124,25 @@ struct DirectionLiveCheckIn: View {
 
     var body: some View {
         if isCurrent(), let model {
-            DirectionMorningCheckIn(ratings: 1...5, entry: entry(model), canSave: Self.canSave(model),
-                                    issue: notice(model), save: {
-                Task {
-                    if await Self.save(model, isCurrent: isCurrent) { finish(true) }
-                }
-            }, skip: {
-                guard isCurrent() else { return }
-                model.skip()
-                finish(false)
-            })
+            DirectionMorningCheckIn(ratings: 1...5, entry: entry(model), showsSleepTimes: !model.hasReportedTimes, canSave: model.canSave,
+                                    issue: (model.error?.message ?? model.validation?.message).map { Text(verbatim: $0) },
+                                    actions: (save: {
+                                        Task {
+                                            if await Self.save(model, isCurrent: isCurrent) { finish(true) }
+                                        }
+                                    }, skip: {
+                                        guard isCurrent() else { return }
+                                        model.skip()
+                                        finish(false)
+                                    }))
             .disabled(model.isWorking)
         } else if isCurrent() {
             DirectionDetailPage("morning_check_in") { DirectionUnwiredNotice(comingSoon: false) }
         }
     }
 
-    static func canSave(_ model: CheckinSheetModel) -> Bool { model.hasReportedTimes && model.canSave }
-
     static func save(_ model: CheckinSheetModel, isCurrent: () -> Bool) async -> Bool {
-        guard isCurrent(), canSave(model) else { return false }
+        guard isCurrent(), model.canSave else { return false }
         model.quality = DirectionLiveNoDevice.storedRating(DirectionLiveNoDevice.ratingStep(model.quality))
         model.freshness = DirectionLiveNoDevice.storedRating(DirectionLiveNoDevice.ratingStep(model.freshness))
         let closed = await model.save()
@@ -161,13 +160,12 @@ struct DirectionLiveCheckIn: View {
             if draft.rested != DirectionLiveNoDevice.ratingStep(model.freshness) { model.freshness = DirectionLiveNoDevice.storedRating(draft.rested) }
             soreness = draft.soreness
             model.soreness = DirectionLiveNoDevice.storedSoreness(draft.soreness)
+            if draft.bedtime != model.bed || draft.wake != model.wake {
+                model.bed = draft.bedtime
+                model.wake = draft.wake
+                model.clearError()
+            }
         }
-    }
-
-    private func notice(_ model: CheckinSheetModel) -> Text? {
-        if let message = model.error?.message ?? model.validation?.message { return Text(verbatim: message) }
-        if !model.hasReportedTimes { return Text("check_in_needs_sleep_times", tableName: "Direction") }
-        return nil
     }
 }
 
@@ -190,7 +188,7 @@ struct DirectionLiveAddSleep: View {
     var body: some View {
         if isCurrent() {
             DirectionAddSleep(entry: entry, days: (weekday(model.bed), weekday(model.wake)),
-                              issue: issue ?? model.issues.first.map(AddSleepModel.message), onDevice: true, canSave: model.canSave) {
+                              issue: issue ?? model.issues.first.map(AddSleepModel.message), onDevice: model.staysOnDevice, canSave: model.canSave) {
                 guard isCurrent() else { return }
                 if Self.save(model, quality: quality, isCurrent: isCurrent) {
                     finish(true)

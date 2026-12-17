@@ -284,7 +284,7 @@ struct DirectionWorkout: View {
             finishSheet
         case .more:
             VStack(alignment: .leading, spacing: 10) {
-                DirectionWorkoutMore(exercise: data.current, open: open, discard: discard) {
+                DirectionWorkoutMore(exercise: data.current, open: open, discard: data.finishing ? nil : discard) {
                     if let current = data.current { actions.remove(current.id) }
                     open(nil)
                 }
@@ -333,6 +333,7 @@ struct DirectionWorkout: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 DirectionActionButton(title: "workout_discard", fill: DirectionColor.strain.opacity(0.14), ink: DirectionColor.carbon,
                                       action: discard)
+                    .disabled(data.finishing)
                 DirectionQuietButton("workout_keep_going") { open(nil) }
                     .accessibilityIdentifier("direction.workout.keepGoing")
             }

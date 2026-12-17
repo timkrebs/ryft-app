@@ -87,6 +87,7 @@ final class AddSleepModel: Identifiable {
     }
 
     var perceivedQuality: String? { original?.perceivedQuality }
+    var staysOnDevice: Bool { original?.localOnly ?? onDeviceOnly }
 
     var isEditing: Bool { editedDay != nil }
     var title: String {
@@ -171,7 +172,6 @@ final class AddSleepModel: Identifiable {
         isSaving = true
         defer { isSaving = false }
         let day = targetDay
-        let staysOnDevice = onDeviceOnly || original?.localOnly == true
         guard let saved = env.activities.saveSleep(day: day, bed: bed, wake: wake, localOnly: staysOnDevice,
                                                    perceivedQuality: perceivedQuality ?? original?.perceivedQuality) else { return false }
         if let old = editedDay, old != day {

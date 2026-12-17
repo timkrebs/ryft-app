@@ -44,16 +44,38 @@ struct DirectionLiveNoDeviceTests {
         #expect(page.confidence != nil)
     }
 
-    @Test func noTimesDisablesSaveAndRefusalKeepsAnswers() async throws {
+    @Test(arguments: [nil, "23:00"] as [String?])
+    func missingSleepTimesShowControlsAndAllowSaving(bedtime: String?) async throws {
         let rig = Rig()
-        let missing = RecoveryStatus(date: rig.checkIn.today, source: .none, confidence: nil, recoveryScore: nil, needsCheckin: true,
-                                     checkin: nil, suggestedBedtime: nil, suggestedWakeTime: nil, suggestionBasis: nil)
-        let empty = CheckinSheetModel(store: rig.checkIn, status: missing, canSkip: true)
-        empty.quality = 6
-        empty.freshness = 8
-        #expect(!DirectionLiveCheckIn.canSave(empty))
-        #expect(!(await rig.save(empty)))
-        #expect(rig.api.count("putRecoveryCheckin") == 0)
+        let status = RecoveryStatus(date: rig.checkIn.ringDay, source: .none, confidence: nil, recoveryScore: nil, needsCheckin: true,
+                                    checkin: nil, suggestedBedtime: bedtime, suggestedWakeTime: nil, suggestionBasis: nil)
+        rig.api.recoveryStatusOverride = status
+        await rig.checkIn.load()
+        let model = try #require(rig.adapter.makeCheckIn())
+        model.quality = 6
+        model.freshness = 8
+        let originalBed = model.bed
+        let originalWake = model.wake
+        let page = DirectionLiveCheckIn(model: model, isCurrent: { true })
+            .directionPresented().environment(\.locale, Locale(identifier: "en"))
+        try await HostedWindow.run(width: 393, height: 852, page) { window in
+            try await window.wait("check-in form") {
+                window.nodes().contains { $0.identifier == "direction.checkIn.save" }
+            }
+            let nodes = window.nodes()
+            #expect(nodes.first { $0.identifier == "direction.checkIn.save" }?.isEnabled == true)
+            let bed = try #require(nodes.first { $0.label == "Bedtime" && $0.isAdjustable })
+            let wake = try #require(nodes.first { $0.label == "Wake" && $0.isAdjustable })
+            bed.increment()
+            wake.increment()
+        }
+        #expect(model.bed != originalBed && model.wake != originalWake)
+        #expect(await rig.save(model))
+        #expect(rig.api.count("putRecoveryCheckin") == 1)
+    }
+
+    @Test func refusedCheckinKeepsAnswers() async throws {
+        let rig = Rig()
         await rig.checkIn.load()
         let draft = try #require(rig.adapter.makeCheckIn())
         draft.quality = 6
@@ -137,7 +159,7 @@ struct DirectionLiveNoDeviceTests {
     }
 
     @Test func addSleepStaysOnThePhoneEvenWhenTheMockCanUpload() async throws {
-        let rig = Rig()
+        let rig = Rig(manualActivities: true)
         let model = rig.adapter.makeSleep(day: rig.clock.now())
         #expect(DirectionLiveAddSleep.save(model, quality: .good, isCurrent: { true }))
         #expect(!DirectionLiveAddSleep.save(model, quality: .great, isCurrent: { true }))
@@ -154,6 +176,33 @@ struct DirectionLiveNoDeviceTests {
                     && $0.label.contains("This night stays on this iPhone and isn’t synced.") }
             }
         }
+    }
+
+    @Test func editingSyncedSleepKeepsItSyncedAndDeletesTheServerCopy() async throws {
+        let rig = Rig(manualActivities: true)
+        let day = rig.clock.now()
+        let new = rig.adapter.makeSleep(day: day)
+        try #require(rig.env.activities.saveSleep(day: new.targetDay, bed: new.bed, wake: new.wake) != nil)
+        await rig.env.uploader.flush(userInitiated: true)
+        try #require(rig.env.activities.manualSleep(onDay: new.targetDay)?.confirmedRevision == 1)
+        let model = rig.adapter.makeSleep(day: day)
+        let page = rig.adapter.sleepPage(day: day, owner: AccountBinding(rig.env))
+            .directionPresented().environment(\.locale, Locale(identifier: "en"))
+        try await HostedWindow.run(width: 393, height: 852, page) { window in
+            try await window.wait("Sleep form") {
+                window.nodes().contains { $0.identifier == "direction.sleep.save" && $0.isEnabled }
+            }
+            #expect(!window.nodes().contains { $0.identifier == "direction.sleep.localOnly" })
+        }
+        model.bed.addTimeInterval(-1_800)
+        #expect(DirectionLiveAddSleep.save(model, quality: .good, isCurrent: { true }))
+        #expect(rig.env.activities.manualSleep(onDay: model.targetDay)?.localOnly == false)
+        await rig.env.uploader.flush(userInitiated: true)
+        #expect(rig.api.activitySource.sleepPuts[model.targetDay]?.bed == model.bed)
+        model.delete()
+        await rig.env.uploader.flush(userInitiated: true)
+        #expect(rig.api.activitySource.sleepDeletes == [model.targetDay])
+        #expect(rig.env.activities.manualSleep(onDay: model.targetDay) == nil)
     }
 
     @Test func switchingAccountsRejectsOpenCheckinAndSleepAndDiscardsTheQueuedCheckin() async throws {
@@ -232,13 +281,14 @@ struct DirectionLiveNoDeviceTests {
         let checkIn: RecoveryCheckinStore
         let planner: BedtimePlanner
 
-        init() {
+        init(manualActivities: Bool = false) {
             let time = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: MockData.today) ?? MockData.today
             clock = TestClock(now: time)
-            env = .test(api: api, clock: clock, flags: [.designDirection: true, .recoveryCheckin: true, .activitiesManual: false])
+            env = .test(api: api, clock: clock, flags: [.designDirection: true, .recoveryCheckin: true, .activitiesManual: manualActivities])
             state = AppState(env: env)
             checkIn = RecoveryCheckinStore(state: state, apiStatus: APIStatus())
             planner = BedtimePlanner(state: state)
+            if manualActivities { env.uploader.gate = { _ in nil } }
             env.recoveryGate = { _ in nil }
             env.consent.withdrawalRecorded = { [weak checkIn] in checkIn?.consentClosed() }
         }

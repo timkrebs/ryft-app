@@ -7,19 +7,19 @@ struct DirectionMorningCheckIn: View {
     private let ratings: ClosedRange<Int>
     @Binding private var entry: DirectionNoDeviceEntry
     @Environment(\.directionFinishEntry) private var finish
+    private let showsSleepTimes: Bool
     private let canSave: Bool
     private let issue: Text?
-    private let save: (() -> Void)?
-    private let skip: (() -> Void)?
+    private let actions: (save: () -> Void, skip: () -> Void)?
 
-    init(ratings: ClosedRange<Int>, entry: Binding<DirectionNoDeviceEntry>, canSave: Bool = true, issue: Text? = nil,
-         save: (() -> Void)? = nil, skip: (() -> Void)? = nil) {
+    init(ratings: ClosedRange<Int>, entry: Binding<DirectionNoDeviceEntry>, showsSleepTimes: Bool = false, canSave: Bool = true, issue: Text? = nil,
+         actions: (save: () -> Void, skip: () -> Void)? = nil) {
         self.ratings = ratings
         _entry = entry
+        self.showsSleepTimes = showsSleepTimes
         self.canSave = canSave
         self.issue = issue
-        self.save = save
-        self.skip = skip
+        self.actions = actions
     }
 
     var body: some View {
@@ -33,6 +33,7 @@ struct DirectionMorningCheckIn: View {
                         Text("your_answers_give_today_a_number_instead_of_", tableName: "Direction").directionText(.bodyLParagraph)
                             .foregroundStyle(DirectionColor.muted).frame(minHeight: Metrics.introCopySlot, alignment: .topLeading)
                     }.padding(.horizontal, DirectionSpacing.titlePadding).padding(.top, DirectionSpacing.controlPadding)
+                    if showsSleepTimes { sleepTimes }
                     rating("how_did_you_sleep", id: "sleep", low: "poorly", high: "very_well", answer: $entry.sleep)
                     rating("how_rested_do_you_feel", id: "rested", low: "drained", high: "fresh", answer: $entry.rested)
                     question("any_muscle_soreness")
@@ -48,6 +49,16 @@ struct DirectionMorningCheckIn: View {
         .directionCoverSurface()
     }
 
+    private var sleepTimes: some View {
+        VStack(alignment: .leading, spacing: DirectionSpacing.cardGap) {
+            question("bedtime_and_wake")
+            DirectionCard {
+                DirectionSleepDial(bedtime: $entry.bedtime, wake: $entry.wake, diameter: Metrics.dialDiameter)
+                    .frame(maxWidth: .infinity).padding(.vertical, DirectionProfileMetrics.dialInset)
+            }.padding(.horizontal, DirectionSpacing.cardPadding)
+        }.padding(.bottom, DirectionSpacing.controlPadding)
+    }
+
     private var footer: some View {
         VStack(spacing: DirectionOnboardingMetrics.smallGap) {
             if let issue {
@@ -55,10 +66,10 @@ struct DirectionMorningCheckIn: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             DirectionPrimaryButton("save_check_in") {
-                if let save { save() } else { finish(true) }
+                if let actions { actions.save() } else { finish(true) }
             }.disabled(!canSave).accessibilityIdentifier("direction.checkIn.save")
             DirectionQuietButton("skip_today") {
-                if let skip { skip() } else { finish(false) }
+                if let actions { actions.skip() } else { finish(false) }
             }.accessibilityIdentifier("direction.checkIn.skip")
         }.padding(.horizontal, DirectionSpacing.controlPadding)
     }

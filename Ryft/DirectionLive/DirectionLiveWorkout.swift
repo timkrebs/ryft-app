@@ -64,9 +64,10 @@ struct DirectionLiveWorkout: View {
     }
 
     private var isCurrent: Bool {
-        ownsAccount(env) && !env.auth.isLeaving && !env.auth.isDeletingAccount
-            && Self.admits(controller, in: train)
+        accountIsCurrent && Self.admits(controller, in: train)
     }
+
+    private var accountIsCurrent: Bool { ownsAccount(env) && !env.auth.isLeaving && !env.auth.isDeletingAccount }
 
     static func admits(_ controller: SessionController, in train: TrainCoordinator) -> Bool {
         guard train.live === controller, !controller.isReleased, controller.phase != .discarded,
@@ -134,7 +135,7 @@ struct DirectionLiveWorkout: View {
         actions.finish = {
             Task {
                 guard isCurrent, model.data.canFinish else { return }
-                await train.finish(controller)
+                await train.finish(controller, ifCurrent: { accountIsCurrent })
             }
         }
         actions.discard = {
@@ -158,8 +159,10 @@ struct DirectionLiveWorkout: View {
             if on {
                 Task {
                     guard isCurrent, await export.turnOn(ifCurrent: { isCurrent }), isCurrent,
-                          let end = controller.session.endedAt else { return }
-                    await export.save(sessionID: controller.id, start: controller.session.startedAt, end: end)
+                          let session = train.sync.store.session(id: controller.id), let end = session.endedAt else { return }
+                    await export.save(sessionID: controller.id, start: session.startedAt, end: end) {
+                        accountIsCurrent && train.sync.store.session(id: controller.id) != nil
+                    }
                 }
             } else {
                 export.turnOff()

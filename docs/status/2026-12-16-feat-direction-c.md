@@ -1,6 +1,6 @@
 # feat/direction-c: Direction live, package C (W4 + W5)
 
-PR: not opened yet (uncommitted until the owner's device test).
+PR: #252 (`18bf549c` as device-tested 2026-12-16, merge with `main` `84f85254`; review fixes after that).
 
 ## Done
 - W4: Train tab, Train load, Muscle groups, Select activity, Profile · Training on live data; the Direction active
@@ -22,5 +22,12 @@ PR: not opened yet (uncommitted until the owner's device test).
 - Journal has no offline queue (like flag off): offline shows the failure and keeps the answers on screen.
 - Direct account switch: the existing wipe drops A's queued check-in and unsent sets (unchanged behaviour).
 
+- Not yet checked (packages M and H): every §0.4 state per screen, motion, haptics and Reduce Motion; Train and Train
+  Load still differ from 116:770/133:956 with demo data; the R5 captures predate the R5 fixes.
+- Review residuals (on `main` before C): check-in PUT and draft after withdrawal (RecoveryCheckinStore), journal habit
+  conflict retry across accounts, `train.enabled` not gating uploads, Direction Privacy without check-in deletion,
+  Train finish's non-atomic ops, refused workout DELETE dropped, journal and Train stale responses, check-in estimate
+  hidden by "No night data".
+
 ## Blocked on Apple, Supabase or the owner
-- The owner's device test (checklist in the lead report).
+- The owner's device test of the review fixes (3 steps in the lead report).

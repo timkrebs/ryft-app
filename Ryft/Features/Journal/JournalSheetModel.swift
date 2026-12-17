@@ -331,10 +331,10 @@ final class JournalSheetModel {
             self.error = Self.message(for: error)
             errorDetails = error.diagnosticDetails
             errorIsOffline = (error as? JournalStore.JournalError) == .offline
-            if store.env.flags.designDirectionLatched {
+            if store.env.flags.designDirectionLatched, !isOnline {
                 let underlying = if case .transport(let cause)? = error as? APIError { cause } else { error }
                 let code = (underlying as? URLError)?.code
-                errorIsOffline = errorIsOffline || code == .notConnectedToInternet || (code == .networkConnectionLost && !isOnline)
+                errorIsOffline = errorIsOffline || code == .notConnectedToInternet || code == .networkConnectionLost
             }
             return false
         }

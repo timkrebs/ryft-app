@@ -158,7 +158,7 @@ struct DirectionLiveJournalPage: View {
         withAnimation(reduceMotion ? nil : .easeOut(duration: open ? 0.30 : 0.20)) { choosingDay = open }
     }
 
-    private var offline: Bool { !model.isOnline || model.errorIsOffline }
+    private var offline: Bool { !model.isOnline }
     private var canSave: Bool { model.editable && model.phase == .ready && !model.isSaving && !offline }
 
     private var retry: (() -> Void)? {

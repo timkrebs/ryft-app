@@ -85,7 +85,7 @@ struct DirectionAddSleep: View {
     }
 
     @ViewBuilder private func timeTile(_ title: LocalizedStringKey, icon: DirectionIcon, minutes: Int, day: String, editing: EditedTime) -> some View {
-        if onDevice {
+        if onDevice || save != nil {
             Button {
                 typedTime = DirectionDetailFormat.clock(minutes: minutes)
                 editedTime = editing

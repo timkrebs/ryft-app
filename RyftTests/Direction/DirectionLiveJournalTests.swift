@@ -194,7 +194,7 @@ struct DirectionLiveJournalTests {
     }
 
     @Test(arguments: [false, true])
-    func saveErrorShowsAnExplicitRetryOrOfflineNotice(offline: Bool) async throws {
+    func saveErrorWhileOnlineShowsRetryAndResendsTheSameDraft(transportOffline: Bool) async throws {
         let rig = DirectionProfileTestRig(flags: [.designDirection: true])
         let adapter = DirectionLiveJournal(store: rig.screens.journal, notifications: rig.screens.profileNotifications)
         let model = adapter.makeModel()
@@ -203,11 +203,12 @@ struct DirectionLiveJournalTests {
         model.set(row.id, on: !row.on)
         let draft = model.put
         let day = model.day
-        rig.api.faults["putJournal"] = .init(offline ? .offline : .status(422, retryAfter: nil), times: 1)
+        rig.api.faults["putJournal"] = .init(transportOffline ? .offline : .status(422, retryAfter: nil), times: 1)
         try await HostedWindow.run(width: 393, height: 852, page(adapter, model: model)) { window in
             try #require(node("save", in: window)?.activate() == true)
-            let key = offline ? "journal_save_offline" : "journal_save_failed"
-            let notice = DirectionUnwiredNotice.localized(key, locale: rig.locale)
+            let notice = DirectionUnwiredNotice.localized("journal_save_failed", locale: rig.locale)
+            try await window.wait("save failed") { model.error != nil }
+            #expect(model.isOnline && !model.errorIsOffline)
             try await window.wait("save failure notice") {
                 if let scroll = window.pageScrollView() {
                     scroll.setContentOffset(CGPoint(x: 0, y: max(0, scroll.contentSize.height - scroll.bounds.height)), animated: false)
@@ -215,14 +216,10 @@ struct DirectionLiveJournalTests {
                 return window.node(notice, exactly: true) != nil
             }
             #expect(model.isDirty && model.put == draft && rig.api.count("putJournal") == 1)
-            #expect(node("save", in: window)?.isEnabled == !offline)
-            if offline {
-                #expect(node("retry", in: window) == nil)
-            } else {
-                try #require(node("retry", in: window)?.activate() == true)
-                try await window.wait("retry saves the same draft") { rig.api.journalPuts[day] == draft }
-                #expect(rig.api.count("putJournal") == 2)
-            }
+            #expect(node("save", in: window)?.isEnabled == true)
+            try #require(node("retry", in: window)?.activate() == true)
+            try await window.wait("retry saves the same draft") { rig.api.journalPuts[day] == draft }
+            #expect(rig.api.count("putJournal") == 2)
         }
     }
 

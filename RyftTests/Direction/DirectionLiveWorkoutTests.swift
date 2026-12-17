@@ -7,6 +7,62 @@ import UIKit
 @MainActor
 @Suite(.serialized)
 struct DirectionLiveWorkoutTests {
+    @Test func switchingAccountsDuringHealthExportPreventsTheWrite() async throws {
+        let rig = DirectionProfileTestRig(flags: [.designDirection: true])
+        let health = MockHealthStore()
+        let export = WorkoutHealthExport(health: health, defaults: rig.defaults, account: { rig.auth.accountID }, isDemo: { false })
+        let owner = AccountBinding(rig.env)
+        try #require(await export.turnOn(ifCurrent: { owner.isCurrent(in: rig.env) }))
+        health.beforeWorkoutSave = {
+            try await rig.switchToB()
+            let account = try #require(rig.auth.accountID)
+            rig.defaults.set(WorkoutHealthExport.Choice.on.rawValue, forKey: WorkoutHealthExport.keyPrefix + account)
+        }
+        let end = rig.clock.now()
+        await export.save(sessionID: UUID(), start: end.addingTimeInterval(-120), end: end) { owner.isCurrent(in: rig.env) }
+        #expect(!owner.isCurrent(in: rig.env) && export.isOn)
+        #expect(health.savedWorkouts.isEmpty)
+    }
+
+    @Test func signingOutDuringHealthExportPreventsTheWriteBeforeTheAccountChanges() async throws {
+        let rig = DirectionProfileTestRig(flags: [.designDirection: true])
+        let health = MockHealthStore()
+        let export = WorkoutHealthExport(health: health, defaults: rig.defaults, account: { rig.auth.accountID }, isDemo: { false })
+        let owner = AccountBinding(rig.env)
+        try #require(await export.turnOn())
+        let hold = Hold()
+        defer { hold.open() }
+        rig.auth.beforeSignOut = { await hold.wait() }
+        var signOut: Task<Void, Never>?
+        health.beforeWorkoutSave = {
+            signOut = Task { await rig.auth.signOut() }
+            try #require(await eventually { rig.auth.isLeaving })
+        }
+        let end = rig.clock.now()
+        await export.save(sessionID: UUID(), start: end.addingTimeInterval(-120), end: end) {
+            owner.isCurrent(in: rig.env) && !rig.auth.isLeaving
+        }
+        #expect(owner.isCurrent(in: rig.env) && rig.auth.isLeaving && export.isOn)
+        #expect(health.savedWorkouts.isEmpty)
+        hold.open()
+        await signOut?.value
+    }
+
+    @Test(arguments: [false, true])
+    func moreOffersDiscardOnlyWhenFinishIsIdle(finishing: Bool) async throws {
+        let locale = Locale(identifier: "en")
+        let data = DirectionWorkoutData(title: "Strength", exercises: [], currentID: nil, elapsed: { _ in 120 },
+                                        heartRate: nil, volume: 0, checked: 1, allDone: false, finishing: finishing,
+                                        rest: nil, sync: .saved)
+        let page = DirectionWorkout(data: data, initialSheet: .more).directionPresented().environment(\.locale, locale)
+        try await HostedWindow.run(width: 393, height: 852, page) { window in
+            let add = String(localized: "workout_add_exercise", table: "Direction", locale: locale)
+            let discard = String(localized: "workout_discard", table: "Direction", locale: locale)
+            try await window.wait("workout actions") { window.node(add, exactly: true) != nil }
+            #expect((window.node(discard, exactly: true)?.isEnabled == true) == !finishing)
+        }
+    }
+
     @Test func aPausedTimedWorkoutShowsPausedAndResume() async throws {
         let locale = Locale(identifier: "en_US")
         let page = DirectionWorkoutFixtures.screen(timed: true, paused: true).environment(\.locale, locale)

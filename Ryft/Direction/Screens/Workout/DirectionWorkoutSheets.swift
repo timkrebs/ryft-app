@@ -126,10 +126,10 @@ struct DirectionWorkoutRow: View {
 struct DirectionWorkoutMore: View {
     let exercise: DirectionWorkoutExercise?
     let open: (DirectionWorkoutSheet) -> Void
-    let discard: () -> Void
+    let discard: (() -> Void)?
     let remove: () -> Void
 
-    init(exercise: DirectionWorkoutExercise?, open: @escaping (DirectionWorkoutSheet) -> Void, discard: @escaping () -> Void,
+    init(exercise: DirectionWorkoutExercise?, open: @escaping (DirectionWorkoutSheet) -> Void, discard: (() -> Void)?,
          remove: @escaping () -> Void) {
         self.exercise = exercise
         self.open = open
@@ -145,9 +145,11 @@ struct DirectionWorkoutMore: View {
                     row("workout_add_exercise", .plus, .picker)
                     DirectionWorkoutDivider()
                     row("workout_reorder", .sort, .reorder)
-                    DirectionWorkoutDivider()
-                    Button(action: discard) {
-                        DirectionWorkoutRow(icon: .x, title: Text("workout_discard", tableName: "Direction"), destructive: true, height: 62)
+                    if let discard {
+                        DirectionWorkoutDivider()
+                        Button(action: discard) {
+                            DirectionWorkoutRow(icon: .x, title: Text("workout_discard", tableName: "Direction"), destructive: true, height: 62)
+                        }
                     }
                 }
             }

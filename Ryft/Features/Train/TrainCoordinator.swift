@@ -224,7 +224,9 @@ final class TrainCoordinator {
     private static func activeSession(in sync: TrainSyncService) -> LocalSession? {
         let binding = sync.binding
         // Auth publishes a new owner separately from the account-change hook. Keep a known old owner out of the
-        // resume path even while its rows are still present. Unbound legacy rows retain the store's read policy.
+        // resume path even while its rows are still present. Unbound legacy rows retain the store's read policy, and so
+        // does Demo data: it is no account switch, so the account's workout that went on during the demo stays (AC9).
+        guard binding.owner != TrainSyncService.demoOwner else { return sync.store.activeSession() }
         return sync.store.activeSession { session in
             let owner = sync.owner(of: session)
             return owner == nil || owner == binding.owner
@@ -319,22 +321,24 @@ final class TrainCoordinator {
 
     // MARK: ending
 
-    func finish(_ controller: SessionController, bodyweightKg: Double? = nil, export: WorkoutHealthExport? = nil) async {
+    func finish(_ controller: SessionController, bodyweightKg: Double? = nil, export: WorkoutHealthExport? = nil,
+                ifCurrent: @MainActor () -> Bool = { true }) async {
         // A second tap while the first one finishes changes nothing.
         guard controller.phase != .finishing, controller.phase != .completed else { return }
-        let s = controller.session
+        let sessionID = controller.id
         let binding = sync.binding
         let result = await controller.finish(bodyweightKg: bodyweightKg)
-        // Signed out or another account meanwhile: no summary or Health export over theirs.
-        guard sync.binding == binding else { return }
+        guard sync.binding == binding, ifCurrent(), let s = sync.store.session(id: sessionID) else { return }
         refreshActive()
         // Shown over the session; Done closes both (`summaryDone`).
-        summary = FinishSummary(sessionID: s.id, completed: result)
+        summary = FinishSummary(sessionID: sessionID, completed: result)
         // To Apple Health, if you turned that on, once it is complete here.
         if s.status == .completed, let end = s.endedAt {
-            await (export ?? .shared).save(sessionID: s.id, start: s.startedAt, end: end)
+            await (export ?? .shared).save(sessionID: sessionID, start: s.startedAt, end: end) {
+                sync.binding == binding && ifCurrent() && sync.store.session(id: sessionID) != nil
+            }
         }
-        guard sync.binding == binding else { return }
+        guard sync.binding == binding, ifCurrent() else { return }
         await library.sessionCompleted()
     }
 
@@ -347,6 +351,7 @@ final class TrainCoordinator {
     /// screen says why.
     @discardableResult
     func discard(_ controller: SessionController) -> TrainSyncService.DiscardOutcome {
+        guard !controller.isFinishing else { return .blocked }
         let outcome = controller.discard()
         guard outcome == .discarded else { return outcome }
         live = nil
@@ -668,13 +673,19 @@ final class WorkoutHealthExport {
     }
 
     /// After a completed session: written when on and still allowed in iOS, once per session.
-    func save(sessionID: UUID, start: Date, end: Date) async {
-        guard isOn, !isDemo(), health.canWriteWorkouts, end > start, !saving.contains(sessionID) else { return }
+    func save(sessionID: UUID, start: Date, end: Date, ifCurrent: @MainActor () -> Bool = { true }) async {
+        let originalAccount = account()
+        let originalChoice = choice
+        guard originalChoice == .on, !isDemo(), health.canWriteWorkouts, end > start, !saving.contains(sessionID), ifCurrent() else { return }
         saving.insert(sessionID)
         defer { saving.remove(sessionID) }
         do {
-            let result = try await health.saveStrengthWorkout(sessionID: sessionID, start: start, end: end)
+            let result = try await health.saveStrengthWorkout(sessionID: sessionID, start: start, end: end) {
+                ifCurrent() && account() == originalAccount && choice == originalChoice && !isDemo() && health.canWriteWorkouts
+            }
             if result != .saved { TrainStore.log.info("Workout not written to Apple Health again: \(String(describing: result), privacy: .public)") }
+        } catch is CancellationError {
+            return
         } catch {
             TrainStore.log.notice("Workout not saved to Apple Health: \(error.localizedDescription, privacy: .public)")
         }

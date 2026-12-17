@@ -258,7 +258,8 @@ protocol HealthStore: AnyObject {
     /// A strength workout RYFT logged, as an `HKWorkout`: start, end, brand "RYFT" and the
     /// session's id as its external UUID. No heart-rate samples: the watch records those.
     /// Once per session, and not when the watch (or another app) recorded it.
-    func saveStrengthWorkout(sessionID: UUID, start: Date, end: Date) async throws -> WorkoutSaveResult
+    @MainActor
+    func saveStrengthWorkout(sessionID: UUID, start: Date, end: Date, ifCurrent: @MainActor () -> Bool) async throws -> WorkoutSaveResult
     /// RYFT's workouts since `since` that another app or the watch recorded too (the watch's
     /// ended after the session): deleted, so Fitness lists each once. How many.
     func removeOwnWorkoutsRecordedElsewhere(since: Date) async throws -> Int
@@ -500,7 +501,8 @@ extension HealthKitManager: HealthStore {
 
     var canWriteWorkouts: Bool { store.authorizationStatus(for: workoutType) == .sharingAuthorized }
 
-    func saveStrengthWorkout(sessionID: UUID, start: Date, end: Date) async throws -> WorkoutSaveResult {
+    @MainActor
+    func saveStrengthWorkout(sessionID: UUID, start: Date, end: Date, ifCurrent: @MainActor () -> Bool) async throws -> WorkoutSaveResult {
         let session = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: [sessionID.uuidString])
         let ours = NSCompoundPredicate(andPredicateWithSubpredicates: [session, HKQuery.predicateForObjects(from: .default())])
         if try await !workouts(ours, limit: 1).isEmpty { return .alreadySaved }
@@ -513,6 +515,7 @@ extension HealthKitManager: HealthStore {
             try await builder.addMetadata([HKMetadataKeyWorkoutBrandName: "RYFT",
                                            HKMetadataKeyExternalUUID: sessionID.uuidString])
             try await builder.endCollection(at: end)
+            guard ifCurrent() else { throw CancellationError() }
             _ = try await builder.finishWorkout()
         } catch {
             builder.discardWorkout()
@@ -721,6 +724,7 @@ final class MockHealthStore: HealthStore, @unchecked Sendable {
     private var _savedWorkouts: [(sessionID: UUID, start: Date, end: Date)] = []
     private var _otherWorkouts: [DateInterval] = []
     var canWriteWorkouts: Bool { locked { _writeRequests > 0 && _allowsWorkoutWrites } }
+    @MainActor var beforeWorkoutSave: (() async throws -> Void)?
 
     func requestWorkoutWriteAccess() async throws -> Bool {
         locked {
@@ -729,8 +733,11 @@ final class MockHealthStore: HealthStore, @unchecked Sendable {
         }
     }
 
-    func saveStrengthWorkout(sessionID: UUID, start: Date, end: Date) async throws -> WorkoutSaveResult {
-        locked {
+    @MainActor
+    func saveStrengthWorkout(sessionID: UUID, start: Date, end: Date, ifCurrent: @MainActor () -> Bool) async throws -> WorkoutSaveResult {
+        try await beforeWorkoutSave?()
+        guard ifCurrent() else { throw CancellationError() }
+        return locked {
             if _savedWorkouts.contains(where: { $0.sessionID == sessionID }) { return .alreadySaved }
             let session = DateInterval(start: start, end: end)
             if _otherWorkouts.contains(where: { StrengthOverlap.covers($0, session: session) }) { return .recordedElsewhere }
