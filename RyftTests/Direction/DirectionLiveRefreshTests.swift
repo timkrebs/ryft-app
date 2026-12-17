@@ -227,8 +227,7 @@ struct DirectionLiveRefreshTests {
         try #require(pages.today.night.hasMeasurements && (pages.today.recovery ?? 0) >= 34)
         var display = DirectionLiveDayPresentation()
         display.remember(pages, health: reads.health, key: reads.key)
-        var score = DailyScore.empty(day: reads.key)
-        score.recovery = 20
+        let score = DailyScore(day: reads.key, readiness: 20, recovery: 20, computedAt: rig.clock.now())
         rig.state.today = DayDetail(score: score, sleep: nil, workouts: [])
         let provisional = try #require(reads.pages(today: rig.screens.today))
         try #require(provisional.today.recovery == 20 && provisional.today.briefingSubtitle != pages.today.briefingSubtitle)
