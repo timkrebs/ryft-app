@@ -36,7 +36,7 @@ struct DirectionLiveHostedTests {
             let inputs = DirectionLiveInputs(state: rig.state, trackers: rig.screens.devices.trackers, online: true)
             #expect(inputs.content.requestID == nil && inputs.content.staleSince == nil)
             if tab == .fuel {
-                #expect(Self.node("direction.fuel.comingSoon", in: window) != nil)
+                try await window.wait("Fuel returns for the other account") { Self.node("direction.fuel.comingSoon", in: window) != nil }
                 #expect(rig.api.calls.filter(Self.fuelOrPlusCall).isEmpty)
             }
         }
