@@ -17,10 +17,13 @@ struct DirectionDevicesData {
     let streams: [DirectionHealthStream]
     let sourceStatus: String?
     let lastSync: String?
+    let syncHeadline: String
+    let allSynced: Bool
     let syncing: Bool
     let canSync: Bool
     let syncError: String?
     let syncDetails: String?
     let sync: () async -> Void
+    let addDevice: (() -> AnyView)?
     let openHealth: () -> Void
 }

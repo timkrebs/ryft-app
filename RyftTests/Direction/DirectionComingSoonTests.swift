@@ -44,7 +44,7 @@ struct DirectionComingSoonTests {
         }
     }
 
-    @Test("Fuel remains visible and announced in both languages while its tap is blocked",
+    @Test("Fuel remains selectable and announced in both languages",
           arguments: ["en", "de"])
     func tabActivation(language: String) async throws {
         let locale = Locale(identifier: language)
@@ -60,9 +60,9 @@ struct DirectionComingSoonTests {
             let fuelName = Bundle.main.localizedString(forKey: "fuel", value: nil, table: "Direction", localizations: [locale.language])
             #expect(fuel.label == fuelName + ", " + expected)
             #expect(fuel.frame.width >= 44 && fuel.frame.height >= 44)
-            #expect(!fuel.traits.contains(.button))
-            #expect(!fuel.activate())
-            #expect(active == .today)
+            #expect(fuel.traits.contains(.button))
+            #expect(fuel.activate())
+            try await window.wait("Fuel was selected") { active == .fuel }
         }
     }
 

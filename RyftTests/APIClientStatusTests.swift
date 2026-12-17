@@ -105,6 +105,26 @@ struct APIClientStatusTests {
     }
 
     @MainActor
+    @Test func ageDispatchRechecksConsentAfterCredentialsArrive() async throws {
+        let credentials = HeldCredentials()
+        defer { credentials.hold.release() }
+        let api = client(credentials: credentials, status: APIStatus())
+        let state = AppEnvironment.test()
+        allowRyftAge(in: state)
+        StubURLProtocol.script([.init(status: 200, body: try Fixture.data("age_ok"))])
+        let load = Task {
+            try await APIClient.$ageRequestAllowed.withValue({ state.confirmedConsent() != nil }) {
+                try await api.age()
+            }
+        }
+        try #require(await eventually { credentials.hold.waiting == 1 })
+        state.confirmedConsent = { nil }
+        credentials.hold.release()
+        await #expect(throws: CancellationError.self) { _ = try await load.value }
+        #expect(StubURLProtocol.requests.isEmpty)
+    }
+
+    @MainActor
     @Test func aConfirmedStickerDeletionOpensOnlyItsOwnLookup() async throws {
         let api = client(allowsFeature: { _ in false })
         let body = try Fixture.data("hydration_tag")

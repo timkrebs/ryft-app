@@ -70,7 +70,7 @@ final class Repository {
     @ObservationIgnored private var userChanges = 0
     /// The `GET /v1/me` answers stored so far (`store(fetchedUser:askedAt:)`), never reset: a `UserChange` taken before
     /// the last of them can't tell whether its own answer or that GET's user is newer (`store(plus:asOf:)`).
-    @ObservationIgnored private var fetchedUsers = 0
+    private var fetchedUsers = 0
     /// The latest GET whose write ticket committed in its original account and store.
     @ObservationIgnored private var acceptedUserRead: (scope: UserChange, askedAt: Date)?
     /// This process's own word that the server takes sex and weight (#170): a `GET /v1/me` with the key `goal`, stored, and
@@ -982,17 +982,25 @@ final class Repository {
         return change.binding.isCurrent(in: env) && change.store == s.epoch.store && change.epoch == s.epoch.current
     }
 
-    /// A learning change that overlaps a stored GET needs a read after the PATCH answered. The GET in flight may
-    /// already have read the user, even when it started in the same tick of the clock.
-    func storePatchedUser(_ user: User, asOf change: UserChange, changesRecognitionMemory: Bool) async -> Bool {
-        let readsBack = changesRecognitionMemory && change.fetched != fetchedUsers
-            && isCurrent(change) && change.began == userChanges
-        let ticket = store(user: user, asOf: change)
-        let since = now
-        if readsBack { env.reads.supersede(ReadKey(.me)) }
-        guard !(await ticket.committed()).dropped else { return false }
-        guard readsBack else { return true }
+    var userFetchRevision: Int { fetchedUsers }
+
+    /// The PATCH confirmed settings before a GET still in flight could publish its snapshot.
+    /// Superseding also handles a GET started in the same clock tick.
+    func noteNotificationsSaved() -> Bool {
+        // The preferences reply is not a full User snapshot and does not invalidate other writes.
+        lastUserChange = now
+        return env.reads.supersede(ReadKey(.me))
+    }
+
+    /// A GET accepted while the PATCH was out owns the current snapshot. Ask again after the PATCH
+    /// answers to learn whether the GET saw the write.
+    func storePatchedUser(_ user: User, asOf change: UserChange, sentAtFetchRevision: Int) async -> Bool {
         guard isCurrent(change) else { return false }
+        if sentAtFetchRevision == fetchedUsers || change.began != userChanges {
+            return !(await store(user: user, asOf: change).committed()).dropped
+        }
+        let since = now
+        env.reads.supersede(ReadKey(.me))
         let confirmed = (try? await readUserBack(since: since)) == true
         guard isCurrent(change) else { return false }
         if !confirmed { userMayDiffer() }

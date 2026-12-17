@@ -56,6 +56,12 @@ final class Settings {
     var heroNumerals: HeroNumerals {
         didSet { defaults.set(heroNumerals.rawValue, forKey: HeroNumerals.defaultsKey) }
     }
+    /// The release notes describe the installed app, regardless of which account is signed in. A fresh install records its
+    /// own build at first launch (`init`), so Today's What's new opens only after an update (screens.md §2.2).
+    var directionWhatsNewSeenBuild: String? {
+        didSet { defaults.set(directionWhatsNewSeenBuild, forKey: Self.whatsNewSeenBuildKey) }
+    }
+    private static let whatsNewSeenBuildKey = "direction.whatsNewSeenBuild"
 
     #if DEBUG
     // Profile → Developer. None of this is compiled into Release.
@@ -86,9 +92,15 @@ final class Settings {
     let deviceId: UUID
 
     /// `defaults` is injectable so a test owns its settings; the app uses `.shared` (standard defaults).
-    init(defaults: UserDefaults = .standard, pushShared: UserDefaults? = nil) {
+    /// `installedBuild` is this launch's build; a test passes its own.
+    init(defaults: UserDefaults = .standard, pushShared: UserDefaults? = nil, installedBuild: String = AppInfo.build) {
         self.defaults = defaults
         self.pushShared = pushShared
+        // No device ID yet: the first launch of a fresh install, which has nothing new to announce. Every earlier build
+        // minted one, so an update keeps it and finds no seen build.
+        if defaults.string(forKey: "deviceId") == nil, defaults.string(forKey: Self.whatsNewSeenBuildKey) == nil {
+            defaults.set(installedBuild, forKey: Self.whatsNewSeenBuildKey)
+        }
         // The shared API key and the per-user server fields are gone (Supabase
         // Auth, hosts from the build); drop them once.
         if !defaults.bool(forKey: "migrated.apiKeyRemoved") {
@@ -111,6 +123,7 @@ final class Settings {
         sessionLayout = defaults.string(forKey: "train.sessionLayout").flatMap(SessionLayout.init(rawValue:)) ?? .focused
         setColumn = defaults.string(forKey: "train.setColumn").flatMap(SetColumn.init(rawValue:))
         heroNumerals = defaults.string(forKey: HeroNumerals.defaultsKey).flatMap(HeroNumerals.init(rawValue:)) ?? .dots
+        directionWhatsNewSeenBuild = defaults.string(forKey: Self.whatsNewSeenBuildKey)
         #if DEBUG
         devAPIURLOverride = defaults.string(forKey: "dev.apiURL") ?? ""
         devIngestURLOverride = defaults.string(forKey: "dev.ingestURL") ?? ""

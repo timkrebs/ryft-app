@@ -752,7 +752,8 @@ final class SyncDetailsModel {
 
     private(set) var isRunning = false
     private(set) var hasQueuedRun = false
-    private(set) var copied = false
+    private var copiedBy: AccountBinding?
+    var copied: Bool { copiedBy?.isCurrent(in: env) == true }
 
     #if DEBUG
     /// Sync details' body passes on this model: a hosted test pins how many opening the page costs (each pass reads the
@@ -1092,7 +1093,7 @@ final class SyncDetailsModel {
     func copyDiagnostics() {
         // Health times to the second: on this iPhone only, and not for long.
         LocalPasteboard.copy(diagnostics)
-        copied = true
+        copiedBy = AccountBinding(env)
     }
 
     /// How long "Copied" stays (§4.6).
@@ -1106,7 +1107,7 @@ final class SyncDetailsModel {
         copyMark += 1
         let mark = copyMark
         try? await env.clock.sleep(for: Self.copiedFor)
-        if copyMark == mark { copied = false }
+        if copyMark == mark { copiedBy = nil }
     }
 }
 
@@ -1200,6 +1201,8 @@ final class BodySettingsEditor {
     private var bodyDetailsFailure: String? {
         didSet { bodyDetailsDetails = nil }
     }
+    private(set) var isConfirmingProfileBodyConsent = false
+    private(set) var profileBodyConsentError: String?
     /// Status and request ID of the failure `bodyDetailsMessage` says, for its Details (as birth year's); nil otherwise.
     private(set) var bodyDetailsDetails: String?
     @ObservationIgnored private var bodyConsentWatch: ObservationWatch?
@@ -1273,6 +1276,8 @@ final class BodySettingsEditor {
         pendingBodyDetails = nil
         localBodyDetails = UserPatch()
         bodyDetailsFailure = nil
+        isConfirmingProfileBodyConsent = false
+        profileBodyConsentError = nil
     }
 
     private func clearWords() {
@@ -1509,6 +1514,40 @@ final class BodySettingsEditor {
     }
 
     func beginBodyDetails() { if !isBusy { bodyDetailsFailure = nil } }
+
+    func beginProfileBodyConsent() {
+        if !isConfirmingProfileBodyConsent { profileBodyConsentError = nil }
+    }
+
+    /// Keep the request busy through the read-back, including when a previously recorded grant needs confirming.
+    func confirmProfileBodyConsent(shown version: String, using onboarding: OnboardingCoordinator,
+                                   isCurrent: @escaping @MainActor () -> Bool) async -> Bool {
+        guard isCurrent(), !isConfirmingProfileBodyConsent, !onboarding.isWorking else { return false }
+        let owner = Owner(env, generation: generation)
+        let mayConfirm = {
+            self.owns(owner) && isCurrent() && onboarding.ownsCurrentAccount && onboarding.flowStep == nil
+                && self.servesBodyFields && onboarding.policyVersion == version && !onboarding.withdrawalHolds
+        }
+        guard mayConfirm(), ConsentState.namesProfileBody(version) else {
+            profileBodyConsentError = SettingsWriteFailure.refused.saveMessage
+            return false
+        }
+        isConfirmingProfileBodyConsent = true
+        profileBodyConsentError = nil
+        defer { if owns(owner) { isConfirmingProfileBodyConsent = false } }
+
+        if let pending = env.consent.pendingAgreement, pending.version == version {
+            _ = try? await state.repository.readUserBack(since: pending.at)
+            guard mayConfirm() else { return false }
+        }
+        if onboarding.directionBodyDetailsGrantVersion == version { return true }
+
+        let agreed = await onboarding.agree(shown: version, bodyDetailsNamed: true, maySend: mayConfirm)
+        guard mayConfirm() else { return false }
+        if agreed, onboarding.directionBodyDetailsGrantVersion == version { return true }
+        profileBodyConsentError = onboarding.errorMessage ?? SettingsWriteFailure.refused.saveMessage
+        return false
+    }
 
     @discardableResult
     func setSex(_ sex: Sex?) async -> Bool { await saveBodyDetails(UserPatch(sex: .some(sex))) }

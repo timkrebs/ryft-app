@@ -180,6 +180,7 @@ struct RyftAgeStatus: RawRepresentable, Codable, Hashable, Sendable {
     static let ok = RyftAgeStatus(rawValue: "ok")
     static let preliminary = RyftAgeStatus(rawValue: "preliminary")
     static let locked = RyftAgeStatus(rawValue: "locked")
+    static let notEnoughData = RyftAgeStatus(rawValue: "not_enough_data")
     /// `year(window.to) - birth_year < 19`: the body is `{"status":"unavailable"}` and nothing else.
     static let unavailable = RyftAgeStatus(rawValue: "unavailable")
 }

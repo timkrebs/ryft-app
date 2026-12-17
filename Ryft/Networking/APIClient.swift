@@ -22,6 +22,11 @@ import Foundation
 import os
 import zlib
 
+/// An Age `404` with a code this build doesn't know. The in-app card treats it as a failure.
+struct CodedAgeNotFound: Error {
+    let requestID: String?
+}
+
 enum APIError: LocalizedError {
     case notConfigured
     case signedOut
@@ -334,6 +339,8 @@ final class APIClient: RyftDataSource {
     @TaskLocal static var reconcilingPhoto = false
     /// Hydration checks the account and its write or read gate again immediately before dispatch.
     @TaskLocal static var hydrationRequestAllowed: (@MainActor @Sendable () -> Bool)? = nil
+    /// The Age screen's read guard, checked after the bearer and App Attest awaits.
+    @TaskLocal static var ageRequestAllowed: (@MainActor @Sendable () -> Bool)?
     /// The hydration outbox checks which grant a data write's refusal belongs to.
     @TaskLocal static var deferredConsentGate = false
 
@@ -506,7 +513,10 @@ final class APIClient: RyftDataSource {
 
     /// `GET /v1/age` (RYFT Age, D336). Consent refusals apply only to Age. A bare `404` also hides Age.
     func age() async throws -> RyftAge {
-        try await send("GET", path: "/v1/age", body: Optional<Int>.none)
+        let allowed = Self.ageRequestAllowed
+        return try await send("GET", path: "/v1/age", body: Optional<Int>.none, beforeAttempt: {
+            if let allowed, !(await allowed()) { throw CancellationError() }
+        })
     }
 
     /// 202 Accepted; the body (if any) is ignored.
@@ -749,7 +759,10 @@ final class APIClient: RyftDataSource {
                 ?? String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let requestID = response?.value(forHTTPHeaderField: "X-Request-ID") ?? body?.requestId
             let error = APIError.http(code, message, requestID: requestID, code: body?.code, retryAfter: retryAfter)
-            APIStatus.log.error("\(code) \(body?.rawCode ?? "", privacy: .public) on \(method, privacy: .public) \(signpostRoute(path), privacy: .public), request \(requestID ?? "-", privacy: .public)")
+            APIStatus.log.error("""
+                \(code) \(body?.rawCode ?? "", privacy: .public) on \(method, privacy: .public) \
+                \(signpostRoute(path), privacy: .public), request \(requestID ?? "-", privacy: .public)
+                """)
             if reportsGates, let gate = error.gate,
                !(gate == .consentRequired
                  && (featureLocalConsent || (Self.deferredConsentGate && path.hasPrefix("/v1/hydration/")))) {
@@ -762,9 +775,11 @@ final class APIClient: RyftDataSource {
                let conflict = try? Self.jsonDecoder.decode(GoalProfilePreconditionFailed.self, from: data) {
                 throw conflict
             }
-            if code == 404, body?.rawCode != nil, body?.code == nil,
-               path == Self.plusTokenPath || path == Self.plusTransactionsPath {
-                throw CodedPlusNotFound(requestID: requestID)
+            if code == 404, body?.rawCode != nil, body?.code == nil {
+                if path == Self.plusTokenPath || path == Self.plusTransactionsPath {
+                    throw CodedPlusNotFound(requestID: requestID)
+                }
+                if path == "/v1/age" { throw CodedAgeNotFound(requestID: requestID) }
             }
             throw error
         }

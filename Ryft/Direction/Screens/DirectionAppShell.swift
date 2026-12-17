@@ -72,6 +72,7 @@ private struct DirectionTabShell: View {
     @State private var barHeight = DirectionHeight.tabBar
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.directionHostControls) private var hostControls
+    @Environment(\.directionLiveAge) private var age
 
     let launchFinished: Bool
 
@@ -98,6 +99,8 @@ private struct DirectionTabShell: View {
             ZStack(alignment: .bottom) {
                 ForEach(DirectionTab.allCases, id: \.self) { tab in
                     stack(tab, bottomInset: device.safeAreaInsets.bottom)
+                        // The stacks stay mounted behind Fuel, which has no read status of its own.
+                        .environment(\.directionShowsReadStatus, active != .fuel)
                         .onPreferenceChange(DirectionDetailBounds.self) { detailBounds[tab] = $0 }
                         .contentMargins(.bottom, barHeight + DirectionTodayMetrics.tabBottom + DirectionSpacing.cardGap, for: .scrollContent)
                         .scrollDisabled(active != tab)
@@ -122,8 +125,13 @@ private struct DirectionTabShell: View {
                 }
                 if profileShown, case let .unwired(_, liveProfile, _) = content {
                     if let liveProfile {
-                        DirectionProfile(profile: liveProfile, onClose: { profile?.wrappedValue = false })
-                            .background { DirectionPageBackground() }
+                        DirectionProfile(profile: liveProfile, onClose: {
+                            withAnimation(reduceMotion ? nil : .easeOut(duration: DirectionProfileMetrics.closeDuration)) {
+                                profile?.wrappedValue = false
+                            }
+                        })
+                        .background { DirectionPageBackground() }
+                        .transition(reduceMotion ? .identity : .move(edge: .bottom))
                     } else {
                         DirectionUnwiredRoute(.profile, state: state, actions: actions) { profile?.wrappedValue = false }
                             .background { DirectionPageBackground() }
@@ -190,8 +198,8 @@ private struct DirectionTabShell: View {
                     switch item {
                     case .quickAdd: quickAdd.directionSheet(height: height, backdrop: sheetBackdrop(size: size, height: height))
                     case .whatsNew:
-                        if case .screens(let content) = content {
-                            DirectionWhatsNewSheet(version: content.data.profile.version, close: dismissWhatsNew)
+                        if let whatsNewInput {
+                            DirectionWhatsNewSheet(input: whatsNewInput)
                                 .modifier(DirectionHostControlsModifier())
                                 .directionSheet(height: height, backdrop: sheetBackdrop(size: size, height: height))
                                 .presentationBackgroundInteraction(.enabled)
@@ -203,24 +211,41 @@ private struct DirectionTabShell: View {
                 .environment(\.directionHostControls, hostControls)
                 .directionPresented()
             }
+            .transaction {
+                if reduceMotion, showsWhatsNew {
+                    $0.animation = nil
+                    $0.disablesAnimations = true
+                }
+            }
         }
         .environment(\.directionLoading, loading)
         .environment(\.directionProfileInitials, content.profileInitials)
         .environment(\.directionComingSoon, state.comingSoon)
+        .onChange(of: age?.visibility) { _, visibility in
+            if let visibility, visibility != .available, paths[.health]?.contains(.ryftAge) == true {
+                resetPath(.health)
+            }
+        }
     }
 
     private var presentedSheet: Binding<DirectionShellSheet?> {
         guard launchFinished else { return .constant(nil) }
-        guard sheet == nil, state.showsWhatsNew else { return $sheet }
+        guard sheet == nil, state.showsWhatsNew, content.profileInput?.releaseNotes != nil else { return $sheet }
         let showsWhatsNew = state.showsWhatsNew
         return Binding(get: { showsWhatsNew ? .whatsNew : nil }, set: { item in
             if item == nil { dismissWhatsNew() }
         })
     }
 
+    private var whatsNewInput: DirectionWhatsNewInput? {
+        guard let profile = content.profileInput, let notes = profile.releaseNotes else { return nil }
+        return DirectionWhatsNewInput(versionTitle: profile.releaseVersionTitle, highlights: notes.highlights,
+                                      onContinue: dismissWhatsNew, close: dismissWhatsNew)
+    }
+
     private func dismissWhatsNew() {
         guard state.showsWhatsNew else { return }
-        withTransaction(\.disablesAnimations, reduceMotion) { actions.settle() }
+        withTransaction(\.disablesAnimations, reduceMotion) { actions.settle(.whatsNew) }
     }
 
     private func select(_ tab: DirectionTab) {
@@ -235,8 +260,13 @@ private struct DirectionTabShell: View {
         case .pageError: paths[active]?.last == .recoveryDetail
         default: false
         }
-        if leavesState { actions.settle() }
-        if leavesState || active == tab || (tab == .today && screen.usesNoDeviceFrames) { resetPath(tab) }
+        if leavesState { actions.settle(.state) }
+        if paths[active]?.last == .ryftAge {
+            resetPath(active)
+            if tab != active { resetPath(tab) }
+        } else if leavesState || active == tab || (tab == .today && screen.usesNoDeviceFrames) {
+            resetPath(tab)
+        }
         active = tab
     }
 
@@ -356,6 +386,10 @@ private struct DirectionTabShell: View {
                 DirectionProfile(profile: profile)
             } else if let profile, let page = route.profilePage, route == .devices || route == .appleHealth {
                 DirectionProfilePage(page, profile: profile, push: push)
+            } else if route == .ryftAge, let age {
+                if let page = age.page {
+                    DirectionRyftAge(page: page, openMethod: age.openMethod, openBirthYear: age.openBirthYear, retry: age.retry)
+                }
             } else if let measurements {
                 DirectionMeasurementPages(data: measurements, read: read, state: state, actions: actions).page(route)
             } else {
@@ -369,7 +403,7 @@ private struct DirectionTabShell: View {
                                          push: @escaping (DirectionProfileRoute) -> Void) -> some View {
         let data = content.data
         if let screen = DirectionLoadingScreen(rawValue: route.rawValue), loading.isLoading(screen) {
-            DirectionLoadingPage(screen: screen, status: data.states.updating, ageNextUpdate: data.age.nextUpdate) {
+            DirectionLoadingPage(screen: screen, status: data.states.updating) {
                 withTransaction(\.disablesAnimations, reduceMotion) {
                     if route == .selectActivity || route == .profile {
                         paths[.today] = []
@@ -394,7 +428,7 @@ private struct DirectionTabShell: View {
     }
 
     private func returnToToday() {
-        actions.settle()
+        actions.settle(.state)
         paths[active] = []
         paths[.today] = []
         active = .today
@@ -403,7 +437,11 @@ private struct DirectionTabShell: View {
     @ViewBuilder private func pageContent(_ tab: DirectionTab) -> some View {
         switch content {
         case .unwired(let read, _, let measurements):
-            if let measurements {
+            if tab == .fuel {
+                DirectionTabPage(.fuel, day: read.day, calendar: read.calendar) {
+                    DirectionFuel(data: .comingSoon, isComingSoon: true)
+                }
+            } else if let measurements {
                 DirectionMeasurementPages(data: measurements, read: read, state: state, actions: actions).tab(tab, selected: $healthMetric) {
                     healthMetric = .hrv
                     resetPath(.health)
@@ -420,7 +458,7 @@ private struct DirectionTabShell: View {
         let day = data.today.day
         if let screen = DirectionLoadingScreen(rawValue: tab.rawValue), loading.isLoading(screen) {
             DirectionTabPage(tab, day: day, status: data.states.updating) {
-                DirectionSkeleton(screen: screen, status: data.states.updating, ageNextUpdate: data.age.nextUpdate)
+                DirectionSkeleton(screen: screen, status: data.states.updating)
             }
         } else if state.screen == .busy && tab == .today {
             DirectionTabPage(.today, day: day) {
@@ -428,7 +466,7 @@ private struct DirectionTabShell: View {
             }
         } else if state.screen == .empty, let journal = DirectionEmptyJournal(rawValue: tab.rawValue) {
             DirectionTabPage(tab, day: day) {
-                DirectionEmptyTab(tab: journal, trainData: data.train, fuelData: data.fuel, emptyCount: data.states.emptyCount) { actions.settle() }
+                DirectionEmptyTab(tab: journal, trainData: data.train, fuelData: data.fuel, emptyCount: data.states.emptyCount) { actions.settle(.state) }
             }
         } else if tab == .today && !state.screen.usesNoDeviceFrames {
             DirectionToday(data: data.today, states: data.states, state: state.screen, showsAnnouncement: state.showsAnnouncement,

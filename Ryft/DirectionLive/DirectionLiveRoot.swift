@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 /// The live Direction shell and the existing authentication, consent and workout presentations.
@@ -23,7 +24,7 @@ struct DirectionLiveRoot: View {
 struct DirectionLiveTabs: View {
     @Environment(\.appEnvironment) private var env
     var body: some View {
-        DirectionLiveShell().id(AccountBinding(env))
+        DirectionLiveShell().modifier(DirectionLiveAge()).id(AccountBinding(env))
     }
 }
 
@@ -36,13 +37,17 @@ private struct DirectionLiveShell: View {
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
     @Environment(\.openURL) private var openURL
+    @Environment(\.requestReview) private var requestReview
+    @Environment(\.directionLiveAge) private var age
     @State private var sheet: DirectionShellSheet?
     @State private var clockTick = 0
     @State private var effort = DirectionLiveEffort()
+    @State private var workoutExport = DirectionLiveWorkoutExport()
     @State private var refresh = DirectionLiveRefresh()
     @State private var syncPresentation = DirectionLiveSyncPresentation()
     @State private var followsScoring = false
     @State private var visibleDay = DirectionLiveDayPresentation()
+    @State private var fuelNavigationRevision: Int?
     #if DEBUG
     @State private var showsDeveloperFlags = false
     #endif
@@ -60,7 +65,9 @@ private struct DirectionLiveShell: View {
                 let profile = DirectionLiveProfile(state: state, screens: screens, locale: locale)
                 let input = profile.input(prompts: presentation.prompts, appIcons: DirectionAppIconPicker.system, policy: presentation.openPolicy,
                                           signInMethods: presentation.openSignInMethods,
-                                          developerFlags: actions.developerFlags, openHealth: { HealthLinks.open(with: openURL) })
+                                          developerFlags: actions.developerFlags, openHealth: { HealthLinks.open(with: openURL) },
+                                          rate: { requestReview() }, contact: { openURL($0) }, workoutExport: workoutExport,
+                                          syncLine: syncPresentation.line)
                 return tabs(inputs, screen: screen, profileInput: input)
             }
         }
@@ -88,14 +95,21 @@ private struct DirectionLiveShell: View {
         let measurements = DirectionMeasurements(hasTracker: hasTracker, day: day,
                                                  health: health, showsEffort: env.recoveryCheckinEnabled,
                                                  effort: effort.input(for: workout, from: reads))
+        var comingSoon: Set<DirectionComingSoonArea> = [.fuel, .nutrition, .plus, .garmin]
+        if age?.visibility != .available { comingSoon.insert(.ryftAge) }
+        // screens.md §2.2: once per installed build after an update, on Today only, never over Profile.
+        let showsWhatsNew = env.directionWhatsNew.shouldShow() && state.selectedTab == .today && !state.showsProfile
         let shellState = DirectionShellState(screen: screen, loading: .none, busySecondsRemaining: inputs.busySeconds,
-                                             showsAnnouncement: false, showsWhatsNew: false, generation: 0,
-                                             comingSoon: [.fuel, .nutrition, .plus, .ryftAge, .garmin])
+                                             showsAnnouncement: false, showsWhatsNew: showsWhatsNew, generation: 0, comingSoon: comingSoon)
+        let navigationRevision = screens.router.navigationRevision
         let shell = DirectionAppShell(unwired: inputs.content, state: shellState, sheet: $sheet,
-                                      selection: Binding(get: { DirectionTab(appTab: state.selectedTab) }, set: select),
+                                      selection: Binding(get: {
+                                          fuelNavigationRevision == navigationRevision ? .fuel : DirectionTab(appTab: state.selectedTab)
+                                      }, set: select),
                                       profile: Binding(get: { state.showsProfile || state.selectedTab == .profile }, set: showProfile),
                                       actions: actions, liveProfile: profileInput, measurements: measurements)
         let content = shell
+            .onChange(of: state.selectedTab) { _, _ in fuelNavigationRevision = nil }
             .environment(\.directionSyncHeader, DirectionSyncHeader(line: reads.canRead ? syncPresentation.line : nil, now: env.clock.now))
             .environment(\.directionRefresh, refreshAction(owner: owner, reads: reads))
             .onChange(of: syncInput, initial: true) { _, input in
@@ -178,6 +192,8 @@ private struct DirectionLiveShell: View {
         #if DEBUG
         actions.developerFlags = { showsDeveloperFlags = true }
         #endif
+        // Close, Continue and the dimmed ground all settle What's new; the shell wraps this in the Reduce Motion transaction.
+        actions.settle = { if $0 == .whatsNew { env.directionWhatsNew.markSeen() } }
         return actions
     }
 
@@ -219,8 +235,10 @@ private struct DirectionLiveShell: View {
 
     private func select(_ tab: DirectionTab) {
         let destination = tab.appTab
-        // The current app's feature visibility still owns selection, including the hidden Nutrition tab.
-        guard AppTab.visible(destination, structureV2: state.structureV2, nutrition: env.showsNutritionTab) == destination else { return }
+        // The Coming soon page is available even when the legacy Nutrition tab is hidden.
+        let visible = AppTab.visible(destination, structureV2: state.structureV2, nutrition: env.showsNutritionTab)
+        fuelNavigationRevision = tab == .fuel && destination != visible ? screens.router.navigationRevision : nil
+        guard destination == visible else { return }
         state.selectedTab = destination
     }
 

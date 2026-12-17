@@ -8,12 +8,12 @@ import UIKit
 @MainActor
 @Suite(.serialized)
 struct DirectionLiveProfileHostedTests {
-    @Test func analyticsToggleFollowsAvailabilityAndStillOffersOptOut() async throws {
+    @Test func analyticsToggleStaysReachableWithTheFlagOff() async throws {
         let rig = DirectionProfileTestRig(flags: [.analyticsEnabled: false], analyticsSink: FakeAnalyticsSink())
         await rig.ready()
         try await hosted(rig, at: .privacy) { window in
             _ = try await control("crashReports", in: window)
-            #expect(!window.nodes().contains { $0.identifier == "direction.profile.analytics" })
+            _ = try await control("analytics", in: window)
             rig.env.analytics.setOptIn(true)
             _ = try await control("analytics", in: window)
         }
@@ -130,15 +130,18 @@ struct DirectionLiveProfileHostedTests {
         try #require(rig.env.activities.save(manual: ActivityDraft(sport: .yoga, start: end.addingTimeInterval(-900), end: end)) != nil)
         #expect(rig.env.uploader.pendingCount == 1)
         try await hosted(rig, at: .privacy) { window in
-            try await activate("withdrawConsent", in: window)
-            await Task.yield()
+            try await activate("consent", in: window)
+            let consentTitle = DirectionUnwiredNotice.localized("health_data_processing", locale: rig.locale)
+            try await confirm("Withdraw consent", dialogTitle: consentTitle, dismissFirst: true, in: window)
             #expect(rig.api.count("revokeConsent") == 0)
-            try await confirm("Withdraw consent", in: window)
+            let withdrawalTitle = String(localized: "Withdraw your consent?", locale: rig.locale)
+            try await confirm("Withdraw consent", dialogTitle: withdrawalTitle, in: window)
             try await window.wait("Direction withdrawal is recorded and the gate is checked") {
                 rig.api.count("revokeConsent") == 1 && !onboarding.isWithdrawing
             }
             await rig.env.uploader.flush()
-            #expect(rig.api.count("putActivity") == 0)
+            await rig.screens.sync.syncNow()
+            #expect(rig.api.count("putActivity") == 0 && rig.api.syncRequests.isEmpty)
             #expect(onboarding.uploadGate(for: .healthKit) == .gate(.consentRequired))
         }
         let first = rig.auth.accountID
@@ -152,7 +155,8 @@ struct DirectionLiveProfileHostedTests {
         await onboarding.check(force: true)
         #expect(onboarding.uploadGate(for: .activities) == .gate(.consentRequired) && rig.state.user?.consent == nil)
         await rig.env.uploader.flush()
-        #expect(rig.api.count("putActivity") == 0 && rig.api.count("revokeConsent") == 1)
+        await rig.screens.sync.syncNow()
+        #expect(rig.api.count("putActivity") == 0 && rig.api.count("revokeConsent") == 1 && rig.api.syncRequests.isEmpty)
     }
 
     @Test func openAccountPageShowsOnlyTheNewAccountAfterSwitch() async throws {
@@ -192,8 +196,16 @@ struct DirectionLiveProfileHostedTests {
             try await activate("deleteAccount", in: window)
             #expect(rig.api.count("deleteMe") == 0)
             try await confirm("Delete account", in: window)
+            let error = String(localized: "RYFT couldn't delete your account just now. Nothing was deleted. Try again in a moment.", locale: rig.locale)
+            try await window.wait("The confirmed deletion failed once") {
+                rig.api.count("deleteMe") == 1 && rig.screens.profile.accountError == error
+            }
+            if let scroll = window.pageScrollView() {
+                let bottom = scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom
+                if bottom > scroll.contentOffset.y { scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: bottom), animated: false) }
+            }
             try await window.wait("The failure is visible on the privacy page") {
-                window.node("RYFT couldn't delete your account just now.") != nil
+                window.nodes().contains { $0.label.contains(error) }
             }
             #expect(rig.auth.accountID == rig.session.user.id.uuidString && rig.auth.isSignedIn)
             #expect(rig.api.count("deleteMe") == 1)
@@ -220,13 +232,14 @@ struct DirectionLiveProfileHostedTests {
         await rig.ready()
         rig.env.analytics.setOptIn(true)
         try await hosted(rig, at: .privacy, locale: Locale(identifier: language)) { window in
-            let withdraw = try await control("withdrawConsent", in: window)
+            let consent = try await control("consent", in: window)
             let analytics = try await control("analytics", in: window)
             let delete = try await control("deleteAccount", in: window)
-            #expect(withdraw.label.contains(language == "de" ? "Einwilligung widerrufen" : "Withdraw consent"))
-            #expect(analytics.label.contains(language == "de" ? "Nutzungsanalyse teilen" : "Share usage analytics"))
+            #expect(consent.label.contains(DirectionUnwiredNotice.localized("health_data_processing", locale: Locale(identifier: language))))
+            #expect(consent.actionNames.contains(language == "de" ? "Einwilligung widerrufen" : "Withdraw consent"))
+            #expect(analytics.label.contains(DirectionUnwiredNotice.localized("anonymous_usage_data", locale: Locale(identifier: language))))
             #expect(delete.label.contains(language == "de" ? "Konto löschen" : "Delete account"))
-            for node in [withdraw, analytics, delete] { #expect(node.frame.width >= 44 && node.frame.height >= 44) }
+            for node in [consent, analytics, delete] { #expect(node.frame.width >= 44 && node.frame.height >= 44) }
         }
     }
 
@@ -238,6 +251,86 @@ struct DirectionLiveProfileHostedTests {
             #expect(row.label.contains("Weight"))
             #expect((row.label + (row.value ?? "")).contains("72") && (row.label + (row.value ?? "")).contains("kg"))
             #expect(row.frame.width >= 44 && row.frame.height >= 44)
+        }
+    }
+
+    @Test func voiceOverStepsAcrossBothHandlesSaveAfterTheLastStep() async throws {
+        let rig = DirectionProfileTestRig(flags: [.sleepPlanner: true])
+        await rig.ready()
+        let planner = rig.screens.bedtime
+        let owner = planner.owner
+        var schedule = planner.draft
+        schedule.wake = Array(repeating: "06:30", count: 7)
+        try #require(planner.commit(schedule, for: owner))
+        try await hosted(rig, at: .bedtime) { window in
+            let label = DirectionUnwiredNotice.localized("wake", locale: rig.locale)
+            try await window.wait("The wake handle is adjustable") {
+                window.nodes().contains { $0.label == label && $0.isAdjustable }
+            }
+            let wake = try #require(window.nodes().first { $0.label == label && $0.isAdjustable })
+            #expect(wake.frame.width >= 44 && wake.frame.height >= 44)
+            wake.increment()
+            let firstDeadline = rig.clock.now().addingTimeInterval(0.3)
+            try await window.wait("The first step updates the dial with a save pending") {
+                window.nodes().contains { $0.label == label && $0.value == DirectionSleepClock.spokenTime(395, locale: rig.locale) }
+                    && rig.clock.pendingDeadlines.contains(firstDeadline)
+            }
+            #expect(planner.schedule?.wake == schedule.wake)
+            rig.clock.advance(by: .milliseconds(200))
+            let bedtimeLabel = DirectionUnwiredNotice.localized("bedtime", locale: rig.locale)
+            let bedtime = try #require(window.nodes().first { $0.label == bedtimeLabel && $0.isAdjustable })
+            bedtime.increment()
+            let lastDeadline = rig.clock.now().addingTimeInterval(0.3)
+            try await window.wait("The second handle replaces the pending save") {
+                !rig.clock.pendingDeadlines.contains(firstDeadline) && rig.clock.pendingDeadlines.contains(lastDeadline)
+            }
+            rig.clock.advance(by: .milliseconds(200))
+            #expect(planner.schedule?.wake == schedule.wake)
+            rig.clock.advance(by: .milliseconds(101))
+            try await window.wait("The adjusted wake time is saved") {
+                planner.owner == owner && planner.schedule?.wake == Array(repeating: "06:40", count: 7)
+            }
+        }
+    }
+
+    @Test func failedExportShowsTheSharedError() async throws {
+        let rig = DirectionProfileTestRig()
+        await rig.ready()
+        let reads = rig.api.count("me")
+        rig.api.faults["me"] = .init(.status(503, retryAfter: nil))
+        try await hosted(rig, at: .privacy) { window in
+            try await activate("export", in: window)
+            try await window.wait("The export error is on the page") {
+                rig.screens.profile.exportError.map { window.node($0) != nil } == true
+            }
+            #expect(rig.api.count("me") == reads + 1 && rig.screens.profile.exported == nil)
+        }
+    }
+
+    @Test(arguments: [
+        DirectionProfileRoute.body, .goal, .account, .notifications, .units, .bedtime, .devices, .privacy,
+    ])
+    func openD2PagesDropThePreviousAccount(_ route: DirectionProfileRoute) async throws {
+        let rig = DirectionProfileTestRig(flags: [.sleepPlanner: true, .pushEnabled: true])
+        await rig.ready()
+        try await hosted(rig, at: route) { window in
+            let title = DirectionUnwiredNotice.localized(route.rawValue, locale: rig.locale)
+            try await window.wait("The first account's page is open") { window.node(title, exactly: true) != nil }
+            let old = try #require(rig.input().live)
+            let formerBody = try #require(old.body.first { $0.id == "weight" }?.save)
+            let formerPush = try #require(old.notifications.categories.first { $0.id == "MORNING_SCORE" }?.isOn)
+            try await rig.switchToB()
+            rig.state.openProfile()
+            try await window.wait("The second account opens its own page") { window.node(title, exactly: true) != nil }
+            for node in window.nodes() {
+                let spoken = node.label + (node.value ?? "")
+                #expect(!spoken.contains("Account A") && !spoken.contains("a@example.test") && !spoken.contains("72 kg"))
+            }
+            _ = await formerBody("73")
+            formerPush.wrappedValue = false
+            old.selectGoal(DirectionProfileGoal.strength.rawValue)
+            await Task.yield()
+            #expect(rig.api.count("patchMe") == 0 && rig.api.count("patchNotifications") == 0)
         }
     }
 
@@ -258,12 +351,13 @@ struct DirectionLiveProfileHostedTests {
         try #require(node.activate())
     }
 
-    private func confirm(_ key: String.LocalizationValue, in window: HostedWindow) async throws {
+    private func confirm(_ key: String.LocalizationValue, dialogTitle: String? = nil, dismissFirst: Bool = false,
+                         in window: HostedWindow) async throws {
         let title = String(localized: key, locale: Locale(identifier: "en"))
         var dialog: UIAlertController?
-        try await window.wait("Confirmation for \(title)") {
+        try await window.wait(dialogTitle ?? "Confirmation for \(title)") {
             dialog = alert(in: window.host)
-            return dialog?.actions.contains { $0.title == title } == true
+            return (dialogTitle == nil || dialog?.title == dialogTitle) && dialog?.actions.contains { $0.title == title } == true
         }
         let alert = try #require(dialog)
         let action = try #require(alert.actions.first { $0.title == title })
@@ -271,8 +365,19 @@ struct DirectionLiveProfileHostedTests {
         // the way the other hosted Profile confirmation tests do.
         typealias Handler = @convention(block) (UIAlertAction) -> Void
         let handler = try #require(action.value(forKey: "handler") as AnyObject?)
-        unsafeBitCast(handler, to: Handler.self)(action)
-        if alert.presentingViewController != nil { alert.dismiss(animated: false) }
+        let run = { unsafeBitCast(handler, to: Handler.self)(action) }
+        if dismissFirst, alert.presentingViewController != nil {
+            // Let UIKit finish dismissing the action sheet before its handler asks to present the next one.
+            await withCheckedContinuation { continuation in
+                alert.dismiss(animated: false) {
+                    run()
+                    continuation.resume()
+                }
+            }
+        } else {
+            run()
+            if alert.presentingViewController != nil { alert.dismiss(animated: false) }
+        }
     }
 
     private func alert(in controller: UIViewController) -> UIAlertController? {
