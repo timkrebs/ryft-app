@@ -33,9 +33,9 @@ struct DirectionMeasurementPages {
     let actions: DirectionShellActions
 
     @ViewBuilder func tab(_ tab: DirectionTab, selected: Binding<DirectionFocusMetric>, isVisible: Bool = true,
-                          openHRV: (() -> Void)? = nil) -> some View {
+                          openFocus: ((DirectionFocusMetric) -> Void)? = nil) -> some View {
         switch tab {
-        case .today: today(openHRV: data.health == nil ? nil : openHRV, isVisible: isVisible)
+        case .today: today(openFocus: data.health == nil ? nil : openFocus, isVisible: isVisible)
         case .health:
             if let health = data.health {
                 DirectionTabPage(.health, day: read.day, calendar: read.calendar) {
@@ -50,10 +50,10 @@ struct DirectionMeasurementPages {
         }
     }
 
-    @ViewBuilder private func today(openHRV: (() -> Void)?, isVisible: Bool) -> some View {
+    @ViewBuilder private func today(openFocus: ((DirectionFocusMetric) -> Void)?, isVisible: Bool) -> some View {
         if data.hasTracker, let today = data.day?.today, today.hasMeasurements || today.noNight != nil {
             DirectionToday(data: today, calendar: read.calendar, readStatus: status(.today), showsEffort: data.showsEffort,
-                           catchUp: read.catchUp, openHRV: openHRV, closeWelcome: data.closeWelcome, isVisible: isVisible)
+                           catchUp: read.catchUp, openFocus: openFocus, closeWelcome: data.closeWelcome, isVisible: isVisible)
         } else if data.hasTracker, state.screen == .loading || read.catchUp != nil {
             // 137:1033 draws the tracker layout; a no-device Today keeps its own page while it loads.
             let updating = DirectionSyncStatus.liveUpdating(syncedTo: read.catchUp?.syncedTo)

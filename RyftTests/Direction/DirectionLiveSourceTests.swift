@@ -62,7 +62,7 @@ struct DirectionLiveSourceTests {
             "DirectionLivePermissionGates.swift": ["legal", "operation"],
             "DirectionLiveAboutYou.swift": ["draft", "legal"],
             "DirectionLiveTrackers.swift": ["destination", "fixture"],
-            "DirectionLiveMilestone.swift": ["goal"],
+            "DirectionLiveMilestone.swift": ["draftGoal"],
         ]
         let storedAccountData = #"(?m)^\s*(?:private\s+)?(?:let|var)\s+\w+\s*:\s*(?:User\b|DailyScore\b|DayDetail\b|AccountBinding\b|Session\b)(?:\?|\s*$)"#
         for file in live + viewLayer {

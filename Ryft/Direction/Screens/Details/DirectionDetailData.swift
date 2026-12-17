@@ -19,10 +19,13 @@ struct DirectionRecoveryData {
     let restingHeartRate: Int?
     let restingDelta: Int?
     let respiratoryRate: Double?
+    let respiratoryStable: Bool
+    let drivers: [DirectionRecoveryDriver]?
 
     init(day: Date, recovery: Int?, briefingTitle: String? = nil, briefingSubtitle: String? = nil, scoreState: String?,
          change: Int?, days: Int, bars: [CGFloat], hrv: Int?, hrvMetric: String? = nil, hrvDelta: Int?,
-         restingHeartRate: Int?, restingDelta: Int?, respiratoryRate: Double?) {
+         restingHeartRate: Int?, restingDelta: Int?, respiratoryRate: Double?, respiratoryStable: Bool = false,
+         drivers: [DirectionRecoveryDriver]? = nil) {
         self.day = day
         self.recovery = recovery
         self.briefingTitle = briefingTitle
@@ -37,6 +40,8 @@ struct DirectionRecoveryData {
         self.restingHeartRate = restingHeartRate
         self.restingDelta = restingDelta
         self.respiratoryRate = respiratoryRate
+        self.respiratoryStable = respiratoryStable
+        self.drivers = drivers
     }
 }
 

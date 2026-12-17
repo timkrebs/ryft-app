@@ -155,6 +155,173 @@ struct DirectionLiveProfileTests {
         #expect(rig.api.mePatches.map(\.goal) == [.some(.strength)])
     }
 
+    @Test func goalDetailSkipClearsTheLegacyBodyCompositionGoal() async throws {
+        let rig = DirectionProfileTestRig()
+        var user = MockData.user
+        user.goal = .bodyComposition
+        user.servesGoalDetail = true
+        user.focusMetrics = []
+        rig.api.meAnswer = user
+        await rig.ready()
+        let page = try #require(rig.input().live)
+        let ids = DirectionProfileGoal.prototypeChoices.map(\.rawValue) + [DirectionProfileGoal.bodyComposition.rawValue, "clear"]
+        #expect(page.goals.map(\.id) == ids)
+        #expect(page.goalSelection == DirectionProfileGoal.bodyComposition.rawValue)
+        page.selectGoal("clear")
+        #expect(rig.input().live?.goalSelection == "clear")
+        #expect(rig.state.user?.goal == .bodyComposition)
+        try #require(await eventually { !rig.screens.profileAccountSettings.isSaving })
+        let patches = rig.api.mePatches
+        try #require(patches.count == 1)
+        #expect(try DirectionPackageRContractTests.body(patches[0]) == #"{"goal_detail":null}"#)
+        #expect(rig.state.user?.goal == nil && rig.state.user?.goalDetail == nil && rig.state.user?.focusMetrics == [])
+        #expect(rig.input().live?.goalSelection == "clear")
+    }
+
+    @Test func goalDetailDraftRemainsSelectedDuringSaveAndAfterFailure() async throws {
+        let rig = DirectionProfileTestRig()
+        var user = MockData.user
+        user.goal = .health
+        user.goalDetail = "health"
+        user.servesGoalDetail = true
+        rig.api.meAnswer = user
+        await rig.ready()
+        rig.api.faults["patchMe"] = .init(.status(429, retryAfter: nil))
+        let page = try #require(rig.input().live)
+        page.selectGoal(DirectionProfileGoal.sleep.rawValue)
+        #expect(rig.input().live?.goalSaving == true)
+        #expect(rig.input().live?.goalSelection == DirectionProfileGoal.sleep.rawValue)
+        try #require(await eventually { rig.screens.profileAccountSettings.goalFailure != nil })
+        #expect(rig.state.user?.goalDetail == "health")
+        let failed = try #require(rig.input().live)
+        #expect(failed.goalSelection == DirectionProfileGoal.sleep.rawValue)
+
+        rig.api.faults["patchMe"] = nil
+        let retry = try #require(failed.retryGoal)
+        retry.run()
+        try #require(await eventually { !rig.screens.profileAccountSettings.isSaving })
+        #expect(rig.state.user?.goalDetail == "sleep_recovery")
+        #expect(rig.screens.profileAccountSettings.goalFailure == nil)
+    }
+
+    @Test func unknownGoalDetailHasNoSelection() async throws {
+        let rig = DirectionProfileTestRig()
+        var user = MockData.user
+        user.goal = .health
+        user.goalDetail = "future_goal"
+        user.servesGoalDetail = true
+        rig.api.meAnswer = user
+        await rig.ready()
+        #expect(rig.input().live?.goalSelection == nil)
+        #expect(rig.input().live?.goals.count == 6)
+    }
+
+    @Test(arguments: [false, true])
+    func goalPatchWinsOverAnOverlappingOldReadInEitherResponseOrder(getFirst: Bool) async throws {
+        let rig = DirectionProfileTestRig()
+        var user = MockData.user
+        user.goal = .performance
+        user.goalDetail = "event"
+        user.focusMetrics = ["hrv", "rhr", "sleep"]
+        user.servesGoalDetail = true
+        rig.api.meAnswer = user
+        await rig.ready()
+        let heldPatch = Gate(), heldGet = Gate()
+        defer {
+            Task {
+                await heldPatch.open()
+                await heldGet.open()
+            }
+        }
+        let patchArrived = DoneFlag(), getArrived = DoneFlag()
+        rig.api.beforePatchMe = {
+            await MainActor.run { patchArrived.on = true }
+            await heldPatch.wait()
+        }
+        let patch = Task { try await rig.state.patchUser(UserPatch(goalDetail: .some("strength"))) }
+        try #require(await eventually { patchArrived.on })
+        rig.clock.advance(by: .seconds(1))
+
+        // The PATCH answer is held. Make the overlapping GET return the goal from before the write.
+        var oldRead = user
+        oldRead.birthYear = 1985
+        rig.api.meAnswer = oldRead
+        rig.api.beforeMe = {
+            await MainActor.run { getArrived.on = true }
+            await heldGet.wait()
+        }
+        let read = Task { try await rig.state.repository.refreshUser(mode: .latest) }
+        try #require(await eventually { getArrived.on })
+        var saved = oldRead
+        saved.goal = .strength
+        saved.goalDetail = "strength"
+        saved.focusMetrics = ["hrv", "sleep"]
+        rig.api.meAnswer = saved
+        rig.api.beforeMe = nil
+        rig.clock.advance(by: .seconds(1))
+        if getFirst {
+            await heldGet.open()
+            try await read.value
+            #expect(rig.state.user?.goalDetail == "event")
+            await heldPatch.open()
+            #expect(try await patch.value)
+            #expect(rig.state.user?.birthYear == 1985)
+        } else {
+            await heldPatch.open()
+            #expect(try await patch.value)
+            #expect(rig.state.user?.goalDetail == "strength")
+            await heldGet.open()
+            try await read.value
+        }
+        #expect(rig.state.user?.goal == .strength && rig.state.user?.goalDetail == "strength")
+        #expect(rig.state.user?.focusMetrics == ["hrv", "sleep"])
+    }
+
+    @Test func aNonCurrentLegacyPatchAnswerClearsTheBodyFieldsCapability() async throws {
+        let rig = DirectionProfileTestRig()
+        await rig.ready()
+        let repository = rig.state.repository
+        let previous = repository.userChange()
+        try await rig.switchToB()
+        try await repository.refreshUser(mode: .latest)
+        try #require(!repository.isCurrent(previous) && repository.takesBodyFields)
+        let currentID = try #require(rig.state.user?.id)
+        var legacy = MockData.user
+        legacy.servesBodyFields = false
+        let result = await repository.store(user: legacy, asOf: previous).committed()
+        #expect(result.dropped)
+        #expect(!repository.takesBodyFields)
+        #expect(rig.state.user?.id == currentID && rig.state.user?.servesBodyFields == true)
+    }
+
+    @Test func aLateGoalAnswerNeverReplacesTheNextAccountsGoalOrFocus() async throws {
+        let rig = DirectionProfileTestRig()
+        var user = MockData.user
+        user.servesGoalDetail = true
+        rig.api.meAnswer = user
+        await rig.ready()
+        let held = Gate()
+        defer { Task { await held.open() } }
+        let arrived = DoneFlag()
+        rig.api.beforePatchMe = {
+            await MainActor.run { arrived.on = true }
+            await held.wait()
+        }
+        let previous = try #require(rig.input().live)
+        let patch = Task { try await rig.state.patchUser(UserPatch(goalDetail: .some("sleep_recovery"))) }
+        try #require(await eventually { arrived.on })
+        try await rig.switchToB(goalDetail: "health", focusMetrics: ["rhr", "hrv", "spo2"])
+        await held.open()
+        #expect(try await !patch.value)
+        previous.selectGoal(DirectionProfileGoal.event.rawValue)
+        #expect(!rig.screens.profileAccountSettings.isSaving && rig.api.mePatches.count == 1)
+        #expect(rig.input().live?.goalSelection == DirectionProfileGoal.healthy.rawValue)
+        let day = DirectionLiveMeasurementTests.reads(rig.state)
+        rig.state.today = DayDetail(score: DailyScore(day: day.key, hrvMs: 65, rhr: 49), sleep: nil, workouts: [])
+        let focus = try #require(DirectionLiveMeasurements.focus(user: rig.state.user, health: day.health, locale: rig.locale))
+        #expect(focus.metric == .rhr && focus.reading.value == "49" && focus.basedOnGoals)
+    }
+
     @Test func preferencesCannotWriteNotificationCategoriesOrSchedule() async throws {
         let rig = DirectionProfileTestRig(flags: [.pushEnabled: true, .sleepPlanner: true])
         rig.notifier.status = .authorized
@@ -292,10 +459,11 @@ final class DirectionProfileTestRig {
             .input(prompts: prompts ?? ProfilePrompts(), appIcons: DirectionAppIconPicker(client: DirectionMemoryAppIcons()), policy: {}, signInMethods: {})
     }
 
-    func switchToB() async throws {
+    func switchToB(goalDetail: String? = nil, focusMetrics: [String]? = nil) async throws {
         let next = Session.preview(id: UUID(), email: "b@example.test")
         let user = User(id: next.user.id, name: "Account B", email: next.user.email, provider: "apple", tz: "Europe/Lisbon",
-                        maxHr: 180, sleepBaseMin: 420, weightKg: 58, servesBodyFields: true)
+                        maxHr: 180, sleepBaseMin: 420, goal: goalDetail == nil ? nil : .health, weightKg: 58, servesBodyFields: true,
+                        goalDetail: goalDetail, focusMetrics: focusMetrics, servesGoalDetail: goalDetail != nil)
         api.meAnswer = user
         let previous = auth.accountID
         client.emit(.signedIn, next)

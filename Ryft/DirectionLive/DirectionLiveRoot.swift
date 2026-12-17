@@ -83,11 +83,12 @@ private struct DirectionLiveShell: View {
                                                     working: refresh.isRunning || followsScoring)
         // The one banner's state: the routine line merged with a real catch-up (owner, 2026-12-15).
         let bannerLine = DirectionLiveSyncLine.merge(rawLine, catchUp: inputs.content.catchUp)
-        let measured = reads.pages(today: screens.today, brief: screens.coachBrief.brief, planner: screens.bedtime,
-                                   recoveryCheckin: screens.recoveryCheckin, hasTracker: hasTracker)
         let preserve = reads.canRead && rawLine?.kind == .updating
-        let day = visibleDay.resolve(measured, key: reads.key, preserve: preserve)
         let health = visibleDay.resolveHealth(reads.health, key: reads.key, preserve: preserve)
+        // My Focus (K1) reads the same health the Health tab shows, so the two never disagree.
+        let measured = reads.pages(today: screens.today, brief: screens.coachBrief.brief, planner: screens.bedtime,
+                                   recoveryCheckin: screens.recoveryCheckin, health: health, hasTracker: hasTracker)
+        let day = visibleDay.resolve(measured, key: reads.key, preserve: preserve)
         let syncInput = DirectionLiveSyncPresentation.Input(line: bannerLine, key: reads.key, day: day.map(DirectionDayRevision.init))
         let measurements = DirectionMeasurements(hasTracker: hasTracker, day: day,
                                                  health: health, showsEffort: env.recoveryCheckinEnabled,
@@ -137,8 +138,8 @@ private struct DirectionLiveShell: View {
                 guard reads.canRead, state.hasDataSource, hasTracker || state.selectedTab == .insights else { return }
                 _ = try? await state.dayDetail(for: reads.day)
             }
-            .task(id: state.selectedTab == .insights && reads.canRead && state.hasDataSource ? reads.key : nil) {
-                guard state.selectedTab == .insights, reads.canRead, state.hasDataSource else { return }
+            .task(id: healthReadKey(reads, hasTracker: hasTracker)) {
+                guard healthReadKey(reads, hasTracker: hasTracker) != nil else { return }
                 await loadHealth()
             }
             .onChange(of: effortRead, initial: true) { _, read in
@@ -202,6 +203,11 @@ private struct DirectionLiveShell: View {
         actions.developerFlags = { showsDeveloperFlags = true }
         #endif
         return actions
+    }
+
+    private func healthReadKey(_ reads: DirectionLiveMeasurements, hasTracker: Bool) -> String? {
+        let showsHealth = state.selectedTab == .insights || (state.selectedTab == .today && hasTracker)
+        return showsHealth && reads.canRead && state.hasDataSource ? reads.key : nil
     }
 
     private func updateSyncLine(_ input: DirectionLiveSyncPresentation.Input? = nil, owner: AccountBinding) {

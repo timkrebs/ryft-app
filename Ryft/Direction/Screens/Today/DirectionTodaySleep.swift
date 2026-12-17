@@ -113,7 +113,7 @@ struct DirectionTodaySleep: View {
         if detail, let first = night.ticks.first, let last = night.ticks.last {
             return DirectionDetailFormat.text("percent_range", DirectionDetailFormat.clock(first), DirectionDetailFormat.clock(last))
         }
-        return night.bedBy.map { DirectionDetailFormat.text("bed_by_time", DirectionDetailFormat.clock($0)) }
+        return night.bedBy.map { DirectionDetailFormat.text("bed_by_time", locale: locale, DirectionDetailFormat.clock($0)) }
     }
 
     private var stages: some View {

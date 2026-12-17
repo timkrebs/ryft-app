@@ -4565,6 +4565,40 @@
         }
       }
     },
+    "import_count_so_far" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "bisher %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ so far"
+          }
+        }
+      }
+    },
+    "import_counts_pending" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Import läuft noch. Das sind die Zahlen bis jetzt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still importing. These are the counts so far."
+          }
+        }
+      }
+    },
     "in_bed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8999,6 +9033,23 @@
         }
       }
     },
+    "recovery_not_enough_data" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nicht genug Daten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough data yet"
+          }
+        }
+      }
+    },
     "recovery_sleep_and_strain_in_one_calm_view_e" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9012,6 +9063,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recovery, sleep and strain in one calm view. Every morning RYFT tells you what today is good for."
+          }
+        }
+      }
+    },
+    "recovery_usual_range" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Vergleich zu deinem üblichen Bereich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compared with your usual range"
           }
         }
       }
@@ -12170,6 +12238,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Used for your heart-rate zones and RYFT Age."
+          }
+        }
+      }
+    },
+    "usual_range_above" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "über deinem üblichen Bereich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "above your usual range"
+          }
+        }
+      }
+    },
+    "usual_range_below" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unter deinem üblichen Bereich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "below your usual range"
+          }
+        }
+      }
+    },
+    "usual_range_bounds" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ bis %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "usual_range_within" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in deinem üblichen Bereich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "within your usual range"
           }
         }
       }

@@ -661,13 +661,30 @@ struct MockDataSource: RyftDataSource {
             guard let setting = recognitionMemory else { throw APIError.http(422, "recognition memory unavailable") }
             recognitionMemory = .init(enabled: patch.enabled, applies: setting.applies)
         }
+        var goal = p.goal ?? u.goal
+        var detail = u.goalDetail
+        var metrics = u.focusMetrics
+        if let requested = p.goalDetail {
+            guard u.servesGoalDetail else { throw APIError.http(400, "unknown field goal_detail") }
+            let goals: [String: (UserGoal, [String])] = [
+                "get_fitter": (.endurance, ["rhr", "hrv"]), "strength": (.strength, ["hrv", "sleep"]),
+                "event": (.performance, ["hrv", "rhr", "sleep"]), "sleep_recovery": (.health, ["sleep", "hrv"]),
+                "health": (.health, ["rhr", "hrv", "spo2"]),
+            ]
+            let matched = requested.flatMap { goals[$0] }
+            guard requested == nil || matched != nil else { throw APIError.http(422, "invalid goal_detail") }
+            goal = matched?.0
+            detail = requested
+            metrics = matched?.1 ?? []
+        }
         return User(id: u.id, name: u.name, email: u.email, provider: u.provider, tz: p.tz ?? u.tz,
                     maxHr: maxHr, sleepBaseMin: base, sleepBaseSource: source,
                     sleepBaseLearnedMin: u.sleepBaseLearnedMin, sleepBaseLearnedAt: u.sleepBaseLearnedAt,
                     notifications: u.notifications, betaAccess: u.betaAccess, consent: u.consent, birthYear: birthYear,
                     maxHrSource: hrSource, sources: u.sources, accountHint: u.accountHint,
-                    goal: p.goal ?? u.goal, sex: p.sex ?? u.sex, weightKg: weight, weightSource: weightSource,
-                    weightMeasuredAt: weighedAt, servesBodyFields: u.servesBodyFields, recognitionMemory: recognitionMemory)
+                    goal: goal, sex: p.sex ?? u.sex, weightKg: weight, weightSource: weightSource,
+                    weightMeasuredAt: weighedAt, servesBodyFields: u.servesBodyFields, recognitionMemory: recognitionMemory,
+                    goalDetail: detail, focusMetrics: metrics, servesGoalDetail: u.servesGoalDetail)
     }
 
     func days(from: Date, to: Date) async throws -> [DailyScore] {

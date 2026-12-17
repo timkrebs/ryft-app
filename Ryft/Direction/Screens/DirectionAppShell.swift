@@ -408,7 +408,7 @@ private struct DirectionTabShell: View {
             if let measurements {
                 let pages = DirectionMeasurementPages(data: measurements, read: read, state: state, actions: actions)
                 pages.tab(tab, selected: $healthMetric, isVisible: isVisible) {
-                    healthMetric = .hrv
+                    healthMetric = $0
                     resetPath(.health)
                     select(.health)
                 }

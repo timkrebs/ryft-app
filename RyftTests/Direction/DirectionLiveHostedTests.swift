@@ -595,23 +595,74 @@ struct DirectionLiveHostedTests {
             let strength = try await gateControl("onboarding.goal.build_strength", in: window)
             let event = try await gateControl("onboarding.goal.prepare_for_an_event", in: window)
             #expect(!event.isEnabled && api.mePatches.isEmpty)
+            for id in ["get_fitter", "sleep_and_recover_better"] {
+                let choice = try await gateControl("onboarding.goal." + id, in: window)
+                #expect(!choice.isEnabled)
+            }
             try await window.wait("Server confirms consent before saving the goal") { model.uploadGate(for: .healthKit) == nil }
             try #require(strength.activate())
             try await tapGate("onboarding.goal.continue", in: window)
             try await window.wait("The selected goal is saved") { model.user?.goal == .strength }
             #expect(api.mePatches.count == 1 && api.mePatches.first?.goal == .some(.strength))
+            let patch = try #require(api.mePatches.first)
+            #expect(try DirectionPackageRContractTests.body(patch) == #"{"goal":"strength"}"#)
         }
+    }
+
+    @Test(arguments: DirectionProfileGoal.prototypeChoices)
+    func modernGoalWritesOnlyTheChosenDetailAndReadsItBack(_ choice: DirectionProfileGoal) async throws {
+        let rig = Rig(reachedTabs: false)
+        var user = MockData.user
+        user.servesGoalDetail = true
+        user.focusMetrics = []
+        rig.api.meAnswer = user
+        let model = rig.screens.onboarding
+        await model.check()
+        try #require(model.directionMilestone == .goal)
+        let root = DirectionLiveRoot().environment(\.locale, Locale(identifier: "en_US"))
+        try await rig.withWindow(root) { window in
+            let row = try await gateControl("onboarding.goal." + choice.rawValue, in: window)
+            #expect(row.isEnabled)
+            #expect(row.hint?.isEmpty != false)
+            let nodes = window.presentedNodes() ?? window.nodes()
+            #expect(!nodes.contains { $0.label.contains("More goals are coming soon.") })
+            try #require(row.activate())
+            try await tapGate("onboarding.goal.continue", in: window)
+            try await window.wait("The selected goal detail was saved") { model.directionMilestone != .goal && !model.isWorking }
+        }
+        let expected = try #require([
+            DirectionProfileGoal.fitter: "get_fitter", .strength: "strength", .event: "event", .sleep: "sleep_recovery", .healthy: "health",
+        ][choice])
+        try #require(rig.api.mePatches.count == 1)
+        let patch = try #require(rig.api.mePatches.first)
+        #expect(try DirectionPackageRContractTests.body(patch) == "{\"goal_detail\":\"\(expected)\"}")
+        #expect(model.user?.goalDetail == expected)
+
+        let relaunched = AppState(env: rig.env)
+        #expect(relaunched.user?.servesGoalDetail == true)
+        #expect(DirectionLiveProfile.goalChoice(for: relaunched.user) == choice)
+        let reinstalled = DirectionProfileTestRig()
+        #expect(reinstalled.state.user == nil)
+        reinstalled.api.meAnswer = try await rig.api.me()
+        try await reinstalled.state.repository.refreshUser(mode: .latest)
+        #expect(DirectionLiveProfile.goalChoice(for: reinstalled.state.user) == choice)
     }
 
     /// "Decide later" holds through a relaunch: a new coordinator on the same phone doesn't ask this account again, and
     /// sends nothing; another account still gets its own Goal.
-    @Test func goalDecideLaterHoldsThroughARelaunch() async throws {
+    @Test(arguments: [false, true])
+    func goalDecideLaterHoldsThroughARelaunch(servesGoalDetail: Bool) async throws {
         let rig = Rig(reachedTabs: false)
+        var user = MockData.user
+        user.servesGoalDetail = servesGoalDetail
+        rig.api.meAnswer = user
         let model = rig.screens.onboarding
         await model.check()
         try #require(model.directionMilestone == .goal, "the account reaches Goal")
-        await model.answerDirectionGoal(nil, owner: AccountBinding(rig.env))
-        #expect(model.directionMilestone != .goal)
+        try await rig.withWindow(DirectionLiveRoot()) { window in
+            try await tapGate("onboarding.goal.later", in: window)
+            try await window.wait("Decide later advances without a goal") { model.directionMilestone != .goal }
+        }
 
         let relaunched = OnboardingCoordinator(state: rig.state, apiStatus: APIStatus()) {}
         await relaunched.check()
@@ -661,7 +712,7 @@ struct DirectionLiveHostedTests {
             try #require(uploadGate == nil, "Account B has consent, so the account binding must stop the stale write")
             _ = stale.activate()
             // Exercise the same stale owner through the coordinator even if UIKit discarded the old action.
-            await model.answerDirectionGoal(.strength, owner: previous)
+            await model.answerDirectionGoal(UserPatch(goal: .some(.strength)), owner: previous)
             #expect(rig.api.mePatches.isEmpty, "The previous account's draft never sends a PATCH")
         }
     }

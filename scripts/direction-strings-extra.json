@@ -140,6 +140,14 @@
       "en": "HRV %1$@",
       "de": "HRV %1$@"
     },
+    "import_count_so_far": {
+      "en": "%@ so far",
+      "de": "bisher %@"
+    },
+    "import_counts_pending": {
+      "en": "Still importing. These are the counts so far.",
+      "de": "Der Import läuft noch. Das sind die Zahlen bis jetzt."
+    },
     "in_profile_devices_and_sync": {
       "en": "In Profile → Devices and sync.",
       "de": "Unter Profil → Geräte und Sync."
@@ -504,6 +512,14 @@
       "en": "Recovery is moderate. Train, but keep something in reserve.",
       "de": "Erholung ist mittel. Trainiere, aber lass Reserven."
     },
+    "recovery_not_enough_data": {
+      "en": "Not enough data yet",
+      "de": "Noch nicht genug Daten"
+    },
+    "recovery_usual_range": {
+      "en": "Compared with your usual range",
+      "de": "Im Vergleich zu deinem üblichen Bereich"
+    },
     "rem": {
       "en": "REM",
       "de": "REM"
@@ -651,6 +667,22 @@
     "unit_kcal": {
       "en": "kcal",
       "de": "kcal"
+    },
+    "usual_range_above": {
+      "en": "above your usual range",
+      "de": "über deinem üblichen Bereich"
+    },
+    "usual_range_below": {
+      "en": "below your usual range",
+      "de": "unter deinem üblichen Bereich"
+    },
+    "usual_range_bounds": {
+      "en": "%1$@ to %2$@",
+      "de": "%1$@ bis %2$@"
+    },
+    "usual_range_within": {
+      "en": "within your usual range",
+      "de": "in deinem üblichen Bereich"
     },
     "value": {
       "en": "Value",

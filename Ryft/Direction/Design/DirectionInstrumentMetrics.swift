@@ -1,11 +1,24 @@
 import SwiftUI
 
+enum DirectionGaugeMotion {
+    static let reveal = Animation.easeOut(duration: 0.4)
+}
+
 enum DirectionInstrumentMetrics {
     // Ruler 131:871–875. The band paint has alpha 0x52.
     static let rulerHeight: CGFloat = 20
     static let rulerTrack: CGFloat = 6
     static let needle = CGSize(width: 4, height: 18)
     static let bandOpacity = 82.0 / 255
+
+    // Recovery's usual-range ruler, 133:895–919.
+    static let recoveryRulerWidth: CGFloat = 130
+    static let needleCornerRadius = needle.width / 2
+    static let recoveryRangeMargin = 0.2
+    static let recoveryRangeMinimumScaleSpan = 1.0
+    static let recoveryRangeMinimumBandRadius = 0.02
+    static let recoveryNeedleClearance: CGFloat = 0.05
+    static let recoveryNeedleStartInset: CGFloat = 0.025
 
     // The 131:876 / 131:881 PNGs both have ten solid pixels of stroke at noon.
     static let scoreDiameter: CGFloat = 120
