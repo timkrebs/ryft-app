@@ -50,8 +50,14 @@ struct DirectionLiveDevices {
             let ref = SourceRef(name: source.name, bundleID: source.bundleId, deviceModel: nil)
             return DirectionDeviceSource(name: catalog.displayName(ref), origin: DirectionUnwiredNotice.localized(origin, locale: locale),
                                          lastSeen: source.lastSeen,
-                                         samples: source.samples7D.map { $0.values.reduce(0, +) })
+                                         samples: source.samples7D.map { $0.values.reduce(0, +) }, icon: Self.icon(for: source))
         }
+    }
+
+    static func icon(for source: UserSource) -> DirectionIcon {
+        let name = source.name.lowercased()
+        if source.origin != .direct, name.contains("iphone") { return .phone }
+        return .watch
     }
 
     private func streamTitle(_ kind: SourceKind) -> LocalizedStringKey {

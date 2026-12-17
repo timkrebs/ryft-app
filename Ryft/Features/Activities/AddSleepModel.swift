@@ -45,6 +45,7 @@ final class AddSleepModel: Identifiable {
     private let original: ManualSleepSnapshot?
     /// The platform already has a night for the day (S3): no form, the fact instead.
     let trackerHasNight: Bool
+    private let onDeviceOnly: Bool
 
     var bed: Date
     var wake: Date
@@ -55,8 +56,9 @@ final class AddSleepModel: Identifiable {
     /// The night that ends on `day`: to bed at 23:00 the evening before, up at 07:00 (no later than now). `night`
     /// says what a wake day already has, so a night isn't added twice or over a tracker's.
     init(env: AppEnvironment, day: Date, night: @escaping (String) -> Night = { _ in .none },
-         checkDay: @escaping (String) async -> Void = { _ in }) {
+         checkDay: @escaping (String) async -> Void = { _ in }, onDeviceOnly: Bool = false) {
         self.env = env
+        self.onDeviceOnly = onDeviceOnly
         self.night = night
         self.checkDay = checkDay
         editedDay = nil
@@ -72,8 +74,9 @@ final class AddSleepModel: Identifiable {
     }
 
     init(env: AppEnvironment, editing edited: ManualSleepSnapshot, night: @escaping (String) -> Night = { _ in .none },
-         checkDay: @escaping (String) async -> Void = { _ in }) {
+         checkDay: @escaping (String) async -> Void = { _ in }, onDeviceOnly: Bool = false) {
         self.env = env
+        self.onDeviceOnly = onDeviceOnly
         self.night = night
         self.checkDay = checkDay
         editedDay = edited.day
@@ -82,6 +85,9 @@ final class AddSleepModel: Identifiable {
         bed = edited.bed
         wake = edited.wake
     }
+
+    var perceivedQuality: String? { original?.perceivedQuality }
+    var staysOnDevice: Bool { original?.localOnly ?? onDeviceOnly }
 
     var isEditing: Bool { editedDay != nil }
     var title: String {
@@ -109,7 +115,7 @@ final class AddSleepModel: Identifiable {
         let existing = targetDay == editedDay ? Night.none : night(targetDay)
         return Self.issues(bed: bed, wake: wake, now: now, earliestWake: earliestWake, existing: existing)
     }
-    var enabled: Bool { env.flags.newest(.activitiesManual) }
+    var enabled: Bool { onDeviceOnly || env.flags.newest(.activitiesManual) }
     var canSave: Bool { enabled && issues.isEmpty && !isSaving && !didSave && !trackerHasNight }
 
     /// Loads the wake day's detail when it isn't on this iPhone, so its night can be checked (the sheet runs this
@@ -161,16 +167,23 @@ final class AddSleepModel: Identifiable {
     /// Writes the night on this iPhone (by its wake day), then the uploader takes it. An edit that moved the night
     /// to another wake day deletes the old one, only once the new one is saved: a failed save loses nothing.
     @discardableResult
-    func save() -> Bool {
+    func save(perceivedQuality: String? = nil) -> Bool {
         guard canSave else { return false }
         isSaving = true
         defer { isSaving = false }
         let day = targetDay
-        guard env.activities.saveSleep(day: day, bed: bed, wake: wake) != nil else { return false }
-        if let old = editedDay, old != day { env.uploader.sleepDeleted(day: old) }
-        env.uploader.sleepSaved(day: day)
+        guard let saved = env.activities.saveSleep(day: day, bed: bed, wake: wake, localOnly: staysOnDevice,
+                                                   perceivedQuality: perceivedQuality ?? original?.perceivedQuality) else { return false }
+        if let old = editedDay, old != day {
+            if staysOnDevice {
+                env.activities.removeSleep(day: old)
+            } else {
+                env.uploader.sleepDeleted(day: old)
+            }
+        }
+        if !saved.localOnly { env.uploader.sleepSaved(day: day) }
         didSave = true
-        if editedDay == nil { env.analytics.track(.featureUsed(.sleepAdded)) }
+        if editedDay == nil, !staysOnDevice { env.analytics.track(.featureUsed(.sleepAdded)) }
         return true
     }
 

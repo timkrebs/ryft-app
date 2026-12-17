@@ -167,9 +167,13 @@ final class StrainViewModel {
 
     /// The day's rows as My Day builds them, without the sleep rows (behind `today.my_day`).
     var dayItems: [MyDayItem] {
-        let input = MyDayInput.cached(day: date, state: state, store: store, includingSleep: false)
+        let input = dayInput(on: date)
         return MyDayAssembler.items(input, catalog: input.catalog(state.env, ready: namesTrackers),
                                     now: state.env.clock.now(), includingSleep: false)
+    }
+
+    func dayInput(on day: Date, calendar: Calendar = .current) -> MyDayInput {
+        MyDayInput.cached(day: day, state: state, store: store, includingSleep: false, calendar: calendar)
     }
 
     /// The workout behind one of `dayItems`.

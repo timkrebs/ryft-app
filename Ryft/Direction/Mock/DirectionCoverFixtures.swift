@@ -4,9 +4,9 @@ import SwiftUI
 /// The three muscle rows and their drawn ruler lengths in 133:1101.
 struct DirectionMuscleFixture {
     let rows: [DirectionMuscleRow] = [
-        .init(title: "quads", state: "loaded", format: "loaded_muscle_set_history", sets: 14, length: 87, tint: DirectionColor.strain),
-        .init(title: "chest", state: "fresh", format: "fresh_muscle_set_history", sets: 9, length: 77, tint: DirectionColor.recovery),
-        .init(title: "abs", state: "recovering", format: "recovering_muscle_set_history", sets: 6, length: 61, tint: DirectionColor.sleep),
+        .init(title: "quads", state: "loaded", format: "loaded_muscle_set_history", sets: 14, length: 87, tint: DirectionColor.strain, filter: 3),
+        .init(title: "chest", state: "fresh", format: "fresh_muscle_set_history", sets: 9, length: 77, tint: DirectionColor.recovery, filter: 1),
+        .init(title: "abs", state: "recovering", format: "recovering_muscle_set_history", sets: 6, length: 61, tint: DirectionColor.sleep, filter: 2),
     ]
 
     func data(day: Date, comparisonDays: Int) -> DirectionMuscleData {

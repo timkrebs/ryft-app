@@ -4,22 +4,26 @@ import SwiftUI
 struct DirectionBodyFigure: View {
     enum Side { case front, back }
     let side: Side
+    private let colors: [String: Color]?
 
-    init(_ side: Side) { self.side = side }
+    init(_ side: Side, colors: [String: Color]? = nil) {
+        self.side = side
+        self.colors = colors
+    }
 
     var body: some View {
         Canvas { context, size in
             context.scaleBy(x: size.width / 150, y: size.height / 360)
             switch side {
-            case .front: Self.front(context)
-            case .back: Self.back(context)
+            case .front: front(context)
+            case .back: back(context)
             }
         }
         .aspectRatio(150.0 / 360, contentMode: .fit)
     }
 
-    private static func front(_ context: GraphicsContext) {
-        let outline = path0()
+    private func front(_ context: GraphicsContext) {
+        let outline = Self.path0()
         context.fill(outline, with: .color(Color(.sRGB, red: 231.0 / 255, green: 231.0 / 255, blue: 236.0 / 255)))
         var inside = context
         inside.clip(to: outline)
@@ -27,9 +31,9 @@ struct DirectionBodyFigure: View {
         // Neck
         do {
             let layer = context
-            paint(path1(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
+            Self.paint(Self.path1(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
                   stroke: DirectionColor.pure, width: 0.675)
-            paint(path2(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
+            Self.paint(Self.path2(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
                   stroke: DirectionColor.pure, width: 0.675)
         }
         // Traps
@@ -37,18 +41,18 @@ struct DirectionBodyFigure: View {
             var group = context
             group.opacity = 0.588571
             group.drawLayer { layer in
-                paint(path3(), in: layer, fill: DirectionColor.recovery.opacity(0.45),
+                Self.paint(Self.path3(), in: layer, fill: fill("front/Traps", fixture: DirectionColor.recovery.opacity(0.45)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path4(), in: layer, fill: DirectionColor.recovery.opacity(0.45),
+                Self.paint(Self.path4(), in: layer, fill: fill("front/Traps", fixture: DirectionColor.recovery.opacity(0.45)),
                       stroke: DirectionColor.pure, width: 0.675)
             }
         }
         // Chest
         do {
             let layer = context
-            paint(path5(), in: layer, fill: DirectionColor.recovery.opacity(0.75),
+            Self.paint(Self.path5(), in: layer, fill: fill("front/Chest", fixture: DirectionColor.recovery.opacity(0.75)),
                   stroke: DirectionColor.pure, width: 0.675)
-            paint(path6(), in: layer, fill: DirectionColor.recovery.opacity(0.75),
+            Self.paint(Self.path6(), in: layer, fill: fill("front/Chest", fixture: DirectionColor.recovery.opacity(0.75)),
                   stroke: DirectionColor.pure, width: 0.675)
         }
         // Abs
@@ -56,21 +60,21 @@ struct DirectionBodyFigure: View {
             var group = context
             group.opacity = 0.588571
             group.drawLayer { layer in
-                paint(path7(), in: layer, fill: DirectionColor.sleep.opacity(0.6),
+                Self.paint(Self.path7(), in: layer, fill: fill("front/Abs", fixture: DirectionColor.sleep.opacity(0.6)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path8(), in: layer, fill: DirectionColor.sleep.opacity(0.6),
+                Self.paint(Self.path8(), in: layer, fill: fill("front/Abs", fixture: DirectionColor.sleep.opacity(0.6)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path9(), in: layer, fill: DirectionColor.sleep.opacity(0.6),
+                Self.paint(Self.path9(), in: layer, fill: fill("front/Abs", fixture: DirectionColor.sleep.opacity(0.6)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path10(), in: layer, fill: DirectionColor.sleep.opacity(0.6),
+                Self.paint(Self.path10(), in: layer, fill: fill("front/Abs", fixture: DirectionColor.sleep.opacity(0.6)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path11(), in: layer, fill: DirectionColor.sleep.opacity(0.6),
+                Self.paint(Self.path11(), in: layer, fill: fill("front/Abs", fixture: DirectionColor.sleep.opacity(0.6)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path12(), in: layer, fill: DirectionColor.sleep.opacity(0.6),
+                Self.paint(Self.path12(), in: layer, fill: fill("front/Abs", fixture: DirectionColor.sleep.opacity(0.6)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path13(), in: layer, fill: DirectionColor.sleep.opacity(0.6),
+                Self.paint(Self.path13(), in: layer, fill: fill("front/Abs", fixture: DirectionColor.sleep.opacity(0.6)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path14(), in: layer, fill: DirectionColor.sleep.opacity(0.6),
+                Self.paint(Self.path14(), in: layer, fill: fill("front/Abs", fixture: DirectionColor.sleep.opacity(0.6)),
                       stroke: DirectionColor.pure, width: 0.675)
             }
         }
@@ -79,21 +83,21 @@ struct DirectionBodyFigure: View {
             var group = context
             group.opacity = 0.434286
             group.drawLayer { layer in
-                paint(path15(), in: layer, fill: DirectionColor.sleep.opacity(0.35),
+                Self.paint(Self.path15(), in: layer, fill: fill("front/Obliques", fixture: DirectionColor.sleep.opacity(0.35)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path16(), in: layer, fill: DirectionColor.sleep.opacity(0.35),
+                Self.paint(Self.path16(), in: layer, fill: fill("front/Obliques", fixture: DirectionColor.sleep.opacity(0.35)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path17(), in: layer, fill: DirectionColor.sleep.opacity(0.35),
+                Self.paint(Self.path17(), in: layer, fill: fill("front/Obliques", fixture: DirectionColor.sleep.opacity(0.35)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path18(), in: layer, fill: DirectionColor.sleep.opacity(0.35),
+                Self.paint(Self.path18(), in: layer, fill: fill("front/Obliques", fixture: DirectionColor.sleep.opacity(0.35)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path19(), in: layer, fill: DirectionColor.sleep.opacity(0.35),
+                Self.paint(Self.path19(), in: layer, fill: fill("front/Obliques", fixture: DirectionColor.sleep.opacity(0.35)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path20(), in: layer, fill: DirectionColor.sleep.opacity(0.35),
+                Self.paint(Self.path20(), in: layer, fill: fill("front/Obliques", fixture: DirectionColor.sleep.opacity(0.35)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path21(), in: layer, fill: DirectionColor.sleep.opacity(0.35),
+                Self.paint(Self.path21(), in: layer, fill: fill("front/Obliques", fixture: DirectionColor.sleep.opacity(0.35)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path22(), in: layer, fill: DirectionColor.sleep.opacity(0.35),
+                Self.paint(Self.path22(), in: layer, fill: fill("front/Obliques", fixture: DirectionColor.sleep.opacity(0.35)),
                       stroke: DirectionColor.pure, width: 0.675)
             }
         }
@@ -102,9 +106,9 @@ struct DirectionBodyFigure: View {
             var group = context
             group.opacity = 0.845714
             group.drawLayer { layer in
-                paint(path23(), in: layer, fill: DirectionColor.recovery.opacity(0.5),
+                Self.paint(Self.path23(), in: layer, fill: fill("front/Shoulders", fixture: DirectionColor.recovery.opacity(0.5)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path24(), in: layer, fill: DirectionColor.recovery.opacity(0.5),
+                Self.paint(Self.path24(), in: layer, fill: fill("front/Shoulders", fixture: DirectionColor.recovery.opacity(0.5)),
                       stroke: DirectionColor.pure, width: 0.675)
             }
         }
@@ -113,9 +117,9 @@ struct DirectionBodyFigure: View {
             var group = context
             group.opacity = 0.691429
             group.drawLayer { layer in
-                paint(path25(), in: layer, fill: DirectionColor.recovery.opacity(0.35),
+                Self.paint(Self.path25(), in: layer, fill: fill("front/Biceps", fixture: DirectionColor.recovery.opacity(0.35)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path26(), in: layer, fill: DirectionColor.recovery.opacity(0.35),
+                Self.paint(Self.path26(), in: layer, fill: fill("front/Biceps", fixture: DirectionColor.recovery.opacity(0.35)),
                       stroke: DirectionColor.pure, width: 0.675)
             }
         }
@@ -124,9 +128,9 @@ struct DirectionBodyFigure: View {
             var group = context
             group.opacity = 0.897143
             group.drawLayer { layer in
-                paint(path27(), in: layer, fill: DirectionColor.recovery.opacity(0.35),
+                Self.paint(Self.path27(), in: layer, fill: fill("front/Triceps", fixture: DirectionColor.recovery.opacity(0.35)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path28(), in: layer, fill: DirectionColor.recovery.opacity(0.35),
+                Self.paint(Self.path28(), in: layer, fill: fill("front/Triceps", fixture: DirectionColor.recovery.opacity(0.35)),
                       stroke: DirectionColor.pure, width: 0.675)
             }
         }
@@ -135,13 +139,13 @@ struct DirectionBodyFigure: View {
             var group = context
             group.opacity = 0.537143
             group.drawLayer { layer in
-                paint(path29(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
+                Self.paint(Self.path29(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path30(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
+                Self.paint(Self.path30(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path31(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
+                Self.paint(Self.path31(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path32(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
+                Self.paint(Self.path32(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
                       stroke: DirectionColor.pure, width: 0.675)
             }
         }
@@ -150,9 +154,9 @@ struct DirectionBodyFigure: View {
             var group = context
             group.opacity = 0.434286
             group.drawLayer { layer in
-                paint(path33(), in: layer, fill: DirectionColor.strain.opacity(0.45),
+                Self.paint(Self.path33(), in: layer, fill: fill("front/Adductors", fixture: DirectionColor.strain.opacity(0.45)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path34(), in: layer, fill: DirectionColor.strain.opacity(0.45),
+                Self.paint(Self.path34(), in: layer, fill: fill("front/Adductors", fixture: DirectionColor.strain.opacity(0.45)),
                       stroke: DirectionColor.pure, width: 0.675)
             }
         }
@@ -161,26 +165,26 @@ struct DirectionBodyFigure: View {
             var group = context
             group.opacity = 0.794286
             group.drawLayer { layer in
-                paint(path35(), in: layer, fill: DirectionColor.strain.opacity(0.85),
+                Self.paint(Self.path35(), in: layer, fill: fill("front/Quads", fixture: DirectionColor.strain.opacity(0.85)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path36(), in: layer, fill: DirectionColor.strain.opacity(0.85),
+                Self.paint(Self.path36(), in: layer, fill: fill("front/Quads", fixture: DirectionColor.strain.opacity(0.85)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path37(), in: layer, fill: DirectionColor.strain.opacity(0.85),
+                Self.paint(Self.path37(), in: layer, fill: fill("front/Quads", fixture: DirectionColor.strain.opacity(0.85)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path38(), in: layer, fill: DirectionColor.strain.opacity(0.85),
+                Self.paint(Self.path38(), in: layer, fill: fill("front/Quads", fixture: DirectionColor.strain.opacity(0.85)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path39(), in: layer, fill: DirectionColor.strain.opacity(0.85),
+                Self.paint(Self.path39(), in: layer, fill: fill("front/Quads", fixture: DirectionColor.strain.opacity(0.85)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path40(), in: layer, fill: DirectionColor.strain.opacity(0.85),
+                Self.paint(Self.path40(), in: layer, fill: fill("front/Quads", fixture: DirectionColor.strain.opacity(0.85)),
                       stroke: DirectionColor.pure, width: 0.675)
             }
         }
         // Shins
         do {
             let layer = context
-            paint(path41(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
+            Self.paint(Self.path41(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
                   stroke: DirectionColor.pure, width: 0.675)
-            paint(path42(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
+            Self.paint(Self.path42(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
                   stroke: DirectionColor.pure, width: 0.675)
         }
         // Calves
@@ -188,16 +192,16 @@ struct DirectionBodyFigure: View {
             var group = context
             group.opacity = 0.485714
             group.drawLayer { layer in
-                paint(path43(), in: layer, fill: DirectionColor.sleep.opacity(0.5),
+                Self.paint(Self.path43(), in: layer, fill: fill("front/Calves", fixture: DirectionColor.sleep.opacity(0.5)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path44(), in: layer, fill: DirectionColor.sleep.opacity(0.5),
+                Self.paint(Self.path44(), in: layer, fill: fill("front/Calves", fixture: DirectionColor.sleep.opacity(0.5)),
                       stroke: DirectionColor.pure, width: 0.675)
             }
         }
     }
 
-    private static func back(_ context: GraphicsContext) {
-        let outline = path0()
+    private func back(_ context: GraphicsContext) {
+        let outline = Self.path0()
         context.fill(outline, with: .color(Color(.sRGB, red: 231.0 / 255, green: 231.0 / 255, blue: 236.0 / 255)))
         var inside = context
         inside.clip(to: outline)
@@ -207,9 +211,9 @@ struct DirectionBodyFigure: View {
             var group = context
             group.opacity = 0.588571
             group.drawLayer { layer in
-                paint(path45(), in: layer, fill: DirectionColor.recovery.opacity(0.45),
+                Self.paint(Self.path45(), in: layer, fill: fill("back/Traps", fixture: DirectionColor.recovery.opacity(0.45)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path46(), in: layer, fill: DirectionColor.recovery.opacity(0.45),
+                Self.paint(Self.path46(), in: layer, fill: fill("back/Traps", fixture: DirectionColor.recovery.opacity(0.45)),
                       stroke: DirectionColor.pure, width: 0.675)
             }
         }
@@ -218,9 +222,9 @@ struct DirectionBodyFigure: View {
             var group = context
             group.opacity = 0.742857
             group.drawLayer { layer in
-                paint(path47(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
+                Self.paint(Self.path47(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path48(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
+                Self.paint(Self.path48(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
                       stroke: DirectionColor.pure, width: 0.675)
             }
         }
@@ -229,9 +233,9 @@ struct DirectionBodyFigure: View {
             var group = context
             group.opacity = 0.742857
             group.drawLayer { layer in
-                paint(path49(), in: layer, fill: DirectionColor.recovery.opacity(0.7),
+                Self.paint(Self.path49(), in: layer, fill: fill("back/Lats", fixture: DirectionColor.recovery.opacity(0.7)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path50(), in: layer, fill: DirectionColor.recovery.opacity(0.7),
+                Self.paint(Self.path50(), in: layer, fill: fill("back/Lats", fixture: DirectionColor.recovery.opacity(0.7)),
                       stroke: DirectionColor.pure, width: 0.675)
             }
         }
@@ -240,9 +244,9 @@ struct DirectionBodyFigure: View {
             var group = context
             group.opacity = 0.485714
             group.drawLayer { layer in
-                paint(path51(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
+                Self.paint(Self.path51(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path52(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
+                Self.paint(Self.path52(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
                       stroke: DirectionColor.pure, width: 0.675)
             }
         }
@@ -251,9 +255,9 @@ struct DirectionBodyFigure: View {
             var group = context
             group.opacity = 0.691429
             group.drawLayer { layer in
-                paint(path53(), in: layer, fill: DirectionColor.strain.opacity(0.7),
+                Self.paint(Self.path53(), in: layer, fill: fill("back/Glutes", fixture: DirectionColor.strain.opacity(0.7)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path54(), in: layer, fill: DirectionColor.strain.opacity(0.7),
+                Self.paint(Self.path54(), in: layer, fill: fill("back/Glutes", fixture: DirectionColor.strain.opacity(0.7)),
                       stroke: DirectionColor.pure, width: 0.675)
             }
         }
@@ -262,9 +266,9 @@ struct DirectionBodyFigure: View {
             var group = context
             group.opacity = 0.845714
             group.drawLayer { layer in
-                paint(path23(), in: layer, fill: DirectionColor.recovery.opacity(0.5),
+                Self.paint(Self.path23(), in: layer, fill: fill("back/Shoulders", fixture: DirectionColor.recovery.opacity(0.5)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path24(), in: layer, fill: DirectionColor.recovery.opacity(0.5),
+                Self.paint(Self.path24(), in: layer, fill: fill("back/Shoulders", fixture: DirectionColor.recovery.opacity(0.5)),
                       stroke: DirectionColor.pure, width: 0.675)
             }
         }
@@ -273,9 +277,9 @@ struct DirectionBodyFigure: View {
             var group = context
             group.opacity = 0.897143
             group.drawLayer { layer in
-                paint(path55(), in: layer, fill: DirectionColor.recovery.opacity(0.35),
+                Self.paint(Self.path55(), in: layer, fill: fill("back/Triceps", fixture: DirectionColor.recovery.opacity(0.35)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path56(), in: layer, fill: DirectionColor.recovery.opacity(0.35),
+                Self.paint(Self.path56(), in: layer, fill: fill("back/Triceps", fixture: DirectionColor.recovery.opacity(0.35)),
                       stroke: DirectionColor.pure, width: 0.675)
             }
         }
@@ -284,13 +288,13 @@ struct DirectionBodyFigure: View {
             var group = context
             group.opacity = 0.537143
             group.drawLayer { layer in
-                paint(path29(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
+                Self.paint(Self.path29(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path30(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
+                Self.paint(Self.path30(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path31(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
+                Self.paint(Self.path31(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path32(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
+                Self.paint(Self.path32(), in: layer, fill: Color(.sRGB, red: 214.0 / 255, green: 214.0 / 255, blue: 220.0 / 255),
                       stroke: DirectionColor.pure, width: 0.675)
             }
         }
@@ -299,13 +303,13 @@ struct DirectionBodyFigure: View {
             var group = context
             group.opacity = 0.691429
             group.drawLayer { layer in
-                paint(path57(), in: layer, fill: DirectionColor.strain.opacity(0.55),
+                Self.paint(Self.path57(), in: layer, fill: fill("back/Hamstrings", fixture: DirectionColor.strain.opacity(0.55)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path58(), in: layer, fill: DirectionColor.strain.opacity(0.55),
+                Self.paint(Self.path58(), in: layer, fill: fill("back/Hamstrings", fixture: DirectionColor.strain.opacity(0.55)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path59(), in: layer, fill: DirectionColor.strain.opacity(0.55),
+                Self.paint(Self.path59(), in: layer, fill: fill("back/Hamstrings", fixture: DirectionColor.strain.opacity(0.55)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path60(), in: layer, fill: DirectionColor.strain.opacity(0.55),
+                Self.paint(Self.path60(), in: layer, fill: fill("back/Hamstrings", fixture: DirectionColor.strain.opacity(0.55)),
                       stroke: DirectionColor.pure, width: 0.675)
             }
         }
@@ -314,20 +318,25 @@ struct DirectionBodyFigure: View {
             var group = context
             group.opacity = 0.485714
             group.drawLayer { layer in
-                paint(path61(), in: layer, fill: DirectionColor.sleep.opacity(0.5),
+                Self.paint(Self.path61(), in: layer, fill: fill("back/Calves", fixture: DirectionColor.sleep.opacity(0.5)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path62(), in: layer, fill: DirectionColor.sleep.opacity(0.5),
+                Self.paint(Self.path62(), in: layer, fill: fill("back/Calves", fixture: DirectionColor.sleep.opacity(0.5)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path63(), in: layer, fill: DirectionColor.sleep.opacity(0.5),
+                Self.paint(Self.path63(), in: layer, fill: fill("back/Calves", fixture: DirectionColor.sleep.opacity(0.5)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path64(), in: layer, fill: DirectionColor.sleep.opacity(0.5),
+                Self.paint(Self.path64(), in: layer, fill: fill("back/Calves", fixture: DirectionColor.sleep.opacity(0.5)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path65(), in: layer, fill: DirectionColor.sleep.opacity(0.5),
+                Self.paint(Self.path65(), in: layer, fill: fill("back/Calves", fixture: DirectionColor.sleep.opacity(0.5)),
                       stroke: DirectionColor.pure, width: 0.675)
-                paint(path66(), in: layer, fill: DirectionColor.sleep.opacity(0.5),
+                Self.paint(Self.path66(), in: layer, fill: fill("back/Calves", fixture: DirectionColor.sleep.opacity(0.5)),
                       stroke: DirectionColor.pure, width: 0.675)
             }
         }
+    }
+
+    private func fill(_ region: String, fixture: Color) -> Color {
+        guard let colors else { return fixture }
+        return colors[region] ?? DirectionColor.hairline
     }
 
     private static func paint(_ path: Path, in layer: GraphicsContext, fill: Color, stroke: Color, width: CGFloat) {

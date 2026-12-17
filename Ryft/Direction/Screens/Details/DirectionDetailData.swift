@@ -96,14 +96,15 @@ struct DirectionSleepDetailData {
 struct DirectionLoadDialData {
     let title: LocalizedStringKey
     let state: String.LocalizationValue
-    let value: Int
-    let optimal: ClosedRange<Int>
+    let value: Double?
+    let optimal: ClosedRange<Double>?
     let position: Double
     let band: ClosedRange<Double>
     let tint: Color
+    let status: String?
 
-    init(title: LocalizedStringKey, state: String.LocalizationValue, value: Int, optimal: ClosedRange<Int>, position: Double,
-         band: ClosedRange<Double>, tint: Color) {
+    init(title: LocalizedStringKey, state: String.LocalizationValue, value: Double?, optimal: ClosedRange<Double>?, position: Double,
+         band: ClosedRange<Double>, tint: Color, status: String? = nil) {
         self.title = title
         self.state = state
         self.value = value
@@ -111,6 +112,7 @@ struct DirectionLoadDialData {
         self.position = position
         self.band = band
         self.tint = tint
+        self.status = status
     }
 }
 
@@ -129,23 +131,28 @@ struct DirectionFreshness {
 struct DirectionLoadData {
     let cardio: DirectionLoadDialData
     let muscular: DirectionLoadDialData
-    let activeTime: Duration
-    let activeEnergy: Int
-    let vo2: Int
-    let hrRecovery: Int
-    let sets: Int
-    let volume: Int
-    let timeDelta: Int
-    let energyDelta: Int
-    let hrDelta: Int
-    let volumeDelta: Int
+    let activeTime: Duration?
+    let activeEnergy: Int?
+    let vo2: Double?
+    let hrRecovery: Int?
+    let sets: Int?
+    let volume: Double?
+    let timeDelta: Int?
+    let energyDelta: Int?
+    let hrDelta: Int?
+    let volumeDelta: Int?
     let comparisonDays: Int
     /// Four muscles, two by two.
     let freshness: [DirectionFreshness]
+    let timeCoverage: String
+    let energyCoverage: String
+    let volumeCoverage: String
+    let vo2Change: String?
 
-    init(cardio: DirectionLoadDialData, muscular: DirectionLoadDialData, activeTime: Duration, activeEnergy: Int, vo2: Int, hrRecovery: Int,
-         sets: Int, volume: Int, timeDelta: Int, energyDelta: Int, hrDelta: Int, volumeDelta: Int, comparisonDays: Int,
-         freshness: [DirectionFreshness]) {
+    init(cardio: DirectionLoadDialData, muscular: DirectionLoadDialData, activeTime: Duration?, activeEnergy: Int?, vo2: Double?, hrRecovery: Int?,
+         sets: Int?, volume: Double?, timeDelta: Int?, energyDelta: Int?, hrDelta: Int?, volumeDelta: Int?, comparisonDays: Int,
+         freshness: [DirectionFreshness], timeCoverage: String = "", energyCoverage: String = "",
+         volumeCoverage: String = "", vo2Change: String? = nil) {
         self.cardio = cardio
         self.muscular = muscular
         self.activeTime = activeTime
@@ -160,6 +167,10 @@ struct DirectionLoadData {
         self.volumeDelta = volumeDelta
         self.comparisonDays = comparisonDays
         self.freshness = freshness
+        self.timeCoverage = timeCoverage
+        self.energyCoverage = energyCoverage
+        self.volumeCoverage = volumeCoverage
+        self.vo2Change = vo2Change
     }
 }
 
@@ -289,14 +300,23 @@ struct DirectionMuscleRow {
     /// The drawn ruler length in `DirectionCoverMetrics.muscleGauge`.
     let length: CGFloat
     let tint: Color
+    let freshness: Int?
+    let filter: Int
+    let regions: [String]
+    let id: String
 
-    init(title: LocalizedStringKey, state: String.LocalizationValue, format: String.LocalizationValue, sets: Int, length: CGFloat, tint: Color) {
+    init(title: LocalizedStringKey, state: String.LocalizationValue, format: String.LocalizationValue, sets: Int, length: CGFloat, tint: Color,
+         freshness: Int? = nil, filter: Int = 0, regions: [String] = [], id: String = "") {
         self.title = title
         self.state = state
         self.format = format
         self.sets = sets
         self.length = length
         self.tint = tint
+        self.freshness = freshness
+        self.filter = filter
+        self.regions = regions
+        self.id = id
     }
 }
 
@@ -304,33 +324,41 @@ struct DirectionMuscleData {
     let day: Date
     let comparisonDays: Int
     let rows: [DirectionMuscleRow]
+    let live: Bool
 
-    init(day: Date, comparisonDays: Int, rows: [DirectionMuscleRow]) {
+    init(day: Date, comparisonDays: Int, rows: [DirectionMuscleRow], live: Bool = false) {
         self.day = day
         self.comparisonDays = comparisonDays
         self.rows = rows
+        self.live = live
     }
 }
 
 struct DirectionActivityChip {
     let title: LocalizedStringKey
     let width: CGFloat
+    let id: String?
 
-    init(title: LocalizedStringKey, width: CGFloat) {
+    init(title: LocalizedStringKey, width: CGFloat, id: String? = nil) {
         self.title = title
         self.width = width
+        self.id = id
     }
 }
 
 struct DirectionActivity {
     let title: LocalizedStringKey
+    let id: String?
+    let formattedTitle: String?
     let icon: DirectionIcon
     let tint: Color
 
-    init(title: LocalizedStringKey, icon: DirectionIcon, tint: Color) {
+    init(title: LocalizedStringKey, icon: DirectionIcon, tint: Color, id: String? = nil, formattedTitle: String? = nil) {
         self.title = title
         self.icon = icon
         self.tint = tint
+        self.id = id
+        self.formattedTitle = formattedTitle
     }
 }
 
@@ -348,10 +376,14 @@ struct DirectionActivityGroup {
 struct DirectionActivityData {
     let chips: [DirectionActivityChip]
     let groups: [DirectionActivityGroup]
+    let available: Bool
+    let offersOther: Bool
 
-    init(chips: [DirectionActivityChip], groups: [DirectionActivityGroup]) {
+    init(chips: [DirectionActivityChip], groups: [DirectionActivityGroup], available: Bool = true, offersOther: Bool = true) {
         self.chips = chips
         self.groups = groups
+        self.available = available
+        self.offersOther = offersOther
     }
 }
 

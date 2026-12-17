@@ -3,15 +3,17 @@ import SwiftUI
 struct DirectionQuickAdd: View {
     private let data: DirectionQuickAddData?
     private let startWorkout: (() -> Void)?
+    private let addActivity: (() -> Void)?
     @Environment(\.directionOpen) private var open
     private let logMeal: () -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.directionComingSoon) private var comingSoon
 
-    init(data: DirectionQuickAddData?, startWorkout: (() -> Void)? = nil, logMeal: @escaping () -> Void) {
+    init(data: DirectionQuickAddData?, startWorkout: (() -> Void)? = nil, addActivity: (() -> Void)? = nil, logMeal: @escaping () -> Void) {
         self.data = data
         self.startWorkout = startWorkout
+        self.addActivity = addActivity
         self.logMeal = logMeal
     }
 
@@ -63,8 +65,10 @@ struct DirectionQuickAdd: View {
                     Button(action: startWorkout ?? { open(.selectActivity) }) { tile(action) }
                         .buttonStyle(.plain).accessibilityIdentifier("direction.quick.start")
                 } else if action == .addActivity {
-                    Button { open(.selectActivity) } label: { tile(action) }
+                    Button(action: addActivity ?? { open(.selectActivity) }) { tile(action) }
                         .buttonStyle(.plain).accessibilityIdentifier("direction.quick.activity")
+                } else if action == .journal {
+                    tile(action).directionRoute(.journal, id: "direction.quick.journal")
                 } else if action == .addSleep {
                     tile(action).directionRoute(.addSleep, id: "direction.quick.sleep")
                 } else {

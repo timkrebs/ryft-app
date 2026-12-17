@@ -8,7 +8,10 @@ enum DirectionDetailFormat {
     }
 
     static func text(_ key: String.LocalizationValue, locale: Locale, _ arguments: CVarArg...) -> String {
-        String(format: String(localized: key, table: "Direction", locale: locale), locale: locale, arguments: arguments)
+        let language = locale.language.languageCode?.identifier
+        let bundle = language.flatMap { Bundle.main.path(forResource: $0, ofType: "lproj") }.flatMap(Bundle.init(path:)) ?? .main
+        let template = String(localized: key, table: "Direction", bundle: bundle, locale: locale)
+        return String(format: template, locale: locale, arguments: arguments)
     }
 
     static func decimal(_ value: Double, locale: Locale) -> String {

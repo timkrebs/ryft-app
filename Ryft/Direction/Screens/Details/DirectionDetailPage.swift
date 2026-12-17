@@ -97,6 +97,7 @@ struct DirectionDetailPage<Content: View>: View {
                     DirectionCircleButton(calendarBack ? .calendar : .left, label: calendarBack ? "calendar" : "back", backdrop: DirectionColor.cloud) {
                         withTransaction(\.disablesAnimations, reduceMotion) { if let back { back() } else { dismiss() } }
                     }
+                    .accessibilityIdentifier("direction.load.back", isEnabled: calendarBack)
                     Spacer()
                     if let trailing {
                         let label: LocalizedStringKey = .init(trailing.rawValue)

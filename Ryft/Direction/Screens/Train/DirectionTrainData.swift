@@ -1,55 +1,91 @@
 import SwiftUI
 
-/// What the Train tab shows: today's steps and active time, the two sessions and the strain performance trend.
-struct DirectionTrainData {
-    let steps: Int
-    let stepGoal: Int
-    let stepPercent: Int
-    let activeMinutes: Int
-    let minuteGoal: Int
-    let activePercent: Int
-    let activityCount: Int
-    let strengthTitle: String
-    let strengthTime: DateComponents
-    let workoutMinutes: Int
-    let exertion: Int
-    let runTime: DateComponents
-    let runDistance: Double
-    let runMinutes: Int
-    let pace: Duration
-    let performance: Double
-    /// The change in percent against the comparison period.
-    let performanceDelta: Int
-    let comparisonDays: Int
-    /// The weekday labels under the trend, oldest first.
-    let week: [LocalizedStringKey]
-    /// Knots of the trend in its 334 × 88 drawing.
-    let trend: [CGPoint]
+struct DirectionTrainActivity: Identifiable {
+    let id: String
+    let title: String
+    let detail: String
+    let icon: DirectionIcon
+    let strength: Bool
 
-    // Explicit, since other files build it (ci-quality trap 12).
     // swiftlint:disable:next unneeded_synthesized_initializer
-    init(steps: Int, stepGoal: Int, stepPercent: Int, activeMinutes: Int, minuteGoal: Int, activePercent: Int, activityCount: Int,
-         strengthTitle: String, strengthTime: DateComponents, workoutMinutes: Int, exertion: Int, runTime: DateComponents, runDistance: Double, runMinutes: Int,
-         pace: Duration, performance: Double, performanceDelta: Int, comparisonDays: Int, week: [LocalizedStringKey], trend: [CGPoint]) {
+    init(id: String, title: String, detail: String, icon: DirectionIcon, strength: Bool) {
+        self.id = id
+        self.title = title
+        self.detail = detail
+        self.icon = icon
+        self.strength = strength
+    }
+}
+
+struct DirectionTrainData {
+    let steps: Int?
+    let stepGoal: Int
+    let stepPercent: Int?
+    let activeMinutes: Int?
+    let minuteGoal: Int
+    let activePercent: Int?
+    let activities: [DirectionTrainActivity]
+    let activitiesUnavailable: Bool
+    let performance: Double?
+    let performanceDelta: Int?
+    let comparisonDays: Int
+    let week: [LocalizedStringKey]
+    let trend: [CGPoint]
+    let dailyStrain: [Double?]
+    let dailyMinutes: [Int?]
+    let live: Bool
+
+    init(steps: Int?, stepGoal: Int, stepPercent: Int?, activeMinutes: Int?, minuteGoal: Int, activePercent: Int?,
+         activities: [DirectionTrainActivity], performance: Double?, performanceDelta: Int?, comparisonDays: Int,
+         week: [LocalizedStringKey], trend: [CGPoint] = [], dailyStrain: [Double?] = [], dailyMinutes: [Int?] = [],
+         live: Bool = false, activitiesUnavailable: Bool = false) {
         self.steps = steps
         self.stepGoal = stepGoal
         self.stepPercent = stepPercent
         self.activeMinutes = activeMinutes
         self.minuteGoal = minuteGoal
         self.activePercent = activePercent
-        self.activityCount = activityCount
-        self.strengthTitle = strengthTitle
-        self.strengthTime = strengthTime
-        self.workoutMinutes = workoutMinutes
-        self.exertion = exertion
-        self.runTime = runTime
-        self.runDistance = runDistance
-        self.runMinutes = runMinutes
-        self.pace = pace
+        self.activities = activities
+        self.activitiesUnavailable = activitiesUnavailable
         self.performance = performance
         self.performanceDelta = performanceDelta
         self.comparisonDays = comparisonDays
         self.week = week
         self.trend = trend
+        self.dailyStrain = dailyStrain
+        self.dailyMinutes = dailyMinutes
+        self.live = live
+    }
+}
+
+struct DirectionTrainInput {
+    enum Status: Equatable { case loading, empty, loaded, failed }
+
+    let day: Date
+    let calendar: Calendar
+    let data: DirectionTrainData
+    let status: Status
+    let load: DirectionLoadData
+    let muscles: DirectionMuscleData
+    let opensEffort: Bool
+    let catalog: ((String, String?, Bool) -> DirectionActivityData?)?
+    let choose: (String, Bool) -> Void
+    let resume: (() -> Void)?
+    let retry: () -> Void
+
+    init(day: Date, calendar: Calendar, data: DirectionTrainData, status: Status, load: DirectionLoadData,
+         muscles: DirectionMuscleData, opensEffort: Bool, catalog: ((String, String?, Bool) -> DirectionActivityData?)?,
+         choose: @escaping (String, Bool) -> Void, resume: (() -> Void)?, retry: @escaping () -> Void) {
+        self.day = day
+        self.calendar = calendar
+        self.data = data
+        self.status = status
+        self.load = load
+        self.muscles = muscles
+        self.opensEffort = opensEffort
+        self.catalog = catalog
+        self.choose = choose
+        self.resume = resume
+        self.retry = retry
     }
 }

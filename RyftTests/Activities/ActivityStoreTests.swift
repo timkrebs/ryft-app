@@ -3,6 +3,24 @@ import SwiftData
 import Testing
 @testable import Ryft
 
+/// An in-memory store whose disk a test makes refuse writes.
+@MainActor
+private final class RefusingPersistence: Persistence {
+    let base = TrainStore(inMemory: true)
+    var refuses = false
+
+    var container: ModelContainer { base.container }
+    var context: ModelContext { base.context }
+    var isDurable: Bool { base.isDurable }
+    var epoch: StoreEpoch { base.epoch }
+    func save() -> Bool { refuses ? false : base.save() }
+    func wipe() -> Bool { base.wipe() }
+    func document<T: Decodable>(_ type: T.Type, key: String) -> T? { base.document(type, key: key) }
+    func saveDocument<T: Encodable>(_ value: T, key: String, at date: Date) { base.saveDocument(value, key: key, at: date) }
+    func saveDocumentData(_ data: Data, key: String, at date: Date) { base.saveDocumentData(data, key: key, at: date) }
+    func removeDocument(key: String) { base.removeDocument(key: key) }
+}
+
 /// A store on an in-memory `TrainStore`, whose signed-in account a test switches.
 @MainActor
 private final class Harness {
@@ -386,6 +404,23 @@ struct ActivityStoreStorageTests {
         let h = Harness()
         #expect(!h.persistence.isDurable)
         #expect(!h.store.isDurable)
+    }
+
+    /// A synced night's edit that the disk refuses is no save: the form hears it and the old night stays.
+    @Test func aRefusedSleepEditKeepsTheNight() throws {
+        let disk = RefusingPersistence()
+        let clock = TestClock()
+        let store = ActivityStore(store: disk, clock: clock, account: { "account-a" })
+        let wake = clock.now().addingTimeInterval(-3_600)
+        let bed = wake.addingTimeInterval(-8 * 3_600)
+        let day = DayFormat.string(from: wake)
+        let night = try #require(store.saveSleep(day: day, bed: bed, wake: wake))
+
+        disk.refuses = true
+        #expect(store.saveSleep(day: day, bed: bed.addingTimeInterval(1_800), wake: wake) == nil)
+        disk.refuses = false
+        #expect(store.manualSleep(onDay: day) == night)
+        #expect(store.saveSleep(day: day, bed: bed.addingTimeInterval(1_800), wake: wake)?.bed == bed.addingTimeInterval(1_800))
     }
 
     @Test func demoDataUsesAStoreOfItsOwn() throws {

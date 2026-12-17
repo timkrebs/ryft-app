@@ -6,30 +6,27 @@ struct DirectionNoDeviceHealth: View {
     @Environment(\.directionOpen) private var open
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
-    private let data: DirectionNoDeviceData
+    private let prototype: DirectionNoDeviceData?
+    private let live: DirectionNoDeviceReadings?
 
-    init(data: DirectionNoDeviceData) { self.data = data }
+    init(data: DirectionNoDeviceData) {
+        prototype = data
+        live = nil
+    }
+
+    init(live: DirectionNoDeviceReadings) {
+        prototype = nil
+        self.live = live
+    }
 
     var body: some View {
         VStack(spacing: DirectionSpacing.cardGap) {
-            DirectionDetailCard(height: Metrics.entriesHeight) {
-                DirectionDetailHeading("from_your_entries", note: DirectionDetailFormat.text("last_days", data.nights))
-                    .frame(minHeight: Metrics.entriesHeadingSlot, alignment: .top)
-                if typeSize.isAccessibilitySize {
-                    VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.tileGap) {
-                        metric(sleep: false)
-                        metric(sleep: true)
-                    }
-                } else {
-                    HStack(alignment: .top, spacing: 0) {
-                        metric(sleep: false).frame(maxWidth: .infinity)
-                        metric(sleep: true).padding(.leading, Metrics.sleepColumnInset).padding(.trailing, Metrics.sleepColumnOutset).frame(maxWidth: .infinity)
-                    }.overlay {
-                        DirectionColor.hairline.frame(width: DirectionStroke.hairline, height: Metrics.entryColumnHeight)
-                    }
-                }
+            if let live {
+                liveEntries(live)
+            } else if let prototype {
+                entries(prototype)
             }
-            DirectionUnavailableMetrics(health: true)
+            DirectionUnavailableMetrics(health: true, showsTemperature: live == nil)
             DirectionDetailCard(height: Metrics.ageHeight) {
                 Text("ryft_age", tableName: "Direction").directionText(.cardTitle).frame(minHeight: Metrics.sectionLabelSlot, alignment: .top)
                 Text("needs_your_resting_heart_rate_a_device_measu", tableName: "Direction").directionText(.caption, lineHeight: Metrics.ageLineHeight)
@@ -39,7 +36,60 @@ struct DirectionNoDeviceHealth: View {
         }
     }
 
-    private func metric(sleep: Bool) -> some View {
+    private func entries(_ data: DirectionNoDeviceData) -> some View {
+        DirectionDetailCard(height: Metrics.entriesHeight) {
+                DirectionDetailHeading("from_your_entries", note: DirectionDetailFormat.text("last_days", data.nights))
+                    .frame(minHeight: Metrics.entriesHeadingSlot, alignment: .top)
+                if typeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.tileGap) {
+                        metric(sleep: false, data: data)
+                        metric(sleep: true, data: data)
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 0) {
+                        metric(sleep: false, data: data).frame(maxWidth: .infinity)
+                        metric(sleep: true, data: data).padding(.leading, Metrics.sleepColumnInset)
+                        .padding(.trailing, Metrics.sleepColumnOutset).frame(maxWidth: .infinity)
+                    }.overlay {
+                        DirectionColor.hairline.frame(width: DirectionStroke.hairline, height: Metrics.entryColumnHeight)
+                    }
+                }
+            }
+    }
+
+    private func liveEntries(_ input: DirectionNoDeviceReadings) -> some View {
+        DirectionDetailCard(height: Metrics.entriesHeight) {
+            DirectionDetailHeading("from_your_entries", note: DirectionDetailFormat.text("last_days", input.week.count))
+                .frame(minHeight: Metrics.entriesHeadingSlot, alignment: .top)
+            DirectionDetailPair {
+                VStack(alignment: .leading, spacing: DirectionSpacing.cardGap) {
+                    Text("readiness_estimate", tableName: "Direction").directionText(.labelMedium)
+                    DirectionMeasurementText(value: input.readiness?.formatted()).directionText(.headline)
+                    if input.readinessWeek.contains(where: { $0 != nil }) {
+                        DirectionTrend("readiness_estimate", dailySamples: input.readinessWeek, tint: DirectionColor.carbon, size: Metrics.healthTrend)
+                            .accessibilityHidden(true)
+                    }
+                    if let confidence = input.confidence {
+                        Text(String(confidence)).directionText(.small).foregroundStyle(DirectionColor.muted)
+                    } else {
+                        Text("no_night_data", tableName: "Direction").directionText(.small).foregroundStyle(DirectionColor.muted)
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: DirectionSpacing.cardGap) {
+                    Text("time_in_bed", tableName: "Direction").directionText(.labelMedium)
+                    let value = input.night.map { DirectionDetailFormat.duration(minutes: $0.minutes, locale: locale) }
+                    DirectionMeasurementText(value: value).directionText(.headline)
+                    if input.week.contains(where: { $0 != nil }) {
+                        DirectionBars("time_in_bed", fractions: input.week.map { CGFloat($0?.minutes ?? 0) / 960 },
+                                      activeCount: input.week.count, value: value, tint: DirectionColor.sleep,
+                                      size: Metrics.healthBars, barWidth: DirectionDetailMetrics.recoveryBarWidth, radius: Metrics.barRadius)
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private func metric(sleep: Bool, data: DirectionNoDeviceData) -> some View {
         let duration = DirectionDetailFormat.duration(minutes: data.asleep, locale: locale)
         let value = sleep ? duration : data.readiness.formatted()
         return VStack(alignment: .leading, spacing: 0) {
@@ -49,11 +99,11 @@ struct DirectionNoDeviceHealth: View {
                     Text(String(value)).directionText(.headline).fixedSize()
                         .frame(minWidth: sleep ? Metrics.sleepValueWidth : Metrics.readinessValueWidth, alignment: .leading)
                         .padding(.top, DirectionOnboardingMetrics.smallGap)
-                    chart(sleep: sleep, value: value)
+                    chart(sleep: sleep, value: value, data: data)
                 }.fixedSize(horizontal: true, vertical: false)
                 VStack(alignment: .leading) {
                     Text(String(value)).directionText(.headline)
-                    chart(sleep: sleep, value: value)
+                    chart(sleep: sleep, value: value, data: data)
                 }
             }.frame(minHeight: Metrics.entryValueSlot, alignment: .topLeading)
             Text(sleep ? "entered_by_you" : "from_check_ins", tableName: "Direction").directionText(.small).foregroundStyle(DirectionColor.muted)
@@ -61,7 +111,7 @@ struct DirectionNoDeviceHealth: View {
         .frame(maxWidth: .infinity, minHeight: Metrics.entryColumnHeight, alignment: .topLeading)
     }
 
-    @ViewBuilder private func chart(sleep: Bool, value: String) -> some View {
+    @ViewBuilder private func chart(sleep: Bool, value: String, data: DirectionNoDeviceData) -> some View {
         if sleep {
             DirectionBars("sleep", fractions: data.healthBars.map { $0 / Metrics.healthBars.height }, activeCount: data.nights,
                           value: value, tint: DirectionColor.sleep, size: Metrics.healthBars,
@@ -82,9 +132,11 @@ struct DirectionNoDeviceHealth: View {
 
 struct DirectionUnavailableMetrics: View {
     let health: Bool
+    var showsTemperature = true
     private var rows: [(String, DirectionIcon?)] {
-        health ? [("hrv", .pulse), ("resting_heart_rate_2", .heart), ("spo2", .drop), ("skin_temperature", .thermo)]
-            : [("sleep_score", nil), ("sleep_stages", nil), ("overnight_hrv", nil)]
+        guard health else { return [("sleep_score", nil), ("sleep_stages", nil), ("overnight_hrv", nil)] }
+        let measurements: [(String, DirectionIcon?)] = [("hrv", .pulse), ("resting_heart_rate_2", .heart), ("spo2", .drop)]
+        return showsTemperature ? measurements + [("skin_temperature", .thermo)] : measurements
     }
 
     var body: some View {

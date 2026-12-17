@@ -48,8 +48,10 @@ struct DirectionLiveProfile {
             turnOffSchedule: turnOffSchedule(owner),
             units: String(localized: unitsKey, table: "Direction", locale: locale),
             language: locale.localizedString(forLanguageCode: locale.language.languageCode?.identifier ?? "en") ?? "",
-            numerals: numerals(owner), developerFlags: developerFlags, contactSupport: supportAction(owner),
-            shareSyncLog: shareSyncLog.map { share in { if isCurrent() { share() } } })
+            numerals: numerals(owner), training: training(owner, openHealth: openHealth), developerFlags: developerFlags, journal: { close in
+                AnyView(DirectionLiveJournalSettings(adapter: DirectionLiveJournal(store: screens.journal, notifications: notifications),
+                                                     isCurrentAccount: isCurrent, close: close))
+            }, contactSupport: supportAction(owner), shareSyncLog: shareSyncLog.map { share in { if isCurrent() { share() } } })
         return DirectionProfileInput(data: data, preferences: preferences(owner), appIcons: appIcons, live: pages,
                                      devices: DirectionLiveDevices(state: state, model: model, locale: locale).input(openHealth: openHealth))
     }

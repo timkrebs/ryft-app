@@ -75,6 +75,8 @@ struct MyDayItem: Identifiable, Equatable {
     let editable: Bool
     /// Train's muscular load (a session, or a workout logged in Train): Strain shows it next to the strain.
     var load: Double?
+    /// The served perceived effort, independent of the scored strain.
+    var effort: Double?
     /// The tracker's workout a merged activity hides (cached for the day): the row opens its detail until A2's
     /// activity detail exists.
     var mergedWorkout: UUID?
@@ -234,7 +236,7 @@ enum MyDayAssembler {
         return MyDayItem(id: "activity.\(a.id.uuidString)", kind: .activity(a.id), symbol: a.sport.symbol,
                          title: a.sport.name, start: a.start, end: a.end, duration: a.movingSec > 0 ? a.movingSec : span,
                          distanceM: a.distanceM, strain: strain(a), sources: sources, upload: upload,
-                         editable: a.isEditable, mergedWorkout: workout?.id)
+                         editable: a.isEditable, effort: a.perceivedEffort.map(Double.init) ?? workout?.sessionRpe, mergedWorkout: workout?.id)
     }
 
     private static func recording(_ r: LocalActivitySnapshot, now: Date) -> MyDayItem {
@@ -262,7 +264,7 @@ enum MyDayAssembler {
                          symbol: session == nil ? ActivityStyle.icon(for: w.activity) : "dumbbell.fill", title: title,
                          start: w.start, end: w.end, duration: w.duration, distanceM: w.distanceM,
                          strain: value.map(MyDayItem.Strain.scored) ?? .pending, sources: sources, upload: nil,
-                         editable: false, load: session?.muscularTrimp ?? w.muscularLoad)
+                         editable: false, load: session?.muscularTrimp ?? w.muscularLoad, effort: w.sessionRpe)
     }
 
     private static func item(session s: SessionSummary) -> MyDayItem {

@@ -376,7 +376,13 @@ struct TodayView: View {
                 VStack(spacing: 0) {
                     gaugeSlot { readinessGauge(day) }
                     labelRow(day)
-                    noteBlock(day)
+                    if day.noNightData {
+                        GaugeNote(text: TodayContent.noNightTitle, systemImage: "moon")
+                        Text(verbatim: TodayContent.noNightInstruction).font(.ryft(.label))
+                            .foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center)
+                    } else {
+                        noteBlock(day)
+                    }
                 }
             }
         }
