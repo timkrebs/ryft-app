@@ -322,8 +322,9 @@ struct DirectionLiveDayPresentation {
         // The current offer comes from the current status even while measurements are updating.
         guard pages?.today.noNight == visible.today.noNight else { return pages }
         guard let pages, pages.recovery.day >= visible.recovery.day else { return visible }
+        // The briefing follows the shown Recovery, so a kept page keeps its own sentence (review 2026-12-17: a changed
+        // sentence must not replace the visible night with a partial read).
         guard pages.today.recoverySource == visible.today.recoverySource, pages.today.calibration == visible.today.calibration else { return pages }
-        if pages.today.recovery != nil, pages.today.briefingSubtitle != visible.today.briefingSubtitle { return pages }
         let new = DirectionDayRevision(pages)
         let old = DirectionDayRevision(visible)
         let losesValue = (old.recovery != nil && new.recovery == nil)
