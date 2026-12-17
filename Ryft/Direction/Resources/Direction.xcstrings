@@ -1041,6 +1041,23 @@
         }
       }
     },
+    "an_easy_day_helps_most" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein leichter Tag hilft am meisten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An easy day helps most."
+          }
+        }
+      }
+    },
     "an_estimate_from_your_data_not_a_medical_ass" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4633,6 +4650,40 @@
         }
       }
     },
+    "import_count_so_far" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "bisher %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ so far"
+          }
+        }
+      }
+    },
+    "import_counts_pending" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Import läuft noch. Das sind die Zahlen bis jetzt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still importing. These are the counts so far."
+          }
+        }
+      }
+    },
     "in_bed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6981,6 +7032,23 @@
         }
       }
     },
+    "no_night_data" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Nachtdaten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No night data"
+          }
+        }
+      }
+    },
     "no_results_for_query" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9005,13 +9073,81 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erholung ist hoch. Guter Tag fürs Training."
+            "value" : "Erholung ist hoch. Guter Tag für ein Training."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recovery is high. Great day for a workout."
+          }
+        }
+      }
+    },
+    "recovery_is_low" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholung ist niedrig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recovery is low"
+          }
+        }
+      }
+    },
+    "recovery_is_low_keep_today_easy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholung ist niedrig. Mach heute langsam."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recovery is low. Keep today easy."
+          }
+        }
+      }
+    },
+    "recovery_is_moderate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholung ist mittel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recovery is moderate"
+          }
+        }
+      }
+    },
+    "recovery_is_moderate_keep_something_in_reserve" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholung ist mittel. Trainiere, aber lass Reserven."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recovery is moderate. Train, but keep something in reserve."
           }
         }
       }
@@ -9050,6 +9186,23 @@
         }
       }
     },
+    "recovery_not_enough_data" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nicht genug Daten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough data yet"
+          }
+        }
+      }
+    },
     "recovery_sleep_and_strain_in_one_calm_view_e" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9063,6 +9216,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recovery, sleep and strain in one calm view. Every morning RYFT tells you what today is good for."
+          }
+        }
+      }
+    },
+    "recovery_usual_range" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Vergleich zu deinem üblichen Bereich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compared with your usual range"
           }
         }
       }
@@ -11280,6 +11450,23 @@
         }
       }
     },
+    "tell_us_what_works_and_what_doesnt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sag uns, was funktioniert und was nicht. Jede Nachricht erreicht uns."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tell us what works and what doesn't. Every note reaches us."
+          }
+        }
+      }
+    },
     "temp" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11800,6 +11987,23 @@
         }
       }
     },
+    "train_but_keep_something_in_reserve" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainiere, aber halte etwas in Reserve."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Train, but keep something in reserve."
+          }
+        }
+      }
+    },
     "training" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12208,6 +12412,74 @@
         }
       }
     },
+    "usual_range_above" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "über deinem üblichen Bereich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "above your usual range"
+          }
+        }
+      }
+    },
+    "usual_range_below" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unter deinem üblichen Bereich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "below your usual range"
+          }
+        }
+      }
+    },
+    "usual_range_bounds" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ bis %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "usual_range_within" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in deinem üblichen Bereich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "within your usual range"
+          }
+        }
+      }
+    },
     "value" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12361,6 +12633,23 @@
         }
       }
     },
+    "wear_your_device_or_check_in" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trag dein Gerät heute Nacht oder mach den Check-in für eine Schätzung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wear your device tonight, or check in for an estimate."
+          }
+        }
+      }
+    },
     "wear_your_device_to_bed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12374,6 +12663,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wear your device to bed."
+          }
+        }
+      }
+    },
+    "wear_your_device_tonight" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trag dein Gerät heute Nacht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wear your device tonight."
           }
         }
       }
@@ -12459,6 +12765,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Page %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "welcome_to_the_ryft_beta" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Willkommen in der RYFT Beta"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welcome to the RYFT beta"
           }
         }
       }

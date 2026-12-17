@@ -266,21 +266,63 @@ struct DirectionOnboardingFrame<Details: View, Actions: View>: View {
 
 }
 
+struct DirectionConnectedCounts: View {
+    let rows: [DirectionOnboardingRow]
+    let complete: Bool
+
+    init(rows: [DirectionOnboardingRow], complete: Bool) {
+        self.rows = rows
+        self.complete = complete
+    }
+
+    var body: some View {
+        DirectionOnboardingRows(items: rows)
+        DirectionConnectionCalibrationNote()
+        if !complete {
+            Text("import_counts_pending", tableName: "Direction")
+                .directionText(.labelParagraph)
+                .foregroundStyle(DirectionColor.muted)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, DirectionOnboardingMetrics.subtitleInset - DirectionSpacing.controlPadding)
+                .padding(.top, DirectionOnboardingMetrics.smallGap)
+        }
+    }
+
+    static func rows(sleepNights: Int, workouts: Int, heartRateDays: Int, complete: Bool) -> [DirectionOnboardingRow] {
+        [
+            .init("nights_of_sleep", .moon, count: sleepNights, tint: DirectionColor.sleep, countIsPartial: !complete),
+            .init("profile_workouts", .dumbbell, count: workouts, tint: DirectionColor.strain, countIsPartial: !complete),
+            .init("days_of_heart_rate", .heart, count: heartRateDays, tint: DirectionColor.recovery, countIsPartial: !complete),
+        ]
+    }
+}
+
 struct DirectionOnboardingRows: View {
     let items: [DirectionOnboardingRow]
     private let metrics = DirectionOnboardingMetrics.self
+    @Environment(\.locale) private var locale
 
     var body: some View {
         DirectionCard {
             VStack(spacing: 0) {
                 ForEach(items.indices, id: \.self) { index in
-                    let row = items[index]
-                    DirectionSettingsRow(row.title, icon: row.icon, subtitle: row.subtitle, formattedValue: row.value,
-                                         tint: row.tint ?? DirectionColor.carbon, tile: row.tint?.opacity(metrics.listTintOpacity) ?? DirectionColor.cloud,
-                                         accessory: .readout, iconSize: row.iconSize)
+                    readout(items[index])
                         .directionProfileDivider(after: index < items.count - 1, leading: metrics.listTextInset)
                 }
             }
+        }
+    }
+
+    @ViewBuilder private func readout(_ row: DirectionOnboardingRow) -> some View {
+        let view = DirectionSettingsRow(row.title, icon: row.icon, subtitle: row.subtitle, formattedValue: row.readoutText(locale: locale),
+                                        tint: row.tint ?? DirectionColor.carbon, tile: row.tint?.opacity(metrics.listTintOpacity) ?? DirectionColor.cloud,
+                                        accessory: .readout, iconSize: row.iconSize)
+        if let count = row.spokenCount(locale: locale) {
+            view.accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(row.title, tableName: "Direction"))
+                .accessibilityValue(Text(String(count)))
+        } else {
+            view
         }
     }
 }

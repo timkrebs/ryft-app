@@ -218,6 +218,23 @@ struct DirectionLiveRefreshTests {
         #expect(display.resolveHealth(reads.health, key: reads.key, preserve: true) == health)
         #expect(display.resolveHealth(nil, key: "another-day", preserve: true) == nil)
     }
+
+    @Test func aChangedBriefingDuringUpdatingKeepsTheVisibleNight() throws {
+        let rig = RefreshRig()
+        _ = DirectionLiveMeasurementTests.seedDay(rig.state)
+        let reads = DirectionLiveMeasurementTests.reads(rig.state)
+        let pages = try #require(reads.pages(today: rig.screens.today))
+        try #require(pages.today.night.hasMeasurements && (pages.today.recovery ?? 0) >= 34)
+        var display = DirectionLiveDayPresentation()
+        display.remember(pages, health: reads.health, key: reads.key)
+        let score = DailyScore(day: reads.key, readiness: 20, recovery: 20, computedAt: rig.clock.now())
+        rig.state.today = DayDetail(score: score, sleep: nil, workouts: [])
+        let provisional = try #require(reads.pages(today: rig.screens.today))
+        try #require(provisional.today.recovery == 20 && provisional.today.briefingSubtitle != pages.today.briefingSubtitle)
+        let shown = display.resolve(provisional, key: reads.key, preserve: true)
+        #expect(shown?.today.recovery == pages.today.recovery && shown?.today.briefingSubtitle == pages.today.briefingSubtitle)
+        #expect(shown?.today.night.hasMeasurements == true)
+    }
 }
 
 @MainActor

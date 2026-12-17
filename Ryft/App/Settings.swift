@@ -163,6 +163,14 @@ final class Settings {
     /// A platform URL is set. Whether there is a caller is `AuthService.isSignedIn`.
     var isConfigured: Bool { apiURL != nil }
 
+    func isDirectionWelcomeClosed(account: String) -> Bool {
+        defaults.bool(forKey: "direction.welcome.closed.\(account)")
+    }
+
+    func closeDirectionWelcome(account: String) {
+        defaults.set(true, forKey: "direction.welcome.closed.\(account)")
+    }
+
     /// Per-user state on log-out and account deletion. Demo mode, the training
     /// preferences (jump to next, session layout), the hero numerals and the device ID stay;
     /// HealthKit anchors and cached responses are dropped by AuthService.

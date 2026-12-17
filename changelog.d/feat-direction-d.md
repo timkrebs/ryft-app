@@ -3,6 +3,8 @@
   - Every Profile page shows your own values and works. This covers Body and baselines, Goal, Account, Notifications,
     Units, Bedtime and wake, Devices and sync, Apple Health, Privacy, What's new, How RYFT scores, Help and feedback,
     Legal and Advanced.
+  - In Help and feedback, Report a problem and Request a feature open the feedback form, Contact support opens a mail,
+    and Share sync log copies the sync details.
   - RYFT Age shows the platform's estimate with its locked, limited and unavailable states.
   - What's new opens once on Today after an update and names the installed version.
   - Fuel and RYFT Plus are visible and say "Coming soon".

@@ -993,11 +993,13 @@ final class Repository {
     }
 
     /// A GET accepted while the PATCH was out owns the current snapshot. Ask again after the PATCH
-    /// answers to learn whether the GET saw the write.
-    func storePatchedUser(_ user: User, asOf change: UserChange, sentAtFetchRevision: Int) async -> Bool {
+    /// answers to learn whether the GET saw the write. A goal detail needs no second read: its answer is merged
+    /// into the fetched user field by field (`store(user:asOf:changesGoalDetail:)`).
+    func storePatchedUser(_ user: User, asOf change: UserChange, sentAtFetchRevision: Int,
+                          changesGoalDetail: Bool = false) async -> Bool {
         guard isCurrent(change) else { return false }
-        if sentAtFetchRevision == fetchedUsers || change.began != userChanges {
-            return !(await store(user: user, asOf: change).committed()).dropped
+        if changesGoalDetail || sentAtFetchRevision == fetchedUsers || change.began != userChanges {
+            return !(await store(user: user, asOf: change, changesGoalDetail: changesGoalDetail).committed()).dropped
         }
         let since = now
         env.reads.supersede(ReadKey(.me))
@@ -1015,7 +1017,7 @@ final class Repository {
     ///   may have read the user before that one, a withdrawn consent with it. It's no change of its own then (a `/v1/me`
     ///   asked after the newer one still counts), and the user is asked again, so what the request changed shows.
     @discardableResult
-    func store(user: User, asOf change: UserChange) -> WriteTicket {
+    func store(user: User, asOf change: UserChange, changesGoalDetail: Bool = false) -> WriteTicket {
         // A PATCH answer without the key `goal` is a server without the body fields, whoever's answer it is (#170).
         if !user.servesBodyFields { loseBodyFields() }
         guard isCurrent(change) else { return .dropped }
@@ -1027,6 +1029,19 @@ final class Repository {
         // The last GET (a cached one included) decides whether this server has the body fields: a PATCH answer doesn't.
         var user = user
         let cached = self.user()
+        if changesGoalDetail, let cached {
+            // This edit owns only the fields the platform derives together.
+            let patched = user
+            user = cached
+            user.goal = patched.goal
+            user.goalDetail = patched.goalDetail
+            user.focusMetrics = patched.focusMetrics
+        } else if change.fetched != fetchedUsers || !user.servesGoalDetail {
+            user.goalDetail = cached?.goalDetail
+            user.focusMetrics = cached?.focusMetrics
+            if change.fetched != fetchedUsers, cached?.servesGoalDetail == true { user.goal = cached?.goal }
+        }
+        user.servesGoalDetail = cached?.servesGoalDetail == true
         user.servesBodyFields = cached?.servesBodyFields == true
         // The last GET decides availability, and its setting wins over a PATCH that was already out.
         if cached?.recognitionMemory == nil || change.fetched != fetchedUsers {

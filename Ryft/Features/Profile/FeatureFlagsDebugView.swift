@@ -10,6 +10,7 @@ struct FeatureFlagsDebugView: View {
     @State private var reloading = false
     @State private var reloadResult: String?
     @State private var reloadingCatalog = false
+    @AppStorage(AppEnvironment.demoNoNightKey, store: .standard) private var demoWithoutWearable = false
 
     private var store: FlagStore? { env.flags as? FlagStore }
 
@@ -17,6 +18,15 @@ struct FeatureFlagsDebugView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Metrics.sectionSpacing) {
                 designRyftCard
+                Card {
+                    // Demo data on a morning without a night: the demo platform reads the key at the next launch.
+                    Toggle(isOn: Binding(get: { demoWithoutWearable && env.isDemo }, set: { on in
+                        demoWithoutWearable = on
+                        Task { await screens.profile.setDemoMode(on) }
+                    })) {
+                        Text(verbatim: "Demo data: a morning without a night (relaunch)")
+                    }
+                }
                 remote
                 Card {
                     VStack(alignment: .leading, spacing: 14) {

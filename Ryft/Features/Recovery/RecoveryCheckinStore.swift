@@ -123,6 +123,13 @@ final class RecoveryCheckinStore {
     private var online: Bool { env.isDemo || env.connectivity.isOnline }
 
     var enabled: Bool { env.recoveryCheckinEnabled }
+
+    /// Today can use the last successful status read on the current wake day.
+    var todayOfferStatus: RecoveryStatus? {
+        guard availability == .live, statusReadOnDay == today, let status, status.date == today else { return nil }
+        return status
+    }
+
     /// What holds a write now: the shared upload gate first (ADR 0008: consent to the policy in force, confirmed by a
     /// `GET /v1/me` after Agree's `204`, the invite gate, a fresh policy), then the refusals this store heard itself,
     /// which also outrank an unknown policy: that one means consent to the last-known policy is confirmed, and a refusal

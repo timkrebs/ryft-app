@@ -128,6 +128,7 @@ struct DirectionLiveMeasurementTests {
         let noNight = try #require(WireCoding.decode(DailyScore.self, Data(
             #"{"day":"2026-12-15","recovery":null,"strain":3.2,"baseline_days":9,"calibrating":false,"recovery_missing":"no_night"}"#.utf8)))
         #expect(noNight.recoveryMissing == .noNight && noNight.recovery == nil && noNight.strain == 3.2)
+        #expect(WireCoding.decode(DailyScore.self, WireCoding.encode(noNight))?.recoveryMissing == .noNight)
         let unknown = try #require(WireCoding.decode(DailyScore.self, Data(
             #"{"day":"2026-12-15","baseline_days":9,"calibrating":false,"recovery_missing":"later_reason"}"#.utf8)))
         #expect(unknown.recoveryMissing == nil)
@@ -167,13 +168,14 @@ struct DirectionLiveMeasurementTests {
         let score = DailyScore(day: reads.key, readiness: 80, recovery: 80, hrvMs: missing ? nil : 55, computedAt: rig.clock.now())
         rig.state.today = DayDetail(score: score, sleep: nil, workouts: [])
         let live = try #require(reads.pages(today: rig.screens.today)?.today)
+        #expect(live.recovery == 80)
         #expect(live.hrv == (missing ? nil : 55) && live.hrvDelta == (missing ? nil : 10))
         var opened = false
         let view = todayView(live, reads: reads, openHRV: { opened = true })
         try await HostedWindow.run(width: 393, height: 900, view) { window in
             try await window.wait(missing ? "Recovery without My Focus" : "My Focus with HRV") {
                 let nodes = window.nodes()
-                return nodes.contains { $0.identifier == "direction.today.recovery" }
+                return nodes.contains { $0.identifier == "direction.today.recovery" && $0.label.contains("80%") }
                     && nodes.contains { $0.identifier == "direction.today.focus.hrv" } == !missing
             }
             let nodes = window.nodes()
@@ -231,6 +233,7 @@ struct DirectionLiveMeasurementTests {
         #expect((live != nil) == hasUnscoredRow)
         guard let live else { return }
         #expect(live.today.recovery == nil && live.recovery.recovery == nil)
+        #expect(live.today.noNight == .wearDevice)
         #expect(live.today.strain == 3.2)
         #expect(live.today.night.duration == nil && live.today.night.score == nil && !live.today.night.hasMeasurements)
         #expect(live.today.measurementDayCaption == nil)
@@ -239,8 +242,12 @@ struct DirectionLiveMeasurementTests {
         try await HostedWindow.run(width: 393, height: 852, todayView(live.today, reads: reads)) { window in
             try await window.wait("today's strain and the missing Recovery and Sleep") {
                 let nodes = window.nodes()
-                return nodes.contains { $0.identifier == "direction.today.recovery" }
-                    && nodes.contains { $0.identifier == "direction.today.sleep" && $0.label.contains("No sleep recorded for this night yet") }
+                // Spec §2.1: no night says "No sleep recorded" in words; "Add sleep" only with the check-in offered.
+                return nodes.contains { $0.identifier == "direction.today.recovery" && $0.label.contains("No night data") }
+                    && nodes.contains {
+                        $0.identifier == "direction.today.sleep" && $0.label.contains("No sleep recorded")
+                            && !$0.label.contains("for this night yet") && !$0.label.contains("Add sleep")
+                    }
             }
             let labels = window.nodes().map(\.label)
             #expect(!labels.contains { $0.contains("79") || $0.contains("12.4") || $0.contains("7:07") })
@@ -525,7 +532,8 @@ struct DirectionLiveMeasurementTests {
     private func todayView(_ today: DirectionTodayData, reads: DirectionLiveMeasurements, openHRV: (() -> Void)? = nil) -> some View {
         let content = DirectionUnwiredContent(day: reads.day, calendar: reads.calendar, staleSince: nil, requestID: nil)
         let status = DirectionReadStatus(state: .device, data: content, seconds: 0, retry: {})
-        return DirectionToday(data: today, calendar: reads.calendar, readStatus: status, showsEffort: false, openHRV: openHRV)
+        return DirectionToday(data: today, calendar: reads.calendar, readStatus: status, showsEffort: false,
+                              openFocus: openHRV.map { action in { _ in action() } })
             .environment(\.locale, Locale(identifier: "en_US"))
     }
 

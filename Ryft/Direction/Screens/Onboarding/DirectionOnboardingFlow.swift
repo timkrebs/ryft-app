@@ -125,17 +125,37 @@ struct DirectionOnboardingRow {
     let icon: DirectionIcon
     let subtitle: String?
     let value: String?
+    let count: Int?
     let tint: Color?
     let iconSize: CGFloat
+    let countIsPartial: Bool
 
-    init(_ title: LocalizedStringKey, _ icon: DirectionIcon, subtitle: String? = nil, value: String? = nil, tint: Color? = nil,
-         iconSize: CGFloat = DirectionSurfaceMetrics.settingsIcon) {
+    init(_ title: LocalizedStringKey, _ icon: DirectionIcon, subtitle: String? = nil, value: String? = nil, count: Int? = nil,
+         tint: Color? = nil, iconSize: CGFloat = DirectionSurfaceMetrics.settingsIcon, countIsPartial: Bool = false) {
         self.title = title
         self.icon = icon
         self.subtitle = subtitle
         self.value = value
+        self.count = count
         self.tint = tint
         self.iconSize = iconSize
+        self.countIsPartial = countIsPartial
+    }
+
+    /// The readout: a served count in the reader's locale, otherwise the formatted value.
+    func readoutText(locale: Locale) -> String? {
+        countText(locale: locale) ?? value
+    }
+
+    func countText(locale: Locale) -> String? {
+        count.map { DirectionDetailFormat.integer($0, locale: locale) }
+    }
+
+    func spokenCount(locale: Locale) -> String? {
+        guard let count = countText(locale: locale) else { return nil }
+        guard countIsPartial else { return count }
+        let format = DirectionUnwiredNotice.localized("import_count_so_far", locale: locale)
+        return String(format: format, locale: locale, count)
     }
 }
 

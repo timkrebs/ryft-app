@@ -7,9 +7,9 @@ struct DirectionTodayScores: View {
     private let recovery: Bool
     private let prototype: Bool
 
-    private let comparison: String.LocalizationValue
+    private let comparison: String
 
-    init(data: DirectionTodayData, recovery: Bool, comparison: String.LocalizationValue = "delta_vs_days", prototype: Bool = false) {
+    init(data: DirectionTodayData, recovery: Bool, comparison: String = "delta_vs_days", prototype: Bool = false) {
         self.comparison = comparison
         self.prototype = prototype
         self.data = data
@@ -17,6 +17,28 @@ struct DirectionTodayScores: View {
     }
 
     var body: some View {
+        if recovery, let noNight = data.noNight {
+            noNightTile(noNight)
+        } else {
+            scoreTile
+        }
+    }
+
+    private func noNightTile(_ noNight: DirectionTodayNoNight) -> some View {
+        let helper = DirectionUnwiredNotice.localized(noNight.helperKey, locale: locale)
+        return VStack(alignment: .leading, spacing: DirectionSpacing.cardGap) {
+            Text("recovery", tableName: "Direction").directionText(.bodyMStrong)
+            Text("no_night_data", tableName: "Direction").directionText(.cardTitle)
+            Text(String(helper)).directionText(.labelParagraph).foregroundStyle(DirectionColor.muted)
+        }
+        .padding(DirectionSpacing.controlPadding)
+        .frame(maxWidth: .infinity, minHeight: DirectionTodayMetrics.scoreHeight, maxHeight: .infinity, alignment: .topLeading)
+        .foregroundStyle(DirectionColor.carbon)
+        .background(DirectionColor.pure, in: RoundedRectangle(cornerRadius: DirectionRadius.card, style: .circular))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var scoreTile: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: DirectionSurfaceMetrics.unitGap) {
                 Text(recovery ? "recovery" : "strain", tableName: "Direction").directionText(.bodyMStrong)
@@ -121,7 +143,7 @@ struct DirectionTodayScores: View {
 
     private var hrvText: String? {
         data.hrv.map {
-            DirectionDetailFormat.text("hrv_value", DirectionDetailFormat.integer($0, locale: locale))
+            DirectionDetailFormat.text("hrv_value", locale: locale, DirectionDetailFormat.integer($0, locale: locale))
         }
     }
 
@@ -131,7 +153,8 @@ struct DirectionTodayScores: View {
 
     private var delta: String? {
         data.hrvDelta.map {
-            DirectionDetailFormat.text(comparison, DirectionDetailFormat.percentChange($0, locale: locale), data.comparisonDays.formatted())
+            DirectionDetailFormat.text(comparison, locale: locale, DirectionDetailFormat.percentChange($0, locale: locale),
+                                       DirectionDetailFormat.integer(data.comparisonDays, locale: locale))
         }
     }
 
@@ -191,10 +214,10 @@ struct DirectionTodayScores: View {
 
     private func rangeText(_ range: ClosedRange<Double>) -> String {
         if prototype {
-            return DirectionDetailFormat.text("percent_range", DirectionDetailFormat.integer(Int(range.lowerBound), locale: locale),
+            return DirectionDetailFormat.text("percent_range", locale: locale, DirectionDetailFormat.integer(Int(range.lowerBound), locale: locale),
                                               DirectionDetailFormat.percent(Int(range.upperBound), locale: locale))
         }
-        return DirectionDetailFormat.text("percent_range", DirectionDetailFormat.decimal(range.lowerBound, locale: locale),
+        return DirectionDetailFormat.text("percent_range", locale: locale, DirectionDetailFormat.decimal(range.lowerBound, locale: locale),
                                           DirectionDetailFormat.decimal(range.upperBound, locale: locale))
     }
 

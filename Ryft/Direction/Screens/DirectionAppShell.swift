@@ -361,7 +361,9 @@ private struct DirectionTabShell: View {
         case .train: .train
         case .fuel: nil
         }
-        return pageContent(tab)
+        let isVisible = tab == active && paths[tab, default: []].isEmpty && !profileShown
+            && cover == nil && pendingCover == nil && presentedSheet.wrappedValue == nil
+        return pageContent(tab, isVisible: isVisible)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("DirectionShell")) } action: { pageBounds[tab] = $0 }
             .directionTabScroll(refresh: refresh)
             .task(id: busy ? loading.run : nil) {
@@ -384,7 +386,7 @@ private struct DirectionTabShell: View {
         case let .unwired(read, profile, measurements):
             if let profile, route == .profile {
                 DirectionProfile(profile: profile)
-            } else if let profile, let page = route.profilePage, route == .devices || route == .appleHealth {
+            } else if let profile, let page = route.profilePage, route == .devices || route == .appleHealth || route == .help {
                 DirectionProfilePage(page, profile: profile, push: push)
             } else if route == .ryftAge, let age {
                 if let page = age.page {
@@ -434,7 +436,7 @@ private struct DirectionTabShell: View {
         active = .today
     }
 
-    @ViewBuilder private func pageContent(_ tab: DirectionTab) -> some View {
+    @ViewBuilder private func pageContent(_ tab: DirectionTab, isVisible: Bool = false) -> some View {
         switch content {
         case .unwired(let read, _, let measurements):
             if tab == .fuel {
@@ -442,8 +444,9 @@ private struct DirectionTabShell: View {
                     DirectionFuel(data: .comingSoon, isComingSoon: true)
                 }
             } else if let measurements {
-                DirectionMeasurementPages(data: measurements, read: read, state: state, actions: actions).tab(tab, selected: $healthMetric) {
-                    healthMetric = .hrv
+                let pages = DirectionMeasurementPages(data: measurements, read: read, state: state, actions: actions)
+                pages.tab(tab, selected: $healthMetric, isVisible: isVisible) {
+                    healthMetric = $0
                     resetPath(.health)
                     select(.health)
                 }

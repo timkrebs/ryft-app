@@ -2,9 +2,12 @@ import SwiftUI
 
 /// The scroll content of 116:494 and its state variants. The shell owns the scroll view so tabs keep their positions.
 struct DirectionToday: View {
+    static let strainRoute: DirectionRoute = .trainLoad
+
     @Environment(\.locale) private var locale
     @Environment(\.directionOpen) private var open
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var minimumTileHeight = DirectionTodayMetrics.scoreHeight
 
     private let data: DirectionTodayData
@@ -16,7 +19,9 @@ struct DirectionToday: View {
     private let state: DirectionScreenState
     private let showsAnnouncement: Bool
     private let actions: DirectionTodayActions
-    private let openHRV: (() -> Void)?
+    private let openFocus: ((DirectionFocusMetric) -> Void)?
+    private let closeWelcome: (() -> Void)?
+    private let isVisible: Bool
 
     init(data: DirectionTodayData, states: DirectionStateData, state: DirectionScreenState, showsAnnouncement: Bool = false,
          actions: DirectionTodayActions = DirectionTodayActions()) {
@@ -29,17 +34,22 @@ struct DirectionToday: View {
         readStatus = nil
         catchUp = nil
         showsEffort = false
-        openHRV = nil
+        openFocus = nil
+        closeWelcome = nil
+        isVisible = true
     }
 
     init(data: DirectionTodayData, calendar: Calendar, readStatus: DirectionReadStatus, showsEffort: Bool,
-         catchUp: DirectionCatchUpData? = nil, openHRV: (() -> Void)? = nil) {
+         catchUp: DirectionCatchUpData? = nil, openFocus: ((DirectionFocusMetric) -> Void)? = nil,
+         closeWelcome: (() -> Void)? = nil, isVisible: Bool = true) {
         self.data = data
         self.calendar = calendar
         self.readStatus = readStatus
         self.catchUp = catchUp
         self.showsEffort = showsEffort
-        self.openHRV = openHRV
+        self.openFocus = openFocus
+        self.closeWelcome = closeWelcome
+        self.isVisible = isVisible
         states = nil
         state = .device
         showsAnnouncement = false
@@ -57,12 +67,12 @@ struct DirectionToday: View {
     }
 
     var body: some View {
+        let showsWelcome = closeWelcome != nil
+        let welcomeAnimation = showsWelcome ? DirectionValueMotion.banner : DirectionValueMotion.collapse
         DirectionTabPage(.today, day: data.day, calendar: calendar, status: status, catchUp: catchUp) {
             VStack(spacing: DirectionSpacing.cardGap) {
                 if let readStatus { readStatus }
-                if let states { briefing(states) } else if !data.briefingSubtitle.isEmpty {
-                    morningBriefing
-                }
+                if let states { briefing(states) } else { liveBriefing }
                 // 116:494 has no calibrating or date line: Today shows today only (round 4). Calibration is the state
                 // frame 137:1701, and the Recovery detail keeps its progress title.
                 if data.partial { Text("live_partial_day", tableName: "Direction").directionText(.label) }
@@ -70,27 +80,48 @@ struct DirectionToday: View {
                     DirectionAnnouncementCard("bedtime_and_wake", badge: "new", detail: "set_when_you_want_to_go_to_bed_and_when_you_get_up",
                                               link: "take_a_look", open: { open(.bedtime) }, close: actions.dismissAnnouncement)
                 }
+                if let closeWelcome {
+                    DirectionWelcomeCard(close: closeWelcome)
+                        .transition(reduceMotion ? .identity : .asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
+                }
                 DirectionTodayTileLayout(stacked: typeSize.isAccessibilitySize, minimumHeight: minimumTileHeight) {
                     Group {
                         if state == .calibrating, let states {
                             DirectionCalibratingScore(night: states.calibrationNight, nights: states.calibrationNights)
                         } else {
-                            let comparison: String.LocalizationValue = state == .offline || state == .syncError
+                            let comparison = state == .offline || state == .syncError
                                 ? "last_sync_delta_vs_days" : "delta_vs_days"
                             DirectionTodayScores(data: data, recovery: true, comparison: comparison, prototype: states != nil)
                         }
                     }
                     .directionRoute(.recoveryDetail, id: "direction.today.recovery")
                     DirectionTodayScores(data: data, recovery: false, prototype: states != nil)
+                        .directionRoute(Self.strainRoute, id: "direction.today.strain")
                 }
-                DirectionTodaySleep(night: data.night, dayCaption: data.measurementDayCaption, prototype: states != nil)
-                    .directionRoute(.sleepDetail, id: "direction.today.sleep")
-                if states != nil || data.hrv != nil { focus }
+                DirectionTodaySleep(night: data.night, dayCaption: data.measurementDayCaption, prototype: states != nil,
+                                    noNight: data.noNight)
+                    .directionRoute(DirectionTodaySleep.route(data.noNight, night: data.night), id: "direction.today.sleep")
+                if states != nil || data.focus != nil { focus }
                 if showsEffort {
                     DirectionSettingsRow("live_effort", accessory: .chevron { open(.effort) })
                         .accessibilityIdentifier("direction.today.effort")
                 }
             }
+            // A card already on Today is laid out with the page. Only changes while it is visible animate.
+            .transaction(value: isVisible) { $0.animation = nil }
+            .animation(reduceMotion ? nil : (isVisible ? welcomeAnimation : nil), value: showsWelcome)
+        }
+    }
+
+    @ViewBuilder private var liveBriefing: some View {
+        if data.noNight == .checkInOffered {
+            DirectionBannerRow(DirectionUnwiredNotice.localized("morning_check_in", locale: locale),
+                               subtitle: DirectionDetailFormat.text("three_questions_duration", 20),
+                               icon: .sun, tint: DirectionColor.carbon, tile: DirectionDetailMetrics.sunTile,
+                               action: { open(.morningCheckIn) })
+                .accessibilityIdentifier("direction.today.checkin")
+        } else if !data.briefingSubtitle.isEmpty {
+            morningBriefing
         }
     }
 
@@ -122,22 +153,24 @@ struct DirectionToday: View {
     }
 
     private var focus: some View {
-        DirectionCard {
+        let liveFocus = states == nil ? data.focus : nil
+        let metric = liveFocus?.metric ?? .hrv
+        return DirectionCard {
             VStack(alignment: .leading, spacing: 0) {
                 Text("my_focus", tableName: "Direction").directionText(.cardTitle)
                     .frame(minHeight: DirectionTodayMetrics.focusTitleSlot, alignment: .topLeading)
                     .padding(.leading, DirectionSpacing.cardGap)
-                if states != nil {
+                if states != nil || liveFocus?.basedOnGoals == true {
                     Text("based_on_your_goals", tableName: "Direction").directionText(.small).foregroundStyle(DirectionColor.muted)
                         .frame(minHeight: DirectionTodayMetrics.focusSubtitleSlot, alignment: .topLeading)
                         .padding(.leading, DirectionSpacing.cardGap)
                 }
-                if let openHRV {
-                    Button(action: openHRV) { focusRow.contentShape(Rectangle()) }
+                if let openFocus {
+                    Button { openFocus(metric) } label: { focusRow(metric, reading: liveFocus?.reading).contentShape(Rectangle()) }
                         .buttonStyle(.plain)
-                        .accessibilityIdentifier("direction.today.focus.hrv")
+                        .accessibilityIdentifier("direction.today.focus." + metric.rawValue)
                 } else {
-                    focusRow.accessibilityIdentifier("direction.today.focus.hrv")
+                    focusRow(metric, reading: liveFocus?.reading).accessibilityIdentifier("direction.today.focus." + metric.rawValue)
                 }
             }
             .padding(.horizontal, DirectionTodayMetrics.titleInset)
@@ -147,23 +180,38 @@ struct DirectionToday: View {
         .contentShape(Rectangle())
     }
 
-    private var focusRow: some View {
+    private func focusRow(_ metric: DirectionFocusMetric, reading: DirectionHealthReading?) -> some View {
         HStack(spacing: DirectionSurfaceMetrics.tileGap) {
-            DirectionIconView(.heart).accessibilityHidden(true)
+            metric.icon(size: DirectionControlMetrics.circleIcon).accessibilityHidden(true)
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading))
                 : AnyLayout(HStackLayout(spacing: DirectionSurfaceMetrics.unitGap))
             layout {
-                Text("hrv", tableName: "Direction").directionText(.bodyMStrong)
+                Text(metric.measurementTitle, tableName: "Direction").directionText(.bodyMStrong)
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-                hrvMeasurement
+                if let reading { focusMeasurement(reading) } else { hrvMeasurement }
             }
-            if states != nil || openHRV != nil { DirectionIconView(.right).accessibilityHidden(true) }
+            if states != nil || openFocus != nil { DirectionIconView(.right).accessibilityHidden(true) }
         }
         .padding(.leading, DirectionSpacing.cardPadding)
         .padding(.trailing, DirectionTodayMetrics.focusChevronInset)
         .frame(minHeight: DirectionTodayMetrics.focusRowHeight)
         .background(DirectionColor.cloud, in: RoundedRectangle(cornerRadius: DirectionControlMetrics.setRadius, style: .circular))
         .accessibilityElement(children: .combine)
+    }
+
+    private func focusMeasurement(_ reading: DirectionHealthReading) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: DirectionSurfaceMetrics.unitGap) {
+            DirectionMeasurementText(value: reading.value).directionText(.cardTitle)
+            if let unit = reading.unit { Text(String(unit)).directionText(.small) }
+            if let change = reading.change {
+                HStack(spacing: DirectionControlMetrics.dotGap) {
+                    Circle().fill(DirectionColor.recovery)
+                        .frame(width: DirectionControlMetrics.dot, height: DirectionControlMetrics.dot).accessibilityHidden(true)
+                    Text(String(change)).directionText(.small)
+                        .accessibilityLabel(Text(String(reading.changeLabel ?? change)))
+                }
+            }
+        }
     }
 
     private var hrvMeasurement: some View {
@@ -215,6 +263,30 @@ private struct DirectionTodayTileLayout: Layout {
 }
 
 #if DEBUG
+private struct DirectionTodayFocusPreview: View {
+    let basedOnGoals: Bool
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        let calendar = DirectionPackageRFixtures.calendar
+        let data = DirectionPackageRFixtures.today(basedOnGoals: basedOnGoals, locale: locale)
+        let read = DirectionUnwiredContent(day: data.day, calendar: calendar, staleSince: nil, requestID: nil)
+        let status = DirectionReadStatus(state: .device, data: read, seconds: 0, retry: {})
+        DirectionToday(data: data, calendar: calendar, readStatus: status, showsEffort: false, openFocus: { _ in })
+            .directionTabScroll()
+            .environment(\.directionProfileInitials, DirectionProfileFixtures.data.initials)
+            .directionPresented()
+    }
+}
+
+#Preview("Today · Goal-based resting heart rate") {
+    DirectionTodayFocusPreview(basedOnGoals: true)
+}
+
+#Preview("Today · HRV without a goal") {
+    DirectionTodayFocusPreview(basedOnGoals: false)
+}
+
 #Preview("Today loaded") {
     ScrollView {
         DirectionToday(data: DirectionDeviceFixtures.device.today, states: DirectionStateFixtures.data, state: .device)

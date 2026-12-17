@@ -110,3 +110,22 @@ D2d fixed it, added the missing dial-cancel test, and coalesces the VoiceOver di
   on Fuel. Nits: Daily balance stays tappable, and the Plus test asserts too early.
 - Both the failure and the review findings went to Codex as D5b. Capture tests for Age, Fuel, Plus and the sheet went to
   Codex as D6.
+
+## Merge of `main` with packages R and T (2026-12-17)
+The head architect decided two product questions: Help keeps D's form, and Goal keeps R's "Skip for now". The 13
+conflicted files:
+
+| File | Resolution |
+|---|---|
+| `DirectionProfileResourcePages` | Decided: D's Help page. Problem and feature open the form, support opens a mail, the sync log is copied. |
+| `DirectionLiveProfile` | D's input. T's mail action and share-sheet closure are gone with the rows that used them. |
+| `DirectionProfileLivePages` | D's page switch, which already routes Help. T's two unused closures are removed. |
+| `DirectionLiveProfileSettings` | Decided: R's goal details, body-composition fallback and "Skip for now", in D's Goal page. |
+| `DirectionLiveRoot` | Both: D's Fuel, Coming soon and What's new, T's welcome card. T's sync-log share sheet is removed. |
+| `DirectionAppShell` | Both: D's Fuel page, and R and T's metric selection and visibility for the other tabs. |
+| `DirectionDetailFormat` | D's `text(_:locale:)`, which looks the key up in the given language. T's comparison key is now a `String`. |
+| `AppState`, `Repository` | Both: a goal-detail answer is merged field by field (R); any other answer that overlaps a newer GET is read back (D). |
+| `DirectionLiveHostedTests` | Both rig parameters, `nutritionDiary` and `welcomeOpen`. |
+| `DirectionLiveProfileHostedTests` | T's mail test now checks the decided behaviour: the form opens, and only Contact support opens a mail. |
+| `DirectionLiveSourceTests` | The union of the allowed view state, without `showsSyncLog`. |
+| `DirectionStringTableTests` | 736 keys in the merged catalog. |

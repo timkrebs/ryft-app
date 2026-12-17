@@ -551,6 +551,38 @@ struct ScoreCoverage: Codable, Hashable, Sendable {
     }
 }
 
+enum DriverPosition: String, Codable, Hashable, Sendable {
+    case below, within, above
+}
+
+struct DriverUsual: Codable, Hashable, Sendable {
+    let low: Double
+    let high: Double
+    let days: Int
+
+    init(low: Double, high: Double, days: Int) {
+        self.low = low
+        self.high = high
+        self.days = days
+    }
+}
+
+struct DayDriver: Codable, Hashable, Sendable {
+    let metric: String
+    let value: Double
+    let unit: String
+    let usual: DriverUsual?
+    let position: DriverPosition?
+
+    init(metric: String, value: Double, unit: String, usual: DriverUsual?, position: DriverPosition?) {
+        self.metric = metric
+        self.value = value
+        self.unit = unit
+        self.usual = usual
+        self.position = position
+    }
+}
+
 struct DailyScore: Codable, Identifiable, Hashable {
     let day: String // YYYY-MM-DD
     var readiness: Int?
@@ -591,6 +623,8 @@ struct DailyScore: Codable, Identifiable, Hashable {
     var coverage: ScoreCoverage?
     var rhr: Double?
     var respRate: Double?
+    /// Omitted on the list route and on older servers. An empty array is a served comparison with no rows.
+    var drivers: [DayDriver]?
     var spo2: Double?
     /// The 30-day baselines `hrv_ms` and `rhr` were scored against.
     var hrvBaselineMs: Double?
@@ -638,10 +672,10 @@ struct DailyScore: Codable, Identifiable, Hashable {
     /// source to show. Not `state`, `scoringState` or `coverage.status`.
     var athleteStatus: String? = nil
     /// D434: why `recovery` is null for the day (`no_night`: no main night yet). Absent for a scored day; an unknown
-    /// value decodes as `nil`. Decoded, never encoded: a reason, not a value the day cache needs.
+    /// value decodes as `nil`. Kept in the day cache so Today can distinguish a missing night from other missing scores.
     var recoveryMissing: RecoveryMissing? = nil
 
-    enum RecoveryMissing: String, Decodable {
+    enum RecoveryMissing: String, Codable {
         case noNight = "no_night"
     }
 
@@ -667,7 +701,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
          trainingLoad: TrainingLoad? = nil, vo2max: Double? = nil, vo2maxDelta7D: Double? = nil,
          hrrBpm: Double? = nil, activeMin: Int? = nil, sleepRegularity: Int? = nil, socialJetlagMin: Int? = nil,
          athleteStatus: String? = nil, strainTarget: StrainTarget? = nil, energy: DayEnergy? = nil,
-         coverage: ScoreCoverage? = nil) {
+         coverage: ScoreCoverage? = nil, drivers: [DayDriver]? = nil) {
         self.day = day
         self.strainTarget = strainTarget
         self.sleepRegularity = sleepRegularity
@@ -696,6 +730,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
         self.coverage = coverage
         self.rhr = rhr
         self.respRate = respRate
+        self.drivers = drivers
         self.spo2 = spo2
         self.hrvBaselineMs = hrvBaselineMs
         self.rhrBaseline = rhrBaseline
@@ -722,7 +757,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
              baselineDays, calibrating, computedAt, sleepNeedBaseMin, sleepNeedStrainMin, sleepNeedDebtMin,
              sleepNeedNapMin, napMin, sleepQuality, sleepEstimated, sleepConsistency, modelVersion, scoringState,
              baselineHrvDays, baselineRhrDays, calibratingReason, trainingLoad, vo2max, vo2maxDelta7D, hrrBpm, activeMin,
-             strainTarget, sleepRegularity, socialJetlagMin, coverage, energyPartialDay
+             strainTarget, sleepRegularity, socialJetlagMin, coverage, energyPartialDay, drivers, recoveryMissing
     }
 
     /// Decoded, never encoded: the synthesized encoder writes the day cache (`CachedDay`), and a withdrawal strips these
@@ -732,8 +767,6 @@ struct DailyScore: Codable, Identifiable, Hashable {
 
     /// The same for the status (D332): a health value the day cache must not keep.
     private enum StatusKeys: String, CodingKey { case athleteStatus }
-
-    private enum RecoveryMissingKeys: String, CodingKey { case recoveryMissing }
 
     /// The day cache must not keep an estimate that depends on consent being current at read time.
     private enum EnergyKeys: String, CodingKey { case energy }
@@ -759,6 +792,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
         coverage = try? c.decodeIfPresent(ScoreCoverage.self, forKey: .coverage)
         rhr = try c.decodeIfPresent(Double.self, forKey: .rhr)
         respRate = try c.decodeIfPresent(Double.self, forKey: .respRate)
+        drivers = try? c.decodeIfPresent([DayDriver].self, forKey: .drivers)
         spo2 = try c.decodeIfPresent(Double.self, forKey: .spo2)
         hrvBaselineMs = try c.decodeIfPresent(Double.self, forKey: .hrvBaselineMs)
         rhrBaseline = try c.decodeIfPresent(Double.self, forKey: .rhrBaseline)
@@ -795,8 +829,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
         sleepRegularity = (try? c.decodeLenientInt(.sleepRegularity)) ?? nil
         socialJetlagMin = (try? c.decodeLenientInt(.socialJetlagMin)) ?? nil
         athleteStatus = (try? decoder.container(keyedBy: StatusKeys.self).decodeIfPresent(String.self, forKey: .athleteStatus)) ?? nil
-        recoveryMissing = (try? decoder.container(keyedBy: RecoveryMissingKeys.self)
-            .decodeIfPresent(RecoveryMissing.self, forKey: .recoveryMissing)) ?? nil
+        recoveryMissing = try? c.decodeIfPresent(RecoveryMissing.self, forKey: .recoveryMissing)
     }
 
     /// The server's state. `null` (an older cached payload) is read like the
@@ -1566,6 +1599,8 @@ struct User: Codable, Hashable {
     /// This account has no data and this phone synced another account recently.
     var accountHint: AccountHint? = nil
     var goal: UserGoal? = nil
+    var goalDetail: String? = nil
+    var focusMetrics: [String]? = nil
     var sex: Sex? = nil
     var weightKg: Double? = nil
     var weightSource: WeightSource? = nil
@@ -1577,11 +1612,12 @@ struct User: Codable, Hashable {
     var recognitionMemory: RecognitionMemorySetting? = nil
     // The presence of "goal", including an explicit null, is the server capability.
     var servesBodyFields = false
+    var servesGoalDetail = false
 
     enum CodingKeys: String, CodingKey {
         case id, name, email, provider, tz, maxHr, sleepBaseMin, sleepBaseSource, sleepBaseLearnedMin
         case sleepBaseLearnedAt, notifications, betaAccess, consent, birthYear, maxHrSource, sources, accountHint
-        case goal, sex, weightKg, weightSource, weightMeasuredAt, plus, aiConsents, recognitionMemory
+        case goal, goalDetail, focusMetrics, sex, weightKg, weightSource, weightMeasuredAt, plus, aiConsents, recognitionMemory
     }
 
     private struct DecodedAIConsent: Decodable {
@@ -1599,11 +1635,15 @@ struct User: Codable, Hashable {
          sources: [UserSource] = [], accountHint: AccountHint? = nil,
          goal: UserGoal? = nil, sex: Sex? = nil, weightKg: Double? = nil, weightSource: WeightSource? = nil,
          weightMeasuredAt: Date? = nil, servesBodyFields: Bool = false, plus: Plus? = nil,
-         aiConsents: [String: AIConsentPurposeState]? = nil, recognitionMemory: RecognitionMemorySetting? = nil) {
+         aiConsents: [String: AIConsentPurposeState]? = nil, recognitionMemory: RecognitionMemorySetting? = nil,
+         goalDetail: String? = nil, focusMetrics: [String]? = nil, servesGoalDetail: Bool = false) {
         self.plus = plus
         self.aiConsents = aiConsents
         self.recognitionMemory = recognitionMemory
         self.goal = goal
+        self.goalDetail = goalDetail
+        self.focusMetrics = focusMetrics
+        self.servesGoalDetail = servesGoalDetail
         self.sex = sex
         self.weightKg = weightKg
         self.weightSource = weightSource
@@ -1649,6 +1689,9 @@ struct User: Codable, Hashable {
         sources = try c.decodeIfPresent([UserSource].self, forKey: .sources) ?? []
         accountHint = try? c.decodeIfPresent(AccountHint.self, forKey: .accountHint)
         goal = try c.decodeIfPresent(UserGoal.self, forKey: .goal)
+        goalDetail = try c.decodeIfPresent(String.self, forKey: .goalDetail)
+        focusMetrics = try c.decodeIfPresent([String].self, forKey: .focusMetrics)
+        servesGoalDetail = c.contains(.goalDetail)
         sex = try c.decodeIfPresent(Sex.self, forKey: .sex)
         weightKg = try c.decodeIfPresent(Double.self, forKey: .weightKg)
         weightSource = try c.decodeIfPresent(WeightSource.self, forKey: .weightSource)
@@ -1681,6 +1724,8 @@ struct User: Codable, Hashable {
         try c.encode(sources, forKey: .sources)
         try c.encodeIfPresent(accountHint, forKey: .accountHint)
         if servesBodyFields { try c.encode(goal, forKey: .goal) }
+        if servesGoalDetail { try c.encode(goalDetail, forKey: .goalDetail) }
+        try c.encodeIfPresent(focusMetrics, forKey: .focusMetrics)
         try c.encodeIfPresent(sex, forKey: .sex)
         try c.encodeIfPresent(weightKg, forKey: .weightKg)
         try c.encodeIfPresent(weightSource, forKey: .weightSource)
@@ -1818,6 +1863,7 @@ struct UserPatch: Codable {   // PATCH /v1/me, every field optional
     var sleepBaseManual: Bool? = nil
     // nil leaves the key out; .some(nil) clears the value.
     var goal: UserGoal?? = nil
+    var goalDetail: String?? = nil
     var sex: Sex?? = nil
     var weightKg: Double?? = nil
     var recognitionMemory: RecognitionMemoryPatch? = nil
@@ -1826,11 +1872,12 @@ struct UserPatch: Codable {   // PATCH /v1/me, every field optional
     var setsBodyDetails: Bool { (sex ?? nil) != nil || (weightKg ?? nil) != nil }
     var isEmpty: Bool {
         tz == nil && maxHr == nil && maxHrManual == nil && birthYear == nil
-            && sleepBaseMin == nil && sleepBaseManual == nil && goal == nil && !carriesBodyDetails && recognitionMemory == nil
+            && sleepBaseMin == nil && sleepBaseManual == nil && goal == nil && goalDetail == nil
+            && !carriesBodyDetails && recognitionMemory == nil
     }
 
     init(tz: String? = nil, maxHr: Int? = nil, maxHrManual: Bool? = nil, birthYear: Int? = nil,
-         sleepBaseMin: Int? = nil, sleepBaseManual: Bool? = nil, goal: UserGoal?? = nil,
+         sleepBaseMin: Int? = nil, sleepBaseManual: Bool? = nil, goal: UserGoal?? = nil, goalDetail: String?? = nil,
          sex: Sex?? = nil, weightKg: Double?? = nil, recognitionMemory: RecognitionMemoryPatch? = nil) {
         self.tz = tz
         self.maxHr = maxHr
@@ -1839,13 +1886,14 @@ struct UserPatch: Codable {   // PATCH /v1/me, every field optional
         self.sleepBaseMin = sleepBaseMin
         self.sleepBaseManual = sleepBaseManual
         self.goal = goal
+        self.goalDetail = goalDetail
         self.sex = sex
         self.weightKg = weightKg
         self.recognitionMemory = recognitionMemory
     }
 
     enum CodingKeys: String, CodingKey {
-        case tz, maxHr, maxHrManual, birthYear, sleepBaseMin, sleepBaseManual, goal, sex, weightKg, recognitionMemory
+        case tz, maxHr, maxHrManual, birthYear, sleepBaseMin, sleepBaseManual, goal, goalDetail, sex, weightKg, recognitionMemory
     }
 
     init(from decoder: Decoder) throws {
@@ -1857,6 +1905,7 @@ struct UserPatch: Codable {   // PATCH /v1/me, every field optional
         sleepBaseMin = try c.decodeIfPresent(Int.self, forKey: .sleepBaseMin)
         sleepBaseManual = try c.decodeIfPresent(Bool.self, forKey: .sleepBaseManual)
         if c.contains(.goal) { goal = .some(try c.decodeIfPresent(UserGoal.self, forKey: .goal)) }
+        if c.contains(.goalDetail) { goalDetail = .some(try c.decodeIfPresent(String.self, forKey: .goalDetail)) }
         if c.contains(.sex) { sex = .some(try c.decodeIfPresent(Sex.self, forKey: .sex)) }
         if c.contains(.weightKg) { weightKg = .some(try c.decodeIfPresent(Double.self, forKey: .weightKg)) }
         recognitionMemory = try c.decodeIfPresent(RecognitionMemoryPatch.self, forKey: .recognitionMemory)
@@ -1874,6 +1923,7 @@ struct UserPatch: Codable {   // PATCH /v1/me, every field optional
         case nil, .some(.some(.other)): break
         case .some(let value): try c.encode(value, forKey: .goal)
         }
+        if let goalDetail { try c.encode(goalDetail, forKey: .goalDetail) }
         try c.encodeIfPresent(sex, forKey: .sex)
         try c.encodeIfPresent(weightKg, forKey: .weightKg)
         try c.encodeIfPresent(recognitionMemory, forKey: .recognitionMemory)
@@ -1914,6 +1964,24 @@ struct SyncSource: Codable, Hashable, Sendable {
     let reason: String?
 }
 
+struct ImportCoverage: Codable, Hashable, Sendable {
+    let from: String?
+    let to: String?
+    let sleepNights: Int
+    let workouts: Int
+    let heartRateDays: Int
+    let complete: Bool
+
+    init(from: String?, to: String?, sleepNights: Int, workouts: Int, heartRateDays: Int, complete: Bool) {
+        self.from = from
+        self.to = to
+        self.sleepNights = sleepNights
+        self.workouts = workouts
+        self.heartRateDays = heartRateDays
+        self.complete = complete
+    }
+}
+
 /// `GET /v1/me/sync`: what the server has, and what scoring is doing with it.
 struct SyncStatus: Codable, Hashable, Sendable {
     /// The gate between this account and its scores, also while it only warns. `nil`: none.
@@ -1930,10 +1998,12 @@ struct SyncStatus: Codable, Hashable, Sendable {
     let sources: [SyncSource]?
     let freshness: SyncFreshness?
     let scoresPendingSince: Date?
+    let importCoverage: ImportCoverage?
 
     init(gate: APIErrorCode?, lastSyncAt: Date?, lastSyncDevice: String?, latest: [String: Date], today: TodayState,
          pendingDays: [String], expectedWithinSec: Int, resyncRequestedAt: Date?,
-         sources: [SyncSource]? = nil, freshness: SyncFreshness? = nil, scoresPendingSince: Date? = nil) {
+         sources: [SyncSource]? = nil, freshness: SyncFreshness? = nil, scoresPendingSince: Date? = nil,
+         importCoverage: ImportCoverage? = nil) {
         self.gate = gate
         self.lastSyncAt = lastSyncAt
         self.lastSyncDevice = lastSyncDevice
@@ -1945,6 +2015,7 @@ struct SyncStatus: Codable, Hashable, Sendable {
         self.sources = sources
         self.freshness = freshness
         self.scoresPendingSince = scoresPendingSince
+        self.importCoverage = importCoverage
     }
 
     init(from decoder: Decoder) throws {
@@ -1961,6 +2032,7 @@ struct SyncStatus: Codable, Hashable, Sendable {
         sources = try c.decodeIfPresent([SyncSource].self, forKey: .sources)
         freshness = try c.decodeIfPresent(SyncFreshness.self, forKey: .freshness)
         scoresPendingSince = try c.decodeIfPresent(Date.self, forKey: .scoresPendingSince)
+        importCoverage = try? c.decodeIfPresent(ImportCoverage.self, forKey: .importCoverage)
     }
 
     func effectiveFreshness(now: Date, calendar: Calendar = .current) -> SyncFreshness {

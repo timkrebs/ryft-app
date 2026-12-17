@@ -8,6 +8,30 @@ import UIKit
 @MainActor
 @Suite(.serialized)
 struct DirectionLiveProfileHostedTests {
+    @Test func reportAProblemOpensTheFormAndOnlyContactSupportOpensMail() async throws {
+        let rig = DirectionProfileTestRig()
+        await rig.ready()
+        rig.state.openProfile()
+        var opened: [URL] = []
+        let input = DirectionLiveProfile(state: rig.state, screens: rig.screens, locale: rig.locale)
+            .input(prompts: ProfilePrompts(), appIcons: DirectionAppIconPicker(client: DirectionMemoryAppIcons()),
+                   policy: {}, signInMethods: {}, contact: { opened.append($0) })
+        let page = DirectionProfilePage(.help, profile: input).directionPresented().environment(\.locale, rig.locale)
+        try await HostedWindow.run(width: 393, height: 1100, page) { window in
+            try await activate("contactSupport", in: window)
+            // The address alone: no subject, ID or diagnostics leave in the link.
+            #expect(opened.map(\.absoluteString) == ["mailto:support@ryftlab.de"])
+            try await activate("reportProblem", in: window)
+            let title = String(localized: "Report a problem", locale: rig.locale)
+            try await window.wait("The problem form opens") {
+                window.presentedNodes()?.contains { $0.label == title } == true
+            }
+            // The title shows before the form's `onAppear` picks the category.
+            try await window.wait("The form starts as a problem") { rig.screens.profile.report.category == .bug }
+            #expect(opened.count == 1 && rig.api.count("feedback") == 0)
+        }
+    }
+
     @Test func analyticsToggleStaysReachableWithTheFlagOff() async throws {
         let rig = DirectionProfileTestRig(flags: [.analyticsEnabled: false], analyticsSink: FakeAnalyticsSink())
         await rig.ready()

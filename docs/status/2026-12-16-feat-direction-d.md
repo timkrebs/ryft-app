@@ -29,7 +29,11 @@ Plan, briefs, reviews and captures are in `docs/work/2026-12-16-direction-d/`.
 - Fuel and RYFT Plus are built as their frames with "Coming soon". Nothing is fetched and nothing is purchased.
 
 **Open**
-- The owner decides G1, Figma's five goal labels versus the API's goals. Until then, Direction shows the API's goals.
+- The merge of `main` (packages R and T) changed what the owner had tested, so the merged tree goes back to his iPhone:
+  - Goal shows R's five goals with "Skip for now", the only way to clear a goal (this settles G1);
+  - Help keeps D's form for Report a problem and Request a feature, and Share sync log copies.
+
+  `review.md` lists how each conflict was resolved.
 - A flag-off follow-up: a workout-write permission answer for account A that arrives after a switch to B is saved under
   B (`WorkoutHealthExport.shared`).
 

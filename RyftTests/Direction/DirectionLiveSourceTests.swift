@@ -30,7 +30,7 @@ struct DirectionLiveSourceTests {
 
     @Test func measurementAdaptersDoNotLogHealthOrSourceValues() throws {
         for name in ["DirectionLiveMeasurements", "DirectionLiveSleep", "DirectionLiveDevices", "DirectionLiveEffort",
-                     "DirectionLiveRefresh", "DirectionLiveSyncLine"] {
+                     "DirectionLiveRefresh", "DirectionLiveSyncLine", "DirectionWelcomeCardStore"] {
             let file = try DirectionSources.file("Ryft/DirectionLive/" + name + ".swift")
             let logging = #"\b(?:Logger|OSLog|NSLog|print|track|breadcrumb)\s*\("#
             #expect(try !DirectionSources.contains(logging, in: file.bare), "\(file.path)")
@@ -69,7 +69,7 @@ struct DirectionLiveSourceTests {
         let allowedLiveState: [String: Set<String>] = [
             "DirectionLiveRoot.swift": ["showsAccount", "showsDeveloperFlags", "sheet", "clockTick", "effort", "refresh", "syncPresentation",
                                         // Which tab is drawn while Fuel (Coming soon) has no app tab: presentation only.
-                                        "followsScoring", "visibleDay", "workoutExport", "fuelNavigationRevision"],
+                                        "followsScoring", "visibleDay", "workoutExport", "fuelNavigationRevision", "closedWelcome"],
             "DirectionLiveSignIn.swift": ["path", "page", "legal"],
             "DirectionLiveGates.swift": ["legal", "addingMethod"],
             "DirectionLivePermissionGates.swift": ["legal", "operation"],
@@ -77,7 +77,7 @@ struct DirectionLiveSourceTests {
             "DirectionLiveAge.swift": ["showsMethod"], // The method sheet's presentation only.
             "DirectionLiveProfileBody.swift": ["policy"], // The Safari sheet's presentation only.
             "DirectionLiveTrackers.swift": ["destination", "fixture"],
-            "DirectionLiveMilestone.swift": ["goal"],
+            "DirectionLiveMilestone.swift": ["draftGoal"],
         ]
         let storedAccountData = #"(?m)^\s*(?:private\s+)?(?:let|var)\s+\w+\s*:\s*(?:User\b|DailyScore\b|DayDetail\b|AccountBinding\b|Session\b)(?:\?|\s*$)"#
         for file in live + viewLayer {

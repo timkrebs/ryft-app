@@ -4,19 +4,63 @@ extension DirectionLiveProfile {
     static let wireGoals: [(DirectionProfileGoal, UserGoal)] = [
         (.healthy, .health), (.endurance, .endurance), (.strength, .strength), (.bodyComposition, .bodyComposition), (.performance, .performance),
     ]
+    private static let wireDetails: [DirectionProfileGoal: String] = [
+        .fitter: "get_fitter", .strength: "strength", .event: "event", .sleep: "sleep_recovery", .healthy: "health",
+    ]
 
-    var goalOptions: [DirectionProfileEdit.Option] {
-        guard state.user?.servesBodyFields == true else { return [] }
-        return Self.wireGoals.map { .init(id: $0.0.rawValue, title: Text($0.0.title, tableName: "Direction")) }
+    static func goalChoice(for user: User?) -> DirectionProfileGoal? {
+        if user?.servesGoalDetail == true { return detailChoice(user?.goalDetail) }
+        return wireGoals.first { $0.1 == user?.goal }?.0
     }
 
-    private var goal: DirectionProfileGoal? { Self.wireGoals.first { $0.1 == accountSettings.goal }?.0 }
+    private static func detailChoice(_ detail: String?) -> DirectionProfileGoal? {
+        wireDetails.first { $0.value == detail }?.key
+    }
 
-    var goalID: String? { goal?.rawValue }
+    static func goalPatch(for choice: DirectionProfileGoal, user: User?) -> UserPatch? {
+        if user?.servesGoalDetail == true {
+            return wireDetails[choice].map { UserPatch(goalDetail: .some($0)) }
+        }
+        return wireGoals.first { $0.0 == choice }.map { UserPatch(goal: .some($0.1)) }
+    }
+
+    var goalOptions: [DirectionProfileEdit.Option] {
+        var choices: [DirectionProfileGoal]
+        if state.user?.servesGoalDetail == true {
+            choices = DirectionProfileGoal.prototypeChoices
+            if state.user?.goalDetail == nil, state.user?.goal == .bodyComposition { choices.append(.bodyComposition) }
+        } else {
+            guard state.user?.servesBodyFields == true else { return [] }
+            choices = Self.wireGoals.map(\.0)
+        }
+        return choices.map { .init(id: $0.rawValue, title: Text($0.title, tableName: "Direction")) }
+            + [.init(id: "clear", title: Text("Skip for now"))]
+    }
+
+    private var goal: DirectionProfileGoal? {
+        if state.user?.servesGoalDetail == true {
+            if let detail = accountSettings.goalDetail { return Self.detailChoice(detail) }
+            return !accountSettings.isClearingGoalDetail && state.user?.goal == .bodyComposition ? .bodyComposition : nil
+        }
+        return Self.wireGoals.first { $0.1 == accountSettings.goal }?.0
+    }
+
+    var goalID: String? {
+        if let goal { return goal.rawValue }
+        if state.user?.servesGoalDetail == true {
+            return accountSettings.isClearingGoalDetail || (accountSettings.goalDetail == nil && state.user?.goal == nil) ? "clear" : nil
+        }
+        return accountSettings.goal == nil && state.user?.servesBodyFields == true ? "clear" : nil
+    }
 
     func chooseGoal(_ id: String, owner: AccountBinding) {
-        guard Self.wireGoals.contains(where: { $0.0.rawValue == id }) else { return }
-        preferences(owner).wrappedValue.goal = DirectionProfileGoal(rawValue: id)
+        guard isCurrent(owner) else { return }
+        if id == "clear" {
+            let patch = state.user?.servesGoalDetail == true ? UserPatch(goalDetail: .some(nil)) : UserPatch(goal: .some(nil))
+            accountSettings.setGoal(patch, for: owner)
+        } else if let choice = DirectionProfileGoal(rawValue: id), let patch = Self.goalPatch(for: choice, user: state.user) {
+            accountSettings.setGoal(patch, for: owner)
+        }
     }
 
     func retryGoal(_ owner: AccountBinding) -> DirectionProfileAction? {
@@ -31,8 +75,7 @@ extension DirectionLiveProfile {
             guard isCurrent(owner) else { return }
             let old = currentPreferences
             if old.goal != updated.goal {
-                let wire = Self.wireGoals.first { $0.0 == updated.goal }?.1
-                accountSettings.setGoal(wire, for: owner)
+                chooseGoal(updated.goal?.rawValue ?? "clear", owner: owner)
             }
             if old.anonymousUsage != updated.anonymousUsage { env.analytics.setOptIn(updated.anonymousUsage) }
             if old.crashReports != updated.crashReports { env.crashReporting.setEnabled(updated.crashReports) }

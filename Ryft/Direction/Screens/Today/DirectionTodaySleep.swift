@@ -6,14 +6,27 @@ struct DirectionTodaySleep: View {
     private let detail: Bool
     private let dayCaption: String?
     private let prototype: Bool
+    private let noNight: DirectionTodayNoNight?
     @ScaledMetric(relativeTo: .caption2) private var step = DirectionTodayMetrics.stageStep
     @ScaledMetric(relativeTo: .caption2) private var tickHeight = DirectionTodayMetrics.tickHeight
 
-    init(night: DirectionNightData, detail: Bool = false, dayCaption: String? = nil, prototype: Bool = true) {
+    init(night: DirectionNightData, detail: Bool = false, dayCaption: String? = nil, prototype: Bool = true,
+         noNight: DirectionTodayNoNight? = nil) {
         self.detail = detail
         self.night = night
         self.dayCaption = dayCaption
         self.prototype = prototype
+        self.noNight = noNight
+    }
+
+    /// Spec §2.1: a morning without a night says so in words (never a bare dash); with the check-in offered, "Add sleep".
+    static func showsNoNight(_ noNight: DirectionTodayNoNight?, night: DirectionNightData) -> Bool {
+        noNight != nil && !night.hasMeasurements
+    }
+
+    /// The card opens Add sleep when it offers it, else the Sleep detail.
+    static func route(_ noNight: DirectionTodayNoNight?, night: DirectionNightData) -> DirectionRoute {
+        showsNoNight(noNight, night: night) && noNight == .checkInOffered ? .addSleep : .sleepDetail
     }
 
     var body: some View {
@@ -26,25 +39,49 @@ struct DirectionTodaySleep: View {
                 }
                 .padding(.trailing, DirectionTodayMetrics.bedtimeTrailing - DirectionTodayMetrics.sleepTrailing)
                 .frame(minHeight: DirectionTodayMetrics.sleepTitleSlot, alignment: .top)
-                measurements
-                    .padding(.leading, -DirectionTodayMetrics.scoreOutset)
-                    .frame(minHeight: DirectionTodayMetrics.sleepScoreSlot, alignment: .topLeading)
-                if detail {
-                    if night.estimated { Text("live_estimated_sleep", tableName: "Direction").directionText(.caption) }
-                    if !night.stages.isEmpty { stages }
-                } else if night.stages.isEmpty {
-                    emptyChart
+                if !detail, Self.showsNoNight(noNight, night: night) {
+                    noNightContent
                 } else {
-                    stages
+                    content
                 }
             }
             .padding(.leading, DirectionTodayMetrics.cardInset)
             .padding(.trailing, DirectionTodayMetrics.sleepTrailing)
             .padding(.top, DirectionSpacing.cardPadding)
-            .frame(minHeight: DirectionTodayMetrics.sleepHeight, alignment: .topLeading)
+            // Without a night the card closes up (spec §0.3), as the no-device Today's sleep card does (139:1231).
+            .frame(minHeight: !detail && Self.showsNoNight(noNight, night: night) ? nil : DirectionTodayMetrics.sleepHeight,
+                   alignment: .topLeading)
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    private var noNightContent: some View {
+        VStack(alignment: .leading, spacing: DirectionSpacing.cardGap) {
+            Text("no_sleep_recorded", tableName: "Direction").directionText(.cardTitle)
+            if noNight == .checkInOffered {
+                Text("add_sleep", tableName: "Direction").directionText(.labelStrong)
+                    .frame(minWidth: DirectionNoDeviceMetrics.sleepActionWidth, minHeight: DirectionHeight.actionPill)
+                    .background(DirectionColor.volt, in: Capsule())
+            }
+        }
+        .padding(.bottom, DirectionSpacing.cardPadding)
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            measurements
+                .padding(.leading, -DirectionTodayMetrics.scoreOutset)
+                .frame(minHeight: DirectionTodayMetrics.sleepScoreSlot, alignment: .topLeading)
+            if detail {
+                if night.estimated { Text("live_estimated_sleep", tableName: "Direction").directionText(.caption) }
+                if !night.stages.isEmpty { stages }
+            } else if night.stages.isEmpty {
+                emptyChart
+            } else {
+                stages
+            }
+        }
     }
 
     var measurements: some View {
@@ -76,7 +113,7 @@ struct DirectionTodaySleep: View {
         if detail, let first = night.ticks.first, let last = night.ticks.last {
             return DirectionDetailFormat.text("percent_range", DirectionDetailFormat.clock(first), DirectionDetailFormat.clock(last))
         }
-        return night.bedBy.map { DirectionDetailFormat.text("bed_by_time", DirectionDetailFormat.clock($0)) }
+        return night.bedBy.map { DirectionDetailFormat.text("bed_by_time", locale: locale, DirectionDetailFormat.clock($0)) }
     }
 
     private var stages: some View {
