@@ -200,14 +200,22 @@ struct DirectionTodayCheckInOfferTests {
                               locale: Locale(identifier: "en"))
     }
 
-    /// Add sleep's Save with 23:00 to 07:00, through the page's own save.
-    private func addSleep(_ rig: DirectionProfileTestRig) throws {
+    /// Add sleep's Save with 23:00 to 07:00, through the page's own save. Returns the night's length: 8 h, except on a
+    /// DST night in the host's zone (trap 14), so tests compare against it, never against a fixed 8 h.
+    @discardableResult
+    private func addSleep(_ rig: DirectionProfileTestRig) throws -> Duration {
         let model = entries(rig).makeSleep(day: rig.clock.now())
         let night = try #require(SleepDialMath.compose(wakeDay: model.targetDay, bed: 23 * 60, wake: 7 * 60,
                                                       timeZone: rig.state.pickerDayBoundary.phoneCalendar.timeZone))
         model.bed = night.bedtime
         model.wake = night.wakeTime
         try #require(DirectionLiveAddSleep.save(model, quality: .ok, isCurrent: { true }))
+        return Self.length(night)
+    }
+
+    /// Whole minutes between bed and wake, as Today rounds them.
+    private static func length(_ night: (bedtime: Date, wakeTime: Date)) -> Duration {
+        .seconds(Int(night.wakeTime.timeIntervalSince(night.bedtime) / 60) * 60)
     }
 
     /// The Today tab as the shell renders it from `pages`.
@@ -229,13 +237,13 @@ struct DirectionTodayCheckInOfferTests {
         let before = try #require(reads.pages(today: rig.screens.today, recoveryCheckin: rig.screens.recoveryCheckin))
         try #require(!before.today.night.hasMeasurements && before.today.noNight == .checkInOffered)
 
-        try addSleep(rig)
+        let length = try addSleep(rig)
         let pages = try #require(reads.pages(today: rig.screens.today, recoveryCheckin: rig.screens.recoveryCheckin))
-        #expect(pages.today.night.duration == .seconds(8 * 3_600))
+        #expect(pages.today.night.duration == length)
         #expect(pages.today.night.ticks.first == DateComponents(hour: 23, minute: 0))
         #expect(pages.today.night.ticks.last == DateComponents(hour: 7, minute: 0))
-        #expect(pages.sleep.night.duration == .seconds(8 * 3_600))
-        let hours = DirectionDetailFormat.duration(.seconds(8 * 3_600), locale: Locale(identifier: "en"))
+        #expect(pages.sleep.night.duration == length)
+        let hours = DirectionDetailFormat.duration(length, locale: Locale(identifier: "en"))
         var route: DirectionRoute?
         try await HostedWindow.run(width: 393, height: 852, today(pages, reads: reads) { route = $0 }) { window in
             try await window.wait("Sleep card") { window.nodes().contains { $0.identifier == "direction.today.sleep" } }
@@ -286,10 +294,10 @@ struct DirectionTodayCheckInOfferTests {
         #expect(offered.checkIn == .due && offered.canAddSleep && offered.night == nil)
 
         try #require(entries(rig).makeCheckIn()).skip()
-        try addSleep(rig)
+        let length = try addSleep(rig)
         let page = try #require(entries(rig).readings(day: rig.clock.now(), calendar: calendar))
         #expect(page.checkIn == .skipped && page.canAddSleep)
-        #expect(page.night?.minutes == 8 * 60)
+        #expect(page.night.map { Duration.seconds($0.minutes * 60) } == length)
         let flagOffPath = try #require(reads.pages(today: rig.screens.today, recoveryCheckin: store, hasTracker: false))
         #expect(flagOffPath.today.noNight == nil && !flagOffPath.today.night.hasMeasurements)
     }
@@ -385,12 +393,14 @@ struct DirectionTodayCheckInOfferTests {
     @Test(arguments: [false, true])
     func anAddedNightHoldsAcrossARelaunchOnTheSignedInPath(synced: Bool) async throws {
         let disk = try relaunchFolder()
+        let length: Duration
         do {
             let first = Launch(file: disk.file, defaults: disk.defaults, now: disk.now)
             let reads = await first.morning()
             let model = first.entries.makeSleep(day: first.clock.now())
             let night = try #require(SleepDialMath.compose(wakeDay: model.targetDay, bed: 23 * 60, wake: 7 * 60,
                                                           timeZone: first.state.pickerDayBoundary.phoneCalendar.timeZone))
+            length = Self.length(night)
             if synced {
                 try #require(first.env.activities.saveSleep(day: model.targetDay, bed: night.bedtime, wake: night.wakeTime) != nil)
             } else {
@@ -398,17 +408,17 @@ struct DirectionTodayCheckInOfferTests {
                 model.wake = night.wakeTime
                 try #require(DirectionLiveAddSleep.save(model, quality: .ok, isCurrent: { true }))
             }
-            #expect(first.today(reads)?.night.duration == .seconds(8 * 3_600))
+            #expect(first.today(reads)?.night.duration == length)
             await first.env.uploader.flush(userInitiated: true)
             #expect((first.api.activitySource.sleepPuts[model.targetDay] != nil) == synced)
-            #expect(first.today(reads)?.night.duration == .seconds(8 * 3_600))
+            #expect(first.today(reads)?.night.duration == length)
         }
         let relaunched = Launch(file: disk.file, defaults: disk.defaults, now: disk.now)
         let reads = await relaunched.morning()
         let saved = try #require(relaunched.env.activities.manualSleep(onDay: reads.key))
         #expect(saved.localOnly == !synced && !saved.needsUpload)
         let today = try #require(relaunched.today(reads))
-        #expect(today.night.duration == .seconds(8 * 3_600))
+        #expect(today.night.duration == length)
         #expect(today.night.ticks.first == DateComponents(hour: 23, minute: 0) && today.night.ticks.last == DateComponents(hour: 7, minute: 0))
     }
 
