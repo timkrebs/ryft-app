@@ -15,6 +15,11 @@ enum DirectionLiveSyncLine {
                       readFailed: (state.refreshInputs[.today]?.consecutiveFailures ?? 0) > 0)
     }
 
+    /// The system pull control already shows routine progress. Value preservation still uses the raw line.
+    static func bannerInput(_ raw: DirectionSyncLine?, pulling: Bool) -> DirectionSyncLine? {
+        pulling && raw?.kind == .updating ? nil : raw
+    }
+
     /// One indicator (owner, 2026-12-15): offline and an error win, then a real catch-up, then a routine update.
     static func merge(_ line: DirectionSyncLine?, catchUp: DirectionCatchUpData?) -> DirectionSyncLine? {
         switch line?.kind {

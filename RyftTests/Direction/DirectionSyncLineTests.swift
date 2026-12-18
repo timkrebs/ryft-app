@@ -8,6 +8,21 @@ import Testing
 struct DirectionSyncLineTests {
     private let clock = TestClock(now: MockData.today)
 
+    @Test func pullHidesOnlyRoutineProgress() {
+        let date = clock.now()
+        let updating = DirectionSyncLine.updating(lastSynced: date)
+        #expect(DirectionLiveSyncLine.bannerInput(updating, pulling: true) == nil)
+        #expect(DirectionLiveSyncLine.bannerInput(updating, pulling: false) == updating)
+        for line in [DirectionSyncLine.offline(lastSynced: date), .error(lastSynced: date), .catchingUp(syncedTo: date, fraction: 0.5)] {
+            #expect(DirectionLiveSyncLine.bannerInput(line, pulling: true) == line)
+        }
+    }
+
+    @Test func bannerUsesStateSwapOnlyUnderReduceMotion() {
+        #expect(DirectionMotion.banner(reduceMotion: true) == DirectionMotion.stateSwap)
+        #expect(DirectionMotion.banner(reduceMotion: false) == DirectionMotion.banner)
+    }
+
     @Test func shortSyncNeverShowsUpdating() {
         var presenter = DirectionSyncLinePresenter()
         let cached = DirectionSyncLine.synced(clock.now().addingTimeInterval(-60))

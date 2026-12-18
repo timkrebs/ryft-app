@@ -116,13 +116,19 @@ extension EnvironmentValues {
 /// The banner's place below a page title. Outside the live shell a Today fixture's catch-up still draws.
 struct DirectionSyncBannerSlot: View {
     @Environment(\.directionSyncHeader) private var syncHeader
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var fallback: DirectionCatchUpData?
     var edge: Edge.Set = .bottom
 
+    /// The banner slides in and out (§0.5 `banner`; a fade under Reduce Motion) only inside the live shell's animated
+    /// presenter change (`DirectionLiveShell.updateSyncLine`), so the cards below move with it. Any other removal (an
+    /// account switch, a dismissed cover) has no animation and is immediate.
     var body: some View {
         let banner = syncHeader != nil ? syncHeader?.banner : fallback.map { DirectionSyncLine.catchingUp(syncedTo: $0.syncedTo, fraction: $0.fraction) }
         if let banner {
-            DirectionCatchUpBanner(line: banner, now: syncHeader?.now ?? { .now }).padding(edge, DirectionSpacing.cardGap)
+            DirectionCatchUpBanner(line: banner, now: syncHeader?.now ?? { .now })
+                .padding(edge, DirectionSpacing.cardGap)
+                .transition(DirectionMotion.bannerTransition(reduceMotion: reduceMotion))
         }
     }
 }

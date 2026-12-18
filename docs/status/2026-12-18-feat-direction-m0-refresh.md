@@ -1,0 +1,37 @@
+## feat/direction-m0-refresh: pull to refresh that feels fluid (package M, slice M0)
+
+PR: not yet opened (device first; branch `feat/direction-m0-refresh`, base `origin/main` d8620e79, which includes #251).
+
+**Cause** (measured before the change): S's pull was a custom overscroll detector. Nothing followed the finger, and
+the refresh and haptic fired only on release. The page bounced straight back while about 1.2 s of refresh work ran on
+the main thread, and then the banner appeared without animation and pushed the cards down.
+
+**Done**
+- The system `.refreshable` on every Direction pull: rubber band, an indicator that follows the finger, a trigger
+  mid-drag. Refresh work waits until the finger is up (`DirectionPullGate`). The page holds while the refresh runs
+  (capped at 3 s) and settles with the system's own animation.
+- One light haptic per pull at the trigger (§0.6), through `sensoryFeedback`. The VoiceOver "Refresh" gives none.
+- One indicator: while the system spinner shows, the banner hides its routine "Updating". Offline, error and catch-up
+  still show. Values on screen are still kept during the refresh (`preserve` reads the raw line).
+- The banner slides in and out with §0.5 `banner` (0.25 s) only in the presenter's own change, so the cards below
+  move with it. Under Reduce Motion it is `state.swap` (a 0.2 s cross-fade). An account switch or a dismissed cover
+  removes it at once.
+- `Ryft/Direction/Design/DirectionMotion.swift`: the M token file, holding the tokens this slice uses (`stateSwap`,
+  `banner`, `collapse`).
+- Measurement tools: Debug-only `-RyftFrameLog YES` (`DebugFrameLog`, os_log category `perf`), and the opt-in
+  `DirectionPullPerformanceUITests`.
+
+**Numbers** (simulator, iPhone 17 Pro, iOS 27.2, demo Today, XCUITest slow pull, 5 pulls). Before: 52 hitches and
+1.58 s of hitch time per pull. After: 41 hitches and 1.09 s. Control (a short pull with no refresh, which is
+XCUITest's own overhead): 13–14 hitches and 0.4 s in both runs. After the change, the remaining stall sits under the
+held spinner and not in the bounce-back, and it ends about 2.5 s after the trigger, where it used to trail for up to
+6 s.
+
+**Open**
+- About 0.7 s of main-thread work per refresh remains (the live root recomputes on every observable change): a job
+  for package M with performance-profiler (§0.5 rule 5).
+- `DirectionValueMotion.animation` (numbers, 0.24 s) is not yet §0.5's `value.change` (0.35 s ease-out). The other
+  §0.5 tokens come with the slices that use them.
+- Profile's own cover-header banner slides as well; Profile wasn't part of the owner's finding.
+
+**Verified only in the simulator and tests:** the feel, the haptic and the settle need the owner's iPhone (D1, D2).
