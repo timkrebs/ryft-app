@@ -302,6 +302,99 @@ struct DirectionTodayCheckInOfferTests {
         #expect(flagOffPath.today.noNight == nil && !flagOffPath.today.night.hasMeasurements)
     }
 
+    // MARK: The review of #257 (2026-12-18): one night per morning, and the stand-in's limits
+
+    /// Class 10: Today, Health's Sleep and a sleep Focus show the same added night; without a tracker Health is unchanged.
+    @Test func todayAndHealthShowTheSameAddedNight() async throws {
+        let rig = DirectionProfileTestRig(flags: [.recoveryCheckin: true])
+        let reads = await noNightMorning(rig)
+        let length = try addSleep(rig)
+        let health = try #require(reads.health(hasTracker: true))
+        let today = try #require(reads.pages(today: rig.screens.today, recoveryCheckin: rig.screens.recoveryCheckin, health: health)?.today)
+        #expect(today.night.duration == length && health.sleepDuration == length)
+        #expect(health.sleepBars.last.map { $0 > 0 } == true)
+        var user = MockData.user
+        user.goalDetail = "strength"
+        user.focusMetrics = ["sleep"]
+        let focus = try #require(DirectionLiveMeasurements.focus(user: user, health: health, locale: Locale(identifier: "en")))
+        #expect(focus.metric == .sleep && focus.reading.value != nil)
+        #expect(reads.health(hasTracker: false)?.sleepDuration == nil)
+    }
+
+    /// Class 2: a provisional row during a tracker sync has no `no_night`, so an added night never stands in for the
+    /// night still arriving, on Today or in Health.
+    @Test func anAddedNightDoesNotStandInOnAProvisionalRow() async throws {
+        let rig = DirectionProfileTestRig(flags: [.recoveryCheckin: true])
+        let reads = await noNightMorning(rig)
+        try addSleep(rig)
+        rig.state.today = DayDetail(score: DailyScore(day: reads.key, strain: 3.2, computedAt: rig.clock.now(), scoringState: .pending),
+                                    sleep: nil, workouts: [])
+        let today = try #require(reads.pages(today: rig.screens.today, recoveryCheckin: rig.screens.recoveryCheckin)?.today)
+        #expect(today.night.duration == nil && today.night.ticks.isEmpty)
+        #expect(reads.health(hasTracker: true)?.sleepDuration == nil)
+    }
+
+    /// Class 2: while the sync line says updating, deleting the added night shows at once; a provisional drop with the
+    /// entry unchanged still keeps the visible page.
+    @Test func deletingAnAddedNightShowsAtOnceDuringASync() async throws {
+        let rig = DirectionProfileTestRig(flags: [.recoveryCheckin: true])
+        let reads = await noNightMorning(rig)
+        try addSleep(rig)
+        let entered = try #require(reads.standInNight(hasTracker: true))
+        let shown = try #require(reads.pages(today: rig.screens.today, recoveryCheckin: rig.screens.recoveryCheckin))
+        let shownHealth = reads.health(hasTracker: true)
+        try #require(shown.today.night.duration != nil && shownHealth?.sleepDuration != nil)
+        var display = DirectionLiveDayPresentation()
+        display.remember(shown, health: shownHealth, key: reads.key, entered: entered)
+
+        rig.env.activities.removeSleep(day: reads.key)
+        #expect(reads.standInNight(hasTracker: true) == nil)
+        let after = reads.pages(today: rig.screens.today, recoveryCheckin: rig.screens.recoveryCheckin)
+        let afterHealth = reads.health(hasTracker: true)
+        let page = display.resolve(after, key: reads.key, preserve: true, entered: reads.standInNight(hasTracker: true))
+        #expect(page?.today.night.duration == nil)
+        #expect(display.resolveHealth(afterHealth, key: reads.key, preserve: true, entered: nil)?.sleepDuration == nil)
+        // The same loss with the entry unchanged is a provisional read: the visible page stays.
+        #expect(display.resolve(after, key: reads.key, preserve: true, entered: entered)?.today.night.duration != nil)
+    }
+
+    /// Second review (high, class 2): a no_night morning that turns into a pending row during a sync drops the entered
+    /// night on Today and in Health alike; Health doesn't keep it through the preserved layout.
+    @Test func aMorningThatTurnsPendingDuringASyncDropsTheNightOnTodayAndHealthAlike() async throws {
+        let rig = DirectionProfileTestRig(flags: [.recoveryCheckin: true])
+        let reads = await noNightMorning(rig)
+        try addSleep(rig)
+        var display = DirectionLiveDayPresentation()
+        let shownHealth = reads.health(hasTracker: true)
+        try #require(shownHealth?.sleepDuration != nil)
+        display.remember(reads.pages(today: rig.screens.today, recoveryCheckin: rig.screens.recoveryCheckin), health: shownHealth,
+                         key: reads.key, entered: reads.standInNight(hasTracker: true))
+
+        rig.state.today = DayDetail(score: DailyScore(day: reads.key, strain: 3.2, computedAt: rig.clock.now(), scoringState: .pending),
+                                    sleep: nil, workouts: [])
+        let entered = reads.standInNight(hasTracker: true)
+        #expect(entered == nil)
+        let page = display.resolve(reads.pages(today: rig.screens.today, recoveryCheckin: rig.screens.recoveryCheckin), key: reads.key,
+                                   preserve: true, entered: entered)
+        let health = display.resolveHealth(reads.health(hasTracker: true), key: reads.key, preserve: true, entered: entered)
+        #expect(page?.today.night.duration == nil && health?.sleepDuration == nil)
+    }
+
+    /// Second review (medium): after midnight, yesterday's entered night stays in the week's sleep bars.
+    @Test func yesterdaysAddedNightStaysInTheWeeksSleepBars() async throws {
+        let rig = DirectionProfileTestRig(flags: [.recoveryCheckin: true])
+        let reads = await noNightMorning(rig)
+        let yesterday = DayFormat.string(from: DayFormat.shift(reads.day, days: -1, calendar: reads.calendar), calendar: reads.calendar)
+        var row = DailyScore(day: yesterday, strain: 5)
+        row.recoveryMissing = .noNight
+        rig.state.history = [row]
+        let night = try #require(SleepDialMath.compose(wakeDay: yesterday, bed: 23 * 60, wake: 7 * 60, timeZone: reads.calendar.timeZone))
+        try #require(rig.env.activities.saveSleep(day: yesterday, bed: night.bedtime, wake: night.wakeTime, localOnly: true) != nil)
+        let bars = try #require(reads.health(hasTracker: true)?.sleepBars)
+        #expect(bars.count == DirectionLiveMeasurements.historyDays && bars[bars.count - 2] > 0)
+        #expect(reads.health(hasTracker: false)?.sleepBars.isEmpty != false)
+    }
+
     // MARK: Across a relaunch, on the signed-in (non-demo) path (owner, 2026-12-18 09:20)
 
     /// One launch of the app graph, signed in, never demo, on the store file and the defaults a relaunch reopens. The
