@@ -64,7 +64,7 @@ private struct DirectionTabShell: View {
     @State private var localSelection = DirectionTab.today
     @State private var startsWorkoutOnDismiss = false
     @State private var logsActivity = false
-    @State private var showsWorkoutStart = false
+    @State private var workoutStartPresentation: UUID?
     @State private var afterActivityPicker: (() -> Void)?
     private var active: DirectionTab {
         get { selection?.wrappedValue ?? localSelection }
@@ -185,7 +185,7 @@ private struct DirectionTabShell: View {
                 let choose = afterActivityPicker
                 afterActivityPicker = nil
                 logsActivity = false
-                showsWorkoutStart = false
+                workoutStartPresentation = nil
                 choose?()
             }) { route in
                 statePage(route, visible: true)
@@ -380,7 +380,7 @@ private struct DirectionTabShell: View {
         return {
             if train?.resume == nil, workoutStart != nil {
                 logsActivity = false
-                showsWorkoutStart = true
+                workoutStartPresentation = UUID()
                 pendingCover = .selectActivity
             } else {
                 startsWorkoutOnDismiss = true
@@ -462,14 +462,17 @@ private struct DirectionTabShell: View {
                         leaveActivityPicker { input.choose(id, log) }
                     }
                 }, close: { leaveActivityPicker() })
-                    .accessibilityHidden(showsWorkoutStart)
-                if showsWorkoutStart, let workoutStart {
+                    .accessibilityHidden(workoutStartPresentation != nil)
+                    .allowsHitTesting(workoutStartPresentation == nil)
+                if let presentation = workoutStartPresentation, let workoutStart {
                     DirectionWorkoutStart(data: .init(plan: workoutStart.plan, last: workoutStart.last,
                                                       startPlan: { leaveActivityPicker(workoutStart.startPlan) },
                                                       repeatLast: { leaveActivityPicker(workoutStart.repeatLast) },
                                                       startEmpty: { leaveActivityPicker(workoutStart.startEmpty) }, onOpen: workoutStart.onOpen)) {
                         setWorkoutStart(false)
                     }
+                    // Reopening during the fade must get a fresh start decision and task.
+                    .id(presentation)
                     .transition(.opacity)
                 }
             }
@@ -479,7 +482,7 @@ private struct DirectionTabShell: View {
     }
 
     private func setWorkoutStart(_ shown: Bool) {
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.20)) { showsWorkoutStart = shown }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.20)) { workoutStartPresentation = shown ? UUID() : nil }
     }
 
     private func leaveActivityPicker(_ action: (() -> Void)? = nil) {

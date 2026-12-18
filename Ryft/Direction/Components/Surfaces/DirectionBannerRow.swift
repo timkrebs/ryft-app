@@ -73,16 +73,20 @@ struct DirectionBannerSurface<Icon: View, Content: View>: View {
     private let tile: Color
     private let icon: Icon
     private let content: Content
+    private let stacked: Bool
 
-    init(tint: Color, tile: Color, @ViewBuilder icon: () -> Icon, @ViewBuilder content: () -> Content) {
+    init(tint: Color, tile: Color, stacked: Bool = false, @ViewBuilder icon: () -> Icon, @ViewBuilder content: () -> Content) {
         self.tint = tint
         self.tile = tile
+        self.stacked = stacked
         self.icon = icon()
         self.content = content()
     }
 
     var body: some View {
-        HStack(spacing: DirectionSurfaceMetrics.tileGap) {
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: DirectionSurfaceMetrics.tileGap))
+            : AnyLayout(HStackLayout(spacing: DirectionSurfaceMetrics.tileGap))
+        layout {
             icon
                 .foregroundStyle(tint)
                 .frame(width: DirectionSurfaceMetrics.bannerTile, height: DirectionSurfaceMetrics.bannerTile)

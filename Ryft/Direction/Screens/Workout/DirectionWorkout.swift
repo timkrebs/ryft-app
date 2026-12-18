@@ -41,6 +41,7 @@ struct DirectionWorkout: View {
                     } else {
                         workout(at: context.date)
                             .accessibilityHidden(sheet != nil)
+                            .allowsHitTesting(sheet == nil)
                             .transition(.opacity)
                         if let sheet {
                             DirectionWorkoutShade { dismiss(sheet) }.transition(.opacity)
@@ -54,6 +55,10 @@ struct DirectionWorkout: View {
             }
         }
         .directionCoverSurface()
+        .onChange(of: catalog.rows.map(\.id), initial: true) { _, ids in
+            let available = Set(ids)
+            selected.removeAll { !available.contains($0) }
+        }
     }
 
     private func workout(at date: Date) -> some View {
@@ -127,10 +132,13 @@ struct DirectionWorkout: View {
 
     @ViewBuilder private var strength: some View {
         HStack(spacing: 9) {
-            DirectionMetricTile("workout_heart_rate", icon: .heart, value: data.heartRate.map(String.init) ?? "—",
-                                unit: data.heartRate == nil ? "" : "bpm", delta: "", state: nil)
+            if let heartRate = data.heartRate {
+                DirectionMetricTile("workout_heart_rate", icon: .heart, value: String(heartRate), unit: "bpm", delta: "", state: nil)
+                    .accessibilityIdentifier("direction.workout.heartRate")
+            }
             DirectionMetricTile("workout_volume", icon: .dumbbell, value: DirectionWorkoutFormat.number(data.volume, locale: locale),
                                 unit: "kg", delta: "", state: nil)
+                .accessibilityIdentifier("direction.workout.volume")
         }
         if let exercise = data.current {
             DirectionWorkoutSetCard(exercise: exercise, total: data.exercises.count, sync: data.sync, actions: actions) { open(.more) }
@@ -198,7 +206,7 @@ struct DirectionWorkout: View {
     }
 
     private var allDone: some View {
-        DirectionCard(radius: 20) {
+        DirectionCard {
             HStack(spacing: 12) {
                 DirectionIconView(.check, size: 18)
                     .frame(width: 36, height: 36)
@@ -223,6 +231,7 @@ struct DirectionWorkout: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("direction.workout.addAfterCompletion")
             }
             .padding(.horizontal, 14)
             .frame(minHeight: 60)
@@ -253,15 +262,14 @@ struct DirectionWorkout: View {
     }
 
     private var counts: String {
-        DirectionWorkoutFormat.text("workout_counts", locale: locale, DirectionWorkoutFormat.exerciseCount(data.exercises.count, locale: locale),
-                                    DirectionWorkoutFormat.setCount(data.checked, locale: locale))
+        DirectionWorkoutFormat.counts(exercises: data.exercises.count, sets: data.checked, locale: locale)
     }
 
     private func overlay(_ item: DirectionWorkoutSheet, at date: Date, height: CGFloat) -> some View {
         DirectionWorkoutOverlay(title(item), subtitle: item == .finish && data.canFinish
             ? Text(String(DirectionWorkoutFormat.text("workout_finish_detail", locale: locale, Int(max(0, data.elapsed(date)) / 60), counts))) : nil,
             height: min(height, sheetHeight(item)), dim: false, scrolling: item != .picker && item != .replace,
-            headerBottom: item == .finish && data.canFinish ? 24 : 16,
+            headerBottom: item == .finish && data.canFinish ? 24 : 16, contentBottom: item == .picker || item == .replace ? 0 : 8,
             close: { dismiss(item) }) {
                 sheetContent(item, date: date)
             }
@@ -270,12 +278,11 @@ struct DirectionWorkout: View {
     }
 
     private func sheetHeight(_ item: DirectionWorkoutSheet) -> CGFloat {
-        if item == .picker {
-            if catalog.loading && catalog.rows.isEmpty && !catalog.offline { return 513 }
-            if catalog.matching(query).isEmpty { return 363 }
-            return catalog.offline ? 674 : 646
-        }
-        return item.height(canFinish: data.canFinish)
+        guard item == .picker || item == .replace else { return item.height(canFinish: data.canFinish) }
+        if catalog.showsLoading { return 513 }
+        let noticeHeight: CGFloat = catalog.offline || catalog.refreshFailed ? 28 : 0
+        if item == .picker, catalog.matching(query).isEmpty, selected.isEmpty { return 363 + noticeHeight }
+        return item.height(canFinish: data.canFinish) + noticeHeight
     }
 
     @ViewBuilder private func sheetContent(_ item: DirectionWorkoutSheet, date: Date) -> some View {
@@ -292,13 +299,12 @@ struct DirectionWorkout: View {
             }
         case .picker, .replace:
             DirectionWorkoutPicker(catalog: catalog, replacing: item == .replace ? data.current : nil, query: $query,
-                                   selected: $selected, alsoChangePlan: $alsoChangePlan) { id in
+                                   selected: $selected, alsoChangePlan: $alsoChangePlan, addFailed: failed) { id in
                 guard let current = data.current else { return }
                 actions.replace(current.id, id, alsoChangePlan)
                 open(nil)
             } add: {
-                actions.add(selected)
-                open(nil)
+                if actions.add(selected) { open(nil) } else { failed = true }
             } custom: {
                 open(.custom)
             }
@@ -334,6 +340,7 @@ struct DirectionWorkout: View {
                 DirectionActionButton(title: "workout_discard", fill: DirectionColor.strain.opacity(0.14), ink: DirectionColor.carbon,
                                       action: discard)
                     .disabled(data.finishing)
+                    .accessibilityIdentifier("direction.workout.discardEmpty")
                 DirectionQuietButton("workout_keep_going") { open(nil) }
                     .accessibilityIdentifier("direction.workout.keepGoing")
             }

@@ -2,6 +2,8 @@ import SwiftUI
 
 /// The cover and its callbacks are valid only for the controller and account that opened it.
 struct DirectionLiveWorkout: View {
+    private enum CatalogRefresh { case idle, loading, failed }
+
     private let controller: SessionController
     private let ownsAccount: (AppEnvironment) -> Bool
     @Environment(\.appEnvironment) private var env
@@ -12,8 +14,7 @@ struct DirectionLiveWorkout: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var selected: UUID?
-    @State private var refreshCatalog = false
-    @State private var loadingCatalog = false
+    @State private var refreshCatalog = CatalogRefresh.idle
     @State private var showsEffort = false
     @State private var effort: SessionRPEModel?
 
@@ -45,10 +46,10 @@ struct DirectionLiveWorkout: View {
                 if phase == .background { controller.pause() } else if phase == .active { controller.resume() }
             }
             .task(id: refreshCatalog) {
-                guard refreshCatalog, isCurrent else { return }
-                if train.sync.isOnline { await train.library.refresh() }
-                guard isCurrent else { return }
-                loadingCatalog = false
+                guard refreshCatalog == .loading, isCurrent else { return }
+                let failed = await adapter.refreshCatalog()
+                guard isCurrent, !Task.isCancelled else { return }
+                refreshCatalog = failed ? .failed : .idle
             }
             .task(id: effortWorkoutID) { await prepareEffort() }
             .onChange(of: controller.advance) { _, advance in
@@ -115,7 +116,7 @@ struct DirectionLiveWorkout: View {
     }
 
     private func catalog(_ model: DirectionWorkoutAdapter) -> DirectionWorkoutCatalog {
-        model.catalog(loading: train.library.isLoading || loadingCatalog, offline: !train.sync.isOnline)
+        model.catalog(loading: refreshCatalog == .loading, offline: !train.sync.isOnline, refreshFailed: refreshCatalog == .failed)
     }
 
     private func actions(_ model: DirectionWorkoutAdapter) -> DirectionWorkoutActions {
@@ -127,9 +128,8 @@ struct DirectionLiveWorkout: View {
             train.close()
         }
         actions.picker = {
-            guard isCurrent, !refreshCatalog else { return }
-            loadingCatalog = true
-            refreshCatalog = true
+            guard isCurrent else { return }
+            refreshCatalog = .loading
         }
         actions.finish = {
             Task {
@@ -194,7 +194,8 @@ struct DirectionWorkoutAdapter {
     var data: DirectionWorkoutData {
         let session = controller.session
         let rows = controller.exercises.enumerated().map { index, exercise in exerciseData(exercise, index: index) }
-        return DirectionWorkoutData(title: session.title, exercises: rows, currentID: current?.id, elapsed: {
+        let title = directionWorkoutTitle(session.title, planDayID: session.planDayId, locale: locale)
+        return DirectionWorkoutData(title: title, exercises: rows, currentID: current?.id, elapsed: {
             guard ownsCover() else { return 0 }
             return max(0, controller.elapsed(at: session.endedAt ?? $0))
         }, heartRate: nil, volume: session.checkedVolumeKg, checked: session.completedSetCount, allDone: controller.isAllDone,
@@ -214,7 +215,9 @@ struct DirectionWorkoutAdapter {
                                        current: !set.isCompleted && set.id == active, focus: focus == .kg ? .weight : focus == .reps ? .reps : nil,
                                        buffer: controller.buffer.replacingOccurrences(of: ".", with: locale.decimalSeparator ?? "."), storedValue: stored)
         }
-        return DirectionWorkoutExercise(id: exercise.id, catalogID: exercise.exerciseId, title: exercise.name, position: index + 1,
+        let catalogEntry = library.exercise(id: exercise.exerciseId)
+        let title = catalogEntry.flatMap { $0.isCustom ? nil : exerciseName($0) } ?? exercise.name
+        return DirectionWorkoutExercise(id: exercise.id, catalogID: exercise.exerciseId, title: title, position: index + 1,
                                         notes: exercise.notes, restSeconds: exercise.restSec,
                                         showsWeight: exercise.loadType == .weight || exercise.loadType == .bodyweight,
                                         lastWeight: last?.weightKg, lastReps: last?.reps, sets: sets, canReplace: controller.canReplace(exercise),
@@ -230,20 +233,43 @@ struct DirectionWorkoutAdapter {
         }
     }
 
-    func catalog(loading: Bool, offline: Bool) -> DirectionWorkoutCatalog {
-        let recent = Set(controller.store.completedSessions().prefix(3)
-            .filter { controller.sync.owner(of: $0) == controller.openedAs.owner }
-            .flatMap { $0.exercises.map(\.exerciseId) })
+    func refreshCatalog() async -> Bool {
+        guard ownsCover(), controller.sync.isOnline else { return false }
+        await library.refresh()
+        return ownsCover() && !Task.isCancelled && library.error != nil
+    }
+
+    func catalog(loading: Bool, offline: Bool, refreshFailed: Bool = false) -> DirectionWorkoutCatalog {
+        guard ownsCover() else { return .init() }
         let exercises = library.exercises
+        let available = Set(exercises.map(\.id))
+        var seen: Set<UUID> = []
+        let recent = controller.store.completedSessions()
+            .filter { controller.sync.owner(of: $0) == controller.openedAs.owner }
+            .prefix(3).flatMap { $0.orderedExercises.map(\.exerciseId) }
+            .filter { available.contains($0) && seen.insert($0).inserted }.prefix(3)
+        let recentOrder = Dictionary(uniqueKeysWithValues: recent.enumerated().map { ($0.element, $0.offset) })
         let similar = current.flatMap { library.exercise(id: $0.exerciseId) }
             .map { ExerciseSimilarity.rank(for: $0, in: exercises).map(\.id) } ?? []
-        let rows = exercises.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }.map { exercise in
+        let sorted = exercises.sorted { lhs, rhs in
+            let a = recentOrder[lhs.id] ?? Int.max
+            let b = recentOrder[rhs.id] ?? Int.max
+            if a != b { return a < b }
+            return exerciseName(lhs).compare(exerciseName(rhs), options: [.caseInsensitive, .numeric], locale: locale) == .orderedAscending
+        }
+        let rows = sorted.map { exercise in
             let muscle = exercise.primaryMuscles.first
-            return DirectionWorkoutChoice(id: exercise.id, title: exercise.name, detail: muscle.map(muscleName) ?? "",
-                                          recent: recent.contains(exercise.id), similarRank: similar.firstIndex(of: exercise.id))
+            return DirectionWorkoutChoice(id: exercise.id, title: exerciseName(exercise), detail: muscle.map(muscleName) ?? "",
+                                          recent: recentOrder[exercise.id] != nil, similarRank: similar.firstIndex(of: exercise.id))
         }
         return DirectionWorkoutCatalog(rows: rows, muscles: Muscle.allCases.map { .init(id: $0.id, title: muscleName($0)) },
-                                       loading: loading, offline: offline)
+                                       loading: loading, offline: offline, refreshFailed: refreshFailed)
+    }
+
+    private func exerciseName(_ exercise: Exercise) -> String {
+        guard !exercise.isCustom else { return exercise.name }
+        let translated = locale.language.languageCode?.identifier == "de" ? exercise.nameDe : exercise.nameEn
+        return translated.isEmpty ? exercise.name : translated
     }
 
     private func muscleName(_ muscle: Muscle) -> String {
@@ -269,8 +295,11 @@ struct DirectionWorkoutAdapter {
             return .init(id: id, title: name, detail: detail)
         }
         let minutes = StrainFormat.minutes(end.timeIntervalSince(session.startedAt))
-        return DirectionWorkoutSummaryData(title: session.title, date: "\(date) · \(times)", minutes: minutes, effort: effort,
-                                           sets: local.completedSetCount, volume: session.volumeKg, records: records, scoring: session.strain == nil, sync: syncState, health: health)
+        let title = directionWorkoutTitle(session.title, planDayID: session.planDayId, locale: locale)
+        return DirectionWorkoutSummaryData(title: title, date: "\(date) · \(times)",
+                                           minutes: minutes, effort: effort,
+                                           sets: local.completedSetCount, volume: session.volumeKg, records: records,
+                                           scoring: session.strain == nil, sync: syncState, health: health)
     }
 
     private var canEdit: Bool { ownsCover() && controller.isUnderway }
@@ -312,9 +341,12 @@ struct DirectionWorkoutAdapter {
         result.move = { if canEdit { controller.move(from: $0, to: $1) } }
         result.undo = { if canEdit { controller.undoReplace() } }
         result.add = { ids in
-            guard canEdit else { return }
-            let rows = ids.compactMap { library.exercise(id: $0) }.compactMap { controller.add($0) }
-            if let first = rows.first { select(first.id) }
+            guard canEdit, !ids.isEmpty else { return false }
+            let exercises = ids.compactMap { library.exercise(id: $0) }.filter { !$0.archived }
+            guard let first = exercises.first.flatMap({ controller.add($0) }) else { return false }
+            for exercise in exercises.dropFirst() { controller.add(exercise) }
+            select(first.id)
+            return true
         }
         result.replace = { id, choice, alsoPlan in
             Task {
@@ -385,16 +417,21 @@ struct DirectionLiveWorkoutStart {
 
     var data: DirectionWorkoutStartData {
         let library = coordinator.library
-        let day = library.todayIsStale(now: now, calendar: calendar) ? nil : library.today?.day
-        let plan = day.map {
-            DirectionWorkoutFormat.text("workout_plan_info", locale: locale, $0.name,
-                                        DirectionWorkoutFormat.exerciseCount($0.exercises.count, locale: locale))
-        }
-        let last = library.cachedSessions().first.map {
-            let when = $0.startedAt.formatted(.dateTime.weekday(.wide).locale(locale))
-            return "\($0.title) · \(when)"
-        }
         let binding = coordinator.sync.binding
+        let day = isCurrent() && !library.todayIsStale(now: now, calendar: calendar) ? library.today?.day : nil
+        let previous = isCurrent() ? previousSession : nil
+        let plan = day.map {
+            let count = DirectionWorkoutFormat.exerciseCount($0.exercises.count, locale: locale)
+            let minutes = SessionEstimate.minutes(for: $0.exercises)
+            return minutes > 0 ? DirectionWorkoutFormat.text("workout_plan_estimated_info", locale: locale, $0.name, count, minutes)
+                : DirectionWorkoutFormat.text("workout_plan_info", locale: locale, $0.name, count)
+        }
+        let last = previous.map {
+            var weekday = Date.FormatStyle().weekday(.wide).locale(locale)
+            weekday.timeZone = calendar.timeZone
+            let title = directionWorkoutTitle($0.title, planDayID: $0.planDayId, locale: locale)
+            return "\(title) · \($0.startedAt.formatted(weekday))"
+        }
         return DirectionWorkoutStartData(plan: plan, last: last, startPlan: {
             guard isCurrent(), binding == coordinator.sync.binding, let day,
                   library.today?.day.id == day.id,
@@ -403,23 +440,47 @@ struct DirectionLiveWorkoutStart {
             coordinator.start(day: day)
         }, repeatLast: {
             Task {
-                guard isCurrent(), binding == coordinator.sync.binding else { return }
+                guard isCurrent(), binding == coordinator.sync.binding, let previous, admitsPreviousSession(previous.id) else { return }
                 if resumeIfActive() { return }
-                guard let session = await library.lastSession(), isCurrent(), binding == coordinator.sync.binding,
-                      !resumeIfActive() else { return }
+                guard let session = await library.session(id: previous.id) else { return }
+                // `SessionFactory.repeating` leaves out an exercise the phone doesn't know yet (a fresh sign-in, a library
+                // read still on its way): the choice would start without its exercises. Archived ones are known.
+                if coordinator.sync.isOnline, session.exercises.contains(where: { library.exercise(id: $0.exerciseId) == nil }) {
+                    await library.refresh()
+                }
+                guard isCurrent(), binding == coordinator.sync.binding, admitsPreviousSession(previous.id), !resumeIfActive() else { return }
                 coordinator.repeatSession(session)
             }
         }, startEmpty: {
             guard isCurrent(), binding == coordinator.sync.binding, !resumeIfActive() else { return }
             coordinator.startEmpty()
         }, onOpen: {
-            Task {
-                guard isCurrent(), binding == coordinator.sync.binding else { return }
-                if day == nil { _ = await library.refreshToday() }
-                guard isCurrent(), binding == coordinator.sync.binding, last == nil else { return }
-                _ = await library.sessionsRead(now: now)
+            let ownsStart: @MainActor () -> Bool = { isCurrent() && binding == coordinator.sync.binding }
+            guard ownsStart() else { return false }
+            if coordinator.sync.isOnline {
+                async let todayRead = day == nil ? library.refreshToday(isCurrent: ownsStart) : false
+                async let historyRead = previous == nil ? library.sessionsRead(now: now, isCurrent: ownsStart) : nil
+                _ = await (todayRead, historyRead)
             }
+            guard ownsStart(), !Task.isCancelled else { return false }
+            return (library.today != nil && !library.todayIsStale(now: coordinator.now, calendar: calendar))
+                || previousSession != nil
         })
+    }
+
+    private var previousSession: SessionSummary? {
+        coordinator.library.cachedSessions().first { admitsPreviousSession($0.id) }
+    }
+
+    private func admitsPreviousSession(_ id: UUID) -> Bool {
+        let sync = coordinator.sync
+        do {
+            guard let local = try sync.store.fetchStoredSession(id: id) else { return true }
+            guard let owner = sync.owner(of: local) else { return false }
+            return owner == sync.binding.owner && sync.store.readScope().admits(local)
+        } catch {
+            return false
+        }
     }
 
     private func resumeIfActive() -> Bool {
@@ -428,4 +489,17 @@ struct DirectionLiveWorkoutStart {
         coordinator.resume()
         return true
     }
+}
+
+private func directionWorkoutTitle(_ storedTitle: String, planDayID: UUID?, locale: Locale) -> String {
+    guard !storedTitle.isEmpty else { return DirectionWorkoutFormat.text("workout_title", locale: locale) }
+    guard planDayID == nil else { return storedTitle }
+    // SessionFactory persists the shared default in the app language at the time of creation.
+    // A session can still carry that name after the user switches languages.
+    let germanDefault = Bundle.main.localizedString(forKey: "Workout", value: nil, table: "Localizable",
+                                                    localizations: [Locale.Language(identifier: "de")])
+    if storedTitle == "Workout" || storedTitle == germanDefault {
+        return DirectionWorkoutFormat.text("workout_title", locale: locale)
+    }
+    return storedTitle
 }

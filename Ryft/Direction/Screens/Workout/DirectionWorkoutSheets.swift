@@ -7,10 +7,12 @@ struct DirectionWorkoutOverlay<Content: View>: View {
     private let dim: Bool
     private let scrolling: Bool
     private let headerBottom: CGFloat
+    private let contentBottom: CGFloat
     private let close: () -> Void
     private let content: Content
 
     init(_ title: Text, subtitle: Text? = nil, height: CGFloat, dim: Bool = true, scrolling: Bool = true, headerBottom: CGFloat = 16,
+         contentBottom: CGFloat = 8,
          close: @escaping () -> Void, @ViewBuilder content: () -> Content) {
         self.title = title
         self.subtitle = subtitle
@@ -18,6 +20,7 @@ struct DirectionWorkoutOverlay<Content: View>: View {
         self.dim = dim
         self.scrolling = scrolling
         self.headerBottom = headerBottom
+        self.contentBottom = contentBottom
         self.close = close
         self.content = content()
     }
@@ -46,7 +49,7 @@ struct DirectionWorkoutOverlay<Content: View>: View {
     }
 
     private var paddedContent: some View {
-        content.padding(.horizontal, 16).padding(.bottom, 8)
+        content.padding(.horizontal, 16).padding(.bottom, contentBottom)
     }
 
     private var header: some View {
@@ -63,6 +66,7 @@ struct DirectionWorkoutOverlay<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 4)
                 DirectionCircleButton(closeLabel: "close", action: close)
+                    .accessibilityIdentifier("direction.workout.sheet.close")
             }
             .padding(.leading, 22)
             .padding(.trailing, 18)
@@ -150,6 +154,7 @@ struct DirectionWorkoutMore: View {
                         Button(action: discard) {
                             DirectionWorkoutRow(icon: .x, title: Text("workout_discard", tableName: "Direction"), destructive: true, height: 62)
                         }
+                        .accessibilityIdentifier("direction.workout.more.discard")
                     }
                 }
             }
@@ -166,6 +171,7 @@ struct DirectionWorkoutMore: View {
                         Button(action: remove) {
                             DirectionWorkoutRow(icon: .x, title: Text("workout_remove_exercise", tableName: "Direction"), destructive: true, height: 62)
                         }
+                        .accessibilityIdentifier("direction.workout.more.remove")
                     }
                 }
             }
@@ -183,6 +189,7 @@ struct DirectionWorkoutMore: View {
             DirectionWorkoutRow(icon: icon, title: Text(title, tableName: "Direction"), value: value,
                                 trailing: .right, height: 62)
         }
+        .accessibilityIdentifier("direction.workout.more.\(destination)")
     }
 }
 
@@ -254,6 +261,7 @@ struct DirectionWorkoutReorder: View {
 struct DirectionWorkoutStart: View {
     let data: DirectionWorkoutStartData
     let close: () -> Void
+    @State private var resolved = false
 
     init(data: DirectionWorkoutStartData, close: @escaping () -> Void) {
         self.data = data
@@ -262,22 +270,35 @@ struct DirectionWorkoutStart: View {
 
     var body: some View {
         GeometryReader { proxy in
-            DirectionWorkoutOverlay(Text("workout_start", tableName: "Direction"), height: min(312, proxy.size.height), close: close) {
+            let choiceHeight: CGFloat = data.plan != nil && data.last != nil ? 312 : data.hasChoices ? 232 : 152
+            DirectionWorkoutOverlay(Text("workout_start", tableName: "Direction"), height: min(choiceHeight, proxy.size.height),
+                                    close: { resolve(close) }) {
                 VStack(spacing: 12) {
-                    row("workout_from_plan", detail: data.plan.map { Text(String($0)) } ?? Text("workout_no_plan", tableName: "Direction"),
-                        action: data.startPlan)
-                        .disabled(data.plan == nil)
-                        .accessibilityIdentifier("direction.workout.startPlan")
-                    row("workout_repeat", detail: data.last.map { Text(String($0)) } ?? Text("workout_no_last", tableName: "Direction"),
-                        action: data.repeatLast)
-                        .disabled(data.last == nil)
-                        .accessibilityIdentifier("direction.workout.repeatLast")
-                    row("workout_empty_session", detail: Text("workout_empty_session_detail", tableName: "Direction"), action: data.startEmpty)
+                    if let plan = data.plan {
+                        row("workout_from_plan", detail: Text(String(plan))) { resolve(data.startPlan) }
+                            .accessibilityIdentifier("direction.workout.startPlan")
+                    }
+                    if let last = data.last {
+                        row("workout_repeat", detail: Text(String(last))) { resolve(data.repeatLast) }
+                            .accessibilityIdentifier("direction.workout.repeatLast")
+                    }
+                    row("workout_empty_session", detail: Text("workout_empty_session_detail", tableName: "Direction")) { resolve(data.startEmpty) }
                         .accessibilityIdentifier("direction.workout.startEmpty")
                 }
             }
         }
-        .onAppear(perform: data.onOpen)
+        .allowsHitTesting(!resolved)
+        .accessibilityHidden(resolved)
+        .task {
+            let hasChoices = await data.onOpen()
+            if !hasChoices, !Task.isCancelled { resolve(data.startEmpty) }
+        }
+    }
+
+    private func resolve(_ action: () -> Void) {
+        guard !resolved else { return }
+        resolved = true
+        action()
     }
 
     private func row(_ title: LocalizedStringKey, detail: Text, action: @escaping () -> Void) -> some View {
