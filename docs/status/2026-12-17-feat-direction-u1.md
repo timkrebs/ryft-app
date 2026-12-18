@@ -1,6 +1,6 @@
 # feat/direction-u1: Package U, tier 1 (old-look sweep, missing screens N1–N16)
 
-PR: not opened yet (uncommitted until the owner's device test). Stacked on `feat/direction-c` (#252, not merged).
+PR: from `feat/direction-u1`, opened 2026-12-18 on `main` after #252, once the owner had tested it on his iPhone.
 
 ## Done
 - Owner round 2 (2026-12-18) keeps the current exercise on add, confirms the actual count, opens exercises from Reorder,
@@ -22,9 +22,14 @@ PR: not opened yet (uncommitted until the owner's device test). Stacked on `feat
 - Two existing calls (`RyftApp` online, the consent gate) read the check-in status for every account; harmless reads, but
   not gated by tracker and the flag like the new one.
 - German proposals for the new banner copy await the localization editor and the owner.
+- In German at AX5, the exercise list rows break mid-word (package L).
+- The first launch after an install offers no plan in Start workout (package L).
+
+## Verified on device
+- The owner tested bundle 17 (this tree plus P1) on his iPhone on 2026-12-18 ("passt"): adding exercises keeps the
+  current one; the "N exercises added" confirmation; the counter opens the list and jumps; swipe back; the running
+  workout pill (`176:2404`); the start sheet at 312 pt. The confirmation and the counter → list → jump have no frame;
+  the owner approved both.
 
 ## Blocked on Apple, Supabase or the owner
-- Round 2 simulator verification remains open. The local sandbox blocked SwiftPM during Xcode package resolution and
-  denied CoreSimulator access. Style, direct simulator SDK type checks and standalone source scans passed.
-- The owner's device test (checklist in the lead report).
-- C's PR #252 is red on CI (`code`, C's own tests) and must merge first.
+- Nothing.
