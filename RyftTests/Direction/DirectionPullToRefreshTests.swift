@@ -1,0 +1,140 @@
+#if DEBUG
+import SwiftUI
+import Testing
+import UIKit
+@testable import Ryft
+
+@MainActor
+struct DirectionPullToRefreshTests {
+    @Test func pullWaitsForReleaseAndSkipsTheWaitWhenAlreadyUp() async {
+        let gate = DirectionPullGate()
+        gate.update(.interacting)
+        var released = false
+        let lift = Task { @MainActor in
+            released = true
+            gate.update(.decelerating)
+        }
+        await gate.waitForRelease()
+        #expect(released)
+        await lift.value
+        await gate.waitForRelease()
+    }
+
+    @Test func cancellationUnblocksAPullDuringTheDrag() async {
+        let gate = DirectionPullGate()
+        gate.update(.interacting)
+        let (entered, signal) = AsyncStream<Void>.makeStream()
+        let pull = Task {
+            signal.finish()
+            await gate.waitForRelease()
+            return Task.isCancelled
+        }
+        for await _ in entered {}
+        pull.cancel()
+        #expect(await pull.value)
+    }
+
+    @Test func todayInstallsTheSystemRefreshControl() async throws {
+        try await HostedWindow.run(width: 393, height: 852, Page()) { window in
+            try await window.wait("Today scroll view") { window.pageScrollView() != nil }
+            let scroll = try #require(window.pageScrollView())
+            #expect(scroll.refreshControl != nil)
+        }
+    }
+
+    @Test func oneHapticAndOneRefreshPerPullEvenBeforeAdmission() async throws {
+        let recorder = Recorder()
+        defer { recorder.hold.release() }
+        try await HostedWindow.run(width: 393, height: 852, Page(recorder: recorder)) { window in
+            try await window.wait("system refresh control") { window.pageScrollView()?.refreshControl != nil }
+            let control = try #require(window.pageScrollView()?.refreshControl)
+            control.sendActions(for: .valueChanged)
+            try await window.wait("first pull") { recorder.hold.waiting == 1 }
+            #expect(recorder.haptics == [1])
+            #expect(recorder.sources == [.pull])
+
+            control.sendActions(for: .valueChanged)
+            try await window.settle()
+            #expect(recorder.sources == [.pull])
+            #expect(recorder.haptics == [1])
+
+            recorder.hold.release()
+            try await window.wait("first refresh finishes") { recorder.finished == 1 && !control.isRefreshing }
+            control.sendActions(for: .valueChanged)
+            try await window.wait("second pull") { recorder.finished == 2 }
+            #expect(recorder.sources == [.pull, .pull])
+            #expect(recorder.haptics == [1, 2])
+        }
+    }
+
+    @Test func voiceOverRefreshHasNoHaptic() async throws {
+        let recorder = Recorder()
+        defer { recorder.hold.release() }
+        try await HostedWindow.run(width: 393, height: 852, Page(recorder: recorder)) { window in
+            try await window.wait("Refresh on title") { window.nodes().contains { $0.actionNames.contains("Refresh") } }
+            let title = try #require(window.nodes().first { $0.traits.contains(.header) && $0.actionNames.contains("Refresh") })
+            #expect(title.perform(action: "Refresh"))
+            try await window.wait("VoiceOver refresh") { recorder.hold.waiting == 1 }
+            #expect(recorder.sources == [.accessibility])
+            recorder.hold.release()
+            try await window.wait("VoiceOver refresh finishes") { recorder.finished == 1 }
+            #expect(recorder.haptics.isEmpty)
+        }
+    }
+
+    @Test func offlineBannerAppearsBelowTheStationaryTitle() async throws {
+        let recorder = Recorder()
+        try await HostedWindow.run(width: 393, height: 852, Page(recorder: recorder)) { window in
+            @MainActor func title() -> CGRect? { window.nodes().first { $0.traits.contains(.header) }?.frame }
+            @MainActor func banner() -> CGRect? { window.nodes().first { $0.identifier == DirectionCatchUpBanner.identifier }?.frame }
+            try await window.wait("Today title") { title() != nil }
+            let original = try #require(title())
+            #expect(banner() == nil)
+            recorder.line = .offline(lastSynced: nil)
+            try await window.wait("offline banner") { banner() != nil }
+            try await window.settle()
+            #expect(title() == original)
+            let frame = try #require(banner())
+            #expect(frame.minY >= original.maxY)
+            recorder.line = nil
+            try await window.wait("banner removed") { banner() == nil }
+            try await window.settle()
+            #expect(title() == original)
+        }
+    }
+
+    @MainActor
+    @Observable
+    fileprivate final class Recorder {
+        let hold = RequestHold()
+        var line: DirectionSyncLine?
+        var haptics: [Int] = []
+        var sources: [DirectionRefreshSource] = []
+        var finished = 0
+    }
+
+    private struct Page: View {
+        var recorder = Recorder()
+
+        var body: some View {
+            let day = DirectionDeviceFixtures.device.day
+            DirectionTabPage(.today, day: day) {
+                Text("recovery", tableName: "Direction")
+            }
+            .directionTabScroll(refresh: .today)
+            .environment(\.directionSyncHeader, DirectionSyncHeader(line: recorder.line, now: { day }))
+            .environment(\.directionRefreshHapticProbe, { recorder.haptics.append($0) })
+            .environment(\.directionRefresh, { target, source, started in
+                #expect(target == .today)
+                recorder.sources.append(source)
+                await recorder.hold.wait()
+                started()
+                recorder.finished += 1
+            })
+            .environment(\.locale, Locale(identifier: "en"))
+            .environment(\.timeZone, .gmt)
+            .presentedRoot()
+        }
+    }
+}
+#endif

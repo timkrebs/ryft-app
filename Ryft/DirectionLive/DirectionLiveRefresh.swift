@@ -1,13 +1,14 @@
 import Foundation
 import Observation
 
-/// Owns one pull across the live shell. Once admitted, the screen read belongs to the captured account.
+/// Owns one refresh across the live shell. Once admitted, the screen read belongs to the captured account.
 @MainActor
 @Observable
 final class DirectionLiveRefresh {
     private(set) var isRunning = false
+    private(set) var isPulling = false
 
-    func run(in env: AppEnvironment, owner: AccountBinding, sync: () async -> Void,
+    func run(in env: AppEnvironment, owner: AccountBinding, source: DirectionRefreshSource, sync: () async -> Void,
              read: @escaping @MainActor () async -> Void, started: () -> Void = {}) async {
         func canContinue() -> Bool {
             owner.isCurrent(in: env) && !env.auth.isLeaving && !env.auth.isDeletingAccount
@@ -15,7 +16,11 @@ final class DirectionLiveRefresh {
         }
         guard !isRunning, canContinue() else { return }
         isRunning = true
-        defer { isRunning = false }
+        isPulling = source == .pull
+        defer {
+            isPulling = false
+            isRunning = false
+        }
         let deadline = env.clock.uptime() + AppState.spinnerCap
         started()
         await sync()
