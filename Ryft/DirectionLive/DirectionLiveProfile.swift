@@ -23,6 +23,8 @@ struct DirectionLiveProfile {
                workoutExport: DirectionLiveWorkoutExport? = nil, syncLine: DirectionSyncLine? = nil) -> DirectionProfileInput {
         let owner = AccountBinding(env)
         let isCurrent = { self.isCurrent(owner) }
+        // Training and Apple Health share one switch state, so neither's late permission answer replaces the other's edit.
+        let workoutExport = workoutExport ?? DirectionLiveWorkoutExport()
         let logOut = DirectionProfileAction(title: Text("Log out"), disabled: !model.isSignedIn || model.isWorking || model.withdrawingConsent
                 || model.loggingOut || prompts.checkingSignInMethods || prompts.sendsFirst) {
             if isCurrent(), model.isSignedIn, !model.withdrawingConsent, !model.loggingOut, !prompts.sendsFirst {
@@ -53,13 +55,13 @@ struct DirectionLiveProfile {
             schedule: schedule,
             units: String(localized: unitsKey, table: "Direction", locale: locale),
             language: locale.localizedString(forLanguageCode: locale.language.languageCode?.identifier ?? "en") ?? "",
-            training: training(owner, openHealth: openHealth), developerFlags: developerFlags, journal: { close in
+            training: training(owner, openHealth: openHealth, export: workoutExport), developerFlags: developerFlags, journal: { close in
                 AnyView(DirectionLiveJournalSettings(adapter: DirectionLiveJournal(store: screens.journal, notifications: screens.profileNotifications),
                                                      isCurrentAccount: isCurrent, close: close))
             })
         let devices = DirectionLiveDevices(state: state, model: model, locale: locale)
         let deviceInput = devices.input(openHealth: openHealth, syncLine: syncLine)
-        let resources = resources(devices, owner: owner, rate: rate, contact: contact, workoutExport: workoutExport ?? DirectionLiveWorkoutExport())
+        let resources = resources(devices, owner: owner, rate: rate, contact: contact, workoutExport: workoutExport)
         return DirectionProfileInput(data: data(devices, sourceCount: deviceInput.sources?.count ?? 0),
                                      preferences: preferences(owner), appIcons: appIcons, live: pages, devices: deviceInput, resources: resources)
     }

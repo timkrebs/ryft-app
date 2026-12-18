@@ -34,6 +34,10 @@ Plan, briefs, reviews and captures are in `docs/work/2026-12-16-direction-d/`.
   - Help keeps D's form for Report a problem and Request a feature, and Share sync log copies.
 
   `review.md` lists how each conflict was resolved.
+- The second merge of `main` (package C, 2026-12-18) goes back to his iPhone with the first: C's no-device check-in and
+  Train pages now sit beside D's Fuel, What's new and Profile pages.
+- Fixed after the merge review, covered by tests only: a goal save no longer delays a pending profile refresh, and the
+  coach brief, What's new and the push prompt stay away while Fuel shows over Today.
 - A flag-off follow-up: a workout-write permission answer for account A that arrives after a switch to B is saved under
   B (`WorkoutHealthExport.shared`).
 

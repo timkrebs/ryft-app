@@ -92,6 +92,35 @@ struct DirectionLiveHostedTests {
         }
     }
 
+    /// Fuel without its own app tab keeps `selectedTab == .today` underneath. The coach brief belongs to Today: while Fuel
+    /// shows, a brief trigger (today's scores written again) asks nothing; back on Today, it asks.
+    @Test func theCoachBriefDoesNotLoadWhileFuelIsOpen() async throws {
+        let rig = Rig(extraFlags: [.nutritionEnabled: false, .todayRecommendation: true], nutritionDiary: false)
+        try #require(!rig.env.showsNutritionTab && rig.env.coachBriefEnabled)
+        // The account's confirmed grant, which every brief read is asked under.
+        try await rig.state.repository.refreshUser(mode: .latest)
+        try #require(rig.env.confirmedConsent() != nil)
+        rig.state.selectedTab = .today
+        // A hosted window has no SwiftUI scene: the brief reads only in an active one.
+        try await rig.withWindow(DirectionLiveTabs().directionPresented().environment(\.scenePhase, .active)) { window in
+            try await window.wait("Today reads the coach brief") { rig.api.count("coachBrief") > 0 }
+            try await tapLive("direction.tab.fuel", in: window)
+            try await window.wait("Fuel is selected") { Self.selected(.fuel, in: window) }
+            try #require(rig.state.selectedTab == .today)
+            try await window.settle()
+            let briefs = rig.api.count("coachBrief")
+
+            rig.clock.advance(by: .seconds(60))
+            _ = try await rig.state.repository.refreshDay(rig.clock.now(), mode: .latest)
+            try await window.settle()
+            await rig.state.repository.settled()
+            #expect(rig.api.count("coachBrief") == briefs, "no brief read while Fuel shows")
+
+            try await tapLive("direction.tab.today", in: window)
+            try await window.wait("Today reads the brief again") { rig.api.count("coachBrief") > briefs }
+        }
+    }
+
     @Test func comingSoonFuelInputContainsNoSampleValues() {
         let fuel = DirectionFuelData.comingSoon
         #expect([fuel.eaten, fuel.burned, fuel.remaining].allSatisfy { $0 == nil })

@@ -336,6 +336,32 @@ struct DirectionLiveProfileResourceTests {
         #expect(!export.binding(in: rig.env, owner: AccountBinding(rig.env)).wrappedValue)
     }
 
+    /// Profile → Training and Profile → Apple Health show the same preference. A permission answer that comes back late
+    /// for one switch cannot replace an Off chosen meanwhile on the other.
+    @Test(arguments: [false, true])
+    func aLateWorkoutPermissionOnOneSwitchKeepsANewerOffOnTheOther(fromTraining: Bool) async throws {
+        let rig = DirectionProfileTestRig()
+        await rig.ready()
+        let hold = RequestHold()
+        defer { hold.release() }
+        rig.health.beforeWorkoutWriteAccess = { await hold.wait() }
+        let export = DirectionLiveWorkoutExport()
+        let input = DirectionLiveProfile(state: rig.state, screens: rig.screens, locale: rig.locale)
+            .input(prompts: ProfilePrompts(), appIcons: DirectionAppIconPicker(client: DirectionMemoryAppIcons()), policy: {},
+                   signInMethods: {}, workoutExport: export)
+        let training = try #require(input.live?.training.export)
+        let health = try #require(input.resources?.saveWorkouts)
+        let key = WorkoutHealthExport.keyPrefix + (try #require(AccountBinding(rig.env).account))
+
+        (fromTraining ? training : health).wrappedValue = true
+        try #require(await eventually { hold.waiting == 1 })
+        (fromTraining ? health : training).wrappedValue = false
+        hold.release()
+        try #require(await eventually { !export.requestingAccess })
+        #expect(rig.defaults.string(forKey: key) == "off")
+        #expect(!training.wrappedValue && !health.wrappedValue)
+    }
+
     @Test func refusedWorkoutWritePermissionShowsTheExistingHint() async throws {
         let rig = DirectionProfileTestRig()
         rig.health.allowsWorkoutWrites = false

@@ -1035,6 +1035,8 @@ final class Repository {
         // The last GET (a cached one included) decides whether this server has the body fields: a PATCH answer doesn't.
         var user = user
         let cached = self.user()
+        // A goal answer merged into the cached user settles only the goal: a refresh that was owing stays owed.
+        let settlesUser = !(changesGoalDetail && cached != nil)
         if changesGoalDetail, let cached {
             // This edit owns only the fields the platform derives together.
             let patched = user
@@ -1055,7 +1057,7 @@ final class Repository {
         }
         user.plus = user.plus ?? cached?.plus
         noteUserChange()
-        userOutdated.remove(change.store)
+        if settlesUser { userOutdated.remove(change.store) }
         writtenThroughUser = (change.store, user)
         forget([.user])
         return submit(.user(user), at: change.epoch)
@@ -1101,7 +1103,8 @@ final class Repository {
 
     /// A change of the user may have gone through without its answer reaching this phone (none came, or the store dropped
     /// it), and RYFT couldn't be asked again (offline, or the question failed): the cached user may not be what the platform
-    /// holds. The next `refreshUser(mode: .ifStale)` asks, fresh or not; the next user stored in this store ends it.
+    /// holds. The next `refreshUser(mode: .ifStale)` asks, fresh or not; the next whole user stored in this store ends it
+    /// (a goal answer merged into the cached one doesn't).
     func userMayDiffer() {
         userOutdated.insert(store.epoch.store)
     }

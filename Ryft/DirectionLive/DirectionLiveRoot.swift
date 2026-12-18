@@ -128,14 +128,17 @@ private struct DirectionLiveShell: View {
         let loading = DirectionLoading(run: 0, pending: pending, animatesPlaceholders: !pending.isEmpty, repeatsShimmer: true)
         var comingSoon: Set<DirectionComingSoonArea> = [.fuel, .nutrition, .plus, .garmin]
         if age?.visibility != .available { comingSoon.insert(.ryftAge) }
+        let navigationRevision = screens.router.navigationRevision
+        // Fuel without an app tab of its own shows over `selectedTab == .today`: Today's own reads and overlays wait.
+        let onFuel = fuelNavigationRevision == navigationRevision
+        let showsToday = state.selectedTab == .today && !onFuel
         // screens.md §2.2: once per installed build after an update, on Today only, never over Profile.
-        let showsWhatsNew = env.directionWhatsNew.shouldShow() && state.selectedTab == .today && !state.showsProfile
+        let showsWhatsNew = env.directionWhatsNew.shouldShow() && showsToday && !state.showsProfile
         let shellState = DirectionShellState(screen: screen, loading: loading, busySecondsRemaining: inputs.busySeconds,
                                              showsAnnouncement: false, showsWhatsNew: showsWhatsNew, generation: 0, comingSoon: comingSoon)
-        let navigationRevision = screens.router.navigationRevision
         let shell = DirectionAppShell(unwired: inputs.content, state: shellState, sheet: $sheet,
                                       selection: Binding(get: {
-                                          fuelNavigationRevision == navigationRevision ? .fuel : DirectionTab(appTab: state.selectedTab)
+                                          onFuel ? .fuel : DirectionTab(appTab: state.selectedTab)
                                       }, set: select),
                                       profile: Binding(get: { state.showsProfile || state.selectedTab == .profile }, set: showProfile),
                                       actions: actions, liveProfile: profileInput, measurements: measurements, train: picker,
@@ -163,7 +166,7 @@ private struct DirectionLiveShell: View {
                 }
             }
             .safeAreaInset(edge: .top) {
-                if DirectionTab(appTab: state.selectedTab) == .today, state.selectedTab != .profile,
+                if DirectionTab(appTab: state.selectedTab) == .today, state.selectedTab != .profile, !onFuel,
                    !state.showsProfile, screens.push.showsPrePrompt {
                     let account = AccountBinding(env)
                     DirectionLiveNotifications(push: screens.push, isCurrent: {
@@ -212,7 +215,7 @@ private struct DirectionLiveShell: View {
                 if presenting { sheet = nil }
             }
         return appPresentations(content)
-            .coachBriefLoad(screens.coachBrief, state: state, active: hasTracker && state.selectedTab == .today)
+            .coachBriefLoad(screens.coachBrief, state: state, active: hasTracker && showsToday)
             .task(id: loadsCheckInOffer ? screens.recoveryCheckin.today : nil) {
                 guard loadsCheckInOffer else { return }
                 await screens.recoveryCheckin.load()

@@ -114,9 +114,11 @@ extension DirectionLiveProfile {
         }
     }
 
+    /// `export` is the Apple Health page's switch too (`DirectionLiveRoot` owns one), so a late permission answer from
+    /// either switch can't replace a newer choice made on the other.
     func training(_ owner: AccountBinding, openHealth: @escaping () -> Void,
-                  export: WorkoutHealthExport? = nil) -> DirectionProfileTraining {
-        let export = export ?? .shared
+                  export: DirectionLiveWorkoutExport? = nil) -> DirectionProfileTraining {
+        let export = export ?? DirectionLiveWorkoutExport()
         let autoAdvance = Binding(get: { isCurrent(owner) && env.settings.jumpToNextExercise }, set: {
             if isCurrent(owner) { env.settings.jumpToNextExercise = $0 }
         })
@@ -132,18 +134,8 @@ extension DirectionLiveProfile {
                 return nil
             }
         }
-        let exportBinding = Binding(get: { isCurrent(owner) && export.isWriting }, set: { enabled in
-            guard isCurrent(owner) else { return }
-            if enabled {
-                Task {
-                    guard isCurrent(owner) else { return }
-                    await export.turnOn(ifCurrent: { isCurrent(owner) })
-                }
-            } else {
-                export.turnOff()
-            }
-        })
-        let help = export.needsAccess ? DirectionProfileAction(title: Text("open_health", tableName: "Direction"), run: openHealth) : nil
+        let exportBinding = export.binding(in: env, owner: owner)
+        let help = export.needsAccessOrWasRemoved(in: env, owner: owner) ? DirectionProfileAction(title: Text("open_health", tableName: "Direction"), run: openHealth) : nil
         let detail = String(localized: "Jumps to the next set when you finish an exercise.", locale: locale)
         return DirectionProfileTraining(autoAdvance: autoAdvance, autoAdvanceDetail: detail, layout: layout, export: exportBinding, exportHelp: help)
     }

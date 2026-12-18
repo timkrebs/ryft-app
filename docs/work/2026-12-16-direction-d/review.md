@@ -143,3 +143,39 @@ conflicted files:
 **Found by the gate, from D itself:** when a body save got no answer within 25 s, its late answer was dropped until the
 next refresh, because the read after it ran in the cancelled request. It now runs in a task of its own. The test's mock
 platform now holds the change it confirms.
+
+## Merge of `main` with package C (2026-12-18)
+`origin/main` `d8620e79` (C, #252) into `635c4600`; merge commit `3ee8dad0`. The two decided pages stay as decided:
+Help keeps D's form and the copied sync log, and Goal keeps "Skip for now". The 12 conflicted files:
+
+| File | Resolution |
+|---|---|
+| `DirectionAppShell` | Both: C's entry overlay and hit-testing, and D's read-status environment and animated Profile close. |
+| `DirectionDetailFormat` | D's `text(_:locale:)`. C's muscle rows now carry their catalog keys as `String`. |
+| `DirectionProfileDataPages` | C's source row, with last seen, samples and icon. |
+| `DirectionLiveDevices` | C's `icon(for:)`. `streamTitle` is gone, as D had removed its only use. |
+| `DirectionLiveProfileSettings` | C's `training(_:openHealth:export:)`. `numerals` is gone, as D removed it. |
+| `DirectionLiveProfile` | D's input with C's training, developer flags and journal settings. |
+| `DirectionProfileLivePages` | D's page switch with C's Training page; Journal and App icon stay unwired notices. |
+| `DirectionLiveRoot` | Both: C's train reads, loading, entry pages and check-in history; D's workout export, Coming soon set (RYFT Age by availability) and What's new. |
+| `TrainCoordinator` (`WorkoutHealthExport`) | Both: C's `ifCurrent` and choice-revision checks, and D's `canWriteChoice` binding with `guard set`. |
+| `DirectionLiveHostedTests` | D's What's new test, C's start-sheet test, and the `nutritionDiary` and `isolatedTrain` rig parameters. |
+| `DirectionLiveSourceTests` | The union of the allowed view state, with `workoutExport` and `fuelNavigationRevision`. |
+| `DirectionStringTableTests` | 917 keys in the merged catalog. |
+
+**The two should-fixes left open by the first review, now fixed (uncommitted, device first):**
+- A goal answer merged into the cached user no longer clears the "ask again" mark. A pending refresh still asks at once.
+  Test: `aGoalSaveDoesNotDelayAPendingProfileRefresh`, red on `635c4600`.
+- Fuel without its own app tab keeps `selectedTab == .today` underneath. The coach brief, What's new and the push
+  prompt now follow what is shown. Test: `theCoachBriefDoesNotLoadWhileFuelIsOpen`, red on `635c4600`: 2 brief reads
+  against 1.
+
+**Gate:** strict build, `make lint`, `make style`, and 1,404 tests in 110 suites, in seven chunks.
+
+**Codex, second review (`--base 635c4600`): changes requested.** One should-fix, which this merge introduced: C's
+Training switch (on `WorkoutHealthExport.shared`) and D's Apple Health switch wrote the same preference through two
+exporters, and neither's revision saw the other's edit. Fixed: Training now goes through the root's
+`DirectionLiveWorkoutExport`, and keeps C's hint for access removed in iOS. Test:
+`aLateWorkoutPermissionOnOneSwitchKeepsANewerOffOnTheOther`, red with Training on its own exporter. Codex found that
+both earlier fixes address their findings and that no conflict resolution lost behaviour. Residuals: `.shared` across an
+account switch (package H), the English-only Help test, and What's new with the welcome card untested together.
