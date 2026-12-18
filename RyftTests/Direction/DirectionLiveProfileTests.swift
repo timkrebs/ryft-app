@@ -343,6 +343,32 @@ struct DirectionLiveProfileTests {
         #expect(rig.state.user?.focusMetrics == ["hrv", "sleep"])
     }
 
+    /// A goal answer is merged into the cached user: it settles the goal, not the rest. A profile refresh the cache was
+    /// already owing (`userMayDiffer`) still asks at once, instead of waiting out the user's TTL.
+    @Test func aGoalSaveDoesNotDelayAPendingProfileRefresh() async throws {
+        let rig = DirectionProfileTestRig()
+        var user = MockData.user
+        user.weightKg = 72
+        user.servesGoalDetail = true
+        rig.api.meAnswer = user
+        await rig.ready()
+        let repository = rig.state.repository
+        try await repository.refreshUser(mode: .latest)
+        repository.userMayDiffer()
+
+        // Meanwhile the platform holds another weight (a change whose answer never reached this phone).
+        user.weightKg = 80
+        rig.api.meAnswer = user
+        #expect(try await rig.state.patchUser(UserPatch(goalDetail: .some("strength"))))
+        #expect(rig.state.user?.goalDetail == "strength")
+
+        let reads = rig.api.count("me")
+        try await repository.refreshUser(mode: .ifStale)
+        #expect(rig.api.count("me") == reads + 1, "the pending refresh asks, fresh or not")
+        #expect(rig.state.user?.weightKg == 80)
+        #expect(rig.state.user?.goalDetail == "strength")
+    }
+
     @Test func aNonCurrentLegacyPatchAnswerClearsTheBodyFieldsCapability() async throws {
         let rig = DirectionProfileTestRig()
         await rig.ready()
@@ -626,7 +652,7 @@ final class DirectionProfileTestRig {
     static func auth(client: MockAuthClient, api: MockPlatformAPI, store: TrainStore,
                      clock: TestClock, defaults: UserDefaults) -> AuthService {
         AuthService(client: client, settings: Settings(defaults: defaults), defaults: defaults,
-                    wipeLocalData: { store.wipe(parkingActivitiesOf: $0.parking, at: clock.now()) },
+                    wipeLocalData: { store.wipe($0) },
                     launchNotificationStep: { _ in }, deleteRemoteAccount: { try await api.deleteMe() },
                     now: { clock.now() }, authEntry: .social, restoreClock: clock)
     }
@@ -648,8 +674,9 @@ final class DirectionProfileTestRig {
                         goalDetail: goalDetail, focusMetrics: focusMetrics, servesGoalDetail: goalDetail != nil)
         api.meAnswer = user
         let previous = auth.accountID
-        client.emit(.signedIn, next)
-        try #require(await eventually { auth.accountID == next.user.id.uuidString })
+        client.signInSession = next
+        await auth.signInWithApple(idToken: "test", nonce: "test", fullName: nil, directionEntry: true)
+        try #require(auth.accountID == next.user.id.uuidString, Comment(rawValue: auth.errorMessage ?? "Account B was not published"))
         state.accountChanged(from: previous)
         screens.onboarding.switchAccount(auth.accountID)
         await state.repository.settled()

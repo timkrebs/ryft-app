@@ -286,7 +286,8 @@ final class TrainSyncService {
     /// it when the first one is in flight or gone (`requeue`).
     @discardableResult
     func finish(_ s: LocalSession, bodyweightKg: Double? = nil) async -> TrainSession? {
-        let now = Date.now
+        let id = s.id
+        let now = clock.now()
         s.status = .completed
         s.endedAt = now
         s.updatedAt = now
@@ -303,7 +304,7 @@ final class TrainSyncService {
         // replay goes on; its answer still lands on the session.
         _ = await wait(for: replay, upTo: finishWait)
         // Another account meanwhile: this session isn't theirs (and may be wiped).
-        guard generation == self.generation, !s.pendingCompletion else { return nil }
+        guard generation == self.generation, let s = store.storedSession(id: id), !s.pendingCompletion else { return nil }
         return s.wire
     }
 

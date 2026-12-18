@@ -13,6 +13,13 @@ final class DirectionLiveWorkoutExport {
         Self.canEdit(in: env, owner: owner) && refusal?.owner == owner && refusal?.edit == revision && !env.health.canWriteWorkouts
     }
 
+    /// Where to allow it: refused for this edit, or on while iOS no longer allows it (Health → Sharing).
+    func needsAccessOrWasRemoved(in env: AppEnvironment, owner: AccountBinding) -> Bool {
+        _ = revision
+        let current = exporter(in: env, owner: owner) { true }
+        return needsAccess(in: env, owner: owner) || (Self.canEdit(in: env, owner: owner) && current.isOn && !current.canWrite)
+    }
+
     func binding(in env: AppEnvironment, owner: AccountBinding) -> Binding<Bool> {
         let current = exporter(in: env, owner: owner) { true }
         return Binding {

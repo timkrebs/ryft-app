@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DirectionBannerRow<Icon: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.directionDetailBackdrop) private var isBackdrop
     private let icon: Icon
     private let tint: Color
     private let tile: Color
@@ -10,14 +11,17 @@ struct DirectionBannerRow<Icon: View>: View {
     private let title: String
     private let subtitle: String
     private let action: (() -> Void)?
+    private let identifier: String?
 
     init(_ title: String, subtitle: String, icon: DirectionIcon, tint: Color, tile: Color,
-         showsChevron: Bool = true, stateDot: Color? = nil, action: (() -> Void)?) where Icon == DirectionIconView {
-        self.init(title, subtitle: subtitle, tint: tint, tile: tile, showsChevron: showsChevron, stateDot: stateDot, action: action) { DirectionIconView(icon) }
+         showsChevron: Bool = true, stateDot: Color? = nil, identifier: String? = nil, action: (() -> Void)?) where Icon == DirectionIconView {
+        self.init(title, subtitle: subtitle, tint: tint, tile: tile, showsChevron: showsChevron, stateDot: stateDot, identifier: identifier, action: action) {
+            DirectionIconView(icon)
+        }
     }
 
     init(_ title: String, subtitle: String, tint: Color, tile: Color, showsChevron: Bool = true,
-         stateDot: Color? = nil, action: (() -> Void)?, @ViewBuilder icon: () -> Icon) {
+         stateDot: Color? = nil, identifier: String? = nil, action: (() -> Void)?, @ViewBuilder icon: () -> Icon) {
         self.stateDot = stateDot
         self.showsChevron = showsChevron
         self.icon = icon()
@@ -26,13 +30,21 @@ struct DirectionBannerRow<Icon: View>: View {
         self.title = title
         self.subtitle = subtitle
         self.action = action
+        self.identifier = identifier
     }
 
     var body: some View {
-        if let action {
-            Button(action: action) { row }.buttonStyle(.plain)
+        if isBackdrop {
+            row
+        } else if let action {
+            Button(action: action) { row }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(String(title)))
+                .accessibilityValue(Text(String(subtitle)))
+                .accessibilityIdentifier(identifier ?? "", isEnabled: identifier != nil)
         } else {
             row.accessibilityElement(children: .combine)
+                .accessibilityIdentifier(identifier ?? "", isEnabled: identifier != nil)
         }
     }
 

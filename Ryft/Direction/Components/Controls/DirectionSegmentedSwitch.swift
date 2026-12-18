@@ -2,15 +2,19 @@ import SwiftUI
 
 struct DirectionSegmentedSwitch: View {
     private let titles: [LocalizedStringKey]
+    private let compact: Bool
     @Binding private var selection: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(_ titles: [LocalizedStringKey], selection: Binding<Int>) {
+    init(_ titles: [LocalizedStringKey], selection: Binding<Int>, compact: Bool = false) {
         self.titles = titles
         _selection = selection
+        self.compact = compact
     }
 
     var body: some View {
+        let thumbHeight: CGFloat = compact ? 26 : DirectionControlMetrics.segmentHeight
+        let hitInset: CGFloat = compact ? (DirectionHeight.hitArea - thumbHeight) / 2 : DirectionControlMetrics.segmentHitInset
         HStack(spacing: 0) {
             ForEach(titles.indices, id: \.self) { index in
                 let active = selection == index
@@ -18,9 +22,9 @@ struct DirectionSegmentedSwitch: View {
                     Text(titles[index], tableName: "Direction")
                         .directionText(active ? .labelStrong : .labelMedium)
                         .foregroundStyle(active ? DirectionColor.carbon : DirectionColor.muted)
-                        .frame(minWidth: DirectionHeight.hitArea, maxWidth: .infinity, minHeight: DirectionControlMetrics.segmentHeight)
+                        .frame(minWidth: DirectionHeight.hitArea, maxWidth: .infinity, minHeight: thumbHeight)
                         .anchorPreference(key: DirectionSelectedSegmentBounds.self, value: .bounds) { active ? $0 : nil }
-                        .padding(.vertical, DirectionControlMetrics.segmentHitInset)
+                        .padding(.vertical, hitInset)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -47,7 +51,7 @@ struct DirectionSegmentedSwitch: View {
                 // 131:800 clips the active shadow to the track. Only the paint is masked.
                 .mask {
                     Capsule(style: .circular)
-                        .padding(.vertical, DirectionControlMetrics.segmentHitInset - DirectionControlMetrics.segmentInset)
+                        .padding(.vertical, hitInset - DirectionControlMetrics.segmentInset)
                 }
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)

@@ -113,4 +113,30 @@ extension DirectionLiveProfile {
             return await accountSettings.setTimeZone(zone, for: owner)?.saveMessage
         }
     }
+
+    /// `export` is the Apple Health page's switch too (`DirectionLiveRoot` owns one), so a late permission answer from
+    /// either switch can't replace a newer choice made on the other.
+    func training(_ owner: AccountBinding, openHealth: @escaping () -> Void,
+                  export: DirectionLiveWorkoutExport? = nil) -> DirectionProfileTraining {
+        let export = export ?? DirectionLiveWorkoutExport()
+        let autoAdvance = Binding(get: { isCurrent(owner) && env.settings.jumpToNextExercise }, set: {
+            if isCurrent(owner) { env.settings.jumpToNextExercise = $0 }
+        })
+        let allowsLayout = model.showsSessionLayout
+        let stored = env.settings.sessionLayout
+        let shown = SessionLayout.effective(flagOn: allowsLayout, stored: stored)
+        var layout = DirectionProfileEdit(id: "training.sessionLayout", title: Text("session_layout", tableName: "Direction"), value: shown.title,
+                                          field: .choices { SessionLayout.allCases.map { .init(id: $0.rawValue, title: Text(verbatim: $0.title)) } },
+                                          draft: shown.rawValue)
+        if allowsLayout {
+            layout.save = { raw in
+                if isCurrent(owner), model.showsSessionLayout, let value = SessionLayout(rawValue: raw) { env.settings.sessionLayout = value }
+                return nil
+            }
+        }
+        let exportBinding = export.binding(in: env, owner: owner)
+        let help = export.needsAccessOrWasRemoved(in: env, owner: owner) ? DirectionProfileAction(title: Text("open_health", tableName: "Direction"), run: openHealth) : nil
+        let detail = String(localized: "Jumps to the next set when you finish an exercise.", locale: locale)
+        return DirectionProfileTraining(autoAdvance: autoAdvance, autoAdvanceDetail: detail, layout: layout, export: exportBinding, exportHelp: help)
+    }
 }

@@ -17,6 +17,7 @@ struct SetFocus: Hashable {
 final class SessionController: Identifiable {
     let session: LocalSession
     let sync: TrainSyncService
+    let openedAs: TrainSyncService.Binding
     var store: TrainStore { sync.store }
     /// "Now" and waits (the undo window, the jump to the next exercise): tests move it by hand.
     let clock: AppClock
@@ -82,6 +83,7 @@ final class SessionController: Identifiable {
         self.session = session
         self.sessionID = session.id
         self.sync = sync
+        openedAs = sync.binding
         self.clock = clock
         self.library = library
         self.layout = layout
@@ -557,10 +559,10 @@ final class SessionController: Identifiable {
     /// A rest with no set checked (the rest sheet's Start), and the last step of a rest after a check. `seconds` is the
     /// sheet's value, else the exercise's rest. Nothing else moves: no check counted, no advance, the active row stays,
     /// and `persistRest` writes only the rest's own fields, so nothing is uploaded.
-    func startRest(for ex: LocalSessionExercise, seconds: Int? = nil) {
-        rest.start(seconds: seconds ?? ex.restSec, now: .now)
+    func startRest(for ex: LocalSessionExercise?, seconds: Int? = nil) {
+        rest.start(seconds: seconds ?? ex?.restSec ?? 120, now: .now)
         followRest()
-        persistRest(exercise: ex.name)
+        persistRest(exercise: ex?.name)
     }
 
     func adjustRest(by delta: TimeInterval) {

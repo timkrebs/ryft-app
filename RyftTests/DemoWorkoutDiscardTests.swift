@@ -246,6 +246,8 @@ struct DemoWorkoutDiscardTests {
         rig.finishLocally(demo)
         rig.coordinator.resume()
         #expect(rig.coordinator.live?.session.id == account.id)
+        // Direction's cover shows what Resume opened, as the current app does.
+        #expect(DirectionLiveWorkout.admits(try #require(rig.coordinator.live), in: rig.coordinator))
         #expect(rig.list == [demo.id.uuidString])
 
         rig.coordinator.discardDemoWorkouts()

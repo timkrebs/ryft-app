@@ -18636,6 +18636,23 @@
         }
       }
     },
+    "No night data" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Nachtdaten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No night data"
+          }
+        }
+      }
+    },
     "No older night to show" : {
       "comment" : "VoiceOver hint on Sleep's disabled Previous night button.",
       "localizations" : {
@@ -31847,6 +31864,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wasserflasche"
+          }
+        }
+      }
+    },
+    "Wear your device tonight, or check in for an estimate." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trag dein Gerät heute Nacht oder mach einen Check-in für eine Schätzung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wear your device tonight, or check in for an estimate."
           }
         }
       }

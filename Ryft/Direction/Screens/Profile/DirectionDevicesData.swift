@@ -5,6 +5,15 @@ struct DirectionDeviceSource {
     let origin: String
     let lastSeen: Date
     let samples: Int?
+    let icon: DirectionIcon
+
+    init(name: String, origin: String, lastSeen: Date, samples: Int?, icon: DirectionIcon = .watch) {
+        self.name = name
+        self.origin = origin
+        self.lastSeen = lastSeen
+        self.samples = samples
+        self.icon = icon
+    }
 }
 
 struct DirectionHealthStream {

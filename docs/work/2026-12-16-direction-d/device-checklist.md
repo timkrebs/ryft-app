@@ -35,3 +35,6 @@
     the **What's new** card at the bottom → **Show What's new again** (the line above it then reads "Seen build: none").
     Close Feature flags and Profile, and the sheet opens on Today. It never opens on Train, Health or Fuel, or while
     Profile is open. (After deleting the app and installing fresh, it doesn't open by itself; use the same button.)
+13. **Package C beside D (after the 2026-12-18 merge):** Feature flags → "Demo data: a morning without a night" (the app
+    relaunches) → Today shows the check-in offer, and tapping it opens the three questions. Then switch the demo off
+    again. Train opens its pages, and Quick Add → Start workout opens the start sheet.

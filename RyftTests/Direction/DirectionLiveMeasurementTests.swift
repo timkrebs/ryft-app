@@ -224,7 +224,9 @@ struct DirectionLiveMeasurementTests {
         let current = rig.screens.today.content
         let tiles = TodayTilesContent(current)
         try #require(tiles.isEarlierDay && current.presentation.tiles.source?.day == scored.day)
-        try #require(tiles.recovery == 79 && tiles.strain == 12.4 && tiles.sleepMinutes == 427)
+        // Package C (D434): a `no_night` today withholds yesterday's recovery on the flag-off tiles and says "No night data".
+        try #require(tiles.strain == 12.4 && tiles.sleepMinutes == 427)
+        try #require(hasUnscoredRow ? tiles.recovery == nil && current.noNightData : tiles.recovery == 79)
 
         let reads = Self.reads(rig.state)
         #expect(reads.key == current.facts.scores.day)

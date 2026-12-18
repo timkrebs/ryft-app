@@ -36,7 +36,7 @@ final class JournalStore {
         }
     }
 
-    private let env: AppEnvironment
+    let env: AppEnvironment
     /// Usage analytics, for the sheet's save.
     var analytics: Analytics { env.analytics }
 
