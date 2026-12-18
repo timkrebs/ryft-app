@@ -11,9 +11,13 @@ enum DirectionSurfaceMetrics {
     static let bannerHeight: CGFloat = 58
     static let bannerTextInset: CGFloat = 1 // title y 11, tile y 10
     static let bannerTile: CGFloat = 38
-    static let bannerTitleTracking: CGFloat = 0.06 // proportion of the scaled type size
     static let bannerSpinnerTurn: TimeInterval = 1
-    static let bannerTimeTint = DirectionColor.sleep.mix(with: DirectionColor.carbon, by: 0.1)
+    // 236:2545–3015. N15's trailing marks end 16 pt from the edge and the track is 3 pt high.
+    static let syncTileOpacity = 36.0 / 255
+    static let syncProgressTrailing: CGFloat = 6
+    static let syncProgressBottom: CGFloat = 4
+    static let syncProgressHeight: CGFloat = 3
+    static let syncBannerDuration: TimeInterval = 0.25
     static let sleepTint = DirectionColor.sleep.opacity(41.0 / 255)
     static let settingsTile: CGFloat = 32
     static let settingsIcon: CGFloat = 18
