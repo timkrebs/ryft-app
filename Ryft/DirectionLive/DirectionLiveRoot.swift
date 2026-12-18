@@ -93,11 +93,14 @@ private struct DirectionLiveShell: View {
         // The one banner's state: the routine line merged with a real catch-up (owner, 2026-12-15).
         let bannerLine = DirectionLiveSyncLine.merge(rawLine, catchUp: inputs.content.catchUp)
         let preserve = reads.canRead && rawLine?.kind == .updating
-        let health = visibleDay.resolveHealth(reads.health, key: reads.key, preserve: preserve)
+        // The entered night standing in: an edit, a deletion or a morning that stops being no_night shows at once, even
+        // while the sync line says updating.
+        let entered = reads.standInNight(hasTracker: hasTracker)
+        let health = visibleDay.resolveHealth(reads.health(hasTracker: hasTracker), key: reads.key, preserve: preserve, entered: entered)
         // My Focus (K1) reads the same health the Health tab shows, so the two never disagree.
         let measured = reads.pages(today: screens.today, brief: screens.coachBrief.brief, planner: screens.bedtime,
                                    recoveryCheckin: screens.recoveryCheckin, health: health, hasTracker: hasTracker)
-        let day = visibleDay.resolve(measured, key: reads.key, preserve: preserve)
+        let day = visibleDay.resolve(measured, key: reads.key, preserve: preserve, entered: entered)
         let syncInput = DirectionLiveSyncPresentation.Input(line: bannerLine, key: reads.key, day: day.map(DirectionDayRevision.init))
         let entries = DirectionLiveNoDevice(state: state, checkIn: screens.recoveryCheckin, planner: screens.bedtime, locale: locale)
         let journal = DirectionLiveJournal(store: screens.journal, notifications: screens.profileNotifications)
@@ -133,7 +136,7 @@ private struct DirectionLiveShell: View {
             .environment(\.directionSyncHeader, DirectionSyncHeader(line: reads.canRead ? syncPresentation.line : nil, now: env.clock.now))
             .environment(\.directionRefresh, refreshAction(owner: owner, reads: reads, trainAdapter: trainAdapter))
             .onChange(of: syncInput, initial: true) { _, input in
-                visibleDay.remember(day, health: health, key: input.key)
+                visibleDay.remember(day, health: health, key: input.key, entered: entered)
                 updateSyncLine(input, owner: owner)
             }
             .onChange(of: health) { _, health in visibleDay.rememberHealth(health, key: reads.key) }
