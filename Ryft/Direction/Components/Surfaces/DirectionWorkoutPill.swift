@@ -47,6 +47,5 @@ struct DirectionWorkoutPill: View {
 #Preview {
     DirectionWorkoutPill(input: .init(title: "Strength · Upper Body", startedAt: .now.addingTimeInterval(-1458), now: { .now }, resume: {}))
         .padding(.horizontal, DirectionSpacing.cardPadding)
-        .preferredColorScheme(.light)
 }
 #endif
