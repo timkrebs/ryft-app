@@ -14,20 +14,22 @@ struct DirectionMeasurements {
     let showsEffort: Bool
     let effort: DirectionEffortInput?
     let noDevice: DirectionNoDeviceReadings?
-    let noNightData: Bool
+    let noNight: DirectionNoNightDay?
+    let todayPending: DirectionTodayPending?
     let closeWelcome: (() -> Void)?
     let entryPage: ((DirectionRoute) -> AnyView?)?
 
     init(hasTracker: Bool, day: DirectionDayPages?, health: DirectionHealthData?, showsEffort: Bool, effort: DirectionEffortInput?,
-         noDevice: DirectionNoDeviceReadings? = nil, noNightData: Bool = false, closeWelcome: (() -> Void)? = nil,
-         entryPage: ((DirectionRoute) -> AnyView?)? = nil) {
+         noDevice: DirectionNoDeviceReadings? = nil, noNight: DirectionNoNightDay? = nil, todayPending: DirectionTodayPending? = nil,
+         closeWelcome: (() -> Void)? = nil, entryPage: ((DirectionRoute) -> AnyView?)? = nil) {
         self.hasTracker = hasTracker
         self.day = day
         self.health = health
         self.showsEffort = showsEffort
         self.effort = effort
         self.noDevice = noDevice
-        self.noNightData = noNightData
+        self.noNight = noNight
+        self.todayPending = todayPending
         self.closeWelcome = closeWelcome
         self.entryPage = entryPage
     }
@@ -68,12 +70,13 @@ struct DirectionMeasurementPages {
                 status(.today)
                 DirectionNoDeviceToday(live: noDevice)
             }
-        } else if data.hasTracker, let today = data.day?.today, today.hasMeasurements || today.noNight != nil {
+        } else if data.hasTracker, let today = data.day?.today, today.hasMeasurements || today.noNight != nil || data.noNight != nil {
             DirectionToday(data: today, calendar: read.calendar, readStatus: status(.today), showsEffort: data.showsEffort,
-                           catchUp: read.catchUp, openFocus: openFocus, closeWelcome: data.closeWelcome, isVisible: isVisible)
-        } else if data.hasTracker, state.screen == .loading || read.catchUp != nil {
+                           catchUp: read.catchUp, openFocus: openFocus, closeWelcome: data.closeWelcome, isVisible: isVisible,
+                           noNight: data.noNight)
+        } else if data.hasTracker, state.screen == .loading || read.catchUp != nil || data.todayPending != nil {
             // 137:1033 draws the tracker layout; a no-device Today keeps its own page while it loads.
-            let updating = DirectionSyncStatus.liveUpdating(syncedTo: read.catchUp?.syncedTo)
+            let updating = data.todayPending.map(DirectionSyncStatus.todayPending) ?? .liveUpdating(syncedTo: read.catchUp?.syncedTo)
             DirectionTabPage(.today, day: read.day, calendar: read.calendar, status: updating, catchUp: read.catchUp) {
                 DirectionSkeleton(screen: .today, status: updating, liveToday: true)
                     .environment(\.directionLoading, .liveToday)
@@ -88,11 +91,11 @@ struct DirectionMeasurementPages {
         case .recoveryDetail:
             if let day = data.day {
                 DirectionRecoveryDetail(data: day.recovery, calendar: read.calendar, readStatus: status(.recoveryDetail),
-                                        dayCaption: data.noNightData ? nil : day.today.measurementDayCaption, noNightData: data.noNightData)
+                                        dayCaption: data.noNight == nil ? day.today.measurementDayCaption : nil, noNight: data.noNight)
             } else {
                 DirectionDetailPage("recovery", refresh: .recovery) {
                     status(.recoveryDetail, keepsValues: false)
-                    if data.noNightData { DirectionNoNightRecovery() }
+                    if let noNight = data.noNight { DirectionNoNightRecovery(input: noNight) }
                 }
             }
         case .enteredSleep:

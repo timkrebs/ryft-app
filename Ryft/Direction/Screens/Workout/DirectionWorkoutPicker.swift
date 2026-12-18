@@ -6,18 +6,21 @@ struct DirectionWorkoutPicker: View {
     @Binding var query: String
     @Binding var selected: [UUID]
     @Binding var alsoChangePlan: Bool
+    let addFailed: Bool
     let replace: (UUID) -> Void
     let add: () -> Void
     let custom: () -> Void
+    @FocusState private var searchFocused: Bool
     @Environment(\.locale) private var locale
 
     init(catalog: DirectionWorkoutCatalog, replacing: DirectionWorkoutExercise?, query: Binding<String>, selected: Binding<[UUID]>,
-         alsoChangePlan: Binding<Bool>, replace: @escaping (UUID) -> Void, add: @escaping () -> Void, custom: @escaping () -> Void) {
+         alsoChangePlan: Binding<Bool>, addFailed: Bool, replace: @escaping (UUID) -> Void, add: @escaping () -> Void, custom: @escaping () -> Void) {
         self.catalog = catalog
         self.replacing = replacing
         _query = query
         _selected = selected
         _alsoChangePlan = alsoChangePlan
+        self.addFailed = addFailed
         self.replace = replace
         self.add = add
         self.custom = custom
@@ -26,22 +29,35 @@ struct DirectionWorkoutPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             search
-            if catalog.offline {
-                Text("workout_catalog_offline", tableName: "Direction").directionText(.caption).foregroundStyle(DirectionColor.muted)
+            if catalog.offline || catalog.refreshFailed {
+                HStack(spacing: 8) {
+                    DirectionIconView(.info, size: 16).accessibilityHidden(true)
+                    Text(catalog.offline ? "workout_catalog_offline" : "workout_catalog_refresh_failed", tableName: "Direction")
+                        .directionText(.label)
+                }
+                .foregroundStyle(DirectionColor.muted)
+                .accessibilityIdentifier("direction.workout.catalogNotice")
             }
-            if catalog.loading && catalog.rows.isEmpty && !catalog.offline {
+            if catalog.showsLoading {
                 loading
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         results
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.interactively)
                 if replacing?.canChangePlan == true { planToggle }
                 if replacing == nil {
                     customRow
+                    if addFailed {
+                        Text("workout_add_failed", tableName: "Direction")
+                            .directionText(.caption)
+                            .foregroundStyle(DirectionColor.muted)
+                            .accessibilityIdentifier("direction.workout.addFailed")
+                    }
                     if !matches.isEmpty || !selected.isEmpty { addButton }
                 }
             }
@@ -51,10 +67,14 @@ struct DirectionWorkoutPicker: View {
 
     private var search: some View {
         HStack(spacing: 12) {
-            DirectionIconView(.search, size: 18).accessibilityHidden(true)
+            DirectionIconView(.search, size: 18).foregroundStyle(DirectionColor.muted).accessibilityHidden(true)
             TextField(text: $query) { Text("workout_search_exercises", tableName: "Direction") }
                 .directionText(.bodyL)
                 .autocorrectionDisabled()
+                .submitLabel(.search)
+                .focused($searchFocused)
+                .onSubmit { searchFocused = false }
+                .accessibilityIdentifier("direction.workout.searchExercises")
             if !query.isEmpty {
                 Button { query = "" } label: { DirectionIconView(.x, size: 16).frame(width: 44, height: 44) }
                     .accessibilityLabel(Text("clear_search", tableName: "Direction"))
@@ -76,6 +96,7 @@ struct DirectionWorkoutPicker: View {
                     .accessibilityHidden(true)
                 Toggle(isOn: $alsoChangePlan) { Text("workout_also_plan", tableName: "Direction") }
                     .toggleStyle(DirectionToggleStyle())
+                    .accessibilityIdentifier("direction.workout.alsoChangePlan")
             }
             .padding(.horizontal, 16)
             .frame(minHeight: 62)
@@ -84,27 +105,33 @@ struct DirectionWorkoutPicker: View {
 
     @ViewBuilder private var results: some View {
         if matches.isEmpty {
-            VStack(spacing: 10) {
-                DirectionIconView(.search, size: 20)
+            VStack(spacing: 8) {
+                DirectionIconView(.search, size: 22)
                     .foregroundStyle(DirectionColor.muted)
                     .frame(width: 48, height: 48)
                     .background(DirectionColor.pure, in: Circle())
                     .accessibilityHidden(true)
-                Text("workout_catalog_empty", tableName: "Direction")
+                Text(emptyMessage, tableName: "Direction")
                     .directionText(.bodyM).foregroundStyle(DirectionColor.muted)
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal, 20)
+                    .accessibilityIdentifier("direction.workout.noExercises")
             }
-            .frame(maxWidth: .infinity, minHeight: 142)
+            .padding(.vertical, 28)
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity, minHeight: 146)
         } else {
-            let priority = query.isEmpty ? featured : []
+            let priority = replacing != nil || query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? featured : []
             if !priority.isEmpty {
                 group(replacing == nil ? "workout_recent" : "workout_similar", rows: priority)
             }
             let rest = matches.filter { row in !priority.contains(where: { $0.id == row.id }) }
             if !rest.isEmpty { group("workout_all_exercises", rows: rest) }
-
         }
+    }
+
+    private var emptyMessage: LocalizedStringKey {
+        if catalog.rows.isEmpty, catalog.offline || catalog.refreshFailed { return "workout_catalog_unavailable" }
+        return replacing == nil ? "workout_catalog_empty" : "workout_catalog_no_results"
     }
 
     private var featured: [DirectionWorkoutChoice] {
@@ -116,8 +143,8 @@ struct DirectionWorkoutPicker: View {
     }
 
     private func group(_ title: LocalizedStringKey, rows: [DirectionWorkoutChoice]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title, tableName: "Direction").directionText(.label).foregroundStyle(DirectionColor.muted)
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title, tableName: "Direction").directionText(.labelMedium).foregroundStyle(DirectionColor.muted)
             DirectionCard {
                 LazyVStack(spacing: 0) {
                     ForEach(rows) { row in
@@ -140,7 +167,7 @@ struct DirectionWorkoutPicker: View {
                 selected.append(row.id)
             }
         } label: {
-            DirectionWorkoutRow(icon: .dumbbell, title: Text(String(row.title)), detail: Text(String(row.detail)))
+            DirectionWorkoutRow(icon: .dumbbell, title: Text(String(row.title)), detail: row.detail.isEmpty ? nil : Text(String(row.detail)), height: 57)
                 .padding(.trailing, replacing == nil ? 46 : 0)
                 .overlay(alignment: .trailing) {
                     if replacing == nil {
@@ -158,16 +185,17 @@ struct DirectionWorkoutPicker: View {
     }
 
     private var customRow: some View {
-        Button(action: custom) {
+        let name = matches.isEmpty ? query.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        return Button(action: custom) {
             DirectionWorkoutRow(icon: .plus, title: Text("workout_custom", tableName: "Direction"),
-                                detail: matches.isEmpty && !query.isEmpty ? Text(String(query)) : nil, trailing: .right)
+                                detail: name.isEmpty ? nil : Text(String(name)), trailing: .right, height: name.isEmpty ? 62 : 57)
                 .background(DirectionColor.pure, in: RoundedRectangle(cornerRadius: 24))
         }
+        .accessibilityIdentifier("direction.workout.customExercise")
     }
 
     private var addButton: some View {
-        DirectionActionButton(text: selected.count <= 1 ? Text("workout_add_exercise", tableName: "Direction")
-            : Text(String(DirectionWorkoutFormat.text("workout_add_count", locale: locale, selected.count))),
+        DirectionActionButton(text: Text(String(DirectionWorkoutFormat.addTitle(selected.count, locale: locale))),
             fill: DirectionColor.volt, ink: DirectionColor.carbon, action: add)
             .disabled(selected.isEmpty)
             .accessibilityIdentifier("direction.workout.confirmExercises")
@@ -175,7 +203,7 @@ struct DirectionWorkoutPicker: View {
 
     private var loading: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Capsule().fill(DirectionColor.hairline.opacity(0.58)).frame(width: 64, height: 12)
+            Capsule().fill(DirectionColor.hairline).frame(width: 64, height: 12)
             DirectionCard {
                 VStack(spacing: 0) {
                     ForEach(0..<6) { index in
@@ -196,6 +224,7 @@ struct DirectionWorkoutPicker: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("workout_loading_exercises", tableName: "Direction"))
+        .accessibilityIdentifier("direction.workout.loadingExercises")
     }
 }
 
@@ -211,7 +240,7 @@ struct DirectionWorkoutCustom: View {
     init(muscles: [DirectionWorkoutMuscle], name: String, create: @escaping (String, DirectionWorkoutCustomKind, String) async -> Bool) {
         self.muscles = muscles
         self.create = create
-        _name = State(initialValue: String(name.prefix(80)))
+        _name = State(initialValue: String(name.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.prefix(80)))
         _muscle = State(initialValue: muscles.first?.id ?? "")
     }
 
@@ -221,6 +250,7 @@ struct DirectionWorkoutCustom: View {
                 Text("workout_name", tableName: "Direction").directionText(.small).foregroundStyle(DirectionColor.muted)
                 TextField(text: $name) { Text("workout_name", tableName: "Direction") }
                     .directionText(.button)
+                    .accessibilityIdentifier("direction.workout.customName")
                     .onChange(of: name) { _, value in name = String(value.unicodeScalars.prefix(80)) }
             }
             .padding(.horizontal, 16)

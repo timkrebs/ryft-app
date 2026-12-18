@@ -37,6 +37,7 @@ struct DirectionLiveInputs {
     let content: DirectionUnwiredContent
     let busySeconds: Int
     let retryAt: Date?
+    let todayPending: DirectionTodayPending?
 
     @MainActor
     init(state: AppState, trackers: [String], online: Bool, dayBoundary: PickerDayBoundary? = nil,
@@ -70,18 +71,34 @@ struct DirectionLiveInputs {
         let auth = state.env.auth
         let firstImport = sync?.engineState.backfillDone == false && state.hasDataSource
             && state.env.health.isAvailable && !state.env.settings.healthIntroDeclined
-        let catchUp: DirectionCatchUpData? = if ownsReadRecord, !state.env.isDemo, auth.isSignedIn, !auth.isLeaving,
-                                               !auth.isDeletingAccount, case .tabs(let screen) = scenario {
-            DirectionLiveCatchUp.derive(screen: screen, hasBacklog: sync?.hasBacklog == true,
-                                        status: state.syncStatus, day: key, scoringLedger: sync?.scoringLedger ?? [:],
-                                        firstImport: firstImport, importProgress: firstImport ? importProgress() : nil)
+        let catchUp: DirectionCatchUpData?
+        if ownsReadRecord, !state.env.isDemo, auth.isSignedIn, !auth.isLeaving, !auth.isDeletingAccount, case .tabs(let screen) = scenario {
+            catchUp = DirectionLiveCatchUp.derive(screen: screen, firstImport: firstImport, status: state.syncStatus,
+                                                 importProgress: firstImport ? importProgress() : nil)
+            switch screen {
+            case .device, .empty, .calibrating, .loading:
+                todayPending = availability.hasTracker ? Self.pendingToday(key, state: state, word: sync?.scoringLedger[key]) : nil
+            default:
+                todayPending = nil
+            }
         } else {
-            nil
+            catchUp = nil
+            todayPending = nil
         }
         content = DirectionUnwiredContent(day: boundary.today, calendar: boundary.phoneCalendar,
                                           staleSince: staleSince,
                                           requestID: backoff == nil ? issue?.error.requestID : backoff?.1, offline: offline,
                                           catchUp: catchUp)
+    }
+
+    @MainActor private static func pendingToday(_ key: String, state: AppState, word: ScoringWord?) -> DirectionTodayPending? {
+        let status = state.syncStatus
+        let scoring = ScoringWord.state(day: key, word: word, status: status?.today, row: state.repository.latestScore(key))
+        switch scoring {
+        case .pending: return .scoring
+        case .waitingForSleep: return .waitingForSleep
+        default: return word == nil && status?.pendingDays.contains(key) == true ? .scoring : nil
+        }
     }
 
     /// No device only when the person chose "Just my iPhone". No selection yet (an account from before the tracker
