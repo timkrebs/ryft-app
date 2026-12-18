@@ -1,4 +1,29 @@
 {
+  "workout_exercises_added": {
+    "sample": {
+      "en": "2 exercises added",
+      "de": "2 Übungen hinzugefügt"
+    },
+    "en": "%#@exercises@",
+    "de": "%#@exercises@",
+    "arguments": [
+      {
+        "name": "exercises",
+        "type": "lld",
+        "meaning": "Number of exercises added to the workout",
+        "plural": {
+          "en": {
+            "one": "%arg exercise added",
+            "other": "%arg exercises added"
+          },
+          "de": {
+            "one": "%arg Übung hinzugefügt",
+            "other": "%arg Übungen hinzugefügt"
+          }
+        }
+      }
+    ]
+  },
   "journal_needs_no": {
     "sample": {
       "en": "Needs 3 more days without it",

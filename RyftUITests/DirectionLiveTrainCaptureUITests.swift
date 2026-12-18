@@ -61,14 +61,24 @@ final class DirectionLiveTrainCaptureUITests: XCTestCase {
     }
 
     private func workout(language: String) throws {
-        let run = try Run(language: language, tab: "strain", test: self)
+        // The private demo simulator may still have the previous capture's workout in progress.
+        let run = try Run(language: language, tab: "strain", extra: ["-RyftResetTrain", "YES"], test: self)
+        let sheetClose = run.button("direction.workout.sheet.close")
+        let search = run.app.textFields["direction.workout.searchExercises"]
+        let skipRest = run.button("direction.workout.skipRest")
         try run.quickAdd("start")
+        try run.wait(run.button("direction.workout.startPlan"), for: "exists == true")
+        try run.wait(run.button("direction.workout.repeatLast"), for: "exists == true")
         try run.capture("226-2127", at: run.element("direction.workout.startEmpty"))
         try run.tap("direction.workout.startEmpty")
         try run.capture("226-2298", at: run.element("direction.workout.addExercise"))
+        XCTAssertTrue(run.element("direction.workout.volume").exists)
+        XCTAssertFalse(run.element("direction.workout.heartRate").exists)
         try run.tap("direction.workout.finish")
-        try run.capture("226-2415", at: run.element("direction.workout.keepGoing"))
+        try run.capture("226-2415", at: run.element("direction.workout.discardEmpty"))
+        XCTAssertFalse(run.element("direction.workout.confirmFinish").exists)
         try run.tap("direction.workout.keepGoing")
+        XCTAssertTrue(sheetClose.waitForNonExistence(timeout: 20))
 
         try run.tap("direction.workout.addExercise")
         let bench = run.element("direction.workout.exercise.00000000-0000-4000-9001-000000000002")
@@ -76,27 +86,69 @@ final class DirectionLiveTrainCaptureUITests: XCTestCase {
         try run.tap("direction.workout.confirmExercises")
         try run.tap("direction.workout.addSet")
         let checks = run.app.buttons.matching(identifier: "direction.workout.checkSet")
+        XCTAssertTrue(run.element("direction.workout.volume").exists)
+        XCTAssertFalse(run.element("direction.workout.heartRate").exists)
         try run.tap(checks.firstMatch)
-        try run.tap("direction.workout.skipRest")
+        try run.tap(skipRest)
+        XCTAssertTrue(skipRest.waitForNonExistence(timeout: 20))
         try run.capture("176-1897", at: checks.firstMatch)
 
         try run.tap("direction.workout.more")
-        try run.capture("226-2535", at: run.close)
-        try run.tap(run.close)
+        try run.capture("226-2535", at: run.element("direction.workout.more.exerciseRest"))
+        try run.tap("direction.workout.more.replace")
+        try run.capture("231-2397", at: search)
+        try run.tap(sheetClose)
+        XCTAssertTrue(sheetClose.waitForNonExistence(timeout: 20))
+
+        try run.tap("direction.workout.more")
+        try run.tap("direction.workout.more.picker")
+        try run.tap(bench)
+        let choices = run.app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "direction.workout.exercise."))
+        let confirm = run.element("direction.workout.confirmExercises")
+        let listTop = search.frame.maxY
+        let listBottom = run.element("direction.workout.customExercise").frame.minY
+        let other = choices.allElementsBoundByIndex.first {
+            let frame = $0.frame
+            return $0.identifier != bench.identifier && frame.minY >= listTop && frame.maxY <= listBottom
+        }
+        try run.tap(XCTUnwrap(other))
+        let addTitle = language == "de" ? "2 Übungen hinzufügen" : "Add 2 exercises"
+        try run.wait(confirm, for: "exists == true AND label == %@", addTitle)
+        try run.capture("231-2196", at: confirm)
+        try run.tap(sheetClose)
+        XCTAssertTrue(sheetClose.waitForNonExistence(timeout: 20))
+        try run.tap("direction.workout.more")
+        try run.tap("direction.workout.more.picker")
+        try run.tap(search)
+        search.typeText("Landmine press\n")
+        XCTAssertTrue(run.app.keyboards.firstMatch.waitForNonExistence(timeout: 20))
+        try run.capture("231-2735", at: run.element("direction.workout.noExercises"))
+        try run.tap("direction.workout.customExercise")
+        let customName = run.app.textFields["direction.workout.customName"]
+        XCTAssertTrue(customName.waitForExistence(timeout: 20))
+        XCTAssertEqual(customName.value as? String, "Landmine press")
+        try run.tap(sheetClose)
+        XCTAssertTrue(search.waitForExistence(timeout: 20))
+        try run.tap(sheetClose)
+        XCTAssertTrue(sheetClose.waitForNonExistence(timeout: 20))
         try run.tap(run.app.buttons.matching(identifier: "direction.workout.set.weight").element(boundBy: 1))
         try run.capture("226-2726", at: run.element("direction.workout.keypad.next"))
         // Completing the focused set closes the keypad and starts the next rest.
         try run.tap(checks.element(boundBy: 1))
         try run.capture("176-2001", at: run.element("direction.workout.skipRest"))
-        try run.tap("direction.workout.skipRest")
+        try run.tap(skipRest)
+        XCTAssertTrue(skipRest.waitForNonExistence(timeout: 20))
 
         let openSets = checks.matching(NSPredicate(format: "isSelected == false"))
-        for _ in 0..<checks.count where openSets.firstMatch.exists {
-            try run.tap(openSets.firstMatch)
-            let skip = run.element("direction.workout.skipRest")
-            if skip.exists { try run.tap(skip) }
-        }
+        try run.tap(openSets.firstMatch)
+        try run.tap(skipRest)
+        XCTAssertTrue(skipRest.waitForNonExistence(timeout: 20))
+        try run.tap(openSets.firstMatch)
         try run.capture("226-2863", at: run.element("direction.workout.allSetsDone"))
+        try run.tap("direction.workout.addAfterCompletion")
+        XCTAssertTrue(search.waitForExistence(timeout: 20))
+        try run.tap(sheetClose)
+        XCTAssertTrue(sheetClose.waitForNonExistence(timeout: 20))
         try run.tap("direction.workout.finish")
         try run.capture("176-2200", at: run.element("direction.workout.confirmFinish"))
         try run.tap("direction.workout.confirmFinish")
@@ -150,9 +202,11 @@ final class DirectionLiveTrainCaptureUITests: XCTestCase {
 
         init(language: String, tab: String, extra: [String] = [], test: XCTestCase) throws {
             let env = ProcessInfo.processInfo.environment
-            // Opt-in: the env pair, or a local marker file `build/captures/r5/enabled` in this checkout (never on CI).
-            let local = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-                .appendingPathComponent("build/captures/r5", isDirectory: true)
+            // Keep the package C path for its captures and prefer the workout brief's path when it is marked.
+            let checkout = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            let u1 = checkout.appendingPathComponent("build/scratch/u1-shots", isDirectory: true)
+            let packageC = checkout.appendingPathComponent("build/captures/r5", isDirectory: true)
+            let local = FileManager.default.fileExists(atPath: u1.appendingPathComponent("enabled").path) ? u1 : packageC
             let marked = FileManager.default.fileExists(atPath: local.appendingPathComponent("enabled").path)
             try XCTSkipUnless(env["RYFT_DIRECTION_C_SHOTS"] == "1" || marked)
             let path = try XCTUnwrap(env["RYFT_DIRECTION_C_SHOTS_DIR"].flatMap { $0.hasPrefix("/") ? $0 : nil } ?? local.path,
@@ -192,7 +246,8 @@ final class DirectionLiveTrainCaptureUITests: XCTestCase {
         func wait(_ target: XCUIElement, for condition: String, _ arguments: CVarArg...) throws {
             let predicate = NSPredicate(format: condition, argumentArray: arguments)
             let wait = XCTNSPredicateExpectation(predicate: predicate, object: target)
-            XCTAssertEqual(XCTWaiter.wait(for: [wait], timeout: 20), .completed, target.debugDescription)
+            let result = XCTWaiter.wait(for: [wait], timeout: 20)
+            if result != .completed { XCTFail("Waiting for \(condition) on \(target) ended with \(result)") }
         }
 
         func tap(_ id: String) throws { try tap(element(id)) }
@@ -200,15 +255,24 @@ final class DirectionLiveTrainCaptureUITests: XCTestCase {
         /// A finger's tap at the element's centre once it is on screen. XCUITest reports the Direction tab content as not
         /// hittable (the tab bar's glass backdrop draws a copy of it), while real taps reach it.
         func tap(_ target: XCUIElement) throws {
-            if !target.waitForExistence(timeout: 20) {
+            guard target.waitForExistence(timeout: 20) else {
                 try? XCUIScreen.main.screenshot().pngRepresentation.write(to: folder.appendingPathComponent("fail-\(language).png"))
+                XCTFail("Missing tap target: \(target)")
+                return
             }
-            XCTAssertTrue(target.exists, target.debugDescription)
-            let visible = app.frame.insetBy(dx: 0, dy: 100)
-            for _ in 0..<4 where !visible.contains(CGPoint(x: target.frame.midX, y: target.frame.midY)) {
-                if target.frame.midY < visible.minY { app.swipeDown(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+            let viewport = app.frame
+            var frame = target.frame
+            for _ in 0..<4 where !frame.isEmpty && !viewport.contains(CGPoint(x: frame.midX, y: frame.midY)) {
+                if frame.midY < viewport.minY { app.swipeDown(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+                frame = target.exists ? target.frame : .zero
             }
-            target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            let center = CGPoint(x: frame.midX, y: frame.midY)
+            guard !frame.isEmpty, viewport.contains(center) else {
+                XCTFail("Tap target is outside the viewport: \(target)")
+                return
+            }
+            app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: center.x - viewport.minX, dy: center.y - viewport.minY)).tap()
         }
     }
 }

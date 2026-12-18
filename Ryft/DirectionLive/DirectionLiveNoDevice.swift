@@ -2,6 +2,11 @@ import SwiftUI
 
 @MainActor
 struct DirectionLiveNoDevice {
+    struct StatusReadID: Equatable {
+        let owner: RecoveryCheckinStore.Owner
+        let day: String
+    }
+
     let state: AppState
     let checkIn: RecoveryCheckinStore
     let planner: BedtimePlanner
@@ -37,15 +42,8 @@ struct DirectionLiveNoDevice {
     func readings(day: Date, calendar: Calendar, history: [RecoveryCheckin] = []) -> DirectionNoDeviceReadings? {
         guard canRead else { return nil }
         let key = DayFormat.string(from: day, calendar: calendar)
-        let current = checkIn.enabled ? checkIn.status.flatMap { $0.date == checkIn.ringDay ? $0 : nil } : nil
-        let status: DirectionNoDeviceReadings.CheckIn = switch checkIn.card {
-        case .due: .due
-        case .skipped: .skipped
-        case .waiting, .waitingForConsent: .waiting
-        case .done: .saved
-        case nil: .unavailable
-        }
-        let estimate = current.flatMap { $0.source == .checkin && $0.checkin?.superseded != true ? $0 : nil }
+        let status = checkInState
+        let estimate = estimate(for: checkIn.ringDay)
         let confidence: String? = switch estimate?.confidence {
         case .low: DirectionUnwiredNotice.localized("estimate_low_confidence", locale: locale)
         case .medium: DirectionUnwiredNotice.localized("estimate_medium_confidence", locale: locale)
@@ -70,6 +68,70 @@ struct DirectionLiveNoDevice {
                                          need: planner.plan?.needMin ?? state.user?.sleepBaseMin,
                                          debt: score?.sleepDebtMin, consistency: score?.sleepConsistency,
                                          loggedWorkout: workout.map(workoutSummary), canAddSleep: true)
+    }
+
+    private var checkInState: DirectionNoDeviceReadings.CheckIn {
+        switch checkIn.card {
+        case .due: .due
+        case .skipped: .skipped
+        case .waiting, .waitingForConsent: .waiting
+        case .done: .saved
+        case nil: .unavailable
+        }
+    }
+
+    private func estimate(for day: String) -> RecoveryStatus? {
+        guard checkIn.enabled, checkIn.availability != .notLive, let status = checkIn.status,
+              status.date == day, status.source == .checkin, status.checkin?.superseded != true else { return nil }
+        return status
+    }
+
+    func noNightToday(_ today: TodayViewModel, day: String) -> DirectionNoNightDay? {
+        guard isNoNight(today, day: day) else { return nil }
+        let usesCheckIn = trackerCheckInEnabled && checkIn.ringDay == day
+        let enteredSleep = state.env.activities.manualSleep(onDay: day).map { Duration.seconds($0.wake.timeIntervalSince($0.bed)) }
+        let score = usesCheckIn ? estimate(for: day)?.recoveryScore : nil
+        var status = usesCheckIn ? checkInState : .unavailable
+        if status == .due, !canOfferTrackerCheckIn { status = .unavailable }
+        if status == .saved, score == nil { status = .unavailable }
+        return DirectionNoNightDay(checkIn: status, estimate: score, enteredSleep: enteredSleep)
+    }
+
+    private var trackerCheckInEnabled: Bool {
+        guard checkIn.enabled else { return false }
+        let flags = state.env.flags
+        // Tracker no-night needs an explicit rollout. The shared store still uses the legacy compiled default.
+        switch flags.source(of: .recoveryCheckin) {
+        case .override: return true
+        case .remote: return flags.remoteValue(.recoveryCheckin) == true
+        case .compiled: return false
+        }
+    }
+
+    private var canOfferTrackerCheckIn: Bool {
+        let env = state.env
+        let reads = env.reads
+        // A failed refresh can leave a cached prompt in the store.
+        _ = reads.revision
+        return (env.isDemo || env.connectivity.isOnline) && checkIn.availability == .live
+            && (reads.states[.recovery]?.consecutiveFailures ?? 0) == 0
+    }
+
+    private func isNoNight(_ today: TodayViewModel, day: String) -> Bool {
+        guard canRead, let score = today.facts.today, score.day == day else { return false }
+        return score.recoveryMissing == .noNight
+    }
+
+    func statusReadID(owner: AccountBinding, hasTracker: Bool, today: TodayViewModel, day: String, online: Bool) -> StatusReadID? {
+        guard owner.isCurrent(in: state.env), canRead, online else { return nil }
+        guard hasTracker ? trackerCheckInEnabled && isNoNight(today, day: day) : checkIn.enabled else { return nil }
+        return StatusReadID(owner: checkIn.owner, day: day)
+    }
+
+    func loadStatus(_ read: StatusReadID, hasTracker: Bool, today: TodayViewModel, online: Bool) async {
+        guard !Task.isCancelled,
+              statusReadID(owner: AccountBinding(state.env), hasTracker: hasTracker, today: today, day: read.day, online: online) == read else { return }
+        await checkIn.load()
     }
 
     func makeSleep(day: Date) -> AddSleepModel {
@@ -101,8 +163,9 @@ struct DirectionLiveNoDevice {
             + effort.formatted(.number.servedPrecision(.fractionLength(0...1)).locale(locale))
     }
 
-    func checkInPage(owner: AccountBinding) -> some View {
-        DirectionLiveCheckIn(model: makeCheckIn(), isCurrent: { owner.isCurrent(in: state.env) && canRead })
+    func checkInPage(owner: AccountBinding, hasTracker: Bool) -> some View {
+        let isCurrent = { owner.isCurrent(in: state.env) && canRead && (!hasTracker || trackerCheckInEnabled) }
+        return DirectionLiveCheckIn(model: isCurrent() ? makeCheckIn() : nil, isCurrent: isCurrent)
     }
 
     func sleepPage(day: Date, owner: AccountBinding) -> some View {
