@@ -85,6 +85,8 @@ struct DirectionProfilePage: View {
                     .accessibilityIdentifier("direction.appleHealth.open")
             }
         }
+        // The cover header's banner sits beside the scroll view that owns the pull.
+        .environment(\.directionPullTarget, refresh)
         .directionCoverSurface()
         .sheet(item: $editor) { edit in
             DirectionProfileEditor(edit: edit).directionPresented()

@@ -8,6 +8,39 @@ import Testing
 struct DirectionSyncLineTests {
     private let clock = TestClock(now: MockData.today)
 
+    /// Review #256: only the pulled page's banner leaves out "Updating"; another tab keeps its indicator, and offline,
+    /// error and catch-up always show.
+    @Test func onlyThePulledPageHidesRoutineProgress() {
+        let date = clock.now()
+        let updating = DirectionSyncHeader(line: .updating(lastSynced: date), hidesUpdatingOn: .today)
+        #expect(updating.banner(on: .today) == nil)
+        #expect(updating.banner(on: .health) == .updating(lastSynced: date))
+        #expect(updating.banner(on: nil) == .updating(lastSynced: date))
+        #expect(DirectionSyncHeader(line: .updating(lastSynced: date)).banner(on: .today) == .updating(lastSynced: date))
+        for line in [DirectionSyncLine.offline(lastSynced: date), .error(lastSynced: date), .catchingUp(syncedTo: date, fraction: 0.5)] {
+            #expect(DirectionSyncHeader(line: line, hidesUpdatingOn: .today).banner(on: .today) == line)
+        }
+    }
+
+    /// Review #256: a banner already up goes when the spinner starts; after the pull the presenter's held "Updating"
+    /// doesn't flash in, but a sync that goes on shows it again.
+    @Test func pullHideFollowsTheSpinnerAndTheSync() {
+        typealias Key = DirectionLiveSyncLine.PullHideKey
+        let hide = DirectionLiveSyncLine.pullHide
+        #expect(hide(nil, Key(pulling: .today, raw: .updating, shown: .updating)) == .today)
+        #expect(hide(.today, Key(pulling: .health, raw: .updating, shown: nil)) == .health)
+        #expect(hide(.today, Key(pulling: nil, raw: .synced, shown: .updating)) == .today)
+        #expect(hide(.today, Key(pulling: nil, raw: .updating, shown: .updating)) == nil)
+        #expect(hide(.today, Key(pulling: nil, raw: .synced, shown: .synced)) == nil)
+        #expect(hide(nil, Key(pulling: nil, raw: .synced, shown: .updating)) == nil)
+    }
+
+    /// Review #256: under Reduce Motion the banner's change has no animation, so the cards below don't move.
+    @Test func bannerChangeHasNoAnimationUnderReduceMotion() {
+        #expect(DirectionMotion.bannerChange(reduceMotion: true) == nil)
+        #expect(DirectionMotion.bannerChange(reduceMotion: false) == DirectionMotion.banner)
+    }
+
     @Test func shortSyncNeverShowsUpdating() {
         var presenter = DirectionSyncLinePresenter()
         let cached = DirectionSyncLine.synced(clock.now().addingTimeInterval(-60))

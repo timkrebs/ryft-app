@@ -392,12 +392,7 @@ private struct DirectionTabShell: View {
     private func page(_ tab: DirectionTab) -> some View {
         let busy = tab == active && tab == .today && state.screen == .busy
         let loadingTab = loadingTab(tab)
-        let refresh: DirectionRefreshTarget? = switch tab {
-        case .today: .today
-        case .health: .health
-        case .train: .train
-        case .fuel: nil
-        }
+        let refresh = Self.refreshTarget(tab)
         let isVisible = tab == active && paths[tab, default: []].isEmpty && !profileShown
             && cover == nil && pendingCover == nil && presentedSheet.wrappedValue == nil
         return pageContent(tab, isVisible: isVisible)
@@ -626,6 +621,15 @@ private struct DirectionTabShell: View {
         }
     }
 
+    private static func refreshTarget(_ tab: DirectionTab) -> DirectionRefreshTarget? {
+        switch tab {
+        case .today: .today
+        case .health: .health
+        case .train: .train
+        case .fuel: nil
+        }
+    }
+
     private func glassBackdrop(width: CGFloat) -> some View {
         GeometryReader { surface in
             let origin = surface.frame(in: .named("DirectionShell")).origin
@@ -644,7 +648,9 @@ private struct DirectionTabShell: View {
         DirectionColor.cloud.overlay(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
                 if let bounds = pageBounds[active] {
+                    // The copy lays out like the page, banner included: the same pull hides its "Updating".
                     pageContent(active)
+                        .environment(\.directionPullTarget, Self.refreshTarget(active))
                         .environment(\.directionDetailBackdrop, true)
                         .frame(width: bounds.width)
                         .fixedSize(horizontal: false, vertical: true)
