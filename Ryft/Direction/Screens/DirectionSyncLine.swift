@@ -105,8 +105,16 @@ struct DirectionSyncLinePresenter {
 struct DirectionSyncHeader {
     let line: DirectionSyncLine?
     var now: () -> Date = { .now }
+    /// The page whose system pull spinner shows: its banner leaves out the routine "Updating" (one indicator).
+    var hidesUpdatingOn: DirectionRefreshTarget?
 
     var banner: DirectionSyncLine? { line?.banner }
+
+    /// The banner on `page`: offline, error and catch-up always; "Updating" unless this page's own spinner shows it.
+    func banner(on page: DirectionRefreshTarget?) -> DirectionSyncLine? {
+        guard let banner, banner.kind == .updating, let hidesUpdatingOn, hidesUpdatingOn == page else { return banner }
+        return nil
+    }
 }
 
 extension EnvironmentValues {
@@ -116,13 +124,21 @@ extension EnvironmentValues {
 /// The banner's place below a page title. Outside the live shell a Today fixture's catch-up still draws.
 struct DirectionSyncBannerSlot: View {
     @Environment(\.directionSyncHeader) private var syncHeader
+    @Environment(\.directionPullTarget) private var page
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var fallback: DirectionCatchUpData?
     var edge: Edge.Set = .bottom
 
+    /// The banner slides in and out (§0.5 `banner`) only inside the live shell's animated changes
+    /// (`DirectionLiveShell.updateSyncLine` and the pull's hide), so the cards below move with it; under Reduce Motion
+    /// nothing animates. Any other removal (an account switch, a dismissed cover) is immediate.
     var body: some View {
-        let banner = syncHeader != nil ? syncHeader?.banner : fallback.map { DirectionSyncLine.catchingUp(syncedTo: $0.syncedTo, fraction: $0.fraction) }
+        let banner = syncHeader != nil ? syncHeader?.banner(on: page)
+            : fallback.map { DirectionSyncLine.catchingUp(syncedTo: $0.syncedTo, fraction: $0.fraction) }
         if let banner {
-            DirectionCatchUpBanner(line: banner, now: syncHeader?.now ?? { .now }).padding(edge, DirectionSpacing.cardGap)
+            DirectionCatchUpBanner(line: banner, now: syncHeader?.now ?? { .now })
+                .padding(edge, DirectionSpacing.cardGap)
+                .transition(DirectionMotion.bannerTransition(reduceMotion: reduceMotion))
         }
     }
 }

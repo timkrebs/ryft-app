@@ -35,6 +35,10 @@ struct ReduceMotionScanTests {
     }
 
     nonisolated static let guarded: [Guarded] = [
+        Guarded(file: "DirectionLive/DirectionLiveRoot.swift", call: "withAnimation(slides ? DirectionMotion.bannerChange(reduceMotion: reduceMotion) : nil",
+                reason: "DirectionMotion.bannerChange(reduceMotion:) is nil under Reduce Motion (DirectionSyncLineTests)."),
+        Guarded(file: "DirectionLive/DirectionLiveRoot.swift", call: "withAnimation(DirectionMotion.bannerChange(reduceMotion: reduceMotion)",
+                reason: "DirectionMotion.bannerChange(reduceMotion:) is nil under Reduce Motion (DirectionSyncLineTests)."),
         Guarded(file: "Direction/Design/DirectionValueMotion.swift", call: ".animation(DirectionValueMotion.animation(reduceMotion: reduceMotion)",
                 count: 1, reason: "DirectionValueMotion.animation returns nil under Reduce Motion."),
         Guarded(file: "App/LaunchHost.swift", call: "TimelineView(.animation(paused: !model.isAnimating)",
@@ -56,7 +60,8 @@ struct ReduceMotionScanTests {
         Guarded(file: "Features/Profile/DebugComponentCatalog.swift", call: "TimelineView(.animation",
                 reason: "DEBUG only: the catalog's launch replay plays the variant its own Reduce Motion switch picks."),
         Guarded(file: "Features/Sleep/SleepView.swift", call: "withAnimation(Theme.ringAnimation",
-                reason: "`if reduceMotion { shown = target } else { withAnimation … }`."),    ]
+                reason: "`if reduceMotion { shown = target } else { withAnimation … }`."),
+    ]
 
     /// A file naming none of these starts no motion the scan knows; the rest are scanned.
     nonisolated static let triggers = ["withAnimation", ".animation", ".contentTransition", "withTransaction", ".transaction",

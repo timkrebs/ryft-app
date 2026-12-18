@@ -35,19 +35,44 @@ struct DirectionLiveRefreshTests {
         #expect(rig.api.count("sync") == 1)
     }
 
-    @Test func fingerLiftRequiresTheTopOverscrollThreshold() {
-        func geometry(offset: CGFloat) -> ScrollGeometry {
-            ScrollGeometry(contentOffset: CGPoint(x: 0, y: offset), contentSize: CGSize(width: 393, height: 980),
-                           contentInsets: EdgeInsets(top: 20, leading: 0, bottom: 0, trailing: 0),
-                           containerSize: CGSize(width: 393, height: 852))
+    @Test func onlyAnActivePullOwnsTheSystemIndicator() async throws {
+        let rig = RefreshRig()
+        for source in [DirectionRefreshSource.pull, .accessibility] {
+            let hold = RequestHold()
+            defer { hold.release() }
+            let run = Task {
+                await rig.refresh.run(in: rig.env, owner: AccountBinding(rig.env), source: source, target: .health,
+                                      sync: {}, read: { await hold.wait() })
+            }
+            try #require(await eventually { hold.waiting == 1 })
+            #expect(rig.refresh.isRunning)
+            #expect(rig.refresh.pullTarget == (source == .pull ? .health : nil))
+            hold.release()
+            await run.value
+            #expect(!rig.refresh.isRunning && rig.refresh.pullTarget == nil)
         }
-        let atThreshold = geometry(offset: -20 - DirectionSpacing.refreshPull)
-        let short = geometry(offset: -20 - DirectionSpacing.refreshPull + 1)
-        #expect(DirectionPullToRefresh.isRelease(from: .interacting, to: .decelerating, geometry: atThreshold))
-        #expect(DirectionPullToRefresh.isRelease(from: .interacting, to: .idle, geometry: atThreshold))
-        #expect(!DirectionPullToRefresh.isRelease(from: .interacting, to: .idle, geometry: short))
-        #expect(!DirectionPullToRefresh.isRelease(from: .tracking, to: .idle, geometry: atThreshold))
-        #expect(!DirectionPullToRefresh.isRelease(from: .interacting, to: .interacting, geometry: atThreshold))
+    }
+
+    @Test func pullKeepsTheRawUpdatingLineForVisibleValues() async throws {
+        let rig = RefreshRig()
+        _ = DirectionLiveMeasurementTests.seedDay(rig.state)
+        let reads = DirectionLiveMeasurementTests.reads(rig.state)
+        let pages = try #require(reads.pages(today: rig.screens.today))
+        var display = DirectionLiveDayPresentation()
+        display.remember(pages, health: reads.health, key: reads.key)
+        let hold = RequestHold()
+        defer { hold.release() }
+        let run = Task { await rig.pull(sync: { await hold.wait() }, read: {}) }
+        try #require(await eventually { hold.waiting == 1 })
+        let raw = rig.line
+        #expect(raw?.kind == .updating)
+        #expect(rig.refresh.pullTarget == .today)
+        rig.state.today = DayDetail(score: .empty(day: reads.key), sleep: nil, workouts: [])
+        let provisional = reads.pages(today: rig.screens.today)
+        let shown = display.resolve(provisional, key: reads.key, preserve: reads.canRead && raw?.kind == .updating)
+        #expect(shown?.today.recovery == pages.today.recovery)
+        hold.release()
+        await run.value
     }
 
     @Test func voiceOverRefreshRunsTheScrollsActionOnlyOnceWhileBusy() async throws {
@@ -59,13 +84,15 @@ struct DirectionLiveRefreshTests {
             Text("recovery", tableName: "Direction")
         }
         .directionTabScroll(refresh: .today)
-        .environment(\.directionRefresh, { screen, started in
+        .environment(\.directionRefresh, { screen, source, started in
+            #expect(source == .accessibility)
             #expect(screen == .today)
             pulls += 1
             started()
             await hold.wait()
         })
         .environment(\.locale, Locale(identifier: "en"))
+        .environment(\.timeZone, .gmt)
         try await HostedWindow.run(width: 393, height: 852, view) { window in
             let action = "Refresh"
             try await window.wait("the scroll's VoiceOver action") { window.nodes().contains { $0.actionNames.contains(action) } }
@@ -147,7 +174,7 @@ struct DirectionLiveRefreshTests {
         var startedRead = false
         let refresh = DirectionLiveRefresh()
         let run = Task {
-            await refresh.run(in: rig.env, owner: owner, sync: { await hold.wait() }, read: { startedRead = true })
+            await refresh.run(in: rig.env, owner: owner, source: .pull, target: .today, sync: { await hold.wait() }, read: { startedRead = true })
         }
         try #require(await eventually { hold.waiting == 1 })
         try await rig.switchToB()
@@ -273,7 +300,7 @@ private final class RefreshRig {
     }
 
     func pull(sync: () async -> Void, read: @escaping @MainActor () async -> Void) async {
-        await refresh.run(in: env, owner: AccountBinding(env), sync: sync, read: read)
+        await refresh.run(in: env, owner: AccountBinding(env), source: .pull, target: .today, sync: sync, read: read)
     }
 }
 #endif
