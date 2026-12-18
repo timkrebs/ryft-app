@@ -6,10 +6,12 @@ struct DirectionLiveSleep {
     let calendar: Calendar
     let detail: SleepDetail?
     let rangeNight: SleepNight?
+    /// A night entered with Add sleep, used only when the tracker served none.
+    let entered: DateInterval?
 
     func night(score: DailyScore, minutes: Int?, bedtime: Date?, wake: Date?) -> DirectionNightData {
-        let start = detail?.start ?? rangeNight?.start ?? detail?.segments.map(\.start).min()
-        let end = detail?.end ?? rangeNight?.end ?? detail?.segments.map(\.end).max()
+        let start = detail?.start ?? rangeNight?.start ?? detail?.segments.map(\.start).min() ?? entered?.start
+        let end = detail?.end ?? rangeNight?.end ?? detail?.segments.map(\.end).max() ?? entered?.end
         let ticks: [DateComponents]
         if let start, let end, end > start {
             ticks = [start, start.addingTimeInterval(end.timeIntervalSince(start) / 2), end].map {

@@ -48,14 +48,18 @@ struct DirectionNightData {
 }
 
 enum DirectionTodayNoNight: Equatable {
-    case wearDevice, checkInOffered
+    /// `checkInSkipped`: the day's offer was skipped. Add sleep stays; the check-in isn't offered again that day.
+    case wearDevice, checkInOffered, checkInSkipped
 
     var helperKey: String {
         switch self {
-        case .wearDevice: "wear_your_device_tonight"
+        case .wearDevice, .checkInSkipped: "wear_your_device_tonight"
         case .checkInOffered: "wear_your_device_or_check_in"
         }
     }
+
+    /// The sleep card's "Add sleep", which comes with the day's offer and stays after a skip.
+    var offersAddSleep: Bool { self != .wearDevice }
 }
 
 struct DirectionTodayFocus {

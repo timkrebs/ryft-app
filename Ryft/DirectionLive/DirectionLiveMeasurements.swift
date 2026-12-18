@@ -65,8 +65,11 @@ struct DirectionLiveMeasurements {
         let detail = measurementDetail?.sleep
         let nights = sleepNights
         let rangeNight = nights[score.day]
-        let sleep = DirectionLiveSleep(day: todayDate, calendar: calendar, detail: detail, rangeNight: rangeNight)
+        // A night entered with Add sleep stands in only where the tracker served none (brief 2026-12-18, C × T).
+        let entered = hasTracker && detail == nil && rangeNight == nil && score.sleepActualMin == nil ? enteredNight(score.day) : nil
+        let sleep = DirectionLiveSleep(day: todayDate, calendar: calendar, detail: detail, rangeNight: rangeNight, entered: entered)
         let sleepMinutes = tiles.sleepMinutes ?? score.sleepActualMin ?? detail?.totalMin ?? rangeNight?.totalMin
+            ?? entered.map { Int($0.duration / 60) }
         let bedtime = planner?.bedtime.flatMap { calendar.isDate($0, inSameDayAs: todayDate) ? $0 : nil }
         let wake = bedtime == nil ? nil : planner?.plan?.wake
         let night = sleep.night(score: score, minutes: sleepMinutes, bedtime: bedtime, wake: wake)
@@ -80,7 +83,8 @@ struct DirectionLiveMeasurements {
         let noNight = Self.noNight(hasTracker: hasTracker, missingNight: score.recoveryMissing == .noNight,
                                    hasRecovery: score.recovery != nil || tiles.recovery != nil, day: score.day,
                                    status: recoveryStatus.map { ($0.date, $0.needsCheckin) },
-                                   enabled: checkInOfferConfigured && recoveryCheckin?.enabled == true)
+                                   enabled: checkInOfferConfigured && recoveryCheckin?.enabled == true,
+                                   skipped: recoveryCheckin?.card == .skipped)
         let today = DirectionTodayData(
             day: todayDate, briefingSubtitle: Self.briefing(band: band, calibrating: score.calibrating, estimated: tiles.recoverySource != nil,
                                                           coachLine: morning?.line, locale: locale), recovery: tiles.recovery,
@@ -117,10 +121,19 @@ struct DirectionLiveMeasurements {
         return coachLine ?? DirectionUnwiredNotice.localized(band.briefingKey, locale: locale)
     }
 
+    /// `skipped`: the check-in store's Skip today for the wake day. The status still says `needs_checkin`, since a skip
+    /// stays on this iPhone, so the offer goes and Add sleep stays (brief 2026-12-18, C × T).
     static func noNight(hasTracker: Bool, missingNight: Bool, hasRecovery: Bool, day: String,
-                        status: (wakeDay: String, needsCheckIn: Bool)?, enabled: Bool) -> DirectionTodayNoNight? {
+                        status: (wakeDay: String, needsCheckIn: Bool)?, enabled: Bool, skipped: Bool = false) -> DirectionTodayNoNight? {
         guard hasTracker, missingNight, !hasRecovery else { return nil }
-        return enabled && day == status?.wakeDay && status?.needsCheckIn == true ? .checkInOffered : .wearDevice
+        guard enabled, day == status?.wakeDay, status?.needsCheckIn == true else { return .wearDevice }
+        return skipped ? .checkInSkipped : .checkInOffered
+    }
+
+    /// The night entered with Add sleep for `day` (kept on this iPhone), when it is a real interval.
+    private func enteredNight(_ day: String) -> DateInterval? {
+        guard canRead, let night = state.env.activities.manualSleep(onDay: day), !night.isTombstone, night.wake > night.bed else { return nil }
+        return DateInterval(start: night.bed, end: night.wake)
     }
 
     var health: DirectionHealthData? {
