@@ -6,19 +6,20 @@ import Observation
 @Observable
 final class DirectionLiveRefresh {
     private(set) var isRunning = false
-    private(set) var isPulling = false
+    /// The page whose system spinner shows this run (a pull, not VoiceOver's "Refresh"); nil when none does.
+    private(set) var pullTarget: DirectionRefreshTarget?
 
-    func run(in env: AppEnvironment, owner: AccountBinding, source: DirectionRefreshSource, sync: () async -> Void,
-             read: @escaping @MainActor () async -> Void, started: () -> Void = {}) async {
+    func run(in env: AppEnvironment, owner: AccountBinding, source: DirectionRefreshSource, target: DirectionRefreshTarget,
+             sync: () async -> Void, read: @escaping @MainActor () async -> Void, started: () -> Void = {}) async {
         func canContinue() -> Bool {
             owner.isCurrent(in: env) && !env.auth.isLeaving && !env.auth.isDeletingAccount
                 && (owner.demo || (env.auth.isSignedIn && env.connectivity.isOnline))
         }
         guard !isRunning, canContinue() else { return }
         isRunning = true
-        isPulling = source == .pull
+        pullTarget = source == .pull ? target : nil
         defer {
-            isPulling = false
+            pullTarget = nil
             isRunning = false
         }
         let deadline = env.clock.uptime() + AppState.spinnerCap

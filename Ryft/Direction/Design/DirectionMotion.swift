@@ -6,8 +6,10 @@ enum DirectionMotion {
     static let banner = Animation.easeOut(duration: 0.25)
     static let collapse = Animation.easeInOut(duration: 0.25)
 
-    static func banner(reduceMotion: Bool) -> Animation {
-        reduceMotion ? stateSwap : banner
+    /// The banner appearing or leaving, and the cards below it moving: `banner`, or nothing under Reduce Motion
+    /// (§0.5 rule 2), so no card shifts.
+    static func bannerChange(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : banner
     }
 
     static func bannerTransition(reduceMotion: Bool) -> AnyTransition {
