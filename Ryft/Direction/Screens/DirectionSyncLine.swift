@@ -116,9 +116,17 @@ struct DirectionSyncHeader {
     var retry: () -> Void = {}
     var hasPendingBanner = false
     var now: () -> Date = { .now }
+    /// The page whose system pull spinner shows: its banner leaves out the routine "Updating" (one indicator).
+    var hidesUpdatingOn: DirectionRefreshTarget?
 
     var banner: DirectionSyncLine? { line?.banner }
     var ownsStatus: Bool { banner != nil || hasPendingBanner }
+
+    /// The banner on `page`: offline, error and catch-up always; "Updating" unless this page's own spinner shows it.
+    func banner(on page: DirectionRefreshTarget?) -> DirectionSyncLine? {
+        guard let banner, banner.kind == .updating, let hidesUpdatingOn, hidesUpdatingOn == page else { return banner }
+        return nil
+    }
 }
 
 extension EnvironmentValues {
@@ -128,21 +136,23 @@ extension EnvironmentValues {
 /// The banner's place below a page title. Outside the live shell a Today fixture's catch-up still draws.
 struct DirectionSyncBannerSlot: View {
     @Environment(\.directionSyncHeader) private var syncHeader
+    @Environment(\.directionPullTarget) private var page
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var fallback: DirectionCatchUpData?
     var edge: Edge.Set = .bottom
 
+    /// The banner slides in and out (§0.5 `banner`) only inside the live shell's animated changes
+    /// (`DirectionLiveShell.updateSyncLine` and the pull's hide), so the cards below move with it; under Reduce Motion
+    /// nothing animates. Any other removal (an account switch, a dismissed cover) is immediate.
     var body: some View {
-        let banner = syncHeader != nil ? syncHeader?.banner : fallback.map { DirectionSyncLine.catchingUp(syncedTo: $0.syncedTo, fraction: $0.fraction) }
-        // The live shell animates the banner from its own owner's state change (`updateSyncLine`). A view-level
-        // `.animation(value:)` here also animated the switch to another account inside the replaced shell, which left that
-        // shell's pushed page frozen on screen (account A's Apple Health rows under account B).
-        VStack(spacing: 0) {
-            if let banner {
-                DirectionCatchUpBanner(line: banner, retry: syncHeader?.retry ?? {}, now: syncHeader?.now ?? { .now })
-                    .padding(edge, DirectionSurfaceMetrics.iconGap)
-                    .transition(reduceMotion ? .identity : .offset(y: -DirectionSurfaceMetrics.iconGap).combined(with: .opacity))
-            }
+        let banner = syncHeader != nil ? syncHeader?.banner(on: page)
+            : fallback.map { DirectionSyncLine.catchingUp(syncedTo: $0.syncedTo, fraction: $0.fraction) }
+        // No view-level `.animation(value:)` here: it also animated the switch to another account inside the replaced
+        // shell, which left that shell's pushed page frozen on screen (account A's Apple Health rows under account B).
+        if let banner {
+            DirectionCatchUpBanner(line: banner, retry: syncHeader?.retry ?? {}, now: syncHeader?.now ?? { .now })
+                .padding(edge, DirectionSurfaceMetrics.iconGap)
+                .transition(DirectionMotion.bannerTransition(reduceMotion: reduceMotion))
         }
     }
 }

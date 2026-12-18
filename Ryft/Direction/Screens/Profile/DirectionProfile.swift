@@ -79,6 +79,8 @@ private struct DirectionProfileContent: View {
                     .directionPullToRefresh(.profile)
                 }
             }
+            // The cover header's banner sits beside the scroll view that owns the pull.
+            .environment(\.directionPullTarget, .profile)
             .directionCoverSurface()
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: DirectionProfileRoute.self) { route in

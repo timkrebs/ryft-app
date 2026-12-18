@@ -193,6 +193,8 @@ struct RyftApp: App {
         #if DEBUG
         // UI tests: `-importUploadsUnavailable YES`, the import before the platform's contract (V5).
         ImportDemoFiles.applyLaunchArguments(to: env)
+        // Measurements: `-RyftFrameLog YES` logs frames and hitches per second (`DebugFrameLog`).
+        DebugFrameLog.startIfRequested()
         #endif
     }
 

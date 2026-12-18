@@ -37,6 +37,9 @@ private struct DirectionLiveShell: View {
     @Environment(\.timeZone) private var timeZone
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if DEBUG
+    @Environment(\.directionSyncAnnouncementProbe) private var syncAnnouncementProbe
+    #endif
     @State private var sheet: DirectionShellSheet?
     @State private var clockTick = 0
     @State private var effort = DirectionLiveEffort()
@@ -46,6 +49,8 @@ private struct DirectionLiveShell: View {
     @State private var checkInHistory: [RecoveryCheckin] = []
     @State private var refresh = DirectionLiveRefresh()
     @State private var syncPresentation = DirectionLiveSyncPresentation()
+    /// The page whose pull spinner stands in for the banner's "Updating" (`DirectionLiveSyncLine.pullHide`).
+    @State private var pullHide: DirectionRefreshTarget?
     @State private var followsScoring = false
     @State private var visibleDay = DirectionLiveDayPresentation()
     @State private var closedWelcome = false
@@ -90,8 +95,12 @@ private struct DirectionLiveShell: View {
         }
         let rawLine = DirectionLiveSyncLine.current(state: state, screens: screens, online: connectivity.isOnline,
                                                     working: followsScoring, refreshing: refresh.isRunning)
-        // The one banner's state: the routine line merged with a real catch-up (owner, 2026-12-15).
+        // The one banner's state: the routine line merged with a real catch-up (owner, 2026-12-15); a refresh the user
+        // started (a pull or the banner's retry) shows "Updating". The presenter sees a pull's "Updating" too, so VoiceOver
+        // hears it and the finished sync; only the pulled page's banner hides it.
         let bannerLine = refresh.isRunning ? rawLine : DirectionLiveSyncLine.merge(rawLine, catchUp: inputs.content.catchUp)
+        let hideKey = DirectionLiveSyncLine.PullHideKey(pulling: refresh.pullTarget, raw: bannerLine?.kind,
+                                                        shown: syncPresentation.line?.kind)
         let updating = reads.canRead && rawLine?.kind == .updating
         let health = visibleDay.resolveHealth(reads.health, key: reads.key, preserve: updating)
         // My Focus (K1) reads the same health the Health tab shows, so the two never disagree.
@@ -131,17 +140,24 @@ private struct DirectionLiveShell: View {
                                       workoutStart: env.flags.isOn(.trainEnabled) ? workoutStart : nil,
                                       runningWorkout: DirectionLiveWorkout.pill(train: train, owner: owner, env: env, locale: locale))
         let refreshPage = refreshAction(owner: owner, reads: reads, trainAdapter: trainAdapter)
+        // The banner's retry is a tap, not a pull: no spinner stands in for its "Updating", so the banner keeps it.
         let syncHeader = DirectionSyncHeader(line: reads.canRead ? syncPresentation.line : nil, retry: {
-            Task { await refreshPage(.today, {}) }
-        }, hasPendingBanner: reads.canRead && bannerLine?.banner != nil, now: env.clock.now)
+            Task { await refreshPage(.today, .accessibility, {}) }
+        }, hasPendingBanner: reads.canRead && bannerLine?.banner != nil, now: env.clock.now, hidesUpdatingOn: pullHide)
         let checkInRead = entries.statusReadID(owner: owner, hasTracker: hasTracker, today: screens.today, day: reads.key,
                                               online: connectivity.isOnline)
         let content = shell
             .environment(\.directionSyncHeader, syncHeader)
             .environment(\.directionRefresh, refreshPage)
-            .onChange(of: syncInput, initial: true) { _, input in
+            .onChange(of: hideKey) { _, key in
+                let next = DirectionLiveSyncLine.pullHide(current: pullHide, key: key)
+                guard next != pullHide else { return }
+                withAnimation(DirectionMotion.bannerChange(reduceMotion: reduceMotion)) { pullHide = next }
+            }
+            .onChange(of: syncInput, initial: true) { old, input in
                 visibleDay.remember(day, health: health, key: input.key)
-                updateSyncLine(input, owner: owner)
+                // The first call (old == input) draws the state the page opens with; only later changes slide.
+                updateSyncLine(input, owner: owner, animated: old != input)
             }
             .onChange(of: health) { _, health in visibleDay.rememberHealth(health, key: reads.key) }
             .task(id: syncPresentation.nextChange) {
@@ -301,23 +317,33 @@ private struct DirectionLiveShell: View {
         return showsHealth && reads.canRead && state.hasDataSource ? reads.key : nil
     }
 
-    private func updateSyncLine(_ input: DirectionLiveSyncPresentation.Input? = nil, owner: AccountBinding) {
+    private func updateSyncLine(_ input: DirectionLiveSyncPresentation.Input? = nil, owner: AccountBinding, animated: Bool = true) {
         guard owner.isCurrent(in: env), env.reads.ownsRecord, !env.auth.isLeaving, !env.auth.isDeletingAccount else { return }
         let now = env.clock.now()
-        // The banner's `banner` motion, for this owner only: an account switch replaces the shell without animating it.
-        let announcement = withAnimation(reduceMotion ? nil : .easeInOut(duration: DirectionSurfaceMetrics.syncBannerDuration)) {
-            if let input { syncPresentation.update(input, at: now) } else { syncPresentation.tick(at: now) }
+        // The banner's motion is for this owner only: an account switch replaces the shell without animating it.
+        var next = syncPresentation
+        let announcement = if let input { next.update(input, at: now) } else { next.tick(at: now) }
+        // The banner appearing or leaving moves the cards below it: one `banner` slide (§0.5) in this transaction only;
+        // under Reduce Motion nothing moves (§0.5 rule 2: state.swap or nothing). A change inside a shown banner stays put.
+        // The pulled page counts too: there a hidden "Updating" turning offline is a banner appearing.
+        let slides = animated && [nil, pullHide].contains { page in
+            let header = { (line: DirectionSyncLine?) in DirectionSyncHeader(line: line, hidesUpdatingOn: pullHide).banner(on: page) }
+            return (header(next.line) == nil) != (header(syncPresentation.line) == nil)
         }
+        withAnimation(slides ? DirectionMotion.bannerChange(reduceMotion: reduceMotion) : nil) { syncPresentation = next }
         guard let announcement else { return }
         let text = announcement.banner == nil ? announcement.text(locale: locale, timeZone: timeZone)
             : DirectionCatchUpBanner.spokenLabel(announcement, locale: locale, timeZone: timeZone, now: now)
+        #if DEBUG
+        syncAnnouncementProbe?(text)
+        #endif
         AccessibilityNotification.Announcement(text).post()
     }
 
     private func refreshAction(owner: AccountBinding, reads: DirectionLiveMeasurements, trainAdapter: DirectionLiveTrain) -> DirectionRefreshAction {
-        { target, started in
+        { target, source, started in
             guard state.hasDataSource else { return }
-            await refresh.run(in: env, owner: owner, sync: { await screens.pullToRefresh() }, read: {
+            await refresh.run(in: env, owner: owner, source: source, target: target, sync: { await screens.pullToRefresh() }, read: {
                 switch target {
                 case .today, .recovery, .sleep, .effort:
                     _ = try? await state.dayDetail(for: reads.day)
@@ -367,3 +393,11 @@ private struct DirectionLiveShell: View {
         }
     }
 }
+
+#if DEBUG
+extension EnvironmentValues {
+    /// Tests: every sync announcement the live shell posts to VoiceOver, as spoken.
+    typealias DirectionSyncAnnouncementProbe = @MainActor (String) -> Void
+    @Entry var directionSyncAnnouncementProbe: DirectionSyncAnnouncementProbe?
+}
+#endif

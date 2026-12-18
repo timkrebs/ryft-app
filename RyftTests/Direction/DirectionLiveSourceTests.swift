@@ -59,7 +59,7 @@ struct DirectionLiveSourceTests {
         let allowedLiveState: [String: Set<String>] = [
             "DirectionLiveRoot.swift": ["showsAccount", "showsDeveloperFlags", "sheet", "clockTick", "effort", "trainReads", "trainRetry", "activity",
                                         "checkInHistory", "refresh", "syncPresentation", "followsScoring", "visibleDay", "closedWelcome",
-                                        "showsSyncLog"],
+                                        "showsSyncLog", "pullHide"],
             // `navigation`: a counter of the screen's own selections, for Replace's late answer (owner round 2).
             "DirectionLiveWorkout.swift": ["selected", "navigation", "refreshCatalog", "loadingCatalog", "showsEffort", "effort"],
             "DirectionLiveSignIn.swift": ["path", "page", "legal"],
