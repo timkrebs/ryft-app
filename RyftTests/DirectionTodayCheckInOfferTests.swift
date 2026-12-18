@@ -180,6 +180,134 @@ struct DirectionTodayCheckInOfferTests {
         #expect(DirectionTodaySleep.showsNoNight(.wearDevice, night: empty) && !DirectionTodaySleep.showsNoNight(nil, night: empty))
     }
 
+    // MARK: C × T (brief 2026-12-18): Add sleep and Skip today on a tracker's morning without a night
+
+    /// A tracker's morning without a night with the offer on, as `recovery.checkin`'s beta rollout serves it.
+    private func noNightMorning(_ rig: DirectionProfileTestRig) async -> DirectionLiveMeasurements {
+        // The mock's day starts at midnight; by noon a 07:00 wake is in the past, so Add sleep can save it.
+        rig.clock.advance(by: .seconds(12 * 3_600))
+        let reads = DirectionLiveMeasurementTests.reads(rig.state)
+        var score = DailyScore(day: reads.key, strain: 3.2)
+        score.recoveryMissing = .noNight
+        rig.state.today = DayDetail(score: score, sleep: nil, workouts: [])
+        rig.api.recoveryStatusOverride = status(day: rig.screens.recoveryCheckin.today)
+        await rig.screens.recoveryCheckin.load()
+        return reads
+    }
+
+    private func entries(_ rig: DirectionProfileTestRig) -> DirectionLiveNoDevice {
+        DirectionLiveNoDevice(state: rig.state, checkIn: rig.screens.recoveryCheckin, planner: rig.screens.bedtime,
+                              locale: Locale(identifier: "en"))
+    }
+
+    /// Add sleep's Save with 23:00 to 07:00, through the page's own save.
+    private func addSleep(_ rig: DirectionProfileTestRig) throws {
+        let model = entries(rig).makeSleep(day: rig.clock.now())
+        let night = try #require(SleepDialMath.compose(wakeDay: model.targetDay, bed: 23 * 60, wake: 7 * 60,
+                                                      timeZone: rig.state.pickerDayBoundary.phoneCalendar.timeZone))
+        model.bed = night.bedtime
+        model.wake = night.wakeTime
+        try #require(DirectionLiveAddSleep.save(model, quality: .ok, isCurrent: { true }))
+    }
+
+    /// The Today tab as the shell renders it from `pages`.
+    private func today(_ pages: DirectionDayPages, reads: DirectionLiveMeasurements, route: @escaping (DirectionRoute) -> Void) -> some View {
+        let read = DirectionUnwiredContent(day: reads.day, calendar: reads.calendar, staleSince: nil, requestID: nil)
+        let state = DirectionShellState(screen: .empty, loading: .none, busySecondsRemaining: 0, showsAnnouncement: false,
+                                        showsWhatsNew: false, generation: 0, comingSoon: [])
+        let data = DirectionMeasurements(hasTracker: true, day: pages, health: nil, showsEffort: false, effort: nil)
+        return DirectionMeasurementPages(data: data, read: read, state: state, actions: DirectionShellActions())
+            .tab(.today, selected: .constant(.hrv))
+            .environment(\.directionOpen) { route($0) }
+            .environment(\.locale, Locale(identifier: "en"))
+    }
+
+    /// T1: with a tracker and no night, a night saved through Add sleep is Today's night, as a tracked one is.
+    @Test func aNightAddedOnATrackersMorningShowsOnToday() async throws {
+        let rig = DirectionProfileTestRig(flags: [.recoveryCheckin: true])
+        let reads = await noNightMorning(rig)
+        let before = try #require(reads.pages(today: rig.screens.today, recoveryCheckin: rig.screens.recoveryCheckin))
+        try #require(!before.today.night.hasMeasurements && before.today.noNight == .checkInOffered)
+
+        try addSleep(rig)
+        let pages = try #require(reads.pages(today: rig.screens.today, recoveryCheckin: rig.screens.recoveryCheckin))
+        #expect(pages.today.night.duration == .seconds(8 * 3_600))
+        #expect(pages.today.night.ticks.first == DateComponents(hour: 23, minute: 0))
+        #expect(pages.today.night.ticks.last == DateComponents(hour: 7, minute: 0))
+        #expect(pages.sleep.night.duration == .seconds(8 * 3_600))
+        let hours = DirectionDetailFormat.duration(.seconds(8 * 3_600), locale: Locale(identifier: "en"))
+        var route: DirectionRoute?
+        try await HostedWindow.run(width: 393, height: 852, today(pages, reads: reads) { route = $0 }) { window in
+            try await window.wait("Sleep card") { window.nodes().contains { $0.identifier == "direction.today.sleep" } }
+            let sleep = try #require(window.nodes().first { $0.identifier == "direction.today.sleep" })
+            // VoiceOver reads the duration as the card's value, as for a tracked night.
+            #expect(sleep.label.contains("Duration") && sleep.value?.contains(hours) == true, "\(sleep.label) · \(sleep.value ?? "")")
+            #expect(!sleep.label.contains("No sleep recorded") && !sleep.label.contains("Add sleep"))
+            try #require(sleep.activate())
+            #expect(route == .sleepDetail)
+        }
+    }
+
+    /// T2: with a tracker and no night, Skip today takes the offer away for the day; Add sleep stays.
+    @Test func skippingTodayOnATrackersMorningDropsTheOfferAndKeepsAddSleep() async throws {
+        let rig = DirectionProfileTestRig(flags: [.recoveryCheckin: true])
+        let reads = await noNightMorning(rig)
+        let store = rig.screens.recoveryCheckin
+        let checkIn = try #require(entries(rig).makeCheckIn())
+        checkIn.skip()
+        try #require(store.card == .skipped)
+
+        let pages = try #require(reads.pages(today: rig.screens.today, recoveryCheckin: store))
+        #expect(pages.today.noNight == .checkInSkipped)
+        // The same day doesn't offer it again: a later read of the same status keeps the skip.
+        await store.load(userInitiated: true)
+        #expect(reads.pages(today: rig.screens.today, recoveryCheckin: store)?.today.noNight == .checkInSkipped)
+        var route: DirectionRoute?
+        try await HostedWindow.run(width: 393, height: 852, today(pages, reads: reads) { route = $0 }) { window in
+            try await window.wait("Recovery tile") { window.nodes().contains { $0.identifier == "direction.today.recovery" } }
+            #expect(!window.nodes().contains { $0.identifier == "direction.today.checkin" })
+            let tile = try #require(window.nodes().first { $0.identifier == "direction.today.recovery" })
+            #expect(tile.label.contains("Wear your device tonight.") && !tile.label.contains("check in"))
+            let sleep = try #require(window.nodes().first { $0.identifier == "direction.today.sleep" })
+            #expect(sleep.label.contains("No sleep recorded") && sleep.label.contains("Add sleep"))
+            try #require(sleep.activate())
+            #expect(route == .addSleep)
+        }
+    }
+
+    /// T3: without a tracker both stay as they were: the no-device Today reads the entered night and the skip, and the
+    /// tracker Today's inputs don't change.
+    @Test func withoutATrackerAddSleepAndSkipAreUnchanged() async throws {
+        let rig = DirectionProfileTestRig(flags: [.recoveryCheckin: true])
+        let reads = await noNightMorning(rig)
+        let store = rig.screens.recoveryCheckin
+        let calendar = rig.state.pickerDayBoundary.phoneCalendar
+        let offered = try #require(entries(rig).readings(day: rig.clock.now(), calendar: calendar))
+        #expect(offered.checkIn == .due && offered.canAddSleep && offered.night == nil)
+
+        try #require(entries(rig).makeCheckIn()).skip()
+        try addSleep(rig)
+        let page = try #require(entries(rig).readings(day: rig.clock.now(), calendar: calendar))
+        #expect(page.checkIn == .skipped && page.canAddSleep)
+        #expect(page.night?.minutes == 8 * 60)
+        let flagOffPath = try #require(reads.pages(today: rig.screens.today, recoveryCheckin: store, hasTracker: false))
+        #expect(flagOffPath.today.noNight == nil && !flagOffPath.today.night.hasMeasurements)
+    }
+
+    @Test func aSkippedMorningKeepsAddSleepAndSaysWearYourDevice() {
+        let empty = DirectionNightData(score: nil, duration: nil, bedBy: nil, ticks: [], stages: [])
+        #expect(DirectionTodaySleep.route(.checkInSkipped, night: empty) == .addSleep)
+        #expect(DirectionLiveMeasurements.noNight(hasTracker: true, missingNight: true, hasRecovery: false, day: today,
+                                                  status: (today, true), enabled: true, skipped: true) == .checkInSkipped)
+        // A skip never turns an absent offer (flag off, another day) into Add sleep.
+        #expect(DirectionLiveMeasurements.noNight(hasTracker: true, missingNight: true, hasRecovery: false, day: today,
+                                                  status: (today, true), enabled: false, skipped: true) == .wearDevice)
+        #expect(DirectionLiveMeasurements.noNight(hasTracker: true, missingNight: true, hasRecovery: false, day: today,
+                                                  status: (yesterday, true), enabled: true, skipped: true) == .wearDevice)
+        #expect(DirectionUnwiredNotice.localized(DirectionTodayNoNight.checkInSkipped.helperKey, locale: Locale(identifier: "de"))
+            == "Trag dein Gerät heute Nacht.")
+    }
+
     private func status(day: String) -> RecoveryStatus {
         RecoveryStatus(date: day, source: .none, confidence: nil, recoveryScore: nil, needsCheckin: true, checkin: nil,
                        suggestedBedtime: nil, suggestedWakeTime: nil, suggestionBasis: nil)
