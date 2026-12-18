@@ -13,6 +13,9 @@ typealias DirectionRefreshAction = @MainActor (DirectionRefreshTarget, Direction
 
 extension EnvironmentValues {
     @Entry var directionRefresh: DirectionRefreshAction?
+    /// The pull that owns this page's system spinner: set by `directionPullToRefresh` for the scroll's content, and by a
+    /// page whose banner sits beside its scroll view. The banner hides its routine "Updating" only on that page.
+    @Entry var directionPullTarget: DirectionRefreshTarget?
     #if DEBUG
     typealias DirectionRefreshHapticProbe = @MainActor (Int) -> Void
     @Entry var directionRefreshHapticProbe: DirectionRefreshHapticProbe?
@@ -63,6 +66,7 @@ struct DirectionPullToRefresh: ViewModifier {
     func body(content: Content) -> some View {
         if let refresh, let target {
             content
+                .environment(\.directionPullTarget, target)
                 .environment(\.directionRefreshNow, DirectionRefreshNow {
                     guard !requesting else { return }
                     Task { await request(refresh, target: target, source: .accessibility) }

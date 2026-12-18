@@ -41,14 +41,15 @@ struct DirectionLiveRefreshTests {
             let hold = RequestHold()
             defer { hold.release() }
             let run = Task {
-                await rig.refresh.run(in: rig.env, owner: AccountBinding(rig.env), source: source, sync: {}, read: { await hold.wait() })
+                await rig.refresh.run(in: rig.env, owner: AccountBinding(rig.env), source: source, target: .health,
+                                      sync: {}, read: { await hold.wait() })
             }
             try #require(await eventually { hold.waiting == 1 })
             #expect(rig.refresh.isRunning)
-            #expect(rig.refresh.isPulling == (source == .pull))
+            #expect(rig.refresh.pullTarget == (source == .pull ? .health : nil))
             hold.release()
             await run.value
-            #expect(!rig.refresh.isRunning && !rig.refresh.isPulling)
+            #expect(!rig.refresh.isRunning && rig.refresh.pullTarget == nil)
         }
     }
 
@@ -65,7 +66,7 @@ struct DirectionLiveRefreshTests {
         try #require(await eventually { hold.waiting == 1 })
         let raw = rig.line
         #expect(raw?.kind == .updating)
-        #expect(DirectionLiveSyncLine.bannerInput(raw, pulling: rig.refresh.isPulling) == nil)
+        #expect(rig.refresh.pullTarget == .today)
         rig.state.today = DayDetail(score: .empty(day: reads.key), sleep: nil, workouts: [])
         let provisional = reads.pages(today: rig.screens.today)
         let shown = display.resolve(provisional, key: reads.key, preserve: reads.canRead && raw?.kind == .updating)
@@ -173,7 +174,7 @@ struct DirectionLiveRefreshTests {
         var startedRead = false
         let refresh = DirectionLiveRefresh()
         let run = Task {
-            await refresh.run(in: rig.env, owner: owner, source: .pull, sync: { await hold.wait() }, read: { startedRead = true })
+            await refresh.run(in: rig.env, owner: owner, source: .pull, target: .today, sync: { await hold.wait() }, read: { startedRead = true })
         }
         try #require(await eventually { hold.waiting == 1 })
         try await rig.switchToB()
@@ -299,7 +300,7 @@ private final class RefreshRig {
     }
 
     func pull(sync: () async -> Void, read: @escaping @MainActor () async -> Void) async {
-        await refresh.run(in: env, owner: AccountBinding(env), source: .pull, sync: sync, read: read)
+        await refresh.run(in: env, owner: AccountBinding(env), source: .pull, target: .today, sync: sync, read: read)
     }
 }
 #endif

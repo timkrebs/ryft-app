@@ -35,9 +35,10 @@ struct ReduceMotionScanTests {
     }
 
     nonisolated static let guarded: [Guarded] = [
-        Guarded(file: "DirectionLive/DirectionLiveRoot.swift", call: "withAnimation(slides ? DirectionMotion.banner(reduceMotion: reduceMotion) : nil",
-                reason: "DirectionMotion.banner(reduceMotion:) is the 0.2 s state.swap under Reduce Motion; the banner's "
-                    + "transition is opacity only there (§0.5 rule 2)."),
+        Guarded(file: "DirectionLive/DirectionLiveRoot.swift", call: "withAnimation(slides ? DirectionMotion.bannerChange(reduceMotion: reduceMotion) : nil",
+                reason: "DirectionMotion.bannerChange(reduceMotion:) is nil under Reduce Motion (DirectionSyncLineTests)."),
+        Guarded(file: "DirectionLive/DirectionLiveRoot.swift", call: "withAnimation(DirectionMotion.bannerChange(reduceMotion: reduceMotion)",
+                reason: "DirectionMotion.bannerChange(reduceMotion:) is nil under Reduce Motion (DirectionSyncLineTests)."),
         Guarded(file: "Direction/Design/DirectionValueMotion.swift", call: ".animation(DirectionValueMotion.animation(reduceMotion: reduceMotion)",
                 count: 1, reason: "DirectionValueMotion.animation returns nil under Reduce Motion."),
         Guarded(file: "App/LaunchHost.swift", call: "TimelineView(.animation(paused: !model.isAnimating)",
