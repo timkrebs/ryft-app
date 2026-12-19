@@ -92,6 +92,64 @@ struct DirectionLiveHostedTests {
         }
     }
 
+    /// The owner's path on 19 Dec: Quick Add → Add activity. With `activities.manual` off (the beta) the row says Coming soon
+    /// and a tap leaves Quick Add as it is, instead of opening a picker that only says logging is unavailable.
+    @Test(arguments: [false, true])
+    func quickAddActivityIsComingSoonUntilManualLoggingIsOn(manual: Bool) async throws {
+        let rig = Rig(extraFlags: [.trainEnabled: true, .todayMyDay: true, .activitiesManual: manual])
+        let unavailable = String(localized: "train_activity_unavailable", table: "Direction")
+        try await rig.withWindow(DirectionLiveTabs().directionPresented()) { window in
+            try await tapLive("direction.quick-add", in: window)
+            try await window.wait("Quick Add shows its tiles") { Self.liveNode("direction.quick.start", in: window) != nil }
+            let comingSoon = Self.liveNode("direction.quick.activity.comingSoon", in: window)
+            if manual {
+                #expect(comingSoon == nil)
+                try await tapLive("direction.quick.activity", in: window)
+                // Strength tells the modes apart: logging opens the sheet, starting would open a workout.
+                try await tapLive("direction.activity.strength", in: window)
+                try await window.wait("the Add activity sheet opens") {
+                    Self.liveNode("addActivity.sport", in: window) != nil && Self.liveNode("addActivity.logInTrain", in: window) != nil
+                }
+                #expect(rig.train.live == nil)
+            } else {
+                let row = try #require(comingSoon, "Add activity is a Coming soon row")
+                #expect(row.label.contains(String(localized: "coming_soon", table: "Direction")))
+                #expect(!row.traits.contains(.button) && Self.liveNode("direction.quick.activity", in: window) == nil)
+                row.activate()
+                try await window.settle()
+                #expect(Self.liveNode("direction.quick.activity.comingSoon", in: window) != nil, "Quick Add stays open")
+            }
+            #expect(!Self.hasLiveText(unavailable, in: window) && !window.nodes().contains { $0.label.contains(unavailable) })
+        }
+    }
+
+    /// `activities.manual` turned off by a config while Quick Add closes after the tap: the picker it asked for is not shown.
+    @Test func manualLoggingTurnedOffWhileQuickAddClosesOpensNoEmptyPicker() async throws {
+        let rig = Rig(extraFlags: [.trainEnabled: true, .todayMyDay: true, .activitiesManual: true])
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        let unavailable = String(localized: "train_activity_unavailable", table: "Direction")
+        try await rig.withWindow(DirectionLiveTabs().directionPresented()) { window in
+            try await tapLive("direction.quick-add", in: window)
+            try await window.wait("Quick Add is up") {
+                window.host.presentedViewController?.isBeingPresented == false && Self.liveNode("direction.quick.activity", in: window) != nil
+            }
+            let quickAdd = try #require(window.host.presentedViewController)
+            try #require(Self.liveNode("direction.quick.activity", in: window)?.activate() == true)
+            // The config lands after the tap, in the same turn, so always before the sheet has finished closing.
+            flags.overrides[.activitiesManual] = false
+            try await window.wait("Quick Add closed") { window.host.presentedViewController !== quickAdd }
+            try await window.settle()
+            try await window.waitForTransitions()
+            let shown = window.presentedNodes()?.map { $0.identifier ?? $0.label }
+            #expect(window.host.presentedViewController == nil, "No picker after the flag went off: \(String(describing: shown))")
+            #expect(!Self.hasLiveText(unavailable, in: window))
+            try await tapLive("direction.quick-add", in: window)
+            try await window.wait("the next Quick Add says Coming soon") {
+                Self.liveNode("direction.quick.activity.comingSoon", in: window) != nil
+            }
+        }
+    }
+
     @Test func addSleepHasAnAccessibleHeading() async throws {
         let rig = Rig()
         try await rig.withWindow(DirectionLiveTabs().directionPresented()) { window in

@@ -58,6 +58,9 @@ struct DirectionQuickAdd: View {
             ForEach(DirectionQuickAddAction.allCases, id: \.self) { action in
                 if comingSoon.contains(.fuel), action == .logMeal || action == .barcode {
                     tile(action, comingSoon: true)
+                } else if comingSoon.contains(.activities), action == .addActivity {
+                    // Without manual logging the picker has nothing to log, so the row says so instead of opening it.
+                    tile(action, comingSoon: true).accessibilityIdentifier("direction.quick.activity.comingSoon")
                 } else if action == .logMeal {
                     Button(action: logMeal) { tile(action) }
                         .buttonStyle(.plain)

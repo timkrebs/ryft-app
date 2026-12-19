@@ -329,6 +329,12 @@ private struct DirectionTabShell: View {
         }
         if let pendingCover {
             self.pendingCover = nil
+            // Logging can be switched off while Quick Add closes; its picker would then have nothing to log. This runs on the
+            // copy of the shell that presented Quick Add, so ask the live catalog, which reads the flags now, not `state`.
+            if pendingCover == .selectActivity, logsActivity, train?.catalog?("", nil, true)?.available == false {
+                logsActivity = false
+                return
+            }
             presentCover(pendingCover)
         }
     }

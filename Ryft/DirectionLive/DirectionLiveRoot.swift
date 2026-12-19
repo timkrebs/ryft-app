@@ -121,9 +121,12 @@ private struct DirectionLiveShell: View {
         let trainLoad = trainAdapter.isCurrent && state.selectedTab == .strain ? TrainLoadID(read: trainAdapter.id, retry: trainRetry) : nil
         let pending: Set<DirectionLoadingScreen> = picker.status == .loading ? [.train, .trainLoad] : []
         let loading = DirectionLoading(run: 0, pending: pending, animatesPlaceholders: !pending.isEmpty, repeatsShimmer: true)
+        // Quick Add's Add activity opens the picker to log; with `activities.manual` off it has no sport to offer (beta, D433).
+        let logsActivities = screens.myDay.isEnabled && screens.myDay.addsManually
+        let comingSoon: Set<DirectionComingSoonArea> = [.fuel, .nutrition, .plus, .ryftAge, .garmin]
         let shellState = DirectionShellState(screen: screen, loading: loading, busySecondsRemaining: inputs.busySeconds,
                                              showsAnnouncement: false, showsWhatsNew: false, generation: 0,
-                                             comingSoon: [.fuel, .nutrition, .plus, .ryftAge, .garmin])
+                                             comingSoon: logsActivities ?comingSoon : comingSoon.union([.activities]))
         let shell = DirectionAppShell(unwired: inputs.content, state: shellState, sheet: $sheet,
                                       selection: Binding(get: { DirectionTab(appTab: state.selectedTab) }, set: select),
                                       profile: Binding(get: { state.showsProfile || state.selectedTab == .profile }, set: showProfile),
