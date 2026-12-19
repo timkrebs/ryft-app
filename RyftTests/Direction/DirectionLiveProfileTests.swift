@@ -38,6 +38,8 @@ struct DirectionLiveProfileTests {
         #expect(input.data.sleepNeed == 460)
     }
 
+    /// The consent in force doesn't name sex and weight (MockData's 2026-10-20): the values stay in memory, nothing is
+    /// sent, and the editor says they're kept on this device instead of closing as saved (PR #255 device test).
     @Test func sexAndWeightStayOnDeviceWithoutNamedConsent() async throws {
         let rig = DirectionProfileTestRig()
         rig.api.enforcesConsent = true
@@ -47,11 +49,24 @@ struct DirectionLiveProfileTests {
         let rows = try #require(rig.input().live?.body)
         let sex = try #require(rows.first { $0.id == "sex" }?.save)
         let weight = try #require(rows.first { $0.id == "weight" }?.save)
-        #expect(await sex("female") == nil)
-        #expect(await weight("72.5") == nil)
+        let kept = String(localized: "Your changes are kept on this device for now.")
+        #expect(await sex("female") == kept)
+        #expect(await weight("72.5") == kept)
         #expect(rig.screens.bodySettings.holdsBodyDetails)
         #expect(rig.input().data.weight == 72.5)
         #expect(rig.api.mePatches.isEmpty)
+
+        // Review 3, finding 1: the same held weight saved again (a fresh editor shows it) is tried again, never closed
+        // as saved.
+        let reopened = try #require(rig.input().live?.body.first { $0.id == "weight" })
+        #expect(reopened.allowUnchanged)
+        #expect(await reopened.save?("72.5") == kept)
+        #expect(rig.api.mePatches.isEmpty)
+        // Finding 2: removing the weight needs no consent (D316) and goes; the sex still held here doesn't make it say
+        // "kept on this device".
+        #expect(await weight("") == nil)
+        #expect(rig.api.mePatches.count == 1 && rig.api.mePatches.last?.weightKg == .some(nil))
+        #expect(rig.screens.bodySettings.holdsSex && !rig.screens.bodySettings.holdsWeight)
     }
 
     @Test func profileSexAndWeightOfferTheNamedConsentSheet() async throws {
@@ -684,11 +699,11 @@ struct DirectionLiveProfileTests {
 
 @MainActor
 final class DirectionProfileTestRig {
-    let api = MockPlatformAPI()
-    let clock = TestClock(now: MockData.today)
+    let api: MockPlatformAPI
+    let clock: TestClock
     let locale = Locale(identifier: "en")
     let defaults: UserDefaults
-    let store = TrainStore(inMemory: true)
+    let store: TrainStore
     let notifier = MockNotifier()
     let health = MockHealthStore()
     let status = APIStatus()
@@ -700,12 +715,25 @@ final class DirectionProfileTestRig {
     let screens: ScreenModels
     let train: TrainCoordinator
 
-    init(flags: [FeatureFlag: Bool] = [:], analyticsSink: AnalyticsSink = NoopAnalyticsSink(), welcomeOpen: Bool = false) {
-        guard let defaults = UserDefaults(suiteName: "ryft.test.direction.profile.\(UUID().uuidString)") else {
-            preconditionFailure("Could not create the Direction profile defaults suite")
+    /// `relaunching`: the app started again after `previous`. The platform, the clock, the defaults and the store are
+    /// `previous`'s; the environment, the state and the screens (everything held in memory) are new.
+    init(flags: [FeatureFlag: Bool] = [:], analyticsSink: AnalyticsSink = NoopAnalyticsSink(), welcomeOpen: Bool = false,
+         relaunching previous: DirectionProfileTestRig? = nil) {
+        if let previous {
+            api = previous.api
+            clock = previous.clock
+            defaults = previous.defaults
+            store = previous.store
+        } else {
+            guard let defaults = UserDefaults(suiteName: "ryft.test.direction.profile.\(UUID().uuidString)") else {
+                preconditionFailure("Could not create the Direction profile defaults suite")
+            }
+            api = MockPlatformAPI()
+            clock = TestClock(now: MockData.today)
+            self.defaults = defaults
+            store = TrainStore(inMemory: true)
         }
-        self.defaults = defaults
-        client =MockAuthClient(session: session)
+        client = MockAuthClient(session: session)
         auth = Self.auth(client: client, api: api, store: store, clock: clock, defaults: defaults)
         env = .test(api: api, health: health, clock: clock, notifier: notifier, auth: auth, flags: flags, analyticsSink: analyticsSink,
                     persistence: store, defaults: defaults)
@@ -727,6 +755,8 @@ final class DirectionProfileTestRig {
             }
         }
         auth.beforeSignOut = { [push = screens.push] in await push.signOut() }
+        // The platform keeps what it holds across a relaunch.
+        guard previous == nil else { return }
         var user = MockData.user
         user.email = session.user.email
         user.weightKg = 72

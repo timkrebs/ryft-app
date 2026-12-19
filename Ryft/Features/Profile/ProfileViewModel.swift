@@ -1570,6 +1570,10 @@ final class BodySettingsEditor {
     /// holds yet.
     var holdsBodyDetails: Bool { heldBodyDetails != nil || localBodyDetails.carriesBodyDetails }
     var keepsBodyDetailsOnDevice: Bool { localBodyDetails.carriesBodyDetails }
+    /// The sex shown waits on this phone (held for a consent, or kept in memory): not the account's.
+    var holdsSex: Bool { heldBodyDetails?.sex != nil || (localBodyDetails.sex ?? nil) != nil }
+    /// The weight shown waits on this phone (held for a consent, or kept in memory): not the account's.
+    var holdsWeight: Bool { heldBodyDetails?.weightKg != nil || (localBodyDetails.weightKg ?? nil) != nil }
 
     private func saveBodyDetails(_ patch: UserPatch, replaying: Bool) async -> Bool {
         guard servesBodyFields, patch.carriesBodyDetails else { return false }

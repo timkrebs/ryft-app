@@ -373,6 +373,69 @@ struct DirectionLiveProfileHostedTests {
         }
     }
 
+    /// The owner's path on PR #255 (device test, 19 Dec): the policy in force is 2026-12-17 (API.md D440), which names sex
+    /// and weight (D433), and the account consented to it on the list that names them. Body and baselines → Weight → a new
+    /// value → Save; leave the page; relaunch (same platform, defaults and store; a new environment); Body and baselines
+    /// shows the new weight. Before the fix the app didn't know 2026-12-17 names them, kept the weight in memory only and
+    /// closed the editor as saved: the relaunch lost it.
+    @Test func aChangedWeightSurvivesARelaunchUnderTheCurrentPolicy() async throws {
+        let version = "2026-12-17"
+        let rig = DirectionProfileTestRig()
+        // The platform serves the user it holds (`MockData.user`, 78.2 kg from Apple Health) and applies each PATCH to it.
+        rig.api.meAnswer = nil
+        rig.api.enforcesConsent = true
+        rig.api.remoteConfig.privacyPolicyVersion = version
+        rig.api.accountConsent = Consent(policyVersion: version, grantedAt: MockData.consentedAt)
+        // A recompute answers at once, so the rescore after the save doesn't wait on the score polling clock.
+        rig.api.faults["recompute"] = .init(.status(429, retryAfter: nil))
+        await rig.ready()
+        rig.env.consent.consented(to: version, at: rig.clock.now(), settled: true, list: ConsentState.bodyDetailsList,
+                                  grant: MockData.consentedAt)
+        try await hosted(rig, at: .body) { window in
+            try await activate("weight", in: window)
+            try await window.wait("The weight editor is presented") { window.presentedView != nil }
+            try await window.waitForTransitions()
+            try await window.wait("The weight editor's field is there") { editField(in: window) != nil }
+            let field = try #require(editField(in: window))
+            let previousKey = window.window.windowScene?.keyWindow
+            window.window.makeKey()
+            defer { previousKey?.makeKey() }
+            try #require(window.window.isKeyWindow && field.becomeFirstResponder() && field.isFirstResponder)
+            field.selectedTextRange = field.textRange(from: field.beginningOfDocument, to: field.endOfDocument)
+            field.insertText("81.5")
+            field.resignFirstResponder()
+            try await window.wait("The new weight enables Save") { editSave(in: window)?.isEnabled == true }
+            try #require(editSave(in: window)?.activate() == true)
+            try await window.wait("The editor closes as saved") { window.presentedView == nil }
+            let row = try await control("weight", in: window)
+            #expect((row.label + (row.value ?? "")).contains("81.5"))
+        }
+        #expect(rig.api.mePatches.contains { $0.weightKg == .some(81.5) }, "the weight left for the account")
+
+        let relaunched = DirectionProfileTestRig(relaunching: rig)
+        await relaunched.ready()
+        try await hosted(relaunched, at: .body) { window in
+            let row = try await control("weight", in: window)
+            let spoken = row.label + (row.value ?? "")
+            #expect(spoken.contains("81.5") && spoken.contains("kg"), "after the relaunch: \(spoken)")
+        }
+    }
+
+    private func editSave(in window: HostedWindow) -> HostedWindow.Node? {
+        guard let sheet = window.presentedView else { return nil }
+        return window.nodes(in: sheet).first { $0.identifier == "direction.profile.edit.save" }
+    }
+
+    private func editField(in window: HostedWindow) -> UITextField? {
+        guard let sheet = window.presentedView else { return nil }
+        _ = window.nodes(in: sheet)
+        func find(_ view: UIView) -> UITextField? {
+            if let field = view as? UITextField { return field }
+            return view.subviews.lazy.compactMap(find).first
+        }
+        return find(sheet)
+    }
+
     @Test func voiceOverStepsAcrossBothHandlesSaveAfterTheLastStep() async throws {
         let rig = DirectionProfileTestRig(flags: [.sleepPlanner: true])
         await rig.ready()

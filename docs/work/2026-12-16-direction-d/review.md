@@ -203,3 +203,17 @@ the bedtime wrong across clock changes); two defects from the fix (Try again los
 the retry budget). All four fixed under the stop rule (`tryAgainDuringTheLastHoldAsksOnceWhenItEnds`,
 `syncsDuringTheHoldsDoNotStartTheRetriesOver`, `bedtimeFollowsThePlannerAcrossClockChanges`). No further review.
 Residual: the RYFT Age explanation sheet still has the old look.
+
+## Device test 1 (bundle 20, 19 Dec): the weight doesn't survive a relaunch
+
+Cause: `ConsentState.profileBodyVersions` listed only 2026-11-28 and 2026-12-01. The policy in force is 2026-12-17 (API.md
+D440), and it names sex and weight (D433; the platform's `profileBodyPolicyVersions` also lists 2026-12-08). The app
+treated the owner's consent as one that can't cover them (`consentCurrentWithoutBodyDetails`), so it kept the weight in
+memory (`BodySettingsEditor.holdBodyDetails` → `keepBodyDetails`) and returned "saved". Direction's editor closed without
+a note. `origin/main` has the same list and path. Fix 1 (read-back) was not involved.
+Fix: the list mirrors the contract. The sex and weight editors stay open with the editor's message while their value
+waits on the phone (`aChangedWeightSurvivesARelaunchUnderTheCurrentPolicy`, red on 4c39ca49;
+`sexAndWeightStayOnDeviceWithoutNamedConsent`).
+Review (fix only, `--base 4c39ca49`): no consent bypass. Fixed: the same held weight saved again closed silently; a hold on
+one field made the other field's save say "kept". Residual: Cancel after a `403 consent_required` hold leaves the value
+pending, and it is sent after a later agreement, as #170 promised and the editor's message says.
