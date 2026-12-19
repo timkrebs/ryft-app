@@ -84,3 +84,16 @@ Direct child frames of [Missing screens](https://www.figma.com/design/MAChpyOXAI
 | 248:3428 | Journal · Offline |
 | 248:3509 | Journal · Offline · Day not loaded |
 | 248:3593 | Journal · Couldn't save |
+| 253:3592 | Log out · Confirm |
+| 253:3661 | Journal · Discard changes |
+| 253:3766 | Bedtime and wake · Turn off |
+| 253:3094 | Add activity |
+| 253:3208 | Add activity · Strength |
+| 253:3281 | Add activity · Change sport |
+| 253:3429 | Add activity · Change sport · No results |
+| 255:3148 | Add activity · Invalid time |
+| 255:3230 | Add activity · Too fast |
+| 255:3312 | Add activity · Measured |
+| 253:3876 | Splash |
+| 253:3890 | Splash · Checking your account |
+| 253:3908 | Misconfigured build |

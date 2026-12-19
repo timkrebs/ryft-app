@@ -40,13 +40,57 @@
       "en": "Your access isn't active yet",
       "de": "Dein Zugang ist noch nicht aktiv"
     },
+    "activity_add" : {
+      "en" : "Add activity",
+      "de" : "Aktivität erfassen"
+    },
+    "activity_clear" : {
+      "en" : "Clear",
+      "de" : "Leeren"
+    },
     "activity_completed": {
       "en": "Completed",
       "de": "Abgeschlossen"
     },
+    "activity_distance" : {
+      "en" : "Distance (optional)",
+      "de" : "Distanz (optional)"
+    },
+    "activity_edit" : {
+      "en" : "Edit activity",
+      "de" : "Aktivität ändern"
+    },
+    "activity_effort" : {
+      "en" : "Perceived effort (optional)",
+      "de" : "Gefühlte Anstrengung (optional)"
+    },
+    "activity_end" : {
+      "en" : "End",
+      "de" : "Ende"
+    },
+    "activity_here" : {
+      "en" : "Add here anyway",
+      "de" : "Trotzdem hier erfassen"
+    },
+    "activity_log_train" : {
+      "en" : "Log in Train",
+      "de" : "Unter „Trainieren“ erfassen"
+    },
+    "activity_search" : {
+      "en" : "Search sports",
+      "de" : "Sportarten suchen"
+    },
     "activity_search_sample": {
       "en": "padel",
       "de": "padel"
+    },
+    "activity_sport" : {
+      "en" : "Sport",
+      "de" : "Sportart"
+    },
+    "activity_start" : {
+      "en" : "Start",
+      "de" : "Start"
     },
     "an_easy_day_helps_most": {
       "en": "An easy day helps most.",
@@ -79,6 +123,18 @@
     "back": {
       "en": "Back",
       "de": "Zurück"
+    },
+    "bedtime_turn_off" : {
+      "en" : "Turn off",
+      "de" : "Ausschalten"
+    },
+    "bedtime_turn_off_message" : {
+      "en" : "Your wake times, goal and wind-down are removed from this iPhone, and the bedtime reminder and the wake-up alarm stop.",
+      "de" : "Deine Weckzeiten, dein Ziel und die Zeit zum Abschalten werden von diesem iPhone gelöscht. Die Erinnerung an die Bettzeit und der Wecker sind dann aus."
+    },
+    "bedtime_turn_off_title" : {
+      "en" : "Turn off Bedtime and wake?",
+      "de" : "Bettzeit und Aufwachen ausschalten?"
     },
     "body_back": {
       "en": "Muscle groups, back view",
@@ -295,6 +351,10 @@
     "journal_entry_intro" : {
       "en" : "Your answers show what changes your mornings.",
       "de" : "Deine Antworten zeigen, was deinen Morgen beeinflusst."
+    },
+    "journal_keep_editing" : {
+      "en" : "Keep editing",
+      "de" : "Weiter bearbeiten"
     },
     "journal_last_seven_days" : {
       "en" : "Last 7 days",
@@ -560,9 +620,29 @@
       "en": "Workouts",
       "de": "Trainings"
     },
+    "log_out_title" : {
+      "en" : "Log out of RYFT?",
+      "de" : "Von RYFT abmelden?"
+    },
     "macro_grams": {
       "en": "%1$@ / %2$@ g",
       "de": "%1$@ / %2$@ g"
+    },
+    "misconfigured_https_only" : {
+      "en" : "(HTTPS only in Release)",
+      "de" : "(in Release-Builds nur HTTPS)"
+    },
+    "misconfigured_message" : {
+      "en" : "It’s missing %1$@. Install the latest version of RYFT.",
+      "de" : "%1$@ fehlt. Installiere die neueste Version von RYFT."
+    },
+    "misconfigured_message_plural" : {
+      "en" : "It’s missing %1$@. Install the latest version of RYFT.",
+      "de" : "%1$@ fehlen. Installiere die neueste Version von RYFT."
+    },
+    "misconfigured_title" : {
+      "en" : "This build is misconfigured",
+      "de" : "Diese Version ist falsch konfiguriert"
     },
     "next_day": {
       "en": "Next day",
@@ -839,6 +919,14 @@
     "sort_muscles": {
       "en": "Sort muscles",
       "de": "Muskeln sortieren"
+    },
+    "splash_checking_account" : {
+      "en" : "Checking your account…",
+      "de" : "Dein Konto wird geprüft…"
+    },
+    "splash_mark" : {
+      "en" : "RYFT",
+      "de" : "RYFT"
     },
     "spo2": {
       "en": "SpO₂",

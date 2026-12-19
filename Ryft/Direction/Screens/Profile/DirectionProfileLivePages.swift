@@ -67,8 +67,6 @@ struct DirectionProfilePausedSchedule {
 
 struct DirectionProfileScheduleExit {
     let rowTitle: Text
-    let confirmation: Text
-    let message: Text
     let action: DirectionProfileAction
 }
 
@@ -380,9 +378,14 @@ extension DirectionProfilePage {
             if let turnOff = schedule.turnOff {
                 group {
                     DirectionSettingsRow(text: turnOff.rowTitle, accessory: .chevron { confirmsScheduleExit = true })
-                        .confirmationDialog(turnOff.confirmation, isPresented: $confirmsScheduleExit, titleVisibility: .visible) {
-                            Button(role: .destructive, action: turnOff.action.run) { turnOff.action.title }
-                        } message: { turnOff.message }
+                        .accessibilityIdentifier("direction.profile.turnOffSchedule")
+                        .sheet(isPresented: $confirmsScheduleExit) {
+                            DirectionConfirmSheet(copy: .turnOff, action: {
+                                confirmsScheduleExit = false
+                                turnOff.action.run()
+                            }, cancel: { confirmsScheduleExit = false })
+                                .directionPresented()
+                        }
                 }
             }
         }

@@ -19,9 +19,14 @@ struct WindowPixels {
         let image = UIGraphicsImageRenderer(bounds: w.window.bounds, format: format).image { _ in
             w.window.drawHierarchy(in: w.window.bounds, afterScreenUpdates: true)
         }
+        try self.init(image: image)
+    }
+
+    /// Inspect the exact render written by a capture test, without drawing the window again.
+    init(image: UIImage) throws {
         let cg = try #require(image.cgImage)
         let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
-        (width, height, self.scale) = (cg.width, cg.height, scale)
+        (width, height, scale) = (cg.width, cg.height, image.scale)
         var bytes = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
         let ctx = try #require(CGContext(data: &bytes, width: cg.width, height: cg.height, bitsPerComponent: 8,
                                          bytesPerRow: cg.width * 4, space: space,

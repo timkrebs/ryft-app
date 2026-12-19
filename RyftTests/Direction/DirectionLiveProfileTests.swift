@@ -788,7 +788,7 @@ final class DirectionProfileTestRig {
     let notifier = MockNotifier()
     let health = MockHealthStore()
     let status = APIStatus()
-    let session = Session.preview(id: MockData.user.id, email: "a@example.test")
+    let session: Session
     let client: MockAuthClient
     let auth: AuthService
     let env: AppEnvironment
@@ -799,7 +799,8 @@ final class DirectionProfileTestRig {
     /// `relaunching`: the app started again after `previous`. The platform, the clock, the defaults and the store are
     /// `previous`'s; the environment, the state and the screens (everything held in memory) are new.
     init(flags: [FeatureFlag: Bool] = [:], analyticsSink: AnalyticsSink = NoopAnalyticsSink(), welcomeOpen: Bool = false,
-         relaunching previous: DirectionProfileTestRig? = nil) {
+         provider: String = "apple", relaunching previous: DirectionProfileTestRig? = nil) {
+        session = .preview(id: MockData.user.id, email: "a@example.test", provider: provider)
         if let previous {
             api = previous.api
             clock = previous.clock

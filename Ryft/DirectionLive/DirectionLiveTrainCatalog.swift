@@ -27,7 +27,8 @@ extension DirectionLiveTrain {
     ]
 
     static func catalog(recents: [Sport], query: String, filter: String?, locale: Locale,
-                        sports: [Sport] = Sport.allCases) -> DirectionActivityData {
+                        sports: [Sport] = Sport.allCases, changingSport: Bool = false) -> DirectionActivityData {
+        // 253:3281 keeps the chip order, but lists Cycling before Walking and shows each recent sport only once.
         let selected = categories.first { $0.id == filter }
         let all = selected?.sports.filter(sports.contains) ?? sports
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -35,18 +36,27 @@ extension DirectionLiveTrain {
             .map { DirectionActivityChip(title: $0.title, width: $0.width, id: $0.id) }
         let recent = recents.filter(sports.contains)
         var groups: [DirectionActivityGroup] = []
-        if term.isEmpty, selected == nil, !recent.isEmpty {
-            groups.append(.init(title: "recent", rows: recent.map { activity($0, locale: locale) }))
+        let showsRecent = term.isEmpty && selected == nil && !recent.isEmpty
+        if showsRecent {
+            groups.append(.init(title: "recent", rows: recent.map { activity($0, locale: locale, changingSport: changingSport) }))
         }
-        let results = all.filter { matches($0, query: term, locale: locale) }
-        for category in categories {
+        let results = all.filter { sport in
+            if changingSport, showsRecent, recent.contains(sport) { return false }
+            return matches(sport, query: term, locale: locale, changingSport: changingSport)
+        }
+        var sections = categories
+        if changingSport, let walk = sections.firstIndex(where: { $0.id == "walking" }),
+           let bike = sections.firstIndex(where: { $0.id == "cycling" }) {
+            sections.swapAt(walk, bike)
+        }
+        for category in sections {
             let sports = category.sports.filter(results.contains)
-            if !sports.isEmpty { groups.append(.init(title: category.title, rows: sports.map { activity($0, locale: locale) })) }
+            if !sports.isEmpty { groups.append(.init(title: category.title, rows: sports.map { activity($0, locale: locale, changingSport: changingSport) })) }
         }
         let uncategorized = results.filter { sport in !categories.contains { $0.sports.contains(sport) } }
         if !uncategorized.isEmpty {
             let sorted = uncategorized.sorted { name($0, locale: locale).compare(name($1, locale: locale), locale: locale) == .orderedAscending }
-            groups.append(.init(title: "train_more_activities", rows: sorted.map { activity($0, locale: locale) }))
+            groups.append(.init(title: "train_more_activities", rows: sorted.map { activity($0, locale: locale, changingSport: changingSport) }))
         }
         return DirectionActivityData(chips: chips, groups: groups, available: !sports.isEmpty, offersOther: sports.contains(.other))
     }
@@ -55,7 +65,7 @@ extension DirectionLiveTrain {
         Bundle.main.localizedString(forKey: sport.nameKey, value: sport.name, table: nil, localizations: [locale.language])
     }
 
-    private static func activity(_ sport: Sport, locale: Locale) -> DirectionActivity {
+    static func activity(_ sport: Sport, locale: Locale, changingSport: Bool) -> DirectionActivity {
         let icon: DirectionIcon = switch sport {
         case .trailRunning, .hiking, .climbing, .skiing, .skiTouring: .mountain
         default: Self.icon(sport.symbol)
@@ -65,15 +75,31 @@ extension DirectionLiveTrain {
         case .walking, .hiking, .swimming: DirectionColor.sleep
         default: DirectionColor.strain
         }
-        return .init(title: "", icon: icon, tint: tint, id: sport.rawValue, formattedTitle: name(sport, locale: locale))
+        let title = changingSport ? sportTitle(sport, locale) : name(sport, locale: locale)
+        return .init(title: "", icon: icon, tint: tint, id: sport.rawValue, formattedTitle: title)
     }
 
-    private static func matches(_ sport: Sport, query: String, locale: Locale) -> Bool {
+    private static func sportTitle(_ sport: Sport, _ locale: Locale) -> String {
+        switch sport {
+        case .running: DirectionDetailFormat.text("outdoor_run", locale: locale)
+        case .indoorRunning: DirectionDetailFormat.text("indoor_run", locale: locale)
+        case .trailRunning: DirectionDetailFormat.text("trail_run", locale: locale)
+        case .cycling: DirectionDetailFormat.text("outdoor_ride", locale: locale)
+        case .indoorCycling: DirectionDetailFormat.text("indoor_ride", locale: locale)
+        case .walking: DirectionDetailFormat.text("outdoor_walk", locale: locale)
+        case .hiking: DirectionDetailFormat.text("hike", locale: locale)
+        case .strength: DirectionDetailFormat.text("strength_training", locale: locale)
+        default: name(sport, locale: locale)
+        }
+    }
+
+    private static func matches(_ sport: Sport, query: String, locale: Locale, changingSport: Bool) -> Bool {
         guard !query.isEmpty else { return true }
         let name = Self.name(sport, locale: locale)
         let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .anchored]
-        let candidates = [name] + name.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
-            + (SportPicker.synonyms[sport] ?? [])
+        let names = changingSport ? [name, sportTitle(sport, locale)] : [name]
+        let words = names.flatMap { $0.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init) }
+        let candidates = names + words + (SportPicker.synonyms[sport] ?? [])
         return candidates.contains { $0.range(of: query, options: options, locale: locale) != nil }
     }
 

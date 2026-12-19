@@ -55,7 +55,7 @@ private struct DirectionLiveShell: View {
     @State private var workoutExport = DirectionLiveWorkoutExport()
     @State private var trainReads = DirectionLiveTrainReads()
     @State private var trainRetry = 0
-    @State private var activity: AddActivityModel?
+    @State private var activity: DirectionLiveActivity?
     @State private var checkInHistory: [RecoveryCheckin] = []
     @State private var refresh = DirectionLiveRefresh()
     @State private var syncPresentation = DirectionLiveSyncPresentation()
@@ -146,6 +146,8 @@ private struct DirectionLiveShell: View {
         let loading = DirectionLoading(run: 0, pending: pending, animatesPlaceholders: !pending.isEmpty, repeatsShimmer: true)
         var comingSoon: Set<DirectionComingSoonArea> = [.fuel, .nutrition, .plus, .garmin]
         if age?.visibility != .available { comingSoon.insert(.ryftAge) }
+        // Quick Add's Add activity opens the picker to log; with `activities.manual` off it has no sport to offer (beta, D433).
+        if !(screens.myDay.isEnabled && screens.myDay.addsManually) { comingSoon.insert(.activities) }
         let navigationRevision = screens.router.navigationRevision
         // Fuel without an app tab of its own shows over `selectedTab == .today`: Today's own reads and overlays wait.
         let onFuel = fuelNavigationRevision == navigationRevision
@@ -268,7 +270,8 @@ private struct DirectionLiveShell: View {
                     .directionPresented().presentedRoot()
             }
             .sheet(item: $activity) { model in
-                AddActivitySheet(model: model).presentedRoot()
+                DirectionAddActivity { model.form(locale: locale) }
+                    .directionPresented().presentedRoot()
             }
             .hydrationScanSurface()
             .environment(\.hydrationScan, screens.hydrationScan)
@@ -330,7 +333,7 @@ private struct DirectionLiveShell: View {
             } else if screens.myDay.isEnabled, screens.myDay.canAdd(on: adapter.reads.day) {
                 let model = screens.myDay.addActivityModel(on: adapter.reads.day)
                 model.sport = sport
-                activity = model
+                activity = DirectionLiveActivity(model: model, env: env) { await train.quickStart(.auto) }
             }
         }, resume: resume, retry: { if adapter.isCurrent { trainRetry += 1 } })
     }

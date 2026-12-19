@@ -96,14 +96,16 @@ struct DirectionLiveJournalPage: View {
             DirectionJournalDayChooser.presenting(journalPage, isOpen: choosingDay, close: { setDayChooser(open: false) }) {
                 dayChooser
             }
-            .confirmationDialog(Text("journal_discard_title", tableName: "Direction"), isPresented: discards,
-                                titleVisibility: .visible, presenting: model.pendingDiscard) { pending in
-                Button(role: .destructive) {
-                    Task {
-                        if current, await model.discard(pending), current { finish(false) }
-                    }
-                } label: { Text("journal_discard", tableName: "Direction") }
-                Button(role: .cancel, action: model.cancelDiscard) { Text("cancel", tableName: "Direction") }
+            .sheet(isPresented: Self.discardPresentation(model)) {
+                if let pending = model.pendingDiscard {
+                    DirectionConfirmSheet(copy: .discard, action: {
+                        Task {
+                            if current, await model.discard(pending), current { finish(false) }
+                        }
+                    }, cancel: model.cancelDiscard)
+                        .directionPresented()
+                        .presentedRoot()
+                }
             }
         }
     }
@@ -120,7 +122,7 @@ struct DirectionLiveJournalPage: View {
         }
     }
 
-    private var discards: Binding<Bool> {
+    static func discardPresentation(_ model: JournalSheetModel) -> Binding<Bool> {
         Binding(get: { model.pendingDiscard != nil }, set: { if !$0 { model.cancelDiscard() } })
     }
 

@@ -118,7 +118,7 @@ struct DirectionOldLookSweepTests {
         .direction(.sheet, "DirectionShellSheet.whatsNew", "DirectionWhatsNewSheet", debug: true, note: "Requires fixture content"),
         .direction(.cover, "DirectionQuickAddAction.startWorkout", "DirectionWorkoutStart", .start,
                    note: "Resumes DirectionLiveWorkout when a workout is active"),
-        .direction(.cover, "DirectionQuickAddAction.addActivity", "DirectionSelectActivity", note: "Sport selection opens AddActivitySheet"),
+        .direction(.cover, "DirectionQuickAddAction.addActivity", "DirectionSelectActivity", note: "Sport selection opens DirectionAddActivity"),
         .direction(.tab, "DirectionQuickAddAction.logMeal", "DirectionQuickAdd", note: "Coming soon tile in the live shell"),
         .direction(.tab, "DirectionQuickAddAction.barcode", "DirectionQuickAdd", note: "Coming soon tile in the live shell"),
         .direction(.cover, "DirectionQuickAddAction.journal", "DirectionLiveJournalPage"),
@@ -158,14 +158,14 @@ struct DirectionOldLookSweepTests {
         .old(.sheet, "Profile Privacy: Export data", "DataExportShareSheet", Frame("Export data · Ready", "241:3198")),
         .system(.sheet, "Profile Privacy or Legal: Read the policy", "SafariView"),
         .old(.gate, "Profile Log out: Uploads pending", "SwiftUI confirmationDialog", Frame("Log out · Uploads pending", "240:3373")),
-        .old(.gate, "Profile Log out: Confirm", "SwiftUI confirmationDialog"),
+        .direction(.gate, "Profile Log out: Confirm", "DirectionConfirmSheet"),
         .old(.gate, "Profile Privacy: Delete account", "SwiftUI Alert", Frame("Delete account", "241:2841")),
         .old(.gate, "Profile Privacy: Withdraw consent", "SwiftUI confirmationDialog", Frame("Withdraw consent", "240:3440")),
         .system(.sheet, "Profile Delete account: Manage subscription", "StoreKit manageSubscriptionsSheet",
              note: "App Store subscription settings when Plus is off"),
-        .old(.sheet, "Profile Bedtime: Turn off schedule", "SwiftUI confirmationDialog"),
+        .direction(.sheet, "Profile Bedtime: Turn off schedule", "DirectionConfirmSheet"),
         .old(.sheet, "Profile Bedtime: Per-day wake times", "SleepScheduleView", note: "Opens when the wake time differs by day"),
-        .old(.sheet, "Profile Devices: Add a device", "TrackerPickerSheet", note: "Garmin row and Add a device, with the account active"),
+        .old(.sheet, "Profile Devices: Add a device", "TrackerPickerSheet", Frame("Devices · Add a device", "242:2893"), note: "Garmin row and Add a device, with the account active"),
         .old(.sheet, "Profile How RYFT scores: RYFT Age", "AgeMethodSheet", Frame("RYFT Age · How it works", "238:3052")),
         .old(.sheet, "Profile How RYFT scores: Recovery, Sleep or Strain", "RecoveryScoreGuide"),
         .old(.sheet, "Profile Advanced: Sync details", "SyncDetailsView"),
@@ -191,8 +191,8 @@ struct DirectionOldLookSweepTests {
         .direction(.cover, "DirectionWorkout finish: Summary", "DirectionWorkoutSummary", .allSetsDone),
         .direction(.cover, "DirectionWorkout finish: Not synced", "DirectionWorkoutSummary", .notSynced),
         .direction(.cover, "DirectionLiveWorkout summary: Effort", "DirectionEffort"),
-        .old(.sheet, "DirectionLiveShell log activity", "AddActivitySheet"),
-        .old(.push, "AddActivitySheet: Change sport", "SportPicker"),
+        .direction(.sheet, "DirectionLiveShell log activity", "DirectionAddActivity"),
+        .direction(.push, "AddActivitySheet: Change sport", "DirectionSportPicker"),
         .direction(.quickAction, "TrainCoordinator quick action start-workout", "DirectionLiveWorkout", .empty),
         .direction(.quickAction, "TrainCoordinator quick action resume-workout", "DirectionLiveWorkout", .empty,
                    note: "Both shortcut types call quickStart(.auto)"),
@@ -261,8 +261,8 @@ struct DirectionOldLookSweepTests {
     ]
 
     private static let system: [Route] = [
-        .old(.system, "AppRootContent restoring or waiting for the account", "SplashView"),
-        .old(.system, "AppRootContent incomplete configuration", "MisconfiguredBuildView"),
+        .direction(.system, "AppRootContent restoring or waiting for the account", "DirectionSplash"),
+        .direction(.system, "AppRootContent incomplete configuration", "DirectionMisconfiguredBuild"),
         .old(.system, "importPresentations: Import flow", "ImportFlowView"),
         .old(.system, "importPresentations: Import unavailable", "ImportUnavailableSheet"),
         .direction(.cover, "ImportFlowModel.Finish.close", "Unchanged", note: "Dismisses the import"),
@@ -295,7 +295,7 @@ struct DirectionOldLookSweepTests {
         .old(.system, "HydrationScanCoordinator.Notice.saveFailed", "InlineMessage"),
         .old(.system, "HydrationScanCoordinator.Notice.configUnavailable", "InlineMessage"),
         .old(.sheet, "NFCTagSetupSheet: Overwrite sticker", "SwiftUI confirmationDialog"),
-        .old(.sheet, "DirectionLiveJournalPage: Discard changes", "SwiftUI confirmationDialog"),
+        .direction(.sheet, "DirectionLiveJournalPage: Discard changes", "DirectionConfirmSheet"),
     ]
 
     private static let links: [Route] = [
@@ -351,6 +351,8 @@ struct DirectionOldLookSweepTests {
     private static var inventory: [Route] { tabs + pages + profile + workout + gates + system + links + notificationTaps }
 
     private static let counterparts = [
+        "SplashView": "DirectionSplash",
+        "MisconfiguredBuildView": "DirectionMisconfiguredBuild",
         "SessionView": "DirectionLiveWorkout",
         "StartWorkoutSheet": "DirectionWorkoutStart",
         "ProfileView": "DirectionProfile",
@@ -360,6 +362,8 @@ struct DirectionOldLookSweepTests {
         "InsightsView": "DirectionHealth",
         "CheckinSheet": "DirectionMorningCheckIn",
         "AddSleepSheet": "DirectionAddSleep",
+        "AddActivitySheet": "DirectionAddActivity",
+        "SportPicker": "DirectionSportPicker",
         "JournalSheet": "DirectionLiveJournalPage",
         "SessionSummarySheet": "DirectionWorkoutSummary",
         "AddExerciseSheet": "DirectionWorkoutPicker",
@@ -455,7 +459,6 @@ struct DirectionOldLookSweepTests {
         "Ryft/Features/Train/Import/ImportFlowView.swift": ["ImportFlowView", "ImportUnavailableSheet"],
         "Ryft/Features/Train/Import/ImportMapView.swift": ["ImportMapView"],
         "Ryft/Features/Train/Import/ImportPreviewView.swift": ["ImportPreviewView"],
-        "Ryft/Features/Activities/AddActivitySheet.swift": ["AddActivitySheet"],
     ]
 
     @Test func theFlagOnSourcesOnlyConstructInventoriedOldViews() throws {
@@ -504,7 +507,13 @@ struct DirectionOldLookSweepTests {
         let password = #"(?m)^ +\.sheet\(isPresented: Binding\(get: \{ !direction && auth\.needsNewPassword \},\n"#
             + #" +set: \{ if !direction \{ auth\.needsNewPassword = \$0 \} \}\)\) \{[^}]*\}"#
         let legacyCover = #"(?s)\bif direction, let owner \{[^}]*\}\s*else (\{\s*SessionView\(controller: controller\)\s*\})"#
-        let shared = try blank(password, in: sharedRoot.bare)
+        let legacySplash = #"\bif direction \{\s*directionSplash\(firstRun: (?:true|false)\)\s*\} else "#
+            + #"(\{\s*SplashView\((?:firstRun: true)?\)\.transition\(\.opacity\)\s*\})"#
+        let legacyConfig = #"\bif direction \{\s*DirectionMisconfiguredBuild\(missing: PlatformConfig\.missing\)\s*\} else "#
+            + #"(\{\s*MisconfiguredBuildView\(\)\s*\})"#
+        var shared = try blank(password, in: sharedRoot.bare)
+        shared = try blank(legacySplash, group: 1, in: shared)
+        shared = try blank(legacyConfig, group: 1, in: shared)
         let live = try blank(legacyCover, group: 1, in: cover.bare)
         let rootCode = NSMutableString(string: Self.whitespace(root.bare))
         rootCode.replaceCharacters(in: sharedRoot.range, with: shared)
@@ -516,7 +525,6 @@ struct DirectionOldLookSweepTests {
             "Ryft/Features/Train/Import/ImportMapView.swift",
             "Ryft/Features/Train/Import/ImportPreviewView.swift",
             "Ryft/Features/Hydration/HydrationScanOverlay.swift",
-            "Ryft/Features/Activities/AddActivitySheet.swift",
             "Ryft/Design/SafariView.swift",
         ]
         let launch = try Self.sourceFileSlice("Ryft/App/LaunchHost.swift", startingAt: #"\bif flags\.designDirectionLatched\b"#)

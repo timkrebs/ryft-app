@@ -48,6 +48,16 @@ enum DirectionDetailFormat {
         self.duration(minutes: Int(duration.components.seconds / 60), locale: locale)
     }
 
+    /// Add activity uses spaced units and the same nearest-minute rounding as the spoken duration.
+    static func activityDuration(_ duration: Duration, locale: Locale) -> String {
+        let total = Int((duration / .seconds(60)).rounded(.toNearestOrEven))
+        let (hours, minutes) = total.quotientAndRemainder(dividingBy: 60)
+        var parts: [String] = []
+        if hours > 0 { parts.append(integer(hours, locale: locale) + " " + text("unit_h", locale: locale)) }
+        if minutes > 0 || hours == 0 { parts.append(integer(minutes, locale: locale) + " " + UnitDuration.minutes.symbol) }
+        return parts.joined(separator: " ")
+    }
+
     /// The frames' dates are German or US English, whatever the region.
     static func dateLocale(_ locale: Locale) -> Locale {
         Locale(identifier: locale.language.languageCode == .german ? "de_DE" : "en_US")

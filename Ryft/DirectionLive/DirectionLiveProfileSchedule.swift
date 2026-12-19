@@ -76,10 +76,9 @@ extension DirectionLiveProfile {
 
     private func turnOffSchedule(_ owner: AccountBinding) -> DirectionProfileScheduleExit? {
         guard planner.schedule != nil else { return nil }
-        return .init(rowTitle: Text("Turn off Bedtime & wake"), confirmation: Text("Turn off Bedtime & wake?"),
-                     message: SleepScheduleView.turnOffFooter, action: .init(title: Text("Turn off")) {
-                         if isCurrent(owner) { planner.commit(nil, for: planner.owner) }
-                     })
+        return .init(rowTitle: Text("Turn off Bedtime & wake"), action: .init(title: Text("bedtime_turn_off", tableName: "Direction")) {
+            if isCurrent(owner) { planner.commit(nil, for: planner.owner) }
+        })
     }
 
     /// Only ever turns the alarm off, so it stays with the flag off.
