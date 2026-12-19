@@ -1052,6 +1052,34 @@
       "en": "Workout running, %1$@, %2$@.",
       "de": "Workout läuft, %1$@, %2$@."
     },
+    "workout_earlier_label": {
+      "en": "Earlier exercise, %1$@, %2$@.",
+      "de": "Frühere Übung, %1$@, %2$@."
+    },
+    "workout_earlier_hint": {
+      "en": "Opens it.",
+      "de": "Öffnet sie."
+    },
+    "workout_earlier_more": {
+      "en": "+%lld earlier",
+      "de": "+%lld frühere"
+    },
+    "workout_earlier_sets": {
+      "en": "%1$lld × %2$@",
+      "de": "%1$lld × %2$@"
+    },
+    "workout_earlier_weight": {
+      "en": "%1$@ · %2$@ kg",
+      "de": "%1$@ · %2$@ kg"
+    },
+    "workout_earlier_none": {
+      "en": "No sets done",
+      "de": "Keine Sätze erledigt"
+    },
+    "workout_earlier_all_done": {
+      "en": "%@, all sets done",
+      "de": "%@, alle Sätze erledigt"
+    },
     "workout_exercises_added": {
       "en": "2 exercises added",
       "de": "2 Übungen hinzugefügt"
