@@ -59,14 +59,17 @@ struct DirectionLiveMeasurements {
         // A check-in can supply the tile's Recovery before the day has a score row.
         let estimateDay = tiles.recoveryConfidence.map { _ in DailyScore.empty(day: todayKey) }
         guard let score = current.presentation.tiles.source ?? estimateDay else { return nil }
-        let focus = Self.focus(user: state.user, health: health ?? self.health, locale: locale)
+        let focus = Self.focus(user: state.user, health: health ?? self.health(hasTracker: hasTracker), locale: locale)
         let todayDate = day
         let measurementDetail = state.todayScenario == nil ? dayDetail(score.day) : nil
         let detail = measurementDetail?.sleep
         let nights = sleepNights
         let rangeNight = nights[score.day]
-        let sleep = DirectionLiveSleep(day: todayDate, calendar: calendar, detail: detail, rangeNight: rangeNight)
+        let entered = tiles.sleepMinutes == nil
+            ? enteredStandIn(score: score, hasTracker: hasTracker, detail: detail, rangeNight: rangeNight) : nil
+        let sleep = DirectionLiveSleep(day: todayDate, calendar: calendar, detail: detail, rangeNight: rangeNight, entered: entered)
         let sleepMinutes = tiles.sleepMinutes ?? score.sleepActualMin ?? detail?.totalMin ?? rangeNight?.totalMin
+            ?? entered.map(Self.minutes)
         let bedtime = planner?.bedtime.flatMap { calendar.isDate($0, inSameDayAs: todayDate) ? $0 : nil }
         let wake = bedtime == nil ? nil : planner?.plan?.wake
         let night = sleep.night(score: score, minutes: sleepMinutes, bedtime: bedtime, wake: wake)
@@ -80,7 +83,8 @@ struct DirectionLiveMeasurements {
         let noNight = Self.noNight(hasTracker: hasTracker, missingNight: score.recoveryMissing == .noNight,
                                    hasRecovery: score.recovery != nil || tiles.recovery != nil, day: score.day,
                                    status: recoveryStatus.map { ($0.date, $0.needsCheckin) },
-                                   enabled: checkInOfferConfigured && recoveryCheckin?.enabled == true)
+                                   enabled: checkInOfferConfigured && recoveryCheckin?.enabled == true,
+                                   skipped: recoveryCheckin?.card == .skipped)
         let today = DirectionTodayData(
             day: todayDate, briefingSubtitle: Self.briefing(band: band, calibrating: score.calibrating, estimated: tiles.recoverySource != nil,
                                                           coachLine: morning?.line, locale: locale), recovery: tiles.recovery,
@@ -117,22 +121,58 @@ struct DirectionLiveMeasurements {
         return coachLine ?? DirectionUnwiredNotice.localized(band.briefingKey, locale: locale)
     }
 
+    /// `skipped`: the check-in store's Skip today for the wake day. The status still says `needs_checkin`, since a skip
+    /// stays on this iPhone, so the offer goes and Add sleep stays (brief 2026-12-18, C × T).
     static func noNight(hasTracker: Bool, missingNight: Bool, hasRecovery: Bool, day: String,
-                        status: (wakeDay: String, needsCheckIn: Bool)?, enabled: Bool) -> DirectionTodayNoNight? {
+                        status: (wakeDay: String, needsCheckIn: Bool)?, enabled: Bool, skipped: Bool = false) -> DirectionTodayNoNight? {
         guard hasTracker, missingNight, !hasRecovery else { return nil }
-        return enabled && day == status?.wakeDay && status?.needsCheckIn == true ? .checkInOffered : .wearDevice
+        guard enabled, day == status?.wakeDay, status?.needsCheckIn == true else { return .wearDevice }
+        return skipped ? .checkInSkipped : .checkInOffered
     }
 
-    var health: DirectionHealthData? {
+    /// The night entered with Add sleep for `day` (kept on this iPhone), when it is a real interval.
+    private func enteredNight(_ day: String) -> DateInterval? {
+        guard canRead, let night = state.env.activities.manualSleep(onDay: day), !night.isTombstone, night.wake > night.bed else { return nil }
+        return DateInterval(start: night.bed, end: night.wake)
+    }
+
+    /// The entered night as the morning's night (brief 2026-12-18, C × T; review of #257): on a tracker account, only
+    /// when the platform says the morning has no night (`recovery_missing: no_night`) and the tracker served no sleep. A
+    /// provisional row during a sync has no `no_night`, so a night still arriving is never stood in for. Today and Health
+    /// both ask this, so they never show different nights for one morning.
+    private func enteredStandIn(score: DailyScore?, hasTracker: Bool, detail: SleepDetail?, rangeNight: SleepNight?) -> DateInterval? {
+        guard hasTracker, let score, score.recoveryMissing == .noNight, score.sleepActualMin == nil, detail == nil, rangeNight == nil
+        else { return nil }
+        return enteredNight(score.day)
+    }
+
+    /// Today's stand-in as Health reads it. The preserved layout compares it across reads: an edited or deleted entry,
+    /// or a morning that stops being `no_night` during a sync, changes it, and then neither Today nor Health keeps the
+    /// old night (second review of #257).
+    func standInNight(hasTracker: Bool) -> DateInterval? {
+        enteredStandIn(score: dayScore(key), hasTracker: hasTracker, detail: dayDetail(key)?.sleep, rangeNight: sleepNights[key])
+    }
+
+    private static func minutes(_ night: DateInterval) -> Int { Int(night.duration / 60) }
+
+    /// A tracker account's Health.
+    var health: DirectionHealthData? { health(hasTracker: true) }
+
+    /// `hasTracker`: Health's Sleep then reads the entered night where Today does (`enteredStandIn`).
+    func health(hasTracker: Bool) -> DirectionHealthData? {
         guard canRead else { return nil }
         let score = dayScore(key)
         let days = recentDays(Self.historyDays + 1, endingAt: day)
         let history = weekRows(days)
         let nights = sleepNights
+        let entered = enteredStandIn(score: score, hasTracker: hasTracker, detail: dayDetail(key)?.sleep, rangeNight: nights[key])
         let hrv = hrvWeek(endingAt: score, days: days)
         let resting = weekValues(.rhr, days: days, rows: history, value: \.rhr)
+        // Each day's bar reads that day's entered night under the same rule, so it stays after midnight.
         let sleep = days.suffix(Self.historyDays).map { id in
             nights[id]?.totalMin.map(Double.init) ?? history[id]?.sleepActualMin.map(Double.init)
+                ?? (id == key ? entered : enteredStandIn(score: history[id], hasTracker: hasTracker, detail: dayDetail(id)?.sleep,
+                                                         rangeNight: nights[id])).map { Double(Self.minutes($0)) }
         }
         let oxygen = days.suffix(Self.historyDays).map { history[$0]?.spo2 }
         guard score != nil || nights[key] != nil || [hrv.values, resting, sleep, oxygen].contains(where: { $0.contains { $0 != nil } })
@@ -141,7 +181,8 @@ struct DirectionLiveMeasurements {
         return DirectionHealthData(hrv: Self.whole(hrv.values.last.flatMap { $0 }), hrvDelta: hrv.delta,
                                    restingHeartRate: Self.whole(rest), heartRateDelta: Self.delta(rest, baseline: Self.mean(resting.dropLast())),
                                    comparisonDays: Self.historyDays, sleepScore: score?.sleepPerformance,
-                                   sleepDuration: (score?.sleepActualMin ?? dayDetail(key)?.sleep?.totalMin ?? nights[key]?.totalMin).map(Self.duration),
+                                   sleepDuration: (score?.sleepActualMin ?? dayDetail(key)?.sleep?.totalMin ?? nights[key]?.totalMin
+                                       ?? entered.map(Self.minutes)).map(Self.duration),
                                    oxygenPercent: Self.whole(score?.spo2), hrvMetric: hrv.metric,
                                    hrvTrend: Array(hrv.values.suffix(Self.historyDays)), heartRateTrend: Array(resting.suffix(Self.historyDays)),
                                    sleepBars: Self.bars(sleep, height: DirectionInstrumentMetrics.barsSize.height),
@@ -301,15 +342,19 @@ struct DirectionLiveMeasurements {
 }
 
 /// Keep the visible day's layout if a provisional read during scoring drops measurements.
+/// The night entered with Add sleep is the user's own: a changed or deleted entry shows at once, even during a sync
+/// (`entered`, review of #257).
 struct DirectionLiveDayPresentation {
     private var key: String?
     private var visible: DirectionDayPages?
     private var health: DirectionHealthData?
+    private var entered: DateInterval?
 
-    mutating func remember(_ pages: DirectionDayPages?, health: DirectionHealthData?, key: String) {
+    mutating func remember(_ pages: DirectionDayPages?, health: DirectionHealthData?, key: String, entered: DateInterval? = nil) {
         self.key = key
         visible = pages
         self.health = health
+        self.entered = entered
     }
 
     mutating func rememberHealth(_ health: DirectionHealthData?, key: String) {
@@ -317,8 +362,8 @@ struct DirectionLiveDayPresentation {
         self.health = health
     }
 
-    func resolve(_ pages: DirectionDayPages?, key: String, preserve: Bool) -> DirectionDayPages? {
-        guard preserve, key == self.key, let visible, visible.today.hasMeasurements else { return pages }
+    func resolve(_ pages: DirectionDayPages?, key: String, preserve: Bool, entered: DateInterval? = nil) -> DirectionDayPages? {
+        guard preserve, key == self.key, entered == self.entered, let visible, visible.today.hasMeasurements else { return pages }
         // The current offer comes from the current status even while measurements are updating.
         guard pages?.today.noNight == visible.today.noNight else { return pages }
         guard let pages, pages.recovery.day >= visible.recovery.day else { return visible }
@@ -337,8 +382,8 @@ struct DirectionLiveDayPresentation {
         return losesValue ? visible : pages
     }
 
-    func resolveHealth(_ incoming: DirectionHealthData?, key: String, preserve: Bool) -> DirectionHealthData? {
-        guard preserve, key == self.key, let health else { return incoming }
+    func resolveHealth(_ incoming: DirectionHealthData?, key: String, preserve: Bool, entered: DateInterval? = nil) -> DirectionHealthData? {
+        guard preserve, key == self.key, entered == self.entered, let health else { return incoming }
         guard let incoming else { return health }
         let losesValue = (health.hrv != nil && incoming.hrv == nil)
             || (health.restingHeartRate != nil && incoming.restingHeartRate == nil)
