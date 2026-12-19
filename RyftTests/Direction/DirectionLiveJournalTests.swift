@@ -43,7 +43,7 @@ struct DirectionLiveJournalTests {
         let row = try #require(model.groups.flatMap(\.rows).first)
         model.set(row.id, on: !row.on)
         let draft = model.put
-        try await HostedWindow.run(width: 393, height: 852, page(adapter, model: model)) { window in
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, page(adapter, model: model, rig: rig)) { window in
             let chip = try #require(node("day", in: window))
             #expect(chip.frame.height >= 44 && chip.traits.contains(.button))
             try #require(chip.activate())
@@ -58,7 +58,7 @@ struct DirectionLiveJournalTests {
             #expect(model.day == yesterday && model.put == draft)
         }
         model.cancelDiscard()
-        try await HostedWindow.run(width: 393, height: 852, page(adapter, model: model)) { window in
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, page(adapter, model: model, rig: rig)) { window in
             try #require(node("day", in: window)?.activate() == true)
             try await window.wait("chooser is open") { node("day.\(yesterday)", in: window) != nil }
             try await rig.switchToB()
@@ -133,10 +133,9 @@ struct DirectionLiveJournalTests {
         let offline = String(localized: "journal_save_offline", table: "Direction", locale: rig.locale)
         let original = (count.on ? count.count : 0).formatted()
         let edited = (count.on ? count.count + 1 : 1).formatted()
-        let page = DirectionLiveJournalPage(adapter: adapter, isCurrentAccount: { adapter.isCurrent(a) })
-            .directionPresented().environment(\.locale, rig.locale)
+        let page = rig.hosting(DirectionLiveJournalPage(adapter: adapter, isCurrentAccount: { adapter.isCurrent(a) }).directionPresented())
 
-        try await HostedWindow.run(width: 393, height: 852, page) { window in
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, page) { window in
             @MainActor func showsCount(_ value: String) -> Bool {
                 window.nodes().contains { $0.label == count.behavior.name && $0.value == value }
             }
@@ -185,7 +184,7 @@ struct DirectionLiveJournalTests {
         adapter.store.seedForPreview(behaviors: MockJournal.behaviors)
         rig.env.connectivityMonitor.update(false)
         let model = adapter.makeModel()
-        try await HostedWindow.run(width: 393, height: 852, page(adapter, model: model)) { window in
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, page(adapter, model: model, rig: rig)) { window in
             try await window.wait("offline day") { node("retry", in: window)?.isEnabled == true }
             #expect(window.node("This journal day isn’t on this iPhone yet.", exactly: true) != nil)
             #expect(node("save", in: window)?.isEnabled == false && node("choose", in: window) == nil)
@@ -204,7 +203,7 @@ struct DirectionLiveJournalTests {
         let draft = model.put
         let day = model.day
         rig.api.faults["putJournal"] = .init(transportOffline ? .offline : .status(422, retryAfter: nil), times: 1)
-        try await HostedWindow.run(width: 393, height: 852, page(adapter, model: model)) { window in
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, page(adapter, model: model, rig: rig)) { window in
             try #require(node("save", in: window)?.activate() == true)
             let notice = DirectionUnwiredNotice.localized("journal_save_failed", locale: rig.locale)
             try await window.wait("save failed") { model.error != nil }
@@ -253,9 +252,9 @@ struct DirectionLiveJournalTests {
         #expect(rig.api.count("putJournal") == 0)
     }
 
-    private func page(_ adapter: DirectionLiveJournal, model: JournalSheetModel) -> some View {
-        DirectionLiveJournalPage(adapter: adapter, model: model) { model.isCurrent }
-            .directionPresented().environment(\.locale, Locale(identifier: "en_US"))
+    private func page(_ adapter: DirectionLiveJournal, model: JournalSheetModel, rig: DirectionProfileTestRig) -> some View {
+        let page = DirectionLiveJournalPage(adapter: adapter, model: model) { model.isCurrent }
+        return rig.hosting(page.directionPresented(), locale: Locale(identifier: "en_US"))
     }
 
     private func node(_ id: String, in window: HostedWindow) -> HostedWindow.Node? {

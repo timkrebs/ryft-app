@@ -1665,7 +1665,7 @@ struct SyncDetailsTests {
         await sync.syncNow()
         let before = health.recentReads
 
-        await model.resendRecent()
+        await model.resendRecent(as: model.currentOwner)
 
         #expect(health.recentReads == before + 1)
         #expect(!sync.engineState.recentRequested)

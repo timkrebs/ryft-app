@@ -938,6 +938,56 @@
       }
     ]
   },
+  "profile_build": {
+    "sample": {
+      "en": "Build 42",
+      "de": "Build 42"
+    },
+    "en": "Build %1$@",
+    "de": "Build %1$@",
+    "arguments": [
+      {
+        "name": "build",
+        "type": "@",
+        "meaning": "Build identifier"
+      }
+    ]
+  },
+  "profile_sync_date_and_time": {
+    "sample": {
+      "en": "Dec 17, 07:12",
+      "de": "17. Dez., 07:12"
+    },
+    "en": "%1$@, %2$@",
+    "de": "%1$@, %2$@",
+    "arguments": [
+      {
+        "name": "date",
+        "type": "@",
+        "meaning": "Calendar date"
+      },
+      {
+        "name": "time",
+        "type": "@",
+        "meaning": "Time of day"
+      }
+    ]
+  },
+  "profile_synced_time": {
+    "sample": {
+      "en": "Synced 07:12",
+      "de": "Sync 07:12"
+    },
+    "en": "Synced %1$@",
+    "de": "Sync %1$@",
+    "arguments": [
+      {
+        "name": "time",
+        "type": "@",
+        "meaning": "Time of day"
+      }
+    ]
+  },
   "range_61_75": {
     "key": "estimate_range",
     "sample": {

@@ -19,7 +19,14 @@ struct DirectionLiveHostedTests {
         let requestLabel = DirectionDetailFormat.text("request_id_value", requestID)
         try await rig.withWindow(DirectionLiveTabs().directionPresented()) { window in
             try await window.wait("Direction opens the requested tab") { Self.selected(tab, in: window) }
-            try await window.wait("the live request ID is visible") { window.node(requestLabel, exactly: true) != nil }
+            if tab == .fuel {
+                try await window.wait("Fuel shows the account-independent page") { Self.node("direction.fuel.comingSoon", in: window) != nil }
+                #expect(window.node(requestLabel, exactly: true) == nil)
+                let busy = DirectionUnwiredNotice.localized("ryft_is_busy_right_now", locale: .current)
+                #expect(window.node(busy, exactly: true) == nil)
+            } else {
+                try await window.wait("the live request ID is visible") { window.node(requestLabel, exactly: true) != nil }
+            }
             let next = Session.preview(id: UUID())
             rig.client.emit(.signedIn, next)
             try await window.wait("the other account owns the same tab") {
@@ -28,7 +35,169 @@ struct DirectionLiveHostedTests {
             }
             let inputs = DirectionLiveInputs(state: rig.state, trackers: rig.screens.devices.trackers, online: true)
             #expect(inputs.content.requestID == nil && inputs.content.staleSince == nil)
+            if tab == .fuel {
+                try await window.wait("Fuel returns for the other account") { Self.node("direction.fuel.comingSoon", in: window) != nil }
+                #expect(rig.api.calls.filter(Self.fuelOrPlusCall).isEmpty)
+            }
         }
+    }
+
+    @Test(arguments: [false, nil] as [Bool?])
+    func fuelRendersWithoutNutritionAccess(_ flag: Bool?) async throws {
+        let rig = Rig(extraFlags: flag.map { [.nutritionEnabled: $0] } ?? [:], nutritionDiary: false)
+        #expect(!rig.env.showsNutritionTab)
+        let locale = Locale(identifier: flag == nil ? "de" : "en")
+        let root = DirectionLiveTabs().directionPresented().environment(\.locale, locale)
+        try await rig.withWindow(root) { window in
+            try await window.wait("the Fuel tab is accessible") { Self.node("direction.tab.fuel", in: window) != nil }
+            try #require(Self.node("direction.tab.fuel", in: window)?.activate() == true)
+            try await window.wait("Fuel shows its beta status") {
+                Self.selected(.fuel, in: window) && Self.node("direction.fuel.comingSoon", in: window) != nil
+            }
+            #expect(Self.node("direction.fuel.comingSoon", in: window)?.label == (flag == nil ? "Demnächst" : "Coming soon"))
+            let balance = try #require(Self.node("direction.fuel.balance", in: window))
+            let missing = DirectionUnwiredNotice.localized("live_not_available", locale: locale)
+            #expect(balance.label.contains(missing))
+            let containsNumber = balance.label.contains(where: \.isNumber)
+            #expect(!containsNumber)
+            #expect(!balance.isEnabled)
+            #expect(balance.frame.width >= 44 && balance.frame.height >= 44)
+            for key in ["breakfast", "lunch", "dinner", "scan", "search", "add_food", "ai_log"] {
+                let name = DirectionUnwiredNotice.localized(key, locale: locale)
+                let control = try #require(window.node(name, exactly: true))
+                #expect(!control.isEnabled)
+                #expect(control.frame.width >= 44 && control.frame.height >= 44)
+            }
+            #expect(rig.api.calls.filter(Self.fuelOrPlusCall).isEmpty)
+        }
+    }
+
+    @Test func routingToTodayLeavesFuelWhenNutritionIsHidden() async throws {
+        let rig = Rig(extraFlags: [.nutritionEnabled: false], nutritionDiary: false)
+        try #require(!rig.env.showsNutritionTab)
+        rig.state.selectedTab = .today
+        try await rig.withWindow(DirectionLiveTabs().directionPresented()) { window in
+            try await window.wait("Today is selected") { Self.selected(.today, in: window) }
+            try await tapLive("direction.tab.fuel", in: window)
+            try await window.wait("Fuel is selected") { Self.selected(.fuel, in: window) }
+            try #require(rig.state.selectedTab == .today)
+
+            await rig.screens.router.open(.today)
+
+            let today = DirectionUnwiredNotice.localized("today", locale: .current)
+            try await window.wait("the router returns to Today") {
+                Self.selected(.today, in: window)
+                    && window.nodes().contains { $0.label == today && $0.traits.contains(.header) }
+            }
+        }
+    }
+
+    /// Fuel without its own app tab keeps `selectedTab == .today` underneath. The coach brief belongs to Today: while Fuel
+    /// shows, a brief trigger (today's scores written again) asks nothing; back on Today, it asks.
+    @Test func theCoachBriefDoesNotLoadWhileFuelIsOpen() async throws {
+        let rig = Rig(extraFlags: [.nutritionEnabled: false, .todayRecommendation: true], nutritionDiary: false)
+        try #require(!rig.env.showsNutritionTab && rig.env.coachBriefEnabled)
+        // The account's confirmed grant, which every brief read is asked under.
+        try await rig.state.repository.refreshUser(mode: .latest)
+        try #require(rig.env.confirmedConsent() != nil)
+        rig.state.selectedTab = .today
+        // A hosted window has no SwiftUI scene: the brief reads only in an active one.
+        try await rig.withWindow(DirectionLiveTabs().directionPresented().environment(\.scenePhase, .active)) { window in
+            try await window.wait("Today reads the coach brief") { rig.api.count("coachBrief") > 0 }
+            try await tapLive("direction.tab.fuel", in: window)
+            try await window.wait("Fuel is selected") { Self.selected(.fuel, in: window) }
+            try #require(rig.state.selectedTab == .today)
+            try await window.settle()
+            let briefs = rig.api.count("coachBrief")
+
+            rig.clock.advance(by: .seconds(60))
+            _ = try await rig.state.repository.refreshDay(rig.clock.now(), mode: .latest)
+            try await window.settle()
+            await rig.state.repository.settled()
+            #expect(rig.api.count("coachBrief") == briefs, "no brief read while Fuel shows")
+
+            try await tapLive("direction.tab.today", in: window)
+            try await window.wait("Today reads the brief again") { rig.api.count("coachBrief") > briefs }
+        }
+    }
+
+    @Test func comingSoonFuelInputContainsNoSampleValues() {
+        let fuel = DirectionFuelData.comingSoon
+        #expect([fuel.eaten, fuel.burned, fuel.remaining].allSatisfy { $0 == nil })
+        #expect(fuel.macros.count == 3 && fuel.macros.allSatisfy { $0.grams == nil && $0.goal == nil && $0.fill == 0 })
+        #expect(fuel.meals.count == 3 && fuel.meals.allSatisfy { $0.foods == nil && $0.kcal == nil })
+    }
+
+    @Test(arguments: [false, nil] as [Bool?])
+    func plusRendersWithoutPurchaseAccess(_ flag: Bool?) async throws {
+        let rig = Rig(extraFlags: flag.map { [.plusEnabled: $0] } ?? [:])
+        let locale = Locale(identifier: flag == nil ? "de" : "en")
+        let root = DirectionLiveTabs().directionPresented().environment(\.locale, locale)
+        try await rig.withWindow(root) { window in
+            rig.state.openProfile()
+            try await openComingSoonPlus(in: window)
+            let title = DirectionUnwiredNotice.localized("your_coach_on_top_of_your_data", locale: locale)
+            let titleWords = title.split(whereSeparator: \.isWhitespace)
+            #expect(window.nodes(in: window.presentedView).contains { $0.label.split(whereSeparator: \.isWhitespace) == titleWords })
+            let soon = try #require(plusControl("comingSoon", in: window))
+            #expect(soon.label == (flag == nil ? "Demnächst" : "Coming soon"))
+            for id in ["terms", "privacyPolicy", "continue", "restore"] {
+                let control = try #require(plusControl(id, in: window))
+                #expect(control.frame.width >= 44 && control.frame.height >= 44)
+                if id == "terms" || id == "privacyPolicy" {
+                    #expect(control.isEnabled && control.traits.contains(.link))
+                } else {
+                    #expect(!control.isEnabled)
+                    _ = control.activate()
+                    let dismissed = await eventually(timeout: .milliseconds(500)) { plusControl("comingSoon", in: window) == nil }
+                    #expect(!dismissed, "\(id) leaves the Plus cover presented")
+                }
+            }
+            let close = DirectionUnwiredNotice.localized("close", locale: locale)
+            let closeButton = try #require(window.nodes(in: window.presentedView).first { $0.label == close })
+            #expect(closeButton.frame.width >= 44 && closeButton.frame.height >= 44)
+            try #require(closeButton.activate())
+            try await window.wait("Close returns to Profile") {
+                window.nodes(in: window.presentedView).contains { $0.identifier == "direction.profile.plus" }
+            }
+            #expect(rig.api.calls.filter(Self.fuelOrPlusCall).isEmpty)
+        }
+    }
+
+    @Test func changingAccountsDiscardsTheOpenPlusCoverAndPlanSelection() async throws {
+        let rig = Rig(extraFlags: [.plusEnabled: false])
+        try await rig.withWindow(DirectionLiveTabs().directionPresented()) { window in
+            rig.state.openProfile()
+            try await openComingSoonPlus(in: window)
+            try #require(plusControl("monthly", in: window)?.activate() == true)
+            try await window.wait("the monthly plan is selected locally") { plusControl("monthly", in: window)?.isSelected == true }
+            let next = Session.preview(id: UUID())
+            rig.client.emit(.signedIn, next)
+            try await window.wait("the previous account's Plus cover was dismissed") {
+                rig.auth.accountID == next.user.id.uuidString && plusControl("yearly", in: window) == nil
+            }
+            rig.state.openProfile()
+            try await openComingSoonPlus(in: window)
+            #expect(plusControl("yearly", in: window)?.isSelected == true)
+            #expect(rig.api.calls.filter(Self.fuelOrPlusCall).isEmpty)
+        }
+    }
+
+    private func openComingSoonPlus(in window: HostedWindow) async throws {
+        let banner = "direction.profile.plus"
+        try await window.wait("the Plus banner is visible") { Self.node(banner, in: window) != nil }
+        let button = try #require(Self.node(banner, in: window))
+        try #require(button.activate())
+        try await window.wait("the Plus cover is visible") { plusControl("comingSoon", in: window) != nil }
+    }
+
+    private func plusControl(_ id: String, in window: HostedWindow) -> HostedWindow.Node? {
+        window.presentedView.flatMap { view in window.nodes(in: view).first { $0.identifier == "direction.plus." + id } }
+    }
+
+    private static func fuelOrPlusCall(_ name: String) -> Bool {
+        let words = ["nutrition", "meal", "food", "barcode", "recognition", "plus"]
+        return words.contains { name.localizedCaseInsensitiveContains($0) }
     }
 
     @Test func tapsAndRouterBothSelectThroughAppState() async throws {
@@ -56,6 +225,50 @@ struct DirectionLiveHostedTests {
             await rig.screens.router.open(.trainHistory)
             try await window.wait("a link leaves Profile for Train") { !rig.state.showsProfile && Self.selected(.train, in: window) }
         }
+    }
+
+    /// screens.md §2.2: after an update What's new opens on Today, once per installed build, never on another tab or over
+    /// Profile. The seen build belongs to the install, so another account neither reopens it nor brings its own.
+    @Test(.enabled(if: DirectionReleaseNotes.notes(for: AppInfo.marketingVersion) != nil, "this version has release notes"))
+    func whatsNewOpensOnTodayOnceAfterAnUpdate() async throws {
+        let rig = Rig()
+        #expect(rig.env.settings.directionWhatsNewSeenBuild == AppInfo.build, "a fresh install records its own build")
+        rig.env.settings.directionWhatsNewSeenBuild = "0"
+        rig.state.selectedTab = DirectionTab.train.appTab
+        try await rig.withWindow(DirectionLiveTabs().directionPresented()) { window in
+            try await window.wait("Train is selected") { Self.selected(.train, in: window) }
+            #expect(!Self.showsWhatsNew(in: window), "What's new waits for Today")
+
+            rig.state.showsProfile = true
+            rig.state.selectedTab = .today
+            try await window.wait("Profile has a heading") {
+                window.node(String(localized: "profile", table: "Direction"), exactly: true)?.traits.contains(.header) == true
+            }
+            #expect(!Self.showsWhatsNew(in: window), "What's new never opens over Profile")
+
+            rig.state.showsProfile = false
+            try await window.wait("What's new opens on Today") { Self.showsWhatsNew(in: window) }
+            let next = try #require(window.presentedNodes()?.first { $0.identifier == "direction.whatsNew.continue" })
+            try #require(next.activate())
+            try await window.wait("Continue closes What's new") { !Self.showsWhatsNew(in: window) && window.presentedView == nil }
+            #expect(rig.env.settings.directionWhatsNewSeenBuild == AppInfo.build)
+
+            let other = Session.preview(id: UUID())
+            rig.client.emit(.signedIn, other)
+            try await window.wait("the other account owns Today") {
+                rig.auth.accountID == other.user.id.uuidString && Self.selected(.today, in: window)
+            }
+            #expect(!Self.showsWhatsNew(in: window) && window.presentedView == nil, "another account doesn't reopen it")
+            #expect(rig.env.settings.directionWhatsNewSeenBuild == AppInfo.build)
+        }
+        try await rig.withWindow(DirectionLiveTabs().directionPresented()) { window in
+            try await window.wait("Today is selected after a relaunch") { Self.selected(.today, in: window) }
+            #expect(!Self.showsWhatsNew(in: window) && window.presentedView == nil, "once per installed build")
+        }
+    }
+
+    private static func showsWhatsNew(in window: HostedWindow) -> Bool {
+        window.presentedNodes()?.contains { $0.identifier == "direction.whatsNew.continue" } == true
     }
 
     @Test(arguments: [false, true])
@@ -135,7 +348,7 @@ struct DirectionLiveHostedTests {
             try #require(Self.node(entry, in: window)?.activate() == true)
             let requiredRows = route == .account
                 ? ["direction.profile.logOut", "direction.profile.deleteAccount"]
-                : ["direction.profile.withdrawConsent", "direction.profile.analytics"]
+                : ["direction.profile.consent", "direction.profile.analytics"]
             try await window.wait("the shared account controls are shown") {
                 let ids = Set(window.nodes().compactMap(\.identifier))
                 return requiredRows.allSatisfy(ids.contains)
@@ -144,12 +357,15 @@ struct DirectionLiveHostedTests {
                 try #require(Self.node("direction.profile.analytics", in: window)?.activate() == true)
                 try await window.wait("the opt-out reaches the shared analytics owner") { rig.env.analytics.optIn == .optedOut }
             }
-            let action = route == .account ? "direction.profile.deleteAccount" : "direction.profile.withdrawConsent"
+            let action = route == .account ? "direction.profile.deleteAccount" : "direction.profile.consent"
             let control = try #require(Self.node(action, in: window))
             try #require(control.activate())
             try await window.wait("the existing confirmation is presented") { Self.presentedAlert(window.host) != nil }
-            let title = route == .account ? String(localized: "Delete your RYFT account?") : String(localized: "Withdraw your consent?")
+            let title = route == .account ? String(localized: "Delete your RYFT account?") : String(localized: "health_data_processing", table: "Direction")
             #expect(Self.presentedAlert(window.host)?.title == title)
+            if route == .privacy {
+                #expect(Self.presentedAlert(window.host)?.actions.contains { $0.title == String(localized: "Withdraw consent") } == true)
+            }
             #expect(rig.auth.isSignedIn && rig.screens.profile.consentIsCurrent)
         }
     }
@@ -157,6 +373,7 @@ struct DirectionLiveHostedTests {
     @Test(arguments: [false, true])
     func logOutWarnsAboutAQueuedNightAndOffersSendFirstWhenOnline(online: Bool) async throws {
         let rig = Rig(authEntry: .legacy, online: online)
+        rig.state.user = MockData.user
         rig.env.uploader.gate = { _ in nil }
         // Keep the mock write pending so an online retry can't clear the queue before the prompt.
         let hold = RequestHold()
@@ -2411,7 +2628,7 @@ struct DirectionLiveHostedTests {
 
         init(signedIn: Bool = true, direction: Bool? = true, api: MockPlatformAPI = MockPlatformAPI(),
              authEntry: AuthEntry = .social, reachedTabs: Bool = true, extraFlags: [FeatureFlag: Bool] = [:],
-             online: Bool = true, hydration: Bool = false, analyticsSink: AnalyticsSink = NoopAnalyticsSink(), demo: Bool = false,
+             online: Bool = true, hydration: Bool = false, nutritionDiary: Bool = true, analyticsSink: AnalyticsSink = NoopAnalyticsSink(), demo: Bool = false,
              now: Date = MockData.today, isolatedTrain: Bool = false, welcomeOpen: Bool = false) {
             self.api = api
             clock = TestClock(now: now)
@@ -2425,7 +2642,7 @@ struct DirectionLiveHostedTests {
             auth = AuthService(client: client, settings: settings, defaults: defaults, wipeLocalData: { store.wipe($0) },
                                now: { [clock] in clock.now() }, authEntry: authEntry, restoreClock: clock)
             var flags = extraFlags
-            flags[.nutritionDiaryEnabled] = true
+            flags[.nutritionDiaryEnabled] = nutritionDiary
             flags[.designDirection] = direction
             if hydration { flags[.hydrationEnabled] = true }
             env = .test(api: api, clock: clock, auth: auth, flags: flags, online: online, analyticsSink: analyticsSink,
@@ -2462,7 +2679,7 @@ struct DirectionLiveHostedTests {
 
         // The window hosts the view without RyftApp's scene bootstrap. Full-root tests supply the onboarding check.
         func withWindow(_ root: some View, body: (HostedWindow) async throws -> Void) async throws {
-            try await HostedWindow.run(width: 393, height: 852, Color.clear) { window in
+            try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, Color.clear) { window in
                 window.host.rootView = AnyView(root
                     .environment(\.appEnvironment, env)
                     .environment(screens)

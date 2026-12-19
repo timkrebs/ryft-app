@@ -1,27 +1,42 @@
 import SwiftUI
 
-struct DirectionWhatsNewSheet: View {
-    /// The release the sheet announces.
-    let version: Double
+struct DirectionWhatsNewInput {
+    let versionTitle: String
+    let highlights: [DirectionReleaseNotes.Highlight]
+    let onContinue: () -> Void
     let close: () -> Void
 
+    // Explicit for the live and prototype producers.
+    // swiftlint:disable:next unneeded_synthesized_initializer
+    init(versionTitle: String, highlights: [DirectionReleaseNotes.Highlight], onContinue: @escaping () -> Void, close: @escaping () -> Void) {
+        self.versionTitle = versionTitle
+        self.highlights = highlights
+        self.onContinue = onContinue
+        self.close = close
+    }
+}
+
+struct DirectionWhatsNewSheet: View {
+    @Environment(\.locale) private var locale
+    let input: DirectionWhatsNewInput
+
     var body: some View {
-        let version = version.formatted(.number.served(digits: 1).locale(Locale(identifier: "en_US_POSIX")))
         ScrollView {
             VStack(spacing: 0) {
-                DirectionSheetHeader("what_s_new", subtitle: Text(String(DirectionDetailFormat.text("profile_release", version))), close: close)
+                DirectionSheetHeader("what_s_new", subtitle: Text(String(input.versionTitle)), close: input.close)
                     .frame(minHeight: DirectionAnnouncementMetrics.featuresTop, alignment: .top)
                 VStack(spacing: DirectionAnnouncementMetrics.buttonGap) {
                     DirectionCard {
                         VStack(spacing: 0) {
-                            DirectionFeatureRow("a_lighter_design", detail: "cards_type_and_colour_reworked", icon: .sun)
-                                .directionProfileDivider(leading: DirectionAnnouncementMetrics.dividerInset)
-                            DirectionFeatureRow("quick_add", detail: "log_a_workout_meal_or_note_from_any_tab", icon: .plus)
-                                .directionProfileDivider(leading: DirectionAnnouncementMetrics.dividerInset)
-                            DirectionFeatureRow("muscle_groups", detail: "load_and_freshness_per_muscle", icon: .dumbbell)
+                            ForEach(input.highlights.indices, id: \.self) { index in
+                                let highlight = input.highlights[index]
+                                let copy = highlight.localized(in: locale)
+                                DirectionFeatureRow(title: Text(String(copy.title)), detail: Text(String(copy.detail)), icon: highlight.icon)
+                                    .directionProfileDivider(after: index < input.highlights.count - 1, leading: DirectionAnnouncementMetrics.dividerInset)
+                            }
                         }
                     }
-                    DirectionPrimaryButton("continue", action: close)
+                    DirectionPrimaryButton("continue", action: input.onContinue)
                         .accessibilityIdentifier("direction.whatsNew.continue")
                 }
                 .padding(.horizontal, DirectionSpacing.controlPadding)

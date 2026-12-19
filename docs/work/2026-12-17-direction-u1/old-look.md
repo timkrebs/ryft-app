@@ -35,7 +35,13 @@ that isn't tier 1; "frame missing" keeps its current look (decision D3). The tra
 | sheet | NFCTagSetupSheet: Overwrite sticker | SwiftUI confirmationDialog | frame: none | frame missing |
 | sheet | Onboarding account switch: Add sign-in method | SignInMethodsView | frame: "Profile · Sign-in methods" 240:3213 | 2/3 |
 | sheet | Profile Account: Sign-in methods | SignInMethodsView | frame: "Profile · Sign-in methods" 240:3213 | 2/3 |
+| sheet | Profile Advanced: Sync details | SyncDetailsView | frame: none | frame missing |
+| sheet | Profile Bedtime: Per-day wake times | SleepScheduleView | frame: none | frame missing |
 | sheet | Profile Bedtime: Turn off schedule | SwiftUI confirmationDialog | frame: none | frame missing |
+| sheet | Profile Devices: Add a device | TrackerPickerSheet | frame: none | frame missing |
+| sheet | Profile How RYFT scores: RYFT Age | AgeMethodSheet | frame: "RYFT Age · How it works" 238:3052 | 2/3 |
+| sheet | Profile How RYFT scores: Recovery, Sleep or Strain | RecoveryScoreGuide | frame: none | frame missing |
+| sheet | Profile Legal: Licences | LicensesView | frame: none | frame missing |
 | sheet | Profile Log out: Add a sign-in method first | SignInMethodsView | frame: "Profile · Sign-in methods" 240:3213 | 2/3 |
 | sheet | Profile Privacy: Export data | DataExportShareSheet | frame: "Export data · Ready" 241:3198 | 2/3 |
 | system | AppRootContent incomplete configuration | MisconfiguredBuildView | frame: none | frame missing |

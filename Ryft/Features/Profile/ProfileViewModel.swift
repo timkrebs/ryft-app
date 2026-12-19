@@ -738,6 +738,22 @@ final class ProfileViewModel {
 
 // MARK: - sync details
 
+private extension AccountBinding {
+    /// Demo reports belong to demo data even when a live session is signed in underneath.
+    var feedbackAccount: String? { demo ? "demo" : account }
+
+    /// Check before touching local state and keep token fetches (including retries) on the opening account.
+    @MainActor
+    func perform(in env: AppEnvironment, _ action: @MainActor () async -> Void) async {
+        guard isCurrent(in: env) else { return }
+        if demo {
+            await action()
+        } else {
+            try? await env.auth.withBoundAccount(self) { await action() }
+        }
+    }
+}
+
 /// Profile → Data → Sync details: the engine's state, each stream's progress and last
 /// answer, the last requests and the queue, with what a user (or support) can do about it.
 @MainActor
@@ -752,7 +768,8 @@ final class SyncDetailsModel {
 
     private(set) var isRunning = false
     private(set) var hasQueuedRun = false
-    private(set) var copied = false
+    private var copiedBy: AccountBinding?
+    var copied: Bool { copiedBy?.isCurrent(in: env) == true }
 
     #if DEBUG
     /// Sync details' body passes on this model: a hosted test pins how many opening the page costs (each pass reads the
@@ -981,27 +998,47 @@ final class SyncDetailsModel {
 
     /// The coordinator is an actor: asked when the screen appears and after each action.
     func loadQueue() async {
-        isRunning = await coordinator.isRunning
-        hasQueuedRun = await coordinator.hasQueuedRun
+        let owner = currentOwner
+        let running = await coordinator.isRunning
+        let queued = await coordinator.hasQueuedRun
+        guard owner.isCurrent(in: env) else { return }
+        isRunning = running
+        hasQueuedRun = queued
+    }
+
+    var currentOwner: AccountBinding { AccountBinding(env) }
+
+    /// The upload and the reads can start in child tasks after another account has signed in.
+    private func syncAgain(as owner: AccountBinding, _ action: @MainActor () async -> Void) async {
+        await owner.perform(in: env) {
+            await ReadScheduler.$requiredBinding.withValue(owner) { await action() }
+            guard owner.isCurrent(in: env) else { return }
+            await loadQueue()
+        }
     }
 
     /// "Sync last 3 days again": the first score's window once more, then what's new.
-    func resendRecent() async {
-        sync.resendRecent()
-        await state.pullToRefresh(coordinator: coordinator)
-        // The pull returns before its upload ends; the queue is worth reading after it.
-        await state.pullUploaded?.value
-        await loadQueue()
+    func resendRecent(as owner: AccountBinding) async {
+        await syncAgain(as: owner) {
+            sync.resendRecent()
+            await state.pullToRefresh(coordinator: coordinator)
+            // The pull returns before its upload ends. Don't wait for a different account's pull.
+            guard owner.isCurrent(in: env) else { return }
+            await state.pullUploaded?.value
+        }
     }
 
     /// Forget the anchors, upload 90 days again, rescore them, reload.
-    func fullResync() async {
-        env.analytics.track(.featureUsed(.fullResync))
-        await sync.fullResync()
-        let now = env.clock.now()
-        try? await state.source.recompute(from: DayFormat.shift(now, days: -90), to: now)
-        await state.refresh()
-        await loadQueue()
+    func fullResync(as owner: AccountBinding) async {
+        await syncAgain(as: owner) {
+            env.analytics.track(.featureUsed(.fullResync))
+            await sync.fullResync()
+            guard owner.isCurrent(in: env) else { return }
+            let now = env.clock.now()
+            try? await state.source.recompute(from: DayFormat.shift(now, days: -90), to: now)
+            guard owner.isCurrent(in: env) else { return }
+            await state.refresh()
+        }
     }
 
     /// One resource the app reads: when it last loaded, how its last fetches went (Loaded data).
@@ -1092,7 +1129,7 @@ final class SyncDetailsModel {
     func copyDiagnostics() {
         // Health times to the second: on this iPhone only, and not for long.
         LocalPasteboard.copy(diagnostics)
-        copied = true
+        copiedBy = AccountBinding(env)
     }
 
     /// How long "Copied" stays (§4.6).
@@ -1106,7 +1143,7 @@ final class SyncDetailsModel {
         copyMark += 1
         let mark = copyMark
         try? await env.clock.sleep(for: Self.copiedFor)
-        if copyMark == mark { copied = false }
+        if copyMark == mark { copiedBy = nil }
     }
 }
 
@@ -1200,6 +1237,8 @@ final class BodySettingsEditor {
     private var bodyDetailsFailure: String? {
         didSet { bodyDetailsDetails = nil }
     }
+    private(set) var isConfirmingProfileBodyConsent = false
+    private(set) var profileBodyConsentError: String?
     /// Status and request ID of the failure `bodyDetailsMessage` says, for its Details (as birth year's); nil otherwise.
     private(set) var bodyDetailsDetails: String?
     @ObservationIgnored private var bodyConsentWatch: ObservationWatch?
@@ -1273,6 +1312,8 @@ final class BodySettingsEditor {
         pendingBodyDetails = nil
         localBodyDetails = UserPatch()
         bodyDetailsFailure = nil
+        isConfirmingProfileBodyConsent = false
+        profileBodyConsentError = nil
     }
 
     private func clearWords() {
@@ -1390,6 +1431,12 @@ final class BodySettingsEditor {
 
     /// A refusal of a change without a range to name.
     private static var notTaken: String { String(localized: "RYFT couldn't take that change. Try again later.") }
+
+    /// RYFT answered the change, and its read of the account after it holds another value: that value shows.
+    static var changedElsewhere: String {
+        String(localized: "This changed elsewhere, so your value wasn't saved. It now shows what RYFT holds.",
+               comment: "Body setting editors: RYFT answered the change, but its read of the account shows another value (changed elsewhere meanwhile); the page shows RYFT's value.")
+    }
 
     // MARK: maximum heart rate
 
@@ -1510,6 +1557,40 @@ final class BodySettingsEditor {
 
     func beginBodyDetails() { if !isBusy { bodyDetailsFailure = nil } }
 
+    func beginProfileBodyConsent() {
+        if !isConfirmingProfileBodyConsent { profileBodyConsentError = nil }
+    }
+
+    /// Keep the request busy through the read-back, including when a previously recorded grant needs confirming.
+    func confirmProfileBodyConsent(shown version: String, using onboarding: OnboardingCoordinator,
+                                   isCurrent: @escaping @MainActor () -> Bool) async -> Bool {
+        guard isCurrent(), !isConfirmingProfileBodyConsent, !onboarding.isWorking else { return false }
+        let owner = Owner(env, generation: generation)
+        let mayConfirm = {
+            self.owns(owner) && isCurrent() && onboarding.ownsCurrentAccount && onboarding.flowStep == nil
+                && self.servesBodyFields && onboarding.policyVersion == version && !onboarding.withdrawalHolds
+        }
+        guard mayConfirm(), ConsentState.namesProfileBody(version) else {
+            profileBodyConsentError = SettingsWriteFailure.refused.saveMessage
+            return false
+        }
+        isConfirmingProfileBodyConsent = true
+        profileBodyConsentError = nil
+        defer { if owns(owner) { isConfirmingProfileBodyConsent = false } }
+
+        if let pending = env.consent.pendingAgreement, pending.version == version {
+            _ = try? await state.repository.readUserBack(since: pending.at)
+            guard mayConfirm() else { return false }
+        }
+        if onboarding.directionBodyDetailsGrantVersion == version { return true }
+
+        let agreed = await onboarding.agree(shown: version, bodyDetailsNamed: true, maySend: mayConfirm)
+        guard mayConfirm() else { return false }
+        if agreed, onboarding.directionBodyDetailsGrantVersion == version { return true }
+        profileBodyConsentError = onboarding.errorMessage ?? SettingsWriteFailure.refused.saveMessage
+        return false
+    }
+
     @discardableResult
     func setSex(_ sex: Sex?) async -> Bool { await saveBodyDetails(UserPatch(sex: .some(sex))) }
 
@@ -1525,6 +1606,10 @@ final class BodySettingsEditor {
     /// holds yet.
     var holdsBodyDetails: Bool { heldBodyDetails != nil || localBodyDetails.carriesBodyDetails }
     var keepsBodyDetailsOnDevice: Bool { localBodyDetails.carriesBodyDetails }
+    /// The sex shown waits on this phone (held for a consent, or kept in memory): not the account's.
+    var holdsSex: Bool { heldBodyDetails?.sex != nil || (localBodyDetails.sex ?? nil) != nil }
+    /// The weight shown waits on this phone (held for a consent, or kept in memory): not the account's.
+    var holdsWeight: Bool { heldBodyDetails?.weightKg != nil || (localBodyDetails.weightKg ?? nil) != nil }
 
     private func saveBodyDetails(_ patch: UserPatch, replaying: Bool) async -> Bool {
         guard servesBodyFields, patch.carriesBodyDetails else { return false }
@@ -1735,7 +1820,14 @@ final class BodySettingsEditor {
             let answer = try await answer(to: patch)
             guard owns(owner) else { return false }
             writing = nil
-            guard answer == true else {
+            if answer == .differs {
+                // RYFT's read after the PATCH holds another value (changed elsewhere after it): that one shows, never
+                // "Saved." for this one, and nothing is rescored for it (PR #255 review, 1).
+                if write.isBodyDetails { forgetBodyDetails(in: patch) }
+                fail(write, message: Self.changedElsewhere, details: nil)
+                return false
+            }
+            guard answer == .stored else {
                 // No answer in time, or the store dropped it (a change of the user begun meanwhile came first): never
                 // "Saved." on its word; it may have saved, and RYFT is asked what it holds.
                 fail(write, message: SettingsWriteFailure.noAnswer.saveMessage, details: nil)
@@ -1783,14 +1875,16 @@ final class BodySettingsEditor {
         }
     }
 
-    /// `AppState.patchUser`'s answer (whether the store took it), or `nil` when none came within `answerDeadline` or the
+    /// `AppState.patchUserAnswer` (what the store made of it), or `nil` when none came within `answerDeadline` or the
     /// iPhone went offline first (`SettingsWrite`, one attempt): then the request is cancelled, and a late answer is the
     /// store's alone (the rows follow it).
-    private func answer(to patch: UserPatch) async throws -> Bool? {
+    private func answer(to patch: UserPatch) async throws -> Repository.PatchedUser? {
         // Whose change it is and where it goes are this step's: the request's task starts a turn later.
         let change = state.repository.userChange(), source = state.source
         do {
-            return try await SettingsWrite.answer(in: env) { [state] in try await state.patchUser(patch, begun: change, via: source) }
+            return try await SettingsWrite.answer(in: env) { [state] in
+                try await state.patchUserAnswer(patch, begun: change, via: source)
+            }
         } catch is SettingsWrite.NoAnswer {
             return nil
         }
@@ -2793,12 +2887,13 @@ final class PersistentFeedbackQueue: FeedbackQueueStore {
     static let demoKey = "feedback.queue.demo"
 
     private let env: AppEnvironment
+    /// A delivery keeps the queue it started in, even if Demo data changes while it waits.
+    private let key: String
 
     init(env: AppEnvironment) {
         self.env = env
+        key = env.isDemo ? Self.demoKey : Self.key
     }
-
-    private var key: String { env.isDemo ? Self.demoKey : Self.key }
 
     func load() -> [QueuedFeedback] {
         env.persistence.document([QueuedFeedback].self, key: key) ?? []
@@ -2848,7 +2943,8 @@ final class ReportProblemModel {
     private let resources: @MainActor () -> [ReadResource: ResourceState]
     /// What the user wears (ids), while `devices.setup` is on; nil: not sent.
     private let trackers: @MainActor () -> [String]?
-    private let queue: FeedbackQueueStore
+    private let queueOverride: FeedbackQueueStore?
+    private var queue: FeedbackQueueStore { queueOverride ?? PersistentFeedbackQueue(env: env) }
 
     var message = ""
     var category: FeedbackCategory = .other
@@ -2879,12 +2975,12 @@ final class ReportProblemModel {
         self.resources = resources
         self.trackers = trackers
         self.sync = sync
-        self.queue = queue ?? PersistentFeedbackQueue(env: env)
+        queueOverride = queue
         reloadWaiting()
     }
 
-    /// Whose reports these are: the signed-in account, "demo" with demo data, `nil` signed out.
-    private var account: String? { env.isDemo ? "demo" : env.auth.accountID }
+    /// Captured when the form opens, before Send schedules its task.
+    var currentOwner: AccountBinding { AccountBinding(env) }
     /// Demo data: a report goes to the in-memory platform, and the sent state says so.
     var isDemo: Bool { stagedDemo ?? env.isDemo }
     /// Previews and screenshots run on demo data but show the live wording unless they ask.
@@ -2931,9 +3027,7 @@ final class ReportProblemModel {
     func accountChanged() {
         generation += 1
         staged = false
-        message = ""
-        category = .other
-        includeDiagnostics = false
+        clearDraft()
         context = nil
         result = nil
         resultDetails = nil
@@ -2971,49 +3065,52 @@ final class ReportProblemModel {
 
     // MARK: sending
 
-    func send() async {
-        guard canSend else { return }
+    func send(as owner: AccountBinding) async {
+        guard owner.isCurrent(in: env), canSend else { return }
         result = nil
         resultDetails = nil
         // Signed out there's no account to send it as, nor to keep it for.
-        guard let account else {
+        guard let account = owner.feedbackAccount else {
             result = .signedOut
             return
         }
         sending = true
         defer { sending = false }
-        let generation = generation
+        let generation = generation, queue = queue
         let item = QueuedFeedback(payload(), account: account, queuedAt: env.clock.now())
         // Saved first: a report the app is closed on, or that meets no connection, isn't lost.
         let saved = queue.save(Array((queue.load() + [item]).suffix(Self.maxQueued)))
         reloadWaiting()
-        guard env.connectivity.isOnline else {
-            keepForLater(item, saved: saved)
-            return
-        }
+        // A concurrent flush must skip this item until settlement, including after the POST returns.
         inFlight.insert(item.id)
-        let delivery = await deliver(item)
-        inFlight.remove(item.id)
-        guard generation == self.generation else {
-            // The account changed meanwhile: what's left of it isn't the new account's.
-            dequeue(item)
-            return
-        }
+        defer { inFlight.remove(item.id) }
+        let delivery = env.connectivity.isOnline ? await deliver(item, as: owner) : .later
+        let outcome: Result
+        var refusal: Error?
         switch delivery {
         case .delivered:
-            dequeue(item)
-            finish(.sent)
+            outcome = .sent
         case .rateLimited(let error):
-            dequeue(item)
-            result = .rateLimited
-            resultDetails = error.diagnosticDetails
+            outcome = .rateLimited
+            refusal = error
         case .rejected(let error):
-            dequeue(item)
-            result = .rejected
-            resultDetails = error.diagnosticDetails
+            outcome = .rejected
+            refusal = error
         case .later:
-            keepForLater(item, saved: saved)
+            outcome = saved ? .queued : .saveFailed
         }
+
+        // Settle the original queue even if the form now belongs to another account or mode.
+        if outcome != .queued { dequeue(item, from: queue) }
+        reloadWaiting()
+        guard generation == self.generation else { return }
+        // Demo data can change without accountChanged clearing this draft.
+        let finished = outcome == .sent || outcome == .queued
+        if finished { clearDraft() }
+        guard owner.isCurrent(in: env) else { return }
+        if finished { env.analytics.track(.featureUsed(.problemReported)) }
+        result = outcome
+        resultDetails = refusal?.diagnosticDetails
     }
 
     /// Back online, or the app became active: what's queued for this account goes out, oldest first; another
@@ -3028,7 +3125,9 @@ final class ReportProblemModel {
             reloadWaiting()
         }
         var tried: Set<UUID> = []
-        while env.connectivity.isOnline, let account {
+        while env.connectivity.isOnline {
+            let owner = currentOwner, queue = queue
+            guard let account = owner.feedbackAccount else { return }
             let items = queue.load()
             if items.contains(where: { $0.account != account }) {
                 queue.save(items.filter { $0.account == account })
@@ -3039,12 +3138,13 @@ final class ReportProblemModel {
             guard let item = next else { return }
             tried.insert(item.id)
             inFlight.insert(item.id)
-            let delivery = await deliver(item)
-            inFlight.remove(item.id)
+            defer { inFlight.remove(item.id) }
+            let delivery = await deliver(item, as: owner)
             switch delivery {
-            case .delivered, .rejected: dequeue(item)
+            case .delivered, .rejected: dequeue(item, from: queue)
             case .rateLimited, .later: return
             }
+            guard owner.isCurrent(in: env) else { return }
         }
     }
 
@@ -3058,37 +3158,33 @@ final class ReportProblemModel {
         }
     }
 
-    private func deliver(_ item: QueuedFeedback) async -> Delivery {
-        do {
-            try await env.api.postFeedback(item.post)
-            return .delivered
-        } catch {
-            return Self.classify(error)
+    private func deliver(_ item: QueuedFeedback, as owner: AccountBinding) async -> Delivery {
+        guard owner.feedbackAccount == item.account else { return .later }
+        // A refused binding never enters the action. Like a cancelled token fetch it leaves the item for later.
+        var delivery = Delivery.later
+        await owner.perform(in: env) {
+            do {
+                try await env.api.postFeedback(item.post)
+                delivery = .delivered
+            } catch {
+                delivery = Self.classify(error)
+            }
         }
+        return delivery
     }
 
-    /// Queued, or, when it couldn't be saved, not kept at all (it mustn't go out after "Couldn't save").
-    private func keepForLater(_ item: QueuedFeedback, saved: Bool) {
-        if saved {
-            finish(.queued)
-        } else {
-            dequeue(item)
-            result = .saveFailed
-        }
-    }
-
-    /// Sent or queued: the next report starts fresh.
-    private func finish(_ outcome: Result) {
-        env.analytics.track(.featureUsed(.problemReported))
-        result = outcome
+    private func clearDraft() {
         message = ""
         category = .other
         includeDiagnostics = false
     }
 
-    private func dequeue(_ item: QueuedFeedback) {
-        queue.save(queue.load().filter { $0.id != item.id })
-        reloadWaiting()
+    private func dequeue(_ item: QueuedFeedback, from queue: FeedbackQueueStore) {
+        var items = queue.load()
+        if let index = items.firstIndex(where: { $0.id == item.id && $0.account == item.account }) {
+            items.remove(at: index)
+            queue.save(items)
+        }
     }
 
     /// The queue may have changed underneath (sign-out wipes it).

@@ -67,6 +67,7 @@ struct DirectionSleepDial: View {
     @Binding private var bedtime: Int
     @Binding private var wake: Int
     @Namespace private var dialSpace
+    @State private var adjustmentCommit = DirectionSleepAdjustmentCommit()
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
 
@@ -75,12 +76,17 @@ struct DirectionSleepDial: View {
     private var radialInset: CGFloat { (diameter - DirectionInstrumentMetrics.sleepDiameter) / 2 }
     private let inBed: Bool
     private let isEditable: Bool
+    private let onEditEnded: (() -> Void)?
+    private let sleepForAdjustment: (Duration) async throws -> Void
 
     init(bedtime: Binding<Int>, wake: Binding<Int>, inBed: Bool = false, diameter: CGFloat = DirectionInstrumentMetrics.sleepDiameter,
-         isEditable: Bool = true) {
+         isEditable: Bool = true, sleepForAdjustment: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+         onEditEnded: (() -> Void)? = nil) {
         self.diameter = diameter
         self.inBed = inBed
         self.isEditable = isEditable
+        self.sleepForAdjustment = sleepForAdjustment
+        self.onEditEnded = onEditEnded
         _bedtime = bedtime
         _wake = wake
     }
@@ -163,8 +169,12 @@ struct DirectionSleepDial: View {
                 .accessibilityHidden(true)
                 .allowsHitTesting(false)
             if isEditable {
-                DirectionSleepHandle(time: time, label: isBedtime ? "bedtime" : "wake", space: dialSpace, diameter: diameter)
-                    .offset(hitOffset)
+                DirectionSleepHandle(time: time, label: isBedtime ? "bedtime" : "wake", space: dialSpace, diameter: diameter,
+                                     onDragChanged: adjustmentCommit.cancel, onEditEnded: { onEditEnded?() },
+                                     onAdjustment: {
+                                         if let onEditEnded { adjustmentCommit.schedule(sleep: sleepForAdjustment, commit: onEditEnded) }
+                                     })
+                .offset(hitOffset)
             }
         }
         .frame(width: diameter, height: diameter)
@@ -185,20 +195,48 @@ struct DirectionSleepDial: View {
     }
 }
 
+/// One pending commit for both handles. Each step updates the bindings immediately.
+@MainActor
+final class DirectionSleepAdjustmentCommit {
+    private var pending: Task<Void, Never>?
+
+    func schedule(sleep: @escaping (Duration) async throws -> Void, commit: @escaping () -> Void) {
+        cancel()
+        pending = Task {
+            do { try await sleep(.milliseconds(300)) } catch { return }
+            guard !Task.isCancelled else { return }
+            commit()
+        }
+    }
+
+    func cancel() {
+        pending?.cancel()
+        pending = nil
+    }
+}
+
 struct DirectionSleepHandle: View {
     @Binding var time: Int
     let label: LocalizedStringKey
     let diameter: CGFloat
     let space: Namespace.ID
+    let onDragChanged: () -> Void
+    let onEditEnded: () -> Void
+    let onAdjustment: () -> Void
     @GestureState private var initialTime: Int?
+    @State private var dragNeedsFinalizing = false
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(time: Binding<Int>, label: LocalizedStringKey, space: Namespace.ID, diameter: CGFloat = DirectionInstrumentMetrics.sleepDiameter) {
+    init(time: Binding<Int>, label: LocalizedStringKey, space: Namespace.ID, diameter: CGFloat = DirectionInstrumentMetrics.sleepDiameter,
+         onDragChanged: @escaping () -> Void, onEditEnded: @escaping () -> Void, onAdjustment: @escaping () -> Void) {
         self.diameter = diameter
         _time = time
         self.label = label
         self.space = space
+        self.onDragChanged = onDragChanged
+        self.onEditEnded = onEditEnded
+        self.onAdjustment = onAdjustment
     }
 
     var body: some View {
@@ -210,8 +248,14 @@ struct DirectionSleepHandle: View {
                     if start == nil { start = time }
                 }
                 .onChanged { drag in
+                    onDragChanged()
+                    dragNeedsFinalizing = true
                     Self.dragChanged($time, initial: initialTime ?? time, from: drag.startLocation, to: drag.location, diameter: diameter)
-                })
+                }
+                .onEnded { _ in finishDrag() })
+            .onChange(of: initialTime) { _, time in
+                if time == nil { finishDrag() }
+            }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(label, tableName: "Direction"))
             .accessibilityValue(Text(String(DirectionSleepClock.spokenTime(time, locale: locale))))
@@ -220,10 +264,21 @@ struct DirectionSleepHandle: View {
                 switch direction {
                 case .increment: time = DirectionSleepClock.wrapped(DirectionSleepClock.wrapped(time) + step)
                 case .decrement: time = DirectionSleepClock.wrapped(DirectionSleepClock.wrapped(time) - step)
-                @unknown default: break
+                @unknown default: return
                 }
+                onAdjustment()
             }
             .transaction { if reduceMotion { $0.animation = nil } }
+    }
+
+    private func finishDrag() {
+        Self.finishDrag(&dragNeedsFinalizing, commit: onEditEnded)
+    }
+
+    static func finishDrag(_ isPending: inout Bool, commit: () -> Void) {
+        guard isPending else { return }
+        isPending = false
+        commit()
     }
 
     static func dragChanged(_ time: Binding<Int>, initial: Int, from start: CGPoint, to location: CGPoint,

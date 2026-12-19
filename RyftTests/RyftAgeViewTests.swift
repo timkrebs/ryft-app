@@ -9,7 +9,9 @@ struct RyftAgeViewTests {
 
     private func model(_ api: MockPlatformAPI, flags: [FeatureFlag: Bool] = [.ageEnabled: true],
                        clock: TestClock = TestClock(), online: Bool = true) -> RyftAgeViewModel {
-        RyftAgeViewModel(env: .test(api: api, clock: clock, flags: flags, online: online))
+        let env = AppEnvironment.test(api: api, clock: clock, flags: flags, online: online)
+        allowRyftAge(in: env)
+        return RyftAgeViewModel(env: env)
     }
 
     @Test func aDisabledFlagSkipsTheRequest() async {
@@ -20,17 +22,34 @@ struct RyftAgeViewTests {
         #expect(!api.calls.contains("age"))
     }
 
-    @Test func aMissingFlagUsesTheCompiledDefault() async {
+    @Test(arguments: [[:], [.ageEnabled: false]] as [[FeatureFlag: Bool]])
+    func omittedOrOffConfigSkipsAgeAndShowsComingSoon(values: [FeatureFlag: Bool]) async {
         let api = MockPlatformAPI()
-        let age = model(api, flags: [:])
+        let auth = AuthService.preview()
+        let store = TrainStore(inMemory: true)
+        let defaults = UserDefaults(suiteName: "ryft.test.ageFlags.\(UUID().uuidString)") ?? .standard
+        let flags = FlagStore(store: store, defaults: defaults, account: auth.accountID)
+        let clock = TestClock()
+        let config = RemoteConfig(flags: Dictionary(uniqueKeysWithValues: values.map { ($0.key.rawValue, $0.value) }),
+                                  evaluatedAt: clock.now(), ttlSec: 60)
+        flags.apply(config, fetchedAt: clock.now())
+        let env = AppEnvironment(settings: Settings(defaults: defaults), health: MockHealthStore(), liveAPI: api, demoAPI: api,
+                                 auth: auth, persistence: store, clock: clock, notifier: MockNotifier(), flags: flags,
+                                 connectivity: .preview(online: true), defaults: defaults, demoOverride: false)
+        allowRyftAge(in: env)
+        let age = RyftAgeViewModel(env: env)
         await age.load()
-        #expect(api.calls == ["age"] && age.presentation != nil)
+        let entry = DirectionLiveAge.entry(age, enabled: env.ageEnabled, locale: Locale(identifier: "en_US"))
+        #expect(api.calls.isEmpty)
+        #expect(age.presentation == nil)
+        #expect(entry.visibility == .comingSoon && entry.page == nil)
     }
 
     @Test func disablingTheFlagHidesAnExistingAnswer() async throws {
         let api = MockPlatformAPI()
         let env = AppEnvironment.test(api: api, flags: [.ageEnabled: true])
         let flags = try #require(env.flags as? StaticFlags)
+        allowRyftAge(in: env)
         let age = RyftAgeViewModel(env: env)
         await age.load()
         #expect(age.presentation != nil)
@@ -52,6 +71,7 @@ struct RyftAgeViewTests {
         await age.load()
         #expect(api.calls == ["age"])
         #expect(age.presentation == nil)
+        #expect(DirectionLiveAge.entry(age, enabled: true, locale: Locale(identifier: "en_US")).visibility == .hidden)
     }
 
     @Test(arguments: [
@@ -73,6 +93,10 @@ struct RyftAgeViewTests {
         let recheck = code == .consentRequired ? ["config"] : []
         #expect(api.calls == ["age", "age"] + recheck)
         #expect(age.presentation == nil)
+        if status == 404 {
+            let entry = DirectionLiveAge.entry(age, enabled: true, locale: Locale(identifier: "en_US"))
+            #expect(entry.visibility == .hidden && entry.page == nil)
+        }
     }
 
     @Test(arguments: [429, 503])

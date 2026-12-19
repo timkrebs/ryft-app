@@ -45,7 +45,7 @@ final class DirectionRequestRecorder: URLProtocol {
 @Suite("Direction fixtures make no requests", .serialized)
 struct DirectionNoSideEffectsHostedTests {
     private static func withQuietWindow(_ body: (HostedWindow) async throws -> Void) async throws {
-        try await HostedWindow.run(width: 393, height: 852, Color.clear) { window in
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, Color.clear) { window in
             DirectionRequestRecorder.reset()
             try #require(URLProtocol.registerClass(DirectionRequestRecorder.self))
             defer { URLProtocol.unregisterClass(DirectionRequestRecorder.self) }

@@ -84,7 +84,7 @@ extension DirectionLiveTrain {
             return a == b ? lhs.rawValue < rhs.rawValue : a > b
         }.compactMap { muscle -> DirectionMuscleRow? in
             guard let entry = known[muscle] else { return nil }
-            let state: String.LocalizationValue
+            let state: String
             let tint: Color
             let filter: Int
             switch entry.state {

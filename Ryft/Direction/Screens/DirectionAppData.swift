@@ -84,6 +84,10 @@ struct DirectionShellState {
     }
 }
 
+enum DirectionShellSettlement {
+    case state, whatsNew
+}
+
 /// What the shell's actions do. The defaults do nothing.
 struct DirectionShellActions {
     /// Load a screen again (Try again, Sync now, an error's retry).
@@ -91,7 +95,7 @@ struct DirectionShellActions {
     /// Wait out a busy answer, then try again.
     var countDown: () async -> Void
     /// The person left a state's screen (an empty journal, an error, the What's new sheet): show the plain screens.
-    var settle: () -> Void
+    var settle: (DirectionShellSettlement) -> Void
     /// Today was opened again after the morning without a device: show the checked-in Today.
     var checkIn: () -> Void
     /// A no-device entry closed; `true` when it was saved.
@@ -102,7 +106,8 @@ struct DirectionShellActions {
     var developerFlags: (() -> Void)?
 
     init(retry: @escaping (DirectionLoadingScreen) -> Void = { _ in }, countDown: @escaping () async -> Void = {},
-         settle: @escaping () -> Void = {}, checkIn: @escaping () -> Void = {}, finishEntry: @escaping (Bool) -> Void = { _ in },
+         settle: @escaping (DirectionShellSettlement) -> Void = { _ in }, checkIn: @escaping () -> Void = {},
+         finishEntry: @escaping (Bool) -> Void = { _ in },
          dismissAnnouncement: @escaping () -> Void = {}, logOut: @escaping () -> Void = {},
          startWorkout: (() -> Void)? = nil, developerFlags: (() -> Void)? = nil) {
         self.retry = retry

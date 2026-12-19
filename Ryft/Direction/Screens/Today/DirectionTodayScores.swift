@@ -7,9 +7,9 @@ struct DirectionTodayScores: View {
     private let recovery: Bool
     private let prototype: Bool
 
-    private let comparison: String.LocalizationValue
+    private let comparison: String
 
-    init(data: DirectionTodayData, recovery: Bool, comparison: String.LocalizationValue = "delta_vs_days", prototype: Bool = false) {
+    init(data: DirectionTodayData, recovery: Bool, comparison: String = "delta_vs_days", prototype: Bool = false) {
         self.comparison = comparison
         self.prototype = prototype
         self.data = data

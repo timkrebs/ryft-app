@@ -4,11 +4,13 @@ import SwiftUI
 /// onboarding, and Done pinned under them. Done saves; Close leaves the choice as it was.
 struct TrackerPickerSheet: View {
     let model: DevicesViewModel
+    private let isCurrentAccount: @MainActor () -> Bool
     @State private var picked: [String]
     @Environment(\.dismiss) private var dismiss
 
-    init(model: DevicesViewModel) {
+    init(model: DevicesViewModel, isCurrentAccount: @escaping @MainActor () -> Bool = { true }) {
         self.model = model
+        self.isCurrentAccount = isCurrentAccount
         _picked = State(initialValue: model.selection.trackers)
     }
 
@@ -25,7 +27,7 @@ struct TrackerPickerSheet: View {
         }
         .pinnedBar {
             PillButton(Text("Done"), systemImage: PillButton.Icon.confirm) {
-                model.save(picked)
+                if isCurrentAccount() { model.save(picked) }
                 dismiss()
             }
             .accessibilityIdentifier("wear.done")

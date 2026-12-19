@@ -11,6 +11,13 @@ enum DirectionShellContent {
         }
     }
 
+    var profileInput: DirectionProfileInput? {
+        switch self {
+        case .screens(let content): content.profile
+        case .unwired(_, let profile, _): profile
+        }
+    }
+
     var quickAdd: DirectionQuickAddData? {
         if case .screens(let content) = self { return content.data.quickAdd }
         return nil
@@ -43,6 +50,8 @@ struct DirectionUnwiredTab: View {
     let state: DirectionShellState
     let actions: DirectionShellActions
     let connected: Bool
+    @Environment(\.directionLiveAge) private var age
+    @Environment(\.directionOpen) private var open
 
     init(tab: DirectionTab, data: DirectionUnwiredContent, state: DirectionShellState, actions: DirectionShellActions, connected: Bool = false) {
         self.tab = tab
@@ -60,8 +69,10 @@ struct DirectionUnwiredTab: View {
                     if let screen = DirectionLoadingScreen(rawValue: tab.rawValue) { actions.retry(screen) }
                 }
                 if !connected { DirectionUnwiredNotice(comingSoon: tab == .fuel && state.comingSoon.contains(.fuel)) }
-                if tab == .health, state.comingSoon.contains(.ryftAge) {
-                    DirectionSettingsRow("ryft_age", accessory: .chevron {}, comingSoon: true)
+                if tab == .health, age?.visibility != .hidden,
+                   age?.visibility == .available || state.comingSoon.contains(.ryftAge) {
+                    DirectionSettingsRow("ryft_age", accessory: .chevron { open(.ryftAge) }, comingSoon: age?.visibility != .available)
+                        .accessibilityIdentifier("direction.health.trends")
                 }
             }
         }
@@ -69,7 +80,12 @@ struct DirectionUnwiredTab: View {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var directionShowsReadStatus = true
+}
+
 struct DirectionReadStatus: View {
+    @Environment(\.directionShowsReadStatus) private var showsReadStatus
     @Environment(\.directionSyncHeader) private var syncHeader
     @Environment(\.locale) private var locale
     let state: DirectionScreenState
@@ -84,7 +100,7 @@ struct DirectionReadStatus: View {
     var body: some View {
         let lastUpdate = syncHeader == nil && (keepsValues || unwired) ? data.staleSince : nil
         let requestID = [DirectionScreenState.busy, .syncError, .pageError].contains(screen) ? data.requestID : nil
-        if statusKey != nil || lastUpdate != nil || offersRetry || requestID != nil {
+        if showsReadStatus, statusKey != nil || lastUpdate != nil || offersRetry || requestID != nil {
             VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
                 if let key = statusKey {
                     Text(key, tableName: "Direction").directionText(.label)

@@ -1153,6 +1153,37 @@ struct BedtimeHostedTests {
         }
     }
 
+    @Test func mountedBedtimePageSavesWithTheNewOwnersEditor() async throws {
+        let clock = TestClock()
+        let env = AppEnvironment.test(clock: clock, flags: [.sleepPlanner: true], demo: true)
+        let state = AppState(env: env)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+        let planner = BedtimePlanner(state: state, alarms: MockWakeAlarms(), phoneCalendar: calendar)
+        let old = planner.editor
+        let view = SubpageShotScreen.pushed(state) { SleepScheduleView(planner: planner, opening: .setUp) }
+        try await host(view) { w in
+            try await w.wait("the page") { has(w, id: "schedule.goal.70") }
+            try await w.settle()
+            old.edit { $0.goal = .perform }
+            await env.auth.signOut(reason: .sessionExpired)
+            planner.forget()
+            try #require(env.isDemo && env.auth.accountID == nil && old.owner != planner.owner)
+            try await w.settle()
+            #expect(planner.schedule == nil)
+
+            let goal = try node(w, id: "schedule.goal.70")
+            try #require(goal.activate())
+            try #require(await eventually { planner.editor.edited && clock.pendingSleeps == 1 })
+            clock.advance(by: BedtimeScheduleEditor.saveDelay)
+            await planner.editor.settle()
+            #expect(planner.schedule?.goal == .getBy)
+            old.edit { $0.goal = .perform }
+            old.leave(settingUp: true)
+            #expect(planner.schedule?.goal == .getBy)
+        }
+    }
+
     @Test("Two ways in on one planner: a change on one page shows on the other; the other leaving keeps it")
     func twoWaysIn() async throws {
         let (state, _) = BedtimeShotScreen.state()
