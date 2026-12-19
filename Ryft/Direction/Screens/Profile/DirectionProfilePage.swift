@@ -67,10 +67,13 @@ struct DirectionProfilePage: View {
     }
 
     var body: some View {
-        if route == .journal, let journal = profile.live?.journal {
-            journal { withTransaction(\.disablesAnimations, reduceMotion) { dismiss() } }
-        } else {
-            standardPage
+        // A pushed destination can still hold its original input while the account's stack is being replaced.
+        if profile.live?.isCurrentAccount() != false {
+            if route == .journal, let journal = profile.live?.journal {
+                journal { withTransaction(\.disablesAnimations, reduceMotion) { dismiss() } }
+            } else {
+                standardPage
+            }
         }
     }
 
@@ -97,10 +100,14 @@ struct DirectionProfilePage: View {
         .environment(\.directionPullTarget, refresh)
         .directionCoverSurface()
         .sheet(item: $editor) { edit in
-            DirectionProfileEditor(edit: edit).directionPresented()
+            if profile.live?.isCurrentAccount() != false {
+                DirectionProfileEditor(edit: edit).directionPresented()
+            }
         }
         .sheet(item: $presentation) { destination in
-            profile.resources?.destination(destination).directionPresented()
+            if profile.live?.isCurrentAccount() != false {
+                profile.resources?.destination(destination).directionPresented()
+            }
         }
         .task(id: route == .appleHealth && scenePhase == .active) {
             if route == .appleHealth, scenePhase == .active { await profile.resources?.refreshHealthStatus() }

@@ -16,8 +16,8 @@ struct DirectionLiveProfileHostedTests {
         let input = DirectionLiveProfile(state: rig.state, screens: rig.screens, locale: rig.locale)
             .input(prompts: ProfilePrompts(), appIcons: DirectionAppIconPicker(client: DirectionMemoryAppIcons()),
                    policy: {}, signInMethods: {}, contact: { opened.append($0) })
-        let page = DirectionProfilePage(.help, profile: input).directionPresented().environment(\.locale, rig.locale)
-        try await HostedWindow.run(width: 393, height: 1100, page) { window in
+        let page = rig.hosting(DirectionProfilePage(.help, profile: input).directionPresented())
+        try await HostedWindow.run(width: 393, height: 1100, usesPreviewEnvironment: false, page) { window in
             try await activate("contactSupport", in: window)
             // The address alone: no subject, ID or diagnostics leave in the link.
             #expect(opened.map(\.absoluteString) == ["mailto:support@ryftlab.de"])
@@ -39,9 +39,9 @@ struct DirectionLiveProfileHostedTests {
         rig.state.openProfile()
         let input = DirectionLiveProfile(state: rig.state, screens: rig.screens, locale: rig.locale)
             .input(prompts: ProfilePrompts(), appIcons: DirectionAppIconPicker(client: DirectionMemoryAppIcons()), policy: {}, signInMethods: {})
-        let page = DirectionProfilePage(.help, profile: input).directionPresented().environment(\.locale, rig.locale)
+        let page = rig.hosting(DirectionProfilePage(.help, profile: input).directionPresented())
         let report = rig.screens.profile.report
-        try await HostedWindow.run(width: 393, height: 1100, page) { window in
+        try await HostedWindow.run(width: 393, height: 1100, usesPreviewEnvironment: false, page) { window in
             try await activate("reportProblem", in: window)
             try await window.wait("The form opens") {
                 window.presentedNodes()?.contains { $0.identifier == "report.send" } == true
@@ -77,8 +77,8 @@ struct DirectionLiveProfileHostedTests {
         try #require(onboarding.policyVersion == nil)
         let sex = try #require(rig.input().live?.body.first { $0.id == "sex" })
         let sheet = try #require(sex.authorization?())
-        let content = sheet {}.directionPresented().environment(\.locale, rig.locale)
-        try await HostedWindow.run(width: 393, height: 852, content) { window in
+        let content = rig.hosting(sheet {}.directionPresented())
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, content) { window in
             let failure = DirectionUnwiredNotice.localized("consent_policy_load_failed", locale: rig.locale)
             try await window.wait("The policy read fails and says so") { onboarding.policyRead == .failed && window.node(failure) != nil }
             let allow = try await sheetControl("aboutYou.consent.allow", in: window)
@@ -106,13 +106,12 @@ struct DirectionLiveProfileHostedTests {
         rig.state.openProfile()
         let input = DirectionLiveProfile(state: rig.state, screens: rig.screens, locale: rig.locale)
             .input(prompts: ProfilePrompts(), appIcons: DirectionAppIconPicker(client: DirectionMemoryAppIcons()), policy: {}, signInMethods: {})
-        let page = DirectionProfilePage(.scores, profile: input)
+        let page = rig.hosting(DirectionProfilePage(.scores, profile: input).directionPresented())
             .environment(\.directionComingSoon, comingSoon ? [.ryftAge] : [])
-            .directionPresented().environment(\.locale, rig.locale)
         var title = RyftAgeCopy.methodTitle
         title.locale = rig.locale
         let methodTitle = String(localized: title)
-        try await HostedWindow.run(width: 393, height: 1100, page) { window in
+        try await HostedWindow.run(width: 393, height: 1100, usesPreviewEnvironment: false, page) { window in
             let row = try await control("score.age", in: window)
             #expect(row.frame.width >= 44 && row.frame.height >= 44)
             _ = row.activate()
@@ -174,7 +173,8 @@ struct DirectionLiveProfileHostedTests {
 
     @Test func consentUpdatesWhenCrashChoiceBecomesRequired() async throws {
         let consent = ConsentChoiceFixture()
-        try await HostedWindow.run(width: 393, height: 1100, consent.gate) { window in
+        let gate = consent.gate.environment(\.appEnvironment, .test())
+        try await HostedWindow.run(width: 393, height: 1100, usesPreviewEnvironment: false, gate) { window in
             try await window.wait("The consent checkbox") { window.nodes().contains { $0.identifier == "consent.healthData" } }
             let checkbox = try #require(window.nodes().first { $0.identifier == "consent.healthData" })
             try #require(checkbox.activate())
@@ -207,7 +207,8 @@ struct DirectionLiveProfileHostedTests {
         // Use the editor's text field to set a draft. The live menu's items require a real touch.
         edit.field = .number(.asciiCapable)
         rig.api.faults["patchMe"] = .init(.tooManyRequests)
-        try await HostedWindow.run(width: 393, height: 1100, DirectionProfileEditor(edit: edit)) { window in
+        let editor = rig.hosting(DirectionProfileEditor(edit: edit))
+        try await HostedWindow.run(width: 393, height: 1100, usesPreviewEnvironment: false, editor) { window in
             let previousKey = window.window.windowScene?.keyWindow
             window.window.makeKey()
             defer { previousKey?.makeKey() }
@@ -276,6 +277,49 @@ struct DirectionLiveProfileHostedTests {
         await rig.env.uploader.flush()
         await rig.screens.sync.syncNow()
         #expect(rig.api.count("putActivity") == 0 && rig.api.count("revokeConsent") == 1 && rig.api.syncRequests.isEmpty)
+    }
+
+    @Test func trackerPickerDoneDoesNotSaveAcrossAccounts() async throws {
+        let rig = DirectionProfileTestRig()
+        await rig.ready()
+        let devices = rig.screens.profile.devices
+        devices.save(["apple_watch"])
+        // Keep A's actual sheet mounted independently of the page, so its Done action can still fire after the switch.
+        let addDevice = try #require(rig.input().devices?.addDevice)
+        let original = addDevice()
+        let draft = TrackerPickerDraft()
+        let host = rig.hosting(SheetHost {
+            (draft.edited ?? original).id(draft.edited != nil).directionPresented()
+        })
+        try await HostedWindow.run(width: 393, height: 1100, usesPreviewEnvironment: false, host) { window in
+            try await window.wait("A's tracker picker opens") {
+                window.presentedNodes()?.first { $0.identifier == "wear.tile.apple_watch" }?.isSelected == true
+            }
+            try await window.waitForTransitions()
+            // SelectableTile exposes selection but rejects hosted activation. Seed the changed draft in memory
+            // and remount the production picker once inside the open sheet, while A still owns it.
+            let key = TrackerSelectionStore.documentKey
+            devices.selection.stage(TrackerSelectionStore.toggled("garmin", in: devices.selection.trackers).picked)
+            draft.edited = addDevice()
+            try await window.wait("Garmin is selected in A's draft") {
+                window.presentedNodes()?.first { $0.identifier == "wear.tile.garmin" }?.isSelected == true
+            }
+            try #require(rig.store.document(TrackerSelection.self, key: key)?.trackers == ["apple_watch"])
+            try await rig.switchToB()
+            devices.save(["oura"])
+            let before = try #require(devices.selection.selection)
+            try #require(before.account == rig.auth.accountID && before.trackers == ["oura"])
+            let stored = try #require(rig.store.document(TrackerSelection.self, key: key))
+            let nodes = sheetNodes(window)
+            try #require(nodes.first { $0.identifier == "wear.tile.garmin" }?.isSelected == true)
+            let done = try #require(nodes.first { $0.identifier == "wear.done" })
+            done.activate()
+            try await window.wait("Done dismisses the old picker") {
+                window.nodes().contains { $0.identifier == SheetHost<EmptyView>.closed }
+            }
+            #expect(devices.selection.selection == before)
+            #expect(rig.store.document(TrackerSelection.self, key: key) == stored)
+        }
     }
 
     @Test func openAccountPageShowsOnlyTheNewAccountAfterSwitch() async throws {
@@ -519,7 +563,7 @@ struct DirectionLiveProfileHostedTests {
     private func hosted(_ rig: DirectionProfileTestRig, at route: DirectionProfileRoute, locale: Locale? = nil,
                         body: (HostedWindow) async throws -> Void) async throws {
         rig.state.showsProfile = true
-        try await HostedWindow.run(width: 393, height: 1100, rig.root(at: route, locale: locale), body: body)
+        try await HostedWindow.run(width: 393, height: 1100, usesPreviewEnvironment: false, rig.root(at: route, locale: locale), body: body)
     }
 
     private func control(_ id: String, in window: HostedWindow) async throws -> HostedWindow.Node {
@@ -572,6 +616,12 @@ struct DirectionLiveProfileHostedTests {
         if let presented = controller.presentedViewController, let alert = alert(in: presented) { return alert }
         return controller.children.lazy.compactMap { alert(in: $0) }.first
     }
+}
+
+@MainActor
+@Observable
+private final class TrackerPickerDraft {
+    var edited: AnyView?
 }
 
 @MainActor

@@ -57,7 +57,9 @@ struct DirectionLiveDevices {
                 lastSyncAt == nil ? "last_sync" : "all_synced"
             }
         }
-        let addDevice: (() -> AnyView)? = active ? { AnyView(TrackerPickerSheet(model: model.devices).presentedRoot()) } : nil
+        let addDevice: (() -> AnyView)? = active ? {
+            AnyView(TrackerPickerSheet(model: model.devices, isCurrentAccount: { owner.isCurrent(in: env) }).presentedRoot())
+        } : nil
         return DirectionDevicesData(
             sources: user.map { sources($0.sources) }, streams: streams, sourceStatus: note,
             lastSync: lastSyncAt.map { SyncDetailsModel.lastSyncWords($0, now: env.clock.now()) },

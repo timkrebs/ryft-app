@@ -24,7 +24,13 @@ struct DirectionLiveRoot: View {
 struct DirectionLiveTabs: View {
     @Environment(\.appEnvironment) private var env
     var body: some View {
-        DirectionLiveShell().modifier(DirectionLiveAge()).id(AccountBinding(env))
+        let owner = AccountBinding(env)
+        DirectionLiveShell().modifier(DirectionLiveAge()).id(owner)
+            // Outside the identity boundary so the outgoing Profile stack leaves immediately, even in an animated update.
+            .transaction(value: owner) {
+                $0.animation = nil
+                $0.disablesAnimations = true
+            }
     }
 }
 

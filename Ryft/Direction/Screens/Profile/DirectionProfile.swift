@@ -27,7 +27,11 @@ struct DirectionProfile: View {
     var onClose: (() -> Void)?
     @Environment(\.directionProfileEntry) private var entry
 
-    var body: some View { DirectionProfileContent(entry: entry, profile: profile, onClose: onClose) }
+    var body: some View {
+        if profile.live?.isCurrentAccount() != false {
+            DirectionProfileContent(entry: entry, profile: profile, onClose: onClose)
+        }
+    }
 }
 
 private struct DirectionProfileContent: View {

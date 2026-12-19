@@ -43,6 +43,7 @@ struct DirectionLiveProfile {
         let notificationsEnabled = screens.push.isAllowed
             && ((planner.isEnabled && notifications.windDown?.isOn == true) || notifications.categories.contains { $0.isOn?.wrappedValue == true })
         let pages = DirectionProfileLivePages(
+            isCurrentAccount: { owner.isCurrent(in: env) },
             body: body.aboutYou, baselines: body.baselines, bodyNote: model.bodySettings.bodyDetailsMessage ?? model.bodySettings.rescoreStatus,
             goals: goalOptions, goalSelection: goalID, goalSaving: accountSettings.isSaving,
             goalFailure: accountSettings.goalFailure?.saveMessage, retryGoal: retryGoal(owner),

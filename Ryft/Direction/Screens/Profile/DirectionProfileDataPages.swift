@@ -93,7 +93,11 @@ extension DirectionProfilePage {
                 .accessibilityIdentifier("direction.devices.add")
         }
         .padding(.top, metrics.detailSectionGap)
-        .sheet(isPresented: $showsTrackerPicker) { data.addDevice?().directionPresented() }
+        .sheet(isPresented: $showsTrackerPicker) {
+            if profile.live?.isCurrentAccount() != false {
+                data.addDevice?().directionPresented()
+            }
+        }
         group("more") {
             let health = profile.resources
             let connected = health?.appleHealthConnected == true

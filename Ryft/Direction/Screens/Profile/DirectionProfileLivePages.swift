@@ -91,6 +91,7 @@ struct DirectionProfileTraining {
 }
 
 struct DirectionProfileLivePages {
+    let isCurrentAccount: @MainActor () -> Bool
     let body: [DirectionProfileEdit]
     let baselines: [DirectionProfileEdit]
     let bodyNote: String?
