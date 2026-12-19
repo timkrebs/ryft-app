@@ -19,12 +19,22 @@ struct FeatureFlagsDebugView: View {
             VStack(alignment: .leading, spacing: Theme.Metrics.sectionSpacing) {
                 designRyftCard
                 Card {
-                    // Demo data on a morning without a night: the demo platform reads the key at the next launch.
-                    Toggle(isOn: Binding(get: { demoWithoutWearable && env.isDemo }, set: { on in
-                        demoWithoutWearable = on
-                        Task { await screens.profile.setDemoMode(on) }
-                    })) {
-                        Text(verbatim: "Demo data: a morning without a night (relaunch)")
+                    VStack(alignment: .leading, spacing: 6) {
+                        // Demo data on a morning without a night: the demo platform reads the key at the next launch.
+                        Toggle(isOn: Binding(get: { demoWithoutWearable && env.isDemo }, set: { on in
+                            demoWithoutWearable = on
+                            Task { await screens.profile.setDemoMode(on) }
+                        })) {
+                            Text(verbatim: "Demo data: a morning without a night (relaunch)")
+                        }
+                        // By design (2026-12-18): demo data writes nothing to the account's store
+                        // (`AppEnvironment.accountDocuments`, `ActivityStore`'s in-memory demo store).
+                        Text(verbatim: "Demo data lives in memory: a relaunch forgets a skipped check-in and a night added "
+                            + "with Add sleep. Signed in, both stay on this iPhone. The check-in offer needs recovery.checkin "
+                            + "as a Local override (tap its switch twice, or launch with -RyftFlags recovery.checkin).")
+                            .font(.ryft(.caption))
+                            .foregroundStyle(Theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 remote

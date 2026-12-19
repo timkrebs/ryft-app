@@ -125,6 +125,7 @@ final class DirectionWorkoutAddExercisesUITests: XCTestCase {
         add([.squat, .curl, .legPress])
         assertPosition(1, of: before + 3)
         for position in 2...(before + 1) {
+            revealAboveFooter(element("direction.workout.nextExercise"))
             tap("direction.workout.nextExercise")
             assertPosition(position, of: before + 3)
         }
@@ -247,6 +248,7 @@ final class DirectionWorkoutAddExercisesUITests: XCTestCase {
         for (index, pick) in picks.enumerated() {
             if index > 0 {
                 let next = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", pick.title, "Next")).firstMatch
+                revealAboveFooter(next)
                 tap(next)
             }
             assertCard(pick, position: first + index, of: total)
@@ -288,6 +290,16 @@ final class DirectionWorkoutAddExercisesUITests: XCTestCase {
     }
 
     private func tap(_ id: String) { tap(element(id)) }
+
+    /// The earlier-exercise tiles above the card push the Next row down: scroll it above the pinned footer, as a finger would.
+    private func revealAboveFooter(_ target: XCUIElement) {
+        XCTAssertTrue(target.waitForExistence(timeout: 20), "Missing: \(target)")
+        let footer = element("direction.workout.finish")
+        for _ in 0..<4 where footer.exists && target.frame.maxY > footer.frame.minY {
+            app.swipeUp(velocity: .slow)
+        }
+        XCTAssertLessThanOrEqual(target.frame.maxY, footer.exists ? footer.frame.minY : app.frame.maxY, "\(target) is above the footer")
+    }
 
     /// A finger's tap at the centre: XCUITest calls Direction's content not hittable under the glass tab bar's copy.
     private func tap(_ target: XCUIElement) {
