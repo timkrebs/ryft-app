@@ -13,9 +13,14 @@ struct DirectionWorkoutSet: Identifiable {
     let focus: DirectionWorkoutField?
     let buffer: String
     let storedValue: String?
+    /// What the set recorded, without the suggestion (`weight`/`reps` show last time's or the row above's values in an
+    /// empty field). Summaries of done sets read these.
+    let loggedWeight: Double?
+    let loggedReps: Int?
 
+    /// `logged`: the recorded values when `weight`/`reps` carry suggestions; nil when they are the recorded values.
     init(id: UUID, weight: Double?, reps: Int?, checked: Bool, current: Bool, focus: DirectionWorkoutField? = nil,
-         buffer: String = "", storedValue: String? = nil) {
+         buffer: String = "", storedValue: String? = nil, logged: (weight: Double?, reps: Int?)? = nil) {
         self.id = id
         self.weight = weight
         self.reps = reps
@@ -24,6 +29,13 @@ struct DirectionWorkoutSet: Identifiable {
         self.focus = focus
         self.buffer = buffer
         self.storedValue = storedValue
+        if let logged {
+            loggedWeight = logged.weight
+            loggedReps = logged.reps
+        } else {
+            loggedWeight = weight
+            loggedReps = reps
+        }
     }
 }
 

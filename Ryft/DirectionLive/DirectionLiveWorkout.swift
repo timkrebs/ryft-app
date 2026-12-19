@@ -237,7 +237,8 @@ struct DirectionWorkoutAdapter {
                 ? SetStoredValue(reps: set.reps, durationSec: set.durationSec, distanceM: set.distanceM)?.text : nil
             return DirectionWorkoutSet(id: set.id, weight: set.weightKg ?? ghost.kg, reps: set.reps ?? ghost.reps, checked: set.isCompleted,
                                        current: !set.isCompleted && set.id == active, focus: focus == .kg ? .weight : focus == .reps ? .reps : nil,
-                                       buffer: controller.buffer.replacingOccurrences(of: ".", with: locale.decimalSeparator ?? "."), storedValue: stored)
+                                       buffer: controller.buffer.replacingOccurrences(of: ".", with: locale.decimalSeparator ?? "."), storedValue: stored,
+                                       logged: (set.weightKg, set.reps))
         }
         let catalogEntry = library.exercise(id: exercise.exerciseId)
         let title = catalogEntry.flatMap { $0.isCustom ? nil : exerciseName($0) } ?? exercise.name
