@@ -231,7 +231,7 @@ final class ScreenModels {
         state.forgetsAccountState { [weak myDay] in myDay?.forget() }
         // A confirmed activity or night: into the read model, and its days rescored through the sync pipeline.
         state.env.uploader.connect(repository: state.repository, coordinator: coordinator)
-        insights = InsightsViewModel(state: state, journal: journal)
+        insights = InsightsViewModel(state: state, journal: journal, offerAgeConsent: { [onboarding] in onboarding.offerConsent() })
         // So is the range Insights loaded: the next side's cards wait for their own read (outlines).
         state.forgetsAccountState { [weak insights] in insights?.forget() }
         router = DeepLinkRouter(state: state, sleep: sleep, strain: strain, insights: insights,
@@ -287,7 +287,7 @@ final class ScreenModels {
         // And when the sign-in, demo data or the consent standing changes: a withdrawal drops the queue now.
         env.analytics.observeInputs()
         env.crashReporting.observeInputs()
-        profile = ProfileViewModel(state: state, sync: sync, coordinator: coordinator, onboarding: onboarding,
+        profile = ProfileViewModel(state: state, sync: sync, coordinator: coordinator, onboarding: onboarding, apiStatus: apiStatus,
                                    devices: devices, train: train, homeSync: homeSync)
         state.onForgetAccountState = { [profile] in profile.forgetExport() }
         trainToday = TrainTodayViewModel(library: library, store: store, clock: state.env.clock)

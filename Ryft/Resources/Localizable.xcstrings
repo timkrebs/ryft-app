@@ -29735,6 +29735,17 @@
         }
       }
     },
+    "This changed elsewhere, so your value wasn't saved. It now shows what RYFT holds." : {
+      "comment" : "Body setting editors: RYFT answered the change, but its read of the account shows another value (changed elsewhere meanwhile); the page shows RYFT's value.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das wurde an anderer Stelle geändert, daher wurde dein Wert nicht gespeichert. Jetzt steht hier, was RYFT gespeichert hat."
+          }
+        }
+      }
+    },
     "This check-in was changed on another device while this was open. Close it to see the latest." : {
       "comment" : "Morning check-in: another device changed the answer after the sheet opened; nothing was saved, the draft stays.",
       "localizations" : {

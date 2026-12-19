@@ -30,11 +30,16 @@ struct DirectionLiveProfileTests {
         let input = rig.input()
         let live = try #require(input.live)
         #expect(input.data.birthYear == nil && input.data.weight == nil)
+        #expect(rig.screens.bodySettings.birthYear == nil)
+        #expect(live.body.first { $0.id == "birthYear" }?.value == String(localized: "Not set", locale: rig.locale))
         #expect(live.body.first { $0.id == "weight" }?.value == String(localized: "Not set", locale: rig.locale))
-        #expect(live.baselines.first { $0.id == "sleepNeed" }?.detail == String(localized: "Default"))
+        let sleepDetail = DirectionUnwiredNotice.localized("adjusts_as_ryft_learns_your_nights", locale: rig.locale)
+        #expect(live.baselines.first { $0.id == "sleepNeed" }?.detail == sleepDetail)
         #expect(input.data.sleepNeed == 460)
     }
 
+    /// The consent in force doesn't name sex and weight (MockData's 2026-10-20): the values stay in memory, nothing is
+    /// sent, and the editor says they're kept on this device instead of closing as saved (PR #255 device test).
     @Test func sexAndWeightStayOnDeviceWithoutNamedConsent() async throws {
         let rig = DirectionProfileTestRig()
         rig.api.enforcesConsent = true
@@ -44,11 +49,65 @@ struct DirectionLiveProfileTests {
         let rows = try #require(rig.input().live?.body)
         let sex = try #require(rows.first { $0.id == "sex" }?.save)
         let weight = try #require(rows.first { $0.id == "weight" }?.save)
-        #expect(await sex("female") == nil)
-        #expect(await weight("72.5") == nil)
+        let kept = String(localized: "Your changes are kept on this device for now.")
+        #expect(await sex("female") == kept)
+        #expect(await weight("72.5") == kept)
         #expect(rig.screens.bodySettings.holdsBodyDetails)
         #expect(rig.input().data.weight == 72.5)
         #expect(rig.api.mePatches.isEmpty)
+
+        // Review 3, finding 1: the same held weight saved again (a fresh editor shows it) is tried again, never closed
+        // as saved.
+        let reopened = try #require(rig.input().live?.body.first { $0.id == "weight" })
+        #expect(reopened.allowUnchanged)
+        #expect(await reopened.save?("72.5") == kept)
+        #expect(rig.api.mePatches.isEmpty)
+        // Finding 2: removing the weight needs no consent (D316) and goes; the sex still held here doesn't make it say
+        // "kept on this device".
+        #expect(await weight("") == nil)
+        #expect(rig.api.mePatches.count == 1 && rig.api.mePatches.last?.weightKg == .some(nil))
+        #expect(rig.screens.bodySettings.holdsSex && !rig.screens.bodySettings.holdsWeight)
+    }
+
+    @Test func profileSexAndWeightOfferTheNamedConsentSheet() async throws {
+        let rig = DirectionProfileTestRig()
+        let policyVersion = "2026-11-28"
+        rig.api.remoteConfig.privacyPolicyVersion = policyVersion
+        rig.api.accountConsent = Consent(policyVersion: policyVersion, grantedAt: rig.clock.now())
+        await rig.ready()
+        let rows = try #require(rig.input().live?.body)
+        for id in ["sex", "weight"] {
+            let edit = try #require(rows.first { $0.id == id })
+            #expect(edit.authorization?() != nil)
+        }
+        #expect(rig.api.mePatches.isEmpty && rig.api.consentPosts.isEmpty)
+    }
+
+    @Test func profileBodyConsentFailureCanRetryWithoutSendingTwice() async throws {
+        let rig = DirectionProfileTestRig()
+        let version = "2026-11-28"
+        rig.api.remoteConfig.privacyPolicyVersion = version
+        rig.api.accountConsent = Consent(policyVersion: version, grantedAt: rig.clock.now())
+        await rig.ready()
+        let onboarding = rig.screens.onboarding
+        let editor = rig.screens.bodySettings
+        rig.api.faults["consent"] = .init(.status(400, retryAfter: nil))
+        #expect(await !editor.confirmProfileBodyConsent(shown: version, using: onboarding, isCurrent: { true }))
+        #expect(editor.profileBodyConsentError != nil && !editor.isConfirmingProfileBodyConsent)
+        #expect(rig.api.consentPosts.isEmpty && rig.api.mePatches.isEmpty)
+
+        rig.api.faults["consent"] = nil
+        let response = Hold()
+        rig.api.beforeConsent = { await response.wait() }
+        let retry = Task { await editor.confirmProfileBodyConsent(shown: version, using: onboarding, isCurrent: { true }) }
+        defer { response.open() }
+        try #require(await eventually { rig.api.count("consent") == 2 && editor.isConfirmingProfileBodyConsent })
+        #expect(editor.profileBodyConsentError == nil)
+        #expect(await !editor.confirmProfileBodyConsent(shown: version, using: onboarding, isCurrent: { true }))
+        response.open()
+        #expect(await retry.value)
+        #expect(rig.api.count("consent") == 2 && rig.api.consentPosts == [version])
+        #expect(!editor.isConfirmingProfileBodyConsent && editor.profileBodyConsentError == nil && rig.api.mePatches.isEmpty)
     }
 
     @Test func confirmedWeightChangeUsesTheExistingRecompute() async throws {
@@ -68,16 +127,34 @@ struct DirectionLiveProfileTests {
         #expect(rig.api.mePatches.count == 1 && rig.state.user?.weightKg == 73.5)
     }
 
+    @Test(arguments: [false, true])
+    func delayedDialSaveRespectsANewerWakeEditOrTurnOff(turnOff: Bool) async throws {
+        let rig = DirectionProfileTestRig(flags: [.sleepPlanner: true])
+        await rig.ready()
+        let planner = rig.screens.bedtime
+        var schedule = planner.draft
+        schedule.wake = Array(repeating: "06:30", count: 7)
+        try #require(planner.commit(schedule, for: planner.owner))
+        let oldDial = try #require(rig.input().live?.schedule)
+
+        schedule.wake = Array(repeating: "07:00", count: 7)
+        let latest = turnOff ? nil : schedule
+        try #require(planner.commit(latest, for: planner.owner))
+        oldDial.setWake(395)
+        #expect(planner.schedule == latest)
+    }
+
     @Test func wakeTimeAndWindDownUseTheSavedSleepSchedule() async throws {
         let rig = DirectionProfileTestRig(flags: [.sleepPlanner: true])
         rig.notifier.status = .authorized
         await rig.ready()
-        let wake = try #require(rig.input().live?.schedule.first { $0.id == "wakeWeekdays" }?.save)
+        let wake = try #require(rig.input().live?.schedule?.wake.save)
         #expect(await wake("405") == nil)
-        #expect(rig.screens.bedtime.schedule?.wake.prefix(5).allSatisfy { $0 == "06:45" } == true)
-        let reminder = try #require(rig.input().live?.schedule.first { $0.id == "windDown" }?.save)
-        #expect(await reminder("45") == nil)
-        #expect(rig.screens.bedtime.schedule?.reminderOn == true && rig.screens.bedtime.schedule?.windDownMin == 45)
+        #expect(rig.screens.bedtime.schedule?.wake == Array(repeating: "06:45", count: 7))
+        let reminder = try #require(rig.input().live?.notifications.windDown)
+        #expect(await reminder.set(true) == nil)
+        #expect(rig.screens.bedtime.schedule?.reminderOn == true)
+        #expect(rig.input().live?.schedule?.reminder?.minutes == reminder.minutes)
         #expect(rig.api.count("patchMe") == 0)
     }
 
@@ -108,7 +185,11 @@ struct DirectionLiveProfileTests {
         let prompts = ProfilePrompts()
         let input = rig.input(prompts: prompts)
         let privacy = try #require(input.live?.privacy)
-        #expect(!privacy.withdraw.disabled && !privacy.delete.disabled)
+        #expect(!privacy.withdraw.disabled && !privacy.delete.disabled && !privacy.export.disabled)
+        input.preferences.wrappedValue.crashReports = true
+        #expect(rig.env.crashReporting.answer == .optedIn)
+        input.preferences.wrappedValue.crashReports = false
+        #expect(!rig.env.crashReporting.isEnabled)
         privacy.withdraw.run()
         #expect(prompts.showWithdrawConfirm)
         privacy.delete.run()
@@ -277,6 +358,32 @@ struct DirectionLiveProfileTests {
         #expect(rig.state.user?.focusMetrics == ["hrv", "sleep"])
     }
 
+    /// A goal answer is merged into the cached user: it settles the goal, not the rest. A profile refresh the cache was
+    /// already owing (`userMayDiffer`) still asks at once, instead of waiting out the user's TTL.
+    @Test func aGoalSaveDoesNotDelayAPendingProfileRefresh() async throws {
+        let rig = DirectionProfileTestRig()
+        var user = MockData.user
+        user.weightKg = 72
+        user.servesGoalDetail = true
+        rig.api.meAnswer = user
+        await rig.ready()
+        let repository = rig.state.repository
+        try await repository.refreshUser(mode: .latest)
+        repository.userMayDiffer()
+
+        // Meanwhile the platform holds another weight (a change whose answer never reached this phone).
+        user.weightKg = 80
+        rig.api.meAnswer = user
+        #expect(try await rig.state.patchUser(UserPatch(goalDetail: .some("strength"))))
+        #expect(rig.state.user?.goalDetail == "strength")
+
+        let reads = rig.api.count("me")
+        try await repository.refreshUser(mode: .ifStale)
+        #expect(rig.api.count("me") == reads + 1, "the pending refresh asks, fresh or not")
+        #expect(rig.state.user?.weightKg == 80)
+        #expect(rig.state.user?.goalDetail == "strength")
+    }
+
     @Test func aNonCurrentLegacyPatchAnswerClearsTheBodyFieldsCapability() async throws {
         let rig = DirectionProfileTestRig()
         await rig.ready()
@@ -292,6 +399,36 @@ struct DirectionLiveProfileTests {
         #expect(result.dropped)
         #expect(!repository.takesBodyFields)
         #expect(rig.state.user?.id == currentID && rig.state.user?.servesBodyFields == true)
+    }
+
+    @Test func aLegacyPatchAnswerClearsTheBodyFieldsCapabilityOnEveryPathOfThePatch() async throws {
+        let rig = DirectionProfileTestRig()
+        await rig.ready()
+        let repository = rig.state.repository
+        var legacy = MockData.user
+        legacy.servesBodyFields = false
+
+        // A newer GET landed while the PATCH was out, and the read after it fails.
+        try await repository.refreshUser(mode: .latest)
+        let overlapped = repository.userChange(), sentAt = repository.userFetchRevision
+        rig.clock.advance(by: .seconds(1))
+        try await repository.refreshUser(mode: .latest)
+        try #require(repository.takesBodyFields && repository.userFetchRevision != sentAt)
+        rig.api.faults["me"] = .init(.status(403, retryAfter: nil))
+        #expect(await repository.storePatchedUser(legacy, asOf: overlapped, sentAtFetchRevision: sentAt) == .dropped)
+        #expect(!repository.takesBodyFields)
+        rig.api.faults["me"] = nil
+
+        // The account changed while the PATCH was out.
+        let previous = repository.userChange(), revision = repository.userFetchRevision
+        try await rig.switchToB()
+        rig.clock.advance(by: .seconds(1))
+        try await repository.refreshUser(mode: .latest)
+        try #require(!repository.isCurrent(previous) && repository.takesBodyFields)
+        let currentID = try #require(rig.state.user?.id)
+        #expect(await repository.storePatchedUser(legacy, asOf: previous, sentAtFetchRevision: revision) == .dropped)
+        #expect(!repository.takesBodyFields)
+        #expect(rig.state.user?.id == currentID)
     }
 
     @Test func aLateGoalAnswerNeverReplacesTheNextAccountsGoalOrFocus() async throws {
@@ -357,7 +494,7 @@ struct DirectionLiveProfileTests {
         #expect(rig.api.count("patchMe") == 2)
     }
 
-    @Test func aFailedNotificationChoiceStaysVisibleAndRetriesTheOriginalField() async throws {
+    @Test func aFailedNotificationSwitchRollsBackAndRetriesTheOriginalField() async throws {
         let rig = DirectionProfileTestRig(flags: [.pushEnabled: true])
         await rig.ready()
         let initial = rig.input().settings
@@ -367,37 +504,209 @@ struct DirectionLiveProfileTests {
         rig.api.faults["patchNotifications"] = .init(.status(429, retryAfter: nil))
         morning.wrappedValue = !initial.morning
         try #require(await eventually { rig.screens.profileNotifications.draftFailure != nil })
-        #expect(rig.input().settings.morning != initial.morning)
+        #expect(rig.input().settings.morning == initial.morning)
         #expect(rig.input().settings.workout == initial.workout)
         #expect(rig.input().live?.notifications.failure == SettingsWriteFailure.busy.saveMessage)
         rig.api.faults["patchNotifications"] = nil
         workout.wrappedValue = !initial.workout
         try #require(await eventually { rig.api.count("patchNotifications") == 2 && !rig.screens.profileNotifications.saving })
-        #expect(rig.input().settings.morning != initial.morning && rig.api.prefs.isOn(.morningScore) == initial.morning)
+        #expect(rig.input().settings.morning == initial.morning && rig.api.prefs.isOn(.morningScore) == initial.morning)
         let retry = try #require(rig.input().live?.notifications.retry)
         retry.run()
         try #require(await eventually { rig.api.count("patchNotifications") == 3 && !rig.screens.profileNotifications.saving })
         #expect(!rig.screens.profileNotifications.canRetry)
         #expect(rig.api.prefs.isOn(.morningScore) != initial.morning && rig.api.prefs.isOn(.sessionScored) != initial.workout)
 
-        let quietHours = try #require(rig.input().live?.notifications.edits.first { $0.id == "quietHours" }?.save)
-        rig.api.faults["patchNotifications"] = .init(.status(429, retryAfter: nil))
-        #expect(await quietHours("on") == SettingsWriteFailure.busy.saveMessage)
-        #expect(rig.screens.profileNotifications.quietHoursOn && rig.api.prefs.quietHours == nil)
-        rig.api.faults["patchNotifications"] = nil
-        #expect(await quietHours("on") == nil)
-        #expect(rig.api.prefs.quietHours == NotificationSettingsViewModel.defaultQuietHours && rig.api.count("patchNotifications") == 5)
+        #expect(rig.api.prefs.quietHours == nil)
     }
+
+    @Test func uniformWakeMovesTheWholeWindowAndPerDayWakeCannotBeFlattened() async throws {
+        let rig = DirectionProfileTestRig(flags: [.sleepPlanner: true])
+        await rig.ready()
+        let planner = rig.screens.bedtime
+        var schedule = planner.draft
+        schedule.wake = Array(repeating: "06:30", count: 7)
+        planner.commit(schedule, for: planner.owner)
+        let uniform = try #require(rig.input().live?.schedule)
+        #expect(uniform.perDayEditor == nil)
+        uniform.setWake(420)
+        #expect(planner.schedule?.wake == Array(repeating: "07:00", count: 7))
+
+        schedule.wake[5] = "09:00"
+        planner.commit(schedule, for: planner.owner)
+        let perDay = try #require(rig.input().live?.schedule)
+        #expect(perDay.perDayEditor != nil)
+        perDay.setWake(480)
+        uniform.setWake(480)
+        #expect(planner.schedule == schedule)
+    }
+
+    @Test(arguments: [false, true])
+    func pushRolloutKeepsOnlyTheLocalReminderSwitch(reminders: Bool) async throws {
+        let rig = DirectionProfileTestRig(flags: [.pushEnabled: false, .notificationsReminders: reminders])
+        rig.notifier.status = .authorized
+        await rig.ready()
+        await rig.screens.push.refresh()
+        let page = try #require(rig.input().live)
+        let switches = page.notifications.categories.filter { $0.isOn != nil }.map(\.id)
+        #expect(switches == (reminders ? [NotificationCategory.syncStale.rawValue] : []))
+        #expect(page.notifications.note == "Notifications are being rolled out")
+        #expect(page.notificationsEnabled == reminders)
+    }
+
+    @Test func turningOffAnExistingAlarmKeepsTheUniformSchedule() async throws {
+        let rig = DirectionProfileTestRig(flags: [.sleepPlanner: true])
+        await rig.ready()
+        let planner = rig.screens.bedtime
+        var saved = planner.draft
+        saved.wake = Array(repeating: "06:30", count: 7)
+        saved.alarmOn = true
+        planner.commit(saved, for: planner.owner)
+        let alarm = try #require(rig.input().live?.schedule?.alarm)
+        let turnOff = try #require(alarm.save)
+        #expect(alarm.id == "wakeAlarm")
+
+        #expect(await turnOff("off") == nil)
+
+        saved.alarmOn = false
+        #expect(planner.schedule == saved)
+        #expect(rig.input().live?.schedule?.alarm == nil)
+    }
+
+    /// `sleep.planner` off: Bedtime & wake says Coming soon, the planner takes what it set off iOS, and a reminder or alarm
+    /// the account kept can still be turned off (saved on this iPhone), never on.
+    @Test func plannerOffStillTurnsOffASavedReminderAndAlarmButNothingOn() async throws {
+        let rig = DirectionProfileTestRig(flags: [.sleepPlanner: true])
+        rig.notifier.status = .authorized
+        await rig.ready()
+        let planner = rig.screens.bedtime
+        var saved = planner.draft
+        saved.reminderOn = true
+        try #require(planner.commit(saved, for: planner.owner))
+        await planner.settle()
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        flags.overrides[.sleepPlanner] = false
+        saved.alarmOn = true
+        try #require(planner.commit(saved, for: planner.owner))
+        await planner.settle()
+        let planned = rig.notifier.requests.map(\.identifier)
+        #expect(!planned.contains { $0.hasPrefix(BedtimePlanner.reminderPrefix) || $0.hasPrefix(BedtimePlanner.wakePrefix) })
+
+        let live = try #require(rig.input().live)
+        #expect(live.schedule == nil)
+        let paused = try #require(live.pausedSchedule)
+        let reminder = try #require(paused.reminder)
+        #expect(reminder.isOn && live.notifications.windDown?.isOn == true)
+        #expect(await reminder.set(false) == nil)
+        #expect(planner.schedule?.reminderOn == false)
+        #expect(SleepSchedule.load(account: rig.auth.accountID, defaults: rig.defaults)?.reminderOn == false)
+        #expect(rig.input().live?.pausedSchedule?.reminder == nil && rig.input().live?.notifications.windDown == nil)
+        #expect(await reminder.set(true) == nil)
+        #expect(planner.schedule?.reminderOn == false && rig.notifier.authorizationPrompts == 0)
+
+        let alarm = try #require(rig.input().live?.pausedSchedule?.alarm?.save)
+        #expect(await alarm("off") == nil)
+        #expect(SleepSchedule.load(account: rig.auth.accountID, defaults: rig.defaults)?.alarmOn == false)
+        #expect(rig.input().live?.pausedSchedule == nil)
+        await planner.settle()
+        #expect(!rig.notifier.requests.contains { $0.identifier.hasPrefix(BedtimePlanner.reminderPrefix) })
+    }
+
+    /// Profile's bedtime is the planner's: the chosen goal's bedtime in tonight's plan (from the time in bed), the one the
+    /// wind-down reminder fires before, not wake minus the full need; editing it moves the wake by that same interval.
+    @Test func bedtimeIsThePlannersGoalBedtimeAndEditsKeepItsInterval() async throws {
+        let rig = DirectionProfileTestRig(flags: [.sleepPlanner: true])
+        let planner = rig.screens.bedtime
+        let now = rig.clock.now(), calendar = planner.calendar
+        rig.api.planFor = { hhmm in
+            let wake = SleepSchedule.nextOccurrence(of: hhmm, after: now, calendar: calendar)
+            func bed(_ minutes: Int) -> Date { wake.addingTimeInterval(-Double(minutes) * 60) }
+            return SleepPlan(wake: wake, needMin: 480, inBedMin: 540, efficiency: 89, bedtime100: bed(540), bedtime85: bed(459),
+                             bedtime70: bed(378), basis: MockJournal.sleepPlan(wake: hhmm, now: now).basis)
+        }
+        await rig.ready()
+        var saved = planner.draft
+        saved.wake = Array(repeating: "07:00", count: 7)
+        saved.goal = .perform
+        try #require(planner.commit(saved, for: planner.owner))
+        await planner.settle()
+        let plannedBed = try #require(planner.bedtime)
+        let schedule = try #require(rig.input().live?.schedule)
+        // 07:00 − 459 min (85 % of 540 in bed) = 23:21; wake − need would be 23:00.
+        #expect(schedule.bedtime == 23 * 60 + 21)
+        #expect(schedule.bedtime == NotificationSettingsViewModel.minutes(plannedBed, calendar: calendar))
+        let edit = try #require(schedule.bedtimeEdit?.save)
+        #expect(await edit(String(23 * 60)) == nil)
+        #expect(planner.schedule?.wake == Array(repeating: "06:39", count: 7))
+    }
+
+    /// Europe/Berlin's clock-change nights, on a fixed calendar: 23:00 to 07:00 is 7 h when the clock springs forward and
+    /// 9 h when it falls back. Profile shows the planner's 23:00, and an edited bedtime keeps that elapsed time in bed.
+    @Test(arguments: [true, false])
+    func bedtimeFollowsThePlannerAcrossClockChanges(springForward: Bool) throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let (month, day) = springForward ? (3, 28) : (10, 24)
+        let bedtime = try #require(calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: 23)))
+        let wake = try #require(calendar.date(from: DateComponents(year: 2026, month: month, day: day + 1, hour: 7)))
+        #expect(wake.timeIntervalSince(bedtime) == (springForward ? 7 : 9) * 3600)
+        let planned = DirectionLiveProfile.PlannedBedtime(bedtime: bedtime, wake: wake, calendar: calendar)
+        #expect(planned.minute == 23 * 60)
+        #expect(planned.wake(forBedtime: 23 * 60) == 7 * 60)
+        // 22:30 and 00:30 (after midnight, still tonight) plus the plan's 7 h or 9 h in bed.
+        #expect(planned.wake(forBedtime: 22 * 60 + 30) == 6 * 60 + 30)
+        #expect(planned.wake(forBedtime: 30) == 8 * 60 + 30)
+    }
+
+    @Test func profileUsesServedBodyAndNotificationValues() async throws {
+        let rig = DirectionProfileTestRig(flags: [.pushEnabled: true])
+        await rig.ready()
+        var user = try #require(rig.state.user)
+        user.birthYear = 1995
+        user.sex = .female
+        user.maxHrSource = .manual
+        user.sleepBaseSource = .manual
+        var categories = rig.api.prefs.categories
+        categories[NotificationCategory.sessionScored.rawValue] = false
+        rig.api.prefs = NotificationPrefs(categories: categories, quietHours: rig.api.prefs.quietHours)
+        rig.api.meAnswer = user
+        try await rig.state.repository.refreshUser(mode: .latest)
+        let flagOffBody = rig.screens.bodySettings
+        let flagOffNotifications = NotificationSettingsViewModel(state: rig.state, push: rig.screens.push)
+        let live = try #require(rig.input().live)
+        let rows = Dictionary(uniqueKeysWithValues: (live.body + live.baselines).map { ($0.id, $0) })
+        let birthYear = try #require(flagOffBody.birthYear)
+        #expect(birthYear == 1995 && rows["birthYear"]?.value == String(birthYear))
+        #expect(rows["sex"]?.value == String(localized: "Female", locale: rig.locale) && flagOffBody.sex == .female)
+        let kg = try #require(flagOffBody.weightKg)
+        #expect(rows["weight"]?.value == String(localized: "\(BodyWeight.number(kg, locale: rig.locale)) kg", locale: rig.locale))
+        #expect(rows["maxHR"]?.value == flagOffBody.maxHRText && rows["maxHR"]?.detail == flagOffBody.maxHRSourceText)
+        #expect(rows["sleepNeed"]?.value == flagOffBody.sleepBaseText && rows["sleepNeed"]?.detail == flagOffBody.sleepBaseSourceText)
+        for category in flagOffNotifications.shownCategories {
+            let item = try #require(live.notifications.categories.first { $0.id == category.rawValue })
+            #expect(item.isOn?.wrappedValue == flagOffNotifications.isOn(category))
+        }
+    }
+
+    @Test func marketingVersionDropsOnlyAZeroPatch() {
+        #expect(DirectionDetailFormat.releaseVersion("1.0.0") == "1.0")
+        #expect(DirectionDetailFormat.releaseVersion("1.2.0") == "1.2")
+        #expect(DirectionDetailFormat.releaseVersion("1.2.3") == "1.2.3")
+        #expect(DirectionDetailFormat.releaseVersion("1.0") == "1.0")
+    }
+
 }
 
 @MainActor
 final class DirectionProfileTestRig {
-    let api = MockPlatformAPI()
-    let clock = TestClock(now: MockData.today)
+    let api: MockPlatformAPI
+    let clock: TestClock
     let locale = Locale(identifier: "en")
     let defaults: UserDefaults
-    let store = TrainStore(inMemory: true)
+    let store: TrainStore
     let notifier = MockNotifier()
+    let health = MockHealthStore()
+    let status = APIStatus()
     let session = Session.preview(id: MockData.user.id, email: "a@example.test")
     let client: MockAuthClient
     let auth: AuthService
@@ -406,21 +715,33 @@ final class DirectionProfileTestRig {
     let screens: ScreenModels
     let train: TrainCoordinator
 
-    init(flags: [FeatureFlag: Bool] = [:], analyticsSink: AnalyticsSink = NoopAnalyticsSink(), welcomeOpen: Bool = false) {
-        guard let defaults = UserDefaults(suiteName: "ryft.test.direction.profile.\(UUID().uuidString)") else {
-            preconditionFailure("Could not create the Direction profile defaults suite")
+    /// `relaunching`: the app started again after `previous`. The platform, the clock, the defaults and the store are
+    /// `previous`'s; the environment, the state and the screens (everything held in memory) are new.
+    init(flags: [FeatureFlag: Bool] = [:], analyticsSink: AnalyticsSink = NoopAnalyticsSink(), welcomeOpen: Bool = false,
+         relaunching previous: DirectionProfileTestRig? = nil) {
+        if let previous {
+            api = previous.api
+            clock = previous.clock
+            defaults = previous.defaults
+            store = previous.store
+        } else {
+            guard let defaults = UserDefaults(suiteName: "ryft.test.direction.profile.\(UUID().uuidString)") else {
+                preconditionFailure("Could not create the Direction profile defaults suite")
+            }
+            api = MockPlatformAPI()
+            clock = TestClock(now: MockData.today)
+            self.defaults = defaults
+            store = TrainStore(inMemory: true)
         }
-        self.defaults = defaults
         client = MockAuthClient(session: session)
         auth = Self.auth(client: client, api: api, store: store, clock: clock, defaults: defaults)
-        env = .test(api: api, clock: clock, notifier: notifier, auth: auth, flags: flags, analyticsSink: analyticsSink,
+        env = .test(api: api, health: health, clock: clock, notifier: notifier, auth: auth, flags: flags, analyticsSink: analyticsSink,
                     persistence: store, defaults: defaults)
         env.settings.healthIntroDeclined = true
         state = AppState(env: env)
         let sync = SyncService(env: env)
         let coordinator = SyncCoordinator(steps: LiveSyncSteps(state: state, sync: sync), clock: clock)
         train = TrainCoordinator(sync: TrainPreview.sync, library: TrainPreview.library, liveActivities: false)
-        let status = APIStatus()
         screens = ScreenModels(state: state, sync: sync, coordinator: coordinator, store: store,
                                library: TrainPreview.library, apiStatus: status, train: train)
         state.bindAccountHooks(auth, apiStatus: status)
@@ -434,6 +755,8 @@ final class DirectionProfileTestRig {
             }
         }
         auth.beforeSignOut = { [push = screens.push] in await push.signOut() }
+        // The platform keeps what it holds across a relaunch.
+        guard previous == nil else { return }
         var user = MockData.user
         user.email = session.user.email
         user.weightKg = 72
@@ -471,12 +794,13 @@ final class DirectionProfileTestRig {
         try #require(auth.accountID == next.user.id.uuidString, Comment(rawValue: auth.errorMessage ?? "Account B was not published"))
         state.accountChanged(from: previous)
         screens.onboarding.switchAccount(auth.accountID)
+        await state.repository.settled()
         state.user = user
     }
 
-    func root(at route: DirectionProfileRoute, locale: Locale? = nil) -> some View {
+    func root(at route: DirectionProfileRoute? = nil, locale: Locale? = nil) -> some View {
         DirectionLiveTabs()
-            .environment(\.directionProfileEntry, .path([route]))
+            .environment(\.directionProfileEntry, route.map { .path([$0]) } ?? .top)
             .directionPresented()
             .environment(\.locale, locale ?? self.locale)
             .environment(\.appEnvironment, env)

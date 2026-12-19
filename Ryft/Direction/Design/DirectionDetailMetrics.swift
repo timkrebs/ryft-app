@@ -75,7 +75,6 @@ enum DirectionDetailMetrics {
     static let agePillHeight: CGFloat = 26
     static let ageRulerInset: CGFloat = 14
     static let ageMarker = CGSize(width: 2, height: 14)
-    static let ageUpdateSlot: CGFloat = 388 - 360 - 10 // 134:1202–1203, less the card gap
     static let ageNoteSlot: CGFloat = 712 - 672 - 20 // 134:1238–1239, between two card gaps
     static let ageNoteInset: CGFloat = 684 - 672 - 10
     static let ageShapesHeader: CGFloat = 44

@@ -3,15 +3,19 @@
 import SwiftUI
 
 enum DirectionDetailFormat {
+    static func releaseVersion(_ version: String) -> String {
+        let parts = version.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts[2] == "0" else { return version }
+        return parts.prefix(2).joined(separator: ".")
+    }
+
     static func text(_ key: String.LocalizationValue, _ arguments: CVarArg...) -> String {
         String(format: String(localized: key, table: "Direction"), locale: Locale.current, arguments: arguments)
     }
 
-    static func text(_ key: String.LocalizationValue, locale: Locale, _ arguments: CVarArg...) -> String {
-        let language = locale.language.languageCode?.identifier
-        let bundle = language.flatMap { Bundle.main.path(forResource: $0, ofType: "lproj") }.flatMap(Bundle.init(path:)) ?? .main
-        let template = String(localized: key, table: "Direction", bundle: bundle, locale: locale)
-        return String(format: template, locale: locale, arguments: arguments)
+    /// The key in `locale`'s language, whatever the app's: dynamic keys (`String`) and literals alike.
+    static func text(_ key: String, locale: Locale, _ arguments: CVarArg...) -> String {
+        String(format: DirectionUnwiredNotice.localized(key, locale: locale), locale: locale, arguments: arguments)
     }
 
     static func decimal(_ value: Double, locale: Locale) -> String {
@@ -135,14 +139,16 @@ struct DirectionDetailMetric {
 struct DirectionMeasurementText: View {
     let value: String?
     let numericValue: Double?
+    let placeholder: String
 
-    init(value: String?, numericValue: Double? = nil) {
+    init(value: String?, numericValue: Double? = nil, placeholder: String = "—") {
         self.value = value
         self.numericValue = numericValue
+        self.placeholder = placeholder
     }
 
     var body: some View {
-        Text(String(value ?? "—"))
+        Text(String(value ?? placeholder))
             .directionNumericTransition(numericValue)
             .accessibilityLabel(value.map { Text(String($0)) } ?? Text("live_not_available", tableName: "Direction"))
     }

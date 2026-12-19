@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct AgeMethodSheet: View {
-    let presentation: RyftAgePresentation
+    let presentation: RyftAgePresentation?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
 
@@ -17,8 +17,8 @@ struct AgeMethodSheet: View {
                 }
                 group("Your numbers") {
                     paragraphs(AgeMethodCopy.window)
-                    if presentation.content != .birthYear {
-                        facts
+                    if let presentation, presentation.content != .birthYear {
+                        facts(presentation.answer)
                     }
                 }
                 group("Where the formula comes from") {
@@ -75,8 +75,7 @@ struct AgeMethodSheet: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var facts: some View {
-        let answer = presentation.answer
+    private func facts(_ answer: RyftAge) -> some View {
         let copy = RyftAgeCopy(locale: locale)
         return VStack(spacing: 0) {
             if let version = answer.modelVersion {

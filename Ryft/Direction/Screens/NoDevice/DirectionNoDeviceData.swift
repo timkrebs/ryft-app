@@ -107,7 +107,7 @@ struct DirectionNoDeviceData {
     func sleepSummary(locale: Locale) -> String {
         DirectionDetailFormat.text("sleep_interval_and_quality", locale: locale,
                                    DirectionDetailFormat.clock(minutes: bedtime), DirectionDetailFormat.clock(minutes: wake),
-                                   DirectionDetailFormat.text(String.LocalizationValue(quality.rawValue), locale: locale))
+                                   DirectionDetailFormat.text(quality.rawValue, locale: locale))
     }
 
     var consistency: String {

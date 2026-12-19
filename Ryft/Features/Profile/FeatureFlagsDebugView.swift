@@ -40,6 +40,7 @@ struct FeatureFlagsDebugView: View {
                     PillButton(Text("Clear all overrides"), style: .secondary) { store?.clearOverrides() }
                 }
                 catalog
+                whatsNew
             }
             .padding(Theme.Metrics.screenPadding)
         }
@@ -92,6 +93,25 @@ struct FeatureFlagsDebugView: View {
                     reloadingCatalog = false
                 }
                 .accessibilityIdentifier("dev.reloadCatalog")
+            }
+        }
+    }
+
+    /// Direction's What's new on Today: forget the seen build, as after an update. It opens on Today once Profile is
+    /// closed, if this version has release notes.
+    private var whatsNew: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(verbatim: "What's new")
+                    .font(.ryft(.headline))
+                    .foregroundStyle(Theme.textPrimary)
+                Text(verbatim: "Seen build: \(env.settings.directionWhatsNewSeenBuild ?? "none") · this build: \(AppInfo.build)")
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundStyle(Theme.textSecondary)
+                PillButton(Text(verbatim: "Show What's new again"), style: .secondary) {
+                    env.settings.directionWhatsNewSeenBuild = nil
+                }
+                .accessibilityIdentifier("dev.whatsNew.reset")
             }
         }
     }

@@ -514,6 +514,30 @@ struct BodyDetailsTests {
         #expect(editor.bodyDetailsMessage == nil && editor.bodyDetailsDetails == nil)
     }
 
+    /// PR #255 review, 1: a weight whose read after the PATCH shows another value isn't "Saved." (the Direction row rescores
+    /// only a saved weight, `savedWeight`), and RYFT's value shows instead of the typed one.
+    @Test func aWeightTheReadBackDoesNotHoldIsNotSaved() async throws {
+        await consentOnTheBodyList()
+        var other = try #require(state.user)
+        other.weightKg = 75
+        other.weightSource = .manual
+        let reply = RequestHold()
+        defer { reply.release() }
+        api.beforePatchMe = { await reply.wait() }
+        let write = Task { await editor.setWeight(64.5) }
+        try #require(await eventually { reply.waiting == 1 })
+        api.meAnswer = other
+        try await state.repository.refreshUser(mode: .latest)
+        reply.release()
+
+        let saved = await write.value
+        #expect(!saved)
+        #expect(state.user?.weightKg == 75 && editor.weightKg == 75)
+        #expect(!editor.savedWeight && !editor.savedChange && !editor.holdsBodyDetails)
+        #expect(editor.bodyDetailsMessage == BodySettingsEditor.changedElsewhere)
+        #expect(api.count("patchMe") == 1)
+    }
+
     @Test func aSexSetInProfileEndsThePromptEvenIfRemovedLater() async {
         await consentOnTheBodyList()
         onboarding.reachedTabs()
