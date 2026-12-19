@@ -254,6 +254,222 @@ struct DirectionLiveNoDeviceTests {
         #expect(rig.api.count("putRecoveryCheckin") == 0)
     }
 
+    @Test(arguments: [true, false])
+    func trackerNoNightShowsThePlainRecoveryAndTheServedEstimate(needsCheckIn: Bool) async throws {
+        let rig = DirectionProfileTestRig(flags: [.designDirection: true, .recoveryCheckin: true])
+        rig.clock.set(Date(timeIntervalSince1970: 1_797_076_800))
+        let key = DayFormat.string(from: rig.clock.now())
+        rig.api.recoveryStatusOverride = noNightStatus(day: key, needsCheckIn: needsCheckIn)
+        rig.env.recoveryGate = { _ in nil }
+        let adapter = trackerAdapter(rig)
+        let model = rig.screens.today
+        setTrackerDay(rig, day: key, noNight: true)
+        let owner = AccountBinding(rig.env)
+        let statusRead = try #require(adapter.statusReadID(owner: owner, hasTracker: true, today: model, day: key, online: true))
+        await adapter.loadStatus(statusRead, hasTracker: true, today: model, online: true)
+        let before = try #require(adapter.noNightToday(model, day: key))
+        #expect(before.checkIn == (needsCheckIn ? .due : .unavailable))
+        #expect(before.estimate == nil)
+
+        let read = DirectionLiveMeasurementTests.reads(rig.state)
+        let pages = try #require(read.pages(today: model))
+        var routes: [DirectionRoute] = []
+        func view(_ input: DirectionNoNightDay, detail: Bool = false) -> some View {
+            trackerPage(input, pages: pages, detail: detail) { routes.append($0) }
+        }
+        try await HostedWindow.run(width: 393, height: 852, view(before)) { window in
+            @MainActor func node(_ id: String) -> HostedWindow.Node? { window.nodes().first { $0.identifier == id } }
+            try await window.wait("the plain Recovery card") {
+                node("direction.today.recovery")?.label.contains("No night data") == true
+            }
+            let recovery = try #require(node("direction.today.recovery"))
+            let instruction = needsCheckIn ? "Wear your device tonight, or check in for an estimate." : "Wear your device tonight."
+            #expect(recovery.label.contains(instruction) && !recovery.label.contains("%"))
+            #expect(recovery.traits.contains(.button) && recovery.frame.height >= 44)
+            try #require(recovery.activate())
+            #expect(routes.last == .recoveryDetail)
+            let sleep = try #require(node("direction.today.sleep"))
+            #expect(sleep.label.contains("Sleep") && sleep.label.contains("No sleep recorded") && sleep.label.contains("Add sleep"))
+            #expect(sleep.traits.contains(.button) && sleep.frame.height >= 44)
+            try #require(sleep.activate())
+            #expect(routes.last == .addSleep)
+            #expect((node("direction.today.checkIn.banner") != nil) == needsCheckIn)
+            guard needsCheckIn else { return }
+            let banner = try #require(node("direction.today.checkIn.banner"))
+            #expect(banner.label == "Morning check-in")
+            #expect(banner.value == "Three questions, about 20 seconds.")
+            try #require(banner.activate())
+            #expect(routes.last == .morningCheckIn)
+
+            let draft = try #require(adapter.makeCheckIn())
+            draft.quality = 8
+            draft.freshness = 6
+            rig.api.recoveryStatusOverride = nil
+            try #require(await DirectionLiveCheckIn.save(draft, isCurrent: { owner.isCurrent(in: rig.env) }))
+            let estimate = try #require(rig.screens.recoveryCheckin.status?.recoveryScore)
+            let saved = try #require(adapter.noNightToday(model, day: key))
+            #expect(saved.checkIn == .saved && saved.estimate == estimate)
+            window.host.rootView = AnyView(view(saved))
+            try await window.wait("the check-in estimate and saved banner") {
+                node("direction.today.recovery")?.label.contains(String(estimate)) == true && node("direction.today.checkIn.saved") != nil
+            }
+            let estimatedRecovery = try #require(node("direction.today.recovery"))
+            #expect(estimatedRecovery.label.contains("Estimate"))
+            #expect(estimatedRecovery.label.contains("From your check-in, last night and recent training."))
+            #expect(!estimatedRecovery.label.contains("Range"))
+            #expect(node("direction.today.sleep")?.label.contains("No sleep recorded") == true)
+            try #require(estimatedRecovery.activate())
+            #expect(routes.last == .recoveryDetail)
+            window.host.rootView = AnyView(view(saved, detail: true))
+            try await window.wait("Recovery detail shows the same estimate") {
+                let label = node("direction.detail.recoveryDetail")?.label ?? ""
+                return label.contains("Estimate") && label.contains(String(estimate))
+                    && label.contains("From your check-in, last night and recent training.")
+                    && !label.contains("No night data") && !label.contains("check in for an estimate")
+            }
+        }
+        rig.clock.advance(by: .seconds(86_400))
+        let next = DayFormat.string(from: rig.clock.now())
+        #expect(adapter.noNightToday(model, day: next) == nil)
+        setTrackerDay(rig, day: next, noNight: true)
+        let following = try #require(adapter.noNightToday(model, day: next))
+        #expect(following.estimate == nil && following.checkIn == .unavailable)
+    }
+
+    @Test(arguments: [true, false])
+    func trackerNoNightDoesNotInviteACheckInAfterAFailedRead(hasCachedPrompt: Bool) async throws {
+        let rig = DirectionProfileTestRig(flags: [.designDirection: true, .recoveryCheckin: true])
+        rig.clock.set(Date(timeIntervalSince1970: 1_797_076_800))
+        let day = DayFormat.string(from: rig.clock.now())
+        let today = rig.screens.today
+        let adapter = trackerAdapter(rig)
+        setTrackerDay(rig, day: day, noNight: true)
+        let owner = AccountBinding(rig.env)
+        let read = try #require(adapter.statusReadID(owner: owner, hasTracker: true, today: today, day: day, online: true))
+        #expect(adapter.noNightToday(today, day: day)?.checkIn == .unavailable)
+        if hasCachedPrompt {
+            rig.api.recoveryStatusOverride = noNightStatus(day: day, needsCheckIn: true)
+            await adapter.loadStatus(read, hasTracker: true, today: today, online: true)
+            #expect(adapter.noNightToday(today, day: day)?.checkIn == .due)
+        }
+        rig.api.failNext = URLError(.timedOut)
+        await ReadScheduler.$automaticRetries.withValue(false) {
+            await adapter.loadStatus(read, hasTracker: true, today: today, online: true)
+        }
+        #expect(rig.env.reads.states[.recovery]?.consecutiveFailures == 1)
+        let input = try #require(adapter.noNightToday(today, day: day))
+        let pages = try #require(DirectionLiveMeasurementTests.reads(rig.state).pages(today: today))
+        try await HostedWindow.run(width: 393, height: 852, trackerPage(input, pages: pages)) { window in
+            try await window.wait("Recovery gives the device instruction") {
+                window.nodes().contains { $0.identifier == "direction.today.recovery" && $0.label.contains("Wear your device tonight.") }
+            }
+            #expect(!window.nodes().contains { $0.identifier == "direction.today.checkIn.banner" })
+        }
+    }
+
+    @Test func trackerStatusTaskRestartsForAnotherAccountOnTheSameNoNightDay() async throws {
+        let rig = DirectionProfileTestRig(flags: [.designDirection: true, .recoveryCheckin: true])
+        rig.clock.set(Date(timeIntervalSince1970: 1_797_076_800))
+        let day = DayFormat.string(from: rig.clock.now())
+        let owner = AccountBinding(rig.env)
+        let adapter = trackerAdapter(rig)
+        let today = rig.screens.today
+        setTrackerDay(rig, day: day, noNight: false)
+        #expect(adapter.statusReadID(owner: owner, hasTracker: true, today: today, day: day, online: true) == nil)
+        #expect(adapter.noNightToday(today, day: day) == nil)
+
+        setTrackerDay(rig, day: day, noNight: true)
+        #expect(adapter.statusReadID(owner: owner, hasTracker: true, today: today, day: day, online: false) == nil)
+        let first = try #require(adapter.statusReadID(owner: owner, hasTracker: true, today: today, day: day, online: true))
+        let hold = RequestHold()
+        let api = rig.api
+        api.recoveryStatusOverride = noNightStatus(day: day, needsCheckIn: true)
+        api.beforeRecoveryStatus = { await hold.wait() }
+        defer { hold.release() }
+        func view(_ id: DirectionLiveNoDevice.StatusReadID) -> some View {
+            Color.clear.task(id: id) { await adapter.loadStatus(id, hasTracker: true, today: today, online: true) }
+        }
+        try await HostedWindow.run(width: 393, height: 852, view(first)) { window in
+            try #require(await eventually { hold.waiting == 1 })
+            #expect(api.count("recoveryStatus") == 1)
+            try await rig.switchToB()
+            setTrackerDay(rig, day: day, noNight: true)
+            #expect(adapter.statusReadID(owner: owner, hasTracker: true, today: today, day: day, online: true) == nil)
+            let second = try #require(adapter.statusReadID(owner: AccountBinding(rig.env), hasTracker: true, today: today, day: day, online: true))
+            #expect(first.day == second.day && first != second)
+            #expect(rig.screens.recoveryCheckin.status == nil)
+            api.beforeRecoveryStatus = nil
+            api.recoveryStatusOverride = noNightStatus(day: day, needsCheckIn: false)
+            window.host.rootView = AnyView(view(second))
+            try #require(await eventually { rig.screens.recoveryCheckin.status?.needsCheckin == false })
+            #expect(api.count("recoveryStatus") == 2)
+            hold.release()
+            #expect(adapter.noNightToday(today, day: day)?.checkIn == .unavailable)
+        }
+    }
+
+    @Test(arguments: [false, nil] as [Bool?])
+    func trackerNoNightHidesCheckInWithAnOffOrUnknownFlag(flag: Bool?) async throws {
+        let rig = DirectionProfileTestRig(flags: flag.map { [.recoveryCheckin: $0] } ?? [:])
+        rig.clock.set(Date(timeIntervalSince1970: 1_797_076_800))
+        let day = DayFormat.string(from: rig.clock.now())
+        let adapter = trackerAdapter(rig)
+        setTrackerDay(rig, day: day, noNight: true)
+        let today = rig.screens.today
+        let owner = AccountBinding(rig.env)
+        func readID() -> DirectionLiveNoDevice.StatusReadID? {
+            adapter.statusReadID(owner: owner, hasTracker: true, today: today, day: day, online: true)
+        }
+        #expect(readID() == nil)
+        #expect(rig.api.count("recoveryStatus") == 0)
+
+        // The prompt may already be cached when a later flag response removes access.
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        flags.overrides[.recoveryCheckin] = true
+        rig.api.recoveryStatusOverride = noNightStatus(day: day, needsCheckIn: true)
+        let read = try #require(readID())
+        await adapter.loadStatus(read, hasTracker: true, today: today, online: true)
+        #expect(adapter.noNightToday(today, day: day)?.checkIn == .due)
+        flags.overrides[.recoveryCheckin] = flag
+        #expect(readID() == nil)
+        await adapter.loadStatus(read, hasTracker: true, today: today, online: true)
+        let input = try #require(adapter.noNightToday(today, day: day))
+        #expect(input.checkIn == .unavailable && !input.offersCheckIn && input.estimate == nil)
+        #expect(rig.api.count("recoveryStatus") == 1)
+    }
+
+    private func trackerAdapter(_ rig: DirectionProfileTestRig) -> DirectionLiveNoDevice {
+        DirectionLiveNoDevice(state: rig.state, checkIn: rig.screens.recoveryCheckin, planner: rig.screens.bedtime, locale: rig.locale)
+    }
+
+    private func trackerPage(_ input: DirectionNoNightDay, pages: DirectionDayPages, detail: Bool = false,
+                             open: @escaping (DirectionRoute) -> Void = { _ in }) -> some View {
+        let measures = DirectionMeasurements(hasTracker: true, day: pages, health: nil, showsEffort: false, effort: nil, noNight: input)
+        let read = DirectionUnwiredContent(day: pages.today.day, calendar: DirectionDetailFormat.utcCalendar, staleSince: nil, requestID: nil)
+        let shell = DirectionShellState(screen: .device, loading: .none, busySecondsRemaining: 0,
+                                        showsAnnouncement: false, showsWhatsNew: false, generation: 0)
+        let content = DirectionMeasurementPages(data: measures, read: read, state: shell, actions: DirectionShellActions())
+        return Group {
+            if detail { content.page(.recoveryDetail) } else { content.tab(.today, selected: .constant(.hrv)) }
+        }
+        .environment(\.directionOpen, open)
+        .environment(\.locale, Locale(identifier: "en_GB"))
+        .environment(\.dynamicTypeSize, .large)
+        .directionPresented()
+        .presentedRoot()
+    }
+
+    private func setTrackerDay(_ rig: DirectionProfileTestRig, day: String, noNight: Bool) {
+        let score = DailyScore(day: day, recovery: noNight ? nil : 80, strain: 12, hrvMs: 68,
+                               computedAt: rig.clock.now(), scoringState: .scored, recoveryMissing: noNight ? .noNight : nil)
+        rig.state.today = DayDetail(score: score, sleep: nil, workouts: [])
+    }
+
+    private func noNightStatus(day: String, needsCheckIn: Bool) -> RecoveryStatus {
+        RecoveryStatus(date: day, source: .none, confidence: nil, recoveryScore: nil, needsCheckin: needsCheckIn,
+                       checkin: nil, suggestedBedtime: "23:00", suggestedWakeTime: "07:00", suggestionBasis: .expectedBedtime)
+    }
+
     @Test func iPhoneSourceUsesThePhoneIcon() {
         let sources = MockData.user.sources
         #expect(sources.first { $0.name.contains("iPhone") }.map(DirectionLiveDevices.icon(for:)) == .phone)
@@ -276,13 +492,14 @@ struct DirectionLiveNoDeviceTests {
         #expect(tiles.recoveryText == Fmt.placeholder && tiles.recoveryCaption == "No night data")
         #expect(tiles.recoveryDetail == "Wear your device tonight, or check in for an estimate.")
         #expect(tiles.strain == 9.8 && off.readinessLabel == "Readiness")
-        let detail = DirectionRecoveryDetail(data: DirectionDeviceFixtures.device.recoveryData, noNightData: off.noNightData)
+        let noNight = try #require(trackerAdapter(rig).noNightToday(rig.screens.today, day: key))
+        let detail = DirectionRecoveryDetail(data: DirectionDeviceFixtures.device.recoveryData, noNight: noNight)
             .directionPresented().environment(\.locale, Locale(identifier: "en"))
         try await HostedWindow.run(width: 393, height: 852, detail) { window in
             try await window.wait("Recovery without a night") {
                 window.nodes().contains {
                     $0.identifier == "direction.detail.recoveryDetail" && $0.label.contains("No night data")
-                        && $0.label.contains("Wear your device tonight, or check in for an estimate.")
+                        && $0.label.contains("Wear your device tonight.")
                         && !$0.label.contains("%") && !$0.label.contains("Calibrating")
                 }
             }

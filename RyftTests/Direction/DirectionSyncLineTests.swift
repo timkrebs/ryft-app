@@ -167,47 +167,98 @@ struct DirectionSyncLineTests {
         #expect(DirectionLiveSyncLine.merge(.synced(clock.now()), catchUp: nil)?.banner == nil)
         #expect(DirectionLiveSyncLine.derive(state: .upToDate, lastSync: nil, online: false, working: true,
                                              unconfirmedUpload: false, readFailed: false)?.kind == .offline)
-        #expect(DirectionCatchUpBanner.titleKey(offline) == "you_re_offline")
-        let german = Locale(identifier: "de_DE")
-        #expect(DirectionUnwiredNotice.localized("you_re_offline", locale: german) == "Du bist offline")
-        #expect(DirectionUnwiredNotice.localized("sync_banner_updating", locale: german) == "Wird aktualisiert")
-        #expect(DirectionUnwiredNotice.localized("sync_banner_updating", locale: Locale(identifier: "en")) == "Updating")
     }
 
-    @Test func shortTimeIsTheClockTodayAndTheDateOtherwise() throws {
+    @Test(arguments: ["en_GB", "de_DE"])
+    func bannerCopyUsesTheLocaleAndOnlyTheValuesInItsFrame(language: String) throws {
+        let locale = Locale(identifier: language)
         let utc = try #require(TimeZone(secondsFromGMT: 0))
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = utc
-        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 8, day: 7, hour: 21, minute: 30)))
-        let today = try #require(calendar.date(from: DateComponents(year: 2026, month: 8, day: 7, hour: 19, minute: 10)))
-        let earlier = try #require(calendar.date(from: DateComponents(year: 2026, month: 8, day: 5, hour: 19, minute: 10)))
-        let german = Locale(identifier: "de_DE")
-        let gb = Locale(identifier: "en_GB")
-        let todayGB = DirectionCatchUpBanner.shortTime(today, now: now, locale: gb, timeZone: utc)
-        #expect(todayGB == today.formatted(Date.FormatStyle(locale: gb, timeZone: utc).hour().minute()))
-        #expect(!todayGB.contains("Aug") && todayGB.contains(":"))
-        let earlierGB = DirectionCatchUpBanner.shortTime(earlier, now: now, locale: gb, timeZone: utc)
-        #expect(earlierGB.contains("5 Aug") && earlierGB.contains(":"))
-        let earlierDE = DirectionCatchUpBanner.shortTime(earlier, now: now, locale: german, timeZone: utc)
-        #expect(earlierDE.contains("5.") && earlierDE.contains("Aug"))
-        #expect(!DirectionCatchUpBanner.shortTime(today, now: now, locale: german, timeZone: utc).contains("Aug"))
+        let german = language == "de_DE"
+        let fraction = 0.42
+        let date = Self.bannerSyncDate
+        let progress = DirectionSyncLine.catchingUp(syncedTo: date, fraction: fraction)
+        func copy(_ line: DirectionSyncLine) -> String {
+            DirectionCatchUpBanner.spokenLabel(line, locale: locale, timeZone: utc, now: date)
+                .replacingOccurrences(of: "\u{00a0}", with: " ")
+                .replacingOccurrences(of: "\u{202f}", with: " ")
+        }
+        #expect(copy(.updating(lastSynced: date)) == (german ? "Wird aktualisiert" : "Updating"))
+        #expect(copy(progress) == (german ? "Wird nachgeladen 42 %" : "Catching up 42%"))
+        #expect(DirectionCatchUpBanner.progressFraction(progress) == fraction)
+        let unknown = DirectionSyncLine.catchingUp(syncedTo: date, fraction: nil)
+        #expect(copy(unknown) == (german ? "Wird nachgeladen" : "Catching up"))
+        #expect(DirectionCatchUpBanner.progressFraction(unknown) == nil)
+        #expect(DirectionCatchUpBanner.progressFraction(.catchingUp(syncedTo: nil, fraction: .infinity)) == nil)
+        #expect(copy(.offline(lastSynced: date)) == (german ? "Offline · Daten von 19:10" : "Offline · data from 19:10"))
+        #expect(copy(.offline(lastSynced: nil)) == "Offline")
+        #expect(copy(.error(lastSynced: date)) == (german ? "Nicht aktualisiert · tippe zum Wiederholen" : "Couldn’t update · tap to try again"))
+    }
+
+    @Test(arguments: ["en_GB", "de_DE"])
+    func offlineBannerUsesTheDateOnceTheShellClockPassesMidnight(language: String) async throws {
+        let locale = Locale(identifier: language)
+        let berlin = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let sync = Self.bannerSyncDate  // 21:10 in Berlin
+        let clock = TestClock(now: sync.addingTimeInterval(3 * 3600))  // 00:10 in Berlin, still Aug 7 in UTC
+        let banner = DirectionSyncBannerSlot()
+            .environment(\.directionSyncHeader, DirectionSyncHeader(line: .offline(lastSynced: sync), now: clock.now))
+            .environment(\.locale, locale)
+            .environment(\.timeZone, berlin)
+        let date = language == "de_DE" ? "7. Aug" : "7 Aug"
+        let prefix = language == "de_DE" ? "Offline · Daten von " : "Offline · data from "
+        try await HostedWindow.run(width: 393, height: 852, banner) { window in
+            try await window.wait("the offline banner") { window.nodes().contains { $0.identifier == DirectionCatchUpBanner.identifier } }
+            let label = try #require(window.nodes().first { $0.identifier == DirectionCatchUpBanner.identifier }?.label)
+            #expect(label.hasPrefix(prefix) && label.contains(date) && label.contains("21:10"))
+        }
+    }
+
+    @Test func retryCanShowUpdatingWhileThePreviousFailureIsStillKnown() {
+        let date = Self.bannerSyncDate
+        let state = SyncIndicatorState.error(.uploadFailed)
+        #expect(DirectionLiveSyncLine.derive(state: state, lastSync: date, online: true, working: false,
+                                             unconfirmedUpload: false, readFailed: true) == .error(lastSynced: date))
+        #expect(DirectionLiveSyncLine.derive(state: state, lastSync: date, online: true, working: false,
+                                             unconfirmedUpload: false, readFailed: true, refreshing: true) == .updating(lastSynced: date))
+    }
+
+    @Test func errorBannerActivatesTheShellRetry() async throws {
+        var retries = 0
+        let read = DirectionUnwiredContent(day: Self.bannerSyncDate, calendar: DirectionDetailFormat.utcCalendar,
+                                          staleSince: nil, requestID: nil)
+        let slot = VStack {
+            DirectionSyncBannerSlot()
+            DirectionReadStatus(state: .syncError, data: read, seconds: 0) { retries += 100 }
+        }
+            .environment(\.directionSyncHeader, DirectionSyncHeader(line: .error(lastSynced: nil), retry: { retries += 1 }))
+            .environment(\.locale, Locale(identifier: "en_GB"))
+            .presentedRoot()
+        try await HostedWindow.run(width: 393, height: 852, slot) { window in
+            try await window.wait("the error button") { window.nodes().contains { $0.identifier == DirectionCatchUpBanner.identifier } }
+            let banner = try #require(window.nodes().first { $0.identifier == DirectionCatchUpBanner.identifier })
+            #expect(banner.traits.contains(.button))
+            #expect(banner.label == "Couldn’t update · tap to try again")
+            #expect(window.node("Try again", exactly: true) == nil)
+            #expect(banner.frame.height >= 44 && banner.frame.width >= 44)
+            try #require(banner.activate())
+            #expect(retries == 1)
+        }
     }
 
     private nonisolated static let bannerSyncDate = Date(timeIntervalSince1970: 1_786_129_800) // 7 August 2026, 19:10 UTC
 
     @Test(arguments: [DirectionSyncLine.updating(lastSynced: bannerSyncDate), .catchingUp(syncedTo: bannerSyncDate, fraction: nil),
-                      .offline(lastSynced: bannerSyncDate), .error(lastSynced: bannerSyncDate)], [true, false])
-    func todayShowsExactlyOneSyncIndicatorInEveryState(line: DirectionSyncLine, sameDay: Bool) async throws {
+                      .offline(lastSynced: bannerSyncDate), .error(lastSynced: bannerSyncDate)])
+    func todayShowsExactlyOneSyncIndicatorInEveryState(line: DirectionSyncLine) async throws {
         let fixture = DirectionDeviceFixtures.device
         let content = DirectionUnwiredContent(day: fixture.day, calendar: DirectionDetailFormat.utcCalendar, staleSince: nil,
                                              requestID: nil, catchUp: DirectionCatchUpData(syncedTo: Self.bannerSyncDate))
-        let clock = TestClock(now: Self.bannerSyncDate.addingTimeInterval(sameDay ? 3_600 : 21_600))
         let utc = try #require(TimeZone(secondsFromGMT: 0))
         let today = DirectionToday(data: fixture.today, calendar: content.calendar,
                                    readStatus: DirectionReadStatus(state: .device, data: content, seconds: 0) {},
                                    showsEffort: false, catchUp: content.catchUp)
             .directionTabScroll()
-            .environment(\.directionSyncHeader, DirectionSyncHeader(line: line, now: clock.now))
+            .environment(\.directionSyncHeader, DirectionSyncHeader(line: line, now: { Self.bannerSyncDate }))
             .environment(\.locale, Locale(identifier: "en_GB"))
             .environment(\.timeZone, utc)
             .presentedRoot()
@@ -216,10 +267,10 @@ struct DirectionSyncLineTests {
             let banners = window.nodes().filter { $0.identifier == DirectionCatchUpBanner.identifier }
             #expect(banners.count == 1)
             let label = try #require(banners.first?.label)
-            #expect(label.contains("19:10"))
-            #expect(label.contains("7 Aug") == !sameDay)
+            #expect(label.contains("19:10") == (line.kind == .offline))
+            #expect(!label.contains("Aug"))
             let spoken = window.nodes().map(\.label)
-            for word in ["Updating", "You’re offline", "You're offline", "Couldn’t update", "Data catching up"] {
+            for word in ["Updating", "Offline", "Couldn’t update", "Catching up"] {
                 #expect(spoken.filter { $0.hasPrefix(word) }.count <= 1, "\(word) is said twice")
             }
         }
