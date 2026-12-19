@@ -384,7 +384,7 @@ final class BedtimePlanner {
 
     /// Whose a change or a pass is: the account (and demo data or not) and the store's contents when it was made. Work for
     /// an owner that isn't current any more (signed out, wiped, another account, a final 401) writes and schedules nothing.
-    struct Owner: Equatable {
+    struct Owner: Hashable {
         let account: AccountBinding
         let epoch: Int
     }

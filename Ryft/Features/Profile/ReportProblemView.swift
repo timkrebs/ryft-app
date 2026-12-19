@@ -37,11 +37,20 @@ enum ReportProblemLayout {
 ///   it), Done. Queued says it is saved on this iPhone and goes out once online: it never claims to have been sent.
 struct ReportProblemView: View {
     let model: ReportProblemModel
-    var context: ReportContext?
+    let context: ReportContext?
     /// "What's included" open from the start (previews).
-    var showsIncluded = false
+    let showsIncluded: Bool
     /// The message focused from the start, as after a tap on it: the bar's Done beside Send (previews).
-    var startsEditing = false
+    let startsEditing: Bool
+    @State private var owner: AccountBinding
+
+    init(model: ReportProblemModel, context: ReportContext? = nil, showsIncluded: Bool = false, startsEditing: Bool = false) {
+        self.model = model
+        self.context = context
+        self.showsIncluded = showsIncluded
+        self.startsEditing = startsEditing
+        _owner = State(initialValue: model.currentOwner)
+    }
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -155,9 +164,9 @@ struct ReportProblemView: View {
     /// after today's tenth report (the caption then says why; from AX1 at the page's end, with the footnote). It ends the
     /// editing first, so the bar is Send alone again while the report goes.
     private var sendButton: some View {
-        PillButton(Text("Send"), systemImage: PillButton.Icon.send, busy: model.sending) {
+        PillButton(Text("Send"), systemImage: PillButton.Icon.send, busy: model.sending) { [owner] in
             editing = false
-            await model.send()
+            await model.send(as: owner)
         }
         .disabled(!model.canSend && !model.sending)
         .accessibilityIdentifier("report.send")

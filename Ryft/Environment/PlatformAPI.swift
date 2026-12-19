@@ -472,11 +472,11 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     private var feedbackDays: [String] = []
 
     /// Runs before each report is taken (tests hold one open with it).
-    var beforeFeedback: (@Sendable (FeedbackPost) async -> Void)?
+    var beforeFeedback: (@Sendable (FeedbackPost) async throws -> Void)?
 
     func postFeedback(_ post: FeedbackPost) async throws {
         try enter("feedback")
-        await beforeFeedback?(post)
+        try await beforeFeedback?(post)
         let today = DayFormat.string(from: now())
         try lock.withLock {
             guard feedbackDays.filter({ $0 == today }).count < feedbackDailyLimit else {

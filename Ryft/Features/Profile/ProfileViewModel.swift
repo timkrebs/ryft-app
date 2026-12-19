@@ -739,6 +739,9 @@ final class ProfileViewModel {
 // MARK: - sync details
 
 private extension AccountBinding {
+    /// Demo reports belong to demo data even when a live session is signed in underneath.
+    var feedbackAccount: String? { demo ? "demo" : account }
+
     /// Check before touching local state and keep token fetches (including retries) on the opening account.
     @MainActor
     func perform(in env: AppEnvironment, _ action: @MainActor () async -> Void) async {
@@ -2884,12 +2887,13 @@ final class PersistentFeedbackQueue: FeedbackQueueStore {
     static let demoKey = "feedback.queue.demo"
 
     private let env: AppEnvironment
+    /// A delivery keeps the queue it started in, even if Demo data changes while it waits.
+    private let key: String
 
     init(env: AppEnvironment) {
         self.env = env
+        key = env.isDemo ? Self.demoKey : Self.key
     }
-
-    private var key: String { env.isDemo ? Self.demoKey : Self.key }
 
     func load() -> [QueuedFeedback] {
         env.persistence.document([QueuedFeedback].self, key: key) ?? []
@@ -2939,7 +2943,8 @@ final class ReportProblemModel {
     private let resources: @MainActor () -> [ReadResource: ResourceState]
     /// What the user wears (ids), while `devices.setup` is on; nil: not sent.
     private let trackers: @MainActor () -> [String]?
-    private let queue: FeedbackQueueStore
+    private let queueOverride: FeedbackQueueStore?
+    private var queue: FeedbackQueueStore { queueOverride ?? PersistentFeedbackQueue(env: env) }
 
     var message = ""
     var category: FeedbackCategory = .other
@@ -2970,12 +2975,12 @@ final class ReportProblemModel {
         self.resources = resources
         self.trackers = trackers
         self.sync = sync
-        self.queue = queue ?? PersistentFeedbackQueue(env: env)
+        queueOverride = queue
         reloadWaiting()
     }
 
-    /// Whose reports these are: the signed-in account, "demo" with demo data, `nil` signed out.
-    private var account: String? { env.isDemo ? "demo" : env.auth.accountID }
+    /// Captured when the form opens, before Send schedules its task.
+    var currentOwner: AccountBinding { AccountBinding(env) }
     /// Demo data: a report goes to the in-memory platform, and the sent state says so.
     var isDemo: Bool { stagedDemo ?? env.isDemo }
     /// Previews and screenshots run on demo data but show the live wording unless they ask.
@@ -3022,9 +3027,7 @@ final class ReportProblemModel {
     func accountChanged() {
         generation += 1
         staged = false
-        message = ""
-        category = .other
-        includeDiagnostics = false
+        clearDraft()
         context = nil
         result = nil
         resultDetails = nil
@@ -3063,52 +3066,51 @@ final class ReportProblemModel {
     // MARK: sending
 
     func send(as owner: AccountBinding) async {
-        await owner.perform(in: env) { await send() }
-    }
-
-    func send() async {
-        guard canSend else { return }
+        guard owner.isCurrent(in: env), canSend else { return }
         result = nil
         resultDetails = nil
         // Signed out there's no account to send it as, nor to keep it for.
-        guard let account else {
+        guard let account = owner.feedbackAccount else {
             result = .signedOut
             return
         }
         sending = true
         defer { sending = false }
-        let generation = generation, owner = AccountBinding(env)
+        let generation = generation, queue = queue
         let item = QueuedFeedback(payload(), account: account, queuedAt: env.clock.now())
         // Saved first: a report the app is closed on, or that meets no connection, isn't lost.
         let saved = queue.save(Array((queue.load() + [item]).suffix(Self.maxQueued)))
         reloadWaiting()
-        guard env.connectivity.isOnline else {
-            keepForLater(item, saved: saved)
-            return
-        }
+        // A concurrent flush must skip this item until settlement, including after the POST returns.
         inFlight.insert(item.id)
-        let delivery = await deliver(item)
-        inFlight.remove(item.id)
-        guard generation == self.generation, owner.isCurrent(in: env) else {
-            // The account changed meanwhile: what's left of it isn't the new account's.
-            dequeue(item)
-            return
-        }
+        defer { inFlight.remove(item.id) }
+        let delivery = env.connectivity.isOnline ? await deliver(item, as: owner) : .later
+        let outcome: Result
+        var refusal: Error?
         switch delivery {
         case .delivered:
-            dequeue(item)
-            finish(.sent)
+            outcome = .sent
         case .rateLimited(let error):
-            dequeue(item)
-            result = .rateLimited
-            resultDetails = error.diagnosticDetails
+            outcome = .rateLimited
+            refusal = error
         case .rejected(let error):
-            dequeue(item)
-            result = .rejected
-            resultDetails = error.diagnosticDetails
+            outcome = .rejected
+            refusal = error
         case .later:
-            keepForLater(item, saved: saved)
+            outcome = saved ? .queued : .saveFailed
         }
+
+        // Settle the original queue even if the form now belongs to another account or mode.
+        if outcome != .queued { dequeue(item, from: queue) }
+        reloadWaiting()
+        guard generation == self.generation else { return }
+        // Demo data can change without accountChanged clearing this draft.
+        let finished = outcome == .sent || outcome == .queued
+        if finished { clearDraft() }
+        guard owner.isCurrent(in: env) else { return }
+        if finished { env.analytics.track(.featureUsed(.problemReported)) }
+        result = outcome
+        resultDetails = refusal?.diagnosticDetails
     }
 
     /// Back online, or the app became active: what's queued for this account goes out, oldest first; another
@@ -3123,7 +3125,9 @@ final class ReportProblemModel {
             reloadWaiting()
         }
         var tried: Set<UUID> = []
-        while env.connectivity.isOnline, let account {
+        while env.connectivity.isOnline {
+            let owner = currentOwner, queue = queue
+            guard let account = owner.feedbackAccount else { return }
             let items = queue.load()
             if items.contains(where: { $0.account != account }) {
                 queue.save(items.filter { $0.account == account })
@@ -3134,12 +3138,13 @@ final class ReportProblemModel {
             guard let item = next else { return }
             tried.insert(item.id)
             inFlight.insert(item.id)
-            let delivery = await deliver(item)
-            inFlight.remove(item.id)
+            defer { inFlight.remove(item.id) }
+            let delivery = await deliver(item, as: owner)
             switch delivery {
-            case .delivered, .rejected: dequeue(item)
+            case .delivered, .rejected: dequeue(item, from: queue)
             case .rateLimited, .later: return
             }
+            guard owner.isCurrent(in: env) else { return }
         }
     }
 
@@ -3153,37 +3158,33 @@ final class ReportProblemModel {
         }
     }
 
-    private func deliver(_ item: QueuedFeedback) async -> Delivery {
-        do {
-            try await env.api.postFeedback(item.post)
-            return .delivered
-        } catch {
-            return Self.classify(error)
+    private func deliver(_ item: QueuedFeedback, as owner: AccountBinding) async -> Delivery {
+        guard owner.feedbackAccount == item.account else { return .later }
+        // A refused binding never enters the action. Like a cancelled token fetch it leaves the item for later.
+        var delivery = Delivery.later
+        await owner.perform(in: env) {
+            do {
+                try await env.api.postFeedback(item.post)
+                delivery = .delivered
+            } catch {
+                delivery = Self.classify(error)
+            }
         }
+        return delivery
     }
 
-    /// Queued, or, when it couldn't be saved, not kept at all (it mustn't go out after "Couldn't save").
-    private func keepForLater(_ item: QueuedFeedback, saved: Bool) {
-        if saved {
-            finish(.queued)
-        } else {
-            dequeue(item)
-            result = .saveFailed
-        }
-    }
-
-    /// Sent or queued: the next report starts fresh.
-    private func finish(_ outcome: Result) {
-        env.analytics.track(.featureUsed(.problemReported))
-        result = outcome
+    private func clearDraft() {
         message = ""
         category = .other
         includeDiagnostics = false
     }
 
-    private func dequeue(_ item: QueuedFeedback) {
-        queue.save(queue.load().filter { $0.id != item.id })
-        reloadWaiting()
+    private func dequeue(_ item: QueuedFeedback, from queue: FeedbackQueueStore) {
+        var items = queue.load()
+        if let index = items.firstIndex(where: { $0.id == item.id && $0.account == item.account }) {
+            items.remove(at: index)
+            queue.save(items)
+        }
     }
 
     /// The queue may have changed underneath (sign-out wipes it).

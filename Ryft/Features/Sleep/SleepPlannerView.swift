@@ -451,23 +451,39 @@ struct SleepScheduleView: View {
     }
 
     let planner: BedtimePlanner
-    var placement: Placement
-    /// Opened from Set up, and not left yet with nothing set up: leaving sets it up. Spent by the first leave, or once
-    /// there is a schedule.
-    @State private var setsUp: Bool
-    @State private var editor: BedtimeScheduleEditor
+    let placement: Placement
+    /// Only the opening owner asked for setup on leaving. Replacing the content never renews that request.
+    @State private var setupOwner: BedtimePlanner.Owner?
+
+    init(planner: BedtimePlanner, opening: Opening = .edit, placement: Placement = .pushed) {
+        self.planner = planner
+        self.placement = placement
+        _setupOwner = State(initialValue: opening == .setUp ? planner.owner : nil)
+    }
+
+    var body: some View {
+        SleepScheduleContent(planner: planner, placement: placement, editor: planner.editor, setupOwner: $setupOwner)
+            .id(planner.owner)
+    }
+
+    /// Under Turn off: what it removes and stops.
+    static var turnOffFooter: Text {
+        Text("Your wake times, goal and wind-down are removed from this iPhone, and the bedtime reminder and the wake-up alarm stop.",
+             comment: "Bedtime & wake: the footer under Turn off, what turning it off removes and stops.")
+    }
+}
+
+/// The planner shares one editor per owner. Each callback keeps that editor even if the page stays mounted.
+private struct SleepScheduleContent: View {
+    let planner: BedtimePlanner
+    let placement: SleepScheduleView.Placement
+    let editor: BedtimeScheduleEditor
+    @Binding var setupOwner: BedtimePlanner.Owner?
     @State private var confirmsTurnOff = false
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
-
-    init(planner: BedtimePlanner, opening: Opening = .edit, placement: Placement = .pushed) {
-        self.planner = planner
-        self.placement = placement
-        _setsUp = State(initialValue: opening == .setUp)
-        _editor = State(initialValue: planner.editor)
-    }
 
     private var draft: SleepSchedule { editor.draft }
 
@@ -495,11 +511,11 @@ struct SleepScheduleView: View {
         }
         .onAppear { editor.open() }
         .onDisappear {
-            editor.leave(settingUp: setsUp)
-            setsUp = false
+            editor.leave(settingUp: setupOwner == editor.owner)
+            setupOwner = nil
         }
         .onChange(of: planner.schedule != nil) { _, isSetUp in
-            if isSetUp { setsUp = false }
+            if isSetUp { setupOwner = nil }
         }
         .analyticsScreen(.sleepSchedule)
     }
@@ -654,7 +670,7 @@ struct SleepScheduleView: View {
     /// page's last line says there is no Save button.
     @ViewBuilder private var last: some View {
         if planner.schedule != nil || editor.isTurningOff {
-            GroupedCard(footer: Self.turnOffFooter) {
+            GroupedCard(footer: SleepScheduleView.turnOffFooter) {
                 GroupedRow.destructive(Text("Turn off Bedtime & wake"), busy: editor.isTurningOff, identifier: "schedule.turnOff") {
                     confirmsTurnOff = true
                 }
@@ -677,15 +693,10 @@ struct SleepScheduleView: View {
                          comment: "Footer at the end of Bedtime & wake: there is no Save button."))
     }
 
-    /// Under Turn off: what it removes and stops.
-    static var turnOffFooter: Text {
-        Text("Your wake times, goal and wind-down are removed from this iPhone, and the bedtime reminder and the wake-up alarm stop.",
-             comment: "Bedtime & wake: the footer under Turn off, what turning it off removes and stops.")
-    }
-
     private func turnOff() {
         Task {
             await editor.turnOff()
+            guard editor.owner == planner.owner else { return }
             switch placement {
             case .pushed: dismiss()
             // Nothing to go back to: the page stays, not set up, and takes changes again.
