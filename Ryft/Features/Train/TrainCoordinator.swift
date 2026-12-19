@@ -23,7 +23,7 @@ final class TrainCoordinator {
     var live: SessionController?
     /// A workout `open` presents once the start sheet has gone, not `live` yet. The wipe, the demo's discard and an
     /// account change let go of it as they do of `live`: it never appears over rows they deleted, or after its account.
-    @ObservationIgnored private(set) var opening: SessionController?
+    private(set) var opening: SessionController?
     @ObservationIgnored private(set) var presenting: Task<Void, Never>?
     /// Shown after Finish, over whatever screen the user returns to.
     var summary: FinishSummary?

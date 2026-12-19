@@ -271,28 +271,37 @@ struct DirectionLiveHostedTests {
         window.presentedNodes()?.contains { $0.identifier == "direction.whatsNew.continue" } == true
     }
 
-    @Test func startWorkoutInQuickAddOpensTheDirectionStartSheet() async throws {
-        let rig = Rig(extraFlags: [.trainEnabled: true], isolatedTrain: true)
+    @Test(arguments: [false, true])
+    func quickAddWorkoutUsesHistoryWhenThereIsNoPlan(hasHistory: Bool) async throws {
+        let now = Date(timeIntervalSince1970: 1_768_435_200)
+        let previous = TrainSession(id: UUID(), title: "Earlier workout", startedAt: now.addingTimeInterval(-3600),
+                                    endedAt: now.addingTimeInterval(-1800), status: .completed, exercises: [])
+        let source = hasHistory ? MockTrainSource(history: { [previous] }) : MockTrainSource(start: .empty)
+        try await source.pauseEnrollment()
+        let api = MockPlatformAPI(train: source)
+        let rig = Rig(api: api, extraFlags: [.trainEnabled: true], now: now, isolatedTrain: true)
+        defer { rig.train.live?.stop() }
+        try #require(await eventually { rig.auth.isSignedIn })
         await rig.screens.onboarding.check()
         try await rig.withWindow(DirectionLiveRoot()) { window in
-            try await window.wait("the Quick Add button is visible") { Self.node("direction.quick-add", in: window) != nil }
-            try #require(Self.node("direction.quick-add", in: window)?.activate() == true)
-            let start = "direction.quick.start"
-            try await window.wait("Quick Add presents Start workout") {
-                window.presentedNodes()?.contains { $0.identifier == start && $0.isEnabled } == true
-            }
-            try #require(window.presentedNodes()?.first { $0.identifier == start }?.activate() == true)
+            try await tapLive("direction.quick-add", in: window)
+            try #require(rig.train.library.today == nil && rig.train.library.cachedSessions().isEmpty)
+            try await tapLive("direction.quick.start", in: window)
 
-            let title = String(localized: "workout_start", table: "Direction")
-            try await window.wait("the Direction start sheet replaces Quick Add") {
-                guard let nodes = window.presentedNodes() else { return false }
-                return nodes.contains { $0.label == title && $0.traits.contains(.header) }
-                    && nodes.contains { $0.identifier == "direction.workout.startPlan" }
-                    && nodes.contains { $0.identifier == "direction.workout.repeatLast" }
-                    && nodes.contains { $0.identifier == "direction.workout.startEmpty" && $0.isEnabled }
-                    && !nodes.contains { $0.identifier == start }
+            if hasHistory {
+                try await window.wait("Quick Add offers the workout loaded from history") {
+                    Self.liveNode("direction.workout.repeatLast", in: window)?.label.contains(previous.title) == true
+                        && Self.liveNode("direction.workout.startEmpty", in: window)?.isEnabled == true
+                }
+                #expect(Self.liveNode("direction.workout.startPlan", in: window) == nil)
+                #expect(!rig.train.showsStart && rig.train.live == nil)
+            } else {
+                try await window.wait("Quick Add opens the empty workout without choosing an option") {
+                    Self.liveNode("direction.workout.addExercise", in: window)?.isEnabled == true
+                }
+                #expect(Self.liveNode("direction.workout.startEmpty", in: window) == nil)
+                #expect(!rig.train.showsStart && rig.train.live?.exercises.isEmpty == true)
             }
-            #expect(!rig.train.showsStart && rig.train.live == nil)
         }
     }
 
@@ -2247,7 +2256,7 @@ struct DirectionLiveHostedTests {
         let missing = language == "en" ? "Not available" : "Nicht verfügbar"
         let partial = language == "en" ? "Partial day" : "Tag noch nicht vollständig"
         let calibration = language == "en" ? "Calibrating" : "Kalibrierung"
-        let offline = language == "en" ? "You're offline" : "Du bist offline"
+        let offline = "Offline"
         let tabs = DirectionLiveTabs().directionPresented().environment(\.locale, locale)
         try await rig.withWindow(tabs) { window in
             // Tabs the shell keeps alive off screen carry their own banner, and the shell's tree lists the visible page's
@@ -2317,14 +2326,19 @@ struct DirectionLiveHostedTests {
         try await rig.withWindow(root) { window in
             try await openLive(page, in: window, rig: rig)
             let old = page.accountAMarker
-            try await window.wait("account A's rendered value") { Self.hasLiveText(old, in: window) }
+            let hrvRow = page == .appleHealth ? "Heart rate variability" : nil
+            try await window.wait("account A's rendered value") { Self.hasLiveText(old, onRow: hrvRow, in: window) }
             let next = Session.preview(id: UUID())
+            let nextUser = User(id: next.user.id, name: "Account B", tz: "Etc/UTC", maxHr: 180, sleepBaseMin: 480,
+                                sources: [UserSource(name: "Account B sensor", bundleId: nil, kinds: [.sleep], lastSeen: rig.clock.now())])
+            // The default mock response also reports HRV. Every B response in this test must differ from A's.
+            rig.api.meAnswer = nextUser
             rig.client.emit(.signedIn, next)
             try await window.wait("account B is signed in") { rig.auth.accountID == next.user.id.uuidString }
-            #expect(rig.state.today == nil, "The account wipe removes A's day before B is published")
-            #expect(rig.state.user == nil, "The account wipe removes A's sources before B is published")
+            try #require(rig.state.today == nil, "The account wipe removes A's day before B is published")
+            try #require(rig.state.user == nil, "The account wipe removes A's sources before B is published")
             try await window.wait("account B no longer renders account A's value on \(page.rawValue)") {
-                !Self.hasLiveText(old, in: window)
+                !Self.hasLiveText(old, onRow: hrvRow, in: window)
             }
         }
     }
@@ -2561,8 +2575,10 @@ struct DirectionLiveHostedTests {
         (window.presentedNodes() ?? window.nodes()).first { $0.identifier == id }
     }
 
-    private static func hasLiveText(_ text: String, in window: HostedWindow) -> Bool {
-        (window.presentedNodes() ?? window.nodes()).contains { $0.label.contains(text) || $0.value?.contains(text) == true }
+    private static func hasLiveText(_ text: String, onRow row: String? = nil, in window: HostedWindow) -> Bool {
+        (window.presentedNodes() ?? window.nodes()).contains { node in
+            (row.map { node.label.hasPrefix($0) } ?? true) && (node.label.contains(text) || node.value?.contains(text) == true)
+        }
     }
 
     private static func node(_ id: String, in window: HostedWindow) -> HostedWindow.Node? {

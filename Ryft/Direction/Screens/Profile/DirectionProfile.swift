@@ -74,6 +74,8 @@ private struct DirectionProfileContent: View {
                     root
                 }
             }
+            // The cover header's banner sits beside the scroll view that owns the pull.
+            .environment(\.directionPullTarget, .profile)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Destination.self) { destination in
                 Group {

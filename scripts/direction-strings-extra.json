@@ -582,7 +582,11 @@
     },
     "no_night_instruction": {
       "en": "Wear your device tonight, or check in for an estimate.",
-      "de": "Trag dein Gerät heute Nacht oder mach einen Check-in für eine Schätzung."
+      "de": "Trag dein Gerät heute Nacht oder mach den Check-in für eine Schätzung."
+    },
+    "no_night_wear_device": {
+      "en": "Wear your device tonight.",
+      "de": "Trag dein Gerät heute Nacht."
     },
     "omega_3": {
       "en": "Omega-3",
@@ -868,6 +872,22 @@
       "en": "Switch",
       "de": "Schalter"
     },
+    "sync_banner_catching_up": {
+      "en": "Catching up",
+      "de": "Wird nachgeladen"
+    },
+    "sync_banner_catching_up_progress": {
+      "en": "Catching up %1$@",
+      "de": "Wird nachgeladen %1$@"
+    },
+    "sync_banner_offline": {
+      "en": "Offline",
+      "de": "Offline"
+    },
+    "sync_banner_retry": {
+      "en": "Couldn’t update · tap to try again",
+      "de": "Nicht aktualisiert · tippe zum Wiederholen"
+    },
     "sync_banner_updating": {
       "en": "Updating",
       "de": "Wird aktualisiert"
@@ -915,6 +935,14 @@
     "time_in_bed" : {
       "en" : "Time in bed",
       "de" : "Zeit im Bett"
+    },
+    "today_updating_scores": {
+      "en": "Updating your scores",
+      "de": "Deine Werte werden aktualisiert"
+    },
+    "today_waiting_for_sleep": {
+      "en": "Waiting for last night’s sleep",
+      "de": "Warten auf die Schlafdaten der letzten Nacht"
     },
     "train_activity_effort": {
       "en": "RPE %1$@",
@@ -1048,6 +1076,26 @@
       "en": "Welcome to the RYFT beta",
       "de": "Willkommen in der RYFT Beta"
     },
+    "workout_exercise_list_hint": {
+      "en": "Shows all exercises.",
+      "de": "Zeigt alle Übungen."
+    },
+    "workout_open_exercise_hint": {
+      "en": "Opens this exercise.",
+      "de": "Öffnet diese Übung."
+    },
+    "workout_running_hint": {
+      "en": "Opens the workout.",
+      "de": "Öffnet das Workout."
+    },
+    "workout_running_label": {
+      "en": "Workout running, %1$@, %2$@.",
+      "de": "Workout läuft, %1$@, %2$@."
+    },
+    "workout_exercises_added": {
+      "en": "2 exercises added",
+      "de": "2 Übungen hinzugefügt"
+    },
     "workout_add": {
       "en": "Add",
       "de": "Hinzufügen"
@@ -1059,6 +1107,10 @@
     "workout_add_exercise": {
       "en": "Add exercise",
       "de": "Übung hinzufügen"
+    },
+    "workout_add_failed": {
+      "en": "Couldn’t add the exercises. Try again.",
+      "de": "Übungen konnten nicht hinzugefügt werden. Versuche es erneut."
     },
     "workout_add_set": {
       "en": "Add set",
@@ -1096,9 +1148,21 @@
       "en": "No exercise matches. Create it as a custom exercise.",
       "de": "Keine passende Übung. Lege eine eigene Übung an."
     },
+    "workout_catalog_no_results": {
+      "en": "No exercise matches.",
+      "de": "Keine passende Übung."
+    },
     "workout_catalog_offline": {
       "en": "Offline. Showing your saved exercise library.",
       "de": "Offline. Du siehst deine gespeicherten Übungen."
+    },
+    "workout_catalog_refresh_failed": {
+      "en": "Couldn’t refresh workout data.",
+      "de": "Die Workout-Daten konnten nicht aktualisiert werden."
+    },
+    "workout_catalog_unavailable": {
+      "en": "No exercises available.",
+      "de": "Es sind keine Übungen verfügbar."
     },
     "workout_character_count": {
       "en": "%lld of 500",
@@ -1315,6 +1379,10 @@
     "workout_paused": {
       "en": "Paused",
       "de": "Pausiert"
+    },
+    "workout_plan_estimated_info": {
+      "en": "%1$@ · %2$@ · about %3$lld min",
+      "de": "%1$@ · %2$@ · ca. %3$lld min"
     },
     "workout_plan_info": {
       "en": "%1$@ · %2$@",

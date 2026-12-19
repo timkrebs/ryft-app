@@ -22,6 +22,7 @@ struct DirectionToday: View {
     private let openFocus: ((DirectionFocusMetric) -> Void)?
     private let closeWelcome: (() -> Void)?
     private let isVisible: Bool
+    private let noNight: DirectionNoNightDay?
 
     init(data: DirectionTodayData, states: DirectionStateData, state: DirectionScreenState, showsAnnouncement: Bool = false,
          actions: DirectionTodayActions = DirectionTodayActions()) {
@@ -37,11 +38,12 @@ struct DirectionToday: View {
         openFocus = nil
         closeWelcome = nil
         isVisible = true
+        noNight = nil
     }
 
     init(data: DirectionTodayData, calendar: Calendar, readStatus: DirectionReadStatus, showsEffort: Bool,
          catchUp: DirectionCatchUpData? = nil, openFocus: ((DirectionFocusMetric) -> Void)? = nil,
-         closeWelcome: (() -> Void)? = nil, isVisible: Bool = true) {
+         closeWelcome: (() -> Void)? = nil, isVisible: Bool = true, noNight: DirectionNoNightDay? = nil) {
         self.data = data
         self.calendar = calendar
         self.readStatus = readStatus
@@ -50,6 +52,7 @@ struct DirectionToday: View {
         self.openFocus = openFocus
         self.closeWelcome = closeWelcome
         self.isVisible = isVisible
+        self.noNight = noNight
         states = nil
         state = .device
         showsAnnouncement = false
@@ -72,7 +75,15 @@ struct DirectionToday: View {
         DirectionTabPage(.today, day: data.day, calendar: calendar, status: status, catchUp: catchUp) {
             VStack(spacing: DirectionSpacing.cardGap) {
                 if let readStatus { readStatus }
-                if let states { briefing(states) } else { liveBriefing }
+                if let noNight, [.due, .saved, .waiting].contains(noNight.checkIn) {
+                    DirectionCheckInBanner(status: noNight.checkIn, identifier: "direction.today.checkIn")
+                } else if let states {
+                    briefing(states)
+                } else if noNight == nil {
+                    liveBriefing
+                } else if !data.briefingSubtitle.isEmpty {
+                    morningBriefing
+                }
                 // 116:494 has no calibrating or date line: Today shows today only (round 4). Calibration is the state
                 // frame 137:1701, and the Recovery detail keeps its progress title.
                 if data.partial { Text("live_partial_day", tableName: "Direction").directionText(.label) }
@@ -86,7 +97,9 @@ struct DirectionToday: View {
                 }
                 DirectionTodayTileLayout(stacked: typeSize.isAccessibilitySize, minimumHeight: minimumTileHeight) {
                     Group {
-                        if state == .calibrating, let states {
+                        if let noNight {
+                            DirectionTodayNoNightRecovery(input: noNight, minimumHeight: minimumTileHeight)
+                        } else if state == .calibrating, let states {
                             DirectionCalibratingScore(night: states.calibrationNight, nights: states.calibrationNights)
                         } else {
                             let comparison = state == .offline || state == .syncError
@@ -98,9 +111,7 @@ struct DirectionToday: View {
                     DirectionTodayScores(data: data, recovery: false, prototype: states != nil)
                         .directionRoute(Self.strainRoute, id: "direction.today.strain")
                 }
-                DirectionTodaySleep(night: data.night, dayCaption: data.measurementDayCaption, prototype: states != nil,
-                                    noNight: data.noNight)
-                    .directionRoute(DirectionTodaySleep.route(data.noNight, night: data.night), id: "direction.today.sleep")
+                sleep
                 if states != nil || data.focus != nil { focus }
                 if showsEffort {
                     DirectionSettingsRow("live_effort", accessory: .chevron { open(.effort) })
@@ -122,6 +133,22 @@ struct DirectionToday: View {
                 .accessibilityIdentifier("direction.today.checkin")
         } else if !data.briefingSubtitle.isEmpty {
             morningBriefing
+        }
+    }
+
+    @ViewBuilder private var sleep: some View {
+        if let noNight, !data.night.hasMeasurements {
+            if let duration = noNight.enteredSleep {
+                let night = DirectionNightData(score: nil, duration: duration, bedBy: data.night.bedBy, ticks: [], stages: [], estimated: true)
+                DirectionTodaySleep(night: night, prototype: false)
+                    .directionRoute(.addSleep, id: "direction.today.sleep")
+            } else {
+                DirectionTodayNoNightSleep().directionRoute(.addSleep, id: "direction.today.sleep")
+            }
+        } else {
+            DirectionTodaySleep(night: data.night, dayCaption: data.measurementDayCaption, prototype: states != nil,
+                                noNight: data.noNight)
+                .directionRoute(DirectionTodaySleep.route(data.noNight, night: data.night), id: "direction.today.sleep")
         }
     }
 
@@ -232,6 +259,98 @@ struct DirectionToday: View {
     }
 }
 
+struct DirectionTodayNoNightRecovery: View {
+    let input: DirectionNoNightDay
+    let minimumHeight: CGFloat
+    @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        DirectionCard {
+            VStack(alignment: .leading, spacing: 0) {
+                if let score = input.estimate {
+                    estimate(score)
+                } else {
+                    title.frame(minHeight: DirectionTodayMetrics.noNightTitleSlot, alignment: .topLeading)
+                    VStack(alignment: .leading, spacing: DirectionTodayMetrics.noNightCopyGap) {
+                        Text("no_night_data", tableName: "Direction").directionText(.headline)
+                        Text(input.offersCheckIn ? "no_night_instruction" : "no_night_wear_device", tableName: "Direction")
+                            .directionText(.caption)
+                            .foregroundStyle(DirectionColor.muted)
+                    }
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.leading, DirectionTodayMetrics.noNightInset)
+            .padding(.trailing, input.estimate == nil ? DirectionTodayMetrics.noNightInset : DirectionSurfaceMetrics.tileGap)
+            .padding(.top, DirectionTodayMetrics.noNightTitleTop)
+            .padding(.bottom, DirectionTodayMetrics.scoreTop)
+            .frame(maxWidth: .infinity, minHeight: minimumHeight, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var title: some View {
+        Text("recovery", tableName: "Direction").directionText(.bodyMStrong)
+    }
+
+    private func estimate(_ score: Int) -> some View {
+        let stack = typeSize.isAccessibilitySize
+        let heading = stack ? AnyLayout(VStackLayout(alignment: .leading, spacing: DirectionTodayMetrics.noNightCopyGap))
+            : AnyLayout(HStackLayout(spacing: DirectionSurfaceMetrics.lineGap))
+        return VStack(alignment: .leading, spacing: 0) {
+            heading {
+                title
+                if !stack { Spacer(minLength: 0) }
+                DirectionCheckInBadge(title: "estimate", minimumWidth: DirectionNoDeviceMetrics.estimateWidth)
+            }
+            .frame(minHeight: DirectionTodayMetrics.estimateTitleSlot, alignment: .top)
+            Text(String(DirectionDetailFormat.integer(score, locale: locale)))
+                .directionText(.scoreXL)
+                .padding(.leading, -DirectionTodayMetrics.scoreOutset)
+                .frame(minHeight: stack ? nil : DirectionTodayMetrics.estimateScoreSlot, alignment: .topLeading)
+            Text("from_your_check_in_last_night_and_recent_tra", tableName: "Direction")
+                .directionText(.caption)
+                .foregroundStyle(DirectionColor.muted)
+        }
+    }
+}
+
+private struct DirectionTodayNoNightSleep: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        DirectionCard {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("sleep", tableName: "Direction").directionText(.cardTitle)
+                    .frame(minHeight: DirectionTodayMetrics.noNightSleepTitleSlot, alignment: .topLeading)
+                if typeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.iconGap) {
+                        reason
+                        DirectionAddSleepPill()
+                    }
+                } else {
+                    HStack(spacing: DirectionSurfaceMetrics.iconGap) {
+                        reason
+                        Spacer(minLength: 0)
+                        DirectionAddSleepPill()
+                    }
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, DirectionTodayMetrics.cardInset)
+            .padding(.vertical, DirectionSpacing.cardPadding)
+            .frame(minHeight: DirectionTodayMetrics.noNightSleepHeight, alignment: .topLeading)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var reason: some View {
+        Text("no_sleep_recorded", tableName: "Direction").directionText(.bodyMMedium)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// Give each tile the same width before measuring it, then use one height for both surfaces.
 private struct DirectionTodayTileLayout: Layout {
     let stacked: Bool
@@ -285,6 +404,39 @@ private struct DirectionTodayFocusPreview: View {
 
 #Preview("Today · HRV without a goal") {
     DirectionTodayFocusPreview(basedOnGoals: false)
+}
+
+#Preview("Recovery tile without a night") {
+    DirectionTodayNoNightRecovery(input: .init(checkIn: .due, estimate: nil), minimumHeight: DirectionTodayMetrics.scoreHeight)
+        .frame(width: (DirectionStateMetrics.referenceWidth - 2 * DirectionSpacing.cardPadding - DirectionSpacing.cardGap) / 2)
+        .padding()
+        .background(DirectionColor.cloud)
+        .directionPresented()
+}
+
+#Preview("Sleep tile without a night") {
+    DirectionTodayNoNightSleep()
+        .padding()
+        .background(DirectionColor.cloud)
+        .directionPresented()
+}
+
+#Preview("Tracker Today without a night") { trackerNoNightPreview(.init(checkIn: .due, estimate: nil)) }
+
+#Preview("Tracker Today after check-in") { trackerNoNightPreview(.init(checkIn: .saved, estimate: 68)) }
+
+@MainActor private func trackerNoNightPreview(_ noNight: DirectionNoNightDay) -> some View {
+    let fixture = DirectionDeviceFixtures.device.today
+    let night = DirectionNightData(score: nil, duration: nil, bedBy: nil, ticks: [], stages: [])
+    let data = DirectionTodayData(day: fixture.day, recovery: nil, strain: fixture.strain, strainTarget: fixture.strainTarget,
+                                  hrv: fixture.hrv, hrvDelta: fixture.hrvDelta, comparisonDays: fixture.comparisonDays,
+                                  hrvBars: fixture.hrvBars, night: night)
+    let read = DirectionUnwiredContent(day: data.day, calendar: DirectionDetailFormat.utcCalendar, staleSince: nil, requestID: nil)
+    return DirectionToday(data: data, calendar: read.calendar, readStatus: DirectionReadStatus(state: .device, data: read, seconds: 0) {},
+                          showsEffort: false, noNight: noNight)
+        .directionTabScroll()
+        .environment(\.directionProfileInitials, DirectionProfileFixtures.data.initials)
+        .directionPresented()
 }
 
 #Preview("Today loaded") {
@@ -349,7 +501,7 @@ private struct DirectionTodayFocusPreview: View {
             DirectionSecondaryButton("continue") { index = (index + 1) % states.count }
                 .padding(.horizontal, DirectionSpacing.controlPadding)
         }
-        .environment(\.directionSyncHeader, DirectionSyncHeader(line: states[index]))
+        .environment(\.directionSyncHeader, DirectionSyncHeader(line: states[index], now: { updatedAt }))
         .environment(\.timeZone, content.calendar.timeZone)
         .directionPresented()
 }

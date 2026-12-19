@@ -62,7 +62,8 @@ struct DirectionDetailPage<Content: View>: View {
     var body: some View {
         Group {
             if isBackdrop {
-                pageContent
+                // The glass samples this copy: it lays out like the page, so the same pull hides its "Updating".
+                pageContent.environment(\.directionPullTarget, refresh)
             } else {
                 ScrollView {
                     pageContent.background {

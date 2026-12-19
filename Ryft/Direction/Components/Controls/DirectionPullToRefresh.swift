@@ -4,11 +4,23 @@ enum DirectionRefreshTarget: Equatable {
     case today, recovery, sleep, effort, health, train, profile, profileBody, devices, appleHealth
 }
 
-/// The live adapter calls `started` only when it admits the pull.
-typealias DirectionRefreshAction = @MainActor (DirectionRefreshTarget, @MainActor () -> Void) async -> Void
+enum DirectionRefreshSource: Equatable {
+    case pull, accessibility
+}
+
+/// The live adapter calls `started` only when it admits the refresh.
+typealias DirectionRefreshAction = @MainActor (DirectionRefreshTarget, DirectionRefreshSource, @MainActor () -> Void) async -> Void
 
 extension EnvironmentValues {
     @Entry var directionRefresh: DirectionRefreshAction?
+    /// The pull that owns this page's system spinner: set by `directionPullToRefresh` for the scroll's content, and by a
+    /// page whose banner sits beside its scroll view. The banner hides its routine "Updating" only on that page.
+    @Entry var directionPullTarget: DirectionRefreshTarget?
+    #if DEBUG
+    typealias DirectionRefreshHapticProbe = @MainActor (Int) -> Void
+    @Entry var directionRefreshHapticProbe: DirectionRefreshHapticProbe?
+    #endif
+
     /// The pull's refresh for VoiceOver, set by `directionPullToRefresh` for the page inside it: its title offers it as
     /// the "Refresh" action (a scroll view's own actions aren't reachable as an element).
     @Entry var directionRefreshNow: DirectionRefreshNow?
@@ -43,46 +55,76 @@ private struct DirectionRefreshAccessibilityAction: ViewModifier {
 
 struct DirectionPullToRefresh: ViewModifier {
     @Environment(\.directionRefresh) private var refresh
-    @State private var pastThreshold = false
+    #if DEBUG
+    @Environment(\.directionRefreshHapticProbe) private var hapticProbe
+    #endif
+    @State private var gate = DirectionPullGate()
     @State private var requesting = false
-    @State private var haptic = false
+    @State private var haptic = 0
     let target: DirectionRefreshTarget?
 
     func body(content: Content) -> some View {
         if let refresh, let target {
             content
-                .environment(\.directionRefreshNow, DirectionRefreshNow { start(refresh, target: target, haptic: false) })
+                .environment(\.directionPullTarget, target)
+                .environment(\.directionRefreshNow, DirectionRefreshNow {
+                    guard !requesting else { return }
+                    Task { await request(refresh, target: target, source: .accessibility) }
+                })
                 .scrollBounceBehavior(.always, axes: .vertical)
-                .onScrollGeometryChange(for: Bool.self) { geometry in
-                    Self.isPastThreshold(geometry)
-                } action: { _, pastThreshold in
-                    self.pastThreshold = pastThreshold
-                }
-                .onScrollPhaseChange { old, new, context in
-                    guard pastThreshold, Self.isRelease(from: old, to: new, geometry: context.geometry) else { return }
-                    start(refresh, target: target, haptic: true)
-                }
+                .onScrollPhaseChange { _, phase in gate.update(phase) }
+                .refreshable { await request(refresh, target: target, source: .pull) }
                 .sensoryFeedback(.impact(weight: .light), trigger: haptic)
         } else {
             content
         }
     }
 
-    static func isRelease(from old: ScrollPhase, to new: ScrollPhase, geometry: ScrollGeometry) -> Bool {
-        old == .interacting && (new == .idle || new == .decelerating) && isPastThreshold(geometry)
-    }
-
-    private static func isPastThreshold(_ geometry: ScrollGeometry) -> Bool {
-        geometry.contentOffset.y + geometry.contentInsets.top <= -DirectionSpacing.refreshPull
-    }
-
-    private func start(_ refresh: @escaping DirectionRefreshAction, target: DirectionRefreshTarget, haptic: Bool) {
+    private func request(_ refresh: DirectionRefreshAction, target: DirectionRefreshTarget, source: DirectionRefreshSource) async {
         guard !requesting else { return }
         requesting = true
-        Task {
-            defer { requesting = false }
-            await refresh(target) { if haptic { self.haptic.toggle() } }
+        defer { requesting = false }
+        if source == .pull {
+            haptic += 1
+            #if DEBUG
+            hapticProbe?(haptic)
+            #endif
+            await gate.waitForRelease()
+            guard !Task.isCancelled else { return }
         }
+        await refresh(target, source) {}
+    }
+}
+
+/// A system refresh can trigger during the drag. Only the coalesced request waits here.
+@MainActor
+final class DirectionPullGate {
+    private var interacting = false
+    private var waiter: (id: UUID, continuation: CheckedContinuation<Void, Never>)?
+
+    func update(_ phase: ScrollPhase) {
+        interacting = phase == .interacting
+        if !interacting { resume() }
+    }
+
+    func waitForRelease() async {
+        while interacting && !Task.isCancelled {
+            let id = UUID()
+            await withTaskCancellationHandler {
+                await withCheckedContinuation { continuation in
+                    waiter = (id, continuation)
+                }
+            } onCancel: {
+                Task { @MainActor in
+                    if self.waiter?.id == id { self.resume() }
+                }
+            }
+        }
+    }
+
+    private func resume() {
+        waiter?.continuation.resume()
+        waiter = nil
     }
 }
 
@@ -95,7 +137,7 @@ struct DirectionPullToRefresh: ViewModifier {
             .padding(DirectionSpacing.cardPadding)
     }
     .directionPullToRefresh(.today)
-    .environment(\.directionRefresh) { _, started in
+    .environment(\.directionRefresh) { _, _, started in
         started()
         try? await Task.sleep(for: .seconds(1))
     }
