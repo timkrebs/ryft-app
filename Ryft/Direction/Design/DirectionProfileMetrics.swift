@@ -3,6 +3,7 @@ import SwiftUI
 enum DirectionProfileMetrics {
     // 134:1268 and 134:1384. Heading-to-card and card-to-heading distances are shared.
     static let contentTop: CGFloat = 8
+    static let closeDuration: TimeInterval = 0.28
     static let sectionGap: CGFloat = 18
     static let headingSlot: CGFloat = 24
     static let detailSectionGap: CGFloat = 20

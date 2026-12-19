@@ -100,28 +100,35 @@ final class ScreenModels {
         }
         // Every upload waits for the same rule, per path and kind of write (ADR 0008): consent to the policy in force,
         // known and fresh, and no enforced invite gate; a DELETE only the invite gate. Until these lines run the two
-        // outboxes' gates are closed.
-        sync.gate = { [onboarding] in onboarding.uploadGate(for: .healthKit) }
-        state.env.uploader.gate = { [onboarding] in onboarding.uploadGate(for: .activities, write: $0) }
+        // outboxes' gates are closed. Close them again if the screens go away: nil means permission to upload.
+        let uploadGate: @MainActor (UploadPath, UploadWrite) -> UploadGate? = { [weak onboarding] path, write in
+            guard let onboarding else { return .gate(.consentRequired) }
+            return onboarding.uploadGate(for: path, write: write)
+        }
+        sync.gate = { uploadGate(.healthKit, .data) }
+        state.env.uploader.gate = { uploadGate(.activities, $0) }
         if let trainSync {
-            trainSync.gate = { [onboarding] in onboarding.uploadGate(for: .train, write: $0) }
+            trainSync.gate = { uploadGate(.train, $0) }
             trainSync.revalidatePolicy = { [consent = state.env.consent] in try await consent.revalidate() }
         }
         // Train's reads while an account's wipe is owed (RFT-124, Codex round 6): that account's own session sees its
         // rows, Demo only Demo's, anyone else nothing (`TrainStore.ReadScope`).
-        store.readScope = { [env = state.env] in
-            TrainStore.ReadScope.resolve(owed: env.auth.owedWipe, demo: env.isDemo, account: env.auth.accountID,
-                                         demoSessions: TrainStore.listedDemoSessions())
+        // Only the shared preview fixtures are read between graphs, without an account or a wipe ledger.
+        let sharedPreview = store !== state.env.persistence && store === TrainPreview.store
+        store.readScope = { [weak env = state.env] in
+            guard let env else { return sharedPreview ? .everything : .nothing }
+            return TrainStore.ReadScope.resolve(owed: env.auth.owedWipe, demo: env.isDemo, account: env.auth.accountID,
+                                                demoSessions: TrainStore.listedDemoSessions())
         }
         trainImport = TrainImportUploader(env: state.env, library: library, coordinator: coordinator)
-        trainImport.gate = { [onboarding] in onboarding.uploadGate(for: .trainImport, write: $0) }
-        state.env.recoveryGate = { [onboarding] in onboarding.uploadGate(for: .recovery, write: $0) }
-        state.env.hydrationGate = { [onboarding] in onboarding.uploadGate(for: .hydration, write: $0) }
-        state.env.nutritionDiaryGate = { [onboarding] in onboarding.uploadGate(for: .nutritionDiary) }
-        state.env.mealPhotoGate = { [onboarding] in onboarding.uploadGate(for: .mealPhoto) }
+        trainImport.gate = { uploadGate(.trainImport, $0) }
+        state.env.recoveryGate = { uploadGate(.recovery, $0) }
+        state.env.hydrationGate = { uploadGate(.hydration, $0) }
+        state.env.nutritionDiaryGate = { uploadGate(.nutritionDiary, .data) }
+        state.env.mealPhotoGate = { uploadGate(.mealPhoto, .data) }
         // The launch check's sync status reaches the sync (an operator's re-sync request), with when it was asked for: the
         // sync's ledger counts from then (code review round 2, 9).
-        onboarding.statusReceived = { [sync] in sync.receive($0, requestedAt: $1) }
+        onboarding.statusReceived = { [weak sync] in sync?.receive($0, requestedAt: $1) }
         // A step's failure, its sentence and request ID (Profile → Privacy shows them), is the side's: it goes with the
         // account-state forgetters, so the Demo data switch takes it both ways (an account change's `switchAccount` does too).
         state.forgetsAccountState { [weak onboarding] in onboarding?.clearError() }
@@ -231,7 +238,7 @@ final class ScreenModels {
         state.forgetsAccountState { [weak myDay] in myDay?.forget() }
         // A confirmed activity or night: into the read model, and its days rescored through the sync pipeline.
         state.env.uploader.connect(repository: state.repository, coordinator: coordinator)
-        insights = InsightsViewModel(state: state, journal: journal)
+        insights = InsightsViewModel(state: state, journal: journal, offerAgeConsent: { [onboarding] in onboarding.offerConsent() })
         // So is the range Insights loaded: the next side's cards wait for their own read (outlines).
         state.forgetsAccountState { [weak insights] in insights?.forget() }
         router = DeepLinkRouter(state: state, sleep: sleep, strain: strain, insights: insights,
@@ -287,9 +294,9 @@ final class ScreenModels {
         // And when the sign-in, demo data or the consent standing changes: a withdrawal drops the queue now.
         env.analytics.observeInputs()
         env.crashReporting.observeInputs()
-        profile = ProfileViewModel(state: state, sync: sync, coordinator: coordinator, onboarding: onboarding,
+        profile = ProfileViewModel(state: state, sync: sync, coordinator: coordinator, onboarding: onboarding, apiStatus: apiStatus,
                                    devices: devices, train: train, homeSync: homeSync)
-        state.onForgetAccountState = { [profile] in profile.forgetExport() }
+        state.onForgetAccountState = { [weak profile] in profile?.forgetExport() }
         trainToday = TrainTodayViewModel(library: library, store: store, clock: state.env.clock)
         // Start workout's last session and plan are the account's, or demo data's: they go with the others.
         state.forgetsAccountState { [weak trainToday] in trainToday?.forget() }

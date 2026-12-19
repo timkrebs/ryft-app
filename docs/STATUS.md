@@ -1,5 +1,14 @@
 # Status — 2026-12-07
 
+## 2026-12-18 · Direction package D: Profile pages, RYFT Age, What's new, Fuel and Plus
+
+- Done, on the owner's iPhone (17 Dec, and bundle 13 on 18 Dec after the merges with R, T and C): every Profile page,
+  RYFT Age, What's new on Today, and Fuel and Plus as "Coming soon". Help keeps D's form and Share sync log copies; Goal
+  keeps "Skip for now". Details: `docs/status/2026-12-16-feat-direction-d.md`, `docs/work/2026-12-16-direction-d/`.
+- Open: `WorkoutHealthExport.shared` across an account switch (package H); the Help test is English-only; What's new and
+  the welcome card aren't tested together. Agent-tester findings (AX5 settings rows, "Kopiert", Imperial) go to L.
+- Simulator and tests only: the HealthKit write permission, push permission, Rate RYFT and Mail for Contact support.
+
 ## 2026-12-08 · Meal photo recognition memory (M12)
 
 - Done. The meal photo review marks remembered food choices and uses their proposed portions. Profile → Privacy and

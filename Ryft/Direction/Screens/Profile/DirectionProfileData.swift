@@ -97,6 +97,14 @@ struct DirectionFeature {
         self.detail = detail
         self.icon = icon
     }
+
+    static let ryftPlus: [Self] = [
+        .init(title: "coach_note", detail: "two_or_three_sentences_on_your_day_written_b", icon: .sparkle),
+        .init(title: "weekly_review", detail: "what_changed_and_why", icon: .calendar),
+        .init(title: "the_week_ahead", detail: "proposals_you_accept_or_decline", icon: .chart),
+        .init(title: "ask", detail: "questions_about_your_own_numbers", icon: .chat),
+        .init(title: "meal_capture", detail: "log_a_meal_from_a_photo", icon: .camera),
+    ]
 }
 
 /// One kind of data Apple Health may give RYFT, and whether it arrives.
@@ -107,6 +115,24 @@ struct DirectionHealthRead {
     init(key: String, enabled: Bool) {
         self.key = key
         self.enabled = enabled
+    }
+}
+
+struct DirectionProfilePrototypeDetails {
+    let version: Double
+    let build: Int
+    let policyDay: Date
+    let healthReads: [DirectionHealthRead]
+    let requestID: String
+    let deviceID: String
+
+    init(version: Double, build: Int, policyDay: Date, healthReads: [DirectionHealthRead], requestID: String, deviceID: String) {
+        self.version = version
+        self.build = build
+        self.policyDay = policyDay
+        self.healthReads = healthReads
+        self.requestID = requestID
+        self.deviceID = deviceID
     }
 }
 
@@ -129,13 +155,8 @@ struct DirectionProfileData {
     /// Minutes after midnight.
     let syncTime: Int?
     let sourceCount: Int64
-    let version: Double
-    let build: Int
-    /// The release month and the policy's date.
-    let policyDay: Date
-    let healthReads: [DirectionHealthRead]
-    let requestID: String
-    let deviceID: String
+    let prototype: DirectionProfilePrototypeDetails?
+    var version: Double { prototype?.version ?? .zero }
     let name: String
     let initials: String
     let syncSources: String
@@ -145,8 +166,8 @@ struct DirectionProfileData {
 
     init(you: [DirectionProfileItem], general: [DirectionProfileItem], data: [DirectionProfileItem], resources: [DirectionProfileItem],
          legal: [DirectionProfileItem], features: [DirectionFeature], birthYear: Int?, weight: Double?, heartRate: Int?, sleepNeed: Int?, reminder: Int,
-         windDownMinutes: Int, syncTime: Int?, sourceCount: Int64, version: Double, build: Int, policyDay: Date, healthReads: [DirectionHealthRead],
-         requestID: String, deviceID: String, name: String, initials: String, syncSources: String,
+         windDownMinutes: Int, syncTime: Int?, sourceCount: Int64, prototype: DirectionProfilePrototypeDetails? = nil,
+         name: String, initials: String, syncSources: String,
          email: String?, timeZone: String?, signInProviders: String?) {
         self.you = you
         self.general = general
@@ -162,12 +183,7 @@ struct DirectionProfileData {
         self.windDownMinutes = windDownMinutes
         self.syncTime = syncTime
         self.sourceCount = sourceCount
-        self.version = version
-        self.build = build
-        self.policyDay = policyDay
-        self.healthReads = healthReads
-        self.requestID = requestID
-        self.deviceID = deviceID
+        self.prototype = prototype
         self.name = name
         self.initials = initials
         self.syncSources = syncSources
@@ -178,8 +194,9 @@ struct DirectionProfileData {
 
     var syncStatus: String? {
         guard let syncTime else { return nil }
-        return DirectionDetailFormat.text("synced_time_and_sources", DirectionDetailFormat.clock(minutes: syncTime),
-                                   syncSources)
+        let time = DirectionDetailFormat.clock(minutes: syncTime)
+        return syncSources.isEmpty ? DirectionDetailFormat.text("profile_synced_time", time)
+            : DirectionDetailFormat.text("synced_time_and_sources", time, syncSources)
     }
 
     var lastSync: String? {
@@ -193,18 +210,27 @@ struct DirectionProfileInput {
     let preferences: Binding<DirectionProfilePreferences>
     let live: DirectionProfileLivePages?
     let devices: DirectionDevicesData?
+    let resources: DirectionProfileResources?
     let appIcons: DirectionAppIconPicker
 
     init(data: DirectionProfileData, preferences: Binding<DirectionProfilePreferences>,
-         appIcons: DirectionAppIconPicker, live: DirectionProfileLivePages? = nil, devices: DirectionDevicesData? = nil) {
+         appIcons: DirectionAppIconPicker, live: DirectionProfileLivePages? = nil, devices: DirectionDevicesData? = nil,
+         resources: DirectionProfileResources? = nil) {
         self.data = data
         self.preferences = preferences
         self.appIcons = appIcons
         self.live = live
         self.devices = devices
+        self.resources = resources
     }
 
     var settings: DirectionProfilePreferences { preferences.wrappedValue }
+    var releaseVersion: String { DirectionDetailFormat.releaseVersion(resources?.version ?? String(data.version)) }
+    var releaseVersionTitle: String { DirectionReleaseNotes.versionTitle(releaseVersion) }
+    var releaseNotes: DirectionReleaseNotes? {
+        if let resources { return resources.releaseNotes }
+        return DirectionReleaseNotes.notes(for: releaseVersion)
+    }
 }
 
 // swiftlint:enable unneeded_synthesized_initializer

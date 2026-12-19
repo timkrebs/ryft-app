@@ -39,6 +39,18 @@ struct DirectionLiveSourceTests {
         }
     }
 
+    @Test func comingSoonScreensHaveNoPurchaseOrNutritionClient() throws {
+        let paths = ["Ryft/Direction/Screens/Fuel/DirectionFuel.swift", "Ryft/Direction/Screens/Profile/DirectionRyftPlus.swift"]
+        for path in paths {
+            let file = try DirectionSources.file(path)
+            let clients = #"\b(StoreKit|PlusStore|Product|Transaction|NutritionSource|NutritionStore)\b"#
+            #expect(try !DirectionSources.contains(clients, in: file.bare), "\(file.path)")
+        }
+        let legal = try DirectionSources.file("Ryft/DirectionLive/DirectionLiveProfileResources.swift")
+        #expect(legal.bare.contains("SafariView(url: LegalPage.terms.url)"))
+        #expect(legal.bare.contains("SafariView(url: model.policyPage.url)"))
+    }
+
     @Test func directionUsesTheSharedProfileLogOutPrompt() throws {
         let live = try DirectionSources.files(under: "Ryft/DirectionLive")
         for file in live {
@@ -59,12 +71,16 @@ struct DirectionLiveSourceTests {
         let allowedLiveState: [String: Set<String>] = [
             "DirectionLiveRoot.swift": ["showsAccount", "showsDeveloperFlags", "sheet", "clockTick", "effort", "trainReads", "trainRetry", "activity",
                                         "checkInHistory", "refresh", "syncPresentation", "followsScoring", "visibleDay", "closedWelcome",
-                                        "showsSyncLog"],
-            "DirectionLiveWorkout.swift": ["selected", "refreshCatalog", "loadingCatalog", "showsEffort", "effort"],
+                                        // Which tab is drawn while Fuel (Coming soon) has no app tab: presentation only.
+                                        "workoutExport", "fuelNavigationRevision", "pullHide"],
+            // `navigation`: a counter of the screen's own selections, for Replace's late answer (owner round 2).
+            "DirectionLiveWorkout.swift": ["selected", "navigation", "refreshCatalog", "loadingCatalog", "showsEffort", "effort"],
             "DirectionLiveSignIn.swift": ["path", "page", "legal"],
             "DirectionLiveGates.swift": ["legal", "addingMethod"],
             "DirectionLivePermissionGates.swift": ["legal", "operation"],
             "DirectionLiveAboutYou.swift": ["draft", "legal"],
+            "DirectionLiveAge.swift": ["showsMethod"], // The method sheet's presentation only.
+            "DirectionLiveProfileBody.swift": ["policy"], // The Safari sheet's presentation only.
             "DirectionLiveTrackers.swift": ["destination", "fixture"],
             "DirectionLiveMilestone.swift": ["draftGoal"],
             "DirectionLiveNoDevice.swift": ["model", "soreness", "quality", "issue"],

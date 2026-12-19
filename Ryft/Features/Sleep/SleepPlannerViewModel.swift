@@ -384,7 +384,7 @@ final class BedtimePlanner {
 
     /// Whose a change or a pass is: the account (and demo data or not) and the store's contents when it was made. Work for
     /// an owner that isn't current any more (signed out, wiped, another account, a final 401) writes and schedules nothing.
-    struct Owner: Equatable {
+    struct Owner: Hashable {
         let account: AccountBinding
         let epoch: Int
     }
@@ -428,7 +428,13 @@ final class BedtimePlanner {
     @ObservationIgnored private var tornDown = false
     /// Bedtime & wake's page, one for every way in (Profile, Tonight, Sleep → Bedtime): one copy being edited, one save at a
     /// time.
-    @ObservationIgnored private(set) lazy var editor = BedtimeScheduleEditor(planner: self)
+    @ObservationIgnored private var currentEditor: BedtimeScheduleEditor?
+    var editor: BedtimeScheduleEditor {
+        if let currentEditor, currentEditor.owner == owner { return currentEditor }
+        let editor = BedtimeScheduleEditor(planner: self)
+        currentEditor = editor
+        return editor
+    }
     /// The one writer of the local reminders (ADR 0024): the app's, through its state.
     var reminders: ReminderScheduler { state.reminders }
 
@@ -545,7 +551,7 @@ final class BedtimePlanner {
     func forget() {
         generation += 1
         asking?.cancel()
-        editor.discard()
+        currentEditor?.discard()
         demoCached = nil
         demoSchedule = nil
         demoRecords = [:]
@@ -1202,8 +1208,9 @@ final class BedtimeScheduleEditor {
     unowned let planner: BedtimePlanner
     /// The schedule as changed and not saved yet; `nil` once saved, when the page shows the planner's.
     private var copy: SleepSchedule?
-    /// Whose `copy` is: who was signed in when its first change was made.
-    private var copyOwner: BedtimePlanner.Owner?
+    /// A page keeps this editor even when another account opens its own during a permission prompt.
+    let owner: BedtimePlanner.Owner
+    private var isCurrent: Bool { owner == planner.owner }
     /// iOS said no: the switch stayed off, and its group says why until it is turned on or the page is left.
     private(set) var reminderRefused = false
     private(set) var alarmRefused = false
@@ -1218,6 +1225,7 @@ final class BedtimeScheduleEditor {
 
     init(planner: BedtimePlanner) {
         self.planner = planner
+        owner = planner.owner
     }
 
     /// What the page shows: the change not saved yet, else the saved schedule (or the starting point).
@@ -1226,25 +1234,20 @@ final class BedtimeScheduleEditor {
     /// A change not saved yet (only then does leaving save).
     var edited: Bool { liveCopy != nil }
 
-    /// `copy`, while it is still the signed-in account's. Both are read every time, so a view that read `draft` before the
-    /// first change is redrawn by it.
-    private var liveCopy: SleepSchedule? {
-        let copy = copy, owner = copyOwner
-        return owner == planner.owner ? copy : nil
-    }
+    private var liveCopy: SleepSchedule? { isCurrent ? copy : nil }
 
     /// The page appeared: a Turn off from an earlier visit is over.
     func open() {
+        guard isCurrent else { return }
         turnedOff = false
     }
 
     /// A change: shown at once, saved once the page has been still for `saveDelay`.
     func edit(_ change: (inout SleepSchedule) -> Void) {
-        guard !turnedOff else { return }
+        guard isCurrent, !turnedOff else { return }
         var next = draft
         change(&next)
         guard next != draft else { return }
-        if liveCopy == nil { copyOwner = planner.owner }
         copy = next
         pending?.cancel()
         let clock = planner.clock
@@ -1260,6 +1263,7 @@ final class BedtimeScheduleEditor {
     /// The page goes: a change made just before still counts. Opened from "Set up Bedtime & wake" (`settingUp`) and left
     /// without a change, it is set up as the page showed it (`setUp`). After Turn off, nothing.
     func leave(settingUp: Bool = false) {
+        guard isCurrent else { return }
         reminderRefused = false
         alarmRefused = false
         guard !turnedOff else { return }
@@ -1274,22 +1278,21 @@ final class BedtimeScheduleEditor {
 
     /// Sets Bedtime & wake up as the page shows it, without a change (the defaults): "Set up Bedtime & wake", then back.
     func setUp() {
-        guard planner.schedule == nil, !turnedOff else { return }
-        planner.commit(draft, for: planner.owner)
+        guard isCurrent, planner.schedule == nil, !turnedOff else { return }
+        planner.commit(draft, for: owner)
     }
 
     /// Back to "Off": the schedule (the wake times of each day, the goal, the wind-down), the bedtime reminder and the wake
     /// alarm go. Saved at once; it waits only for the reminders and the alarms to go, never for a plan on its way (the
     /// change cancels it).
     func turnOff() async {
-        guard !isTurningOff else { return }
+        guard isCurrent, !isTurningOff else { return }
         isTurningOff = true
         turnedOff = true
         pending?.cancel()
         pending = nil
         copy = nil
-        copyOwner = nil
-        planner.commit(nil, for: planner.owner)
+        planner.commit(nil, for: owner)
         await planner.settle()
         isTurningOff = false
     }
@@ -1297,12 +1300,14 @@ final class BedtimeScheduleEditor {
     /// The reminder asks for notifications as it's turned on. `false`: iOS said no, the switch stays off.
     @discardableResult
     func setReminder(_ on: Bool) async -> Bool {
-        guard !turnedOff else { return true }
+        guard isCurrent, !turnedOff else { return true }
         guard on else {
             edit { $0.reminderOn = false }
             return true
         }
-        guard await planner.allowReminders() else {
+        let allowed = await planner.allowReminders()
+        guard isCurrent, !turnedOff else { return true }
+        guard allowed else {
             reminderRefused = true
             return false
         }
@@ -1314,12 +1319,14 @@ final class BedtimeScheduleEditor {
     /// The alarm asks for AlarmKit (or notifications) as it's turned on. `false`: iOS said no, the switch stays off.
     @discardableResult
     func setAlarm(_ on: Bool) async -> Bool {
-        guard !turnedOff else { return true }
+        guard isCurrent, !turnedOff else { return true }
         guard on else {
             edit { $0.alarmOn = false }
             return true
         }
-        guard await planner.allowAlarm() else {
+        let allowed = await planner.allowAlarm()
+        guard isCurrent, !turnedOff else { return true }
+        guard allowed else {
             alarmRefused = true
             return false
         }
@@ -1331,7 +1338,7 @@ final class BedtimeScheduleEditor {
     /// The planner turned the alarm off (iOS no longer allows it) while a change with the alarm on wasn't saved yet: the
     /// change keeps everything else, the alarm goes back off. Saved changes need nothing: the page shows the planner's.
     func alarmWentOff() {
-        guard planner.schedule?.alarmOn == false, copy?.alarmOn == true else { return }
+        guard isCurrent, planner.schedule?.alarmOn == false, copy?.alarmOn == true else { return }
         copy?.alarmOn = false
     }
 
@@ -1340,7 +1347,6 @@ final class BedtimeScheduleEditor {
         pending?.cancel()
         pending = nil
         copy = nil
-        copyOwner = nil
         reminderRefused = false
         alarmRefused = false
     }
@@ -1353,12 +1359,11 @@ final class BedtimeScheduleEditor {
 
     /// Hands the change to the planner, which saves it at once; dropped when it was made for an account that has gone.
     private func save() {
-        guard let copy, let copyOwner else { return }
-        guard planner.commit(copy, for: copyOwner) else { return discard() }
+        guard let copy else { return }
+        guard planner.commit(copy, for: owner) else { return discard() }
         // Saved: the page shows the planner's schedule again until the next change.
         if planner.schedule == copy {
             self.copy = nil
-            self.copyOwner = nil
         }
     }
 }

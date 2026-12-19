@@ -174,47 +174,54 @@ struct DirectionLoadData {
     }
 }
 
-struct DirectionAgeData {
-    let day: Date
-    let age: Double
-    let younger: Double
-    let calendarAge: Int
-    let range: ClosedRange<Int>
-    let nextUpdate: Int
-    /// The needle, the calendar-age mark and the band on the ruler (0…1).
-    let gauge: CGFloat
-    let calendarMark: CGFloat
-    let band: ClosedRange<CGFloat>
-    /// What shapes it: each factor's measurement and its effect in years.
-    let restingHeartRate: Int
-    let restingEffect: Double
-    let sleepDuration: Duration
-    let sleepEffect: Double
-    let activityHours: Double
-    let activityEffect: Double
-    let vo2: Int
-    let vo2Effect: Double
+struct DirectionAgeData: Equatable {
+    struct Component: Equatable {
+        enum Input: String {
+            case restingHeartRate = "resting_hr"
+            case steps
+            case sleep = "sleep_duration"
+            case heartZones = "heart_zone_minutes"
+            case cardioFitness = "vo2max"
+            case sleepRegularity = "sleep_regularity"
+        }
 
-    init(day: Date, age: Double, younger: Double, calendarAge: Int, range: ClosedRange<Int>, nextUpdate: Int, gauge: CGFloat,
-         calendarMark: CGFloat, band: ClosedRange<CGFloat>, restingHeartRate: Int, restingEffect: Double, sleepDuration: Duration,
-         sleepEffect: Double, activityHours: Double, activityEffect: Double, vo2: Int, vo2Effect: Double) {
+        enum State: String { case ok, limited, missing }
+
+        let input: Input
+        let value: Double?
+        let unit: String
+        let years: Double
+        let state: State
+
+        init(input: Input, value: Double?, unit: String, years: Double, state: State) {
+            self.input = input
+            self.value = value
+            self.unit = unit
+            self.years = years
+            self.state = state
+        }
+    }
+
+    let day: Date?
+    let age: Double
+    let delta: Double
+    let calendarAge: Int
+    let interval: ClosedRange<Double>
+    let components: [Component]
+
+    init(day: Date?, age: Double, delta: Double, calendarAge: Int, interval: ClosedRange<Double>, components: [Component]) {
         self.day = day
         self.age = age
-        self.younger = younger
+        self.delta = delta
         self.calendarAge = calendarAge
-        self.range = range
-        self.nextUpdate = nextUpdate
-        self.gauge = gauge
-        self.calendarMark = calendarMark
-        self.band = band
-        self.restingHeartRate = restingHeartRate
-        self.restingEffect = restingEffect
-        self.sleepDuration = sleepDuration
-        self.sleepEffect = sleepEffect
-        self.activityHours = activityHours
-        self.activityEffect = activityEffect
-        self.vo2 = vo2
-        self.vo2Effect = vo2Effect
+        self.interval = interval
+        self.components = components
+    }
+
+    func rulerPosition(_ value: Double) -> CGFloat {
+        let span = interval.upperBound - interval.lowerBound
+        guard span > 0 else { return 0.5 }
+        return CGFloat(min(1, max(0, (value - interval.lowerBound) / span)))
     }
 }
 
@@ -293,9 +300,10 @@ struct DirectionNutritionData {
 
 struct DirectionMuscleRow {
     let title: LocalizedStringKey
-    let state: String.LocalizationValue
+    /// Catalog keys, read in the screen's locale (`DirectionDetailFormat.text(_:locale:)`).
+    let state: String
     /// The subtitle's key; it takes the sets, the comparison days and the state.
-    let format: String.LocalizationValue
+    let format: String
     let sets: Int
     /// The drawn ruler length in `DirectionCoverMetrics.muscleGauge`.
     let length: CGFloat
@@ -305,7 +313,7 @@ struct DirectionMuscleRow {
     let regions: [String]
     let id: String
 
-    init(title: LocalizedStringKey, state: String.LocalizationValue, format: String.LocalizationValue, sets: Int, length: CGFloat, tint: Color,
+    init(title: LocalizedStringKey, state: String, format: String, sets: Int, length: CGFloat, tint: Color,
          freshness: Int? = nil, filter: Int = 0, regions: [String] = [], id: String = "") {
         self.title = title
         self.state = state

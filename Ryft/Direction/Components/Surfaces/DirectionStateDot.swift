@@ -29,9 +29,12 @@ struct DirectionDetailState: View {
     let style: DirectionTextStyle
 
     let spacing: CGFloat
+    let textColor: Color
 
-    init(_ value: String, tint: Color?, style: DirectionTextStyle, spacing: CGFloat = DirectionControlMetrics.dotGap) {
+    init(_ value: String, tint: Color?, style: DirectionTextStyle, spacing: CGFloat = DirectionControlMetrics.dotGap,
+         textColor: Color = DirectionColor.carbon) {
         self.spacing = spacing
+        self.textColor = textColor
         self.value = value
         self.tint = tint
         self.style = style
@@ -41,7 +44,7 @@ struct DirectionDetailState: View {
         HStack(spacing: spacing) {
             if let tint { DirectionStateDot(tint, alignedTo: style) }
             Text(String(value)).directionText(style)
-        }.foregroundStyle(DirectionColor.carbon)
+        }.foregroundStyle(textColor)
     }
 }
 

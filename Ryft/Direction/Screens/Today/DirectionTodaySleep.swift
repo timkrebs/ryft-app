@@ -19,14 +19,14 @@ struct DirectionTodaySleep: View {
         self.noNight = noNight
     }
 
-    /// Spec §2.1: a morning without a night says so in words (never a bare dash); with the check-in offered, "Add sleep".
+    /// Spec §2.1: a morning without a night says so in words (never a bare dash); with the check-in offered or skipped, "Add sleep".
     static func showsNoNight(_ noNight: DirectionTodayNoNight?, night: DirectionNightData) -> Bool {
         noNight != nil && !night.hasMeasurements
     }
 
     /// The card opens Add sleep when it offers it, else the Sleep detail.
     static func route(_ noNight: DirectionTodayNoNight?, night: DirectionNightData) -> DirectionRoute {
-        showsNoNight(noNight, night: night) && noNight == .checkInOffered ? .addSleep : .sleepDetail
+        showsNoNight(noNight, night: night) && noNight?.offersAddSleep == true ? .addSleep : .sleepDetail
     }
 
     var body: some View {
@@ -59,7 +59,7 @@ struct DirectionTodaySleep: View {
     private var noNightContent: some View {
         VStack(alignment: .leading, spacing: DirectionSpacing.cardGap) {
             Text("no_sleep_recorded", tableName: "Direction").directionText(.cardTitle)
-            if noNight == .checkInOffered {
+            if noNight?.offersAddSleep == true {
                 Text("add_sleep", tableName: "Direction").directionText(.labelStrong)
                     .frame(minWidth: DirectionNoDeviceMetrics.sleepActionWidth, minHeight: DirectionHeight.actionPill)
                     .background(DirectionColor.volt, in: Capsule())

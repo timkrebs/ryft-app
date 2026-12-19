@@ -1,5 +1,21 @@
 {
   "strings": {
+    "age_heart_zone_minutes": {
+      "en": "Heart-zone minutes",
+      "de": "Herzfrequenz-Zonenminuten"
+    },
+    "age_older_than_calendar_age": {
+      "en": "%1$@ years older than your calendar age",
+      "de": "%1$@ Jahre älter als dein Kalenderalter"
+    },
+    "age_same_as_calendar_age": {
+      "en": "Same as your calendar age",
+      "de": "Entspricht deinem Kalenderalter"
+    },
+    "age_sleep_regularity": {
+      "en": "Sleep regularity",
+      "de": "Schlafregelmäßigkeit"
+    },
     "about_you_choose_birth_year": {
       "en": "Choose your birth year",
       "de": "Wähle dein Geburtsjahr"
@@ -187,6 +203,10 @@
     "consent_unchecked": {
       "en": "Unchecked",
       "de": "Nicht ausgewählt"
+    },
+    "copy": {
+      "en": "Copy",
+      "de": "Kopieren"
     },
     "data_catching_up": {
       "en": "Data catching up",
@@ -700,6 +720,10 @@
       "en": "Plus",
       "de": "Plus"
     },
+    "plus_privacy_policy": {
+      "en": "Privacy Policy",
+      "de": "Datenschutz"
+    },
     "polar": {
       "en": "Polar",
       "de": "Polar"
@@ -719,6 +743,10 @@
     "profile_body_composition": {
       "en": "Change body composition",
       "de": "Körperzusammensetzung verändern"
+    },
+    "profile_build": {
+      "en": "Build 42",
+      "de": "Build 42"
     },
     "profile_cancel": {
       "en": "Cancel",
@@ -784,6 +812,14 @@
       "en": "Sync",
       "de": "Synchronisierung"
     },
+    "profile_sync_date_and_time": {
+      "en": "Dec 17, 07:12",
+      "de": "17. Dez., 07:12"
+    },
+    "profile_synced_time": {
+      "en": "Synced 07:12",
+      "de": "Sync 07:12"
+    },
     "profile_workouts": {
       "en": "Workouts",
       "de": "Trainings"
@@ -823,6 +859,10 @@
     "rem": {
       "en": "REM",
       "de": "REM"
+    },
+    "renews_until_cancelled": {
+      "en": "Renews until cancelled.",
+      "de": "Bis zur Kündigung."
     },
     "run_session_detail": {
       "en": "%1$@ · %2$@ min · %3$@ /km",
@@ -1139,6 +1179,34 @@
     "workout_running_label": {
       "en": "Workout running, %1$@, %2$@.",
       "de": "Workout läuft, %1$@, %2$@."
+    },
+    "workout_earlier_label": {
+      "en": "Earlier exercise, %1$@, %2$@.",
+      "de": "Frühere Übung, %1$@, %2$@."
+    },
+    "workout_earlier_hint": {
+      "en": "Opens it.",
+      "de": "Öffnet sie."
+    },
+    "workout_earlier_more": {
+      "en": "+%lld earlier",
+      "de": "+%lld frühere"
+    },
+    "workout_earlier_sets": {
+      "en": "%1$lld × %2$@",
+      "de": "%1$lld × %2$@"
+    },
+    "workout_earlier_weight": {
+      "en": "%1$@ · %2$@ kg",
+      "de": "%1$@ · %2$@ kg"
+    },
+    "workout_earlier_none": {
+      "en": "No sets done",
+      "de": "Keine Sätze erledigt"
+    },
+    "workout_earlier_all_done": {
+      "en": "%@, all sets done",
+      "de": "%@, alle Sätze erledigt"
     },
     "workout_exercises_added": {
       "en": "2 exercises added",

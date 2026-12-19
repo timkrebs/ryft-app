@@ -610,6 +610,8 @@ final class WorkoutHealthExport {
     private let defaults: UserDefaults
     private let account: () -> String?
     private let isDemo: () -> Bool
+    /// Profile binds the preference write to the account and edit that asked for permission.
+    private let canWriteChoice: @MainActor () -> Bool
     /// Bumped on every change and when the app comes back (iOS may have changed the access
     /// meanwhile), so readers of `choice` and `canWrite` update.
     private var revision = 0
@@ -618,11 +620,13 @@ final class WorkoutHealthExport {
     private(set) var refused = false
     @ObservationIgnored private var saving: Set<UUID> = []
 
-    init(health: HealthStore, defaults: UserDefaults, account: (() -> String?)? = nil, isDemo: (() -> Bool)? = nil) {
+    init(health: HealthStore, defaults: UserDefaults, account: (() -> String?)? = nil, isDemo: (() -> Bool)? = nil,
+         canWriteChoice: @escaping @MainActor () -> Bool = { true }) {
         self.health = health
         self.defaults = defaults
         self.account = account ?? { AccountScope.current(defaults) }
         self.isDemo = isDemo ?? { Settings.shared.demoMode }
+        self.canWriteChoice = canWriteChoice
     }
 
     private var key: String { Self.keyPrefix + (account() ?? "signed-out") }
@@ -646,15 +650,17 @@ final class WorkoutHealthExport {
     /// The first summary asks (Apple Health on this device, nothing chosen yet).
     var shouldAsk: Bool { choice == nil && health.isAvailable }
 
-    private func set(_ choice: Choice) {
+    private func set(_ choice: Choice) -> Bool {
+        guard canWriteChoice() else { return false }
         defaults.set(choice.rawValue, forKey: key)
         revision += 1
+        return true
     }
 
     /// Asks iOS for write access to workouts; on only when granted. `false` otherwise.
     @discardableResult
     func turnOn(ifCurrent: (() -> Bool)? = nil) async -> Bool {
-        guard ifCurrent?() != false else { return false }
+        guard ifCurrent?() != false, canWriteChoice() else { return false }
         let originalKey = key
         choiceRevision += 1
         let originalRevision = choiceRevision
@@ -662,16 +668,17 @@ final class WorkoutHealthExport {
         if let ifCurrent {
             guard ifCurrent(), key == originalKey, choiceRevision == originalRevision else { return false }
         }
+        guard set(granted ? .on : .off) else { return false }
         refused = !granted
-        set(granted ? .on : .off)
         return granted
     }
 
     /// Off, and the first summary's "Not now" (not asked again; Profile still has the switch).
     func turnOff() {
+        guard canWriteChoice() else { return }
         choiceRevision += 1
+        guard set(.off) else { return }
         refused = false
-        set(.off)
     }
 
     /// After a completed session: written when on and still allowed in iOS, once per session.

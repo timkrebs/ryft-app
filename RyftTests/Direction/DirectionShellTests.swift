@@ -114,7 +114,7 @@ struct DirectionShellTests {
     }
 
     private func withKeyWindow(_ content: some View, _ body: (HostedWindow) async throws -> Void) async throws {
-        try await HostedWindow.run(width: 393, height: 852, Color.clear) { window in
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, Color.clear) { window in
             let previousKey = window.window.windowScene?.keyWindow
             window.window.makeKey()
             defer { previousKey?.makeKey() }

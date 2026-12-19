@@ -15,6 +15,13 @@ struct DirectionWorkout: View {
     @State private var notes = ""
     @State private var seconds = 0
     @State private var failed = false
+    @State private var reveal: UUID?
+    private static let cardAnchor = "direction.workout.card"
+
+    private struct CardLayout: Equatable {
+        let id: UUID
+        let frame: CGRect
+    }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
@@ -85,17 +92,19 @@ struct DirectionWorkout: View {
                     .padding(.top, 8)
                     .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
             }
-            ScrollView {
-                VStack(spacing: 10) {
-                    elapsed(at: date)
-                    if let timed = data.timed {
-                        DirectionWorkoutTimedMetrics(timed: timed, heartRate: data.heartRate)
-                    } else {
-                        strength
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 10) {
+                        elapsed(at: date)
+                        if let timed = data.timed {
+                            DirectionWorkoutTimedMetrics(timed: timed, heartRate: data.heartRate)
+                        } else {
+                            strength(proxy)
+                        }
                     }
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 10)
                 }
-                .padding(.horizontal, 14)
-                .padding(.bottom, 10)
             }
             .scrollIndicators(.hidden)
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -151,7 +160,7 @@ struct DirectionWorkout: View {
         .accessibilityIdentifier("direction.workout.elapsed")
     }
 
-    @ViewBuilder private var strength: some View {
+    @ViewBuilder private func strength(_ proxy: ScrollViewProxy) -> some View {
         HStack(spacing: 9) {
             if let heartRate = data.heartRate {
                 DirectionMetricTile("workout_heart_rate", icon: .heart, value: String(heartRate), unit: "bpm", delta: "", state: nil)
@@ -162,10 +171,23 @@ struct DirectionWorkout: View {
                 .accessibilityIdentifier("direction.workout.volume")
         }
         if let exercise = data.current {
+            // Prototype (owner, after U1): earlier exercises as narrow tiles; the swipe and the counter's list stay.
+            // At a large text size the tiles above can push the opened card below the fold: its header comes up once the
+            // card reports the new exercise's layout (Codex review 2: a yield could scroll to the old position).
+            DirectionWorkoutEarlierList(data: data, show: { id in
+                reveal = typeSize >= .xxxLarge ? id : nil
+                show(id)
+            }, list: { open(.reorder) })
             // Updated in place: a card rebuilt per exercise (`.id` with a push transition) left the new card's
             // "Exercise n of N" dead to taps after a swipe (owner round 2, UI test).
             DirectionWorkoutSetCard(exercise: exercise, total: data.exercises.count, sync: data.sync, actions: actions,
                                     exerciseList: { open(.reorder) }, more: { open(.more) })
+            .id(Self.cardAnchor)
+            .onGeometryChange(for: CardLayout.self) { CardLayout(id: exercise.id, frame: $0.frame(in: .global)) } action: { layout in
+                guard reveal == layout.id else { return }
+                reveal = nil
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) { proxy.scrollTo(Self.cardAnchor, anchor: .top) }
+            }
             .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { drag in
                 guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
                 showNeighbour(drag.translation.width < 0 ? 1 : -1)

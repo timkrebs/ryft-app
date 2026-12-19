@@ -7,12 +7,19 @@ import SwiftUI
 /// are disabled offline, and the footer says why). Monospace only for paths and IDs.
 struct SyncDetailsView: View {
     let model: SyncDetailsModel
-    var placement: DevicesPagePlacement = .pushed
+    let placement: DevicesPagePlacement
+    @State private var owner: AccountBinding
     @State private var showResyncConfirm = false
     @State private var resending = false
     @State private var resyncing = false
     @State private var claiming = false
     @State private var showClaimConfirm = false
+
+    init(model: SyncDetailsModel, owner: AccountBinding? = nil, placement: DevicesPagePlacement = .pushed) {
+        self.model = model
+        self.placement = placement
+        _owner = State(initialValue: owner ?? model.currentOwner)
+    }
 
     var body: some View {
         #if DEBUG
@@ -43,7 +50,7 @@ struct SyncDetailsView: View {
             Button("Re-sync", role: .destructive) {
                 resyncing = true
                 Task {
-                    await model.fullResync()
+                    await model.fullResync(as: owner)
                     resyncing = false
                 }
             }
@@ -216,7 +223,7 @@ struct SyncDetailsView: View {
                 // Busy before the task starts: a second tap in the same frame finds it busy.
                 resending = true
                 Task {
-                    await model.resendRecent()
+                    await model.resendRecent(as: owner)
                     resending = false
                 }
             }

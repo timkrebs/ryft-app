@@ -101,7 +101,7 @@ struct DirectionNutritionQuality: View {
                             .foregroundStyle(DirectionColor.muted).frame(minWidth: metrics.timeColumn, alignment: .leading)
                         Text(meal.title, tableName: "Direction").directionText(.bodyMMedium)
                         Spacer()
-                        Text(String(format.text("energy_kcal", meal.kcal.formatted()))).directionText(.label).foregroundStyle(DirectionColor.muted)
+                        Text(String(format.text("energy_kcal", meal.kcal.map { format.integer($0, locale: locale) } ?? "—"))).directionText(.label).foregroundStyle(DirectionColor.muted)
                     }
                     .padding(.top, metrics.timelineTextTop)
                     .frame(minHeight: metrics.timelineRow, alignment: .top).accessibilityElement(children: .combine)

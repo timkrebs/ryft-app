@@ -113,7 +113,7 @@ struct DirectionLiveTrainTests {
         rig.state.today = detail(key: first.reads.key, day: first.reads.day, steps: 4_319, sessionName: "Account A training")
         // Keep the mock platform from replacing either account's seeded detail.
         rig.api.faults["day"] = .init(.notFound)
-        try await HostedWindow.run(width: 393, height: 852, rig.root(at: .training)) { window in
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, rig.root(at: .training)) { window in
             try await window.wait("Train is showing account A") { has("Account A training", in: window) }
             try await rig.switchToB()
             let next = adapter(rig)

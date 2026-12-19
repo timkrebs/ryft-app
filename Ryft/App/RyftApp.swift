@@ -193,6 +193,8 @@ struct RyftApp: App {
         #if DEBUG
         // UI tests: `-importUploadsUnavailable YES`, the import before the platform's contract (V5).
         ImportDemoFiles.applyLaunchArguments(to: env)
+        // Measurements: `-RyftFrameLog YES` logs frames and hitches per second (`DebugFrameLog`).
+        DebugFrameLog.startIfRequested()
         #endif
     }
 
@@ -327,6 +329,11 @@ struct RyftApp: App {
                 // Today was fetched again (after a sync that touched it): tonight's bedtime moves
                 // with the day's strain.
                 .onChange(of: state.lastUpdated) { _, _ in
+                    Task(priority: .utility) { await screens.bedtime.refresh() }
+                }
+                // `sleep.planner` went off (or on again): the next pass takes the bedtime reminders and wake alarms off iOS
+                // (or sets them again from the saved choices).
+                .onChange(of: env.flags.isOn(.sleepPlanner)) { _, _ in
                     Task(priority: .utility) { await screens.bedtime.refresh() }
                 }
             root

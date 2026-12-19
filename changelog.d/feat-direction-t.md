@@ -5,7 +5,7 @@
 - Direction: on a morning without a night from the watch, Today says "No night data" and, when the check-in is
   available, offers the morning check-in in the briefing's place.
 - Direction: a welcome card for the beta on Today opens Help and feedback; closing it removes it for good on this
-  iPhone for that account. Help and feedback's rows now open a mail to support and share the sync log.
+  iPhone for that account.
 
 ### Changed
 - Direction: a tap on the Strain tile opens Train · Load.

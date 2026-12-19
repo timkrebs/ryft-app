@@ -412,7 +412,7 @@ struct DataExportAccountTests {
         defer { try? FileManager.default.removeItem(at: s.folder) }
         // As RyftApp and ScreenModels connect them.
         s.state.bindAccountHooks(s.auth, apiStatus: APIStatus())
-        s.state.onForgetAccountState = { [profile = s.profile] in profile.forgetExport() }
+        s.state.onForgetAccountState = { [weak profile = s.profile] in profile?.forgetExport() }
         await s.profile.export()
         #expect(exportFiles(in: s.folder).count == 1)
 

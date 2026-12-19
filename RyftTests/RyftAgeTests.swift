@@ -354,6 +354,33 @@ struct RyftAgeRouteTests {
         #expect(status.gates.isEmpty)
     }
 
+    @Test func anUnknownCoded404KeepsItsRequestIDAndShowsTheFailedCard() async throws {
+        do {
+            _ = try await client("coded-off.age.test").age()
+            Issue.record("Expected a coded 404")
+        } catch let error as CodedAgeNotFound {
+            #expect(error.requestID == "age-404-request")
+            let env = AppEnvironment.test(api: api, flags: [.ageEnabled: true])
+            allowRyftAge(in: env)
+            let model = RyftAgeViewModel(env: env)
+            api.failNext = error
+            await model.load()
+            let entry = DirectionLiveAge.entry(model, enabled: true, locale: Locale(identifier: "en_US"))
+            #expect(entry.visibility == .available)
+            guard case .failed(let requestID)? = entry.page else { Issue.record("Expected the failed card"); return }
+            #expect(requestID == error.requestID)
+        }
+    }
+
+    @Test(arguments: ["off.age.test", "coded-off.age.test"])
+    func theExportReportsNotServedForAnyAge404(host: String) async throws {
+        let client = client(host)
+        let archive = try await DataExport.archive(source: MockDataSource.shared, train: MockTrainSource(start: .empty),
+                                                  now: TestClock().now(), age: { try await client.age() })
+        let age = try #require(archive.ryftAge)
+        #expect(age.status == .notIncluded && age.reason == .notServed && age.history == nil)
+    }
+
     @Test func aServedAnswerDecodesThroughTheClient() async throws {
         let age = try await client("ok.age.test").age()
         #expect(age == (try Fixture.decode(RyftAge.self, "age_ok")))
@@ -367,9 +394,9 @@ struct RyftAgeRouteTests {
         #expect(api.count("age") == 1)
     }
 
-    @Test func theFlagDefaultsOn() {
+    @Test func theFlagDefaultsOff() {
         #expect(FeatureFlag.ageEnabled.rawValue == "age.enabled")
-        #expect(FeatureFlag.ageEnabled.compiledDefault)
+        #expect(!FeatureFlag.ageEnabled.compiledDefault)
     }
 }
 
@@ -388,6 +415,9 @@ private final class AgeRouteProtocol: URLProtocol {
         switch url.host {
         case "consent.age.test": (code, fixture) = (403, "age_error_403_consent_required")
         case "off.age.test": (code, fixture) = (404, "age_error_404")
+        case "coded-off.age.test":
+            code = 404
+            headers["X-Request-ID"] = "age-404-request"
         case "warn.age.test": headers["X-RYFT-Gate"] = "consent_required"
         case "unavailable.age.test": fixture = "age_unavailable"
         default: break
@@ -395,7 +425,10 @@ private final class AgeRouteProtocol: URLProtocol {
         if request.httpMethod != "GET" || url.path != "/v1/age" || request.httpBody != nil { code = 400 }
         let response = HTTPURLResponse(url: url, statusCode: code, httpVersion: "HTTP/1.1", headerFields: headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: (try? Fixture.data(fixture)) ?? Data())
+        let body = url.host == "coded-off.age.test"
+            ? Data(#"{"error":"unavailable","code":"a_future_code"}"#.utf8)
+            : (try? Fixture.data(fixture)) ?? Data()
+        client?.urlProtocol(self, didLoad: body)
         client?.urlProtocolDidFinishLoading(self)
     }
 

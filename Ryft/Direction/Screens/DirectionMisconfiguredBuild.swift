@@ -41,7 +41,7 @@ struct DirectionMisconfiguredBuild: View {
         let https = DirectionDetailFormat.text("misconfigured_https_only", locale: locale)
         let list = missing.map { $0.replacingOccurrences(of: "(HTTPS only in Release)", with: https) }
             .formatted(.list(type: .and).locale(locale))
-        let key: String.LocalizationValue = missing.count == 1 ? "misconfigured_message" : "misconfigured_message_plural"
+        let key = missing.count == 1 ? "misconfigured_message" : "misconfigured_message_plural"
         return DirectionDetailFormat.text(key, locale: locale, list)
     }
 

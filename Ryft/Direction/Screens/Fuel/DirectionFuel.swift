@@ -4,16 +4,24 @@ struct DirectionFuel: View {
     @Environment(\.directionComingSoon) private var comingSoon
     @Environment(\.locale) private var locale
     private let data: DirectionFuelData
+    private let isComingSoon: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(data: DirectionFuelData) { self.data = data }
+    init(data: DirectionFuelData, isComingSoon: Bool = false) {
+        self.data = data
+        self.isComingSoon = isComingSoon
+    }
 
     var body: some View {
         VStack(spacing: DirectionSpacing.cardGap) {
             balance
-                .directionRoute(.nutritionScore, id: "direction.fuel.balance", comingSoon: comingSoon.contains(.nutrition))
+                .directionRoute(.nutritionScore, id: "direction.fuel.balance", comingSoon: !isComingSoon && comingSoon.contains(.nutrition))
+                .disabled(isComingSoon)
             meals
             shortcuts
+            if isComingSoon {
+                DirectionComingSoonTag().accessibilityIdentifier("direction.fuel.comingSoon")
+            }
         }
     }
 
@@ -37,9 +45,7 @@ struct DirectionFuel: View {
                 VStack(spacing: DirectionFuelMetrics.macroGap) {
                     ForEach(data.macros.indices, id: \.self) { index in
                         let macro = data.macros[index]
-                        let amount = String.localizedStringWithFormat(String(localized: "macro_grams", table: "Direction"),
-                                                                      macro.grams.formatted(), macro.goal.formatted())
-                        DirectionMacroRow(macro.title, amount: amount, fraction: macro.fill, tint: macro.tint)
+                        DirectionMacroRow(macro.title, amount: macroAmount(macro), fraction: macro.fill, tint: macro.tint)
                     }
                 }
                 .padding(.horizontal, DirectionTodayMetrics.cardInset)
@@ -50,11 +56,17 @@ struct DirectionFuel: View {
         .contentShape(Rectangle())
     }
 
-    private func total(_ title: LocalizedStringKey, value: Int, first: Bool) -> some View {
+    private func macroAmount(_ macro: DirectionMacro) -> String? {
+        guard let grams = macro.grams, let goal = macro.goal else { return nil }
+        return DirectionDetailFormat.text("macro_grams", locale: locale, DirectionDetailFormat.integer(grams, locale: locale),
+                                          DirectionDetailFormat.integer(goal, locale: locale))
+    }
+
+    private func total(_ title: LocalizedStringKey, value: Int?, first: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title, tableName: "Direction").directionText(.small).foregroundStyle(DirectionColor.muted)
                 .frame(minHeight: DirectionTodayMetrics.dateHeight - DirectionStroke.hairline, alignment: .topLeading)
-            Text(String(DirectionDetailFormat.integer(value, locale: locale))).directionText(.scoreS)
+            DirectionMeasurementText(value: value.map { DirectionDetailFormat.integer($0, locale: locale) }).directionText(.scoreS)
                 .padding(.leading, typeSize.isAccessibilitySize ? 0 : -DirectionStroke.hairline)
         }
         .padding(.leading, first || typeSize.isAccessibilitySize ? DirectionTodayMetrics.cardInset : DirectionSpacing.cardPadding)
@@ -78,11 +90,11 @@ struct DirectionFuel: View {
                 HStack {
                     Text("meals", tableName: "Direction").directionText(.cardTitle)
                     Spacer()
-                    DirectionJournalBadge(energy(data.eaten))
+                    if let eaten = data.eaten { DirectionJournalBadge(energy(eaten)) }
                 }
                 .frame(minHeight: DirectionFuelMetrics.mealsTitleSlot, alignment: .top)
                 ForEach(data.meals.indices, id: \.self) { index in
-                    mealRow(data.meals[index])
+                    disabledControl { mealRow(data.meals[index]) }
                         .overlay(alignment: .bottom) {
                             if index != data.meals.indices.last {
                                 DirectionColor.hairline.frame(height: DirectionStroke.hairline)
@@ -109,12 +121,16 @@ struct DirectionFuel: View {
             layout {
                 VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
                     Text(meal.title, tableName: "Direction").directionText(.bodyMStrong)
-                    Text(meal.foods, tableName: "Direction").directionText(.small).foregroundStyle(DirectionColor.muted)
+                    if let foods = meal.foods {
+                        Text(foods, tableName: "Direction").directionText(.small).foregroundStyle(DirectionColor.muted)
+                    }
                 }
                 .offset(y: -DirectionTodayMetrics.scoreOutset)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                DirectionJournalBadge(energy(meal.kcal), energyMinWidth: meal.badgeMinWidth)
-                    .fixedSize(horizontal: true, vertical: false)
+                if let kcal = meal.kcal {
+                    DirectionJournalBadge(energy(kcal), energyMinWidth: meal.badgeMinWidth)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
             }
             DirectionIconView(.right).padding(.leading, DirectionSurfaceMetrics.iconGap).accessibilityHidden(true)
         }
@@ -134,20 +150,35 @@ struct DirectionFuel: View {
     }
 
     private func shortcut(_ title: LocalizedStringKey, @ViewBuilder icon: () -> some View) -> some View {
-        DirectionCard(radius: DirectionRadius.banner) {
-            VStack(spacing: 0) {
-                icon().frame(minHeight: DirectionFuelMetrics.shortcutIconSlot, alignment: .top).accessibilityHidden(true)
-                Text(title, tableName: "Direction").directionText(.captionMedium)
+        disabledControl {
+            DirectionCard(radius: DirectionRadius.banner) {
+                VStack(spacing: 0) {
+                    icon().frame(minHeight: DirectionFuelMetrics.shortcutIconSlot, alignment: .top).accessibilityHidden(true)
+                    Text(title, tableName: "Direction").directionText(.captionMedium)
+                }
+                .padding(.top, DirectionSpacing.controlPadding)
+                .frame(maxWidth: .infinity, minHeight: DirectionFuelMetrics.shortcutHeight, alignment: .top)
             }
-            .padding(.top, DirectionSpacing.controlPadding)
-            .frame(maxWidth: .infinity, minHeight: DirectionFuelMetrics.shortcutHeight, alignment: .top)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
         }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private func disabledControl(@ViewBuilder label: () -> some View) -> some View {
+        if isComingSoon {
+            Button(action: {}, label: label).buttonStyle(.plain).disabled(true)
+        } else {
+            label()
+        }
     }
 }
 
 #if DEBUG
+#Preview("Coming soon") {
+    DirectionTabPage(.fuel, day: DirectionDeviceFixtures.device.day) { DirectionFuel(data: .comingSoon, isComingSoon: true) }
+        .directionTabScroll().directionPresented()
+}
+
 #Preview {
     DirectionTabPage(.fuel, day: DirectionDeviceFixtures.device.day) { DirectionFuel(data: DirectionDeviceFixtures.device.fuelData) }
         .directionTabScroll()
