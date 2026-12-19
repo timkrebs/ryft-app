@@ -51,9 +51,11 @@ extension DirectionProfilePage {
                     accessory: nutritionComingSoon ? .chevron {} : readoutAccessory)
                 .accessibilityIdentifier("direction.profile.nutritionScore")
                 .directionProfileDivider(leading: iconDivider)
+            // Live, RYFT Age opens its explanation as the scores above do; Coming soon stays inert.
             let ageComingSoon = profile.resources != nil && comingSoon.contains(.ryftAge)
             iconRow("ryft_age", icon: .user, detail: "how_your_body_compares_with_your_age", comingSoon: ageComingSoon,
-                    accessory: ageComingSoon ? .chevron {} : readoutAccessory)
+                    accessory: ageComingSoon ? .chevron {} : resourceAccessory(.age))
+                .accessibilityIdentifier("direction.profile.score.age")
         }
         wrappingNote("every_number_is_calculated_on_the_platform_f")
     }

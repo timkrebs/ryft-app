@@ -27,10 +27,11 @@ extension DirectionLiveProfile {
         var edit = DirectionProfileEdit(id: "sex", title: Text("Sex"), value: sex.map { String(localized: $0.word, locale: locale) } ?? notSet,
                                     busy: editor.isSavingSex,
                                     field: .choices { Sex.allCases.map { .init(id: $0.rawValue, title: Text($0.title)) } },
-                                    draft: sex?.rawValue ?? "", reset: sex == nil ? nil : Text("Remove")) { text in
+                                    draft: sex?.rawValue ?? "", allowUnchanged: editor.holdsSex,
+                                    reset: sex == nil ? nil : Text("Remove")) { text in
             guard isCurrent() else { return nil }
             let saved = await saveForAccount { await editor.setSex(Sex(rawValue: text)) }
-            return saved || !isCurrent() ? nil : editor.bodyDetailsMessage ?? SettingsWriteFailure.refused.saveMessage
+            return bodyResult(saved: saved, holds: editor.holdsSex, editor, isCurrent)
         }
         edit.authorization = bodyAuthorization(isCurrent)
         return edit
@@ -41,12 +42,13 @@ extension DirectionLiveProfile {
         let value = weight.map { String(localized: "\($0) kg", locale: locale) } ?? notSet
         var edit = DirectionProfileEdit(id: "weight", title: Text("Weight"), value: value, busy: editor.isSavingWeight,
                                     field: .number(.decimalPad), draft: weight ?? "",
-                                    allowUnchanged: editor.weightSource == .healthkit,
+                                    allowUnchanged: editor.weightSource == .healthkit || editor.holdsWeight,
                                     reset: editor.weightSource == .manual ? Text("Remove") : nil) { text in
             guard isCurrent() else { return nil }
             let kg = BodyWeight.parse(text, locale: locale)
             guard kg != nil || text.isEmpty else { return BodyWeight.rangeMessage }
-            guard kg != editor.weightKg || (kg != nil && editor.weightSource == .healthkit) else { return nil }
+            // A weight that waits on this phone isn't the account's: saving it again tries to send it (review 3, finding 1).
+            guard kg != editor.weightKg || editor.holdsWeight || (kg != nil && editor.weightSource == .healthkit) else { return nil }
             let owner = AccountBinding(env)
             let saved = await saveForAccount { await editor.setWeight(kg) }
             if saved, editor.savedWeight, isCurrent() {
@@ -59,10 +61,21 @@ extension DirectionLiveProfile {
                     }
                 }
             }
-            return saved || !isCurrent() ? nil : editor.bodyDetailsMessage ?? SettingsWriteFailure.refused.saveMessage
+            return bodyResult(saved: saved, holds: editor.holdsWeight, editor, isCurrent)
         }
         edit.authorization = bodyAuthorization(isCurrent)
         return edit
+    }
+
+    /// What the sex or weight editor says after a save: nothing when the account holds it, the failure when it didn't
+    /// go, and the editor's word when this field's value waits on this phone (`holds`: kept in memory because the consent
+    /// in force doesn't name them, or held for a consent, a `403 consent_required` included). That value isn't the
+    /// account's, and a relaunch forgets it, so the editor stays open and says so (PR #255 device test: the weight closed
+    /// as saved and was "Not set" after the relaunch).
+    private func bodyResult(saved: Bool, holds: Bool, _ editor: BodySettingsEditor, _ isCurrent: () -> Bool) -> String? {
+        guard isCurrent() else { return nil }
+        guard saved else { return editor.bodyDetailsMessage ?? SettingsWriteFailure.refused.saveMessage }
+        return holds ? editor.bodyDetailsMessage : nil
     }
 
     private func maxHeartRate(_ editor: BodySettingsEditor, _ isCurrent: @escaping () -> Bool) -> DirectionProfileEdit {
@@ -145,12 +158,19 @@ private struct DirectionLiveProfileBodyConsent: View {
     let isCurrent: () -> Bool
     let proceed: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @State private var policy: LegalPage?
 
     var body: some View {
         let version = model.policyVersion
+        // Allow records the version on screen: with none known it waits (loading) or offers Try again (the read failed);
+        // Not now stays either way.
+        let policyFailed = version == nil && model.policyRead == .failed
+        let error = policyFailed ? DirectionUnwiredNotice.localized("consent_policy_load_failed", locale: locale) : editor.profileBodyConsentError
         DirectionBodyDetailsConsentSheet(busy: editor.isConfirmingProfileBodyConsent || model.isWorking,
-                                         error: .init(message: editor.profileBodyConsentError),
+                                         error: .init(message: error), canAllow: version != nil,
+                                         loadingPolicy: version == nil && !policyFailed,
+                                         retryPolicy: policyFailed ? { Task { if isCurrent() { await model.loadPolicyIfMissing() } } } : nil,
                                          openPolicy: { if isCurrent() { policy = model.policyPage } },
                                          allow: { allow(version) }, deferConsent: { dismiss() })
             .safariSheet($policy)

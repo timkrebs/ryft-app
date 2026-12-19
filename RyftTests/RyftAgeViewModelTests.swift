@@ -132,7 +132,9 @@ struct RyftAgeViewModelTests {
     private func model(_ api: MockPlatformAPI, clock: TestClock = TestClock()) -> RyftAgeViewModel {
         let env = AppEnvironment.test(api: api, clock: clock, flags: [.ageEnabled: true])
         allowRyftAge(in: env)
-        return RyftAgeViewModel(env: env)
+        let age = RyftAgeViewModel(env: env)
+        age.random = { $0.lowerBound }
+        return age
     }
 
     @Test(arguments: ["2026-12-17", "2027-01-01"])
@@ -317,6 +319,113 @@ struct RyftAgeViewModelTests {
         #expect(age.retryRevision == 2, "the timer asks the view's load task to restart")
         await age.load()
         #expect(api.count("age") == 2 && age.presentation != nil && age.retryDeadline == nil)
+    }
+
+    /// PR #255 review, 3: Health open, nothing cached, and RYFT answers every `GET /v1/age` with a `429` or `503`. The
+    /// failed card asks again by itself on the outboxes' schedule (`RetrySchedule`: 30 s, 2 min, 10 min; never sooner, a
+    /// `Retry-After: 0` or a `429` without one included; a longer `Retry-After` wins), three times, then waits for Try again.
+    /// Without a reading there's no quiet retry before the card, a `503` with `Retry-After: 0` included (round 2, 1).
+    @Test(arguments: [(429, nil, [30, 120, 600]), (429, 0, [30, 120, 600]), (503, 0, [30, 120, 600]),
+                      (503, 5, [30, 120, 600]), (503, nil, [30, 120, 600]), (503, 45, [45, 120, 600]),
+                      (429, 900, [900, 900, 900])]
+          as [(Int, Int?, [Int])])
+    func anEmptyFailedCardRetriesOnTheBackoffThenWaitsForTryAgain(status: Int, retryAfter: Int?, waits: [Int]) async throws {
+        let api = MockPlatformAPI()
+        let clock = TestClock()
+        let age = model(api, clock: clock)
+        api.faults["age"] = .init(.status(status, retryAfter: retryAfter))
+        await age.load(retriesQuietly: true)
+
+        var seen: [Int] = []
+        while age.retryDeadline != nil, seen.count < 10 {
+            seen.append(try await retryWhenDue(age, clock: clock))
+        }
+        #expect(seen == waits)
+        #expect(api.count("age") == waits.count + 1)
+
+        // The card stays: no timer, however long Health stays open.
+        clock.advance(by: .seconds(7_200))
+        #expect(age.retryDeadline == nil && clock.pendingUptimeDeadlines.isEmpty && api.count("age") == waits.count + 1)
+        guard case .failed = age.entryAvailability else {
+            Issue.record("Expected the failed card, got \(age.entryAvailability)")
+            return
+        }
+        #expect(age.presentation == nil)
+
+        // Try again asks at once, and the schedule starts over.
+        age.retry()
+        await age.load(retriesQuietly: true)
+        #expect(api.count("age") == waits.count + 2)
+        let restarted = try #require(age.retryDeadline)
+        #expect(restarted - clock.uptime() == .seconds(max(30, retryAfter ?? 0)))
+    }
+
+    /// Round 2, 2: the third automatic retry is refused with `Retry-After: 900`, so no timer is left. Try again during that
+    /// hold asks once when it ends, however often it's tapped, and its request starts the schedule over.
+    @Test func tryAgainDuringTheLastHoldAsksOnceWhenItEnds() async throws {
+        let api = MockPlatformAPI()
+        let clock = TestClock()
+        let age = model(api, clock: clock)
+        api.faults["age"] = .init(.status(429, retryAfter: 900))
+        await age.load(retriesQuietly: true)
+        for _ in 0..<RyftAgeViewModel.automaticRetryLimit { try await retryWhenDue(age, clock: clock) }
+        try #require(age.retryDeadline == nil && api.count("age") == 1 + RyftAgeViewModel.automaticRetryLimit)
+        let asked = api.count("age")
+
+        clock.advance(by: .seconds(100))
+        for _ in 0..<3 {
+            age.retry()
+            await age.load(retriesQuietly: true)
+        }
+        #expect(api.count("age") == asked, "held back by the server's hold")
+        let deadline = try #require(age.retryDeadline, "the tap waits for the hold to end")
+        #expect(deadline - clock.uptime() == .seconds(800))
+
+        #expect(try await retryWhenDue(age, clock: clock) == 800)
+        #expect(api.count("age") == asked + 1, "one request for three taps")
+        let next = try #require(age.retryDeadline, "its request starts the automatic retries over")
+        #expect(next - clock.uptime() == .seconds(900))
+    }
+
+    /// Round 2, 3: a sync that settles during each hold is held back with nothing sent, so it doesn't start the count
+    /// over: three automatic retries in all, and then none.
+    @Test func syncsDuringTheHoldsDoNotStartTheRetriesOver() async throws {
+        let api = MockPlatformAPI()
+        let clock = TestClock()
+        let age = model(api, clock: clock)
+        api.faults["age"] = .init(.status(429, retryAfter: 900))
+        await age.load(retriesQuietly: true)
+
+        for round in 0..<RyftAgeViewModel.automaticRetryLimit {
+            let asked = api.count("age")
+            let settled = clock.uptime() + RyftAgeViewModel.syncSettle
+            let sync = Task { await age.loadAfterSync(Date(timeIntervalSince1970: Double(round + 1) * 3_600)) }
+            try #require(await eventually { clock.pendingUptimeDeadlines.contains(settled) })
+            clock.advance(by: RyftAgeViewModel.syncSettle)
+            await sync.value
+            #expect(api.count("age") == asked, "the sync waits out the hold")
+            try await retryWhenDue(age, clock: clock)
+            #expect(api.count("age") == asked + 1)
+        }
+        #expect(age.retryDeadline == nil, "three automatic retries, syncs or not")
+        #expect(api.count("age") == 1 + RyftAgeViewModel.automaticRetryLimit)
+    }
+
+    /// The view: the deadline starts the timer, the timer restarts the load task. Returns the wait, in seconds.
+    @discardableResult
+    private func retryWhenDue(_ age: RyftAgeViewModel, clock: TestClock) async throws -> Int {
+        let deadline = try #require(age.retryDeadline)
+        let wait = Int((deadline - clock.uptime()).timeInterval)
+        let revision = age.retryRevision
+        let timer = Task { await age.waitToRetry(at: deadline) }
+        if deadline > clock.uptime() {
+            try #require(await eventually { clock.pendingUptimeDeadlines.contains(deadline) })
+            clock.advance(by: deadline - clock.uptime())
+        }
+        await timer.value
+        try #require(age.retryRevision == revision + 1, "the timer restarts the view's load task")
+        await age.load(retriesQuietly: true)
+        return wait
     }
 
     @Test func aRetryTimerDropsItsRequestWhenTheAgeBasisIsForgotten() async throws {

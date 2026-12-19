@@ -32,6 +32,101 @@ struct DirectionLiveProfileHostedTests {
         }
     }
 
+    /// Report a problem is Direction's light form on the shared report model, and Send still posts the report.
+    @Test func reportAProblemIsTheLightDirectionFormAndSends() async throws {
+        let rig = DirectionProfileTestRig()
+        await rig.ready()
+        rig.state.openProfile()
+        let input = DirectionLiveProfile(state: rig.state, screens: rig.screens, locale: rig.locale)
+            .input(prompts: ProfilePrompts(), appIcons: DirectionAppIconPicker(client: DirectionMemoryAppIcons()), policy: {}, signInMethods: {})
+        let page = DirectionProfilePage(.help, profile: input).directionPresented().environment(\.locale, rig.locale)
+        let report = rig.screens.profile.report
+        try await HostedWindow.run(width: 393, height: 1100, page) { window in
+            try await activate("reportProblem", in: window)
+            try await window.wait("The form opens") {
+                window.presentedNodes()?.contains { $0.identifier == "report.send" } == true
+            }
+            try await window.waitForTransitions()
+            try await window.settle()
+            // Light chrome whatever the system appearance: the page's background beside Send.
+            let field = try #require(window.presentedNodes()?.first { $0.identifier == "report.send" })
+            let paper = try #require(window.pixel(at: CGPoint(x: 6, y: field.frame.midY)))
+            #expect(paper.r > 0.85 && paper.g > 0.85 && paper.b > 0.85, "\(paper)")
+            #expect(window.presentedNodes()?.contains { $0.identifier == "report.close" } == true, "Direction's form, not the Nocturne one")
+            #expect(report.category == .bug)
+            report.message = "The sleep chart is empty."
+            try await window.wait("Send turns on with a message") {
+                window.presentedNodes()?.first { $0.identifier == "report.send" }?.isEnabled == true
+            }
+            try #require(window.presentedNodes()?.first { $0.identifier == "report.send" }?.activate() == true)
+            try await window.wait("The report is sent and the form says so") {
+                rig.api.count("feedback") == 1 && window.presentedNodes()?.contains { $0.identifier == "report.sent" } == true
+            }
+            #expect(report.result == .sent)
+        }
+    }
+
+    /// Sex or weight's consent sheet without a known policy version: Allow waits (loading), the failed read says so and
+    /// offers Try again, Not now stays, and nothing is recorded until a version is on screen; then Allow records it.
+    @Test func bodyConsentWaitsForThePolicyVersionAndTryAgainLoadsIt() async throws {
+        let rig = DirectionProfileTestRig()
+        let version = "2026-11-28"
+        rig.api.faults["config"] = .init(.status(404, retryAfter: nil))
+        await rig.ready()
+        let onboarding = rig.screens.onboarding
+        try #require(onboarding.policyVersion == nil)
+        let sex = try #require(rig.input().live?.body.first { $0.id == "sex" })
+        let sheet = try #require(sex.authorization?())
+        let content = sheet {}.directionPresented().environment(\.locale, rig.locale)
+        try await HostedWindow.run(width: 393, height: 852, content) { window in
+            let failure = DirectionUnwiredNotice.localized("consent_policy_load_failed", locale: rig.locale)
+            try await window.wait("The policy read fails and says so") { onboarding.policyRead == .failed && window.node(failure) != nil }
+            let allow = try await sheetControl("aboutYou.consent.allow", in: window)
+            #expect(!allow.isEnabled)
+            _ = allow.activate()
+            #expect(try await sheetControl("aboutYou.consent.notNow", in: window).isEnabled)
+            rig.api.faults["config"] = nil
+            rig.api.remoteConfig.privacyPolicyVersion = version
+            try #require(try await sheetControl("aboutYou.consent.retryPolicy", in: window).activate())
+            try await window.wait("Try again brings the version and turns Allow on") {
+                onboarding.policyVersion == version && window.nodes().first { $0.identifier == "aboutYou.consent.allow" }?.isEnabled == true
+            }
+            #expect(window.node(failure) == nil && rig.api.count("consent") == 0)
+            try #require(try await sheetControl("aboutYou.consent.allow", in: window).activate())
+            try await window.wait("Allow records the version shown") { rig.api.consentPosts == [version] }
+        }
+    }
+
+    /// How RYFT scores: RYFT Age, when live, opens Health → RYFT Age's explanation as Recovery, Sleep and Strain open
+    /// theirs; Coming soon stays inert.
+    @Test(arguments: [false, true])
+    func ryftAgeScoreRowOpensItsExplanationOnlyWhenLive(comingSoon: Bool) async throws {
+        let rig = DirectionProfileTestRig()
+        await rig.ready()
+        rig.state.openProfile()
+        let input = DirectionLiveProfile(state: rig.state, screens: rig.screens, locale: rig.locale)
+            .input(prompts: ProfilePrompts(), appIcons: DirectionAppIconPicker(client: DirectionMemoryAppIcons()), policy: {}, signInMethods: {})
+        let page = DirectionProfilePage(.scores, profile: input)
+            .environment(\.directionComingSoon, comingSoon ? [.ryftAge] : [])
+            .directionPresented().environment(\.locale, rig.locale)
+        var title = RyftAgeCopy.methodTitle
+        title.locale = rig.locale
+        let methodTitle = String(localized: title)
+        try await HostedWindow.run(width: 393, height: 1100, page) { window in
+            let row = try await control("score.age", in: window)
+            #expect(row.frame.width >= 44 && row.frame.height >= 44)
+            _ = row.activate()
+            if comingSoon {
+                try await window.settle()
+                #expect(window.presentedView == nil)
+            } else {
+                try await window.wait("The RYFT Age explanation opens") {
+                    window.presentedNodes()?.contains { $0.label == methodTitle } == true
+                }
+            }
+        }
+    }
+
     @Test func analyticsToggleStaysReachableWithTheFlagOff() async throws {
         let rig = DirectionProfileTestRig(flags: [.analyticsEnabled: false], analyticsSink: FakeAnalyticsSink())
         await rig.ready()
@@ -278,6 +373,69 @@ struct DirectionLiveProfileHostedTests {
         }
     }
 
+    /// The owner's path on PR #255 (device test, 19 Dec): the policy in force is 2026-12-17 (API.md D440), which names sex
+    /// and weight (D433), and the account consented to it on the list that names them. Body and baselines → Weight → a new
+    /// value → Save; leave the page; relaunch (same platform, defaults and store; a new environment); Body and baselines
+    /// shows the new weight. Before the fix the app didn't know 2026-12-17 names them, kept the weight in memory only and
+    /// closed the editor as saved: the relaunch lost it.
+    @Test func aChangedWeightSurvivesARelaunchUnderTheCurrentPolicy() async throws {
+        let version = "2026-12-17"
+        let rig = DirectionProfileTestRig()
+        // The platform serves the user it holds (`MockData.user`, 78.2 kg from Apple Health) and applies each PATCH to it.
+        rig.api.meAnswer = nil
+        rig.api.enforcesConsent = true
+        rig.api.remoteConfig.privacyPolicyVersion = version
+        rig.api.accountConsent = Consent(policyVersion: version, grantedAt: MockData.consentedAt)
+        // A recompute answers at once, so the rescore after the save doesn't wait on the score polling clock.
+        rig.api.faults["recompute"] = .init(.status(429, retryAfter: nil))
+        await rig.ready()
+        rig.env.consent.consented(to: version, at: rig.clock.now(), settled: true, list: ConsentState.bodyDetailsList,
+                                  grant: MockData.consentedAt)
+        try await hosted(rig, at: .body) { window in
+            try await activate("weight", in: window)
+            try await window.wait("The weight editor is presented") { window.presentedView != nil }
+            try await window.waitForTransitions()
+            try await window.wait("The weight editor's field is there") { editField(in: window) != nil }
+            let field = try #require(editField(in: window))
+            let previousKey = window.window.windowScene?.keyWindow
+            window.window.makeKey()
+            defer { previousKey?.makeKey() }
+            try #require(window.window.isKeyWindow && field.becomeFirstResponder() && field.isFirstResponder)
+            field.selectedTextRange = field.textRange(from: field.beginningOfDocument, to: field.endOfDocument)
+            field.insertText("81.5")
+            field.resignFirstResponder()
+            try await window.wait("The new weight enables Save") { editSave(in: window)?.isEnabled == true }
+            try #require(editSave(in: window)?.activate() == true)
+            try await window.wait("The editor closes as saved") { window.presentedView == nil }
+            let row = try await control("weight", in: window)
+            #expect((row.label + (row.value ?? "")).contains("81.5"))
+        }
+        #expect(rig.api.mePatches.contains { $0.weightKg == .some(81.5) }, "the weight left for the account")
+
+        let relaunched = DirectionProfileTestRig(relaunching: rig)
+        await relaunched.ready()
+        try await hosted(relaunched, at: .body) { window in
+            let row = try await control("weight", in: window)
+            let spoken = row.label + (row.value ?? "")
+            #expect(spoken.contains("81.5") && spoken.contains("kg"), "after the relaunch: \(spoken)")
+        }
+    }
+
+    private func editSave(in window: HostedWindow) -> HostedWindow.Node? {
+        guard let sheet = window.presentedView else { return nil }
+        return window.nodes(in: sheet).first { $0.identifier == "direction.profile.edit.save" }
+    }
+
+    private func editField(in window: HostedWindow) -> UITextField? {
+        guard let sheet = window.presentedView else { return nil }
+        _ = window.nodes(in: sheet)
+        func find(_ view: UIView) -> UITextField? {
+            if let field = view as? UITextField { return field }
+            return view.subviews.lazy.compactMap(find).first
+        }
+        return find(sheet)
+    }
+
     @Test func voiceOverStepsAcrossBothHandlesSaveAfterTheLastStep() async throws {
         let rig = DirectionProfileTestRig(flags: [.sleepPlanner: true])
         await rig.ready()
@@ -368,6 +526,11 @@ struct DirectionLiveProfileHostedTests {
         let identifier = "direction.profile." + id
         try await window.wait("Profile row \(id)") { window.nodes().contains { $0.identifier == identifier } }
         return try #require(window.nodes().first { $0.identifier == identifier })
+    }
+
+    private func sheetControl(_ id: String, in window: HostedWindow) async throws -> HostedWindow.Node {
+        try await window.wait("Consent control \(id)") { window.nodes().contains { $0.identifier == id } }
+        return try #require(window.nodes().first { $0.identifier == id })
     }
 
     private func activate(_ id: String, in window: HostedWindow) async throws {

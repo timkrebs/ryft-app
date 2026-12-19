@@ -1396,6 +1396,12 @@ final class BodySettingsEditor {
     /// A refusal of a change without a range to name.
     private static var notTaken: String { String(localized: "RYFT couldn't take that change. Try again later.") }
 
+    /// RYFT answered the change, and its read of the account after it holds another value: that value shows.
+    static var changedElsewhere: String {
+        String(localized: "This changed elsewhere, so your value wasn't saved. It now shows what RYFT holds.",
+               comment: "Body setting editors: RYFT answered the change, but its read of the account shows another value (changed elsewhere meanwhile); the page shows RYFT's value.")
+    }
+
     // MARK: maximum heart rate
 
     /// The saved maximum (the default while the account isn't here).
@@ -1564,6 +1570,10 @@ final class BodySettingsEditor {
     /// holds yet.
     var holdsBodyDetails: Bool { heldBodyDetails != nil || localBodyDetails.carriesBodyDetails }
     var keepsBodyDetailsOnDevice: Bool { localBodyDetails.carriesBodyDetails }
+    /// The sex shown waits on this phone (held for a consent, or kept in memory): not the account's.
+    var holdsSex: Bool { heldBodyDetails?.sex != nil || (localBodyDetails.sex ?? nil) != nil }
+    /// The weight shown waits on this phone (held for a consent, or kept in memory): not the account's.
+    var holdsWeight: Bool { heldBodyDetails?.weightKg != nil || (localBodyDetails.weightKg ?? nil) != nil }
 
     private func saveBodyDetails(_ patch: UserPatch, replaying: Bool) async -> Bool {
         guard servesBodyFields, patch.carriesBodyDetails else { return false }
@@ -1774,7 +1784,14 @@ final class BodySettingsEditor {
             let answer = try await answer(to: patch)
             guard owns(owner) else { return false }
             writing = nil
-            guard answer == true else {
+            if answer == .differs {
+                // RYFT's read after the PATCH holds another value (changed elsewhere after it): that one shows, never
+                // "Saved." for this one, and nothing is rescored for it (PR #255 review, 1).
+                if write.isBodyDetails { forgetBodyDetails(in: patch) }
+                fail(write, message: Self.changedElsewhere, details: nil)
+                return false
+            }
+            guard answer == .stored else {
                 // No answer in time, or the store dropped it (a change of the user begun meanwhile came first): never
                 // "Saved." on its word; it may have saved, and RYFT is asked what it holds.
                 fail(write, message: SettingsWriteFailure.noAnswer.saveMessage, details: nil)
@@ -1822,14 +1839,16 @@ final class BodySettingsEditor {
         }
     }
 
-    /// `AppState.patchUser`'s answer (whether the store took it), or `nil` when none came within `answerDeadline` or the
+    /// `AppState.patchUserAnswer` (what the store made of it), or `nil` when none came within `answerDeadline` or the
     /// iPhone went offline first (`SettingsWrite`, one attempt): then the request is cancelled, and a late answer is the
     /// store's alone (the rows follow it).
-    private func answer(to patch: UserPatch) async throws -> Bool? {
+    private func answer(to patch: UserPatch) async throws -> Repository.PatchedUser? {
         // Whose change it is and where it goes are this step's: the request's task starts a turn later.
         let change = state.repository.userChange(), source = state.source
         do {
-            return try await SettingsWrite.answer(in: env) { [state] in try await state.patchUser(patch, begun: change, via: source) }
+            return try await SettingsWrite.answer(in: env) { [state] in
+                try await state.patchUserAnswer(patch, begun: change, via: source)
+            }
         } catch is SettingsWrite.NoAnswer {
             return nil
         }

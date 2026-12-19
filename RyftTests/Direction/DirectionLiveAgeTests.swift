@@ -97,6 +97,7 @@ struct DirectionLiveAgeTests {
 
         let content = Color.clear.modifier(DirectionLiveAge())
             .environment(rig.state).environment(rig.screens)
+        rig.screens.insights.age.random = { $0.lowerBound }
         try await HostedWindow.run(width: 393, height: 852, content) { window in
             let age = rig.screens.insights.age
             try await window.wait("The Age retry timer is waiting") {
@@ -145,14 +146,25 @@ struct DirectionLiveAgeTests {
         }
     }
 
-    @Test func aFirstReadRefusedBrieflyStaysLoadingUntilItsRetry() async throws {
+    /// PR #255 review, round 2: without a reading there's no quiet retry; a brief `503` shows the failed card, which asks
+    /// again on its schedule (30 s, longer than the server's 5 s).
+    @Test func aFirstReadRefusedBrieflyShowsTheFailedCardUntilItsScheduledRetry() async throws {
         let rig = try await healthTabRig()
+        rig.screens.insights.age.random = { $0.lowerBound }
         rig.api.failNext = APIError.http(503, "", retryAfter: 5)
+        let deadline = rig.clock.uptime() + .seconds(30)
         try await withHealthTab(rig) { window in
             let age = rig.screens.insights.age
-            try await window.wait("The retry waits") { age.retryDeadline != nil }
-            #expect(age.entryAvailability == .loading, "no failed card in between")
-            rig.clock.advance(by: .seconds(5))
+            try await window.wait("The retry waits") {
+                age.retryDeadline == deadline && rig.clock.pendingUptimeDeadlines.contains(deadline)
+            }
+            guard case .failed = age.entryAvailability else {
+                Issue.record("Expected the failed card, got \(age.entryAvailability)")
+                return
+            }
+            rig.clock.advance(by: .seconds(29))
+            #expect(rig.api.count("age") == 1)
+            rig.clock.advance(by: .seconds(1))
             try await window.wait("The age shows") { age.presentation != nil }
             #expect(rig.api.count("age") == 2)
         }

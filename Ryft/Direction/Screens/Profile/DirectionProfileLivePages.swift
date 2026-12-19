@@ -59,6 +59,12 @@ struct DirectionProfileSchedule {
     let turnOff: DirectionProfileScheduleExit?
 }
 
+/// Bedtime & wake while it is Coming soon: only the switches the user can still turn off.
+struct DirectionProfilePausedSchedule {
+    let reminder: DirectionProfileReminder?
+    let alarm: DirectionProfileEdit?
+}
+
 struct DirectionProfileScheduleExit {
     let rowTitle: Text
     let confirmation: Text
@@ -111,6 +117,7 @@ struct DirectionProfileLivePages {
     let training: DirectionProfileTraining
     var developerFlags: (() -> Void)?
     var journal: ((@escaping () -> Void) -> AnyView)?
+    var pausedSchedule: DirectionProfilePausedSchedule?
 }
 
 extension DirectionProfilePage {
@@ -130,7 +137,12 @@ extension DirectionProfilePage {
         case .notifications:
             liveNotifications(live.notifications)
         case .bedtime:
-            if let schedule = live.schedule { liveBedtime(schedule) } else { DirectionUnwiredNotice(comingSoon: true) }
+            if let schedule = live.schedule {
+                liveBedtime(schedule)
+            } else {
+                DirectionUnwiredNotice(comingSoon: true)
+                if let paused = live.pausedSchedule { pausedBedtime(paused) }
+            }
         case .units:
             units
         case .legal:
@@ -374,6 +386,18 @@ extension DirectionProfilePage {
             }
         }
         .sheet(isPresented: $showsPerDaySchedule) { schedule.perDayEditor?().directionPresented() }
+    }
+
+    private func pausedBedtime(_ paused: DirectionProfilePausedSchedule) -> some View {
+        VStack(alignment: .leading, spacing: metrics.dialGap) {
+            group {
+                if let reminder = paused.reminder {
+                    windDownRow(reminder).directionProfileDivider(after: paused.alarm != nil)
+                }
+                if let alarm = paused.alarm { liveEditorRow(alarm) }
+            }
+            profileError(windDownFailure)
+        }
     }
 
     private func liveSleepDial(bedtime: Int, wake: Int, schedule: DirectionProfileSchedule) -> some View {

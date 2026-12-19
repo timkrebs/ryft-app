@@ -156,11 +156,12 @@ final class ConsentState {
     /// counts for them only when this phone recorded it from this list or a later one (#170, platform D322).
     nonisolated static let bodyDetailsList = 1
 
-    /// API.md (D306, D315, D337): the policy versions whose text names sex, weight and the Apple Health body mass, an
-    /// exact match (the platform's `model.NamesProfileBody`, which the API doesn't expose). Each later privacy version
-    /// that names them is added here as the contract lists it; one missing from the list holds the values, never sends
-    /// them.
-    nonisolated static let profileBodyVersions: Set<String> = ["2026-11-28", "2026-12-01"]
+    /// API.md (D306, D315, D337, D389, D433): the policy versions whose text names sex, weight and the Apple Health body
+    /// mass, an exact match (the platform's `model.NamesProfileBody`, which the API doesn't expose). Each later privacy
+    /// version that names them is added here as the contract lists it; one missing from the list holds the values on this
+    /// phone, never sends them, and Profile says so (PR #255 device test: 2026-12-17 was missing, and a weight typed under
+    /// it lived only until the relaunch).
+    nonisolated static let profileBodyVersions: Set<String> = ["2026-11-28", "2026-12-01", "2026-12-08", "2026-12-17"]
 
     nonisolated static func namesProfileBody(_ version: String?) -> Bool {
         version.map { profileBodyVersions.contains($0) } ?? false

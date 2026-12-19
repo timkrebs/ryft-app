@@ -179,3 +179,27 @@ exporters, and neither's revision saw the other's edit. Fixed: Training now goes
 `aLateWorkoutPermissionOnOneSwitchKeepsANewerOffOnTheOther`, red with Training on its own exporter. Codex found that
 both earlier fixes address their findings and that no conflict resolution lost behaviour. Residuals: `.shared` across an
 account switch (package H), the English-only Help test, and What's new with the welcome card untested together.
+
+## PR #255 · the first adversarial review and its fix (2026-12-19)
+First review (on `8955e859`): two blockers, five should-fixes. Fixed by sync-engineer (1–3) and ios-developer (4–7), each
+with a test that is red on `8955e859`:
+1. A body save whose read-back shows another value says it wasn't saved and shows RYFT's value
+   (`aBodySaveWhoseReadBackShowsAnotherValueSaysItWasNotSaved`, `aWeightTheReadBackDoesNotHoldIsNotSaved`).
+2. A dropped notification read-back keeps the confirmed switch and asks again (`aDroppedNotificationReadBackKeepsTheConfirmedSwitch`).
+3. RYFT Age with nothing cached retries on the outbox schedule (30 s, 2 min, 10 min, never before Retry-After), then waits
+   for Try again (`anEmptyFailedCardRetriesOnTheBackoffThenWaitsForTryAgain`).
+4. With `sleepPlanner` off, saved reminders can be turned off, nothing on; the planner runs when the flag flips
+   (`plannerOffStillTurnsOffASavedReminderAndAlarmButNothingOn`).
+5. The body consent sheet waits for the policy version, shows a failed load with Try again
+   (`bodyConsentWaitsForThePolicyVersionAndTryAgainLoadsIt`).
+6. Profile's bedtime is the planner's (`bedtimeIsThePlannersGoalBedtimeAndEditsKeepItsInterval`); the live RYFT Age row
+   opens its explanation (`ryftAgeScoreRowOpensItsExplanationOnlyWhenLive`).
+7. V10: Report a problem and Request a feature open a light Direction form on the existing report model
+   (`reportAProblemIsTheLightDirectionFormAndSends`); `ReportProblemView` is back to main's.
+8. V11 (pull to refresh on More shifts content, de): not reproducible in hosted frames; residual, re-check on the iPhone.
+
+Second review (fix only, `--base 8955e859`): 1, 2, 4, 5 and 7 fixed; 3 and 6 still open (an uncached 503 retried at once;
+the bedtime wrong across clock changes); two defects from the fix (Try again lost in the last hold; deferred syncs reset
+the retry budget). All four fixed under the stop rule (`tryAgainDuringTheLastHoldAsksOnceWhenItEnds`,
+`syncsDuringTheHoldsDoNotStartTheRetriesOver`, `bedtimeFollowsThePlannerAcrossClockChanges`). No further review.
+Residual: the RYFT Age explanation sheet still has the old look.

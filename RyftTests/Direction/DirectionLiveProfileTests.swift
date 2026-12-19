@@ -38,6 +38,8 @@ struct DirectionLiveProfileTests {
         #expect(input.data.sleepNeed == 460)
     }
 
+    /// The consent in force doesn't name sex and weight (MockData's 2026-10-20): the values stay in memory, nothing is
+    /// sent, and the editor says they're kept on this device instead of closing as saved (PR #255 device test).
     @Test func sexAndWeightStayOnDeviceWithoutNamedConsent() async throws {
         let rig = DirectionProfileTestRig()
         rig.api.enforcesConsent = true
@@ -47,11 +49,24 @@ struct DirectionLiveProfileTests {
         let rows = try #require(rig.input().live?.body)
         let sex = try #require(rows.first { $0.id == "sex" }?.save)
         let weight = try #require(rows.first { $0.id == "weight" }?.save)
-        #expect(await sex("female") == nil)
-        #expect(await weight("72.5") == nil)
+        let kept = String(localized: "Your changes are kept on this device for now.")
+        #expect(await sex("female") == kept)
+        #expect(await weight("72.5") == kept)
         #expect(rig.screens.bodySettings.holdsBodyDetails)
         #expect(rig.input().data.weight == 72.5)
         #expect(rig.api.mePatches.isEmpty)
+
+        // Review 3, finding 1: the same held weight saved again (a fresh editor shows it) is tried again, never closed
+        // as saved.
+        let reopened = try #require(rig.input().live?.body.first { $0.id == "weight" })
+        #expect(reopened.allowUnchanged)
+        #expect(await reopened.save?("72.5") == kept)
+        #expect(rig.api.mePatches.isEmpty)
+        // Finding 2: removing the weight needs no consent (D316) and goes; the sex still held here doesn't make it say
+        // "kept on this device".
+        #expect(await weight("") == nil)
+        #expect(rig.api.mePatches.count == 1 && rig.api.mePatches.last?.weightKg == .some(nil))
+        #expect(rig.screens.bodySettings.holdsSex && !rig.screens.bodySettings.holdsWeight)
     }
 
     @Test func profileSexAndWeightOfferTheNamedConsentSheet() async throws {
@@ -400,7 +415,7 @@ struct DirectionLiveProfileTests {
         try await repository.refreshUser(mode: .latest)
         try #require(repository.takesBodyFields && repository.userFetchRevision != sentAt)
         rig.api.faults["me"] = .init(.status(403, retryAfter: nil))
-        #expect(await !repository.storePatchedUser(legacy, asOf: overlapped, sentAtFetchRevision: sentAt))
+        #expect(await repository.storePatchedUser(legacy, asOf: overlapped, sentAtFetchRevision: sentAt) == .dropped)
         #expect(!repository.takesBodyFields)
         rig.api.faults["me"] = nil
 
@@ -411,7 +426,7 @@ struct DirectionLiveProfileTests {
         try await repository.refreshUser(mode: .latest)
         try #require(!repository.isCurrent(previous) && repository.takesBodyFields)
         let currentID = try #require(rig.state.user?.id)
-        #expect(await !repository.storePatchedUser(legacy, asOf: previous, sentAtFetchRevision: revision))
+        #expect(await repository.storePatchedUser(legacy, asOf: previous, sentAtFetchRevision: revision) == .dropped)
         #expect(!repository.takesBodyFields)
         #expect(rig.state.user?.id == currentID)
     }
@@ -558,6 +573,91 @@ struct DirectionLiveProfileTests {
         #expect(rig.input().live?.schedule?.alarm == nil)
     }
 
+    /// `sleep.planner` off: Bedtime & wake says Coming soon, the planner takes what it set off iOS, and a reminder or alarm
+    /// the account kept can still be turned off (saved on this iPhone), never on.
+    @Test func plannerOffStillTurnsOffASavedReminderAndAlarmButNothingOn() async throws {
+        let rig = DirectionProfileTestRig(flags: [.sleepPlanner: true])
+        rig.notifier.status = .authorized
+        await rig.ready()
+        let planner = rig.screens.bedtime
+        var saved = planner.draft
+        saved.reminderOn = true
+        try #require(planner.commit(saved, for: planner.owner))
+        await planner.settle()
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        flags.overrides[.sleepPlanner] = false
+        saved.alarmOn = true
+        try #require(planner.commit(saved, for: planner.owner))
+        await planner.settle()
+        let planned = rig.notifier.requests.map(\.identifier)
+        #expect(!planned.contains { $0.hasPrefix(BedtimePlanner.reminderPrefix) || $0.hasPrefix(BedtimePlanner.wakePrefix) })
+
+        let live = try #require(rig.input().live)
+        #expect(live.schedule == nil)
+        let paused = try #require(live.pausedSchedule)
+        let reminder = try #require(paused.reminder)
+        #expect(reminder.isOn && live.notifications.windDown?.isOn == true)
+        #expect(await reminder.set(false) == nil)
+        #expect(planner.schedule?.reminderOn == false)
+        #expect(SleepSchedule.load(account: rig.auth.accountID, defaults: rig.defaults)?.reminderOn == false)
+        #expect(rig.input().live?.pausedSchedule?.reminder == nil && rig.input().live?.notifications.windDown == nil)
+        #expect(await reminder.set(true) == nil)
+        #expect(planner.schedule?.reminderOn == false && rig.notifier.authorizationPrompts == 0)
+
+        let alarm = try #require(rig.input().live?.pausedSchedule?.alarm?.save)
+        #expect(await alarm("off") == nil)
+        #expect(SleepSchedule.load(account: rig.auth.accountID, defaults: rig.defaults)?.alarmOn == false)
+        #expect(rig.input().live?.pausedSchedule == nil)
+        await planner.settle()
+        #expect(!rig.notifier.requests.contains { $0.identifier.hasPrefix(BedtimePlanner.reminderPrefix) })
+    }
+
+    /// Profile's bedtime is the planner's: the chosen goal's bedtime in tonight's plan (from the time in bed), the one the
+    /// wind-down reminder fires before, not wake minus the full need; editing it moves the wake by that same interval.
+    @Test func bedtimeIsThePlannersGoalBedtimeAndEditsKeepItsInterval() async throws {
+        let rig = DirectionProfileTestRig(flags: [.sleepPlanner: true])
+        let planner = rig.screens.bedtime
+        let now = rig.clock.now(), calendar = planner.calendar
+        rig.api.planFor = { hhmm in
+            let wake = SleepSchedule.nextOccurrence(of: hhmm, after: now, calendar: calendar)
+            func bed(_ minutes: Int) -> Date { wake.addingTimeInterval(-Double(minutes) * 60) }
+            return SleepPlan(wake: wake, needMin: 480, inBedMin: 540, efficiency: 89, bedtime100: bed(540), bedtime85: bed(459),
+                             bedtime70: bed(378), basis: MockJournal.sleepPlan(wake: hhmm, now: now).basis)
+        }
+        await rig.ready()
+        var saved = planner.draft
+        saved.wake = Array(repeating: "07:00", count: 7)
+        saved.goal = .perform
+        try #require(planner.commit(saved, for: planner.owner))
+        await planner.settle()
+        let plannedBed = try #require(planner.bedtime)
+        let schedule = try #require(rig.input().live?.schedule)
+        // 07:00 − 459 min (85 % of 540 in bed) = 23:21; wake − need would be 23:00.
+        #expect(schedule.bedtime == 23 * 60 + 21)
+        #expect(schedule.bedtime == NotificationSettingsViewModel.minutes(plannedBed, calendar: calendar))
+        let edit = try #require(schedule.bedtimeEdit?.save)
+        #expect(await edit(String(23 * 60)) == nil)
+        #expect(planner.schedule?.wake == Array(repeating: "06:39", count: 7))
+    }
+
+    /// Europe/Berlin's clock-change nights, on a fixed calendar: 23:00 to 07:00 is 7 h when the clock springs forward and
+    /// 9 h when it falls back. Profile shows the planner's 23:00, and an edited bedtime keeps that elapsed time in bed.
+    @Test(arguments: [true, false])
+    func bedtimeFollowsThePlannerAcrossClockChanges(springForward: Bool) throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let (month, day) = springForward ? (3, 28) : (10, 24)
+        let bedtime = try #require(calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: 23)))
+        let wake = try #require(calendar.date(from: DateComponents(year: 2026, month: month, day: day + 1, hour: 7)))
+        #expect(wake.timeIntervalSince(bedtime) == (springForward ? 7 : 9) * 3600)
+        let planned = DirectionLiveProfile.PlannedBedtime(bedtime: bedtime, wake: wake, calendar: calendar)
+        #expect(planned.minute == 23 * 60)
+        #expect(planned.wake(forBedtime: 23 * 60) == 7 * 60)
+        // 22:30 and 00:30 (after midnight, still tonight) plus the plan's 7 h or 9 h in bed.
+        #expect(planned.wake(forBedtime: 22 * 60 + 30) == 6 * 60 + 30)
+        #expect(planned.wake(forBedtime: 30) == 8 * 60 + 30)
+    }
+
     @Test func profileUsesServedBodyAndNotificationValues() async throws {
         let rig = DirectionProfileTestRig(flags: [.pushEnabled: true])
         await rig.ready()
@@ -599,11 +699,11 @@ struct DirectionLiveProfileTests {
 
 @MainActor
 final class DirectionProfileTestRig {
-    let api = MockPlatformAPI()
-    let clock = TestClock(now: MockData.today)
+    let api: MockPlatformAPI
+    let clock: TestClock
     let locale = Locale(identifier: "en")
     let defaults: UserDefaults
-    let store = TrainStore(inMemory: true)
+    let store: TrainStore
     let notifier = MockNotifier()
     let health = MockHealthStore()
     let status = APIStatus()
@@ -615,11 +715,24 @@ final class DirectionProfileTestRig {
     let screens: ScreenModels
     let train: TrainCoordinator
 
-    init(flags: [FeatureFlag: Bool] = [:], analyticsSink: AnalyticsSink = NoopAnalyticsSink(), welcomeOpen: Bool = false) {
-        guard let defaults = UserDefaults(suiteName: "ryft.test.direction.profile.\(UUID().uuidString)") else {
-            preconditionFailure("Could not create the Direction profile defaults suite")
+    /// `relaunching`: the app started again after `previous`. The platform, the clock, the defaults and the store are
+    /// `previous`'s; the environment, the state and the screens (everything held in memory) are new.
+    init(flags: [FeatureFlag: Bool] = [:], analyticsSink: AnalyticsSink = NoopAnalyticsSink(), welcomeOpen: Bool = false,
+         relaunching previous: DirectionProfileTestRig? = nil) {
+        if let previous {
+            api = previous.api
+            clock = previous.clock
+            defaults = previous.defaults
+            store = previous.store
+        } else {
+            guard let defaults = UserDefaults(suiteName: "ryft.test.direction.profile.\(UUID().uuidString)") else {
+                preconditionFailure("Could not create the Direction profile defaults suite")
+            }
+            api = MockPlatformAPI()
+            clock = TestClock(now: MockData.today)
+            self.defaults = defaults
+            store = TrainStore(inMemory: true)
         }
-        self.defaults = defaults
         client = MockAuthClient(session: session)
         auth = Self.auth(client: client, api: api, store: store, clock: clock, defaults: defaults)
         env = .test(api: api, health: health, clock: clock, notifier: notifier, auth: auth, flags: flags, analyticsSink: analyticsSink,
@@ -642,6 +755,8 @@ final class DirectionProfileTestRig {
             }
         }
         auth.beforeSignOut = { [push = screens.push] in await push.signOut() }
+        // The platform keeps what it holds across a relaunch.
+        guard previous == nil else { return }
         var user = MockData.user
         user.email = session.user.email
         user.weightKg = 72

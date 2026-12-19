@@ -15,9 +15,16 @@ enum RetrySchedule {
     /// `now` is read after the jitter is drawn (the order `ActivityUploader` always had).
     static func due(after failures: Int, retryAfter: Int?, now: @autoclosure () -> Date,
                     random: (ClosedRange<Double>) -> Double) -> Date {
-        let step = backoff[min(failures, backoff.count) - 1].timeInterval
-        var wait = step + random(0...(step * jitter))
-        if let retryAfter { wait = max(wait, TimeInterval(retryAfter)) }
+        let wait = wait(after: failures, retryAfter: retryAfter, random: random)
         return now().addingTimeInterval(wait)
+    }
+
+    /// How long after the `failures`-th hold in a row the next attempt waits, in seconds: the step plus jitter, and at
+    /// least `Retry-After` (never less than the step, whatever `Retry-After` says). RYFT Age's automatic retries use it too.
+    static func wait(after failures: Int, retryAfter: Int?, random: (ClosedRange<Double>) -> Double) -> TimeInterval {
+        let step = backoff[min(max(failures, 1), backoff.count) - 1].timeInterval
+        let wait = step + random(0...(step * jitter))
+        guard let retryAfter else { return wait }
+        return max(wait, TimeInterval(retryAfter))
     }
 }

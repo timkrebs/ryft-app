@@ -329,6 +329,11 @@ struct RyftApp: App {
                 .onChange(of: state.lastUpdated) { _, _ in
                     Task(priority: .utility) { await screens.bedtime.refresh() }
                 }
+                // `sleep.planner` went off (or on again): the next pass takes the bedtime reminders and wake alarms off iOS
+                // (or sets them again from the saved choices).
+                .onChange(of: env.flags.isOn(.sleepPlanner)) { _, _ in
+                    Task(priority: .utility) { await screens.bedtime.refresh() }
+                }
             root
                 // GET /v1/config after the first frame, then whenever its ttl_sec (6 h) has
                 // passed; below the work the user waits for.

@@ -6,8 +6,12 @@ extension DirectionLiveProfile {
         let schedule = planner.schedule
         let upcoming = planner.draft.nextWake(after: env.clock.now(), calendar: planner.calendar)
         let wake = NotificationSettingsViewModel.minutes(upcoming, calendar: planner.calendar)
-        let need = planner.plan?.needMin ?? state.user?.sleepBaseMin
-        let bedtime = schedule.flatMap { _ in need.map { DirectionSleepClock.wrapped(wake - $0) } }
+        // The planner's bedtime (the chosen goal's in tonight's plan), the one its reminder and Tonight use, read on the
+        // planner's clock; without a plan for this wake there is none to show yet.
+        let planned = planner.plan.flatMap { plan in
+            planner.bedtime.map { PlannedBedtime(bedtime: $0, wake: plan.wake, calendar: planner.calendar) }
+        }
+        let bedtime = planned?.minute
         let perDay = hasPerDayWake
         let wakeEdit = DirectionProfileEdit(id: "wake", title: Text("wake", tableName: "Direction"),
                                             value: schedule.map { _ in DirectionDetailFormat.clock(minutes: wake) } ?? "—",
@@ -15,13 +19,11 @@ extension DirectionLiveProfile {
             if let minute = Int(raw) { setWake(minute, for: owner) }
             return nil
         }
-        let bedtimeEdit = bedtime.flatMap { minute in
-            need.map { duration in
-                DirectionProfileEdit(id: "bedtime", title: Text("bedtime", tableName: "Direction"),
-                                     value: DirectionDetailFormat.clock(minutes: minute), field: .time, draft: String(minute)) { raw in
-                    if let minute = Int(raw) { setWake(DirectionSleepClock.wrapped(minute + duration), for: owner) }
-                    return nil
-                }
+        let bedtimeEdit = planned.map { planned in
+            DirectionProfileEdit(id: "bedtime", title: Text("bedtime", tableName: "Direction"),
+                                 value: DirectionDetailFormat.clock(minutes: planned.minute), field: .time, draft: String(planned.minute)) { raw in
+                if let minute = Int(raw), let wake = planned.wake(forBedtime: minute) { setWake(wake, for: owner) }
+                return nil
             }
         }
         let perDayEditor: (() -> AnyView)? = perDay ? { AnyView(SleepScheduleView(planner: planner).presentedRoot()) } : nil
@@ -40,6 +42,36 @@ extension DirectionLiveProfile {
         return Set(schedule.wake).count > 1
     }
 
+    /// Tonight's planned bedtime and wake on the planner's clock. Times are read and built as dates in its calendar, never
+    /// by minute arithmetic, so a night that changes the clock shows the planner's bedtime and keeps its time in bed.
+    @MainActor
+    struct PlannedBedtime {
+        let bedtime: Date
+        let wake: Date
+        let calendar: Calendar
+
+        init(bedtime: Date, wake: Date, calendar: Calendar) {
+            self.bedtime = bedtime
+            self.wake = wake
+            self.calendar = calendar
+        }
+
+        /// The bedtime's local minutes of the day.
+        var minute: Int { NotificationSettingsViewModel.minutes(bedtime, calendar: calendar) }
+
+        /// The wake time (local minutes) for an edited bedtime: the bedtime at `minute` nearest the planned one, plus the
+        /// plan's time in bed as elapsed time.
+        func wake(forBedtime minute: Int) -> Int? {
+            guard (0..<1440).contains(minute) else { return nil }
+            let candidates = (-1...1).compactMap { offset in
+                calendar.date(bySettingHour: minute / 60, minute: minute % 60, second: 0,
+                              of: DayFormat.shift(bedtime, days: offset, calendar: calendar))
+            }
+            let nearest = candidates.min { abs($0.timeIntervalSince(bedtime)) < abs($1.timeIntervalSince(bedtime)) }
+            return nearest.map { NotificationSettingsViewModel.minutes($0.addingTimeInterval(wake.timeIntervalSince(bedtime)), calendar: calendar) }
+        }
+    }
+
     private func turnOffSchedule(_ owner: AccountBinding) -> DirectionProfileScheduleExit? {
         guard planner.schedule != nil else { return nil }
         return .init(rowTitle: Text("Turn off Bedtime & wake"), confirmation: Text("Turn off Bedtime & wake?"),
@@ -48,8 +80,9 @@ extension DirectionLiveProfile {
                      })
     }
 
+    /// Only ever turns the alarm off, so it stays with the flag off.
     private func alarmOptOut(_ owner: AccountBinding) -> DirectionProfileEdit? {
-        guard planner.draft.alarmOn else { return nil }
+        guard planner.schedule?.alarmOn == true else { return nil }
         return DirectionProfileEdit(id: "wakeAlarm", title: Text("Wake me at my wake time"),
                                     value: String(localized: LocalizedStringResource("On", locale: locale)),
                                     detail: planner.alarmProblem, field: .choices { [.init(id: "off", title: Text("Off"))] }, draft: "on") { raw in
@@ -60,15 +93,23 @@ extension DirectionLiveProfile {
         }
     }
 
+    /// Bedtime & wake with `sleep.planner` off or unknown: the page says Coming soon, and offers only turning off the
+    /// reminder and the alarm the account set up (the planner keeps the choices and has taken them off iOS meanwhile).
+    func pausedSchedule(_ owner: AccountBinding) -> DirectionProfilePausedSchedule? {
+        guard !planner.isEnabled, let schedule = planner.schedule, schedule.reminderOn || schedule.alarmOn else { return nil }
+        return DirectionProfilePausedSchedule(reminder: reminder(owner), alarm: alarmOptOut(owner))
+    }
+
+    /// The wind-down switch. With the flag off or unknown it shows only while the reminder is on, and only turns it off.
     func reminder(_ owner: AccountBinding) -> DirectionProfileReminder? {
-        guard planner.isEnabled, let schedule = planner.schedule else { return nil }
+        guard let schedule = planner.schedule, planner.isEnabled || schedule.reminderOn else { return nil }
         return DirectionProfileReminder(minutes: schedule.windDownMin, isOn: schedule.reminderOn, set: { on in
-            guard isCurrent(owner), planner.isEnabled, planner.schedule != nil else { return nil }
+            guard isCurrent(owner), planner.isEnabled || !on, planner.schedule != nil else { return nil }
             let scheduleOwner = planner.owner
             if on, !(await planner.allowReminders()) {
                 return String(localized: "Notifications are off in iOS Settings", locale: locale)
             }
-            guard isCurrent(owner), planner.isEnabled, planner.owner == scheduleOwner, var latest = planner.schedule else { return nil }
+            guard isCurrent(owner), planner.isEnabled || !on, planner.owner == scheduleOwner, var latest = planner.schedule else { return nil }
             latest.reminderOn = on
             planner.commit(latest, for: scheduleOwner)
             return nil

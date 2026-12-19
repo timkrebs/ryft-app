@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum DirectionProfilePresentation: String, Identifiable {
-    case recovery, sleep, strain, problem, feature, syncDetails, terms, privacyPolicy, licences
+    case recovery, sleep, strain, age, problem, feature, syncDetails, terms, privacyPolicy, licences
 
     var id: String { rawValue }
 }
