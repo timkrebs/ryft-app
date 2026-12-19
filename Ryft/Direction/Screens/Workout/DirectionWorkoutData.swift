@@ -143,6 +143,13 @@ struct DirectionWorkoutTimed {
 }
 
 struct DirectionWorkoutActions {
+    func showNeighbour(_ step: Int, in data: DirectionWorkoutData) {
+        guard let current = data.current else { return }
+        let index = current.position - 1 + step
+        guard data.exercises.indices.contains(index) else { return }
+        show(data.exercises[index].id)
+    }
+
     var minimise: () -> Void = {}
     var show: (UUID) -> Void = { _ in }
     var check: (UUID) -> Void = { _ in }
@@ -156,7 +163,7 @@ struct DirectionWorkoutActions {
     var nextField: () -> Void = {}
     var closeKeypad: () -> Void = {}
     var picker: () -> Void = {}
-    var add: ([UUID]) -> Void = { _ in }
+    var add: ([UUID]) -> Int = { _ in 0 }
     var replace: (UUID, UUID, Bool) -> Void = { _, _, _ in }
     var create: (String, DirectionWorkoutCustomKind, String) async -> Bool = { _, _, _ in false }
     var remove: (UUID) -> Void = { _ in }
@@ -211,13 +218,18 @@ struct DirectionWorkoutCatalog {
     let muscles: [DirectionWorkoutMuscle]
     let loading: Bool
     let offline: Bool
+    let refreshFailed: Bool
 
-    init(rows: [DirectionWorkoutChoice] = [], muscles: [DirectionWorkoutMuscle] = [], loading: Bool = false, offline: Bool = false) {
+    init(rows: [DirectionWorkoutChoice] = [], muscles: [DirectionWorkoutMuscle] = [], loading: Bool = false,
+         offline: Bool = false, refreshFailed: Bool = false) {
         self.rows = rows
         self.muscles = muscles
         self.loading = loading
         self.offline = offline
+        self.refreshFailed = refreshFailed
     }
+
+    var showsLoading: Bool { loading && rows.isEmpty && !offline }
 
     func matching(_ query: String, excluding id: UUID? = nil) -> [DirectionWorkoutChoice] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -269,16 +281,18 @@ struct DirectionWorkoutSummaryData {
 struct DirectionWorkoutStartData {
     let plan: String?
     let last: String?
-    let onOpen: () -> Void
+    let onOpen: @MainActor () async -> Bool
     let startPlan: () -> Void
     let repeatLast: () -> Void
     let startEmpty: () -> Void
 
+    var hasChoices: Bool { plan != nil || last != nil }
+
     init(plan: String?, last: String?, startPlan: @escaping () -> Void, repeatLast: @escaping () -> Void,
-         startEmpty: @escaping () -> Void, onOpen: @escaping () -> Void = {}) {
+         startEmpty: @escaping () -> Void, onOpen: (@MainActor () async -> Bool)? = nil) {
         self.plan = plan
         self.last = last
-        self.onOpen = onOpen
+        self.onOpen = onOpen ?? { plan != nil || last != nil }
         self.startPlan = startPlan
         self.repeatLast = repeatLast
         self.startEmpty = startEmpty
@@ -302,6 +316,14 @@ enum DirectionWorkoutFormat {
 
     static func exerciseCount(_ count: Int, locale: Locale) -> String {
         text(count == 1 ? "workout_exercise_count_one" : "workout_exercise_count", locale: locale, count)
+    }
+
+    static func addTitle(_ count: Int, locale: Locale) -> String {
+        count <= 1 ? text("workout_add_exercise", locale: locale) : text("workout_add_count", locale: locale, count)
+    }
+
+    static func counts(exercises: Int, sets: Int, locale: Locale) -> String {
+        text("workout_counts", locale: locale, exerciseCount(exercises, locale: locale), setCount(sets, locale: locale))
     }
 
     static func setCount(_ count: Int, locale: Locale) -> String {

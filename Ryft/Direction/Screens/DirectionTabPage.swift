@@ -58,8 +58,8 @@ struct DirectionTabPage<Content: View>: View {
             }
             .padding(.trailing, DirectionTodayMetrics.avatarInset)
             Group {
-                // A prototype's status line, only where no banner carries the sync state.
-                if let status, syncHeader == nil, catchUp == nil {
+                // Score processing is specific to Today and can appear alongside the shell's sync banner.
+                if let status, status.isTodayPending || (syncHeader == nil && catchUp == nil) {
                     DirectionDetailState(status.text(locale: locale, timeZone: timeZone), tint: status.tint,
                                          style: .label, spacing: DirectionStateMetrics.statusGap)
                 } else {
