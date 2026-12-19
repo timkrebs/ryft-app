@@ -164,6 +164,10 @@ struct DirectionOldLookSweepTests {
         .system(.sheet, "Profile Delete account: Manage subscription", "StoreKit manageSubscriptionsSheet",
              note: "App Store subscription settings when Plus is off"),
         .old(.sheet, "Profile Bedtime: Turn off schedule", "SwiftUI confirmationDialog"),
+        .old(.sheet, "Profile How RYFT scores: RYFT Age", "AgeMethodSheet", Frame("RYFT Age · How it works", "238:3052")),
+        .old(.sheet, "Profile How RYFT scores: Recovery, Sleep or Strain", "RecoveryScoreGuide"),
+        .old(.sheet, "Profile Advanced: Sync details", "SyncDetailsView"),
+        .old(.sheet, "Profile Legal: Licences", "LicensesView"),
         .system(.system, "Profile Notifications: Allow", "iOS notification authorization"),
         .old(.system, "Profile Developer: Feature flags", "FeatureFlagsDebugView", debug: true),
     ]
