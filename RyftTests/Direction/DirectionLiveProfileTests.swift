@@ -158,6 +158,87 @@ struct DirectionLiveProfileTests {
         #expect(rig.api.count("patchMe") == 0)
     }
 
+    @Test func reportSendIsDroppedAfterAccountSwitch() async throws {
+        let rig = DirectionProfileTestRig()
+        let owner = AccountBinding(rig.env)
+        // The form's draft survives until Profile receives accountChanged, after auth has published B.
+        let report = rig.screens.profile.report
+        report.message = "A's private draft"
+        try await rig.switchToB()
+        try #require(report.canSend)
+        await report.send(as: owner)
+        #expect(rig.api.count("feedback") == 0)
+        #expect(PersistentFeedbackQueue(env: rig.env).load().isEmpty)
+
+        report.accountChanged()
+        report.message = "B's report"
+        await report.send(as: AccountBinding(rig.env))
+        #expect(rig.api.feedbackPosts.map(\.message) == ["B's report"])
+    }
+
+    @Test func bedtimeEditorDoesNotSaveIntoNextAccountsSchedule() async throws {
+        let rig = DirectionProfileTestRig(flags: [.sleepPlanner: true])
+        let planner = rig.screens.bedtime
+        let editor = planner.editor
+        editor.open()
+        let prompt = RequestHold()
+        defer { prompt.release() }
+        rig.notifier.beforeAnswer = { await prompt.wait() }
+        let permission = Task { await editor.setReminder(true) }
+        try #require(await eventually { prompt.waiting == 1 })
+        try await rig.switchToB()
+        editor.leave(settingUp: true)
+        #expect(planner.schedule == nil)
+        // B can open the same page before iOS answers A's prompt.
+        let next = planner.editor
+        next.open()
+        var schedule = SleepSchedule.default
+        schedule.setWeekdays("07:15")
+        next.edit { $0 = schedule }
+        next.leave()
+        try #require(planner.schedule == schedule)
+        prompt.release()
+        _ = await permission.value
+        editor.leave()
+        #expect(planner.schedule == schedule)
+        editor.edit { $0.setWeekdays("06:30") }
+        editor.leave()
+        #expect(planner.schedule == schedule)
+        await editor.turnOff()
+        #expect(SleepSchedule.load(account: rig.auth.accountID, defaults: rig.defaults) == schedule)
+    }
+
+    @Test func fullResyncDoesNotRescoreNextAccount() async throws {
+        let rig = DirectionProfileTestRig()
+        let owner = AccountBinding(rig.env)
+        let model = rig.screens.profile.syncDetails
+        rig.env.settings.healthIntroDeclined = false
+        rig.screens.sync.gate = { nil }
+        let now = rig.clock.now()
+        let sample = Sample(type: .heartRate, start: now, end: now, value: 60, unit: "bpm", source: "Watch")
+        rig.health.pages = [.quantity(.heartRate): [HealthDelta(samples: [sample])]]
+        let upload = RequestHold()
+        defer { upload.release() }
+        rig.api.beforeSync = { await upload.wait() }
+        let resync = Task { await model.fullResync(as: owner) }
+        try #require(await eventually { upload.waiting == 1 })
+        try await rig.switchToB()
+        upload.release()
+        await resync.value
+        try #require(rig.api.count("recompute") == 0)
+
+        // A confirmation whose task only starts on B must not reset B's anchors or request a recent upload either.
+        let resets = rig.health.resets
+        let reads = rig.health.recentReads
+        await model.fullResync(as: owner)
+        await model.resendRecent(as: owner)
+        #expect(rig.health.resets == resets && rig.health.recentReads == reads)
+        #expect(!rig.screens.sync.engineState.recentRequested)
+
+        await model.fullResync(as: AccountBinding(rig.env))
+        #expect(rig.api.count("recompute") == 1)
+    }
+
     @Test func aNewAccountGetsFreshInputAndOldEditorsCannotWrite() async throws {
         let rig = DirectionProfileTestRig()
         await rig.ready()

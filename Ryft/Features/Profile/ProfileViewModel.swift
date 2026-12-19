@@ -738,6 +738,19 @@ final class ProfileViewModel {
 
 // MARK: - sync details
 
+private extension AccountBinding {
+    /// Check before touching local state and keep token fetches (including retries) on the opening account.
+    @MainActor
+    func perform(in env: AppEnvironment, _ action: @MainActor () async -> Void) async {
+        guard isCurrent(in: env) else { return }
+        if demo {
+            await action()
+        } else {
+            try? await env.auth.withBoundAccount(self) { await action() }
+        }
+    }
+}
+
 /// Profile → Data → Sync details: the engine's state, each stream's progress and last
 /// answer, the last requests and the queue, with what a user (or support) can do about it.
 @MainActor
@@ -982,27 +995,47 @@ final class SyncDetailsModel {
 
     /// The coordinator is an actor: asked when the screen appears and after each action.
     func loadQueue() async {
-        isRunning = await coordinator.isRunning
-        hasQueuedRun = await coordinator.hasQueuedRun
+        let owner = currentOwner
+        let running = await coordinator.isRunning
+        let queued = await coordinator.hasQueuedRun
+        guard owner.isCurrent(in: env) else { return }
+        isRunning = running
+        hasQueuedRun = queued
+    }
+
+    var currentOwner: AccountBinding { AccountBinding(env) }
+
+    /// The upload and the reads can start in child tasks after another account has signed in.
+    private func syncAgain(as owner: AccountBinding, _ action: @MainActor () async -> Void) async {
+        await owner.perform(in: env) {
+            await ReadScheduler.$requiredBinding.withValue(owner) { await action() }
+            guard owner.isCurrent(in: env) else { return }
+            await loadQueue()
+        }
     }
 
     /// "Sync last 3 days again": the first score's window once more, then what's new.
-    func resendRecent() async {
-        sync.resendRecent()
-        await state.pullToRefresh(coordinator: coordinator)
-        // The pull returns before its upload ends; the queue is worth reading after it.
-        await state.pullUploaded?.value
-        await loadQueue()
+    func resendRecent(as owner: AccountBinding) async {
+        await syncAgain(as: owner) {
+            sync.resendRecent()
+            await state.pullToRefresh(coordinator: coordinator)
+            // The pull returns before its upload ends. Don't wait for a different account's pull.
+            guard owner.isCurrent(in: env) else { return }
+            await state.pullUploaded?.value
+        }
     }
 
     /// Forget the anchors, upload 90 days again, rescore them, reload.
-    func fullResync() async {
-        env.analytics.track(.featureUsed(.fullResync))
-        await sync.fullResync()
-        let now = env.clock.now()
-        try? await state.source.recompute(from: DayFormat.shift(now, days: -90), to: now)
-        await state.refresh()
-        await loadQueue()
+    func fullResync(as owner: AccountBinding) async {
+        await syncAgain(as: owner) {
+            env.analytics.track(.featureUsed(.fullResync))
+            await sync.fullResync()
+            guard owner.isCurrent(in: env) else { return }
+            let now = env.clock.now()
+            try? await state.source.recompute(from: DayFormat.shift(now, days: -90), to: now)
+            guard owner.isCurrent(in: env) else { return }
+            await state.refresh()
+        }
     }
 
     /// One resource the app reads: when it last loaded, how its last fetches went (Loaded data).
@@ -3029,6 +3062,10 @@ final class ReportProblemModel {
 
     // MARK: sending
 
+    func send(as owner: AccountBinding) async {
+        await owner.perform(in: env) { await send() }
+    }
+
     func send() async {
         guard canSend else { return }
         result = nil
@@ -3040,7 +3077,7 @@ final class ReportProblemModel {
         }
         sending = true
         defer { sending = false }
-        let generation = generation
+        let generation = generation, owner = AccountBinding(env)
         let item = QueuedFeedback(payload(), account: account, queuedAt: env.clock.now())
         // Saved first: a report the app is closed on, or that meets no connection, isn't lost.
         let saved = queue.save(Array((queue.load() + [item]).suffix(Self.maxQueued)))
@@ -3052,7 +3089,7 @@ final class ReportProblemModel {
         inFlight.insert(item.id)
         let delivery = await deliver(item)
         inFlight.remove(item.id)
-        guard generation == self.generation else {
+        guard generation == self.generation, owner.isCurrent(in: env) else {
             // The account changed meanwhile: what's left of it isn't the new account's.
             dequeue(item)
             return

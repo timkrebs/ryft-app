@@ -26,7 +26,9 @@ extension DirectionLiveProfile {
                 return nil
             }
         }
-        let perDayEditor: (() -> AnyView)? = perDay ? { AnyView(SleepScheduleView(planner: planner).presentedRoot()) } : nil
+        let perDayEditor: (() -> AnyView)? = perDay ? { [page = SleepScheduleView(planner: planner)] in
+            AnyView(page.presentedRoot())
+        } : nil
         return DirectionProfileSchedule(bedtime: bedtime, bedtimeEdit: bedtimeEdit, wake: wakeEdit, reminder: reminder(owner),
                                         alarm: alarmOptOut(owner), perDayEditor: perDayEditor,
                                         setWake: { minute in

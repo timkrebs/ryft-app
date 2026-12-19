@@ -68,9 +68,9 @@ extension DirectionLiveProfile {
         if isCurrent(owner), env.reads.ownsRecord {
             switch destination {
             case .problem, .feature:
-                DirectionLiveReport(model: model.report, initialCategory: destination == .feature ? .idea : .bug)
+                DirectionLiveReport(model: model.report, owner: owner, initialCategory: destination == .feature ? .idea : .bug)
             case .syncDetails:
-                SyncDetailsView(model: model.syncDetails)
+                SyncDetailsView(model: model.syncDetails, owner: owner)
             case .terms:
                 SafariView(url: LegalPage.terms.url).ignoresSafeArea()
             case .privacyPolicy:

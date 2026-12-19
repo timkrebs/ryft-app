@@ -455,6 +455,7 @@ struct SleepScheduleView: View {
     /// Opened from Set up, and not left yet with nothing set up: leaving sets it up. Spent by the first leave, or once
     /// there is a schedule.
     @State private var setsUp: Bool
+    @State private var editor: BedtimeScheduleEditor
     @State private var confirmsTurnOff = false
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
@@ -465,9 +466,9 @@ struct SleepScheduleView: View {
         self.planner = planner
         self.placement = placement
         _setsUp = State(initialValue: opening == .setUp)
+        _editor = State(initialValue: planner.editor)
     }
 
-    private var editor: BedtimeScheduleEditor { planner.editor }
     private var draft: SleepSchedule { editor.draft }
 
     /// The calendar's own day names, in the user's language, put in Monday-first order.

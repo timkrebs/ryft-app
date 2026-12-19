@@ -6,7 +6,14 @@ struct DirectionLiveReport: View {
     let model: ReportProblemModel
     /// Request a feature starts an empty draft as an idea; a draft in progress keeps its own category.
     let initialCategory: FeedbackCategory
+    private let send: () async -> Void
     @Environment(\.locale) private var locale
+
+    init(model: ReportProblemModel, owner: AccountBinding, initialCategory: FeedbackCategory) {
+        self.model = model
+        self.initialCategory = initialCategory
+        send = { await model.send(as: owner) }
+    }
 
     var body: some View {
         DirectionReportForm(input: input)
@@ -43,7 +50,7 @@ struct DirectionLiveReport: View {
             neverIncluded: Text("No health values: no scores, no sleep, heart or workout data, and no times of day from Apple Health."),
             notice: notice, noticeDetails: model.resultDetails,
             copyMessage: notice == nil ? nil : DirectionProfileAction(title: Text("Copy message")) { model.copyMessage() },
-            outcome: outcome, sendTitle: Text("Send"), sending: model.sending, canSend: model.canSend, send: { await model.send() },
+            outcome: outcome, sendTitle: Text("Send"), sending: model.sending, canSend: model.canSend, send: send,
             sendCaption: sendCaption, footnote: Text("Reports are limited to 10 a day."), doneTitle: Text("Done"))
     }
 
