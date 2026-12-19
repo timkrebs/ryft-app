@@ -102,13 +102,16 @@ private struct DirectionLiveShell: View {
         let hideKey = DirectionLiveSyncLine.PullHideKey(pulling: refresh.pullTarget, raw: bannerLine?.kind,
                                                         shown: syncPresentation.line?.kind)
         let updating = reads.canRead && rawLine?.kind == .updating
-        let health = visibleDay.resolveHealth(reads.health, key: reads.key, preserve: updating)
+        // The entered night standing in: an edit, a deletion or a morning that stops being no_night shows at once, even
+        // while the sync line says updating.
+        let entered = reads.standInNight(hasTracker: hasTracker)
+        let health = visibleDay.resolveHealth(reads.health(hasTracker: hasTracker), key: reads.key, preserve: updating, entered: entered)
         // My Focus (K1) reads the same health the Health tab shows, so the two never disagree.
         let measured = reads.pages(today: screens.today, brief: screens.coachBrief.brief, planner: screens.bedtime,
                                    recoveryCheckin: screens.recoveryCheckin, health: health, hasTracker: hasTracker)
         let entries = DirectionLiveNoDevice(state: state, checkIn: screens.recoveryCheckin, planner: screens.bedtime, locale: locale)
         let noNight = hasTracker ? entries.noNightToday(screens.today, day: reads.key) : nil
-        let day = visibleDay.resolve(measured, key: reads.key, preserve: updating && noNight == nil)
+        let day = visibleDay.resolve(measured, key: reads.key, preserve: updating && noNight == nil, entered: entered)
         let syncInput = DirectionLiveSyncPresentation.Input(line: bannerLine, key: reads.key, day: day.map(DirectionDayRevision.init))
         let journal = DirectionLiveJournal(store: screens.journal, notifications: screens.profileNotifications)
         let noDevice = hasTracker ? nil : entries.readings(day: inputs.content.day, calendar: inputs.content.calendar, history: checkInHistory)
@@ -155,7 +158,7 @@ private struct DirectionLiveShell: View {
                 withAnimation(DirectionMotion.bannerChange(reduceMotion: reduceMotion)) { pullHide = next }
             }
             .onChange(of: syncInput, initial: true) { old, input in
-                visibleDay.remember(day, health: health, key: input.key)
+                visibleDay.remember(day, health: health, key: input.key, entered: entered)
                 // The first call (old == input) draws the state the page opens with; only later changes slide.
                 updateSyncLine(input, owner: owner, animated: old != input)
             }
