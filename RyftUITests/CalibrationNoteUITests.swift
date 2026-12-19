@@ -14,7 +14,7 @@ final class CalibrationNoteUITests: XCTestCase {
         app.launchArguments = ["-demoMode", "YES", "-RyftTab", "today",
                                "-coachMarks.today.done", "YES", "-RyftScenario", scenario,
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + extra
-        app.launch()
+        app.launchWithDirectionOffByDefault()
         return app
     }
 

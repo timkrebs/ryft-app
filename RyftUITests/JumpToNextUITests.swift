@@ -25,7 +25,7 @@ final class JumpToNextUITests: XCTestCase {
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
         app.launchArguments = ["-demoMode", "YES", "-RyftTab", "strain",
                                "-coachMarks.today.done", "YES", "-RyftResetTrain", "YES"]
-        app.launch()
+        app.launchWithDirectionOffByDefault()
 
         let start = app.buttons["train.start"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))

@@ -59,7 +59,9 @@ final class DeepLinkRouter {
         guard link != .ignored else { return }
         // An auth callback navigates nowhere: the Profile sheet stays.
         if case .authCallback(let url) = link {
-            _ = await state.env.auth.handle(url, allowsLegacySignIn: !state.env.flags.designDirectionLatched)
+            let usesDirection = await state.env.flags.designDirectionAtLaunch()
+            guard !Task.isCancelled else { return }
+            _ = await state.env.auth.handle(url, allowsLegacySignIn: !usesDirection)
             return
         }
         // Signed out, the flags are the compiled defaults, not the account's: the link waits as it came, and `route`

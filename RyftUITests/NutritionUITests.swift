@@ -7,7 +7,7 @@ final class NutritionUITests: XCTestCase {
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
         app.launchArguments = ["-demoMode", "YES", "-RyftScreen", "nutrition", "-RyftFlags", "nutrition.diary_enabled", "-RyftNutritionTab",
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.launchWithDirectionOffByDefault()
 
         let summary = app.descendants(matching: .any)["nutrition.summary"].firstMatch
         XCTAssertTrue(summary.waitForExistence(timeout: 12))
@@ -30,7 +30,7 @@ final class NutritionUITests: XCTestCase {
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
         app.launchArguments = ["-demoMode", "YES", "-RyftScreen", "nutrition",
                                "-RyftFlags", "nutrition.diary_enabled", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.launchWithDirectionOffByDefault()
 
         XCTAssertTrue(app.staticTexts["Logged nutrients"].waitForExistence(timeout: 12))
         let screenshot = XCTAttachment(screenshot: app.screenshot())
@@ -58,7 +58,7 @@ final class NutritionUITests: XCTestCase {
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
         app.launchArguments = ["-demoMode", "YES", "-RyftScreen", "nutrition", "-RyftFlags", "nutrition.diary_enabled", "-RyftNutritionDiaryOnly",
                                "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
-        app.launch()
+        app.launchWithDirectionOffByDefault()
 
         XCTAssertTrue(app.staticTexts["Erfasste Nährstoffe"].waitForExistence(timeout: 12))
         XCTAssertFalse(app.buttons["nutrition.score"].exists)
@@ -165,7 +165,7 @@ final class NutritionUITests: XCTestCase {
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
         app.launchArguments = ["-demoMode", "YES", "-RyftScreen", "nutrition",
                                "-RyftFlags", "nutrition.diary_enabled", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.launchWithDirectionOffByDefault()
         let log = app.buttons["nutrition.logMeal"]
         XCTAssertTrue(log.waitForExistence(timeout: 12))
         for _ in 0..<4 where !log.isHittable { app.swipeUp() }
@@ -217,7 +217,7 @@ final class NutritionUITests: XCTestCase {
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
         app.launchArguments = ["-demoMode", "YES", "-RyftScreen", "nutrition", "-RyftFlags", "nutrition.diary_enabled", "-RyftNutritionDiaryOnly",
                                "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
-        app.launch()
+        app.launchWithDirectionOffByDefault()
         let log = app.buttons["nutrition.logMeal"]
         XCTAssertTrue(log.waitForExistence(timeout: 12))
         for _ in 0..<4 where !log.isHittable { app.swipeUp() }
@@ -340,7 +340,7 @@ final class NutritionUITests: XCTestCase {
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
         app.launchArguments = ["-demoMode", "YES", "-RyftScreen", "nutrition", "-RyftFlags", "nutrition.diary_enabled", "-RyftNutritionPendingMeal",
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.launchWithDirectionOffByDefault()
 
         let retry = app.buttons["nutrition.pending.retry"]
         XCTAssertTrue(retry.waitForExistence(timeout: 12))
