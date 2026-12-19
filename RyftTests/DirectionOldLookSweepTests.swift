@@ -164,6 +164,8 @@ struct DirectionOldLookSweepTests {
         .system(.sheet, "Profile Delete account: Manage subscription", "StoreKit manageSubscriptionsSheet",
              note: "App Store subscription settings when Plus is off"),
         .old(.sheet, "Profile Bedtime: Turn off schedule", "SwiftUI confirmationDialog"),
+        .old(.sheet, "Profile Bedtime: Per-day wake times", "SleepScheduleView", note: "Opens when the wake time differs by day"),
+        .old(.sheet, "Profile Devices: Add a device", "TrackerPickerSheet", note: "Garmin row and Add a device, with the account active"),
         .old(.sheet, "Profile How RYFT scores: RYFT Age", "AgeMethodSheet", Frame("RYFT Age · How it works", "238:3052")),
         .old(.sheet, "Profile How RYFT scores: Recovery, Sleep or Strain", "RecoveryScoreGuide"),
         .old(.sheet, "Profile Advanced: Sync details", "SyncDetailsView"),
