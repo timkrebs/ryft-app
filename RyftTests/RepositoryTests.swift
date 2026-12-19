@@ -113,7 +113,10 @@ struct RepositoryRecognitionMemoryTests {
         // The server applies the PATCH, so the read after it answers with learning off.
         var saved = try #require(state.user)
         saved.recognitionMemory = .init(enabled: false, applies: true)
-        api.beforePatchMe = { [saved] in await MainActor.run { api.meAnswer = saved } }
+        api.beforePatchMe = { [weak api, saved] in
+            guard let api else { return }
+            await MainActor.run { api.meAnswer = saved }
+        }
         #expect(try await state.patchUser(UserPatch(recognitionMemory: .init(enabled: false)), begun: change, via: api))
         #expect(api.count("me") == 3)
         #expect(state.user?.recognitionMemory?.enabled == false)

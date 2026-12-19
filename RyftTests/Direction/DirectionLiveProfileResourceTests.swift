@@ -67,7 +67,7 @@ struct DirectionLiveProfileResourceTests {
         try #require(await eventually { hold.waiting == 1 })
         let profile = rig.root()
         rig.state.openProfile()
-        try await HostedWindow.run(width: 393, height: 852, profile) { window in
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, profile) { window in
             try await window.wait("Profile loading is displayed") {
                 window.node(DirectionUnwiredNotice.localized("profile", locale: rig.locale), exactly: true) != nil
                     && node("direction.profile.row.goal", in: window) == nil
@@ -85,7 +85,7 @@ struct DirectionLiveProfileResourceTests {
         #expect(rig.env.reads.states[.me]?.lastError?.status == 503)
         #expect(rig.state.user == nil)
         rig.state.openProfile()
-        try await HostedWindow.run(width: 393, height: 1100, rig.root()) { window in
+        try await HostedWindow.run(width: 393, height: 1100, usesPreviewEnvironment: false, rig.root()) { window in
             let goal = try await control("direction.profile.row.goal", in: window)
             #expect(goal.label.contains("—") || goal.value == "—")
             let more = try await control("direction.profile.more", in: window)
@@ -125,7 +125,7 @@ struct DirectionLiveProfileResourceTests {
         #expect(!rig.health.canWriteWorkouts)
         let connected = DirectionUnwiredNotice.localized("connected", locale: rig.locale)
         rig.state.openProfile()
-        try await HostedWindow.run(width: 393, height: 1100, rig.root()) { window in
+        try await HostedWindow.run(width: 393, height: 1100, usesPreviewEnvironment: false, rig.root()) { window in
             let more = try await control("direction.profile.more", in: window)
             try #require(more.activate())
             let health = try await control("direction.profile.row.apple_health", in: window)
@@ -193,7 +193,7 @@ struct DirectionLiveProfileResourceTests {
         #expect(before.resources?.requestID == "account-a-request")
         #expect(before.data.name == "Account A" && before.data.syncStatus != nil)
         rig.state.openProfile()
-        try await HostedWindow.run(width: 393, height: 852, rig.root(at: page)) { window in
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, rig.root(at: page)) { window in
             let id = page == .advanced ? "direction.profile.lastSync" : "direction.profile.requestID"
             let old = try await control(id, in: window)
             let previousValue = old.label + (old.value ?? "")
@@ -260,7 +260,7 @@ struct DirectionLiveProfileResourceTests {
         await rig.ready()
         try seedProfile(rig)
         rig.state.openProfile()
-        try await HostedWindow.run(width: 393, height: 1100, rig.root()) { window in
+        try await HostedWindow.run(width: 393, height: 1100, usesPreviewEnvironment: false, rig.root()) { window in
             let goal = try await control("direction.profile.row.goal", in: window)
             let strength = DirectionUnwiredNotice.localized("build_strength", locale: rig.locale)
             #expect(goal.label.contains(strength) || goal.value == strength)
@@ -397,9 +397,9 @@ struct DirectionLiveProfileResourceTests {
         let hold = RequestHold()
         defer { hold.release() }
         let auth = rig.auth
-        rig.api.beforeRecompute = {
+        rig.api.beforeRecompute = { [weak auth] in
             await hold.wait()
-            _ = try await auth.accessToken()
+            _ = try await auth?.accessToken()
         }
         rig.api.faults["recompute"] = .init(.status(429, retryAfter: nil))
         let rescore = try #require(rig.input().resources?.rescore)
@@ -460,7 +460,7 @@ struct DirectionLiveProfileResourceTests {
                 try seedProfile(rig)
             }
             rig.state.openProfile()
-            try await HostedWindow.run(width: 402, height: 874, rig.root(at: route, locale: locale)) { window in
+            try await HostedWindow.run(width: 402, height: 874, usesPreviewEnvironment: false, rig.root(at: route, locale: locale)) { window in
                 if frame == "134-1384" {
                     let more = try await control("direction.profile.more", in: window)
                     try #require(more.activate())
@@ -502,7 +502,7 @@ struct DirectionLiveProfileResourceTests {
                           body: (HostedWindow) async throws -> Void) async throws {
         rig.state.openProfile()
         let root = rig.root(at: page)
-        try await HostedWindow.run(width: 393, height: 1100, root, body: body)
+        try await HostedWindow.run(width: 393, height: 1100, usesPreviewEnvironment: false, root, body: body)
     }
 
     private func expectHitArea(_ id: String, in window: HostedWindow) async throws {

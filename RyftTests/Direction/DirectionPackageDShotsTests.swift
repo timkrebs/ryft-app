@@ -18,7 +18,7 @@ struct DirectionPackageDShotsTests {
         let ageSource = HeldAgeSource()
         defer { ageSource.hold.release() }
         let rig = ShotRig(api: MockPlatformAPI(screens: ageSource))
-        try await HostedWindow.run(width: 402, height: 874, rig.root(locale: shots.locale)) { window in
+        try await HostedWindow.run(width: 402, height: 874, usesPreviewEnvironment: false, rig.root(locale: shots.locale)) { window in
             try await tap("direction.tab.health", in: window)
             try await window.wait("Health starts the held Age read") { ageSource.hold.waiting > 0 }
             try await tap("direction.health.trends", in: window)
@@ -33,7 +33,7 @@ struct DirectionPackageDShotsTests {
         }
 
         rig.state.selectedTab = .today
-        try await HostedWindow.run(width: 402, height: 874, rig.root(locale: shots.locale)) { window in
+        try await HostedWindow.run(width: 402, height: 874, usesPreviewEnvironment: false, rig.root(locale: shots.locale)) { window in
             try await tap("direction.tab.fuel", in: window)
             try await window.wait("Fuel shows Coming soon") {
                 node("direction.tab.fuel", in: window)?.isSelected == true && node("direction.fuel.comingSoon", in: window) != nil
@@ -55,7 +55,9 @@ struct DirectionPackageDShotsTests {
         let release = DirectionLiveWhatsNew(settings: rig.state.env.settings, build: "100", version: "1.0.0")
         let input = try #require(release.input())
         let today = rig.root(locale: shots.locale)
-        try await HostedWindow.run(width: 402, height: 874, today.modifier(WhatsNewPresentation(input: input, locale: shots.locale))) { window in
+            .modifier(WhatsNewPresentation(input: input, locale: shots.locale))
+            .environment(\.appEnvironment, rig.state.env)
+        try await HostedWindow.run(width: 402, height: 874, usesPreviewEnvironment: false, today) { window in
             try await window.wait("What's new is presented over Today") {
                 window.presentedNodes()?.contains { $0.identifier == "direction.whatsNew.continue" } == true
             }

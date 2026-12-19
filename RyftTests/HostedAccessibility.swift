@@ -117,10 +117,11 @@ final class HostedWindow {
     let host: UIHostingController<AnyView>
     private static let admission = HostedWindowAdmission()
 
-    /// `content` gets the preview environment. `typeSize`: the Dynamic Type size, as the shots set it.
+    /// Roots that supply their own dependencies can skip creating a second graph with `usesPreviewEnvironment: false`.
+    /// `typeSize`: the Dynamic Type size, as the shots set it.
     static func run<Content: View>(width: CGFloat, height: CGFloat, bottomInset: CGFloat = 34,
                                    typeSize: DynamicTypeSize = .large, category: UIContentSizeCategory = .large,
-                                   deviceInsets: UIEdgeInsets? = nil,
+                                   deviceInsets: UIEdgeInsets? = nil, usesPreviewEnvironment: Bool = true,
                                    _ content: Content, body: (HostedWindow) async throws -> Void) async throws {
         try await admission.acquire()
         defer { admission.release() }
@@ -129,7 +130,9 @@ final class HostedWindow {
         // of diagnostics on the main thread, which a wait's first check then paid for (run 47469617858: "0 polls in 37.5 s").
         _ = TrainStore.shared
         let scene = try await windowScene()
-        let root = AnyView(content.previewEnvironment().environment(\.dynamicTypeSize, typeSize))
+        let root = usesPreviewEnvironment
+            ? AnyView(content.previewEnvironment().environment(\.dynamicTypeSize, typeSize))
+            : AnyView(content.environment(\.dynamicTypeSize, typeSize))
         let hosted = HostedWindow(scene: scene, root: root, size: CGSize(width: width, height: height),
                                   bottomInset: bottomInset, category: category, deviceInsets: deviceInsets)
         defer { hosted.close() }

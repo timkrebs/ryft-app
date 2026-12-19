@@ -2679,7 +2679,7 @@ struct DirectionLiveHostedTests {
 
         // The window hosts the view without RyftApp's scene bootstrap. Full-root tests supply the onboarding check.
         func withWindow(_ root: some View, body: (HostedWindow) async throws -> Void) async throws {
-            try await HostedWindow.run(width: 393, height: 852, Color.clear) { window in
+            try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, Color.clear) { window in
                 window.host.rootView = AnyView(root
                     .environment(\.appEnvironment, env)
                     .environment(screens)

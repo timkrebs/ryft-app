@@ -95,10 +95,9 @@ struct DirectionLiveAgeTests {
         rig.state.selectedTab = .insights
         rig.api.failNext = APIError.http(503, "", retryAfter: 30)
 
-        let content = Color.clear.modifier(DirectionLiveAge())
-            .environment(rig.state).environment(rig.screens)
+        let content = rig.hosting(Color.clear.modifier(DirectionLiveAge()))
         rig.screens.insights.age.random = { $0.lowerBound }
-        try await HostedWindow.run(width: 393, height: 852, content) { window in
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, content) { window in
             let age = rig.screens.insights.age
             try await window.wait("The Age retry timer is waiting") {
                 rig.api.count("age") == 1 && rig.clock.pendingUptimeDeadlines.contains(.seconds(30))
@@ -207,8 +206,8 @@ struct DirectionLiveAgeTests {
     }
 
     private func withHealthTab(_ rig: DirectionProfileTestRig, body: (HostedWindow) async throws -> Void) async throws {
-        let content = Color.clear.modifier(DirectionLiveAge()).environment(rig.state).environment(rig.screens)
-        try await HostedWindow.run(width: 393, height: 852, content) { try await body($0) }
+        let content = rig.hosting(Color.clear.modifier(DirectionLiveAge()))
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, content) { try await body($0) }
     }
 
     @Test(arguments: ["en_US", "de_DE"], [false, true])

@@ -754,7 +754,7 @@ final class DirectionProfileTestRig {
                 accountWillChange?(from, to, reason)
             }
         }
-        auth.beforeSignOut = { [push = screens.push] in await push.signOut() }
+        auth.beforeSignOut = { [weak push = screens.push] in await push?.signOut() }
         // The platform keeps what it holds across a relaunch.
         guard previous == nil else { return }
         var user = MockData.user
@@ -799,9 +799,14 @@ final class DirectionProfileTestRig {
     }
 
     func root(at route: DirectionProfileRoute? = nil, locale: Locale? = nil) -> some View {
-        DirectionLiveTabs()
+        let tabs = DirectionLiveTabs()
             .environment(\.directionProfileEntry, route.map { .path([$0]) } ?? .top)
             .directionPresented()
+        return hosting(tabs, locale: locale)
+    }
+
+    func hosting(_ content: some View, locale: Locale? = nil) -> some View {
+        content
             .environment(\.locale, locale ?? self.locale)
             .environment(\.appEnvironment, env)
             .environment(screens)
