@@ -669,8 +669,8 @@ final class AppState {
 
     /// `PATCH /v1/me`; a failure is the caller's to show (the setting's form, inline). An answer that arrives after a
     /// sign-out (another account, the Demo data switch) is dropped unwritten, as is one a change of the user begun
-    /// meanwhile may have overtaken. Returns `false` in those cases or when a learning change needs a fresh read and
-    /// the cache accepts none.
+    /// meanwhile may have overtaken. Returns `false` in those cases, when a learning change needs a fresh read and
+    /// the cache accepts none, and when the read after it shows other values than it sent (`Repository.PatchedUser`).
     @discardableResult
     func patchUser(_ patch: UserPatch) async throws -> Bool {
         try await patchUser(patch, begun: repository.userChange(), via: source)
@@ -680,6 +680,13 @@ final class AppState {
     /// sends it from a task of its own (`BodySettingsEditor`) sends it for that moment's account and platform, not the
     /// task's first turn's (the Demo data switch can come in between).
     func patchUser(_ patch: UserPatch, begun change: Repository.UserChange, via source: PlatformAPI) async throws -> Bool {
+        try await patchUserAnswer(patch, begun: change, via: source) == .stored
+    }
+
+    /// The same, saying what became of the answer: `differs` when a read of the user after it was accepted and doesn't
+    /// hold what it sent (`UserPatch.isHeld(by:)`), so the editor says so instead of "Saved." (PR #255 review, 1).
+    func patchUserAnswer(_ patch: UserPatch, begun change: Repository.UserChange,
+                         via source: PlatformAPI) async throws -> Repository.PatchedUser {
         // Sex and weight go only for the account and store they were asked for: one begun before a sign-out, another
         // account or the Demo data switch isn't sent. Other settings keep going to the platform they were begun on.
         if patch.carriesBodyDetails, !repository.isCurrent(change) { throw CancellationError() }
@@ -698,7 +705,7 @@ final class AppState {
             if user?.servesBodyFields != true { patch.goal = nil }
             patch.sex = nil
             patch.weightKg = nil
-            guard !patch.isEmpty else { return false }
+            guard !patch.isEmpty else { return .dropped }
         }
         // A value for sex or weight leaves only under a consent that covers it (#170, `ConsentState.coversBodyDetails`);
         // a clear always goes (D316).
@@ -736,7 +743,7 @@ final class AppState {
         }
         return await repository.storePatchedUser(patched, asOf: change, sentAtFetchRevision: fetchRevision,
                                                  changesRecognitionMemory: patch.recognitionMemory != nil,
-                                                 changesGoalDetail: patch.goalDetail != nil)
+                                                 changesGoalDetail: patch.goalDetail != nil, holds: patch.isHeld(by:))
     }
 
     enum RecognitionMemoryErasure: Equatable {
@@ -967,6 +974,22 @@ enum RefreshPolicy {
     private static func make(_ resource: ReadResource, _ s: ResourceState, _ error: ResourceError) -> RefreshIssue {
         RefreshIssue(reason: RefreshIssue.reason(for: error), resource: resource, dataFrom: s.fetchedAt,
                      failures: s.consecutiveFailures, error: error)
+    }
+}
+
+extension UserPatch {
+    /// `user` holds every value this change sets that a read of the user echoes as sent: the maximum heart rate, birth
+    /// year, baseline, sex and weight, and a manual value given up. Time zone, goal and learning aren't compared (the
+    /// platform derives or merges them).
+    func isHeld(by user: User) -> Bool {
+        if let maxHr, user.maxHr != maxHr { return false }
+        if maxHrManual == false, user.maxHrSource == .manual { return false }
+        if let birthYear, user.birthYear != birthYear { return false }
+        if let sleepBaseMin, user.sleepBaseMin != sleepBaseMin { return false }
+        if sleepBaseManual == false, user.sleepBaseSource == .manual { return false }
+        if let sex, user.sex != sex { return false }
+        if let weightKg, user.weightKg != weightKg { return false }
+        return true
     }
 }
 

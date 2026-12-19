@@ -42,7 +42,6 @@ struct ReportProblemView: View {
     var showsIncluded = false
     /// The message focused from the start, as after a tap on it: the bar's Done beside Send (previews).
     var startsEditing = false
-    var initialCategory: FeedbackCategory?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -58,8 +57,7 @@ struct ReportProblemView: View {
     private var showsOutcome: Bool { model.result == .sent || model.result == .queued }
 
     var body: some View {
-        SubpageScaffold(initialCategory != nil && model.category == .idea
-            ? Text("request_a_feature", tableName: "Direction") : Text("Report a problem")) {
+        SubpageScaffold(Text("Report a problem")) {
             Group {
                 if showsOutcome {
                     outcome.transition(.opacity)
@@ -80,9 +78,6 @@ struct ReportProblemView: View {
             // No keyboard on arrival: from Details the message is written already, and the keyboard would
             // cover what's attached.
             model.prepare(context)
-            if let initialCategory, model.message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                model.category = initialCategory
-            }
             if startsEditing { editing = true }
         }
         .onChange(of: model.includeDiagnostics) { _, on in if !on { includedOpen = false } }
@@ -306,7 +301,7 @@ struct ReportProblemView: View {
 
     private var includedList: some View {
         VStack(alignment: .leading, spacing: ReportProblemLayout.includedSpacing) {
-            ForEach(included(about: model.context != nil), id: \.self) { item in
+            ForEach(Self.included(model), id: \.self) { item in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(verbatim: "•").accessibilityHidden(true)
                     Text(item).fixedSize(horizontal: false, vertical: true)
@@ -325,8 +320,9 @@ struct ReportProblemView: View {
         .padding(.bottom, ReportProblemLayout.includedBottom)
     }
 
-    /// "What's included": exactly what `FeedbackPayload` sends, in its order.
-    private func included(about context: Bool) -> [String] {
+    /// "What's included": exactly what `FeedbackPayload` sends, in its order (Direction's form lists the same).
+    static func included(_ model: ReportProblemModel) -> [String] {
+        let context = model.context != nil
         var rows = [
             String(localized: "App version and build"),
             String(localized: "Device model and iOS version"),

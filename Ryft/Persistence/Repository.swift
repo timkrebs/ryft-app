@@ -992,27 +992,46 @@ final class Repository {
         return env.reads.supersede(ReadKey(.me))
     }
 
+    /// What became of a `PATCH /v1/me` answer (`storePatchedUser`).
+    enum PatchedUser: Equatable, Sendable {
+        /// The account holds the change: its answer is stored, or a read of the user after it holds it.
+        case stored
+        /// A read of the user after the PATCH was accepted and holds other values than the change sent (another change
+        /// came after it on the platform): that user is what's stored and shown; the change isn't the account's.
+        case differs
+        /// Dropped unstored (another account or store, a change begun meanwhile), or no read after it was accepted.
+        case dropped
+    }
+
     /// A GET accepted while the PATCH was out owns the current snapshot. Ask again after the PATCH
-    /// answers to learn whether the GET saw the write. A goal detail needs no second read: its answer is merged
+    /// answers to learn whether the GET saw the write: the read-back's user is the account's, and only when it `holds`
+    /// the change is it stored (`differs` otherwise). A goal detail needs no second read: its answer is merged
     /// into the fetched user field by field (`store(user:asOf:changesGoalDetail:)`). A learning change counts every GET
     /// since `change` began, also one stored before the PATCH left: the store would keep that GET's setting.
     func storePatchedUser(_ user: User, asOf change: UserChange, sentAtFetchRevision: Int,
-                          changesRecognitionMemory: Bool = false, changesGoalDetail: Bool = false) async -> Bool {
+                          changesRecognitionMemory: Bool = false, changesGoalDetail: Bool = false,
+                          holds: (User) -> Bool = { _ in true }) async -> PatchedUser {
         // Before any early return, whoever's answer it is (#170), as in `store(user:asOf:)`.
         if !user.servesBodyFields { loseBodyFields() }
-        guard isCurrent(change) else { return false }
+        guard isCurrent(change) else { return .dropped }
         let newerRead = fetchedUsers != (changesRecognitionMemory ? change.fetched : sentAtFetchRevision)
         if changesGoalDetail || !newerRead || change.began != userChanges {
-            return !(await store(user: user, asOf: change, changesGoalDetail: changesGoalDetail).committed()).dropped
+            let dropped = (await store(user: user, asOf: change, changesGoalDetail: changesGoalDetail).committed()).dropped
+            return dropped ? .dropped : .stored
         }
         let since = now
         env.reads.supersede(ReadKey(.me))
         // In a task of its own: the page that sent the PATCH may have stopped waiting and cancelled it (`SettingsWrite`),
         // and its late answer still counts.
         let confirmed = await Task { (try? await self.readUserBack(since: since)) == true }.value
-        guard isCurrent(change) else { return false }
-        if !confirmed { userMayDiffer() }
-        return confirmed
+        guard isCurrent(change) else { return .dropped }
+        guard confirmed else {
+            userMayDiffer()
+            return .dropped
+        }
+        // An accepted read isn't the change saved: it may show a value set after this PATCH (PR #255 review, 1).
+        guard let read = self.user(), holds(read) else { return .differs }
+        return .stored
     }
 
     /// The platform's answer to this phone's change of the user, begun at `change`: written through as `store(user:)`
@@ -1143,13 +1162,17 @@ final class Repository {
     }
 
     /// The scheduler uses the first caller's store callback, so each GET that stores a user records its acceptance.
-    func acceptFetchedUser(_ user: User, askedAt: Date, settles: Bool = true) async {
+    /// Returns whether the answer was committed to the account, store and epoch it was asked for: false when it was
+    /// dropped (a change of the user since it was asked, `store(fetchedUser:askedAt:)`) or the scope changed meanwhile.
+    @discardableResult
+    func acceptFetchedUser(_ user: User, askedAt: Date, settles: Bool = true) async -> Bool {
         let scope = userChange()
         let generation = accountGeneration
         let ticket = store(fetchedUser: user, askedAt: askedAt, settles: settles)
-        guard !(await ticket.committed()).dropped, generation == accountGeneration, isCurrent(scope) else { return }
-        if let accepted = acceptedUserRead, accepted.scope.fetched > scope.fetched { return }
+        guard !(await ticket.committed()).dropped, generation == accountGeneration, isCurrent(scope) else { return false }
+        if let accepted = acceptedUserRead, accepted.scope.fetched > scope.fetched { return true }
         acceptedUserRead = (scope, askedAt)
+        return true
     }
 
     @discardableResult

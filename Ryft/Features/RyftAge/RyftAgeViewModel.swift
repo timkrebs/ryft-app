@@ -214,16 +214,30 @@ final class RyftAgeViewModel {
     private(set) var retryRevision = 0
     @ObservationIgnored private var generation = 0
     private var retryNotBefore: Duration?
-    /// Direction's one quiet retry after a `503` with `Retry-After` (the server's save lost its lock to a running sync):
-    /// until it has answered, the screen stays as it is. A success or a new basis allows the next one.
+    /// Direction's one quiet retry of a reading on screen after a `503` with `Retry-After` (the server's save lost its lock
+    /// to a running sync): until it has answered, the reading stays as it is. A success or a new basis allows the next one.
+    /// Without a reading there's none: the failed card's schedule (`automaticRetries`) is the only one.
     private enum QuietRetry { case unused, waiting, used }
     private var quietRetry = QuietRetry.unused
+    /// The failed card's automatic retries after a `429` or `503` (`retryDeadline`), in a row: on the outboxes' schedule
+    /// (`RetrySchedule`: 30 s, 2 min, 10 min, with jitter, never sooner than `Retry-After`), at most
+    /// `automaticRetryLimit` of them. Then the card stays until Try again (`retry()`), a sync (`loadAfterSync`), a new
+    /// basis or an answer (PR #255 review, 3). Try again and a sync start the count over only with a request that
+    /// actually leaves: one held back by the server's hold leaves it as it is.
+    private var automaticRetries = 0
+    /// When the failed card asks again by itself, on `env.clock.uptime()`; nil: it doesn't.
+    private var automaticRetryAt: Duration?
+    static let automaticRetryLimit = 3
+    /// Try again was tapped and its request hasn't left yet: the one that does starts the count over.
+    private var retryRequested = false
+    /// Try again during the server's hold: one request when the hold ends (`retryNotBefore`), however often it was tapped.
+    private var deferredRetryAt: Duration?
+    /// Jitter source (tests: `{ $0.lowerBound }`).
+    @ObservationIgnored var random: (ClosedRange<Double>) -> Double = { .random(in: $0) }
     /// The sync time the last request was sent for: a settled burst already covered by a read asks nothing.
     @ObservationIgnored private var readSync: Date?
     /// Longer than the gap between two pages of a history sync (1–3 s).
     static let syncSettle = Duration.seconds(5)
-    /// With no reading on screen, a longer hold shows the failed card instead of an endless "loading".
-    static let longestQuietLoading = 10
 
     init(env: AppEnvironment, storedUser: @escaping @MainActor () -> User? = { nil },
          refreshConsent: @escaping @MainActor (Date) async throws -> Bool = { _ in false },
@@ -273,18 +287,29 @@ final class RyftAgeViewModel {
         basis = nil
         retryNotBefore = nil
         quietRetry = .unused
+        automaticRetries = 0
+        automaticRetryAt = nil
+        retryRequested = false
+        deferredRetryAt = nil
         readSync = nil
     }
 
-    func retry() { retryRevision += 1 }
+    /// Try again (the user's): the view's load task restarts, and its request starts the failed card's automatic retries
+    /// over. During the server's hold the request waits for its end (`deferredRetryAt`), once for any number of taps.
+    func retry() {
+        retryRequested = true
+        if let hold = retryNotBefore, env.clock.uptime() < hold { deferredRetryAt = hold }
+        retryRevision += 1
+    }
 
-    /// The quiet retry and the visible failed card ask again when the hold ends. A reading marked stale waits for the
-    /// next load.
+    /// Try again held back by the server's hold asks when it ends; the quiet retry too; the visible failed card on its own
+    /// schedule (`automaticRetries`), and not after the last of them. A reading marked stale waits for the next load.
     var retryDeadline: Duration? {
         guard basis == currentBasis, env.isDemo || env.connectivity.isOnline else { return nil }
+        if let deferredRetryAt { return deferredRetryAt }
         if quietRetry == .waiting, entryAvailability != .hidden { return retryNotBefore }
         guard lastAnswer == nil, case .failed = entryAvailability else { return nil }
-        return retryNotBefore
+        return automaticRetryAt
     }
 
     /// Reads again once a burst of syncs has settled. The view's task is keyed on the sync time, so each further page
@@ -293,20 +318,24 @@ final class RyftAgeViewModel {
         guard sync != readSync else { return }
         do { try await env.clock.sleep(untilUptime: env.clock.uptime() + Self.syncSettle) } catch { return }
         guard !Task.isCancelled, sync != readSync else { return }
-        await load(syncedTo: sync, retriesQuietly: true)
+        // New data: a trigger of its own, so a failed card that stopped retrying by itself may start over, but only with a
+        // request that leaves (one held back by the server's hold keeps the count).
+        await load(syncedTo: sync, retriesQuietly: true, startsRetriesOver: true)
     }
 
+    /// The hold ended: the view's load task restarts (an automatic retry, counted in `automaticRetries`).
     func waitToRetry(at deadline: Duration) async {
         do {
             try await env.clock.sleep(untilUptime: deadline)
             guard !Task.isCancelled, retryDeadline == deadline else { return }
-            retry()
+            retryRevision += 1
         } catch { return }
     }
 
     /// `retriesQuietly`: the caller also runs `waitToRetry(at:)` (Direction), so a `503` with `Retry-After` may wait for
-    /// its retry before anything on screen changes.
-    func load(syncedTo sync: Date? = nil, retriesQuietly: Bool = false) async {
+    /// its retry before a reading on screen changes. `startsRetriesOver`: a request that leaves starts the failed card's
+    /// automatic retries over (a sync), as Try again's does.
+    func load(syncedTo sync: Date? = nil, retriesQuietly: Bool = false, startsRetriesOver: Bool = false) async {
         guard !Task.isCancelled else { return }
         let requestBasis = currentBasis
         guard canRead(requestBasis) else {
@@ -325,6 +354,11 @@ final class RyftAgeViewModel {
         }
         if let retryNotBefore, env.clock.uptime() < retryNotBefore { return }
         retryNotBefore = nil
+        automaticRetryAt = nil
+        deferredRetryAt = nil
+        // Only a request that leaves starts the automatic retries over (PR #255 review, round 2).
+        if startsRetriesOver || retryRequested { automaticRetries = 0 }
+        retryRequested = false
         if quietRetry == .waiting { quietRetry = .used }
         readSync = sync
         generation += 1
@@ -349,6 +383,7 @@ final class RyftAgeViewModel {
             availability = lastAnswer == nil ? .hidden : .ready
             retryNotBefore = nil
             quietRetry = .unused
+            automaticRetries = 0
         } catch {
             guard request == generation, requestBasis == currentBasis, canRead(requestBasis),
                   !Task.isCancelled, FailureKind.of(error) != .cancelled else { return }
@@ -376,14 +411,28 @@ final class RyftAgeViewModel {
                 let seconds = RetryPolicy.retryAfter(error) ?? 5
                 retryNotBefore = env.clock.uptime() + .seconds(seconds)
             }
-            if retriesQuietly, quietRetry == .unused, apiError?.status == 503, let hold = RetryPolicy.retryAfter(error),
-               lastAnswer != nil || hold <= Self.longestQuietLoading {
+            // A reading on screen only: without one, every 429 and 503 goes through the failed card's capped schedule.
+            if retriesQuietly, quietRetry == .unused, apiError?.status == 503, RetryPolicy.retryAfter(error) != nil,
+               lastAnswer != nil {
                 quietRetry = .waiting
                 return
             }
-            if lastAnswer == nil, availability != .hidden { availability = .failed(requestID: requestID) }
+            if lastAnswer == nil, availability != .hidden {
+                availability = .failed(requestID: requestID)
+                scheduleAutomaticRetry(after: error)
+            }
             lastAnswer?.isStale = true
         }
+    }
+
+    /// The failed card's next automatic retry after a `429` or `503`, while any are left (`automaticRetries`): never sooner
+    /// than the schedule's step, a `Retry-After: 0` or a `429` without one included.
+    private func scheduleAutomaticRetry(after error: Error) {
+        guard let status = (error as? APIError)?.status, status == 429 || status == 503,
+              automaticRetries < Self.automaticRetryLimit else { return }
+        automaticRetries += 1
+        let wait = RetrySchedule.wait(after: automaticRetries, retryAfter: RetryPolicy.retryAfter(error), random: random)
+        automaticRetryAt = env.clock.uptime() + .seconds(wait)
     }
 
     private func revalidateConsent(_ binding: AccountBinding, refusedAt: Date) async {

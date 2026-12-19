@@ -68,7 +68,7 @@ extension DirectionLiveProfile {
         if isCurrent(owner), env.reads.ownsRecord {
             switch destination {
             case .problem, .feature:
-                ReportProblemView(model: model.report, initialCategory: destination == .feature ? .idea : .bug)
+                DirectionLiveReport(model: model.report, initialCategory: destination == .feature ? .idea : .bug)
             case .syncDetails:
                 SyncDetailsView(model: model.syncDetails)
             case .terms:
@@ -81,6 +81,9 @@ extension DirectionLiveProfile {
                 let opening = ScoreGuideSection(rawValue: destination.rawValue)
                 let day = screens.today.content(recovery: screens.recoveryCheckin)
                 RecoveryScoreGuide(content: day.scoreGuide, opening: opening)
+            case .age:
+                // Health → RYFT Age's explanation, with this account's numbers when it has a reading.
+                AgeMethodSheet(presentation: screens.insights.age.presentation)
             }
         }
     }

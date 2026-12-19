@@ -39,8 +39,9 @@ struct DirectionLiveProfile {
         let unitsKey: String.LocalizationValue = ActivityFormat.usesMiles(locale) ? "profile_imperial" : "metric"
         let body = bodyEdits(isCurrent: isCurrent)
         let notifications = notificationInput(owner)
+        // A wind-down reminder kept while the planner is off sets nothing on iOS, so it doesn't count.
         let notificationsEnabled = screens.push.isAllowed
-            && (notifications.windDown?.isOn == true || notifications.categories.contains { $0.isOn?.wrappedValue == true })
+            && ((planner.isEnabled && notifications.windDown?.isOn == true) || notifications.categories.contains { $0.isOn?.wrappedValue == true })
         let pages = DirectionProfileLivePages(
             body: body.aboutYou, baselines: body.baselines, bodyNote: model.bodySettings.bodyDetailsMessage ?? model.bodySettings.rescoreStatus,
             goals: goalOptions, goalSelection: goalID, goalSaving: accountSettings.isSaving,
@@ -58,7 +59,7 @@ struct DirectionLiveProfile {
             training: training(owner, openHealth: openHealth, export: workoutExport), developerFlags: developerFlags, journal: { close in
                 AnyView(DirectionLiveJournalSettings(adapter: DirectionLiveJournal(store: screens.journal, notifications: screens.profileNotifications),
                                                      isCurrentAccount: isCurrent, close: close))
-            })
+            }, pausedSchedule: pausedSchedule(owner))
         let devices = DirectionLiveDevices(state: state, model: model, locale: locale)
         let deviceInput = devices.input(openHealth: openHealth, syncLine: syncLine)
         let resources = resources(devices, owner: owner, rate: rate, contact: contact, workoutExport: workoutExport)

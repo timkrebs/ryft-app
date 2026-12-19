@@ -54,7 +54,9 @@ struct DirectionProfileReplyOrderTests {
             try #require(await eventually { readBack.waiting == 1 })
             #expect(rig.state.user?.maxHr == 202)
             readBack.release()
-            #expect(try await write.value)
+            // The read after the PATCH shows 202: 195 isn't the account's, so it isn't reported as saved.
+            let saved = try await write.value
+            #expect(!saved)
         } else {
             patchReply.release()
             #expect(try await write.value)
@@ -64,6 +66,76 @@ struct DirectionProfileReplyOrderTests {
         }
         #expect(rig.state.user?.maxHr == 202)
         #expect(rig.api.count("patchMe") == 1)
+    }
+
+    /// PR #255 review, 1: the editor's PATCH 195 is answered after a GET showed 202, and the read after it shows 202 too.
+    @Test func aBodySaveWhoseReadBackShowsAnotherValueSaysItWasNotSaved() async throws {
+        let rig = DirectionProfileTestRig()
+        await rig.ready()
+        let editor = rig.screens.bodySettings
+        let patchReply = RequestHold()
+        defer { patchReply.release() }
+        let user = try #require(rig.state.user)
+        let newer = try MockDataSource.shared.applying(UserPatch(maxHr: 202), to: user, now: rig.clock.now())
+        rig.api.beforePatchMe = { await patchReply.wait() }
+        let write = Task { await editor.setMaxHR(195) }
+        try #require(await eventually { patchReply.waiting == 1 })
+        rig.api.meAnswer = newer
+        try await rig.state.repository.refreshUser(mode: .latest)
+        patchReply.release()
+
+        let saved = await write.value
+        #expect(!saved)
+        #expect(rig.state.user?.maxHr == 202 && editor.maxHR == 202, "RYFT's value shows")
+        #expect(!editor.hasSaved(.maxHR) && !editor.savedChange && !editor.saving)
+        #expect(editor.error == BodySettingsEditor.changedElsewhere && editor.errorSetting == .maxHR)
+        #expect(rig.api.count("patchMe") == 1 && rig.api.count("recompute") == 0)
+    }
+
+    /// PR #255 review, 2: a profile GET is out when a switch is confirmed, so the page reads the settings back; a body PATCH
+    /// (answered with the settings from before the switch) is stored while that read is out, and the store drops the read.
+    /// The confirmed switch stays, and RYFT is asked once more.
+    @Test func aDroppedNotificationReadBackKeepsTheConfirmedSwitch() async throws {
+        let rig = DirectionProfileTestRig()
+        await rig.ready()
+        rig.api.meAnswer = nil
+        let model = rig.screens.profileNotifications
+        let bodyReply = RequestHold(), profileRead = RequestHold(), readBack = RequestHold(), askedAgain = RequestHold()
+        defer {
+            for hold in [bodyReply, profileRead, readBack, askedAgain] { hold.release() }
+        }
+        try #require(model.isOn(.morningScore))
+        rig.api.beforePatchMe = { await bodyReply.wait() }
+        let bodyWrite = Task { try await rig.state.patchUser(UserPatch(maxHr: 195)) }
+        try #require(await eventually { bodyReply.waiting == 1 })
+        rig.api.beforeMe = { await profileRead.wait() }
+        let profileGET = Task { try? await rig.state.repository.refreshUser(mode: .latest) }
+        try #require(await eventually { profileRead.waiting == 1 })
+        rig.api.beforeMe = nil
+
+        rig.api.beforeMeRead = { await readBack.wait() }
+        let toggle = Task { await model.set(.morningScore, on: false) }
+        try #require(await eventually { readBack.waiting == 1 })
+        rig.api.beforeMeRead = { await askedAgain.wait() }
+        let asked = rig.api.count("me")
+
+        rig.clock.advance(by: .seconds(1))
+        bodyReply.release()
+        #expect(try await bodyWrite.value)
+        let morning = NotificationCategory.morningScore.rawValue
+        #expect(rig.state.user?.maxHr == 195 && rig.state.user?.notifications.categories[morning] == true)
+        readBack.release()
+        try #require(await eventually { askedAgain.waiting == 1 || model.isOn(.morningScore) })
+        #expect(!model.isOn(.morningScore), "the dropped read's cached settings don't revert the confirmed switch")
+        #expect(askedAgain.waiting == 1 && rig.api.count("me") == asked + 1, "RYFT is asked once more")
+
+        askedAgain.release()
+        await toggle.value
+        #expect(!model.isOn(.morningScore) && rig.state.user?.notifications.categories[morning] == false)
+        #expect(rig.state.user?.maxHr == 195)
+        profileRead.release()
+        await profileGET.value
+        #expect(!model.isOn(.morningScore) && rig.api.count("patchNotifications") == 1)
     }
 
     @Test(arguments: [false, true])

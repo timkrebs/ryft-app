@@ -420,13 +420,14 @@ final class NotificationSettingsViewModel {
     }
 
     /// The latest save succeeded after one that may still land: `GET /v1/me`, and the page takes the settings RYFT holds.
-    /// Only an answer counts: when nothing was sent (offline, or the user's read waits out a retry-after) or the question
-    /// fails, the page keeps this save's answer, the cached user is marked so the next refresh asks, and it's still unsure,
-    /// so the next save that succeeds reads back again.
+    /// Only an answer the repository stored counts (`readUserBack`): when nothing was sent (offline, or the user's read
+    /// waits out a retry-after), the question fails or its answer was dropped (a change of the user stored while it was
+    /// out, PR #255 review, 2), the page keeps this save's confirmed answer, the cached user is marked so the next refresh
+    /// asks, and it's still unsure, so the next save that succeeds reads back again.
     private func readSettingsBack(mine: Int, binding: AccountBinding) async {
-        let answered = await readUserBack(mine: mine, binding: binding)
+        let stored = await readUserBack(mine: mine, binding: binding)
         guard binding.isCurrent(in: state.env) else { return }
-        guard answered, mine == saves else {
+        guard stored, mine == saves else {
             mayHaveSaved()
             return
         }
@@ -435,14 +436,14 @@ final class NotificationSettingsViewModel {
         confirmed = held
     }
 
-    /// `GET /v1/me` after a change that may have saved. Only an answer counts: when nothing was sent or the question fails
-    /// the page stays as it went back, the cached user is marked so the next refresh asks (`Repository.userMayDiffer`), and
-    /// it's still unsure. Only while the change is the latest; and only the change's own key decides whether it did save
-    /// (another device may have changed the rest meanwhile).
+    /// `GET /v1/me` after a change that may have saved. Only an answer the repository stored counts: when nothing was sent,
+    /// the question fails or its answer was dropped, the page stays as it went back, the cached user is marked so the next
+    /// refresh asks (`Repository.userMayDiffer`), and it's still unsure. Only while the change is the latest; and only the
+    /// change's own key decides whether it did save (another device may have changed the rest meanwhile).
     private func askAgain(_ patch: NotificationPatch, mine: Int, binding: AccountBinding) async {
-        let answered = await readUserBack(mine: mine, binding: binding)
+        let stored = await readUserBack(mine: mine, binding: binding)
         guard mine == saves, binding.isCurrent(in: state.env) else { return }
-        guard answered else {
+        guard stored else {
             mayHaveSaved()
             return
         }
@@ -454,16 +455,33 @@ final class NotificationSettingsViewModel {
         if patch.isHeld(by: held) || patch.isUnlisted(in: held) { clearFailure(changing: patch) }
     }
 
-    /// Use a separate flight so a later save's refresh can run while this answer is out. Check the save number before
-    /// publishing to the repository, where `userWatch` would otherwise pick up the superseded preferences.
+    /// Whether a `GET /v1/me` asked now was stored for this account (`Repository.acceptFetchedUser`). Its own flight, so a
+    /// later save's refresh can run while this answer is out; the save number is checked before publishing to the
+    /// repository, where `userWatch` would otherwise pick up the superseded preferences. An answer the repository drops
+    /// (a change of the user stored after it was asked) isn't the account's: the cached user is marked and RYFT asked
+    /// once more, as `Repository.readUserBack(since:)` does. Its preferences never replace a confirmed state.
     private func readUserBack(mine: Int, binding: AccountBinding) async -> Bool {
-        guard mine == saves, binding.isCurrent(in: state.env) else { return false }
-        let key = ReadKey(.me, id: UUID().uuidString)
-        let api = state.env.api
-        return (try? await state.env.reads.run(key, storeAsked: { [weak self] (user: User, asked: Date) in
-            guard let self, mine == self.saves, binding.isCurrent(in: self.state.env) else { return }
-            await self.state.repository.acceptFetchedUser(user, askedAt: asked)
-        }, { try await api.me() })) != nil
+        for attempt in 0..<2 {
+            guard mine == saves, binding.isCurrent(in: state.env) else { return false }
+            let key = ReadKey(.me, id: UUID().uuidString)
+            let api = state.env.api
+            let read = StoredRead()
+            let answer = try? await state.env.reads.run(key, storeAsked: { [weak self] (user: User, asked: Date) in
+                guard let self, mine == self.saves, binding.isCurrent(in: self.state.env) else { return }
+                read.stored = await self.state.repository.acceptFetchedUser(user, askedAt: asked)
+            }, { try await api.me() })
+            if read.stored { return true }
+            // Nothing sent, or the question failed: no second question now.
+            guard answer != nil, attempt == 0, binding.isCurrent(in: state.env) else { return false }
+            state.repository.userMayDiffer()
+        }
+        return false
+    }
+
+    /// Whether a read-back's answer was stored (`readUserBack`).
+    @MainActor
+    private final class StoredRead {
+        var stored = false
     }
 
     // MARK: the account

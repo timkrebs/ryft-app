@@ -32,6 +32,101 @@ struct DirectionLiveProfileHostedTests {
         }
     }
 
+    /// Report a problem is Direction's light form on the shared report model, and Send still posts the report.
+    @Test func reportAProblemIsTheLightDirectionFormAndSends() async throws {
+        let rig = DirectionProfileTestRig()
+        await rig.ready()
+        rig.state.openProfile()
+        let input = DirectionLiveProfile(state: rig.state, screens: rig.screens, locale: rig.locale)
+            .input(prompts: ProfilePrompts(), appIcons: DirectionAppIconPicker(client: DirectionMemoryAppIcons()), policy: {}, signInMethods: {})
+        let page = DirectionProfilePage(.help, profile: input).directionPresented().environment(\.locale, rig.locale)
+        let report = rig.screens.profile.report
+        try await HostedWindow.run(width: 393, height: 1100, page) { window in
+            try await activate("reportProblem", in: window)
+            try await window.wait("The form opens") {
+                window.presentedNodes()?.contains { $0.identifier == "report.send" } == true
+            }
+            try await window.waitForTransitions()
+            try await window.settle()
+            // Light chrome whatever the system appearance: the page's background beside Send.
+            let field = try #require(window.presentedNodes()?.first { $0.identifier == "report.send" })
+            let paper = try #require(window.pixel(at: CGPoint(x: 6, y: field.frame.midY)))
+            #expect(paper.r > 0.85 && paper.g > 0.85 && paper.b > 0.85, "\(paper)")
+            #expect(window.presentedNodes()?.contains { $0.identifier == "report.close" } == true, "Direction's form, not the Nocturne one")
+            #expect(report.category == .bug)
+            report.message = "The sleep chart is empty."
+            try await window.wait("Send turns on with a message") {
+                window.presentedNodes()?.first { $0.identifier == "report.send" }?.isEnabled == true
+            }
+            try #require(window.presentedNodes()?.first { $0.identifier == "report.send" }?.activate() == true)
+            try await window.wait("The report is sent and the form says so") {
+                rig.api.count("feedback") == 1 && window.presentedNodes()?.contains { $0.identifier == "report.sent" } == true
+            }
+            #expect(report.result == .sent)
+        }
+    }
+
+    /// Sex or weight's consent sheet without a known policy version: Allow waits (loading), the failed read says so and
+    /// offers Try again, Not now stays, and nothing is recorded until a version is on screen; then Allow records it.
+    @Test func bodyConsentWaitsForThePolicyVersionAndTryAgainLoadsIt() async throws {
+        let rig = DirectionProfileTestRig()
+        let version = "2026-11-28"
+        rig.api.faults["config"] = .init(.status(404, retryAfter: nil))
+        await rig.ready()
+        let onboarding = rig.screens.onboarding
+        try #require(onboarding.policyVersion == nil)
+        let sex = try #require(rig.input().live?.body.first { $0.id == "sex" })
+        let sheet = try #require(sex.authorization?())
+        let content = sheet {}.directionPresented().environment(\.locale, rig.locale)
+        try await HostedWindow.run(width: 393, height: 852, content) { window in
+            let failure = DirectionUnwiredNotice.localized("consent_policy_load_failed", locale: rig.locale)
+            try await window.wait("The policy read fails and says so") { onboarding.policyRead == .failed && window.node(failure) != nil }
+            let allow = try await sheetControl("aboutYou.consent.allow", in: window)
+            #expect(!allow.isEnabled)
+            _ = allow.activate()
+            #expect(try await sheetControl("aboutYou.consent.notNow", in: window).isEnabled)
+            rig.api.faults["config"] = nil
+            rig.api.remoteConfig.privacyPolicyVersion = version
+            try #require(try await sheetControl("aboutYou.consent.retryPolicy", in: window).activate())
+            try await window.wait("Try again brings the version and turns Allow on") {
+                onboarding.policyVersion == version && window.nodes().first { $0.identifier == "aboutYou.consent.allow" }?.isEnabled == true
+            }
+            #expect(window.node(failure) == nil && rig.api.count("consent") == 0)
+            try #require(try await sheetControl("aboutYou.consent.allow", in: window).activate())
+            try await window.wait("Allow records the version shown") { rig.api.consentPosts == [version] }
+        }
+    }
+
+    /// How RYFT scores: RYFT Age, when live, opens Health → RYFT Age's explanation as Recovery, Sleep and Strain open
+    /// theirs; Coming soon stays inert.
+    @Test(arguments: [false, true])
+    func ryftAgeScoreRowOpensItsExplanationOnlyWhenLive(comingSoon: Bool) async throws {
+        let rig = DirectionProfileTestRig()
+        await rig.ready()
+        rig.state.openProfile()
+        let input = DirectionLiveProfile(state: rig.state, screens: rig.screens, locale: rig.locale)
+            .input(prompts: ProfilePrompts(), appIcons: DirectionAppIconPicker(client: DirectionMemoryAppIcons()), policy: {}, signInMethods: {})
+        let page = DirectionProfilePage(.scores, profile: input)
+            .environment(\.directionComingSoon, comingSoon ? [.ryftAge] : [])
+            .directionPresented().environment(\.locale, rig.locale)
+        var title = RyftAgeCopy.methodTitle
+        title.locale = rig.locale
+        let methodTitle = String(localized: title)
+        try await HostedWindow.run(width: 393, height: 1100, page) { window in
+            let row = try await control("score.age", in: window)
+            #expect(row.frame.width >= 44 && row.frame.height >= 44)
+            _ = row.activate()
+            if comingSoon {
+                try await window.settle()
+                #expect(window.presentedView == nil)
+            } else {
+                try await window.wait("The RYFT Age explanation opens") {
+                    window.presentedNodes()?.contains { $0.label == methodTitle } == true
+                }
+            }
+        }
+    }
+
     @Test func analyticsToggleStaysReachableWithTheFlagOff() async throws {
         let rig = DirectionProfileTestRig(flags: [.analyticsEnabled: false], analyticsSink: FakeAnalyticsSink())
         await rig.ready()
@@ -368,6 +463,11 @@ struct DirectionLiveProfileHostedTests {
         let identifier = "direction.profile." + id
         try await window.wait("Profile row \(id)") { window.nodes().contains { $0.identifier == identifier } }
         return try #require(window.nodes().first { $0.identifier == identifier })
+    }
+
+    private func sheetControl(_ id: String, in window: HostedWindow) async throws -> HostedWindow.Node {
+        try await window.wait("Consent control \(id)") { window.nodes().contains { $0.identifier == id } }
+        return try #require(window.nodes().first { $0.identifier == id })
     }
 
     private func activate(_ id: String, in window: HostedWindow) async throws {

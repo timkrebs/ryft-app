@@ -145,12 +145,19 @@ private struct DirectionLiveProfileBodyConsent: View {
     let isCurrent: () -> Bool
     let proceed: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @State private var policy: LegalPage?
 
     var body: some View {
         let version = model.policyVersion
+        // Allow records the version on screen: with none known it waits (loading) or offers Try again (the read failed);
+        // Not now stays either way.
+        let policyFailed = version == nil && model.policyRead == .failed
+        let error = policyFailed ? DirectionUnwiredNotice.localized("consent_policy_load_failed", locale: locale) : editor.profileBodyConsentError
         DirectionBodyDetailsConsentSheet(busy: editor.isConfirmingProfileBodyConsent || model.isWorking,
-                                         error: .init(message: editor.profileBodyConsentError),
+                                         error: .init(message: error), canAllow: version != nil,
+                                         loadingPolicy: version == nil && !policyFailed,
+                                         retryPolicy: policyFailed ? { Task { if isCurrent() { await model.loadPolicyIfMissing() } } } : nil,
                                          openPolicy: { if isCurrent() { policy = model.policyPage } },
                                          allow: { allow(version) }, deferConsent: { dismiss() })
             .safariSheet($policy)
