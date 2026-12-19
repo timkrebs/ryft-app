@@ -6,19 +6,25 @@ struct DirectionLiveProfile {
     let state: AppState
     let screens: ScreenModels
     let locale: Locale
-    var openSupportURL: ((URL) -> Void)?
-    var shareSyncLog: (() -> Void)?
 
     var env: AppEnvironment { state.env }
     var model: ProfileViewModel { screens.profile }
     var accountSettings: ProfileAccountSettings { screens.profileAccountSettings }
     var notifications: NotificationSettingsViewModel { screens.profileNotifications }
     var planner: BedtimePlanner { screens.bedtime }
+    var isLoadingAccount: Bool {
+        _ = env.reads.revision
+        return state.user == nil && state.isLoadingProfile && env.reads.states[.me]?.lastError == nil && model.accountError == nil
+    }
 
     func input(prompts: ProfilePrompts, appIcons: DirectionAppIconPicker, policy: @escaping () -> Void,
-               signInMethods: @escaping () -> Void, developerFlags: (() -> Void)? = nil, openHealth: @escaping () -> Void = {}) -> DirectionProfileInput {
+               signInMethods: @escaping () -> Void, developerFlags: (() -> Void)? = nil, openHealth: @escaping () -> Void = {},
+               rate: @escaping () -> Void = {}, contact: @escaping (URL) -> Void = { _ in },
+               workoutExport: DirectionLiveWorkoutExport? = nil, syncLine: DirectionSyncLine? = nil) -> DirectionProfileInput {
         let owner = AccountBinding(env)
         let isCurrent = { self.isCurrent(owner) }
+        // Training and Apple Health share one switch state, so neither's late permission answer replaces the other's edit.
+        let workoutExport = workoutExport ?? DirectionLiveWorkoutExport()
         let logOut = DirectionProfileAction(title: Text("Log out"), disabled: !model.isSignedIn || model.isWorking || model.withdrawingConsent
                 || model.loggingOut || prompts.checkingSignInMethods || prompts.sendsFirst) {
             if isCurrent(), model.isSignedIn, !model.withdrawingConsent, !model.loggingOut, !prompts.sendsFirst {
@@ -26,80 +32,73 @@ struct DirectionLiveProfile {
             }
         }
         let privacy = privacy(prompts: prompts, policy: policy, isCurrent: isCurrent, owner: owner)
-        let bedtime = planner.bedtime.map { NotificationSettingsViewModel.minutes($0, calendar: planner.calendar) }
-        let wake = planner.schedule.map { NotificationSettingsViewModel.minutes($0.nextWake(after: env.clock.now(), calendar: planner.calendar),
-                                                                                calendar: planner.calendar) }
-        let summary = if let bedtime, let wake {
+        let schedule = scheduleInput(owner)
+        let summary = if let bedtime = schedule?.bedtime, let wake = schedule.flatMap({ Int($0.wake.draft) }) {
             DirectionDetailFormat.text("sleep_time_range", DirectionDetailFormat.clock(minutes: bedtime), DirectionDetailFormat.clock(minutes: wake))
         } else { BedtimePlanner.summary(planner.schedule, locale: locale, calendar: planner.calendar) }
         let unitsKey: String.LocalizationValue = ActivityFormat.usesMiles(locale) ? "profile_imperial" : "metric"
         let body = bodyEdits(isCurrent: isCurrent)
+        let notifications = notificationInput(owner)
+        // A wind-down reminder kept while the planner is off sets nothing on iOS, so it doesn't count.
+        let notificationsEnabled = screens.push.isAllowed
+            && ((planner.isEnabled && notifications.windDown?.isOn == true) || notifications.categories.contains { $0.isOn?.wrappedValue == true })
         let pages = DirectionProfileLivePages(
+            isCurrentAccount: { owner.isCurrent(in: env) },
             body: body.aboutYou, baselines: body.baselines, bodyNote: model.bodySettings.bodyDetailsMessage ?? model.bodySettings.rescoreStatus,
             goals: goalOptions, goalSelection: goalID, goalSaving: accountSettings.isSaving,
             goalFailure: accountSettings.goalFailure?.saveMessage, retryGoal: retryGoal(owner),
             selectGoal: { chooseGoal($0, owner: owner) },
-            accountNameTitle: model.identity.source == .name ? Text("Name") : nil, timeZone: timeZone(owner),
+            timeZone: timeZone(owner),
             signInMethods: model.isSignedIn ? DirectionProfileAction(title: Text("Sign-in methods"), run: signInMethods) : nil,
+            loadSignInMethods: { if isCurrent(), model.isSignedIn { await env.auth.loadSignInMethods() } },
             logOut: logOut, logOutHoldReason: model.withdrawingConsent ? ProfileViewModel.withdrawalHoldReason : nil,
             accountError: model.accountError, accountDetails: model.accountErrorDetails, privacy: privacy,
-            notifications: notificationInput(owner), notificationsEnabled: notificationsEnabled, bedtime: bedtime, wake: wake, bedtimeSummary: summary,
-            schedule: planner.isEnabled ? scheduleEdits(owner) : [], scheduleNote: scheduleNote,
-            turnOffSchedule: turnOffSchedule(owner),
+            notifications: notifications, notificationsEnabled: notificationsEnabled, bedtimeSummary: summary,
+            schedule: schedule,
             units: String(localized: unitsKey, table: "Direction", locale: locale),
             language: locale.localizedString(forLanguageCode: locale.language.languageCode?.identifier ?? "en") ?? "",
-            numerals: numerals(owner), developerFlags: developerFlags, contactSupport: supportAction(owner),
-            shareSyncLog: shareSyncLog.map { share in { if isCurrent() { share() } } })
-        return DirectionProfileInput(data: data, preferences: preferences(owner), appIcons: appIcons, live: pages,
-                                     devices: DirectionLiveDevices(state: state, model: model, locale: locale).input(openHealth: openHealth))
+            training: training(owner, openHealth: openHealth, export: workoutExport), developerFlags: developerFlags, journal: { close in
+                AnyView(DirectionLiveJournalSettings(adapter: DirectionLiveJournal(store: screens.journal, notifications: screens.profileNotifications),
+                                                     isCurrentAccount: isCurrent, close: close))
+            }, pausedSchedule: pausedSchedule(owner))
+        let devices = DirectionLiveDevices(state: state, model: model, locale: locale)
+        let deviceInput = devices.input(openHealth: openHealth, syncLine: syncLine)
+        let resources = resources(devices, owner: owner, rate: rate, contact: contact, workoutExport: workoutExport)
+        return DirectionProfileInput(data: data(devices, sourceCount: deviceInput.sources?.count ?? 0),
+                                     preferences: preferences(owner), appIcons: appIcons, live: pages, devices: deviceInput, resources: resources)
     }
 
-    private func supportAction(_ owner: AccountBinding) -> ((String) -> Void)? {
-        guard let openSupportURL else { return nil }
-        return { subject in
-            guard isCurrent(owner) else { return }
-            var mail = URLComponents()
-            mail.scheme = "mailto"
-            mail.path = DirectionUnwiredNotice.localized("profile_support_email", locale: locale)
-            mail.queryItems = [URLQueryItem(name: "subject", value: subject)]
-            if let url = mail.url { openSupportURL(url) }
-        }
-    }
-
-    private var notificationsEnabled: Bool? {
-        guard state.user != nil else { return nil }
-        let categories = notifications.showsSwitches ? notifications.shownCategories : notifications.rolloutSwitches
-        let reminderOn = planner.isEnabled && planner.draft.reminderOn
-        guard !categories.isEmpty || reminderOn else { return nil }
-        return screens.push.isAllowed && (reminderOn || categories.contains { notifications.isOn($0) })
-    }
-
-    private var data: DirectionProfileData {
+    private func data(_ devices: DirectionLiveDevices, sourceCount: Int) -> DirectionProfileData {
         let body = model.bodySettings
-        let identity = model.identity
+        let user = devices.user()
+        let identity = user.map { _ in model.identity }
+        var seen = Set<String>()
+        let names = (user?.sources ?? []).map(\.name).filter { !$0.isEmpty && seen.insert($0).inserted }
+        let syncTime = devices.lastSyncAt.map { NotificationSettingsViewModel.minutes($0, calendar: planner.calendar) }
         return DirectionProfileData(
             you: [.init(.body, .user), .init(.goal, .target)],
             general: [.init(.account, .lock), .init(.notifications, .bell), .init(.units, .sliders), .init(.training, .dumbbell),
                       .init(.journal, .note), .init(.bedtime, .moon)],
             data: [.init(.devices, .watch, tint: DirectionColor.recovery), .init(.appleHealth, .heart, tint: DirectionColor.strain),
                    .init(.privacy, .shield, tint: DirectionColor.sleep)],
-            resources: [.init(.whatsNew, .sparkle), .init(.scores, .info), .init(.help, .chat), .init(.advanced, .sliders)],
-            legal: [.init(.legal, .doc)], features: [],
-            birthYear: body.birthYear, weight: body.weightKg, heartRate: state.user?.maxHr, sleepNeed: state.user?.sleepBaseMin,
-            reminder: 0, windDownMinutes: planner.draft.windDownMin, syncTime: nil, sourceCount: 0, version: 0, build: 0,
-            policyDay: env.clock.now(), healthReads: [],
-            requestID: model.syncDetails.requests.lazy.compactMap(\.requestID).first ?? "", deviceID: "",
-            name: identity.title, initials: identity.initials ?? "", syncSources: "", email: model.accountEmail,
-            timeZone: model.timezone, signInProviders: socialProvider)
+            resources: [.init(.whatsNew, .sparkle), .init(.scores, .info), .init(.help, .chat), .init(nil, .star, title: "rate_ryft")],
+            legal: [.init(.legal, .doc), .init(nil, .doc, title: "terms"), .init(nil, .book, title: "licences")], features: DirectionFeature.ryftPlus,
+            birthYear: body.birthYear, weight: body.weightKg, heartRate: user?.maxHr, sleepNeed: user?.sleepBaseMin,
+            reminder: NotificationSettingsViewModel.minutes(notifications.journalReminderTime, calendar: .current),
+            windDownMinutes: planner.draft.windDownMin, syncTime: syncTime, sourceCount: Int64(sourceCount),
+            name: identity?.title ?? "—", initials: identity?.initials ?? "—", syncSources: names.joined(separator: ", "),
+            email: user == nil ? nil : model.accountEmail, timeZone: user == nil ? nil : model.timezone,
+            signInProviders: model.isSignedIn ? signInProviders : nil)
     }
 
     func isCurrent(_ owner: AccountBinding) -> Bool {
         owner.isCurrent(in: env) && !env.auth.isLeaving && !env.auth.isDeletingAccount
     }
 
-    private var socialProvider: String? {
-        guard let provider = model.provider, provider == "apple" || provider == "google" else { return nil }
-        return SignInMethodsView.title(provider)
+    private var signInProviders: String? {
+        let linked = env.auth.signInMethods.map(\.provider)
+        let providers = linked.isEmpty ? [env.auth.provider ?? model.provider].compactMap { $0 } : linked
+        return providers.isEmpty ? nil : providers.map { $0 == "apple" ? "Apple" : SignInMethodsView.title($0) }.joined(separator: ", ")
     }
 
     private func privacy(prompts: ProfilePrompts, policy: @escaping () -> Void, isCurrent: @escaping () -> Bool,
@@ -109,17 +108,24 @@ struct DirectionLiveProfile {
             actions.append(.init(title: Text("Check with RYFT"), disabled: !model.canCheckConsent || model.checkingConsent) {
                 Task { if isCurrent() { await model.checkConsent() } }
             })
-        } else if model.consentNeedsAttention {
+        } else if state.user != nil, model.consentNeedsAttention {
             actions.append(.init(title: Text("Review and agree")) {
                 if isCurrent() { model.reviewConsent() }
             })
         }
-        return DirectionProfilePrivacy(
-            consent: model.consentText, detail: model.consentDetail, consentActions: actions,
-            withdraw: .init(title: Text("Withdraw consent"), disabled: !model.showsAccountConsent || !canWithdraw) {
+        let consent = if state.user == nil, model.showsAccountConsent, !model.consentAwaitsConfirmation {
+            "—"
+        } else if model.consentIsCurrent, !model.consentAwaitsConfirmation {
+            DirectionUnwiredNotice.localized("granted", locale: locale)
+        } else {
+            model.consentText
+        }
+        let detail = env.isDemo || model.withdrawingConsent || model.consentAwaitsConfirmation ? model.consentDetail : nil
+        return DirectionProfilePrivacy(consent: consent, detail: detail, consentActions: actions,
+            withdraw: .init(title: Text(String(localized: LocalizedStringResource("Withdraw consent", locale: locale))),
+                            disabled: !model.showsAccountConsent || !canWithdraw) {
                 if isCurrent(), canWithdraw { prompts.showWithdrawConfirm = true }
             },
-            analytics: env.analytics.showsToggle ? Text("Share usage analytics") : nil,
             analyticsDetail: String(localized: """
                                                Screens used, food search, food logging, syncs and errors shown. No health data. \
                                                Turning it off stops sending now and resets your random ID.
@@ -130,7 +136,7 @@ struct DirectionLiveProfile {
                                            where it failed in the code, the screens just before it (without their contents), \
                                            the app version, the device model and the iOS version. Never your health data, your account or your e-mail.
                                            """, locale: locale),
-            export: .init(title: model.exporting ? Text("Preparing export…") : Text("Export data"), disabled: model.exporting || !model.canExport) {
+            export: .init(title: model.exporting ? Text("Preparing export…") : Text("export_my_data", tableName: "Direction"), disabled: model.exporting || !model.canExport) {
                 Task { if isCurrent() { await model.export() } }
             },
             delete: .init(title: Text("Delete account"), disabled: !model.isSignedIn || model.isWorking) {
@@ -144,6 +150,8 @@ struct DirectionLiveProfile {
 
     private var canWithdraw: Bool {
         guard !model.withdrawingConsent, !model.checkingConsent, !model.loggingOut, !model.exporting else { return false }
-        return state.user?.consent != nil || model.consentAwaitsConfirmation
+        // A missing account read leaves consent unknown. The withdrawal endpoint is idempotent.
+        return model.showsAccountConsent && env.reads.ownsRecord
+            && (state.user?.consent != nil || model.consentAwaitsConfirmation || (state.user == nil && !isLoadingAccount))
     }
 }

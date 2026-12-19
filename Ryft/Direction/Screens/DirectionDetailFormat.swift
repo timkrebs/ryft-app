@@ -3,12 +3,19 @@
 import SwiftUI
 
 enum DirectionDetailFormat {
+    static func releaseVersion(_ version: String) -> String {
+        let parts = version.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts[2] == "0" else { return version }
+        return parts.prefix(2).joined(separator: ".")
+    }
+
     static func text(_ key: String.LocalizationValue, _ arguments: CVarArg...) -> String {
         String(format: String(localized: key, table: "Direction"), locale: Locale.current, arguments: arguments)
     }
 
-    static func text(_ key: String.LocalizationValue, locale: Locale, _ arguments: CVarArg...) -> String {
-        String(format: String(localized: key, table: "Direction", locale: locale), locale: locale, arguments: arguments)
+    /// The key in `locale`'s language, whatever the app's: dynamic keys (`String`) and literals alike.
+    static func text(_ key: String, locale: Locale, _ arguments: CVarArg...) -> String {
+        String(format: DirectionUnwiredNotice.localized(key, locale: locale), locale: locale, arguments: arguments)
     }
 
     static func decimal(_ value: Double, locale: Locale) -> String {
@@ -39,6 +46,16 @@ enum DirectionDetailFormat {
 
     static func duration(_ duration: Duration, locale: Locale) -> String {
         self.duration(minutes: Int(duration.components.seconds / 60), locale: locale)
+    }
+
+    /// Add activity uses spaced units and the same nearest-minute rounding as the spoken duration.
+    static func activityDuration(_ duration: Duration, locale: Locale) -> String {
+        let total = Int((duration / .seconds(60)).rounded(.toNearestOrEven))
+        let (hours, minutes) = total.quotientAndRemainder(dividingBy: 60)
+        var parts: [String] = []
+        if hours > 0 { parts.append(integer(hours, locale: locale) + " " + text("unit_h", locale: locale)) }
+        if minutes > 0 || hours == 0 { parts.append(integer(minutes, locale: locale) + " " + UnitDuration.minutes.symbol) }
+        return parts.joined(separator: " ")
     }
 
     /// The frames' dates are German or US English, whatever the region.
@@ -132,14 +149,16 @@ struct DirectionDetailMetric {
 struct DirectionMeasurementText: View {
     let value: String?
     let numericValue: Double?
+    let placeholder: String
 
-    init(value: String?, numericValue: Double? = nil) {
+    init(value: String?, numericValue: Double? = nil, placeholder: String = "—") {
         self.value = value
         self.numericValue = numericValue
+        self.placeholder = placeholder
     }
 
     var body: some View {
-        Text(String(value ?? "—"))
+        Text(String(value ?? placeholder))
             .directionNumericTransition(numericValue)
             .accessibilityLabel(value.map { Text(String($0)) } ?? Text("live_not_available", tableName: "Direction"))
     }

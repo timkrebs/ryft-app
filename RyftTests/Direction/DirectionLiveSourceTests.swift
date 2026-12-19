@@ -29,12 +29,26 @@ struct DirectionLiveSourceTests {
     }
 
     @Test func measurementAdaptersDoNotLogHealthOrSourceValues() throws {
-        for name in ["DirectionLiveMeasurements", "DirectionLiveSleep", "DirectionLiveDevices", "DirectionLiveEffort",
-                     "DirectionLiveRefresh", "DirectionLiveSyncLine", "DirectionWelcomeCardStore"] {
+        let measurementAdapters = ["DirectionLiveMeasurements", "DirectionLiveSleep", "DirectionLiveDevices",
+                                   "DirectionLiveEffort", "DirectionLiveTrain", "DirectionLiveTrainCatalog", "DirectionLiveWorkout",
+                                   "DirectionLiveRefresh", "DirectionLiveSyncLine", "DirectionWelcomeCardStore"]
+        for name in measurementAdapters {
             let file = try DirectionSources.file("Ryft/DirectionLive/" + name + ".swift")
             let logging = #"\b(?:Logger|OSLog|NSLog|print|track|breadcrumb)\s*\("#
             #expect(try !DirectionSources.contains(logging, in: file.bare), "\(file.path)")
         }
+    }
+
+    @Test func comingSoonScreensHaveNoPurchaseOrNutritionClient() throws {
+        let paths = ["Ryft/Direction/Screens/Fuel/DirectionFuel.swift", "Ryft/Direction/Screens/Profile/DirectionRyftPlus.swift"]
+        for path in paths {
+            let file = try DirectionSources.file(path)
+            let clients = #"\b(StoreKit|PlusStore|Product|Transaction|NutritionSource|NutritionStore)\b"#
+            #expect(try !DirectionSources.contains(clients, in: file.bare), "\(file.path)")
+        }
+        let legal = try DirectionSources.file("Ryft/DirectionLive/DirectionLiveProfileResources.swift")
+        #expect(legal.bare.contains("SafariView(url: LegalPage.terms.url)"))
+        #expect(legal.bare.contains("SafariView(url: model.policyPage.url)"))
     }
 
     @Test func directionUsesTheSharedProfileLogOutPrompt() throws {
@@ -55,14 +69,22 @@ struct DirectionLiveSourceTests {
         let viewLayer = try DirectionSources.direction().filter { !DirectionDebugOnlyRules.isDebugOnly($0.path) }
         let stateProperty = #"@State(?:\([^)]*\))?\s+(?:private\s+)?var\s+(\w+)"#
         let allowedLiveState: [String: Set<String>] = [
-            "DirectionLiveRoot.swift": ["showsAccount", "showsDeveloperFlags", "sheet", "clockTick", "effort", "refresh", "syncPresentation",
-                                        "followsScoring", "visibleDay", "closedWelcome", "showsSyncLog"],
+            "DirectionLiveRoot.swift": ["showsAccount", "showsDeveloperFlags", "sheet", "clockTick", "effort", "trainReads", "trainRetry", "activity",
+                                        "checkInHistory", "refresh", "syncPresentation", "followsScoring", "visibleDay", "closedWelcome",
+                                        // Which tab is drawn while Fuel (Coming soon) has no app tab: presentation only.
+                                        "workoutExport", "fuelNavigationRevision", "pullHide"],
+            // `navigation`: a counter of the screen's own selections, for Replace's late answer (owner round 2).
+            "DirectionLiveWorkout.swift": ["selected", "navigation", "refreshCatalog", "loadingCatalog", "showsEffort", "effort"],
             "DirectionLiveSignIn.swift": ["path", "page", "legal"],
             "DirectionLiveGates.swift": ["legal", "addingMethod"],
             "DirectionLivePermissionGates.swift": ["legal", "operation"],
             "DirectionLiveAboutYou.swift": ["draft", "legal"],
+            "DirectionLiveAge.swift": ["showsMethod"], // The method sheet's presentation only.
+            "DirectionLiveProfileBody.swift": ["policy"], // The Safari sheet's presentation only.
             "DirectionLiveTrackers.swift": ["destination", "fixture"],
             "DirectionLiveMilestone.swift": ["draftGoal"],
+            "DirectionLiveNoDevice.swift": ["model", "soreness", "quality", "issue"],
+            "DirectionLiveJournal.swift": ["model", "page", "choosingDay", "pending", "failure"],
         ]
         let storedAccountData = #"(?m)^\s*(?:private\s+)?(?:let|var)\s+\w+\s*:\s*(?:User\b|DailyScore\b|DayDetail\b|AccountBinding\b|Session\b)(?:\?|\s*$)"#
         for file in live + viewLayer {

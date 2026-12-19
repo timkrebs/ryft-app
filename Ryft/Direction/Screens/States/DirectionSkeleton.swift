@@ -4,15 +4,12 @@ struct DirectionSkeleton: View {
     let screen: DirectionLoadingScreen
     /// The prototype's spoken status. Live Today and RYFT Plus have their own loading labels.
     let status: DirectionSyncStatus?
-    /// What Ryft Age's placeholder says about its next update, in days.
-    let ageNextUpdate: Int
     let liveToday: Bool
     @Environment(\.locale) private var locale
 
-    init(screen: DirectionLoadingScreen, status: DirectionSyncStatus?, ageNextUpdate: Int = 0, liveToday: Bool = false) {
+    init(screen: DirectionLoadingScreen, status: DirectionSyncStatus?, liveToday: Bool = false) {
         self.screen = screen
         self.status = status
-        self.ageNextUpdate = ageNextUpdate
         self.liveToday = liveToday
     }
 
@@ -51,9 +48,6 @@ struct DirectionSkeleton: View {
                 Spacer()
                 Text("edit", tableName: "Direction").directionText(.labelMedium).foregroundStyle(DirectionColor.muted)
             }.padding(.horizontal, DirectionTodayMetrics.titleInset)
-        case .ageUpdate:
-            Text(String(DirectionDetailFormat.text("days_until_next_update", ageNextUpdate))).directionText(.caption)
-                .foregroundStyle(DirectionColor.muted)
         case .ageNote:
             Text("an_estimate_from_your_data_not_a_medical_ass", tableName: "Direction").directionText(.caption)
                 .foregroundStyle(DirectionColor.muted).multilineTextAlignment(.center).padding(.horizontal, DirectionSpacing.titlePadding)

@@ -266,11 +266,11 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .trainEnabled, .sleepPlanner, .todayRedesign, .physiologyCard, .syncGzip, .devicesSetup,
              .todayMyDay, .focusedSession, .analyticsEnabled, .notificationsReminders, .structureV2,
-             .recoveryCheckin, .ageEnabled:
+             .recoveryCheckin:
             return true
         case .todayRecommendation, .coachEnabled, .nutritionEnabled, .nutritionRecognition, .plusEnabled,
              .nutritionDiaryEnabled, .hydrationEnabled, .activitiesRecording, .activityLiveHR, .activitiesManual,
-             .trainImport, .appGlass, .pushEnabled, .designRyft, .designDirection, .connectGarmin, .connectSuunto:
+             .trainImport, .appGlass, .pushEnabled, .designRyft, .designDirection, .connectGarmin, .connectSuunto, .ageEnabled:
             return false
         }
     }

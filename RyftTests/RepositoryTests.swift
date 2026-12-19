@@ -37,7 +37,8 @@ struct RepositoryRecognitionMemoryTests {
 
     @Test func delayedBodyPatchKeepsTheRecognitionMemoryFromTheNewerGet() async throws {
         let api = MockPlatformAPI(recognitionMemory: .init(enabled: false, applies: true))
-        let state = AppState(env: .test(api: api))
+        let clock = TestClock(now: MockData.today)
+        let state = AppState(env: .test(api: api, clock: clock))
         let repository = state.repository
         try await repository.refreshUser()
         #expect(state.user?.recognitionMemory?.enabled == false)
@@ -58,11 +59,13 @@ struct RepositoryRecognitionMemoryTests {
         try await repository.refreshUser(mode: .latest)
         #expect(state.user?.recognitionMemory?.enabled == true)
 
+        // The post-PATCH read sees both changes.
+        api.meAnswer = try MockDataSource.shared.applying(UserPatch(maxHr: 195), to: newer, now: clock.now())
         await gate.open()
         #expect(try await patch.value)
         #expect(state.user?.maxHr == 195)
         #expect(state.user?.recognitionMemory == newer.recognitionMemory)
-        #expect(api.count("me") == 2)
+        #expect(api.count("me") == 3)
     }
 
     @Test func overlappingLearningPatchUsesTheFreshGetForTheSwitch() async throws {
@@ -94,6 +97,29 @@ struct RepositoryRecognitionMemoryTests {
         #expect(api.count("me") == 3)
         #expect(state.user?.recognitionMemory == fresh.recognitionMemory)
         #expect(!model.isWriting && !model.enabled && model.failure == nil)
+    }
+
+    @Test func aGetBetweenTheLearningTapAndItsPatchDoesNotRestoreTheOldSwitch() async throws {
+        let api = MockPlatformAPI(recognitionMemory: .init(enabled: true, applies: true))
+        let clock = TestClock(now: MockData.today)
+        let state = AppState(env: .test(api: api, clock: clock))
+        let repository = state.repository
+        try await repository.refreshUser()
+        let change = repository.userChange()
+        clock.advance(by: .seconds(1))
+        try await repository.refreshUser(mode: .latest)
+        try #require(state.user?.recognitionMemory?.enabled == true)
+
+        // The server applies the PATCH, so the read after it answers with learning off.
+        var saved = try #require(state.user)
+        saved.recognitionMemory = .init(enabled: false, applies: true)
+        api.beforePatchMe = { [weak api, saved] in
+            guard let api else { return }
+            await MainActor.run { api.meAnswer = saved }
+        }
+        #expect(try await state.patchUser(UserPatch(recognitionMemory: .init(enabled: false)), begun: change, via: api))
+        #expect(api.count("me") == 3)
+        #expect(state.user?.recognitionMemory?.enabled == false)
     }
 
     @Test(arguments: [false, true])

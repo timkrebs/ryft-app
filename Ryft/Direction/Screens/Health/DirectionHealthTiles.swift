@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DirectionHealthTiles: View {
     @Environment(\.directionComingSoon) private var comingSoon
+    @Environment(\.directionLiveAge) private var age
     @Environment(\.locale) private var locale
     private let health: DirectionHealthData
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -20,8 +21,9 @@ struct DirectionHealthTiles: View {
             metric(.spo2, value: oxygen, number: health.oxygenPercent.map(Double.init)) {
                 if !health.oxygenBars.isEmpty { bars(.spo2, heights: health.oxygenBars, value: oxygen ?? "").accessibilityHidden(true) }
             }
-            trends
-                .directionRoute(.ryftAge, id: "direction.health.trends", comingSoon: comingSoon.contains(.ryftAge))
+            if age?.visibility != .hidden {
+                trends.directionRoute(.ryftAge, id: "direction.health.trends", comingSoon: comingSoon.contains(.ryftAge))
+            }
         }
     }
 
@@ -87,12 +89,14 @@ struct DirectionHealthTiles: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: DirectionSurfaceMetrics.iconGap) {
                     DirectionIconView(.chart, size: DirectionSurfaceMetrics.smallIcon).accessibilityHidden(true)
-                    Text("trends", tableName: "Direction").directionText(.labelStrong)
+                    Text(age == nil ? "trends" : "ryft_age", tableName: "Direction").directionText(.labelStrong)
                 }
                 .frame(minHeight: DirectionHealthMetrics.trendsIconTop - DirectionSurfaceMetrics.metricTop, alignment: .top)
                 HStack(alignment: .top, spacing: DirectionSurfaceMetrics.unitGap) {
-                    Text("view_all_metrics", tableName: "Direction").directionText(.caption)
-                        .padding(.top, DirectionHealthMetrics.trendsLabelTop - DirectionHealthMetrics.trendsIconTop)
+                    if age == nil {
+                        Text("view_all_metrics", tableName: "Direction").directionText(.caption)
+                            .padding(.top, DirectionHealthMetrics.trendsLabelTop - DirectionHealthMetrics.trendsIconTop)
+                    }
                     Spacer(minLength: 0)
                     DirectionIconView(.right).accessibilityHidden(true)
                 }

@@ -1,4 +1,79 @@
 {
+  "workout_exercises_added": {
+    "sample": {
+      "en": "2 exercises added",
+      "de": "2 Übungen hinzugefügt"
+    },
+    "en": "%#@exercises@",
+    "de": "%#@exercises@",
+    "arguments": [
+      {
+        "name": "exercises",
+        "type": "lld",
+        "meaning": "Number of exercises added to the workout",
+        "plural": {
+          "en": {
+            "one": "%arg exercise added",
+            "other": "%arg exercises added"
+          },
+          "de": {
+            "one": "%arg Übung hinzugefügt",
+            "other": "%arg Übungen hinzugefügt"
+          }
+        }
+      }
+    ]
+  },
+  "journal_needs_no": {
+    "sample": {
+      "en": "Needs 3 more days without it",
+      "de": "Noch 3 Tage ohne diese Gewohnheit nötig"
+    },
+    "en": "%#@days@",
+    "de": "%#@days@",
+    "arguments": [
+      {
+        "name": "days",
+        "type": "lld",
+        "meaning": "Additional days without the habit needed to show an effect",
+        "plural": {
+          "en": {
+            "one": "Needs %arg more day without it",
+            "other": "Needs %arg more days without it"
+          },
+          "de": {
+            "one": "Noch %arg Tag ohne diese Gewohnheit nötig",
+            "other": "Noch %arg Tage ohne diese Gewohnheit nötig"
+          }
+        }
+      }
+    ]
+  },
+  "journal_needs_yes": {
+    "sample": {
+      "en": "Needs 3 more days with it",
+      "de": "Noch 3 Tage mit dieser Gewohnheit nötig"
+    },
+    "en": "%#@days@",
+    "de": "%#@days@",
+    "arguments": [
+      {
+        "name": "days",
+        "type": "lld",
+        "meaning": "Additional days with the habit needed to show an effect",
+        "plural": {
+          "en": {
+            "one": "Needs %arg more day with it",
+            "other": "Needs %arg more days with it"
+          },
+          "de": {
+            "one": "Noch %arg Tag mit dieser Gewohnheit nötig",
+            "other": "Noch %arg Tage mit dieser Gewohnheit nötig"
+          }
+        }
+      }
+    ]
+  },
   "12_vs_prior_7d": {
     "key": "percent_vs_prior_days",
     "sample": {
@@ -860,6 +935,56 @@
         "name": "time",
         "type": "@",
         "meaning": "Localized clock time"
+      }
+    ]
+  },
+  "profile_build": {
+    "sample": {
+      "en": "Build 42",
+      "de": "Build 42"
+    },
+    "en": "Build %1$@",
+    "de": "Build %1$@",
+    "arguments": [
+      {
+        "name": "build",
+        "type": "@",
+        "meaning": "Build identifier"
+      }
+    ]
+  },
+  "profile_sync_date_and_time": {
+    "sample": {
+      "en": "Dec 17, 07:12",
+      "de": "17. Dez., 07:12"
+    },
+    "en": "%1$@, %2$@",
+    "de": "%1$@, %2$@",
+    "arguments": [
+      {
+        "name": "date",
+        "type": "@",
+        "meaning": "Calendar date"
+      },
+      {
+        "name": "time",
+        "type": "@",
+        "meaning": "Time of day"
+      }
+    ]
+  },
+  "profile_synced_time": {
+    "sample": {
+      "en": "Synced 07:12",
+      "de": "Sync 07:12"
+    },
+    "en": "Synced %1$@",
+    "de": "Sync %1$@",
+    "arguments": [
+      {
+        "name": "time",
+        "type": "@",
+        "meaning": "Time of day"
       }
     ]
   },

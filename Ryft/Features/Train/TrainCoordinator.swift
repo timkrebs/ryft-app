@@ -23,7 +23,7 @@ final class TrainCoordinator {
     var live: SessionController?
     /// A workout `open` presents once the start sheet has gone, not `live` yet. The wipe, the demo's discard and an
     /// account change let go of it as they do of `live`: it never appears over rows they deleted, or after its account.
-    @ObservationIgnored private(set) var opening: SessionController?
+    private(set) var opening: SessionController?
     @ObservationIgnored private(set) var presenting: Task<Void, Never>?
     /// Shown after Finish, over whatever screen the user returns to.
     var summary: FinishSummary?
@@ -42,6 +42,7 @@ final class TrainCoordinator {
     private let liveActivity: (any WorkoutLiveActivity)?
     /// The live session's "now" and waits (the undo window, the jump to the next exercise).
     private let clock: AppClock
+    var now: Date { clock.now() }
     /// Profile → Training → Jump to next exercise, read when a jump is due; tests replace it.
     @ObservationIgnored var jumpToNext: @MainActor () -> Bool = { Settings.shared.jumpToNextExercise }
     /// List or Focused for a controller about to be built. Flag off or absent: List, whatever Profile says (L5). Tests
@@ -78,7 +79,7 @@ final class TrainCoordinator {
 
     /// What `quickStart` did.
     enum QuickStartOutcome: Equatable {
-        case resumed, plan, empty, repeated
+        case resumed, plan, empty, repeated, accountChanged
     }
 
     /// Every "start a workout" entry point (Today, quick actions, App Intents, the control):
@@ -86,6 +87,7 @@ final class TrainCoordinator {
     /// day, an empty session, or the last workout again (empty when there's none).
     @discardableResult
     func quickStart(_ kind: QuickStart = .auto) async -> QuickStartOutcome {
+        let binding = sync.binding
         refreshActive()
         if active != nil {
             resume()
@@ -95,6 +97,7 @@ final class TrainCoordinator {
         var planned = library.today != nil
         if planned, kind == .auto, library.todayIsStale() {
             planned = await library.refreshToday() && library.today != nil
+            guard binding == sync.binding else { return .accountChanged }
             refreshActive()
             if active != nil {
                 resume()
@@ -106,13 +109,14 @@ final class TrainCoordinator {
             startFromToday()
             return .plan
         case .repeatLast:
-            if let last = await library.lastSession() {
-                // A session may have started while the last one loaded.
-                refreshActive()
-                guard active == nil else {
-                    resume()
-                    return .resumed
-                }
+            let last = await library.lastSession()
+            guard binding == sync.binding else { return .accountChanged }
+            refreshActive()
+            if active != nil {
+                resume()
+                return .resumed
+            }
+            if let last {
                 repeatSession(last)
                 return .repeated
             }
@@ -214,7 +218,21 @@ final class TrainCoordinator {
     }
 
     func refreshActive() {
-        active = store.activeSession()
+        active = Self.activeSession(in: sync)
+    }
+
+    private static func activeSession(in sync: TrainSyncService) -> LocalSession? {
+        sync.store.activeSession { mayShow($0, in: sync) }
+    }
+
+    /// The one owner rule for resuming a workout and for Direction's cover (`DirectionLiveWorkout.admits`), beside the
+    /// store's read scope. Auth publishes a new owner separately from the account-change hook: a known old owner stays
+    /// out even while its rows are still present. Unbound legacy rows retain the store's read policy, and so does Demo
+    /// data: it is no account switch, so the account's workout that went on during the demo stays (AC9).
+    static func mayShow(_ session: LocalSession, in sync: TrainSyncService) -> Bool {
+        let current = sync.binding.owner
+        let owner = sync.owner(of: session)
+        return owner == nil || owner == current || current == TrainSyncService.demoOwner
     }
 
     /// `ryft://train/session` from the Live Activity (`ryft://train/session/<id>`
@@ -305,22 +323,24 @@ final class TrainCoordinator {
 
     // MARK: ending
 
-    func finish(_ controller: SessionController, bodyweightKg: Double? = nil, export: WorkoutHealthExport? = nil) async {
+    func finish(_ controller: SessionController, bodyweightKg: Double? = nil, export: WorkoutHealthExport? = nil,
+                ifCurrent: @MainActor () -> Bool = { true }) async {
         // A second tap while the first one finishes changes nothing.
         guard controller.phase != .finishing, controller.phase != .completed else { return }
-        let s = controller.session
-        let generation = sync.generation
+        let sessionID = controller.id
+        let binding = sync.binding
         let result = await controller.finish(bodyweightKg: bodyweightKg)
-        active = nil
-        // Signed out or another account meanwhile: no summary or Health export over theirs.
-        guard sync.generation == generation else { return }
+        guard sync.binding == binding, ifCurrent(), let s = sync.store.session(id: sessionID) else { return }
+        refreshActive()
         // Shown over the session; Done closes both (`summaryDone`).
-        summary = FinishSummary(sessionID: s.id, completed: result)
+        summary = FinishSummary(sessionID: sessionID, completed: result)
         // To Apple Health, if you turned that on, once it is complete here.
         if s.status == .completed, let end = s.endedAt {
-            await (export ?? .shared).save(sessionID: s.id, start: s.startedAt, end: end)
+            await (export ?? .shared).save(sessionID: sessionID, start: s.startedAt, end: end) {
+                sync.binding == binding && ifCurrent() && sync.store.session(id: sessionID) != nil
+            }
         }
-        guard sync.generation == generation else { return }
+        guard sync.binding == binding, ifCurrent() else { return }
         await library.sessionCompleted()
     }
 
@@ -333,6 +353,7 @@ final class TrainCoordinator {
     /// screen says why.
     @discardableResult
     func discard(_ controller: SessionController) -> TrainSyncService.DiscardOutcome {
+        guard !controller.isFinishing else { return .blocked }
         let outcome = controller.discard()
         guard outcome == .discarded else { return outcome }
         live = nil
@@ -456,10 +477,10 @@ enum WorkoutLauncher {
     }
 
     /// `true` when the item was ours.
-    static func handle(_ item: UIApplicationShortcutItem) -> Bool {
+    static func handle(_ item: UIApplicationShortcutItem, coordinator: TrainCoordinator? = nil) -> Bool {
         guard item.type == startType || item.type == resumeType else { return false }
         // Resume or start: `quickStart` resumes whatever is running either way.
-        Task { await start(.auto) }
+        Task { await start(.auto, coordinator: coordinator) }
         return true
     }
 }
@@ -589,18 +610,23 @@ final class WorkoutHealthExport {
     private let defaults: UserDefaults
     private let account: () -> String?
     private let isDemo: () -> Bool
+    /// Profile binds the preference write to the account and edit that asked for permission.
+    private let canWriteChoice: @MainActor () -> Bool
     /// Bumped on every change and when the app comes back (iOS may have changed the access
     /// meanwhile), so readers of `choice` and `canWrite` update.
     private var revision = 0
+    @ObservationIgnored private var choiceRevision = 0
     /// Turning it on was refused by iOS (now, or earlier, so it showed no sheet).
     private(set) var refused = false
     @ObservationIgnored private var saving: Set<UUID> = []
 
-    init(health: HealthStore, defaults: UserDefaults, account: (() -> String?)? = nil, isDemo: (() -> Bool)? = nil) {
+    init(health: HealthStore, defaults: UserDefaults, account: (() -> String?)? = nil, isDemo: (() -> Bool)? = nil,
+         canWriteChoice: @escaping @MainActor () -> Bool = { true }) {
         self.health = health
         self.defaults = defaults
         self.account = account ?? { AccountScope.current(defaults) }
         self.isDemo = isDemo ?? { Settings.shared.demoMode }
+        self.canWriteChoice = canWriteChoice
     }
 
     private var key: String { Self.keyPrefix + (account() ?? "signed-out") }
@@ -624,34 +650,51 @@ final class WorkoutHealthExport {
     /// The first summary asks (Apple Health on this device, nothing chosen yet).
     var shouldAsk: Bool { choice == nil && health.isAvailable }
 
-    private func set(_ choice: Choice) {
+    private func set(_ choice: Choice) -> Bool {
+        guard canWriteChoice() else { return false }
         defaults.set(choice.rawValue, forKey: key)
         revision += 1
+        return true
     }
 
     /// Asks iOS for write access to workouts; on only when granted. `false` otherwise.
     @discardableResult
-    func turnOn() async -> Bool {
+    func turnOn(ifCurrent: (() -> Bool)? = nil) async -> Bool {
+        guard ifCurrent?() != false, canWriteChoice() else { return false }
+        let originalKey = key
+        choiceRevision += 1
+        let originalRevision = choiceRevision
         let granted = (try? await health.requestWorkoutWriteAccess()) ?? false
+        if let ifCurrent {
+            guard ifCurrent(), key == originalKey, choiceRevision == originalRevision else { return false }
+        }
+        guard set(granted ? .on : .off) else { return false }
         refused = !granted
-        set(granted ? .on : .off)
         return granted
     }
 
     /// Off, and the first summary's "Not now" (not asked again; Profile still has the switch).
     func turnOff() {
+        guard canWriteChoice() else { return }
+        choiceRevision += 1
+        guard set(.off) else { return }
         refused = false
-        set(.off)
     }
 
     /// After a completed session: written when on and still allowed in iOS, once per session.
-    func save(sessionID: UUID, start: Date, end: Date) async {
-        guard isOn, !isDemo(), health.canWriteWorkouts, end > start, !saving.contains(sessionID) else { return }
+    func save(sessionID: UUID, start: Date, end: Date, ifCurrent: @MainActor () -> Bool = { true }) async {
+        let originalAccount = account()
+        let originalChoice = choice
+        guard originalChoice == .on, !isDemo(), health.canWriteWorkouts, end > start, !saving.contains(sessionID), ifCurrent() else { return }
         saving.insert(sessionID)
         defer { saving.remove(sessionID) }
         do {
-            let result = try await health.saveStrengthWorkout(sessionID: sessionID, start: start, end: end)
+            let result = try await health.saveStrengthWorkout(sessionID: sessionID, start: start, end: end) {
+                ifCurrent() && account() == originalAccount && choice == originalChoice && !isDemo() && health.canWriteWorkouts
+            }
             if result != .saved { TrainStore.log.info("Workout not written to Apple Health again: \(String(describing: result), privacy: .public)") }
+        } catch is CancellationError {
+            return
         } catch {
             TrainStore.log.notice("Workout not saved to Apple Health: \(error.localizedDescription, privacy: .public)")
         }

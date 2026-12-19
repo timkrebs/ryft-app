@@ -180,6 +180,7 @@ struct RyftAgeStatus: RawRepresentable, Codable, Hashable, Sendable {
     static let ok = RyftAgeStatus(rawValue: "ok")
     static let preliminary = RyftAgeStatus(rawValue: "preliminary")
     static let locked = RyftAgeStatus(rawValue: "locked")
+    static let notEnoughData = RyftAgeStatus(rawValue: "not_enough_data")
     /// `year(window.to) - birth_year < 19`: the body is `{"status":"unavailable"}` and nothing else.
     static let unavailable = RyftAgeStatus(rawValue: "unavailable")
 }
@@ -700,8 +701,9 @@ struct DailyScore: Codable, Identifiable, Hashable {
          trainingLoad: TrainingLoad? = nil, vo2max: Double? = nil, vo2maxDelta7D: Double? = nil,
          hrrBpm: Double? = nil, activeMin: Int? = nil, sleepRegularity: Int? = nil, socialJetlagMin: Int? = nil,
          athleteStatus: String? = nil, strainTarget: StrainTarget? = nil, energy: DayEnergy? = nil,
-         coverage: ScoreCoverage? = nil, drivers: [DayDriver]? = nil) {
+         coverage: ScoreCoverage? = nil, drivers: [DayDriver]? = nil, recoveryMissing: RecoveryMissing? = nil) {
         self.day = day
+        self.recoveryMissing = recoveryMissing
         self.strainTarget = strainTarget
         self.sleepRegularity = sleepRegularity
         self.socialJetlagMin = socialJetlagMin

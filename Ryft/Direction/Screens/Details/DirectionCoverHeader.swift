@@ -19,8 +19,11 @@ struct DirectionCoverHeader: View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack {
                 if let title {
-                    Text(title, tableName: "Direction").directionText(.button).multilineTextAlignment(.center)
-                        .padding(.horizontal, DirectionHeight.hitArea).accessibilityAddTraits(.isHeader)
+                    Text(title, tableName: "Direction").directionText(.button)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, DirectionHeight.hitArea)
+                        .accessibilityAddTraits(.isHeader)
                 }
                 HStack {
                     DirectionCircleButton(back ? .left : .x, label: back ? "back" : "close", backdrop: DirectionColor.cloud, action: close)

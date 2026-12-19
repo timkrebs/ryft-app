@@ -21,6 +21,7 @@ struct DirectionProfileEdit: Identifiable {
     var allowUnchanged = false
     var reset: Text?
     var save: ((String) async -> String?)?
+    var authorization: (() -> ((@escaping () -> Void) -> AnyView)?)?
     var canEdit: Bool { save != nil }
 }
 
@@ -31,6 +32,13 @@ struct DirectionProfileEditor: View {
     @State private var draft: String
     @State private var working = false
     @State private var failure: String?
+    @State private var authorization: Authorization?
+
+    private struct Authorization: Identifiable {
+        let id = UUID()
+        let content: (@escaping () -> Void) -> AnyView
+        let value: String
+    }
 
     init(edit: DirectionProfileEdit) {
         self.edit = edit
@@ -51,6 +59,13 @@ struct DirectionProfileEditor: View {
             DirectionGateButton(title: Text("profile_cancel", tableName: "Direction"), style: .quiet) { dismiss() }.disabled(working)
         }
         .interactiveDismissDisabled(working)
+        .sheet(item: $authorization) { request in
+            request.content {
+                authorization = nil
+                save(request.value, authorized: true)
+            }
+            .directionPresented()
+        }
     }
 
     @ViewBuilder private var field: some View {
@@ -97,8 +112,12 @@ struct DirectionProfileEditor: View {
         })
     }
 
-    private func save(_ value: String) {
+    private func save(_ value: String, authorized: Bool = false) {
         guard let save = edit.save, !working else { return }
+        if !authorized, !value.isEmpty, let content = edit.authorization?() {
+            authorization = Authorization(content: content, value: value)
+            return
+        }
         working = true
         failure = nil
         Task {

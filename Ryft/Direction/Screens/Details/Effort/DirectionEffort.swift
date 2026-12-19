@@ -95,13 +95,14 @@ struct DirectionEffort: View {
                 .accessibilityAddTraits(.isHeader)
                 .directionRefreshAccessibilityAction()
                 .frame(minHeight: metrics.questionSlot, alignment: .top)
-            Text(String(DirectionDetailFormat.text("workout_title_and_duration", data.workoutTitle, data.workoutMinutes.formatted())))
+            Text(String(DirectionDetailFormat.text("workout_title_and_duration", locale: locale, data.workoutTitle,
+                                                  DirectionDetailFormat.integer(data.workoutMinutes, locale: locale))))
                 .directionText(.bodyLParagraph).foregroundStyle(DirectionColor.muted)
                 .frame(minHeight: metrics.sessionSlot, alignment: .top)
             DirectionMeasurementText(value: value.map { Self.rating($0, locale: locale) }).directionText(.scoreXL)
                 .frame(minHeight: metrics.scoreSlot, alignment: .top)
                 .accessibilityHidden(true)
-            Text(String(DirectionEffortScale.maximum(data.range))).directionText(.label).foregroundStyle(DirectionColor.muted)
+            Text(String(DirectionEffortScale.maximum(data.range, locale: locale))).directionText(.label).foregroundStyle(DirectionColor.muted)
                 .frame(minHeight: metrics.maximumSlot, alignment: .top)
                 .accessibilityHidden(true)
             if input == nil {
@@ -129,17 +130,21 @@ struct DirectionEffortScale: View {
     @Environment(\.locale) private var locale
     private let value: Double?
     private let choose: (Int) -> Void
+    private let clear: (() -> Void)?
     private let range: ClosedRange<Int>
     private let metrics = DirectionCoverMetrics.self
 
-    init(value: Double?, range: ClosedRange<Int>, choose: @escaping (Int) -> Void) {
+    init(value: Double?, range: ClosedRange<Int>, clear: (() -> Void)? = nil, choose: @escaping (Int) -> Void) {
+        self.clear = clear
         self.value = value
         self.range = range
         self.choose = choose
     }
 
     /// "of 10": the top of the scale.
-    static func maximum(_ range: ClosedRange<Int>) -> String { DirectionDetailFormat.text("of_scale_maximum", range.upperBound) }
+    static func maximum(_ range: ClosedRange<Int>, locale: Locale) -> String {
+        DirectionDetailFormat.text("of_scale_maximum", locale: locale, range.upperBound)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -151,7 +156,8 @@ struct DirectionEffortScale: View {
                         let shape = RoundedRectangle(cornerRadius: metrics.stepRadius, style: .circular)
                         let alpha = metrics.stepAlphas[min(index, metrics.stepAlphas.count - 1)]
                         let selected = Double(step) == value
-                        shape.fill(Double(step) <= (value ?? 0) ? DirectionColor.strain.opacity(alpha) : DirectionColor.pure)
+                        let empty = clear != nil && value == nil ? DirectionColor.cloud : DirectionColor.pure
+                        shape.fill(Double(step) <= (value ?? 0) ? DirectionColor.strain.opacity(alpha) : empty)
                             .overlay { if selected { shape.strokeBorder(DirectionColor.carbon, lineWidth: metrics.selectedStroke) } }
                             .frame(width: metrics.stepWidth * scale, height: selected ? metrics.selectedHeight : metrics.stepHeight)
                             .offset(x: CGFloat(index) * metrics.stepPitch * scale)
@@ -159,7 +165,7 @@ struct DirectionEffortScale: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 .contentShape(Rectangle())
-                .onTapGesture { location in select(at: location.x, scale: scale) }
+                .onTapGesture { location in select(at: location.x, scale: scale, tapped: true) }
                 .simultaneousGesture(DragGesture().onChanged { drag in
                     guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
                     select(at: drag.location.x, scale: scale)
@@ -171,27 +177,30 @@ struct DirectionEffortScale: View {
                 Text(String(range.upperBound.formatted())).directionText(.captionMedium)
             }
             .foregroundStyle(DirectionColor.muted).padding(.leading, DirectionSpacing.cardGap)
-            .frame(minHeight: metrics.endsSlot, alignment: .top).padding(.top, metrics.endsTop)
+            .frame(minHeight: clear == nil ? metrics.endsSlot : nil, alignment: .top).padding(.top, metrics.endsTop)
         }
-        .padding(.horizontal, metrics.scaleInset)
+        .padding(.horizontal, clear == nil ? metrics.scaleInset : 0)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(DirectionEffort.question, tableName: "Direction"))
-        .accessibilityValue(value.map { Text(String(DirectionEffort.rating($0, locale: locale) + " " + Self.maximum(range))) }
+        .accessibilityValue(value.map { Text(String(DirectionEffort.rating($0, locale: locale) + " " + Self.maximum(range, locale: locale))) }
             ?? Text("live_not_available", tableName: "Direction"))
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: choose(min(range.upperBound, value.map { Int($0.rounded(.down)) + 1 } ?? range.lowerBound))
-            case .decrement: choose(max(range.lowerBound, value.map { Int($0.rounded(.up)) - 1 } ?? range.upperBound))
+            case .decrement:
+                let last = clear == nil ? range.upperBound : range.lowerBound
+                choose(max(range.lowerBound, value.map { Int($0.rounded(.up)) - 1 } ?? last))
             @unknown default: break
             }
         }
         .accessibilityIdentifier("direction.effort.scale")
     }
 
-    private func select(at x: CGFloat, scale: CGFloat) {
+    private func select(at x: CGFloat, scale: CGFloat, tapped: Bool = false) {
         guard scale > 0 else { return }
         let offset = (x / scale - metrics.stepWidth / 2) / metrics.stepPitch
-        choose(min(range.upperBound, max(range.lowerBound, range.lowerBound + Int(offset.rounded()))))
+        let step = min(range.upperBound, max(range.lowerBound, range.lowerBound + Int(offset.rounded())))
+        if tapped, let clear, Double(step) == value { clear() } else { choose(step) }
     }
 }
 

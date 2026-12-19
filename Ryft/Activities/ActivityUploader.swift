@@ -167,6 +167,10 @@ final class ActivityUploader {
     /// Delete a night, like `deleted(_:)`.
     func sleepDeleted(day: String) {
         guard let night = store.manualSleep(onDay: day) else { return }
+        if night.localOnly {
+            store.removeSleep(day: day)
+            return
+        }
         backoffs[.sleep(day)] = nil
         guard mayBeOnPlatform(.sleep(day), confirmed: night.confirmedRevision, sentAt: night.sentAt) else {
             store.removeSleep(day: day)
@@ -657,6 +661,7 @@ final class ActivityUploader {
     }
 
     func sleepState(for night: ManualSleepSnapshot) -> UploadState {
+        if night.localOnly { return .pending(.notAvailableYet) }
         guard night.needsUpload else { return .confirmed }
         return pending(.sleep(night.day), write: night.isTombstone ? .erasure : .data, lastAttempt: night.lastAttempt)
     }
@@ -703,8 +708,8 @@ extension ActivityUploader {
     func connect(repository: Repository, coordinator: SyncCoordinator) {
         // Submitted now, before anything the coordinator reads for those days; the run starts once it's readable, with
         // the day the write found it cached under (`WriteReceipt.cachedUnder`).
-        onConfirmed = { [weak repository] activity, days in
-            guard let repository else { return }
+        onConfirmed = { [weak repository, weak coordinator] activity, days in
+            guard let repository, let coordinator else { return }
             let written = repository.store(activity: activity)
             Task {
                 let receipt = await written.committed()
@@ -714,7 +719,8 @@ extension ActivityUploader {
                 await coordinator.run(.daysChanged(days: all))
             }
         }
-        onRemoved = { [weak repository] id, days in
+        onRemoved = { [weak repository, weak coordinator] id, days in
+            guard let coordinator else { return }
             let written = repository?.forget(activity: id, hint: days.first)
             Task {
                 let receipt = await written?.committed()
@@ -724,7 +730,8 @@ extension ActivityUploader {
                 await coordinator.run(.daysChanged(days: all))
             }
         }
-        onSleepConfirmed = { day in
+        onSleepConfirmed = { [weak coordinator] day in
+            guard let coordinator else { return }
             Task { await coordinator.run(.daysChanged(days: [day])) }
         }
     }

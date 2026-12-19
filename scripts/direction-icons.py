@@ -255,15 +255,17 @@ def color(value):
 
 
 def body():
-    lines = ["struct DirectionBodyFigure: View {", "    enum Side { case front, back }", "    let side: Side", "",
-             "    init(_ side: Side) { self.side = side }", "", "    var body: some View {", "        Canvas { context, size in",
+    lines = ["struct DirectionBodyFigure: View {", "    enum Side { case front, back }", "    let side: Side",
+             "    private let colors: [String: Color]?", "",
+             "    init(_ side: Side, colors: [String: Color]? = nil) {", "        self.side = side", "        self.colors = colors",
+             "    }", "", "    var body: some View {", "        Canvas { context, size in",
              "            context.scaleBy(x: size.width / 150, y: size.height / 360)", "            switch side {",
-             "            case .front: Self.front(context)", "            case .back: Self.back(context)", "            }",
+             "            case .front: front(context)", "            case .back: back(context)", "            }",
              "        }", "        .aspectRatio(150.0 / 360, contentMode: .fit)", "    }"]
     paths = {}
     def path_name(el):
         name = paths.setdefault(el.attrib["d"], f"path{len(paths)}")
-        return name + "()"
+        return "Self." + name + "()"
 
     for side, node in [("front", "133-1129"), ("back", "133-1188")]:
         root = svg(node)
@@ -275,7 +277,7 @@ def body():
         outline = defs[silhouette.attrib[href][1:]]
         assert (mask[0].attrib[href] == silhouette.attrib[href] and stroke.attrib["mask"] == f"url(#{mask.attrib['id']})"
                 and mask.attrib["fill"] == "white" and stroke.attrib["d"] == outline.attrib["d"])
-        lines += ["", f"    private static func {side}(_ context: GraphicsContext) {{",
+        lines += ["", f"    private func {side}(_ context: GraphicsContext) {{",
                   f"        let outline = {path_name(outline)}", f'        context.fill(outline, with: .color({color(silhouette.attrib["fill"])}))',
                   "        var inside = context", "        inside.clip(to: outline)",
                   f'        inside.stroke(outline, with: .color({color(stroke.attrib["stroke"])}), lineWidth: {stroke.attrib["stroke-width"]})']
@@ -286,7 +288,9 @@ def body():
                 fill = color(el.attrib["fill"])
                 if "fill-opacity" in el.attrib:
                     fill += f'.opacity({el.attrib["fill-opacity"]})'
-                layer += [f'paint({path_name(el)}, in: layer, fill: {fill},',
+                if el.attrib["fill"] in ("#24A567", "#7862E9", "#FF6334"):
+                    fill = f'fill("{side}/{group.attrib["id"]}", fixture: {fill})'
+                layer += [f'Self.paint({path_name(el)}, in: layer, fill: {fill},',
                           f'      stroke: {color(el.attrib["stroke"])}, width: {el.attrib["stroke-width"]})']
             lines += [f'        // {group.attrib["id"]}', "        do {"]
             if "opacity" in group.attrib:
@@ -296,7 +300,9 @@ def body():
                 lines += ["            let layer = context"] + indent(layer, 12)
             lines += ["        }"]
         lines += ["    }"]
-    lines += ["", "    private static func paint(_ path: Path, in layer: GraphicsContext, fill: Color, stroke: Color, width: CGFloat) {",
+    lines += ["", "    private func fill(_ region: String, fixture: Color) -> Color {",
+              "        guard let colors else { return fixture }", "        return colors[region] ?? DirectionColor.hairline", "    }",
+              "", "    private static func paint(_ path: Path, in layer: GraphicsContext, fill: Color, stroke: Color, width: CGFloat) {",
               "        layer.fill(path, with: .color(fill))",
               "        layer.stroke(path, with: .color(stroke), style: StrokeStyle(lineWidth: width, lineJoin: .round))", "    }"]
     for data, name in paths.items():

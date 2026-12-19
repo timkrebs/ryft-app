@@ -1756,7 +1756,7 @@ struct ReportProblemTests {
         #expect(!model.includeDiagnostics && model.payload().requestIds.isEmpty)
         model.includeDiagnostics = true
         #expect(model.canSend)
-        await model.send()
+        await model.send(as: model.currentOwner)
         #expect(model.result == .sent && !model.sending)
         #expect(api.feedbackPosts.map(\.message) == ["Today said calibrating after a full week."])
         #expect(model.waiting == 0 && PersistentFeedbackQueue(env: env).load().isEmpty)
@@ -1769,7 +1769,7 @@ struct ReportProblemTests {
     @Test func offlineItIsQueuedAndSentOnReconnect() async {
         let api = MockPlatformAPI()
         let (model, env) = model(api, online: false)
-        await model.send()
+        await model.send(as: model.currentOwner)
         #expect(model.result == .queued && model.waiting == 1)
         #expect(api.count("feedback") == 0 && model.category == .other)
 
@@ -1786,7 +1786,7 @@ struct ReportProblemTests {
         let api = MockPlatformAPI()
         let (model, env) = model(api, online: false)
         model.includeDiagnostics = true
-        await model.send()
+        await model.send(as: model.currentOwner)
         #expect(model.result == .queued)
 
         // The app was closed: a new model over the same store finds the report and sends it.
@@ -1803,7 +1803,7 @@ struct ReportProblemTests {
         let api = MockPlatformAPI()
         let (model, _) = model(api)
         api.failNext = APIError.http(503, "busy")
-        await model.send()
+        await model.send(as: model.currentOwner)
         #expect(model.result == .queued && model.waiting == 1)
         await model.flush()
         #expect(api.feedbackPosts.count == 1 && model.waiting == 0)
@@ -1813,7 +1813,7 @@ struct ReportProblemTests {
         let api = MockPlatformAPI()
         let (model, _) = model(api)
         api.failNext = APIError.transport(URLError(.notConnectedToInternet))
-        await model.send()
+        await model.send(as: model.currentOwner)
         #expect(model.result == .queued && model.waiting == 1)
     }
 
@@ -1822,11 +1822,11 @@ struct ReportProblemTests {
         let (model, _) = model(api)
         for i in 0..<10 {
             model.message = "Report \(i)"
-            await model.send()
+            await model.send(as: model.currentOwner)
             #expect(model.result == .sent)
         }
         model.message = "The eleventh today."
-        await model.send()
+        await model.send(as: model.currentOwner)
         #expect(model.result == .rateLimited)
         #expect(model.message == "The eleventh today." && !model.canSend)
         #expect(model.waiting == 0 && api.feedbackPosts.count == 10)
@@ -1836,7 +1836,7 @@ struct ReportProblemTests {
     @Test func aQueuedReportWaitsOutTheDailyCap() async {
         let api = MockPlatformAPI()
         let (model, env) = model(api, online: false)
-        await model.send()
+        await model.send(as: model.currentOwner)
         api.feedbackDailyLimit = 0
         env.connectivityMonitor.update(true)
         await model.flush()
@@ -1847,7 +1847,7 @@ struct ReportProblemTests {
         let api = MockPlatformAPI()
         let (model, _) = model(api)
         api.failNext = APIError.http(422, "message must have 1-4000 characters", requestID: "r-422")
-        await model.send()
+        await model.send(as: model.currentOwner)
         #expect(model.result == .rejected && model.waiting == 0)
         #expect(model.message == "Today said calibrating after a full week.")
         #expect(model.resultDetails?.contains("r-422") == true)
@@ -1856,12 +1856,12 @@ struct ReportProblemTests {
     @Test func aReportThatCanNotBeSavedSaysSo() async {
         let api = MockPlatformAPI()
         let (offline, _) = model(api, online: false, queue: FailingFeedbackQueue())
-        await offline.send()
+        await offline.send(as: offline.currentOwner)
         #expect(offline.result == .saveFailed && offline.message == "Today said calibrating after a full week.")
 
         let (busy, _) = model(api, queue: FailingFeedbackQueue())
         api.failNext = APIError.http(503, "busy")
-        await busy.send()
+        await busy.send(as: busy.currentOwner)
         #expect(busy.result == .saveFailed && api.feedbackPosts.isEmpty)
     }
 
@@ -1873,7 +1873,7 @@ struct ReportProblemTests {
         model.prepare(context)
         #expect(model.category == .bug && model.context == context)
         #expect(model.message == ReportProblemModel.prefill(context) && !model.includeDiagnostics)
-        await model.send()
+        await model.send(as: model.currentOwner)
         #expect(api.feedbackPosts.first?.requestIds.isEmpty == true)
         #expect(api.feedbackPosts.first?.category == .bug)
 
@@ -1904,10 +1904,102 @@ struct ReportProblemTests {
 
     // MARK: accounts
 
+    /// Publish B without wiping the test store, so the test can see exactly what the report model kept.
+    private func switchingAccounts(_ api: MockPlatformAPI) throws -> (AppEnvironment, String) {
+        let defaults = try #require(UserDefaults(suiteName: "ryft.test.feedback.\(UUID().uuidString)"))
+        let clock = TestClock()
+        let next = Session.preview(id: UUID())
+        let client = MockAuthClient(session: .preview(), signInSession: next)
+        let auth = AuthService(client: client, settings: Settings(defaults: defaults), defaults: defaults,
+                               wipeLocalData: { _ in true }, now: { clock.now() }, authEntry: .legacy, restoreClock: clock)
+        return (.test(api: api, clock: clock, auth: auth, defaults: defaults), next.user.id.uuidString)
+    }
+
+    @Test func replayRefusesAnotherAccountsFirstBearer() async throws {
+        let api = MockPlatformAPI()
+        let (env, next) = try switchingAccounts(api)
+        let model = ReportProblemModel(env: env, apiStatus: APIStatus()) { FeedbackSync() }
+        let queue = PersistentFeedbackQueue(env: env)
+        env.connectivityMonitor.update(false)
+        model.message = "A's offline report"
+        await model.send(as: AccountBinding(env))
+        let queued = queue.load()
+        try #require(queued.count == 1 && queued.first?.account == env.auth.accountID)
+
+        // The item has been selected, but the client hasn't asked for a bearer yet.
+        api.beforeFeedback = { [auth = env.auth] _ in
+            await auth.handle(SupabaseConfig.redirectURL)
+            do {
+                _ = try await auth.accessToken()
+            } catch {
+                #expect(error is CancellationError)
+                throw error
+            }
+        }
+        env.connectivityMonitor.update(true)
+        await model.flush()
+        try #require(env.auth.accountID == next)
+        _ = try await env.auth.accessToken() // B's token is available outside the bound replay.
+        #expect(api.count("feedback") == 1 && api.feedbackPosts.isEmpty)
+        #expect(queue.load() == queued)
+    }
+
+    @Test func originalReportFormKeepsItsOpeningAccount() async throws {
+        let api = MockPlatformAPI()
+        let (env, next) = try switchingAccounts(api)
+        let model = ReportProblemModel(env: env, apiStatus: APIStatus()) { FeedbackSync() }
+        model.message = "A's private draft"
+        let view = SubpageShotScreen.pushed(AppState(env: env)) { ReportProblemView(model: model) }
+        try await HostedWindow.run(width: 390, height: 844, view) { window in
+            try await window.wait("Send") { window.nodes().contains { $0.identifier == "report.send" } }
+            try await window.settle()
+            await env.auth.handle(SupabaseConfig.redirectURL)
+            try #require(env.auth.accountID == next && model.canSend)
+            // A mistaken send would both reach the API and leave a report queued for B.
+            api.failNext = APIError.http(503, "busy")
+            let send = try #require(window.nodes().first { $0.identifier == "report.send" })
+            try #require(send.isEnabled && send.activate())
+            try await window.settle()
+            #expect(api.count("feedback") == 0)
+            #expect(PersistentFeedbackQueue(env: env).load().isEmpty)
+            #expect(model.message == "A's private draft" && model.result == nil)
+        }
+    }
+
+    @Test func acceptedReportSettlesInItsOriginalQueueAcrossDemoSwitch() async throws {
+        let api = MockPlatformAPI()
+        let env = AppEnvironment.test(api: api, demo: nil)
+        env.settings.demoMode = false
+        let model = ReportProblemModel(env: env, apiStatus: APIStatus()) { FeedbackSync() }
+        model.message = "Live report"
+        model.includeDiagnostics = true
+        let owner = AccountBinding(env)
+        let response = RequestHold()
+        defer { response.release() }
+        api.beforeFeedback = { _ in await response.wait() }
+        let sending = Task { await model.send(as: owner) }
+        try #require(await eventually { response.waiting == 1 })
+        try #require(PersistentFeedbackQueue(env: env).load().count == 1)
+        env.settings.demoMode = true
+        let demoQueue = PersistentFeedbackQueue(env: env)
+        let demo = QueuedFeedback(FeedbackPost(message: "Demo report"), account: "demo", queuedAt: env.clock.now())
+        try #require(demoQueue.save([demo]))
+        response.release()
+        await sending.value
+        #expect(model.result == nil && !model.sending)
+        #expect(model.message.isEmpty && !model.includeDiagnostics)
+        #expect(demoQueue.load() == [demo] && model.waiting == 1)
+        env.settings.demoMode = false
+        #expect(PersistentFeedbackQueue(env: env).load().isEmpty)
+        await model.flush()
+        #expect(api.count("feedback") == 1 && api.feedbackPosts.map(\.message) == ["Live report"])
+        #expect(model.waiting == 0)
+    }
+
     @Test func signedOutNothingIsQueued() async {
         let api = MockPlatformAPI()
         let (model, _) = model(api, signedIn: false)
-        await model.send()
+        await model.send(as: model.currentOwner)
         #expect(model.result == .signedOut && model.waiting == 0 && api.count("feedback") == 0)
         #expect(model.message == "Today said calibrating after a full week.")
     }
@@ -1964,7 +2056,7 @@ struct ReportProblemTests {
         let clock = TestClock()
         let (model, _) = model(api, clock: clock)
         api.beforeFeedback = { _ in try? await clock.sleep(for: .seconds(1)) }
-        let sending = Task { await model.send() }
+        let sending = Task { [owner = model.currentOwner] in await model.send(as: owner) }
         #expect(await eventually { clock.pendingSleeps == 1 })
         model.accountChanged()
         clock.advance(by: .seconds(1))
@@ -1980,7 +2072,7 @@ struct ReportProblemTests {
         let clock = TestClock()
         let (model, env) = model(api, online: false, clock: clock)
         model.message = "A"
-        await model.send() // queued while offline
+        await model.send(as: model.currentOwner) // queued while offline
         env.connectivityMonitor.update(true)
         // B returns after 1 s, A after 2 s: B is settled (and dequeued) while the flush still waits on A. A second
         // post of either isn't held, so a regression shows in the count.
@@ -1990,7 +2082,7 @@ struct ReportProblemTests {
         }
 
         model.message = "B"
-        let sending = Task { await model.send() }
+        let sending = Task { [owner = model.currentOwner] in await model.send(as: owner) }
         #expect(await eventually { clock.pendingSleeps == 1 })
         let flushing = Task { await model.flush() }
         #expect(await eventually { clock.pendingSleeps == 2 })
@@ -2011,9 +2103,9 @@ struct ReportProblemTests {
         let clock = TestClock()
         let (model, env) = model(api, online: false, clock: clock)
         model.message = "First"
-        await model.send()
+        await model.send(as: model.currentOwner)
         model.message = "Second"
-        await model.send()
+        await model.send(as: model.currentOwner)
         #expect(model.waiting == 2)
         env.connectivityMonitor.update(true)
         let hold = FirstPostHold()

@@ -77,9 +77,10 @@ extension View {
     }
 
     /// Any Direction effect behind this view, over a blurred copy of `backdrop` (see `directionGlass`).
-    func directionEffect<Backdrop: View>(_ effect: DirectionEffect, backdrop: Backdrop, in shape: some Shape) -> some View {
+    func directionEffect<Backdrop: View>(_ effect: DirectionEffect, backdrop: Backdrop, in shape: some Shape,
+                                         shadowUnderFill: Bool = false) -> some View {
         background {
-            DirectionEffectSurface(effect: effect, backdrop: backdrop, shape: shape)
+            DirectionEffectSurface(effect: effect, backdrop: backdrop, shape: shape, shadowUnderFill: shadowUnderFill)
         }
     }
 
@@ -88,6 +89,15 @@ extension View {
         background {
             DirectionEffectSurface(effect: effect, backdrop: EmptyView?.none, shape: shape)
         }
+    }
+
+    /// Full-width sheets over a dimmed live page. Diffuse the scrim and the page below the sheet tint.
+    func directionDimmedSheet(in shape: some Shape) -> some View {
+        directionEffect(.sheet, in: shape)
+            .background {
+                shape.fill(.ultraThinMaterial)
+                    .overlay { shape.fill(DirectionColor.carbon.opacity(0.36)) }
+            }
     }
 }
 
@@ -129,6 +139,7 @@ private struct DirectionEffectSurface<Backdrop: View, S: Shape>: View {
             }
         }
         .accessibilityHidden(true)
+        .allowsHitTesting(false)
     }
 }
 

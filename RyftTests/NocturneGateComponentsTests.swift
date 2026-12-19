@@ -106,7 +106,8 @@ struct NocturneGateComponentsTests {
         for (path, code) in files {
             let labels = Self.menuLabels(in: code)
             menus += labels.count
-            if labels.contains(where: Self.drawsACircle) { handDrawn.append(path) }
+            // Direction (ADR 0032) draws its own controls from Ryft/Direction/Components and may not use CircleMenu.
+            if !path.hasPrefix("Direction/"), labels.contains(where: Self.drawsACircle) { handDrawn.append(path) }
         }
         #expect(menus >= 10, "menus with a label found: \(menus)")
         #expect(handDrawn.isEmpty, "a menu drawing the circle itself, not CircleMenu: \(handDrawn)")

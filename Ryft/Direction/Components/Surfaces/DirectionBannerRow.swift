@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DirectionBannerRow<Icon: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.directionDetailBackdrop) private var isBackdrop
     private let icon: Icon
     private let tint: Color
     private let tile: Color
@@ -10,14 +11,17 @@ struct DirectionBannerRow<Icon: View>: View {
     private let title: String
     private let subtitle: String
     private let action: (() -> Void)?
+    private let identifier: String?
 
     init(_ title: String, subtitle: String, icon: DirectionIcon, tint: Color, tile: Color,
-         showsChevron: Bool = true, stateDot: Color? = nil, action: (() -> Void)?) where Icon == DirectionIconView {
-        self.init(title, subtitle: subtitle, tint: tint, tile: tile, showsChevron: showsChevron, stateDot: stateDot, action: action) { DirectionIconView(icon) }
+         showsChevron: Bool = true, stateDot: Color? = nil, identifier: String? = nil, action: (() -> Void)?) where Icon == DirectionIconView {
+        self.init(title, subtitle: subtitle, tint: tint, tile: tile, showsChevron: showsChevron, stateDot: stateDot, identifier: identifier, action: action) {
+            DirectionIconView(icon)
+        }
     }
 
     init(_ title: String, subtitle: String, tint: Color, tile: Color, showsChevron: Bool = true,
-         stateDot: Color? = nil, action: (() -> Void)?, @ViewBuilder icon: () -> Icon) {
+         stateDot: Color? = nil, identifier: String? = nil, action: (() -> Void)?, @ViewBuilder icon: () -> Icon) {
         self.stateDot = stateDot
         self.showsChevron = showsChevron
         self.icon = icon()
@@ -26,13 +30,21 @@ struct DirectionBannerRow<Icon: View>: View {
         self.title = title
         self.subtitle = subtitle
         self.action = action
+        self.identifier = identifier
     }
 
     var body: some View {
-        if let action {
-            Button(action: action) { row }.buttonStyle(.plain)
+        if isBackdrop {
+            row
+        } else if let action {
+            Button(action: action) { row }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(String(title)))
+                .accessibilityValue(Text(String(subtitle)))
+                .accessibilityIdentifier(identifier ?? "", isEnabled: identifier != nil)
         } else {
             row.accessibilityElement(children: .combine)
+                .accessibilityIdentifier(identifier ?? "", isEnabled: identifier != nil)
         }
     }
 
@@ -47,10 +59,12 @@ struct DirectionBannerRow<Icon: View>: View {
                 } else {
                     Text(String(title)).directionText(.bodyMStrong)
                 }
-                Text(String(subtitle)).directionText(.small).foregroundStyle(DirectionColor.muted)
+                if !subtitle.isEmpty {
+                    Text(String(subtitle)).directionText(.small).foregroundStyle(DirectionColor.muted)
+                }
             }
             .padding(.top, DirectionSurfaceMetrics.bannerTextInset)
-            .frame(maxWidth: .infinity, minHeight: DirectionSurfaceMetrics.bannerTile, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: DirectionSurfaceMetrics.bannerTile, alignment: subtitle.isEmpty ? .leading : .topLeading)
             if showsChevron { DirectionIconView(.right).accessibilityHidden(true) }
         }
     }
@@ -61,16 +75,20 @@ struct DirectionBannerSurface<Icon: View, Content: View>: View {
     private let tile: Color
     private let icon: Icon
     private let content: Content
+    private let stacked: Bool
 
-    init(tint: Color, tile: Color, @ViewBuilder icon: () -> Icon, @ViewBuilder content: () -> Content) {
+    init(tint: Color, tile: Color, stacked: Bool = false, @ViewBuilder icon: () -> Icon, @ViewBuilder content: () -> Content) {
         self.tint = tint
         self.tile = tile
+        self.stacked = stacked
         self.icon = icon()
         self.content = content()
     }
 
     var body: some View {
-        HStack(spacing: DirectionSurfaceMetrics.tileGap) {
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: DirectionSurfaceMetrics.tileGap))
+            : AnyLayout(HStackLayout(spacing: DirectionSurfaceMetrics.tileGap))
+        layout {
             icon
                 .foregroundStyle(tint)
                 .frame(width: DirectionSurfaceMetrics.bannerTile, height: DirectionSurfaceMetrics.bannerTile)

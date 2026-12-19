@@ -2,7 +2,7 @@ import Foundation
 
 enum DirectionLiveSyncLine {
     @MainActor
-    static func current(state: AppState, screens: ScreenModels, online: Bool, working: Bool) -> DirectionSyncLine? {
+    static func current(state: AppState, screens: ScreenModels, online: Bool, working: Bool, refreshing: Bool = false) -> DirectionSyncLine? {
         let env = state.env
         guard env.reads.ownsRecord, state.hasDataSource, !env.auth.isLeaving, !env.auth.isDeletingAccount else { return nil }
         let home = screens.homeSync
@@ -10,9 +10,28 @@ enum DirectionLiveSyncLine {
         return derive(state: home.actualState, lastSync: home.lastSync, online: env.isDemo || online,
                       working: working || home.runInFlight || (!env.isDemo && (screens.sync.isSyncing
                           || phase == .awaitingScores || phase == .refreshing)),
-                      // Past the scoring limit an unconfirmed upload is the catch-up banner's, not "Updating" forever.
+                      // An unconfirmed upload stops holding "Updating" once the scoring limit passes.
                       unconfirmedUpload: home.hasUnconfirmedUpload && !home.scoresTakingLonger,
-                      readFailed: (state.refreshInputs[.today]?.consecutiveFailures ?? 0) > 0)
+                      readFailed: (state.refreshInputs[.today]?.consecutiveFailures ?? 0) > 0, refreshing: refreshing)
+    }
+
+    struct PullHideKey: Equatable {
+        /// The page whose system spinner shows (`DirectionLiveRefresh.pullTarget`).
+        let pulling: DirectionRefreshTarget?
+        /// The merged line the presenter is fed.
+        let raw: DirectionSyncLine.Kind?
+        /// The line the presenter shows (it holds a state at least 0.6 s).
+        let shown: DirectionSyncLine.Kind?
+    }
+
+    /// Which page's banner leaves out its routine "Updating", because that page's pull spinner shows it. While a pull
+    /// runs, its page; a banner already up goes when the spinner starts. After the pull, only while the presenter
+    /// still holds an "Updating" the sync has already left, so it doesn't flash in after the spinner; if the sync goes
+    /// on (scoring), the banner returns at once. Every other page keeps its banner.
+    static func pullHide(current: DirectionRefreshTarget?, key: PullHideKey) -> DirectionRefreshTarget? {
+        if let pulling = key.pulling { return pulling }
+        guard let current, key.shown == .updating, key.raw != .updating else { return nil }
+        return current
     }
 
     /// One indicator (owner, 2026-12-15): offline and an error win, then a real catch-up, then a routine update.
@@ -26,8 +45,9 @@ enum DirectionLiveSyncLine {
     }
 
     static func derive(state: SyncIndicatorState, lastSync: Date?, online: Bool, working: Bool,
-                       unconfirmedUpload: Bool, readFailed: Bool) -> DirectionSyncLine? {
+                       unconfirmedUpload: Bool, readFailed: Bool, refreshing: Bool = false) -> DirectionSyncLine? {
         guard online, state != .stale(.offline) else { return .offline(lastSynced: lastSync) }
+        if refreshing { return .updating(lastSynced: lastSync) }
         if case .error = state { return .error(lastSynced: lastSync) }
         if state == .syncing || working || unconfirmedUpload { return .updating(lastSynced: lastSync) }
         if readFailed { return .error(lastSynced: lastSync) }

@@ -13,6 +13,7 @@ final class TrainLibrary {
     private var cachedExercises: [Exercise] = []
     private var storedCatalog: PlansOverview?
     private var storedToday: PlanToday?
+    private var sessionsRevision = 0
 
     var exercises: [Exercise] {
         guard let only = servable else { return cachedExercises }
@@ -148,9 +149,9 @@ final class TrainLibrary {
             }
         }
         note(await fetch("exercises", from: client, userInitiated: userInitiated) { try await $0.exercises() }) { list in
-            // The list carries archived exercises (`include_archived=true`); the library caches what it did without them.
+            // Save archive updates too, so the picker drops previously cached exercises that are now archived.
             let shown = list.filter { !$0.archived }
-            store.cache(exercises: shown)
+            store.cache(exercises: list)
             bind(client.binding) { $0.exercises.formUnion(shown.map(\.id)) }
             cachedExercises = store.exercises()
             // The outbox's evidence of which custom exercises this binding's platform has, archived ones included (its
@@ -320,6 +321,7 @@ final class TrainLibrary {
     /// Today's plan day from `client`, written only while its binding is still the one in use.
     private func loadToday(from client: Client) async throws {
         let fresh = try await client.source.planToday()
+        try Task.checkCancellation()
         guard client.isCurrent else { return }
         setToday(fresh, for: client.binding)
     }
@@ -332,7 +334,8 @@ final class TrainLibrary {
 
     /// Today's plan day again, given at most `limit`: a quick start shouldn't wait on a slow network.
     /// `false` when it couldn't be fetched in time.
-    func refreshToday(limit: Duration = .seconds(3)) async -> Bool {
+    func refreshToday(limit: Duration = .seconds(3), isCurrent: @MainActor () -> Bool = { true }) async -> Bool {
+        guard isCurrent(), !Task.isCancelled else { return false }
         let client = client()
         let fetch = Task { @MainActor in try await self.loadToday(from: client) }
         let deadline = Task {
@@ -340,7 +343,11 @@ final class TrainLibrary {
             fetch.cancel()
         }
         defer { deadline.cancel() }
-        return (try? await fetch.value) != nil
+        return await withTaskCancellationHandler {
+            (try? await fetch.value) != nil
+        } onCancel: {
+            fetch.cancel()
+        }
     }
 
     /// Plan detail (days → exercises), cached afterwards. A cached one shows at once and is read again quietly, through the
@@ -460,8 +467,16 @@ final class TrainLibrary {
     }
 
     /// Sessions already known for instant paint.
-    func cachedSessions() -> [SessionSummary] {
-        Self.merged(local: store.completedSessions().map { $0.summary(exercise: exercise(id:)) }, remote: storedSessions())
+    func cachedSessions(showLocalCompletion: Bool = false) -> [SessionSummary] {
+        // A fetch of the persisted list can't observe the insertion of a previously missing document.
+        _ = sessionsRevision
+        let local = store.completedSessions().map { session in
+            var summary = session.summary(exercise: exercise(id:))
+            // The PUT stays in progress until the queued completion reaches RYFT.
+            if showLocalCompletion { summary.status = session.status }
+            return summary
+        }
+        return Self.merged(local: local, remote: storedSessions())
     }
 
     /// The demo's discard (ADR 0019, `TrainCoordinator.discardDemoWorkouts`): these sessions leave what Train shows
@@ -829,12 +844,15 @@ extension TrainLibrary {
 
     /// `sessions()`, saying whether the platform answered (History's offline and failed states). The one writer of the
     /// cached list, always for History's 90 days. Nil when the caller was cancelled.
-    func sessionsRead(now: Date = .now, userInitiated: Bool = false) async -> TrainRead<[SessionSummary]>? {
+    func sessionsRead(now: Date = .now, userInitiated: Bool = false,
+                      isCurrent: @MainActor () -> Bool = { true }) async -> TrainRead<[SessionSummary]>? {
+        guard isCurrent(), !Task.isCancelled else { return nil }
         let from = Self.sessionsWindowStart(now: now)
         let client = client()
         let fetched = await fetch("sessions/\(DayFormat.string(from: from))", from: client, userInitiated: userInitiated) {
             try await $0.sessions(from: from, to: now)
         }
+        guard isCurrent(), !Task.isCancelled else { return nil }
         let remoteList: [SessionSummary]
         switch fetched {
         case .cancelled:
@@ -843,6 +861,7 @@ extension TrainLibrary {
             remoteList = list
             store.saveDocument(list, key: Self.sessionsKey)
             bind(client.binding) { _ = $0.documents.insert(Self.sessionsKey) }
+            sessionsRevision += 1
         case .declined, .failed:
             remoteList = storedSessions().filter { $0.startedAt >= from }
         }
@@ -856,9 +875,9 @@ extension TrainLibrary {
     }
 
     /// `cachedSessions()` within History's window, so its first paint shows what the read will (nothing that vanishes).
-    func cachedSessions(now: Date) -> [SessionSummary] {
+    func cachedSessions(now: Date, showLocalCompletion: Bool = false) -> [SessionSummary] {
         let from = Self.sessionsWindowStart(now: now)
-        return cachedSessions().filter { $0.startedAt >= from }
+        return cachedSessions(showLocalCompletion: showLocalCompletion).filter { $0.startedAt >= from }
     }
 
     /// `history(for:)`, saying whether the platform answered (the exercise page's offline and failed states). A history

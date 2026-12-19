@@ -37,13 +37,14 @@ struct DirectionTrend: View {
         size = DirectionTrainMetrics.trendSize
     }
 
-    init(_ label: LocalizedStringKey, dailySamples: [Double?], tint: Color) {
+    init(_ label: LocalizedStringKey, dailySamples: [Double?], tint: Color,
+         size: CGSize = DirectionInstrumentMetrics.trendSize, value: String = "") {
         self.label = label
         self.dailySamples = dailySamples
         self.tint = tint
         samples = []
-        size = DirectionInstrumentMetrics.trendSize
-        value = ""
+        self.size = size
+        self.value = value
         areaPoints = []
         line = .smooth
     }

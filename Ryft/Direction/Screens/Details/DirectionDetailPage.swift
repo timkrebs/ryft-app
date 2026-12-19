@@ -36,6 +36,7 @@ struct DirectionDetailPage<Content: View>: View {
     private let section: LocalizedStringKey?
     private let calendarBack: Bool
     private let trailing: DirectionIcon?
+    private let trailingAction: (() -> Void)?
     private let content: Content
     private let refresh: DirectionRefreshTarget?
     @Environment(\.directionDetailBackdrop) private var isBackdrop
@@ -45,7 +46,7 @@ struct DirectionDetailPage<Content: View>: View {
 
     init(_ title: LocalizedStringKey, date: String? = nil, statusTint: Color? = nil, section: LocalizedStringKey? = nil,
          calendarBack: Bool = false, trailing: DirectionIcon? = nil, back: (() -> Void)? = nil,
-         refresh: DirectionRefreshTarget? = nil, @ViewBuilder content: () -> Content) {
+         refresh: DirectionRefreshTarget? = nil, trailingAction: (() -> Void)? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
         self.back = back
         self.statusTint = statusTint
@@ -53,6 +54,7 @@ struct DirectionDetailPage<Content: View>: View {
         self.section = section
         self.calendarBack = calendarBack
         self.trailing = trailing
+        self.trailingAction = trailingAction
         self.content = content()
         self.refresh = refresh
     }
@@ -60,7 +62,8 @@ struct DirectionDetailPage<Content: View>: View {
     var body: some View {
         Group {
             if isBackdrop {
-                pageContent
+                // The glass samples this copy: it lays out like the page, so the same pull hides its "Updating".
+                pageContent.environment(\.directionPullTarget, refresh)
             } else {
                 ScrollView {
                     pageContent.background {
@@ -97,10 +100,11 @@ struct DirectionDetailPage<Content: View>: View {
                     DirectionCircleButton(calendarBack ? .calendar : .left, label: calendarBack ? "calendar" : "back", backdrop: DirectionColor.cloud) {
                         withTransaction(\.disablesAnimations, reduceMotion) { if let back { back() } else { dismiss() } }
                     }
+                    .accessibilityIdentifier("direction.load.back", isEnabled: calendarBack)
                     Spacer()
                     if let trailing {
                         let label: LocalizedStringKey = .init(trailing.rawValue)
-                        DirectionCircleButton(trailing, label: label, backdrop: DirectionColor.cloud) {}
+                        DirectionCircleButton(trailing, label: label, backdrop: DirectionColor.cloud, action: trailingAction ?? {})
                     }
                 }
             }

@@ -182,6 +182,8 @@ struct RyftApp: App {
         #if DEBUG
         // UI tests: `-importUploadsUnavailable YES`, the import before the platform's contract (V5).
         ImportDemoFiles.applyLaunchArguments(to: env)
+        // Measurements: `-RyftFrameLog YES` logs frames and hitches per second (`DebugFrameLog`).
+        DebugFrameLog.startIfRequested()
         #endif
         let launchEnv = state.env
         if designResolved {
@@ -342,6 +344,11 @@ struct RyftApp: App {
                 // Today was fetched again (after a sync that touched it): tonight's bedtime moves
                 // with the day's strain.
                 .onChange(of: state.lastUpdated) { _, _ in
+                    Task(priority: .utility) { await screens.bedtime.refresh() }
+                }
+                // `sleep.planner` went off (or on again): the next pass takes the bedtime reminders and wake alarms off iOS
+                // (or sets them again from the saved choices).
+                .onChange(of: env.flags.isOn(.sleepPlanner)) { _, _ in
                     Task(priority: .utility) { await screens.bedtime.refresh() }
                 }
             root
@@ -734,23 +741,41 @@ struct AppRootContent<SignedOut: View, Tabs: View, Gate: View>: View {
     }
     private var profileSheetUp: Bool { usesProfileSheet && state.showsProfile }
 
+    private func directionSplash(firstRun: Bool) -> some View {
+        DirectionSplash(delay: SplashSpec.captionDelay(firstRun: firstRun), fade: Theme.Motion.quick, sleep: env.clock.sleep(for:))
+            .transition(.opacity)
+    }
+
     var body: some View {
         ZStack {
             if !PlatformConfig.isComplete {
-                MisconfiguredBuildView()
+                if direction {
+                    DirectionMisconfiguredBuild(missing: PlatformConfig.missing)
+                } else {
+                    MisconfiguredBuildView()
+                }
             } else if settings.demoMode {
                 tabContent.transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
             } else {
                 // Nothing personal is built before there is a session. Every screen but the
                 // splash opens the launch barrier.
                 switch auth.state {
-                case .restoring: SplashView().transition(.opacity)
+                case .restoring:
+                    if direction {
+                        directionSplash(firstRun: false)
+                    } else {
+                        SplashView().transition(.opacity)
+                    }
                 case .signedOut:
                     signedOut()
                         .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
                 // The account's first run waits for the platform's answer: no flash of the tabs.
                 case .signedIn where waitsForDirectionAccount || onboarding.holdsFirstRun:
-                    SplashView(firstRun: true).transition(.opacity)
+                    if direction {
+                        directionSplash(firstRun: true)
+                    } else {
+                        SplashView(firstRun: true).transition(.opacity)
+                    }
                 case .signedIn where milestone != nil:
                     if let milestone {
                         gate(.directionMilestone(milestone, onboarding)).id(milestone)
@@ -813,7 +838,7 @@ struct AppRootContent<SignedOut: View, Tabs: View, Gate: View>: View {
         }
         // The live workout, from Today, Strain or the Live Activity. While the Profile sheet is up (`app.structure_v2`)
         // the sheet presents it: a Live Activity's or Siri's resume would otherwise set `live` under the sheet, unseen.
-        .liveSessionCover(train, active: !profileSheetUp)
+        .liveSessionCover(train, active: !profileSheetUp, direction: direction, owner: AccountBinding(env), reduceMotion: reduceMotion)
         // A password-reset link signed the user in; ask for the new password now.
         .sheet(isPresented: Binding(get: { !direction && auth.needsNewPassword },
                                     set: { if !direction { auth.needsNewPassword = $0 } })) {
@@ -850,9 +875,25 @@ struct AppRootContent<SignedOut: View, Tabs: View, Gate: View>: View {
 extension View {
     /// The live workout's cover. `active` false: this presenter steps aside (the root's while the Profile sheet is up,
     /// which presents it itself); `live` stays, so the other presenter shows it.
-    func liveSessionCover(_ train: TrainCoordinator, active: Bool = true) -> some View {
-        fullScreenCover(item: Binding(get: { active ? train.live : nil }, set: { if active { train.live = $0 } })) {
-            SessionView(controller: $0).hydrationScanSurface().presentedRoot()
+    func liveSessionCover(_ train: TrainCoordinator, active: Bool = true, direction: Bool = false,
+                          owner: AccountBinding? = nil, reduceMotion: Bool = false) -> some View {
+        fullScreenCover(item: Binding<SessionController?>(get: {
+            guard active, let live = train.live else { return nil }
+            return !direction || DirectionLiveWorkout.admits(live, in: train) ? live : nil
+        }, set: { if active { train.live = $0 } })) { controller in
+            Group {
+                if direction, let owner {
+                    DirectionLiveWorkout(controller: controller, owner: owner)
+                        .directionPresented()
+                } else {
+                    SessionView(controller: controller)
+                }
+            }
+            .hydrationScanSurface()
+            .presentedRoot()
+        }
+        .transaction {
+            if direction && reduceMotion { $0.disablesAnimations = true }
         }
     }
 }

@@ -48,14 +48,18 @@ struct DirectionNightData {
 }
 
 enum DirectionTodayNoNight: Equatable {
-    case wearDevice, checkInOffered
+    /// `checkInSkipped`: the day's offer was skipped. Add sleep stays; the check-in isn't offered again that day.
+    case wearDevice, checkInOffered, checkInSkipped
 
     var helperKey: String {
         switch self {
-        case .wearDevice: "wear_your_device_tonight"
+        case .wearDevice, .checkInSkipped: "wear_your_device_tonight"
         case .checkInOffered: "wear_your_device_or_check_in"
         }
     }
+
+    /// The sleep card's "Add sleep", which comes with the day's offer and stays after a skip.
+    var offersAddSleep: Bool { self != .wearDevice }
 }
 
 struct DirectionTodayFocus {
@@ -120,6 +124,21 @@ struct DirectionTodayData {
         self.night = night
         self.focus = focus
     }
+}
+
+enum DirectionTodayPending: Equatable {
+    case scoring
+    case waitingForSleep
+}
+
+/// The status of a connected-device day for which the platform reports no wearable night, as 236:3031 and 238:2528 draw it.
+/// The live shell supplies it; `DirectionTodayNoNight` is the day's own offer rule.
+struct DirectionNoNightDay: Equatable {
+    let checkIn: DirectionNoDeviceReadings.CheckIn
+    let estimate: Int?
+    var enteredSleep: Duration?
+
+    var offersCheckIn: Bool { checkIn == .due }
 }
 
 /// What Today's actions do. The defaults do nothing.

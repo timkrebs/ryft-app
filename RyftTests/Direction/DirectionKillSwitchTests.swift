@@ -204,7 +204,7 @@ struct DirectionKillSwitchTests {
             .environment(state)
             .environment(screens)
             .environment(train)
-        try await HostedWindow.run(width: 393, height: 852, Color.clear) { window in
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, Color.clear) { window in
             window.host.rootView = AnyView(root)
             try await window.wait("Direction shows its signed-out welcome") {
                 window.nodes().contains { $0.identifier == "direction.welcome.getStarted" }

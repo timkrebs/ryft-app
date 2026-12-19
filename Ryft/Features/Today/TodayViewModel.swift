@@ -464,8 +464,11 @@ struct TodayContent {
     /// "7:48" (`Fmt.clock`), the unit "h" beside it; "–" without a night.
     var sleepText: String { Fmt.clock(minutes: sleepMinutes) }
     /// Not beside the baselines counter (`Tiles.withholdsRecovery`): "—" there.
-    var recovery: Int? { tiles.recovery }
-    var recoveryConfidence: RecoveryConfidence? { tiles.estimateConfidence }
+    var recovery: Int? { noNightData ? nil : tiles.recovery }
+    var noNightData: Bool { tiles.noNightData }
+    static var noNightTitle: String { String(localized: "No night data") }
+    static var noNightInstruction: String { String(localized: "Wear your device tonight, or check in for an estimate.") }
+    var recoveryConfidence: RecoveryConfidence? { noNightData ? nil : tiles.estimateConfidence }
     var recoveryText: String { Fmt.percent(recovery) }
     /// The band word: only for today's score, not for a dimmed or calibrating one. It stays under a calibration
     /// note (S2, N1): the tile's tint shows the band anyway, and a Garmin account would otherwise never see it.
@@ -493,6 +496,7 @@ struct TodayContent {
     /// Recovery's caption: the day or "calibrating" when there is one, else the band word; "calibrating" beside
     /// the counter, where the tile shows "—" (F3).
     var recoveryCaption: String? {
+        if noNightData { return Self.noNightTitle }
         if recoveryConfidence != nil { return RecoveryRing.estimatedCaption }
         return tileCaption ?? (tiles.withholdsRecovery && tiles.source != nil ? Self.calibratingCaption : recoveryBand)
     }
@@ -507,7 +511,7 @@ struct TodayContent {
     /// Under the gauge: "Readiness · High" for a readiness in a band; "Readiness" alone while a calibration note owns the
     /// line (`showsReadinessBand` false) or without a number; "Baselines" beside the baselines counter.
     var readinessLabel: String {
-        if case .calibrating = hero { return String(localized: "Baselines") }
+        if !noNightData, case .calibrating = hero { return String(localized: "Baselines") }
         guard let band = readinessBandLabel else { return String(localized: "Readiness") }
         return String(localized: "Readiness · \(band)",
                       comment: "Under Today's gauge: \"Readiness\", then the band word (High, Moderate, Low).")
@@ -1186,6 +1190,7 @@ struct TodayPresentation: Equatable, Sendable {
         var withholdsRecovery = false
 
         var recoveryRing: RecoveryRing = .none
+        var noNightData = false
 
         var estimateConfidence: RecoveryConfidence? {
             guard case .estimated(_, let confidence) = recoveryRing else { return nil }
@@ -1193,7 +1198,7 @@ struct TodayPresentation: Equatable, Sendable {
         }
 
         var recovery: Int? {
-            guard !withholdsRecovery else { return nil }
+            guard !withholdsRecovery, !noNightData else { return nil }
             if case .estimated(let score, _) = recoveryRing { return score }
             return source?.recovery
         }
@@ -1248,6 +1253,13 @@ struct TodayPresentation: Equatable, Sendable {
         let latestPrior = prior.last { $0.readiness != nil }
         var p = pick(f, prior: prior, latestPrior: latestPrior)
         p.previousReadiness = latestPrior?.readiness
+        if f.today?.recoveryMissing == .noNight {
+            p.row = .scored
+            p.gauge = .readiness(nil)
+            p.tiles.noNightData = true
+            p.note = nil
+            return p
+        }
         // One story (F3): no recovery percentage beside a counter that says readiness isn't there yet, on any path.
         if case .baselines = p.gauge { p.tiles.withholdsRecovery = true }
         // Only the app supplies a check-in estimate. C switches to the current day when status confirms the check-in path.

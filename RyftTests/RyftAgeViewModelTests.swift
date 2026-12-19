@@ -7,6 +7,8 @@ import Testing
 /// answers `later` at once. Everything else is `MockDataSource`'s.
 private final class HeldAge: RyftDataSource, @unchecked Sendable {
     let gate = Gate()
+    let secondGate = Gate()
+    private let holdSecond: Bool
     private let first: RyftAge
     private let later: Result<RyftAge, Error>
     private let lock = NSLock()
@@ -14,7 +16,8 @@ private final class HeldAge: RyftDataSource, @unchecked Sendable {
     private let rest = MockDataSource.shared
 
     init(first: RyftAge = MockRyftAge.ok,
-         later: Result<RyftAge, Error> = .failure(APIError.transport(URLError(.timedOut)))) {
+         later: Result<RyftAge, Error> = .failure(APIError.transport(URLError(.timedOut))), holdSecond: Bool = false) {
+        self.holdSecond = holdSecond
         self.first = first
         self.later = later
     }
@@ -24,9 +27,12 @@ private final class HeldAge: RyftDataSource, @unchecked Sendable {
             asked += 1
             return asked
         }
-        guard number == 1 else { return try later.get() }
-        await gate.wait()
-        return first
+        if number == 1 {
+            await gate.wait()
+            return first
+        }
+        if holdSecond { await secondGate.wait() }
+        return try later.get()
     }
 
     func me() async throws -> Ryft.User { try await rest.me() }
@@ -59,6 +65,7 @@ private struct HeldRig {
     let model: RyftAgeViewModel
     private let client = MockAuthClient(session: .preview())
     private let settings: Settings
+    private let env: AppEnvironment
 
     init(_ kind: AgeBindingChange, source: HeldAge = HeldAge()) {
         self.kind = kind
@@ -81,6 +88,8 @@ private struct HeldRig {
                                  flags: StaticFlags([.ageEnabled: true]), connectivity: .preview(online: true),
                                  defaults: defaults, demoOverride: nil)
         }
+        self.env = env
+        allowRyftAge(in: env)
         model = RyftAgeViewModel(env: env)
         accountAtStart = auth.accountID
         self.auth = auth
@@ -107,38 +116,67 @@ private struct HeldRig {
         case .demoData:
             settings.demoMode = true
         }
+        env.reads.reset()
     }
+}
+
+@MainActor
+func allowRyftAge(in env: AppEnvironment) {
+    let grant = Consent(policyVersion: "2026-12-01", grantedAt: env.clock.now())
+    env.confirmedConsent = { grant }
 }
 
 @Suite("RYFT Age view model")
 @MainActor
 struct RyftAgeViewModelTests {
     private func model(_ api: MockPlatformAPI, clock: TestClock = TestClock()) -> RyftAgeViewModel {
-        RyftAgeViewModel(env: .test(api: api, clock: clock, flags: [.ageEnabled: true]))
+        let env = AppEnvironment.test(api: api, clock: clock, flags: [.ageEnabled: true])
+        allowRyftAge(in: env)
+        let age = RyftAgeViewModel(env: env)
+        age.random = { $0.lowerBound }
+        return age
     }
 
-    @Test func ageConsentRefusalRevalidatesTheAccountAndHidesAge() async throws {
+    @Test(arguments: ["2026-12-17", "2027-01-01"])
+    func aLaterGrantOpensAgeAndARefusalOffersReviewOnlyForANewerPolicy(policyVersion: String) async throws {
         let clock = TestClock()
         let api = MockPlatformAPI()
-        let env = AppEnvironment.test(api: api, clock: clock)
+        let env = AppEnvironment.test(api: api, clock: clock, flags: [.ageEnabled: true])
         let state = AppState(env: env)
-        let insights = InsightsViewModel(state: state)
+        let onboarding = OnboardingCoordinator(state: state, apiStatus: APIStatus()) {}
+        var offers = 0
+        let insights = InsightsViewModel(state: state, offerAgeConsent: {
+            offers += 1
+            onboarding.offerConsent()
+        })
         let version = "2026-12-17"
-        api.remoteConfig.privacyPolicyVersion = version
+        api.remoteConfig = RemoteConfig(flags: [:], evaluatedAt: clock.now(), ttlSec: 3600, privacyPolicyVersion: version)
         let grant = Consent(policyVersion: version, grantedAt: clock.now())
         api.accountConsent = grant
+        await onboarding.check()
+        onboarding.reachedTabs()
+        try #require(onboarding.uploadGate(for: .healthKit) == nil)
         await insights.age.load()
         try #require(insights.age.presentation != nil)
-        let priorReads = api.count("me")
+        let priorCalls = api.calls.count
 
+        clock.advance(by: .seconds(1))
+        api.remoteConfig = RemoteConfig(flags: [:], evaluatedAt: clock.now(), ttlSec: 3600, privacyPolicyVersion: policyVersion)
         api.failNext = APIError.http(403, "", code: .consentRequired)
         await insights.age.load()
 
-        #expect(api.count("me") == priorReads + 1)
+        let policyChanged = policyVersion != version
+        #expect(Array(api.calls.dropFirst(priorCalls)) == ["age", "config", "me"])
         #expect(state.repository.confirmedConsent() == grant)
-        #expect(env.consent.latestPolicyVersion == version)
+        #expect(env.consent.latestPolicyVersion == policyVersion)
+        #expect(offers == (policyChanged ? 1 : 0))
+        #expect(onboarding.sheetStep == (policyChanged ? .consent : nil))
         #expect(!env.consent.refusals.contains(.consentRequired))
-        #expect(insights.age.presentation == nil)
+        #expect(!onboarding.facts.reported.contains(.consentRequired))
+        if !policyChanged { #expect(onboarding.uploadGate(for: .healthKit) == nil) }
+        #expect(insights.age.presentation == nil && insights.age.entryAvailability == .hidden)
+        await insights.age.load()
+        #expect(api.count("age") == 2, "the denied grant does not trigger a retry")
     }
 
     @Test(arguments: ["age_ok", "age_preliminary"])
@@ -259,6 +297,154 @@ struct RyftAgeViewModelTests {
         #expect(api.count("age") == 3)
     }
 
+    @Test(arguments: [429, 503])
+    func directionRetriesAnEmptyFailedCardWhenTheHoldEnds(status: Int) async throws {
+        let api = MockPlatformAPI()
+        let clock = TestClock()
+        let age = model(api, clock: clock)
+        api.failNext = APIError.http(status, "", retryAfter: 30)
+        await age.load()
+        #expect(age.entryAvailability == .failed(requestID: nil) && age.presentation == nil)
+        let deadline = try #require(age.retryDeadline)
+        let retry = Task { await age.waitToRetry(at: deadline) }
+        defer { retry.cancel() }
+        try #require(await eventually { clock.pendingUptimeDeadlines.contains(deadline) })
+
+        clock.advance(by: .seconds(29))
+        age.retry()
+        await age.load()
+        #expect(api.count("age") == 1 && age.retryRevision == 1)
+        clock.advance(by: .seconds(1))
+        await retry.value
+        #expect(age.retryRevision == 2, "the timer asks the view's load task to restart")
+        await age.load()
+        #expect(api.count("age") == 2 && age.presentation != nil && age.retryDeadline == nil)
+    }
+
+    /// PR #255 review, 3: Health open, nothing cached, and RYFT answers every `GET /v1/age` with a `429` or `503`. The
+    /// failed card asks again by itself on the outboxes' schedule (`RetrySchedule`: 30 s, 2 min, 10 min; never sooner, a
+    /// `Retry-After: 0` or a `429` without one included; a longer `Retry-After` wins), three times, then waits for Try again.
+    /// Without a reading there's no quiet retry before the card, a `503` with `Retry-After: 0` included (round 2, 1).
+    @Test(arguments: [(429, nil, [30, 120, 600]), (429, 0, [30, 120, 600]), (503, 0, [30, 120, 600]),
+                      (503, 5, [30, 120, 600]), (503, nil, [30, 120, 600]), (503, 45, [45, 120, 600]),
+                      (429, 900, [900, 900, 900])]
+          as [(Int, Int?, [Int])])
+    func anEmptyFailedCardRetriesOnTheBackoffThenWaitsForTryAgain(status: Int, retryAfter: Int?, waits: [Int]) async throws {
+        let api = MockPlatformAPI()
+        let clock = TestClock()
+        let age = model(api, clock: clock)
+        api.faults["age"] = .init(.status(status, retryAfter: retryAfter))
+        await age.load(retriesQuietly: true)
+
+        var seen: [Int] = []
+        while age.retryDeadline != nil, seen.count < 10 {
+            seen.append(try await retryWhenDue(age, clock: clock))
+        }
+        #expect(seen == waits)
+        #expect(api.count("age") == waits.count + 1)
+
+        // The card stays: no timer, however long Health stays open.
+        clock.advance(by: .seconds(7_200))
+        #expect(age.retryDeadline == nil && clock.pendingUptimeDeadlines.isEmpty && api.count("age") == waits.count + 1)
+        guard case .failed = age.entryAvailability else {
+            Issue.record("Expected the failed card, got \(age.entryAvailability)")
+            return
+        }
+        #expect(age.presentation == nil)
+
+        // Try again asks at once, and the schedule starts over.
+        age.retry()
+        await age.load(retriesQuietly: true)
+        #expect(api.count("age") == waits.count + 2)
+        let restarted = try #require(age.retryDeadline)
+        #expect(restarted - clock.uptime() == .seconds(max(30, retryAfter ?? 0)))
+    }
+
+    /// Round 2, 2: the third automatic retry is refused with `Retry-After: 900`, so no timer is left. Try again during that
+    /// hold asks once when it ends, however often it's tapped, and its request starts the schedule over.
+    @Test func tryAgainDuringTheLastHoldAsksOnceWhenItEnds() async throws {
+        let api = MockPlatformAPI()
+        let clock = TestClock()
+        let age = model(api, clock: clock)
+        api.faults["age"] = .init(.status(429, retryAfter: 900))
+        await age.load(retriesQuietly: true)
+        for _ in 0..<RyftAgeViewModel.automaticRetryLimit { try await retryWhenDue(age, clock: clock) }
+        try #require(age.retryDeadline == nil && api.count("age") == 1 + RyftAgeViewModel.automaticRetryLimit)
+        let asked = api.count("age")
+
+        clock.advance(by: .seconds(100))
+        for _ in 0..<3 {
+            age.retry()
+            await age.load(retriesQuietly: true)
+        }
+        #expect(api.count("age") == asked, "held back by the server's hold")
+        let deadline = try #require(age.retryDeadline, "the tap waits for the hold to end")
+        #expect(deadline - clock.uptime() == .seconds(800))
+
+        #expect(try await retryWhenDue(age, clock: clock) == 800)
+        #expect(api.count("age") == asked + 1, "one request for three taps")
+        let next = try #require(age.retryDeadline, "its request starts the automatic retries over")
+        #expect(next - clock.uptime() == .seconds(900))
+    }
+
+    /// Round 2, 3: a sync that settles during each hold is held back with nothing sent, so it doesn't start the count
+    /// over: three automatic retries in all, and then none.
+    @Test func syncsDuringTheHoldsDoNotStartTheRetriesOver() async throws {
+        let api = MockPlatformAPI()
+        let clock = TestClock()
+        let age = model(api, clock: clock)
+        api.faults["age"] = .init(.status(429, retryAfter: 900))
+        await age.load(retriesQuietly: true)
+
+        for round in 0..<RyftAgeViewModel.automaticRetryLimit {
+            let asked = api.count("age")
+            let settled = clock.uptime() + RyftAgeViewModel.syncSettle
+            let sync = Task { await age.loadAfterSync(Date(timeIntervalSince1970: Double(round + 1) * 3_600)) }
+            try #require(await eventually { clock.pendingUptimeDeadlines.contains(settled) })
+            clock.advance(by: RyftAgeViewModel.syncSettle)
+            await sync.value
+            #expect(api.count("age") == asked, "the sync waits out the hold")
+            try await retryWhenDue(age, clock: clock)
+            #expect(api.count("age") == asked + 1)
+        }
+        #expect(age.retryDeadline == nil, "three automatic retries, syncs or not")
+        #expect(api.count("age") == 1 + RyftAgeViewModel.automaticRetryLimit)
+    }
+
+    /// The view: the deadline starts the timer, the timer restarts the load task. Returns the wait, in seconds.
+    @discardableResult
+    private func retryWhenDue(_ age: RyftAgeViewModel, clock: TestClock) async throws -> Int {
+        let deadline = try #require(age.retryDeadline)
+        let wait = Int((deadline - clock.uptime()).timeInterval)
+        let revision = age.retryRevision
+        let timer = Task { await age.waitToRetry(at: deadline) }
+        if deadline > clock.uptime() {
+            try #require(await eventually { clock.pendingUptimeDeadlines.contains(deadline) })
+            clock.advance(by: deadline - clock.uptime())
+        }
+        await timer.value
+        try #require(age.retryRevision == revision + 1, "the timer restarts the view's load task")
+        await age.load(retriesQuietly: true)
+        return wait
+    }
+
+    @Test func aRetryTimerDropsItsRequestWhenTheAgeBasisIsForgotten() async throws {
+        let api = MockPlatformAPI()
+        let clock = TestClock()
+        let age = model(api, clock: clock)
+        api.failNext = APIError.http(503, "", retryAfter: 30)
+        await age.load()
+        let deadline = try #require(age.retryDeadline)
+        let retry = Task { await age.waitToRetry(at: deadline) }
+        defer { retry.cancel() }
+        try #require(await eventually { clock.pendingUptimeDeadlines.contains(deadline) })
+
+        age.forget()
+        clock.advance(by: .seconds(30))
+        await retry.value
+        #expect(age.retryRevision == 0 && api.count("age") == 1)
+    }
+
     @Test(arguments: [URLError(.cancelled) as Error, CancellationError(), APIError.transport(URLError(.cancelled))])
     func aCancelledRequestLeavesTheAnswerAsItWas(error: Error) async throws {
         let api = MockPlatformAPI()
@@ -291,7 +477,12 @@ struct RyftAgeViewModelTests {
         #expect(age.presentation == nil, "nothing left to mark stale")
 
         await age.load()
-        #expect(age.presentation?.isStale == false, "the next good answer shows again")
+        if code == .consentRequired {
+            #expect(age.presentation == nil, "the same grant cannot reopen a refused feature")
+            #expect(api.count("age") == 2)
+        } else {
+            #expect(age.presentation?.isStale == false, "the next good answer shows again")
+        }
     }
 
     // MARK: answers that arrive late
@@ -332,18 +523,42 @@ struct RyftAgeViewModelTests {
         #expect(rig.model.presentation == nil)
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func anOlderAnswerDoesNotReplaceANewerOne() async throws {
-        let rig = HeldRig(.otherAccount, source: HeldAge(first: MockRyftAge.ok, later: .success(MockRyftAge.preliminary)))
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func directionKeepsTheNewestRequestedAgeInBothDeliveryOrders(olderArrivesFirst: Bool) async throws {
+        let source = HeldAge(first: MockRyftAge.ok, later: .success(MockRyftAge.preliminary), holdSecond: olderArrivesFirst)
+        let rig = HeldRig(.otherAccount, source: source)
         let loading = await rig.startHeldLoad()
 
-        await rig.model.load()
-        #expect(rig.model.presentation?.answer == MockRyftAge.preliminary)
-
-        await rig.source.gate.open()
+        let newest = Task { await rig.model.load() }
+        #expect(await eventually { rig.api.count("age") == 2 })
+        if olderArrivesFirst {
+            await source.gate.open()
+            await loading.value
+            #expect(rig.model.presentation == nil)
+            await source.secondGate.open()
+        }
+        await newest.value
+        await source.gate.open()
         await loading.value
 
-        #expect(rig.model.presentation?.answer == MockRyftAge.preliminary)
+        let entry = DirectionLiveAge.entry(rig.model, enabled: true, locale: Locale(identifier: "en_US"))
+        guard case .reading(let data, _)? = entry.page else { Issue.record("The newer age did not render"); return }
+        #expect(data.age == MockRyftAge.preliminary.age)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func directionDropsTheOpenAgePageOnAnAccountSwitch() async throws {
+        let rig = HeldRig(.otherAccount, source: HeldAge(first: MockRyftAge.ok, later: .success(MockRyftAge.ok)))
+        let first = await rig.startHeldLoad()
+        await rig.source.gate.open()
+        await first.value
+        let locale = Locale(identifier: "en_US")
+        #expect(DirectionLiveAge.entry(rig.model, enabled: true, locale: locale).visibility == .available)
+
+        await rig.change()
+        let entry = DirectionLiveAge.entry(rig.model, enabled: true, locale: locale)
+        guard case .loading? = entry.page else { Issue.record("The new account should have no prior reading"); return }
+        #expect(rig.model.presentation == nil)
     }
 
     // MARK: the basis: a withdrawal, a birth year (Codex round 1, finding 2)
@@ -362,6 +577,7 @@ struct RyftAgeViewModelTests {
         let api = MockPlatformAPI()
         let env = signedIn(api)
         try #require(env.auth.accountID != nil)
+        allowRyftAge(in: env)
         let age = RyftAgeViewModel(env: env)
         await age.load()
         try #require(age.presentation != nil)
@@ -386,7 +602,9 @@ struct RyftAgeViewModelTests {
         stored.user = Ryft.User(id: UUID(), name: "", tz: "Europe/Berlin", maxHr: 190, sleepBaseMin: 480, birthYear: 1997)
         let source = HeldAge(first: MockRyftAge.ok, later: .success(MockRyftAge.ok))
         let api = MockPlatformAPI(screens: source)
-        let age = RyftAgeViewModel(env: .test(api: api, flags: [.ageEnabled: true]), storedUser: { stored.user })
+        let env = AppEnvironment.test(api: api, flags: [.ageEnabled: true])
+        allowRyftAge(in: env)
+        let age = RyftAgeViewModel(env: env, storedUser: { stored.user })
 
         // A request out when the confirmed birth year changes: its answer is for the old year and is dropped.
         let loading = Task { await age.load() }

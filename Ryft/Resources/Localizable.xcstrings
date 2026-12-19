@@ -18636,6 +18636,23 @@
         }
       }
     },
+    "No night data" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Nachtdaten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No night data"
+          }
+        }
+      }
+    },
     "No older night to show" : {
       "comment" : "VoiceOver hint on Sleep's disabled Previous night button.",
       "localizations" : {
@@ -29718,6 +29735,17 @@
         }
       }
     },
+    "This changed elsewhere, so your value wasn't saved. It now shows what RYFT holds." : {
+      "comment" : "Body setting editors: RYFT answered the change, but its read of the account shows another value (changed elsewhere meanwhile); the page shows RYFT's value.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das wurde an anderer Stelle geändert, daher wurde dein Wert nicht gespeichert. Jetzt steht hier, was RYFT gespeichert hat."
+          }
+        }
+      }
+    },
     "This check-in was changed on another device while this was open. Close it to see the latest." : {
       "comment" : "Morning check-in: another device changed the answer after the sheet opened; nothing was saved, the draft stays.",
       "localizations" : {
@@ -31847,6 +31875,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wasserflasche"
+          }
+        }
+      }
+    },
+    "Wear your device tonight, or check in for an estimate." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trag dein Gerät heute Nacht oder mach einen Check-in für eine Schätzung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wear your device tonight, or check in for an estimate."
           }
         }
       }

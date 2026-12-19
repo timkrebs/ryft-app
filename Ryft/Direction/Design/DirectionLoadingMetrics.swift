@@ -369,8 +369,7 @@ enum DirectionLoadingMetrics {
                 .init(18, 128, 329, 20, 10), .init(182, 131, 2, 14, 7),
             ]),
         ])),
-        .init(gap: 10, height: 28, content: .ageUpdate),
-        .init(gap: 0, height: 284, content: .cards([
+        .init(gap: 10, height: 284, content: .cards([
             // What shapes it
             .init(14, 365, 24, marks: [
                 .init(18, 18, 93, 11, 5.5), .init(302, 19, 38, 9, 4.5), .init(14, 58, 32, 32, 12),

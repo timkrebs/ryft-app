@@ -29,8 +29,7 @@ final class NotificationSettingsViewModel {
     /// New server preferences supply the base while outstanding edits cover only the fields they change.
     var prefs: NotificationPrefs {
         guard observedFor.isCurrent(in: state.env) else { return state.user?.notifications ?? .allOn }
-        let base = failedPatch?.overlay(on: confirmed) ?? confirmed
-        return pendingPatches.keys.sorted().reduce(base) { prefs, number in
+        return pendingPatches.keys.sorted().reduce(confirmed) { prefs, number in
             pendingPatches[number]?.overlay(on: prefs) ?? prefs
         }
     }
@@ -47,6 +46,7 @@ final class NotificationSettingsViewModel {
     private var pendingPatches: [Int: NotificationPatch] = [:]
     private var observedFor: AccountBinding
     private var observedPrefs: NotificationPrefs?
+    private var observedFetchRevision: Int
     /// The last change that didn't save, in words (`NotificationSettingsFailure`).
     private(set) var failure: NotificationSettingsFailure?
     /// Saves on their way.
@@ -82,11 +82,13 @@ final class NotificationSettingsViewModel {
         let saved = state.user?.notifications
         observedFor = AccountBinding(state.env)
         observedPrefs = saved
+        observedFetchRevision = state.repository.userFetchRevision
         confirmed = saved ?? .allOn
         userWatch = ObservationWatch(read: { [weak state] in
             guard let state else { return }
             _ = AccountBinding(state.env)
             _ = state.user?.notifications
+            _ = state.repository.userFetchRevision
         }, changed: { [weak self] in self?.adoptUserPrefs() })
     }
 
@@ -127,6 +129,8 @@ final class NotificationSettingsViewModel {
     /// While `push.enabled` rolls out, the rest of the categories the account is served: rows to read (never the app's own
     /// list, so "Plan changes" only while the server lists `COACH_GUARDRAIL`).
     var shownCategories: [NotificationCategory] { prefs.shownCategories.filter { push.allowsCategory($0.rawValue) } }
+
+    var switchCategories: [NotificationCategory] { showsSwitches ? shownCategories : shownCategories.filter { rolloutSwitches.contains($0) } }
 
     var rolloutRows: [NotificationCategory] { shownCategories.filter { !rolloutSwitches.contains($0) } }
 
@@ -231,30 +235,30 @@ final class NotificationSettingsViewModel {
         await save(NotificationPatch(categories: [category.rawValue: on]))
     }
 
-    static func title(_ category: NotificationCategory) -> String {
+    static func title(_ category: NotificationCategory, locale: Locale = .autoupdatingCurrent) -> String {
         switch category {
-        case .morningScore: return String(localized: "Morning score")
-        case .sessionScored: return String(localized: "Workout scored")
-        case .pr: return String(localized: "Records")
-        case .syncStale: return String(localized: "No new data")
-        case .coachGuardrail: return String(localized: "Plan changes")
+        case .morningScore: return String(localized: "Morning score", locale: locale)
+        case .sessionScored: return String(localized: "Workout scored", locale: locale)
+        case .pr: return String(localized: "Records", locale: locale)
+        case .syncStale: return String(localized: "No new data", locale: locale)
+        case .coachGuardrail: return String(localized: "Plan changes", locale: locale)
         }
     }
 
     /// When each one is sent (API.md → Push notifications).
-    static func detail(_ category: NotificationCategory) -> String {
+    static func detail(_ category: NotificationCategory, locale: Locale = .autoupdatingCurrent) -> String {
         switch category {
         case .morningScore:
-            return String(localized: "When today's recovery is scored after a night's sleep, once a day.")
+            return String(localized: "When today's recovery is scored after a night's sleep, once a day.", locale: locale)
         case .sessionScored:
-            return String(localized: "When a logged strength session is scored, the first one each day.")
+            return String(localized: "When a logged strength session is scored, the first one each day.", locale: locale)
         case .pr:
-            return String(localized: "When a session sets a record and Workout scored is off.")
+            return String(localized: "When a session sets a record and Workout scored is off.", locale: locale)
         case .syncStale:
-            return String(localized: "When no heart rate or steps arrived for 20\u{00A0}hours, between 09:00 and 21:00.")
+            return String(localized: "When no heart rate or steps arrived for 20\u{00A0}hours, between 09:00 and 21:00.", locale: locale)
         case .coachGuardrail:
             // Quiet hours win (owner, 2026-12-04): nothing here promises a later delivery.
-            return String(localized: "When today's plan changes because of your fuel. Not sent during quiet hours.")
+            return String(localized: "When today's plan changes because of your fuel. Not sent during quiet hours.", locale: locale)
         }
     }
 
@@ -353,14 +357,22 @@ final class NotificationSettingsViewModel {
         }
         do {
             let env = state.env
+            let repository = state.repository
+            let change = repository.userChange()
+            let fetchRevision = repository.userFetchRevision
             let saved = try await SettingsWrite.answer(in: env) {
                 guard binding.isCurrent(in: env), !env.auth.isLeaving else { throw CancellationError() }
                 if binding.demo { return try await api.patchNotifications(patch) }
                 return try await env.auth.withBoundAccount(binding) { try await api.patchNotifications(patch) }
             }
-            guard binding.isCurrent(in: state.env) else { return }
+            guard binding.isCurrent(in: env), repository.isCurrent(change) else {
+                pendingPatches[mine] = nil
+                return
+            }
             adoptUserPrefs()
-            confirmed = saved
+            let newerRead = fetchRevision != repository.userFetchRevision
+            confirmed = newerRead ? patch.overlay(on: confirmed) : saved
+            if repository.noteNotificationsSaved() || newerRead { unsure = true }
             pendingPatches[mine] = nil
             // A later change is on its way: its answer is the one to read back.
             guard mine == saves else { return }
@@ -408,13 +420,14 @@ final class NotificationSettingsViewModel {
     }
 
     /// The latest save succeeded after one that may still land: `GET /v1/me`, and the page takes the settings RYFT holds.
-    /// Only an answer counts: when nothing was sent (offline, or the user's read waits out a retry-after) or the question
-    /// fails, the page keeps this save's answer, the cached user is marked so the next refresh asks, and it's still unsure,
-    /// so the next save that succeeds reads back again.
+    /// Only an answer the repository stored counts (`readUserBack`): when nothing was sent (offline, or the user's read
+    /// waits out a retry-after), the question fails or its answer was dropped (a change of the user stored while it was
+    /// out, PR #255 review, 2), the page keeps this save's confirmed answer, the cached user is marked so the next refresh
+    /// asks, and it's still unsure, so the next save that succeeds reads back again.
     private func readSettingsBack(mine: Int, binding: AccountBinding) async {
-        let answered = await readUserBack(mine: mine, binding: binding)
+        let stored = await readUserBack(mine: mine, binding: binding)
         guard binding.isCurrent(in: state.env) else { return }
-        guard answered, mine == saves else {
+        guard stored, mine == saves else {
             mayHaveSaved()
             return
         }
@@ -423,14 +436,14 @@ final class NotificationSettingsViewModel {
         confirmed = held
     }
 
-    /// `GET /v1/me` after a change that may have saved. Only an answer counts: when nothing was sent or the question fails
-    /// the page stays as it went back, the cached user is marked so the next refresh asks (`Repository.userMayDiffer`), and
-    /// it's still unsure. Only while the change is the latest; and only the change's own key decides whether it did save
-    /// (another device may have changed the rest meanwhile).
+    /// `GET /v1/me` after a change that may have saved. Only an answer the repository stored counts: when nothing was sent,
+    /// the question fails or its answer was dropped, the page stays as it went back, the cached user is marked so the next
+    /// refresh asks (`Repository.userMayDiffer`), and it's still unsure. Only while the change is the latest; and only the
+    /// change's own key decides whether it did save (another device may have changed the rest meanwhile).
     private func askAgain(_ patch: NotificationPatch, mine: Int, binding: AccountBinding) async {
-        let answered = await readUserBack(mine: mine, binding: binding)
+        let stored = await readUserBack(mine: mine, binding: binding)
         guard mine == saves, binding.isCurrent(in: state.env) else { return }
-        guard answered else {
+        guard stored else {
             mayHaveSaved()
             return
         }
@@ -442,16 +455,33 @@ final class NotificationSettingsViewModel {
         if patch.isHeld(by: held) || patch.isUnlisted(in: held) { clearFailure(changing: patch) }
     }
 
-    /// Use a separate flight so a later save's refresh can run while this answer is out. Check the save number before
-    /// publishing to the repository, where `userWatch` would otherwise pick up the superseded preferences.
+    /// Whether a `GET /v1/me` asked now was stored for this account (`Repository.acceptFetchedUser`). Its own flight, so a
+    /// later save's refresh can run while this answer is out; the save number is checked before publishing to the
+    /// repository, where `userWatch` would otherwise pick up the superseded preferences. An answer the repository drops
+    /// (a change of the user stored after it was asked) isn't the account's: the cached user is marked and RYFT asked
+    /// once more, as `Repository.readUserBack(since:)` does. Its preferences never replace a confirmed state.
     private func readUserBack(mine: Int, binding: AccountBinding) async -> Bool {
-        guard mine == saves, binding.isCurrent(in: state.env) else { return false }
-        let key = ReadKey(.me, id: UUID().uuidString)
-        let api = state.env.api
-        return (try? await state.env.reads.run(key, storeAsked: { [weak self] (user: User, asked: Date) in
-            guard let self, mine == self.saves, binding.isCurrent(in: self.state.env) else { return }
-            await self.state.repository.acceptFetchedUser(user, askedAt: asked)
-        }, { try await api.me() })) != nil
+        for attempt in 0..<2 {
+            guard mine == saves, binding.isCurrent(in: state.env) else { return false }
+            let key = ReadKey(.me, id: UUID().uuidString)
+            let api = state.env.api
+            let read = StoredRead()
+            let answer = try? await state.env.reads.run(key, storeAsked: { [weak self] (user: User, asked: Date) in
+                guard let self, mine == self.saves, binding.isCurrent(in: self.state.env) else { return }
+                read.stored = await self.state.repository.acceptFetchedUser(user, askedAt: asked)
+            }, { try await api.me() })
+            if read.stored { return true }
+            // Nothing sent, or the question failed: no second question now.
+            guard answer != nil, attempt == 0, binding.isCurrent(in: state.env) else { return false }
+            state.repository.userMayDiffer()
+        }
+        return false
+    }
+
+    /// Whether a read-back's answer was stored (`readUserBack`).
+    @MainActor
+    private final class StoredRead {
+        var stored = false
     }
 
     // MARK: the account
@@ -465,10 +495,11 @@ final class NotificationSettingsViewModel {
             failedPatch = nil
             failure = nil
             observedFor = owner
-        } else if saved == observedPrefs {
+        } else if saved == observedPrefs, observedFetchRevision == state.repository.userFetchRevision {
             return
         }
         observedPrefs = saved
+        observedFetchRevision = state.repository.userFetchRevision
         confirmed = saved ?? .allOn
     }
 
