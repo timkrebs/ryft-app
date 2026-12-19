@@ -212,24 +212,44 @@ struct DirectionLiveHostedTests {
 
     @Test func hydrationScansShowUndoAndStickerSetupOnLiveTabs() async throws {
         let rig = Rig(online: false, hydration: true)
+        // This offline host skips scene bootstrap. Cache the signed-in user's consent and current policy.
+        let now = rig.clock.now()
+        let account = try #require(rig.auth.session?.user.id)
+        let user = Ryft.User(id: account, name: "Alex", tz: "UTC", maxHr: MockData.maxHR, sleepBaseMin: MockData.sleepBase,
+                             consent: rig.api.accountConsent)
+        rig.env.consent.received(rig.api.remoteConfig, at: now, binding: AccountBinding(rig.env))
+        await rig.state.repository.acceptFetchedUser(user, askedAt: now)
+        try #require(rig.env.hydrationWriteHold(.data) == nil)
+
         let scan = rig.screens.hydrationScan
         let id = UUID()
         let tag = HydrationTagInput(revision: 0, name: "Test Bottle", volumeMl: 500, drinkType: "water", defaultMode: .instant, caffeineMg: nil)
         try #require(scan.store.setUpTag(id, input: tag) != nil)
 
-        try await rig.withWindow(DirectionLiveTabs().directionPresented()) { window in
+        let tabs = DirectionLiveTabs().directionPresented().environment(\.locale, Locale(identifier: "en_US"))
+        try await rig.withWindow(tabs) { window in
             try await window.wait("Direction Today") { Self.selected(.today, in: window) }
             await rig.screens.router.open(.hydrationTag(id))
-            let undo = String(localized: "Undo")
-            try await window.wait("the logged drink and Undo are visible") {
-                window.node(undo, exactly: true) != nil && window.nodes().contains { $0.label.contains(tag.name) }
+            let banner = try #require(scan.banner)
+            #expect(scan.store.loggedVolume(banner.logID) == tag.volumeMl)
+            try await window.wait("the full drink offers Adjust and an Undo accessibility action") {
+                let nodes = window.nodes()
+                guard let message = nodes.first(where: { $0.identifier == "hydration.scan.message" }) else { return false }
+                return message.label.contains(tag.name) && message.actionNames.contains("Undo")
+                    && nodes.contains { $0.identifier == "hydration.adjust" && $0.isEnabled }
             }
-            try #require(window.node(undo, exactly: true)?.activate() == true)
-            try await window.wait("Undo clears the banner") { scan.banner == nil && window.node(undo, exactly: true) == nil }
+            let message = try #require(Self.node("hydration.scan.message", in: window))
+            try #require(message.perform(action: "Undo"))
+            try await window.wait("Undo removes the drink and clears the banner") {
+                scan.store.loggedVolume(banner.logID) == nil && scan.banner == nil && Self.node("hydration.scan.message", in: window) == nil
+            }
 
-            await rig.screens.router.open(.hydrationTag(UUID()))
-            try await window.wait("an unknown sticker opens the existing setup sheet") {
-                window.presentedNodes()?.contains { $0.label == String(localized: "Set up sticker") } == true
+            let unknown = UUID()
+            await rig.screens.router.open(.hydrationTag(unknown))
+            try #require(scan.presented == .setup(tagID: unknown, restoreRevision: nil))
+            try await window.wait("an unknown sticker opens the setup cover") {
+                let nodes = window.nodes(in: window.presentedView)
+                return nodes.contains { $0.identifier == "hydration.setup.close" } && nodes.contains { $0.label == "Set up sticker" }
             }
         }
     }

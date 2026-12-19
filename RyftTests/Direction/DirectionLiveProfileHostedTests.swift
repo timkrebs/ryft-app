@@ -8,6 +8,44 @@ import UIKit
 @MainActor
 @Suite(.serialized)
 struct DirectionLiveProfileHostedTests {
+    @Test(arguments: [true, false])
+    func debugTrainingImportUsesTheDirectionPresenter(enabled: Bool) async throws {
+        let rig = DirectionProfileTestRig(flags: [.designDirection: true, .trainImport: enabled])
+        let importer = rig.screens.importer
+        let input = DirectionLiveProfile(state: rig.state, screens: rig.screens, locale: rig.locale)
+            .input(prompts: ProfilePrompts(), appIcons: DirectionAppIconPicker(client: DirectionMemoryAppIcons()),
+                   policy: {}, signInMethods: {}, developerFlags: {})
+        let locale = Locale(identifier: enabled ? "en_US" : "de_DE")
+        let lines = DirectionLiveImportHostedTests.Lines()
+        let profile = DirectionProfile(profile: input).directionPresented().importPresentations(importer)
+            .onPreferenceChange(Text.LayoutKey.self) { lines.record($0) }
+            .environment(\.locale, locale)
+        try await HostedWindow.run(width: 393, height: 852, typeSize: enabled ? .large : .accessibility5,
+                                   category: enabled ? .large : .accessibilityExtraExtraExtraLarge, profile) { window in
+            try await window.wait("Profile scroll view") { window.pageScrollView() != nil }
+            let scroll = try #require(window.pageScrollView())
+            scroll.setContentOffset(CGPoint(x: 0, y: max(0, scroll.contentSize.height - scroll.bounds.height)), animated: false)
+            try await lines.settle(window)
+            #expect(lines.labels > 0 && lines.problems.isEmpty, "\(lines.problems)")
+            let entry = try #require(window.nodes().first { $0.identifier == "direction.profile.debugImport" })
+            #expect(entry.label == "Training import (debug)" && entry.frame.height >= 44)
+            #expect(window.window.bounds.contains(entry.frame))
+            let image = UIGraphicsImageRenderer(bounds: window.window.bounds).image { _ in
+                window.window.drawHierarchy(in: window.window.bounds, afterScreenUpdates: true)
+            }
+            try HostedShot.write(image, named: enabled ? "profile-import-en" : "profile-import-de-ax5")
+            try #require(entry.activate())
+            try await window.wait("Direction import entry") {
+                window.presentedNodes()?.contains { $0.identifier == (enabled ? "import.step.1" : "import.unavailable.ok") } == true
+            }
+            if enabled {
+                #expect(importer.flow?.step == .pick && !importer.showsUnavailable)
+            } else {
+                #expect(importer.flow == nil && importer.showsUnavailable)
+            }
+        }
+    }
+
     @Test(arguments: ["en", "de"])
     func supportMailContainsOnlyTheRowTitle(language: String) async throws {
         let rig = DirectionProfileTestRig()

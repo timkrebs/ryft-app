@@ -417,7 +417,7 @@ struct HealthKitHydrationSyncTests {
     }
 
     @Test(arguments: [false, true])
-    func aLateUndoneSaveStaysWithItsAccountAndIsErasedWhenThatAccountReturns(_ switchAccount: Bool) async throws {
+    func signOutDrainsAnUndoneSaveWhileASwitchKeepsItForCleanupOnReturn(_ switchAccount: Bool) async throws {
         let harness = WipeHarness()
         let health = Health()
         let rig = HydrationRig(online: false, persistence: harness.persistence, healthStore: health, auth: harness.auth)
@@ -439,10 +439,14 @@ struct HealthKitHydrationSyncTests {
         rig.store.undo(saving)
         if switchAccount {
             await harness.signIn(WipeHarness.b)
+            resume.continuation.finish()
         } else {
-            await harness.auth.signOut()
+            let leaving = Task { await harness.auth.signOut() }
+            defer { resume.continuation.finish() }
+            try #require(await eventually { !rig.clock.pendingUptimeDeadlines.isEmpty || !harness.auth.isSignedIn })
+            resume.continuation.finish()
+            await leaving.value
         }
-        resume.continuation.finish()
         await rig.store.refreshExternalWater()
         if !switchAccount {
             #expect(health.reads == 0)
@@ -451,13 +455,13 @@ struct HealthKitHydrationSyncTests {
         }
 
         #expect(health.saves.map(\.log) == [saving])
-        #expect(health.deleted.isEmpty)
         #expect(!sync.writesEnabled)
         #expect(sync.waterSampleID(for: saving) == nil)
         let late = try #require(health.saved[saving])
         let caffeine = try #require(late.caffeine)
         #expect(health.lastExclusions.isDisjoint(with: [late.water, caffeine]))
-        #expect(health.live.values.contains { $0.id == late.water })
+        #expect(health.deleted == (switchAccount ? [] : [[late.water, caffeine]]))
+        #expect(health.live.values.contains { $0.id == late.water } == switchAccount)
 
         await harness.signIn(WipeHarness.a)
         await rig.store.refreshExternalWater()
@@ -645,17 +649,17 @@ struct HealthKitHydrationSyncTests {
             if case .patchLog(_, let patch) = $0.write { return patch.healthkitSampleUuid != nil }
             return false
         } == false)
-        if let full {
-            if scenario == .missingAfterSignOut {
-                #expect(health.deleted == [full.all])
-                #expect(health.live.isEmpty)
-                #expect(sync.waterSampleID(for: id) == nil)
-            } else {
-                #expect(health.deleted.isEmpty)
-                #expect(Set(health.live.values.map(\.id)) == Set(full.all))
-                #expect(sync.waterSampleID(for: id) == full.water)
-                #expect(try rig.healthJournal.logs(for: key)[id]?[.water]?.intent == .saved)
-            }
+        if signOut {
+            #expect(health.deleted.isEmpty)
+            #expect(try rig.healthJournal.logs(for: key).isEmpty)
+            #expect(sync.waterSampleID(for: id) == nil)
+            let saved = try #require(full ?? health.saved[id])
+            #expect(Set(health.live.values.map(\.id)) == Set(saved.all))
+        } else if let full {
+            #expect(health.deleted.isEmpty)
+            #expect(Set(health.live.values.map(\.id)) == Set(full.all))
+            #expect(sync.waterSampleID(for: id) == full.water)
+            #expect(try rig.healthJournal.logs(for: key)[id]?[.water]?.intent == .saved)
         } else {
             let late = try #require(health.saved[id])
             #expect(health.deleted == [late.all])
@@ -803,8 +807,8 @@ struct HealthKitHydrationSyncTests {
 
         await harness.auth.signOut()
         #expect(harness.persistence.documentKeys(prefix: HealthKitHydrationSync.stateKey(account)).isEmpty)
-        // The metadata must suffice even when there is no completed journal entry left locally.
-        try rig.healthJournal.save([:], account: key)
+        // The metadata must suffice after the sign-out removed the completed journal entry.
+        #expect(try rig.healthJournal.logs(for: key).isEmpty)
         await harness.signIn(WipeHarness.a)
         await rig.seed(logs: [rig.log(id: id, revision: 1, sampleID: original.water)])
         await sync.setWritesEnabled(true)
@@ -869,6 +873,167 @@ struct HealthKitHydrationSyncTests {
         #expect(Array(health.deleteAttempts.dropFirst(attempts)) == [.caffeine])
         #expect(health.live.isEmpty)
         #expect(try reopenedJournal.logs(for: key)[id]?[.caffeine]?.intent == .removed)
+    }
+
+    @Test(arguments: [false, true])
+    func failedJournalRemovalHidesTheOldFileUntilLaunchOrReadRetriesIt(relaunch: Bool) async throws {
+        let directory = journalDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let suite = "ryft.test.journal.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var blocked = true
+        let journal = HydrationHealthJournal(directory: directory, defaults: defaults) { file in
+            if blocked { throw CocoaError(.fileWriteNoPermission) }
+            try FileManager.default.removeItem(at: file)
+        }
+        let harness = WipeHarness(hydrationJournal: journal)
+        let key = journal.accountKey(WipeHarness.a.uuidString)
+        let id = HydrationSampleIdentity(accountKey: key, logID: UUID())
+        let other = HydrationSampleIdentity(accountKey: journal.accountKey(WipeHarness.b.uuidString), logID: UUID())
+        let file = directory.appendingPathComponent(key + ".json")
+        try journal.update(.init(intent: .saved, sampleID: UUID()), kind: .water, for: id)
+        let original = try Data(contentsOf: file)
+        await harness.auth.signOut()
+        await harness.signIn(WipeHarness.a)
+        #expect(harness.auth.accountID == WipeHarness.a.uuidString)
+        #expect(try journal.samples(for: id).isEmpty)
+        #expect(throws: CocoaError.self) { try journal.update(.init(intent: .delete), kind: .water, for: id) }
+        #expect(try Data(contentsOf: file) == original)
+        try journal.update(.init(intent: .saved), kind: .water, for: other)
+
+        blocked = false
+        let retry = relaunch ? HydrationHealthJournal(directory: directory, defaults: defaults) : journal
+        if relaunch { #expect(!FileManager.default.fileExists(atPath: file.path)) }
+        #expect(try retry.logs(for: key).isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        try retry.update(.init(intent: .saved), kind: .water, for: id)
+        let reopened = HydrationHealthJournal(directory: directory, defaults: defaults)
+        #expect(try reopened.samples(for: id)[.water]?.intent == .saved)
+        #expect(try reopened.samples(for: other)[.water]?.intent == .saved)
+    }
+
+    @Test(arguments: [false, true])
+    func pendingUndoGetsOneLastAttemptEvenWhenHealthWritesAreOff(deleting: Bool) async throws {
+        let harness = WipeHarness()
+        let health = Health()
+        let rig = HydrationRig(online: false, persistence: harness.persistence, healthStore: health, auth: harness.auth)
+        let sync = try #require(rig.healthSync)
+        await sync.setWritesEnabled(true)
+        let id = rig.drink(caffeine: 30)
+        await rig.store.refreshExternalWater()
+        let saved = try #require(health.saved[id])
+        await sync.setWritesEnabled(false)
+        health.allowsWater = false
+        health.allowsCaffeine = false
+        rig.store.undo(id)
+        await rig.store.refreshExternalWater()
+        let key = rig.healthJournal.accountKey(WipeHarness.a.uuidString)
+        try #require(try rig.healthJournal.logs(for: key)[id]?[.water]?.intent == .delete)
+        health.allowsWater = true
+        health.allowsCaffeine = true
+        if deleting {
+            #expect(await harness.auth.deleteAccount())
+        } else {
+            await harness.auth.signOut()
+        }
+        #expect(health.deleted == [saved.all])
+        #expect(try rig.healthJournal.logs(for: key).isEmpty)
+    }
+
+    @Test func timedOutUndoCannotResumeAgainstTheIncomingAccount() async throws {
+        let harness = WipeHarness()
+        let health = Health()
+        let rig = HydrationRig(online: false, persistence: harness.persistence, healthStore: health, auth: harness.auth)
+        let sync = try #require(rig.healthSync)
+        harness.state.forgetsAccountState {
+            sync.accountChanged()
+            rig.store.accountChanged()
+        }
+        await sync.setWritesEnabled(true)
+        let resume = AsyncStream<Void>.makeStream()
+        defer { resume.continuation.finish() }
+        var started = false
+        health.beforeSave = {
+            started = true
+            for await _ in resume.stream {}
+        }
+        let id = rig.drink(caffeine: 30)
+        try #require(await eventually { started })
+        rig.store.undo(id)
+        let leaving = Task { await harness.auth.signOut() }
+        try #require(await eventually { rig.clock.pendingUptimeDeadlines == [.seconds(2)] })
+        rig.clock.advance(by: .seconds(2))
+        try #require(await eventually { !harness.auth.isSignedIn })
+        await leaving.value
+        let key = rig.healthJournal.accountKey(WipeHarness.a.uuidString)
+        #expect(try rig.healthJournal.logs(for: key).isEmpty)
+        await harness.signIn(WipeHarness.b)
+        let other = HydrationSampleIdentity(accountKey: rig.healthJournal.accountKey(WipeHarness.b.uuidString), logID: UUID())
+        health.beforeSave = nil
+        try await health.save([.water: .init(amount: 500, version: 1)], at: rig.clock.now(), for: other)
+        resume.continuation.finish()
+        await rig.store.refreshExternalWater()
+        #expect(health.saved[id] != nil && health.deleteAttempts.isEmpty)
+        #expect(health.live[other.syncIdentifier(for: .water)] != nil)
+        #expect(try rig.healthJournal.logs(for: key).isEmpty)
+    }
+
+    @Test func signOutForgetsHealthIDsDespiteALateSave() async throws {
+        try await checkJournalWipe(deleting: false)
+    }
+
+    @Test func confirmedDeletionForgetsHealthIDsDespiteALateSave() async throws {
+        try await checkJournalWipe(deleting: true)
+    }
+
+    private func checkJournalWipe(deleting: Bool) async throws {
+        let directory = journalDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let journal = HydrationHealthJournal(directory: directory)
+        let harness = WipeHarness(hydrationJournal: journal)
+        let auth = harness.auth
+        let health = Health()
+        let rig = HydrationRig(online: false, persistence: harness.persistence, healthStore: health, auth: auth)
+        let sync = try #require(rig.healthSync)
+        harness.state.forgetsAccountState {
+            sync.accountChanged()
+            rig.store.accountChanged()
+        }
+        let key = journal.accountKey(try #require(auth.accountID))
+        let file = directory.appendingPathComponent(key + ".json")
+        let other = HydrationSampleIdentity(accountKey: journal.accountKey("other"), logID: UUID())
+        try journal.update(.init(intent: .saved, sampleID: UUID()), kind: .water, for: other)
+        await sync.setWritesEnabled(true)
+        let first = rig.drink()
+        await rig.store.refreshExternalWater()
+        try #require(try journal.logs(for: key)[first]?[.water]?.sampleID != nil)
+        let resume = AsyncStream<Void>.makeStream()
+        defer { resume.continuation.finish() }
+        var started = false
+        health.beforeSave = {
+            started = true
+            for await _ in resume.stream {}
+        }
+        let late = rig.drink()
+        try #require(await eventually { started })
+        try #require(FileManager.default.fileExists(atPath: file.path))
+        if deleting {
+            try #require(await auth.deleteAccount())
+        } else {
+            await auth.signOut()
+        }
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        #expect(try journal.logs(for: key).isEmpty)
+        resume.continuation.finish()
+        try #require(await eventually { health.saved[late] != nil })
+        sync.retryPending()
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        #expect(try journal.logs(for: key).isEmpty)
+        let reopened = HydrationHealthJournal(directory: directory)
+        #expect(try reopened.logs(for: key).isEmpty)
+        #expect(try reopened.samples(for: other)[.water]?.sampleID != nil)
+        #expect(health.deleted.isEmpty)
     }
 
     private func journalDirectory() -> URL {

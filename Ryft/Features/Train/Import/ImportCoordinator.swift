@@ -8,11 +8,34 @@ import Observation
 @Observable
 final class ImportCoordinator {
     /// The flow on screen (a full-screen cover over the tabs); nil: none.
-    var flow: ImportFlowModel?
+    var flow: ImportFlowModel? {
+        didSet {
+            if oldValue !== flow { flowOwner = flow == nil ? nil : AccountBinding(env) }
+        }
+    }
+
+    private var flowOwner: AccountBinding?
+    var usesDirection: Bool { env.flags.designDirectionLatched }
+
+    /// The cover can still be dismissing when another account or another file takes its place.
+    func owns(_ model: ImportFlowModel) -> Bool {
+        flow === model && flowOwner?.isCurrent(in: env) == true && hasAccount
+            && !env.auth.isLeaving && !env.auth.isDeletingAccount && model.account == model.deps.account()
+    }
+
     /// E10: a file opened with `train.import` off. Nothing was read.
     var showsUnavailable = false
     /// E8: a file arrived while another import is being set up; the alert decides.
-    var replacement: [ImportFileAccess.Loaded]?
+    var replacement: [ImportFileAccess.Loaded]? {
+        didSet {
+            replacementRevision += 1
+            replacementFailure = nil
+        }
+    }
+
+    private(set) var replacementRevision = 0
+    private(set) var replacementFailure: String?
+    private(set) var replacingRevision: Int?
     /// E7 and E9: a file waiting for the workout (or the upload) to finish.
     private(set) var waitingFiles: [ImportFileAccess.Loaded]?
     /// Why it waits.
@@ -115,16 +138,19 @@ final class ImportCoordinator {
         guard !hasAccount || isEnabled else {
             // E10: nothing is read, and a copy iOS made for us goes at once (privacy S1).
             ImportFileAccess.removeOwnedCopies(files)
+            if usesDirection { showsUnavailable = true }
             return true
         }
+        let owner = usesDirection && hasAccount ? AccountBinding(env) : nil
         let loaded = await ImportFileAccess.load(files)
+        if let owner, !owner.isCurrent(in: env) { return true }
         await receive(loaded)
         return true
     }
 
     func openFile(_ url: URL, router: DeepLinkRouter) async {
         await open([url])
-        if hasAccount, !isEnabled { await router.open(.closedFeature) }
+        if hasAccount, !isEnabled, !usesDirection { await router.open(.closedFeature) }
     }
 
     /// Files already in memory, routed by what the app is doing (ui.md §3.3).
@@ -153,6 +179,34 @@ final class ImportCoordinator {
         replacement = nil
         flow = nil
         await present(loaded)
+    }
+
+    /// Parse in a separate flow. Keeping the current setup, changing accounts or receiving another file
+    /// invalidates this decision even when parsing is already underway.
+    func replaceCurrent(_ original: ImportFlowModel, revision: Int) async {
+        guard owns(original), isEnabled, let loaded = replacement, revision == replacementRevision,
+              replacingRevision != revision, original.step != .result, !original.isStarting else { return }
+        replacingRevision = revision
+        defer { if replacingRevision == revision { replacingRevision = nil } }
+        let candidate = makeFlow()
+        candidate.path = [.detected]
+        await candidate.receive(loaded)
+        guard owns(original), isEnabled, revision == replacementRevision, original.step != .result, !original.isStarting else { return }
+        guard candidate.detection.canContinue else {
+            if candidate.tooManyFiles {
+                replacementFailure = String(localized: "Choose up to 6 files at a time.")
+            } else if let file = candidate.files.first(where: { $0.problem != nil }), let problem = file.problem {
+                replacementFailure = problem.message(name: file.name).text
+            } else if candidate.detection.state == .mixedApps {
+                replacementFailure = String(localized: "These files come from different apps. Import one at a time.")
+            } else {
+                replacementFailure = String(localized: "The file is valid but has no plan and no workouts.")
+            }
+            return
+        }
+        replacement = nil
+        showStrain()
+        flow = candidate
     }
 
     /// E8 → Keep current: the new file is dropped; Files still has it.
@@ -188,6 +242,7 @@ final class ImportCoordinator {
     /// Signed in, signed out or another account. A file opened while signed out is shown now; anything of a previous
     /// account (a flow, a waiting file) is forgotten.
     func accountChanged(signedIn: Bool) async {
+        if usesDirection { showsUnavailable = false }
         flow = nil
         replacement = nil
         waitingFiles = nil
@@ -237,7 +292,10 @@ final class ImportCoordinator {
         }
         #endif
         let flow = ImportFlowModel(deps: deps)
-        flow.onFinish = { [weak self] how in self?.finish(how) }
+        flow.onFinish = { [weak self, weak flow] how in
+            guard let self, let flow, !self.usesDirection || self.owns(flow) else { return }
+            self.finish(how)
+        }
         flow.waitingFileName = { [weak self] in self?.waitingFor == .upload ? self?.waitingFileName : nil }
         flow.openWaitingFile = { [weak self] in await self?.openWaitingFile() }
         return flow

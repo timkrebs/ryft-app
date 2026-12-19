@@ -155,7 +155,58 @@ struct HydrationScanCoordinatorTests {
 
         #expect(scan.presented == nil)
         #expect(scan.banner == nil)
+        #expect(scan.notice == .configUnavailable)
         #expect(rig.store.syncFailureDetails?.contains("test-request") == true)
+    }
+
+    @Test(arguments: [false, true])
+    func unknownPolicyKeepsUnknownStickersOutOfSetupAndLocalDrinksQueued(online: Bool) async throws {
+        let rig = HydrationRig()
+        let tag = rig.tag()
+        await rig.seed(tags: [tag])
+        rig.env.connectivityMonitor.update(online)
+        rig.env.hydrationGate = { _ in .policyUnknown }
+        let scan = coordinator(rig)
+        await scan.scanned(UUID())
+        #expect(scan.notice == .configUnavailable && scan.presented == nil)
+        #expect(rig.api.calls.isEmpty && rig.store.todayLogs.isEmpty)
+        scan.dismissNotice()
+        #expect(scan.notice == nil)
+
+        rig.env.connectivityMonitor.update(false)
+        await scan.scanned(tag.tagId)
+        let logged = try #require(scan.banner?.logID)
+        #expect(rig.disk?.queue.map(\.write.logID) == [logged])
+        #expect(rig.api.calls.isEmpty)
+    }
+
+    @Test func lookupRechecksPolicyAtTheRequestBoundary() async {
+        let rig = HydrationRig()
+        let scan = coordinator(rig)
+        let tag = rig.tag()
+        rig.api.getTag = { _ in
+            rig.env.hydrationGate = { _ in .policyUnknown }
+            #expect(APIClient.hydrationRequestAllowed?() == false)
+            return tag
+        }
+        await scan.scanned(tag.tagId)
+        #expect(rig.api.calls == [.getTag(tag.tagId)])
+        #expect(rig.store.liveTags.isEmpty && rig.store.todayLogs.isEmpty)
+        #expect(scan.presented == nil && scan.notice == .configUnavailable)
+    }
+
+    @Test func anInviteGateCannotMaskAConsentRefusal() async {
+        let rig = HydrationRig()
+        let tag = rig.tag()
+        await rig.seed(tags: [tag])
+        rig.env.hydrationGate = { _ in .gate(.inviteRequired) }
+        rig.env.consent.refused(.consentRequired, at: rig.clock.now())
+        let scan = coordinator(rig)
+        await scan.scanned(tag.tagId)
+        await scan.scanned(UUID())
+        #expect(rig.api.calls.isEmpty && rig.store.todayLogs.isEmpty && rig.disk?.queue.isEmpty == true)
+        #expect(scan.banner == nil && scan.presented == nil)
+        #expect(rig.env.hydrationWriteHold(.erasure) == .gate(.inviteRequired))
     }
 
     @Test func instantScanLogsOnceAndShowsProgress() async throws {
@@ -490,6 +541,7 @@ struct HydrationScanCoordinatorTests {
 
     @Test func signOutClearsThePresentationAndBanner() async throws {
         let harness = WipeHarness()
+        harness.env.hydrationGate = { _ in nil }
         let flags = try #require(harness.env.flags as? StaticFlags)
         flags.overrides[.hydrationEnabled] = true
         harness.env.connectivityMonitor.update(false)
@@ -512,6 +564,7 @@ struct HydrationScanCoordinatorTests {
 
     @Test func inFlightLookupCannotPresentForTheNextAccount() async throws {
         let harness = WipeHarness()
+        harness.env.hydrationGate = { _ in nil }
         let flags = try #require(harness.env.flags as? StaticFlags)
         flags.overrides[.hydrationEnabled] = true
         let api = HydrationAPIFake()

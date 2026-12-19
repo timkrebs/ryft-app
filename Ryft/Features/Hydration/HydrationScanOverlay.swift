@@ -103,9 +103,13 @@ extension EnvironmentValues {
 
 private struct HydrationScanSurface: ViewModifier {
     @Environment(\.hydrationScan) private var coordinator
+    @Environment(\.appEnvironment) private var env
+    let writer: any NFCTagWriter
 
     func body(content: Content) -> some View {
-        if let coordinator {
+        if let coordinator, env.flags.designDirectionLatched {
+            content.modifier(DirectionLiveHydration(coordinator: coordinator, writer: writer))
+        } else if let coordinator {
             content.modifier(HydrationScanOverlay(store: coordinator.store, coordinator: coordinator))
         } else {
             content
@@ -114,8 +118,8 @@ private struct HydrationScanSurface: ViewModifier {
 }
 
 extension View {
-    func hydrationScanSurface() -> some View {
-        modifier(HydrationScanSurface())
+    func hydrationScanSurface(writer: any NFCTagWriter = NFCTagWriterService()) -> some View {
+        modifier(HydrationScanSurface(writer: writer))
     }
 }
 

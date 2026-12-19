@@ -160,6 +160,11 @@ final class HydrationStore {
 
     var enabled: Bool { env.hydrationEnabled }
     var scanAvailable: Bool { enabled && hasActiveAccount }
+    // A stale policy can hold an upload without preventing a local scan. The outbox rechecks before sending.
+    var scanDataAllowed: Bool {
+        !env.auth.isDeletingAccount && env.hydrationWriteHold(.data) != .gate(.consentRequired)
+    }
+
     var scanConfigPending: Bool { hasActiveAccount && env.flags.known(.hydrationEnabled) == nil }
     var now: Date { env.clock.now() }
     var today: String { DayFormat.string(from: now) }
@@ -294,6 +299,8 @@ final class HydrationStore {
               !state.queue.contains(where: { $0.write.isErasure && $0.write.tagID == id }) else { return nil }
         return tombstoneRevision(id)
     }
+
+    func loggedVolume(_ id: UUID) -> Int? { hasCurrentAccount ? state.visibleLogs[id]?.volumeMl : nil }
 
     func recentLog(forTag tagID: UUID, within seconds: TimeInterval = 120) -> HydrationLog? {
         let now = now
@@ -710,18 +717,23 @@ final class HydrationStore {
 extension HydrationStore {
     /// Resolves a sticker locally first, then saves any live preset returned by the account's lookup.
     func tagForScan(_ id: UUID) async throws -> HydrationTag? {
-        guard scanAvailable, prepareAccount(), !Task.isCancelled else { throw CancellationError() }
+        guard scanAvailable, scanDataAllowed, prepareAccount(), !Task.isCancelled else { throw CancellationError() }
         if let local = tag(id) { return local }
-        guard !isTombstoned(id), !env.isDemo, env.connectivity.isOnline else { return nil }
+        guard !isTombstoned(id), !env.isDemo else { return nil }
+        guard env.hydrationWriteHold(.data) == nil else { throw CancellationError() }
+        guard env.connectivity.isOnline else { return nil }
         guard let owner, let api else { throw CancellationError() }
+        let allowed: @MainActor @Sendable () -> Bool = {
+            self.enabled && !self.env.auth.isDeletingAccount && self.env.hydrationWriteHold(.data) == nil
+        }
         do {
-            let fetched = try await request(as: owner, allowed: { self.enabled }) {
+            let fetched = try await request(as: owner, allowed: allowed) {
                 try await api.hydrationTag(id: id)
             }
-            guard enabled else { throw CancellationError() }
+            guard allowed() else { throw CancellationError() }
             try commitState { $0.upsert(fetched) }
         } catch {
-            guard owns(owner), enabled else { throw CancellationError() }
+            guard owns(owner), allowed() else { throw CancellationError() }
             if (error as? APIError)?.status != 404 {
                 if !error.isCancellation { showFailure(error) }
                 throw error

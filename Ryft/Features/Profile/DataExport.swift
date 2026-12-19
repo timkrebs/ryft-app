@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 
 /// Profile → Data → Export my data: the account's profile, scores, workouts,
-/// activities and saved meal diary as one JSON file, plus what the app keeps: the
+/// activities, hydration and saved meal diary as one JSON file, plus what the app keeps: the
 /// training import's remembered matches and its job not uploaded yet, and the
 /// activities and nights on this iPhone the platform hasn't confirmed. Shared
 /// through the system share sheet.
@@ -37,6 +37,21 @@ enum DataExport {
         /// The status periods the account stored (`GET /v1/me/status`, D332): every one, as RYFT sends them, or why they're
         /// not in the file. Asked whatever this iPhone's `today.recommendation` says. Nil only in demo data.
         var athleteStatus: AthleteStatusExport?
+        var hydration: HydrationExport?
+    }
+
+    struct HydrationExport: Encodable {
+        enum Status: String, Encodable {
+            case included
+            case notIncluded = "not_included"
+        }
+
+        let status: Status
+        var reason: String?
+        var tags: [HydrationTag]?
+        var logs: [HydrationLog]?
+
+        static let failed = HydrationExport(status: .notIncluded, reason: "failed")
     }
 
     /// The account's status switch (design note §4): today's status, the period that covers today and every stored period,
@@ -149,8 +164,8 @@ enum DataExport {
     /// empty twice in a row (or five years).
     static let chunkDays = 180
     static let maxYears = 5
-    private static let maxMealPages = 250
-    private static let maxMealItems = 20_000
+    private static let maxExportPages = 250
+    private static let maxExportItems = 20_000
 
     private enum MealExportError: Error { case invalidPage }
 
@@ -163,7 +178,8 @@ enum DataExport {
                         pendingImport: PendingImportExport? = nil, now: Date = .now,
                         meals: (@MainActor (UUID?) async throws -> NutritionMealExportPage)? = nil,
                         age: (@MainActor () async throws -> RyftAge)? = nil,
-                        status: (@MainActor () async throws -> StatusState)? = nil) async throws -> Archive {
+                        status: (@MainActor () async throws -> StatusState)? = nil,
+                        hydration: (@MainActor (String?) async throws -> HydrationExportPage)? = nil) async throws -> Archive {
         // The rows on this iPhone are the account's the export started for, whoever is signed in when it ends.
         let phoneAccount = onPhone?.account
         let user = try await source.me()
@@ -206,7 +222,44 @@ enum DataExport {
         if let meals { archive.nutritionDiary = try await mealDiary(meals) }
         if let age { archive.ryftAge = try await ageHistory(age) }
         if let status { archive.athleteStatus = try await athleteStatus(status) }
+        if let hydration { archive.hydration = try await hydrationHistory(hydration) }
         return archive
+    }
+
+    /// Only the first page carries tags. A broken page or cursor must never pass for a complete export.
+    @MainActor
+    private static func hydrationHistory(
+        _ fetch: @MainActor (String?) async throws -> HydrationExportPage
+    ) async throws -> HydrationExport {
+        do {
+            var cursor: String?
+            var cursors = Set<String>()
+            var seen = Set<UUID>()
+            var tags: [HydrationTag] = []
+            var logs: [HydrationLog] = []
+            for _ in 0..<maxExportPages {
+                let page = try await fetch(cursor)
+                if cursor == nil {
+                    guard let firstTags = page.tags else { return .failed }
+                    tags = firstTags
+                }
+                guard page.logs.count <= maxExportItems - tags.count - logs.count else { return .failed }
+                let previous = seen.count
+                seen.formUnion(page.logs.map(\.clientLogId))
+                logs += page.logs
+                guard let next = page.nextAfter else {
+                    return HydrationExport(status: .included, tags: tags, logs: logs)
+                }
+                guard seen.count > previous, logs.count + tags.count < maxExportItems,
+                      !next.isEmpty, cursors.insert(next).inserted else { return .failed }
+                cursor = next
+            }
+            return .failed
+        } catch where error.isCancellation {
+            throw error
+        } catch {
+            return .failed
+        }
     }
 
     /// Every stored status period, as RYFT sends them. A `404` or any failure is said in the file, never left out silently;
@@ -256,7 +309,7 @@ enum DataExport {
         var recognitionCorrectionContributions: [RecognitionCorrectionContribution]?
         var itemCount = 0
         var status = NutritionDiary.Status.partial
-        for _ in 0..<maxMealPages {
+        for _ in 0..<maxExportPages {
             let page: NutritionMealExportPage
             do {
                 page = try await fetch(cursor)
@@ -270,7 +323,7 @@ enum DataExport {
             }
             guard page.meals.count <= NutritionMealExportPage.pageSize else { throw MealExportError.invalidPage }
             let pageItems = page.meals.reduce(0) { $0 + $1.items.count }
-            guard pageItems <= maxMealItems - itemCount else { break }
+            guard pageItems <= maxExportItems - itemCount else { break }
             itemCount += pageItems
             meals += page.meals
             guard let next = page.nextAfter else {
@@ -369,16 +422,16 @@ struct ExportedFile: Identifiable {
     let url: URL
     var nutritionDiaryStatus: DataExport.NutritionDiary.Status?
     var ryftAgeStatus: DataExport.RyftAgeHistory.Status?
+    var hydrationStatus: DataExport.HydrationExport.Status?
     var id: URL { url }
 
     /// Something the file lacks, said before the share sheet opens.
     var hasGaps: Bool {
-        (nutritionDiaryStatus.map { $0 != .included } ?? false) || ryftAgeStatus == .notIncluded
+        (nutritionDiaryStatus.map { $0 != .included } ?? false) || ryftAgeStatus == .notIncluded || hydrationStatus == .notIncluded
     }
 }
 
-/// An incomplete meal diary, or a RYFT Age history that isn't in the file, is explained before the user shares the rest
-/// of it: Export my data first in the withdrawal confirmation leads here, so the user learns what a withdrawal would erase.
+/// Explain gaps in the meal diary, hydration or RYFT Age history before sharing the rest of the file.
 struct DataExportShareSheet: View {
     let file: ExportedFile
     let completion: () -> Void
@@ -396,6 +449,14 @@ struct DataExportShareSheet: View {
                             .accessibilityAddTraits(.isHeader)
                         Text(verbatim: DataExport.ageHistoryMissing)
                             .accessibilityIdentifier("export.ageHistoryMissing")
+                    }
+                    if file.hydrationStatus == .notIncluded {
+                        VStack(alignment: .leading) {
+                            Text("Hydration").font(.ryft(.headline))
+                            Text("Unavailable")
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("export.hydrationMissing")
                     }
                     if file.nutritionDiaryStatus == .unavailable {
                         Text("Meal diary unavailable").font(.ryft(.headline))

@@ -172,7 +172,8 @@ enum Nonce {
 @Observable
 final class AuthService {
     static let shared = AuthService(client: SupabaseConfig.current.map(SupabaseAuthClient.init(config:)),
-                                    ledger: .live, recipientDefaults: PushRecipient.sharedDefaults)
+                                    ledger: .live, recipientDefaults: PushRecipient.sharedDefaults,
+                                    hydrationJournal: HydrationHealthJournal(live: true))
 
     /// Accounts need at least this many characters (the Supabase project's
     /// minimum must not be higher).
@@ -275,6 +276,8 @@ final class AuthService {
     /// Runs before a user-initiated sign-out and before account deletion, while
     /// the session still works (RyftApp: delete the push registration).
     @ObservationIgnored var beforeSignOut: (@MainActor () async -> Void)?
+    /// The leaving account's pending Apple Health undos, before the wipe forgets its sample IDs.
+    @ObservationIgnored var finishHydrationDeletions: (@MainActor () async -> Void)?
     /// Runs when the account changes (signed in, signed out, another account), before the new session (or none) is
     /// published: so before `accountID` observers, the first upload and the first read. `from` and `to` are the
     /// accounts; `reason` says why `from`'s session ended (nil for a sign-in). Activities purge other accounts' rows
@@ -333,6 +336,8 @@ final class AuthService {
     private let client: AuthClientProtocol?
     private let settings: Settings
     private let defaults: UserDefaults
+    /// The same cache and file as HealthKit sync, available even during a launch wipe before screens exist.
+    let hydrationJournal: HydrationHealthJournal
     /// Per-user local state to drop when the account ends or changes: cached
     /// responses, HealthKit anchors, per-user defaults; after an expiry, all but
     /// what `Wipe.parking` keeps. AppState resets itself on `accountID` changes. False when the store may still hold
@@ -374,7 +379,9 @@ final class AuthService {
          deleteRemoteAccount: @escaping () async throws -> AccountDeleted = { try await APIClient.shared.deleteMe() },
          postAppleAuthorization: @escaping (String) async throws -> Void = { try await APIClient.shared.postAppleAuthorization(code: $0) },
          ledger: WipeLedger? = nil, now: @escaping () -> Date = { Date() }, authEntry: AuthEntry = SupabaseConfig.entry,
-         recipientDefaults: UserDefaults? = nil, restoreClock: AppClock = SystemClock()) {
+         recipientDefaults: UserDefaults? = nil, restoreClock: AppClock = SystemClock(),
+         hydrationJournal: HydrationHealthJournal? = nil) {
+        self.hydrationJournal = hydrationJournal ?? HydrationHealthJournal()
         self.recipientDefaults = recipientDefaults
         self.client = client
         self.authEntry = authEntry
@@ -876,6 +883,8 @@ final class AuthService {
         defer { if userLeaves { endLeave() } }
         if userLeaves {
             let generation = accountChanges
+            await finishHydrationDeletions?()
+            guard generation == accountChanges else { return }
             await beforeSignOut?()
             guard generation == accountChanges else { return }
         }
@@ -924,6 +933,8 @@ final class AuthService {
         defer { otherWork = false }
         beginLeave()
         defer { endLeave() }
+        await finishHydrationDeletions?()
+        guard accountChanges == changesAtStart else { return false }
         await beforeSignOut?()
         guard accountChanges == changesAtStart else { return false }
         // From here this account's session ending for any reason ends as this deletion (no parking), and its uploads
@@ -1217,6 +1228,12 @@ final class AuthService {
         Analytics.clearInstallOptIn(defaults: defaults)
         let wiped = wipeLocalData(wipe)
         onWipe?(wipe)
+        // Forget the IDs after sync cancels its saves. An ordinary account switch still allows recovery
+        // on return. A switch during sign-out or deletion must finish the leaving account's wipe.
+        let deleting = deletingAccount != nil && deletingAccount == wipe.account
+        guard wipe.reason != nil || wipe.expired || endingReason != nil || deleting else { return wiped }
+        // The journal keeps its own durable deletion obligation, including in Debug API-key mode.
+        hydrationJournal.removeAccount(wipe.account ?? "apikey")
         return wiped
     }
 

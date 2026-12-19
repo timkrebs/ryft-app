@@ -34,9 +34,8 @@ struct HydrationRig {
         env.hydrationGate = { _ in nil }
         let repository = Repository(env: env)
         self.repository = repository
-        let journal = healthJournal ?? HydrationHealthJournal()
-        self.healthJournal = journal
-        let healthSync = healthStore.map { HealthKitHydrationSync(env: env, health: $0, journal: journal) }
+        self.healthJournal = healthJournal ?? env.auth.hydrationJournal
+        let healthSync = healthStore.map { HealthKitHydrationSync(env: env, health: $0, journal: healthJournal) }
         self.healthSync = healthSync
         store = HydrationStore(env: env, api: api, healthSink: healthSync as (any HydrationHealthSink)? ?? health,
                                externalWater: healthSync,

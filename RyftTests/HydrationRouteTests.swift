@@ -59,6 +59,7 @@ struct HydrationDeepLinkRouterTests {
 
     @Test func signedOutStickerWaitsAndOpensAfterSignIn() async throws {
         let harness = WipeHarness()
+        harness.env.hydrationGate = { _ in nil }
         let flags = try #require(harness.env.flags as? StaticFlags)
         flags.overrides[.hydrationEnabled] = true
         harness.env.connectivityMonitor.update(false)
@@ -80,6 +81,50 @@ struct HydrationDeepLinkRouterTests {
         #expect(router.pending == nil)
         #expect(await eventually { scan.presented == .setup(tagID: id, restoreRevision: nil) })
         #expect(harness.state.selectedTab == .strain)
+    }
+
+    enum FirstAnswer: CaseIterable { case allowed, refused, disabled, switched }
+
+    @Test(arguments: FirstAnswer.allCases)
+    func enabledConfigBeforeTheUserReadKeepsTheStickerForOneConsentAnswer(_ answer: FirstAnswer) async throws {
+        let harness = WipeHarness()
+        let env = harness.env
+        let state = harness.state
+        let onboarding = OnboardingCoordinator(state: state, apiStatus: APIStatus()) {}
+        env.hydrationGate = { onboarding.uploadGate(for: .hydration, write: $0) }
+        let flags = try #require(env.flags as? StaticFlags)
+        let api = HydrationAPIFake()
+        let store = HydrationStore(env: env, api: api)
+        state.forgetsAccountState { store.accountChanged() }
+        let scan = HydrationScanCoordinator(state: state, store: store)
+        let router = router(state: state, scan: scan)
+        await harness.auth.signOut()
+        let id = UUID()
+        await router.open(.hydrationTag(id))
+        await harness.signIn(WipeHarness.b)
+        let now = harness.clock.now()
+        flags.overrides[.hydrationEnabled] = true
+        env.consent.received(RemoteConfig(flags: [:], evaluatedAt: now, ttlSec: 3600, privacyPolicyVersion: "2026-12-17"),
+                             at: now, binding: AccountBinding(env))
+        router.openPending()
+        #expect(state.user == nil && router.pending == .hydrationTag(id) && api.calls.isEmpty)
+        if answer == .disabled { flags.overrides[.hydrationEnabled] = false }
+        if answer == .switched { await harness.signIn(WipeHarness.a) }
+        if answer == .disabled || answer == .switched {
+            try #require(await eventually { router.pending == nil })
+            flags.overrides[.hydrationEnabled] = true
+        }
+        var user = User(id: answer == .switched ? WipeHarness.a : WipeHarness.b, name: "", tz: "UTC", maxHr: 180, sleepBaseMin: 420)
+        if answer != .refused { user.consent = Consent(policyVersion: "2026-12-17", grantedAt: now) }
+        await state.repository.acceptFetchedUser(user, askedAt: now)
+        try #require(await eventually { router.pending == nil })
+        if answer == .allowed {
+            #expect(await eventually { scan.presented == .setup(tagID: id, restoreRevision: nil) })
+        } else {
+            #expect(scan.presented == nil)
+        }
+        router.openPending()
+        #expect(api.calls == (answer == .allowed ? [.getTag(id)] : []))
     }
 
     @Test func aSignedOutStickerCannotReachTheSecondAccountBeforeOpenPending() async {
@@ -110,6 +155,7 @@ struct HydrationDeepLinkRouterTests {
         let env = AppEnvironment(settings: base.settings, health: base.health, liveAPI: base.liveAPI, demoAPI: base.demoAPI,
                                  auth: base.auth, persistence: persistence, clock: rig.clock, notifier: base.notifier,
                                  flags: flags, connectivity: base.connectivityMonitor, defaults: base.defaults, demoOverride: false)
+        env.hydrationGate = { _ in nil } // Test rollout with consent open, as in AppEnvironment.test.
         let state = AppState(env: env)
         let store = HydrationStore(env: env, api: rig.api)
         let scan = HydrationScanCoordinator(state: state, store: store)

@@ -14,6 +14,8 @@ protocol PlatformAPI: RyftDataSource, TrainDataSource, ActivitiesAPI, TrainImpor
     func postAppleAuthorization(code: String) async throws
     /// `GET /v1/me/nutrition-export`. The first page may also include recognition memory and correction contributions.
     func nutritionMealExport(after cursor: UUID?) async throws -> NutritionMealExportPage
+    /// Account export remains available with the hydration flag and consent off.
+    func hydrationExport(after cursor: String?, beforeAttempt: @escaping @Sendable () async throws -> Void) async throws -> HydrationExportPage
     /// `DELETE /v1/nutrition/recognition/memory`.
     func deleteRecognitionMemory() async throws
     /// `GET /v1/config`: feature flags evaluated for the caller.
@@ -203,7 +205,8 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     var failure: Error?
     /// Thrown once by the next call.
     var failNext: Error?
-    /// Scripts saved-meal export pages for the account's data export tests.
+    /// Scripts hydration and saved-meal export pages for the account's data export tests.
+    var hydrationExportPage: (@Sendable (String?) async throws -> HydrationExportPage)?
     var mealExportPage: (@Sendable (UUID?) async throws -> NutritionMealExportPage)?
     private let initialRecognitionMemory: RecognitionMemorySetting?
     private var recognitionMemoryRows: [RecognitionMemoryRow]?
@@ -389,6 +392,13 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         let memory = cursor == nil ? lock.withLock { recognitionMemoryRows } : nil
         return NutritionMealExportPage(meals: [], nextAfter: nil, recognitionMemory: memory,
                                        recognitionCorrectionContributions: memory.map { _ in [] })
+    }
+
+    func hydrationExport(after cursor: String?, beforeAttempt: @escaping @Sendable () async throws -> Void) async throws -> HydrationExportPage {
+        try await beforeAttempt()
+        try enter("hydrationExport")
+        if let page = lock.withLock({ hydrationExportPage }) { return try await page(cursor) }
+        return HydrationExportPage(tags: [], logs: [], nextAfter: nil)
     }
 
     /// Runs after the erasure request arrives, before it takes effect or answers.

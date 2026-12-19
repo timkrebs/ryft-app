@@ -49,10 +49,6 @@ struct DirectionOldLookSweepTests {
         /// The preview builder sometimes stands in for a live adapter or an unwired destination.
         var fixture: String?
 
-        /// Inside an old-look container that has no frame (the training import): the container is the gate's line, and its
-        /// sheets aren't held to the counterpart rule, because the Direction workout sheets don't do their job.
-        var container: String?
-
         /// Tier 1 is the brief's list (N1, N2, N3, N5, N9, N10, N15, N16); any other drawn screen is tier 2 or 3, and a
         /// screen without a frame keeps its look (decision D3).
         var tier: String { debug ? "debug" : missing?.tier ?? (frame == nil ? "frame missing" : "2/3") }
@@ -68,8 +64,8 @@ struct DirectionOldLookSweepTests {
         }
 
         static func old(_ kind: Kind, _ name: String, _ view: String, _ frame: Frame? = nil, debug: Bool = false, missing: MissingScreen? = nil,
-                        note: String? = nil, container: String? = nil) -> Self {
-            Self(kind: kind, name: name, view: view, look: .old, missing: missing, frame: frame, debug: debug, note: note, container: container)
+                        note: String? = nil) -> Self {
+            Self(kind: kind, name: name, view: view, look: .old, missing: missing, frame: frame, debug: debug, note: note)
         }
 
         static func system(_ kind: Kind, _ name: String, _ view: String, note: String? = nil) -> Self {
@@ -257,38 +253,34 @@ struct DirectionOldLookSweepTests {
     private static let system: [Route] = [
         .old(.system, "AppRootContent restoring or waiting for the account", "SplashView"),
         .old(.system, "AppRootContent incomplete configuration", "MisconfiguredBuildView"),
-        .old(.system, "importPresentations: Import flow", "ImportFlowView"),
-        .old(.system, "importPresentations: Import unavailable", "ImportUnavailableSheet"),
+        .direction(.system, "importPresentations: Import flow", "DirectionImportFlow"),
+        .direction(.system, "importPresentations: Import unavailable", "DirectionImportUnavailable"),
         .direction(.cover, "ImportFlowModel.Finish.close", "Unchanged", note: "Dismisses the import"),
         .direction(.push, "ImportFlowModel.Finish.openPlan", "DirectionTrain", note: "The shell does not read requestedRoute"),
         .direction(.push, "ImportFlowModel.Finish.openHistory", "DirectionTrain", .trainHistory, note: "The shell does not read requestedRoute"),
-        .old(.push, "ImportFlowModel.Step.pick", "ImportPickView", note: "Initial page and stack destination"),
-        .old(.push, "ImportFlowModel.Step.detected", "ImportDetectedView"),
-        .old(.push, "ImportFlowModel.Step.choose", "ImportChooseView"),
-        .old(.push, "ImportFlowModel.Step.map", "ImportMapView"),
-        .old(.push, "ImportFlowModel.Step.preview", "ImportPreviewView"),
-        .old(.push, "ImportFlowModel.Step.result", "ImportResultView"),
+        .direction(.push, "ImportFlowModel.Step.pick", "DirectionImportPick"),
+        .direction(.push, "ImportFlowModel.Step.detected", "DirectionImportDetected"),
+        .direction(.push, "ImportFlowModel.Step.choose", "DirectionImportChoose"),
+        .direction(.push, "ImportFlowModel.Step.map", "DirectionImportMap"),
+        .direction(.push, "ImportFlowModel.Step.preview", "DirectionImportPreview"),
+        .direction(.push, "ImportFlowModel.Step.result", "DirectionImportResult"),
         .system(.system, "ImportFlowView: Pick a file", "UIDocumentPickerViewController"),
-        .old(.sheet, "ImportFlowView: Discard setup", "SwiftUI Alert"),
-        .old(.sheet, "ImportFlowView: Replace import", "SwiftUI Alert"),
-        .old(.sheet, "ImportResultView: Discard saved import", "SwiftUI Alert"),
-        .old(.sheet, "ImportMapView: Match actions", "SwiftUI confirmationDialog"),
-        // The import's own matcher and draft editor: they match a file's exercise or edit an import draft, which N3/N4 (a
-        // running workout's sheets) don't do. They take the Direction look with the import flow, which has no frame.
-        .old(.sheet, "ImportMapView: Match an exercise", "AddExerciseSheet",
-             note: "Import-specific matching title and draft callbacks", container: "ImportFlowView"),
-        .old(.sheet, "ImportMapView: Edit a custom exercise draft", "CustomExerciseForm",
-             note: "Edits an import draft; creates nothing yet", container: "ImportFlowView"),
-        .old(.sheet, "AddExerciseSheet: Draft a custom exercise for import", "CustomExerciseForm",
-             note: "Stays an import draft", container: "ImportFlowView"),
-        .old(.sheet, "ImportPreviewView: Session detail", "ImportSessionDetailSheet"),
-        .old(.system, "HydrationScanCoordinator.Presentation.setup", "NFCTagSetupSheet", note: "New and restored stickers"),
-        .old(.system, "HydrationScanCoordinator.Presentation.duplicate", "HydrationDuplicateSheet"),
-        .old(.system, "HydrationScanCoordinator.Presentation.askPortion", "HydrationPortionSheet"),
-        .old(.system, "hydrationScanSurface: Drink logged", "HydrationLogBanner"),
-        .old(.system, "HydrationScanCoordinator.Notice.saveFailed", "InlineMessage"),
-        .old(.system, "HydrationScanCoordinator.Notice.configUnavailable", "InlineMessage"),
-        .old(.sheet, "NFCTagSetupSheet: Overwrite sticker", "SwiftUI confirmationDialog"),
+        .direction(.sheet, "ImportFlowView: Discard setup", "DirectionImportConfirm"),
+        .direction(.sheet, "ImportFlowView: Replace import", "DirectionImportConfirm"),
+        .direction(.sheet, "ImportResultView: Discard saved import", "DirectionImportConfirm"),
+        .direction(.sheet, "ImportMapView: Match actions", "DirectionImportMatchActions"),
+        .direction(.sheet, "ImportMapView: Match an exercise", "DirectionImportMatchExercise"),
+        .direction(.sheet, "ImportMapView: Edit a custom exercise draft", "DirectionImportCustomExercise"),
+        .direction(.sheet, "AddExerciseSheet: Draft a custom exercise for import", "DirectionImportCustomExercise"),
+        .direction(.sheet, "ImportPreviewView: Session detail", "DirectionImportSessionDetail"),
+        .direction(.system, "HydrationScanCoordinator.Presentation.setup", "DirectionHydrationSetup"),
+        .old(.system, "Restore a deleted sticker", "NFCTagSetupSheet"),
+        .direction(.system, "HydrationScanCoordinator.Presentation.duplicate", "DirectionHydrationDuplicate"),
+        .direction(.system, "HydrationScanCoordinator.Presentation.askPortion", "DirectionHydrationPortion"),
+        .direction(.system, "hydrationScanSurface: Drink logged", "DirectionHydrationBanner"),
+        .direction(.system, "HydrationScanCoordinator.Notice.saveFailed", "DirectionHydrationNotice"),
+        .direction(.system, "HydrationScanCoordinator.Notice.configUnavailable", "DirectionHydrationNotice"),
+        .direction(.sheet, "NFCTagSetupSheet: Overwrite sticker", "DirectionConfirmPrompt"),
         .old(.sheet, "DirectionLiveJournalPage: Discard changes", "SwiftUI confirmationDialog"),
     ]
 
@@ -311,7 +303,7 @@ struct DirectionOldLookSweepTests {
                    note: "Provider session owns its callback; the router consumes legacy email recovery without navigation"),
         .direction(.deepLink, "AppRoute.invite", "DirectionGateError",
                    note: "Inactive-access gate if blocked; authorized accounts stay on their current screen"),
-        .old(.deepLink, "AppRoute.hydrationTag", "HydrationScanOverlay", note: "With hydration on, opens the scan UI in the system rows; otherwise Today"),
+        .direction(.deepLink, "AppRoute.hydrationTag", "DirectionLiveHydration", note: "With hydration off, opens Today"),
         .direction(.deepLink, "AppRoute.ignored", "Unchanged", note: "Malformed sticker links are consumed without navigation"),
     ]
 
@@ -338,8 +330,8 @@ struct DirectionOldLookSweepTests {
         .direction(.notificationTap, "NotificationCategory.syncStale", "DirectionToday", note: "Today then user-initiated sync"),
         .direction(.notificationTap, "NotificationCategory.coachGuardrail", "AppRoute destination", note: "Uses the supplied URL or Today"),
         .direction(.notificationTap, "Bedtime or wake reminder", "DirectionToday", note: "No URL"),
-        .old(.notificationTap, "Notification URL (AppRoute.hydrationTag)", "HydrationScanOverlay",
-             note: "A matching, enabled notification can carry a hydration URL; same scan UI as a link"),
+        .direction(.notificationTap, "Notification URL (AppRoute.hydrationTag)", "DirectionLiveHydration",
+                   note: "A matching, enabled notification can carry a hydration URL; same scan UI as a link"),
     ]
 
     private static var inventory: [Route] { tabs + pages + profile + workout + gates + system + links + notificationTaps }
@@ -437,7 +429,7 @@ struct DirectionOldLookSweepTests {
         for (old, direction) in Self.counterparts.sorted(by: { $0.key < $1.key }) {
             #expect(declarations.contains(direction), "Missing Direction counterpart \(direction) for \(old)")
         }
-        for route in Self.inventory where route.look == .old && route.container == nil {
+        for route in Self.inventory where route.look == .old {
             if let direction = Self.counterparts[route.view] {
                 Issue.record("\(route.name) presents \(route.view) with app.design_direction on. Direction counterpart: \(direction).")
             }
@@ -446,9 +438,6 @@ struct DirectionOldLookSweepTests {
 
     // These #Preview bodies render their own legacy host. Debug runtime code still needs an inventory entry.
     private static let previewViews: [String: Set<String>] = [
-        "Ryft/Features/Train/Import/ImportFlowView.swift": ["ImportFlowView", "ImportUnavailableSheet"],
-        "Ryft/Features/Train/Import/ImportMapView.swift": ["ImportMapView"],
-        "Ryft/Features/Train/Import/ImportPreviewView.swift": ["ImportPreviewView"],
         "Ryft/Features/Activities/AddActivitySheet.swift": ["AddActivitySheet"],
     ]
 
@@ -457,7 +446,6 @@ struct DirectionOldLookSweepTests {
         let constructions = #"\b("# + oldViews.sorted().map(NSRegularExpression.escapedPattern).joined(separator: "|") + #")\s*\("#
         let knownOld = Set(Self.inventory.filter { $0.look != .direction }.map(\.view))
         for file in try Self.flagOnFiles() {
-            let insideImport = Self.importFiles.contains { file.path.hasPrefix($0) }
             let code = file.bare
             let source = code as NSString
             let previewTypes = Self.previewViews[file.path] ?? []
@@ -468,15 +456,12 @@ struct DirectionOldLookSweepTests {
                 let line = DirectionSources.line(ofOffset: hit.range.location, in: code) + 1
                 let location = "\(file.path):\(line)"
                 #expect(knownOld.contains(view), "\(location): Add the route that constructs \(view) to the old-look inventory")
-                if let direction = Self.counterparts[view], !insideImport {
+                if let direction = Self.counterparts[view] {
                     Issue.record("\(location): \(view) constructed on a flag-on path. Direction counterpart: \(direction).")
                 }
             }
         }
     }
-
-    /// The training import's sources: an old-look container without a frame (see the `container` entries).
-    private static let importFiles = ["Ryft/Features/Train/Import/", "Ryft/Features/Train/Session/AddExerciseSheet.swift"]
 
     private static func directionFiles() throws -> [DirectionSources.File] {
         try DirectionSources.direction() + DirectionSources.files(under: "Ryft/DirectionLive")
@@ -506,19 +491,15 @@ struct DirectionOldLookSweepTests {
         let sharedPresenters = [
             "Ryft/Features/Profile/ProfileAccountScope.swift",
             "Ryft/Features/Profile/ProfileAccountPresentations.swift",
-            "Ryft/Features/Train/Import/ImportFlowView.swift",
-            "Ryft/Features/Train/Import/ImportMapView.swift",
-            "Ryft/Features/Train/Import/ImportPreviewView.swift",
-            "Ryft/Features/Hydration/HydrationScanOverlay.swift",
             "Ryft/Features/Activities/AddActivitySheet.swift",
             "Ryft/Design/SafariView.swift",
         ]
         let launch = try Self.sourceFileSlice("Ryft/App/LaunchHost.swift", startingAt: #"\bif flags\.designDirectionLatched\b"#)
         let afterFirstRun = try Self.sourceFileSlice("Ryft/App/AfterFirstRunPresenter.swift", startingAt: #"\bstruct AfterFirstRunSheets\b"#)
-        let importDraft = try Self.sourceFileSlice("Ryft/Features/Train/Session/AddExerciseSheet.swift",
-                                                   startingAt: #"\bif let importDraft, let onImportDraft\b"#)
+        let imports = try Self.sourceFileSlice("Ryft/Features/Train/Import/ImportFlowView.swift", startingAt: #"\bfunc importPresentations\b"#)
+        let scans = try Self.sourceFileSlice("Ryft/Features/Hydration/HydrationScanOverlay.swift", startingAt: #"\bstruct HydrationScanSurface\b"#)
         return try directionFiles() + sharedPresenters.map(DirectionSources.file) + [
-            .init(path: root.path, text: rootCode as String), launch, afterFirstRun, importDraft,
+            .init(path: root.path, text: rootCode as String), launch, afterFirstRun, imports, scans,
         ]
     }
 

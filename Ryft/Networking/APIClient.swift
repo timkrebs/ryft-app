@@ -377,7 +377,7 @@ final class APIClient: RyftDataSource {
     /// are outside the beta gate (an invite-gated client needs a token to send its code under `on`).
     static let openBehindInviteGate: Set<String> = [
         "GET /v1/me", "GET /v1/me/sync", "GET /v1/config", "GET /v1/model", "POST /v1/me/invite",
-        "GET /v1/me/nutrition-export",
+        "GET /v1/me/nutrition-export", "GET \(hydrationExportPath)",
         "DELETE \(recognitionMemoryPath)",
         // The status switch (D332): reading and erasing it stay open; `PUT` is behind the gate.
         "GET /v1/me/status", "DELETE /v1/me/status",
@@ -572,6 +572,9 @@ final class APIClient: RyftDataSource {
         }
         let status = await statusSink()
         let featureLocalConsent = Self.hasFeatureLocalConsent(method, path: path)
+        // The export cursor is opaque and can identify a drink. Keep even the route out of diagnostics.
+        let privateExport = Self.route(path) == Self.hydrationExportPath
+        let diagnosticPath = privateExport ? "{private}" : path
         // What comes back belongs to the account this started for (`APIStatus.forgetRequests`).
         let epoch = await status.epoch
         // Behind the invite gate only operations the server leaves open go out.
@@ -679,7 +682,7 @@ final class APIClient: RyftDataSource {
                 if error is CancellationError {
                     await status.cancelled(epoch: epoch)
                 } else {
-                    await status.record(APIStatus.RequestFailure(date: .now, method: method, path: path, status: 0,
+                    await status.record(APIStatus.RequestFailure(date: .now, method: method, path: diagnosticPath, status: 0,
                                                                  requestID: nil, durationMs: Self.milliseconds(since: started),
                                                                  transport: transport), epoch: epoch)
                 }
@@ -701,7 +704,7 @@ final class APIClient: RyftDataSource {
                     if !warned.isEmpty { await status.observe(warned, enforced: false, epoch: epoch) }
                 }
                 let requestID = response?.value(forHTTPHeaderField: "X-Request-ID")
-                await status.served(.init(date: .now, method: method, path: path, status: code, requestID: requestID,
+                await status.served(.init(date: .now, method: method, path: diagnosticPath, status: code, requestID: requestID,
                                           durationMs: durationMs), epoch: epoch)
                 return (code, data, requestID)
             }
@@ -748,13 +751,20 @@ final class APIClient: RyftDataSource {
                 ?? String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let requestID = response?.value(forHTTPHeaderField: "X-Request-ID") ?? body?.requestId
             let error = APIError.http(code, message, requestID: requestID, code: body?.code, retryAfter: retryAfter)
-            APIStatus.log.error("\(code) \(body?.rawCode ?? "", privacy: .public) on \(method, privacy: .public) \(signpostRoute(path), privacy: .public), request \(requestID ?? "-", privacy: .public)")
+            if privateExport {
+                APIStatus.log.error("Account export failed (\(code))")
+            } else {
+                APIStatus.log.error("""
+                    \(code) \(body?.rawCode ?? "", privacy: .public) on \(method, privacy: .public) \
+                    \(signpostRoute(path), privacy: .public), request \(requestID ?? "-", privacy: .public)
+                    """)
+            }
             if reportsGates, let gate = error.gate,
                !(gate == .consentRequired
                  && (featureLocalConsent || (Self.deferredConsentGate && path.hasPrefix("/v1/hydration/")))) {
                 await status.observe([gate], enforced: true, epoch: epoch)
             }
-            await status.record(.init(date: .now, method: method, path: path, status: code,
+            await status.record(.init(date: .now, method: method, path: diagnosticPath, status: code,
                                       code: body?.rawCode, requestID: requestID, durationMs: durationMs), epoch: epoch)
             if code == 412, body?.code == .preconditionFailed,
                path == Self.goalProfilePath, method == "PUT" || method == "DELETE",

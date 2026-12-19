@@ -19,6 +19,19 @@ extension APIClient: HydrationAPI {
     private static let hydrationCursorCharacters = CharacterSet(
         charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
 
+    static let hydrationExportPath = "/v1/me/hydration-export"
+
+    func hydrationExport(after cursor: String?, beforeAttempt: @escaping @Sendable () async throws -> Void) async throws -> HydrationExportPage {
+        var path = Self.hydrationExportPath
+        if let cursor {
+            guard let encoded = cursor.addingPercentEncoding(withAllowedCharacters: Self.hydrationCursorCharacters) else {
+                throw URLError(.badURL)
+            }
+            path += "?after=\(encoded)"
+        }
+        return try await send("GET", path: path, body: Optional<Int>.none, beforeAttempt: beforeAttempt)
+    }
+
     func hydrationTag(id: UUID) async throws -> HydrationTag {
         try await send("GET", path: hydrationTagPath(id), body: Optional<Int>.none)
     }

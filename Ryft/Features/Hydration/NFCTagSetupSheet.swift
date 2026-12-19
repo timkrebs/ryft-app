@@ -46,6 +46,7 @@ struct NFCTagSetupSheet: View {
     let mode: Mode
     let source: AnalyticsHydrationSource
     let didSave: ((Bool) -> Void)?
+    private let direction: DirectionHydrationAdapter?
     private let writer: any NFCTagWriter
 
     @Environment(\.dismiss) private var dismiss
@@ -65,26 +66,28 @@ struct NFCTagSetupSheet: View {
     @State private var overwriteRequest: OverwriteRequest?
     @State private var confirmedOverwrite: OverwriteRequest?
 
-    private struct OverwriteRequest {
+    private struct OverwriteRequest: Identifiable {
+        let id = UUID()
         let contents: HydrationTagContents
         let account: AccountBinding
     }
 
     init(store: HydrationStore, tagID: UUID, mode: Mode, source: AnalyticsHydrationSource, preset: HydrationTag? = nil,
          writer: any NFCTagWriter = NFCTagWriterService(), writeError: NFCTagWriteError? = nil,
-         didSave: ((Bool) -> Void)? = nil) {
+         direction: DirectionHydrationAdapter? = nil, didSave: ((Bool) -> Void)? = nil) {
         self.store = store
         self.tagID = tagID
         self.mode = mode
         self.source = source
         self.didSave = didSave
+        self.direction = direction
         self.writer = writer
         let draft = NFCTagDraft(tag: preset)
         let volume = draft.volumeMl ?? 500
         let isPreset = NFCTagDraft.volumePresets.contains(volume)
         _draft = State(initialValue: draft)
         _selectedPreset = State(initialValue: isPreset ? volume : nil)
-        _customVolume = State(initialValue: isPreset ? "" : String(volume))
+        _customVolume = State(initialValue: isPreset && direction == nil ? "" : String(volume))
         _writeResult = State(initialValue: writeError.map { .failure($0) })
     }
 
@@ -104,6 +107,50 @@ struct NFCTagSetupSheet: View {
     }
 
     var body: some View {
+        if let direction, currentMode.isSetup {
+            directionForm(direction)
+        } else {
+            legacy
+        }
+    }
+
+    private func directionForm(_ adapter: DirectionHydrationAdapter) -> some View {
+        let form = DirectionHydrationAdapter.Setup(draft: $draft, volume: $customVolume, caffeine: $caffeine, logNow: $logNow,
+                                                   editing: existingWrite == nil, writing: writingSticker, saving: saving,
+                                                   result: writeResult, problem: message, write: {
+            guard mayStart else { return }
+            writeResult = nil
+            writingSticker = true
+        }, save: {
+            guard mayStart else { return }
+            validationRequested = true
+            if draft.input(revision: 0) != nil { saving = true }
+        })
+        return adapter.setup(tagID, form: form)
+            .task(id: saving) { if saving { await save() } }
+            .task(id: writingSticker) { if writingSticker { await writeSticker() } }
+            .sheet(item: $overwriteRequest) { request in
+                Group {
+                    if request.account.isCurrent(in: env), adapter.ownsSetup(tagID) {
+                        adapter.overwrite(request.contents, confirm: {
+                            guard overwriteRequest?.id == request.id, request.account.isCurrent(in: env), mayStart else { return }
+                            overwriteRequest = nil
+                            confirmedOverwrite = request
+                            writingSticker = true
+                        }, cancel: {
+                            if overwriteRequest?.id == request.id { overwriteRequest = nil }
+                        })
+                    }
+                }
+                .directionPresented().presentedRoot()
+            }
+    }
+
+    private var mayStart: Bool {
+        !saving && !writingSticker && direction?.ownsSetup(tagID) == true && store.scanDataAllowed
+    }
+
+    private var legacy: some View {
         SheetFrame(currentMode.title) {
             VStack(alignment: .leading, spacing: GroupedListSpec.groupSpacing) {
                 form
@@ -180,11 +227,18 @@ struct NFCTagSetupSheet: View {
         }
     }
 
+    private var canContinue: Bool {
+        if source == .nfc, !store.scanDataAllowed { return false }
+        guard let direction else { return true }
+        return !Task.isCancelled && direction.ownsSetup(tagID)
+    }
+
     private func writeSticker() async {
         defer {
             confirmedOverwrite = nil
             writingSticker = false
         }
+        guard canContinue else { return }
         let account = AccountBinding(env)
         guard store.scanAvailable, currentMode.writeTitle != nil else { return }
         if let confirmedOverwrite, confirmedOverwrite.account != account { return }
@@ -195,7 +249,7 @@ struct NFCTagSetupSheet: View {
         } catch {
             result = .failure(error as? NFCTagWriteError ?? .unsupported)
         }
-        guard !Task.isCancelled, account.isCurrent(in: env), store.scanAvailable else { return }
+        guard !Task.isCancelled, account.isCurrent(in: env), store.scanAvailable, canContinue else { return }
         if case .failure(.needsOverwrite(let contents)) = result {
             overwriteRequest = OverwriteRequest(contents: contents, account: account)
         } else {
@@ -293,6 +347,7 @@ struct NFCTagSetupSheet: View {
     private func save() async {
         defer { saving = false }
         let mode = currentMode
+        guard canContinue else { return }
         let account = AccountBinding(env)
         guard store.scanAvailable, let revision = mode.revision, let input = draft.input(revision: revision) else { return }
         saveFailed = false
@@ -304,7 +359,7 @@ struct NFCTagSetupSheet: View {
             }
         }
         await store.sync()
-        guard !Task.isCancelled, account.isCurrent(in: env), store.scanAvailable else { return }
+        guard !Task.isCancelled, account.isCurrent(in: env), store.scanAvailable, canContinue else { return }
         guard let pendingWrite, store.confirmedTag(for: pendingWrite) != nil else {
             saveFailed = true
             return

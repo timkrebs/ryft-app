@@ -101,19 +101,26 @@ extension View {
     func profileWithdrawalConfirmation(_ model: ProfileViewModel, prompts: ProfilePrompts, env: AppEnvironment,
                                        isCurrent: @escaping () -> Bool = { true }) -> some View {
         @Bindable var prompts = prompts
+        let shown = model.withdrawal
+        let current = { isCurrent() && !env.auth.isLeaving && model.showsAccountConsent && shown == model.withdrawal }
         return self
+            .onChange(of: shown) { prompts.showWithdrawConfirm = false }
             .confirmationDialog("Withdraw your consent?", isPresented: $prompts.showWithdrawConfirm, titleVisibility: .visible) {
-                Button("Withdraw consent", role: .destructive) {
-                    Task { if isCurrent() { await model.withdrawConsent() } }
-                }
                 if model.canExport {
-                    Button("Export my data first") { Task { if isCurrent() { await model.export() } } }
+                    Button {
+                        Task { if current() { await model.export() } }
+                    } label: {
+                        Text("export_my_data", tableName: "Direction")
+                    }
+                }
+                Button("Withdraw consent", role: .destructive) {
+                    Task { if current() { await model.withdrawConsent() } }
                 }
                 Button("Delete account instead", role: .destructive) {
-                    if isCurrent() { prompts.deleteConfirmation = AccountBinding(env) }
+                    if current() { prompts.deleteConfirmation = shown.owner }
                 }
             } message: {
-                Text(ProfileViewModel.withdrawalConsequences)
+                Text(model.withdrawalConsequences)
             }
     }
 }

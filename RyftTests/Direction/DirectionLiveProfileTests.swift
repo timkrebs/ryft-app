@@ -19,6 +19,26 @@ struct DirectionLiveProfileTests {
         #expect(BodyWeight.parse(shown, locale: locale) == 78.2, "the shown value is what gets saved, in kg")
     }
 
+    @Test func debugImportResumesOnlyForTheOwningAccount() async throws {
+        let rig = DirectionProfileTestRig(flags: [.designDirection: true, .trainImport: true])
+        let importer = rig.screens.importer
+        let open = try #require(rig.input().live?.debugImport?.run)
+        let account = try #require(importer.uploader.currentAccount)
+        importer.uploader.gate = { _ in .gate(.consentRequired) }
+        let plan = ImportUploadPlan(sessions: ImportUploadHarness.sessions(1))
+        try #require(await importer.uploader.start(plan, account: account, source: .alphaProgression,
+                                                  zone: ImportBuildFixture.berlin, duplicatesChecked: true))
+        await importer.uploader.resume()
+        try #require(importer.showsResumeRow)
+        open()
+        let resumed = try #require(importer.flow)
+        #expect(resumed.step == .result && !resumed.blockedByRunningJob)
+        resumed.close()
+        try await rig.switchToB()
+        open()
+        #expect(importer.flow == nil && !importer.showsUnavailable)
+    }
+
     @Test func absentBodyValuesStayMissing() async throws {
         let rig = DirectionProfileTestRig()
         // The device's own zone: with another one, onboarding's check PATCHes `tz`, and the mock answers that PATCH on top

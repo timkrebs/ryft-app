@@ -572,7 +572,25 @@ final class ImportFlowModel: Identifiable {
     }
 
     /// "Discard import" on a paused or saved job (S2): nothing more is sent; what's already in RYFT stays.
-    var confirmsDiscardJob = false
+    var confirmsDiscardJob = false {
+        didSet {
+            jobToDiscard = confirmsDiscardJob ? savedJobID : nil
+            discardFailed = false
+        }
+    }
+
+    private(set) var jobToDiscard: UUID?
+    var discardFailed = false
+
+    var savedJobID: UUID? { deps.uploader.savedJobID }
+    var canDiscardSavedJob: Bool { deps.uploader.canDiscardSavedJob }
+
+    func discardJob(_ id: UUID) -> Bool {
+        guard account == deps.account(), deps.uploader.discard(savedJob: id) else { return false }
+        confirmsDiscardJob = false
+        finish(.close)
+        return true
+    }
 
     func discardJob() {
         deps.uploader.discard()

@@ -131,6 +131,12 @@ private struct DirectionProfileContent: View {
             #if DEBUG
             if let developerFlags = profile.live?.developerFlags {
                 DirectionSecondaryButton("profile_feature_flags", action: developerFlags)
+                if let debugImport = profile.live?.debugImport {
+                    DirectionActionButton(text: debugImport.title, fill: DirectionColor.pure, ink: DirectionColor.carbon, bordered: true,
+                                          action: debugImport.run)
+                        .accessibilityIdentifier("direction.profile.debugImport")
+                        .padding(.top, DirectionSpacing.cardGap)
+                }
             }
             #endif
             DirectionSecondaryButton("log_out", action: profile.live?.logOut.run ?? logOut)

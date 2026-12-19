@@ -38,14 +38,16 @@ final class HydrationScanCoordinator {
     private var currentBanner: Banner?
     private var unsavedBanner: Banner?
     private var configTimedOut = false
+    private var lookupFailed = false
     private var surfaces: [UUID] = []
-    @ObservationIgnored private var scanGeneration = 0
+    private(set) var scanGeneration = 0
     @ObservationIgnored private var bannerTimer: Task<Void, Never>?
 
     var presented: Presentation? { store.scanAvailable ? currentPresentation : nil }
     var banner: Banner? { store.scanAvailable ? currentBanner : nil }
     var notice: Notice? {
         if store.scanAvailable, unsavedBanner != nil { return .saveFailed }
+        if store.scanAvailable, store.scanDataAllowed, lookupFailed { return .configUnavailable }
         return store.scanConfigPending && configTimedOut ? .configUnavailable : nil
     }
     var activeSurface: UUID? { surfaces.last }
@@ -75,14 +77,16 @@ final class HydrationScanCoordinator {
             }
             do { try await clock.sleep(for: min(remaining, .milliseconds(100))) } catch { return }
         }
-        guard generation == scanGeneration, store.scanAvailable, !Task.isCancelled else { return }
+        guard generation == scanGeneration, store.scanAvailable, store.scanDataAllowed, !Task.isCancelled else { return }
         let tag: HydrationTag?
         do {
             tag = try await store.tagForScan(id)
         } catch {
+            guard generation == scanGeneration, store.scanAvailable, store.scanDataAllowed, !Task.isCancelled else { return }
+            lookupFailed = true
             return
         }
-        guard generation == scanGeneration, store.scanAvailable, !Task.isCancelled else { return }
+        guard generation == scanGeneration, store.scanAvailable, store.scanDataAllowed, !Task.isCancelled else { return }
         guard let tag else {
             currentPresentation = .setup(tagID: id, restoreRevision: store.tombstoneRevision(id))
             analytics.track(.hydrationAction(.tagScanUnknown, source: .nfc))
@@ -98,7 +102,7 @@ final class HydrationScanCoordinator {
     }
 
     func completeSetup(_ input: HydrationTagInput, logNow: Bool = true) {
-        guard case .setup(let id, let revision) = presented else { return }
+        guard store.scanDataAllowed, case .setup(let id, let revision) = presented else { return }
         if let revision {
             store.restoreTag(id, input: input.atRevision(revision))
         } else {
@@ -114,20 +118,20 @@ final class HydrationScanCoordinator {
     }
 
     func choose(half: Bool) {
-        guard case .askPortion(let tag) = presented else { return }
+        guard store.scanDataAllowed, case .askPortion(let tag) = presented else { return }
         dismissPresentation()
         analytics.track(.hydrationAction(.halfAnswered, source: .nfc))
         log(tag, half: half)
     }
 
     func logAgain() {
-        guard case .duplicate(let tag, _) = presented else { return }
+        guard store.scanDataAllowed, case .duplicate(let tag, _) = presented else { return }
         dismissPresentation()
         log(tag)
     }
 
     func changeLastToHalf() {
-        guard case .duplicate(let tag, let id) = presented, let volume = tag.volumeMl else { return }
+        guard store.scanDataAllowed, case .duplicate(let tag, let id) = presented, let volume = tag.volumeMl else { return }
         dismissPresentation()
         store.adjustToHalf(id, serving: .init(volumeMl: volume, caffeineMg: tag.caffeineMg))
     }
@@ -150,7 +154,7 @@ final class HydrationScanCoordinator {
     }
 
     func adjustToHalf() {
-        guard let banner else { return }
+        guard let banner, banner.source != .nfc || store.scanDataAllowed else { return }
         dismissBanner()
         store.adjustToHalf(banner.logID, serving: banner.serving)
     }
@@ -180,10 +184,12 @@ final class HydrationScanCoordinator {
     func dismissNotice() {
         unsavedBanner = nil
         configTimedOut = false
+        lookupFailed = false
     }
 
     func retrySave() {
-        guard store.scanAvailable, let unsavedBanner, store.retryDrinkSave(unsavedBanner.logID) else { return }
+        guard store.scanAvailable, let unsavedBanner, unsavedBanner.source != .nfc || store.scanDataAllowed,
+              store.retryDrinkSave(unsavedBanner.logID) else { return }
         self.unsavedBanner = nil
         showLogged(unsavedBanner)
     }
@@ -196,7 +202,7 @@ final class HydrationScanCoordinator {
     }
 
     private func log(_ tag: HydrationTag, half: Bool = false) {
-        guard let volume = tag.volumeMl, let drinkType = tag.drinkType else { return }
+        guard store.scanDataAllowed, let volume = tag.volumeMl, let drinkType = tag.drinkType else { return }
         let portion = half ? HydrationStore.halfPortion(volumeMl: volume, caffeineMg: tag.caffeineMg)
             : (volumeMl: volume, caffeineMg: tag.caffeineMg)
         log(tag: tag, volumeMl: portion.volumeMl, drinkType: drinkType, caffeineMg: portion.caffeineMg, source: .nfc)

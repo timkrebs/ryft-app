@@ -83,14 +83,14 @@ struct DataExportAccountTests {
         let state: AppState
     }
 
-    private func setup(flags: [FeatureFlag: Bool] = [:], api: MockPlatformAPI = MockPlatformAPI()) throws -> Setup {
+    private func setup(flags: [FeatureFlag: Bool] = [:], api: MockPlatformAPI = MockPlatformAPI(), demo: Bool = false) throws -> Setup {
         let clock = TestClock()
         let client = MockAuthClient(session: .preview())
         let auth = AuthService(client: client, defaults: UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard,
                                wipeLocalData: { _ in true },
                                deleteRemoteAccount: { AccountDeleted(status: "deleted", authUserDeleted: true) },
                                postAppleAuthorization: { _ in })
-        let env = AppEnvironment.test(api: api, clock: clock, auth: auth, flags: flags)
+        let env = AppEnvironment.test(api: api, clock: clock, auth: auth, flags: flags, demo: demo)
         let state = AppState(env: env)
         let sync = SyncService.ungated(env: env)
         let profile = ProfileViewModel(state: state, sync: sync,
@@ -121,6 +121,118 @@ struct DataExportAccountTests {
                                                     "protein_g": NutritionSnapshot(amount: 10, unit: "g", sourceId: UUID(),
                                                                                    referenceAmount: 100, referenceUnit: "g"),
                                                 ], qualityProfile: nil, calculationVersion: 1)])
+    }
+
+    @Test(arguments: [[FeatureFlag.hydrationEnabled: true], [.hydrationEnabled: false], [:]])
+    func hydrationExportKeepsTagsAndEveryPageEvenWithoutTheFlag(_ flags: [FeatureFlag: Bool]) async throws {
+        let s = try setup(flags: flags)
+        defer { try? FileManager.default.removeItem(at: s.folder) }
+        let tag = try Fixture.decode(HydrationTag.self, "hydration_tag")
+        let first = try Fixture.decode(HydrationLog.self, "hydration_log")
+        let second = HydrationRig().log(volume: 125)
+        let cursor = "a+b&c=/"
+        s.api.hydrationExportPage = { after in
+            if after == nil { return HydrationExportPage(tags: [tag], logs: [first], nextAfter: cursor) }
+            #expect(after == cursor)
+            return HydrationExportPage(tags: nil, logs: [second], nextAfter: nil)
+        }
+        await s.profile.export()
+        let file = try #require(s.profile.exported)
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any]
+        let hydration = try #require(raw?["hydration"] as? [String: Any])
+        let tags = try #require(hydration["tags"] as? [[String: Any]])
+        let logs = try #require(hydration["logs"] as? [[String: Any]])
+        #expect(tags.first?["tag_id"] as? String == tag.tagId.uuidString)
+        #expect(tags.first?["name"] as? String == tag.name)
+        #expect(logs.compactMap { $0["client_log_id"] as? String } == [first.clientLogId.uuidString, second.clientLogId.uuidString])
+        #expect(logs.first?["tag_id"] as? String == tag.tagId.uuidString)
+        #expect(hydration["status"] as? String == "included" && !file.hasGaps)
+        #expect(s.api.count("hydrationExport") == 2)
+    }
+
+    enum Failure: CaseIterable { case offline, forbidden, server, malformed, missingTags, cursorLoop }
+
+    @Test(arguments: Failure.allCases)
+    func hydrationFailureIsNamedBeforeSharingAndInTheFile(_ failure: Failure) async throws {
+        let s = try setup()
+        defer { try? FileManager.default.removeItem(at: s.folder) }
+        let log = try Fixture.decode(HydrationLog.self, "hydration_log")
+        s.api.hydrationExportPage = { after in
+            switch failure {
+            case .offline: throw URLError(.notConnectedToInternet)
+            case .forbidden: throw APIError.http(403, "private details")
+            case .server: throw APIError.http(500, "private details")
+            case .missingTags: return HydrationExportPage(tags: nil, logs: [], nextAfter: nil)
+            case .malformed where after != nil:
+                return try APIClient.jsonDecoder.decode(HydrationExportPage.self, from: Data("{}".utf8))
+            case .malformed, .cursorLoop: return HydrationExportPage(tags: [], logs: [log], nextAfter: "opaque")
+            }
+        }
+        await s.profile.export()
+        let file = try #require(s.profile.exported)
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any]
+        #expect(raw?["hydration"] as? [String: String] == ["status": "not_included", "reason": "failed"])
+        #expect(file.hasGaps && file.hydrationStatus == .notIncluded && s.profile.exportError == nil)
+        for key in ["user", "days", "workouts", "sessions", "activities", "remembered_matches", "nutrition_diary", "ryft_age", "athlete_status"] {
+            #expect(raw?[key] != nil)
+        }
+    }
+
+    enum BrokenPagination: CaseIterable { case empty, repeatedRows, pageLimit, itemLimit }
+
+    @Test(arguments: BrokenPagination.allCases)
+    func hydrationPaginationStopsWithoutPublishingPartialRows(_ failure: BrokenPagination) async throws {
+        let s = try setup()
+        defer { try? FileManager.default.removeItem(at: s.folder) }
+        let rig = HydrationRig()
+        let first = rig.log()
+        s.api.hydrationExportPage = { after in
+            let page = (after.flatMap(Int.init) ?? 0) + 1
+            let logs: [HydrationLog]
+            switch failure {
+            case .empty: logs = page == 1 ? [first] : []
+            case .repeatedRows: logs = [first]
+            case .pageLimit: logs = [await rig.log()]
+            case .itemLimit: logs = Array(repeating: first, count: 20_001)
+            }
+            // Even a broken implementation terminates, but would publish an incomplete export.
+            let next = failure == .itemLimit || page > 250 ? nil : String(page)
+            return HydrationExportPage(tags: after == nil ? [] : nil, logs: logs, nextAfter: next)
+        }
+        await s.profile.export()
+        #expect(s.api.count("hydrationExport") == (failure == .itemLimit ? 1 : failure == .pageLimit ? 250 : 2))
+        let file = try #require(s.profile.exported)
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any]
+        #expect(raw?["hydration"] as? [String: String] == ["status": "not_included", "reason": "failed"])
+        #expect(file.hasGaps)
+    }
+
+    @Test func demoSkipsTheAccountHydrationExport() async throws {
+        let s = try setup(demo: true)
+        defer { try? FileManager.default.removeItem(at: s.folder) }
+        await s.profile.export()
+        let file = try #require(s.profile.exported)
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any]
+        #expect(s.api.count("hydrationExport") == 0 && raw?["hydration"] == nil && !file.hasGaps)
+    }
+
+    @Test func aSwitchDuringHydrationExportStopsPaginationAndSharing() async throws {
+        let s = try setup()
+        defer { try? FileManager.default.removeItem(at: s.folder) }
+        let clock = s.clock
+        s.api.hydrationExportPage = { _ in
+            try await clock.sleep(for: .seconds(1))
+            return HydrationExportPage(tags: [], logs: [], nextAfter: "opaque")
+        }
+        let export = Task { await s.profile.export() }
+        try #require(await eventually { clock.pendingSleeps == 1 })
+        let other = UUID()
+        s.client.emit(.signedIn, .preview(id: other))
+        try #require(await eventually { s.auth.accountID == other.uuidString })
+        clock.advance(by: .seconds(1))
+        await export.value
+        #expect(s.api.count("hydrationExport") == 1)
+        #expect(s.profile.exported == nil && s.profile.exportError == nil && exportFiles(in: s.folder).isEmpty)
     }
 
     @Test func diaryOffStillExportsSavedSnapshotsAcrossMealPages() async throws {
@@ -214,7 +326,7 @@ struct DataExportAccountTests {
         #expect(history.compactMap { $0["week_end"] as? String } == weeks.map(\.weekEnd))
         #expect(history.first?["components"] as? [[String: Any]] != nil && history.first?["model_version"] != nil)
 
-        let message = ProfileViewModel.withdrawalConsequences
+        let message = s.profile.withdrawalConsequences.key
         #expect(message.contains("deletes your RYFT Age history and heart-zone minutes"))
         #expect(!message.contains("Nothing is deleted"))
     }

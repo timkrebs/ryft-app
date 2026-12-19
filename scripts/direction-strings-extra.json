@@ -172,6 +172,10 @@
       "en": "HRV %1$@",
       "de": "HRV %1$@"
     },
+    "import_another": {
+      "en": "Choose another file",
+      "de": "Andere Datei auswählen"
+    },
     "import_count_so_far": {
       "en": "%@ so far",
       "de": "bisher %@"
@@ -179,6 +183,30 @@
     "import_counts_pending": {
       "en": "Still importing. These are the counts so far.",
       "de": "Der Import läuft noch. Das sind die Zahlen bis jetzt."
+    },
+    "import_finished": {
+      "en": "Import finished",
+      "de": "Import abgeschlossen"
+    },
+    "import_not_chosen": {
+      "en": "Not chosen yet",
+      "de": "Noch nicht ausgewählt"
+    },
+    "import_equipment": {
+      "en": "Equipment",
+      "de": "Ausrüstung"
+    },
+    "import_plan_name": {
+      "en": "Plan name",
+      "de": "Planname"
+    },
+    "import_unavailable_title": {
+      "en": "Importing isn’t available on this account yet",
+      "de": "Importe sind für dieses Konto noch nicht verfügbar"
+    },
+    "import_unsupported": {
+      "en": "This isn’t a supported format",
+      "de": "Das Dateiformat wird nicht unterstützt"
     },
     "in_profile_devices_and_sync": {
       "en": "In Profile → Devices and sync.",

@@ -97,6 +97,9 @@ struct DirectionProfileLivePages {
     let numerals: DirectionProfileEdit
     let training: DirectionProfileTraining
     var developerFlags: (() -> Void)?
+    #if DEBUG
+    var debugImport: DirectionProfileAction?
+    #endif
     var journal: ((@escaping () -> Void) -> AnyView)?
     var contactSupport: ((String) -> Void)?
     var shareSyncLog: (() -> Void)?

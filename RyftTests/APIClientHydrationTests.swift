@@ -10,14 +10,14 @@ struct APIClientHydrationTests {
     private let logID = "c42f2a67-434b-44ed-9499-80b9df95036b"
     private let sampleID = "50367bf8-7e53-4183-80c4-dc8ba7c13f43"
 
-    private func client(status: Int = 200, fixture: String? = nil) throws -> any HydrationAPI {
+    private func client(status: Int = 200, fixture: String? = nil, sink: APIStatus? = nil) throws -> APIClient {
         let body = try fixture.map(Fixture.data) ?? Data()
         ImportStubProtocol.script([.init(status: status, body: body)], host: host)
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [ImportStubProtocol.self]
         let defaults = try #require(UserDefaults(suiteName: "ryft.test.hydration.\(UUID().uuidString)"))
         return APIClient(session: URLSession(configuration: config), tokens: FakeTokens(), sleep: { _ in },
-                         baseURL: URL(string: "https://\(host)"), status: APIStatus(), settings: Settings(defaults: defaults))
+                         baseURL: URL(string: "https://\(host)"), status: sink ?? APIStatus(), settings: Settings(defaults: defaults))
     }
 
     private func request(_ method: String, _ path: String, query: String? = nil,
@@ -40,6 +40,34 @@ struct APIClientHydrationTests {
             #expect(seen.request.value(forHTTPHeaderField: "Content-Type") == nil)
         }
         return components
+    }
+
+    @Test(arguments: [nil, "a+b=/&?#%"] as [String?])
+    func accountExportIsPrivateAndPassesTheOpaqueCursor(_ cursor: String?) async throws {
+        let sink = APIStatus()
+        sink.observe([.inviteRequired], enforced: true)
+        let api = try client(fixture: "hydration_export_page", sink: sink)
+        let page = try await api.hydrationExport(after: cursor) {}
+        #expect(page.tags == [] && page.logs.isEmpty && page.nextAfter == nil)
+        let request = try #require(ImportStubProtocol.seen(host: host).first?.request)
+        let url = try #require(request.url)
+        let path = url.path + (url.query.map { "?" + $0 } ?? "")
+        #expect(request.httpMethod == "GET" && url.path == "/v1/me/hydration-export")
+        #expect(url.query == (cursor == nil ? nil : "after=a%2Bb%3D%2F%26%3F%23%25"))
+        #expect(request.value(forHTTPHeaderField: "Authorization") != nil)
+        #expect(APIClient.isOpenBehindInviteGate("GET", path))
+        #expect(!APIClient.isOpenBehindInviteGate("POST", path))
+        #expect(FeatureRoute.required(method: "GET", path: path) == nil)
+        #expect(signpostRoute(path) == "{private}")
+        #expect(sink.requests.map(\.path) == ["{private}"])
+    }
+
+    @Test func accountExportRechecksOwnershipAfterCredentials() async throws {
+        let api = try client(fixture: "hydration_export_page")
+        await #expect(throws: CancellationError.self) {
+            _ = try await api.hydrationExport(after: nil) { throw CancellationError() }
+        }
+        #expect(ImportStubProtocol.seen(host: host).isEmpty)
     }
 
     @Test func getTag() async throws {

@@ -75,7 +75,7 @@ enum AnalyticsCatalog {
         "sync_completed": ["2026-11-28", "2026-12-01", "2026-12-08", "2026-12-17"],
         "quick_log_action": ["2026-11-28", "2026-12-01", "2026-12-08", "2026-12-17"],
         "meal_photo": ["2026-12-17"],
-        "hydration_action": ["2026-12-17"],
+        "hydration_action": ["2026-12-17", "2026-12-22"],
         "coach_action": ["2026-12-17"],
         "notification_opened": ["2026-12-17"],
         "recovery_checkin": ["2026-12-17"],

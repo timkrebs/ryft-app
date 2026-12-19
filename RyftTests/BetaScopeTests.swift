@@ -100,6 +100,7 @@ struct BetaScopeTests {
         let env = AppEnvironment(settings: Settings(defaults: defaults), health: MockHealthStore(), liveAPI: api, demoAPI: api,
                                  auth: auth, persistence: persistence, clock: clock, notifier: MockNotifier(), flags: flags,
                                  connectivity: .preview(online: false), defaults: defaults, demoOverride: false)
+        env.hydrationGate = { _ in nil } // Test rollout with consent open, as in AppEnvironment.test.
         let state = AppState(env: env)
         let scan = HydrationScanCoordinator(state: state, store: HydrationStore(env: env))
         let router = DeepLinkRouter(state: state, sleep: SleepViewModel(state: state),

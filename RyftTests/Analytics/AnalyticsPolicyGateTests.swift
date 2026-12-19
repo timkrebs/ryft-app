@@ -46,13 +46,24 @@ struct AnalyticsPolicyGateTests {
             "sync_completed": [Self.named, Self.current, Self.december8, Self.december17],
             "quick_log_action": [Self.named, Self.current, Self.december8, Self.december17],
             "meal_photo": [Self.december17],
-            "hydration_action": [Self.december17],
+            "hydration_action": [Self.december17, "2026-12-22"],
             "coach_action": [Self.december17],
             "notification_opened": [Self.december17],
             "recovery_checkin": [Self.december17],
             "plus": [Self.december17],
             "onboarding_step_result": [Self.december17],
         ])
+    }
+
+    @Test func onlyHydrationAmongTheNamedEventsPassesOnDecember22() {
+        let rig = AnalyticsRig()
+        rig.policy.standing = .init(consented: "2026-12-22", inForce: "2026-12-22")
+        rig.optIn()
+        for event in gated { rig.analytics.track(event) }
+        #expect(rig.sink.captures.map(\.name) == ["hydration_action"])
+        rig.policy.standing.consented = nil
+        rig.analytics.track(.hydrationAction(.manualAdded, source: .card))
+        #expect(rig.sink.captures.count == 1)
     }
 
     private var namedByCurrent: [AnalyticsEvent] {

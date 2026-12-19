@@ -33,12 +33,15 @@ final class HealthKitHydrationSync: HydrationHealthSink, HydrationExternalWater 
     init(env: AppEnvironment, health: any HydrationHealthStore, journal: HydrationHealthJournal? = nil) {
         self.env = env
         self.health = health
-        self.journal = journal ?? HydrationHealthJournal(live: env.isLive)
+        self.journal = journal ?? env.auth.hydrationJournal
         restoreAccount()
     }
 
     func connect(to store: HydrationStore) {
         self.store = store
+        if journal === env.auth.hydrationJournal {
+            env.auth.finishHydrationDeletions = { [weak self] in await self?.finishPendingDeletions() }
+        }
         retryPending()
     }
 
@@ -272,6 +275,43 @@ extension HealthKitHydrationSync {
         }
     }
 
+    /// The normal queue stops as soon as the user starts leaving. Give only the already-journalled
+    /// erasures one last pass, in order after any save HealthKit has already accepted.
+    private func finishPendingDeletions() async {
+        let leaving = AccountBinding(env)
+        guard let account = leaving.account, health.isAvailable else { return }
+        let key = journal.accountKey(account)
+        guard let logs = try? journal.logs(for: key),
+              logs.values.contains(where: { $0.values.contains { $0.intent == .delete } }) else { return }
+
+        // HealthKit can ignore cancellation. Race the signals, without joining a stuck HealthKit task.
+        let deadline = env.clock.uptime() + .seconds(2)
+        let (done, signal) = AsyncStream<Void>.makeStream()
+        let timeout = Task { [clock = env.clock] in
+            try? await clock.sleep(untilUptime: deadline)
+            signal.finish()
+        }
+        let drain = Task { [tail] in
+            defer { signal.finish() }
+            await tail?.value
+            let current = {
+                !Task.isCancelled && leaving.isCurrent(in: self.env) && self.env.auth.isLeaving && self.env.clock.uptime() < deadline
+            }
+            for (logID, samples) in logs {
+                let id = HydrationSampleIdentity(accountKey: key, logID: logID)
+                for kind in HydrationHealthKind.allCases {
+                    guard current() else { return }
+                    guard let entry = samples[kind], entry.intent == .delete,
+                          (try? journal.samples(for: id)[kind]) == entry else { continue }
+                    try? await erase(kind, entry: entry, for: id, current: current)
+                }
+            }
+        }
+        for await _ in done {}
+        timeout.cancel()
+        drain.cancel()
+    }
+
     private func reconcilePending(as owner: Owner) async {
         guard self.owner == owner, health.isAvailable, let key = accountKey(for: owner) else { return }
         journalDeletions(account: key)
@@ -351,7 +391,7 @@ extension HealthKitHydrationSync {
             guard self.owner == owner, let entry = samples[kind],
                   (try? journal.samples(for: id)[kind]) == entry else { continue }
             if entry.intent == .delete {
-                try? await erase(kind, entry: entry, for: id, as: owner)
+                try? await erase(kind, entry: entry, for: id) { self.owner == owner }
             } else if entry.intent == .cancelled {
                 try? await recoverCancelledSave(kind, entry: entry, for: id, as: owner)
             }
@@ -378,21 +418,21 @@ extension HealthKitHydrationSync {
         try journal.update(result, kind: kind, for: id)
     }
 
-    private func erase(_ kind: HydrationHealthKind, entry: Entry, for id: HydrationSampleIdentity, as owner: Owner) async throws {
+    private func erase(_ kind: HydrationHealthKind, entry: Entry, for id: HydrationSampleIdentity, current: () -> Bool) async throws {
         let found = try await health.ownSample(kind, for: id)
-        guard self.owner == owner, try journal.samples(for: id)[kind] == entry else { return }
+        guard current(), try journal.samples(for: id)[kind] == entry else { return }
         var pending = entry
         pending.sampleID = found?.id ?? entry.sampleID
         pending.version = max(found?.version ?? 0, entry.version)
         try journal.update(pending, kind: kind, for: id)
         if let legacyID = pending.legacyID {
             try await health.deleteOwnSample(kind, for: id, legacyID: legacyID, minimumVersion: nil)
-            guard self.owner == owner, try journal.samples(for: id)[kind] == pending else { return }
+            guard current(), try journal.samples(for: id)[kind] == pending else { return }
             pending.legacyID = nil
             try journal.update(pending, kind: kind, for: id)
         }
         try await health.deleteOwnSample(kind, for: id, legacyID: nil, minimumVersion: nil)
-        guard self.owner == owner, try journal.samples(for: id)[kind] == pending else { return }
+        guard current(), try journal.samples(for: id)[kind] == pending else { return }
         try journal.update(Entry(intent: .removed, version: pending.version, requestID: entry.requestID), kind: kind, for: id)
         if kind == .water, pending.sampleID != nil || entry.legacyID != nil {
             store?.healthSampleChanged(logID: id.logID, sampleID: nil)

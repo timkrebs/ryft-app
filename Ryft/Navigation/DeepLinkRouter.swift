@@ -16,7 +16,7 @@ final class DeepLinkRouter {
     private(set) var pending: AppRoute?
     private var signedOutGeneration: Int?
     private var pendingOwner: AccountBinding?
-    @ObservationIgnored private var flagWatch: ObservationWatch?
+    @ObservationIgnored private var stickerWatch: ObservationWatch?
     /// Today's target: the journal sheet on this day (`/journal/<day>`, the journal reminder's tap). Today opens it and
     /// sets it back to nil (`journalOpened()`).
     private(set) var requestedJournalDay: String?
@@ -83,19 +83,38 @@ final class DeepLinkRouter {
                 return
             }
             pendingOwner = AccountBinding(env)
-            guard let enabled = env.knownHydrationFlag else {
-                if flagWatch == nil {
-                    flagWatch = ObservationWatch(read: { [weak self] in _ = self?.state.env.knownHydrationFlag },
-                                                 changed: { [weak self] in self?.openPending() })
+            switch pendingSticker {
+            case .waiting:
+                if stickerWatch == nil {
+                    stickerWatch = ObservationWatch(read: { [weak self] in _ = self?.pendingSticker },
+                                                    changed: { [weak self] in self?.openPending() })
                 }
-                return
+            case .refused:
+                clearPending()
+            case .ready(let enabled):
+                clearPending()
+                route(link.available(hydration: enabled))
             }
-            clearPending()
-            route(link.available(hydration: enabled))
         } else {
             clearPending()
             route(link)
         }
+    }
+
+    private enum StickerDecision { case waiting, refused, ready(enabled: Bool) }
+
+    private var pendingSticker: StickerDecision {
+        let env = state.env
+        let enabled = env.knownHydrationFlag
+        if enabled == false { return .ready(enabled: false) }
+        if env.consent.refusals.contains(.consentRequired) || env.consent.withdrawnAt != nil { return .refused }
+        // The upload gate also reports consentRequired before the first user read.
+        let gate = env.hydrationWriteHold(.data)
+        if !env.isDemo, gate != nil {
+            guard let user = state.user else { return .waiting }
+            if user.consent == nil || gate == .gate(.consentRequired) { return .refused }
+        }
+        return enabled == true ? .ready(enabled: true) : .waiting
     }
 
     private func queueForSignIn(_ link: AppRoute) {
@@ -113,7 +132,7 @@ final class DeepLinkRouter {
         pending = nil
         signedOutGeneration = nil
         pendingOwner = nil
-        flagWatch = nil
+        stickerWatch = nil
     }
 
     private var canNavigate: Bool { state.env.isDemo || state.env.auth.isSignedIn }

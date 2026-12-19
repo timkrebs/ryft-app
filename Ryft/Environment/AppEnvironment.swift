@@ -160,7 +160,7 @@ final class AppEnvironment {
 
     func hydrationWriteHold(_ write: UploadWrite) -> UploadGate? {
         let gate = hydrationGate(write)
-        if write == .data, (gate == nil || gate == .policyUnknown), consent.refusals.contains(.consentRequired) {
+        if write == .data, consent.refusals.contains(.consentRequired) || consent.withdrawnAt != nil {
             return .gate(.consentRequired)
         }
         return gate

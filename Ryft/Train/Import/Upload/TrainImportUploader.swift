@@ -104,6 +104,8 @@ final class TrainImportUploader {
     @ObservationIgnored private var notEnabledByPlatform = false
     @ObservationIgnored private var pass: Task<Void, Never>?
     @ObservationIgnored private var passID: UUID?
+    // Cancellation releases the pass slot before a request already at the server necessarily returns.
+    private var outstandingPasses: [UUID: UUID] = [:] // pass ID → job ID
     @ObservationIgnored private var passAgain = false
     @ObservationIgnored private var retryTask: Task<Void, Never>?
     @ObservationIgnored private var reloading: Task<Void, Never>?
@@ -368,6 +370,39 @@ final class TrainImportUploader {
             env?.persistence.save()
             ImportLog.logger.info("Import job discarded")
         }
+        finishDiscard()
+    }
+
+    var savedJobID: UUID? { loaded?.jobID }
+
+    var canDiscardSavedJob: Bool {
+        guard case let .paused(reason)? = status?.phase, reason != .waitingForAccount else { return false }
+        return !outstandingPasses.values.contains { $0 == savedJobID }
+    }
+
+    /// Keep the queue intact until the deletion is durable. A refusal must only undo this deletion.
+    func discard(savedJob id: UUID) -> Bool {
+        guard canDiscardSavedJob, pass == nil, let store = env?.persistence,
+              let current = loaded, current.jobID == id, current.account == currentAccount,
+              let row = job(id: id), row.account == current.account, row.finishedAt == nil,
+              !store.context.hasChanges || store.save() else { return false }
+        store.context.delete(row)
+        guard store.save() else {
+            if let train = store as? TrainStore {
+                train.rollBack()
+            } else {
+                store.context.rollback()
+                // As in TrainStore.rollBack, settle the first fetch after undoing deletes on iOS 26.
+                _ = try? store.context.fetchCount(FetchDescriptor<PendingImport>())
+            }
+            return false
+        }
+        cancelPass()
+        finishDiscard()
+        return true
+    }
+
+    private func finishDiscard() {
         loaded = nil
         resetRetry()
         pause = nil
@@ -571,6 +606,7 @@ final class TrainImportUploader {
             return nil
         }
         let generation = generation, id = UUID()
+        outstandingPasses[id] = current.jobID
         let task = Task { [weak self] in
             guard let self else { return }
             var revalidated = false
@@ -578,6 +614,7 @@ final class TrainImportUploader {
                 passAgain = false
                 await self.run(generation, revalidated: &revalidated)
             } while passAgain && pause == nil && generation == self.generation
+            outstandingPasses[id] = nil
             guard passID == id else { return }
             pass = nil
             passID = nil

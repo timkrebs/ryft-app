@@ -344,10 +344,30 @@ final class ProfileViewModel {
                comment: "Profile, a consent withdrawal on its way: why Demo data and Log out are dimmed (either would end it). Their detail, line, hint.")
     }
 
-    /// The withdrawal confirmation's message. A withdrawal deletes the weekly RYFT Age rows and the heart-zone minutes of
-    /// the days (D336), so it says so; Export my data first carries the RYFT Age history (`DataExport.RyftAgeHistory`).
-    static var withdrawalConsequences: String {
-        String(localized: "RYFT stops syncing and scoring your health data, and deletes your RYFT Age history and heart-zone minutes. Your other scores stay readable, and you can export your data first or delete your account at any time.")
+    /// A change to any source of the warning invalidates the open confirmation.
+    struct Withdrawal: Equatable {
+        let owner: AccountBinding
+        let consent: Consent?
+        let pending: ConsentState.Agreement?
+        let policyVersion: String?
+    }
+
+    var withdrawal: Withdrawal {
+        Withdrawal(owner: AccountBinding(env), consent: accountUser?.consent, pending: env.consent.pendingAgreement,
+                   policyVersion: env.consent.latestPolicyVersion)
+    }
+
+    var withdrawalConsequences: LocalizedStringResource {
+        let grant = withdrawal
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let versions = [grant.consent?.policyVersion, grant.pending?.version, grant.policyVersion]
+        if versions.compactMap({ $0 }).contains(where: { $0 >= "2026-12-22" && DayFormat.date(from: $0, calendar: calendar) != nil }) {
+            // swiftlint:disable:next line_length
+            return "Withdrawing your health-data consent erases your health data (Section 8). If you want a copy, export it first, and ask us for anything that is available on request before you withdraw."
+        }
+        // swiftlint:disable:next line_length
+        return "RYFT stops syncing and scoring your health data, and deletes your RYFT Age history and heart-zone minutes. Your other scores stay readable, and you can export your data first or delete your account at any time."
     }
 
     /// What VoiceOver hears when the platform confirmed the withdrawal (a failure announces itself through its message).
@@ -359,7 +379,7 @@ final class ProfileViewModel {
     /// How an announcement reaches VoiceOver; tests record it instead.
     @ObservationIgnored var announce: @MainActor (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
 
-    /// `DELETE /v1/me/consent`: syncing and scoring stop; nothing is deleted. Never dropped: it waits for a step's request
+    /// `DELETE /v1/me/consent`: the grant determines what is erased. Never dropped: it waits for a step's request
     /// still out, and a failure shows under Privacy (`consentError`). Confirmed, VoiceOver is told, as the hold ends (the
     /// answer recorded, before the re-check: security review N-3); a failure or an account change that ended it unsent
     /// says nothing here.
@@ -622,7 +642,7 @@ final class ProfileViewModel {
     var exportFolder = FileManager.default.temporaryDirectory
 
     func export() async {
-        guard !exporting else { return }
+        guard canExport, !auth.isLeaving, !exporting else { return }
         exporting = true
         exportError = nil
         defer { exporting = false }
@@ -630,11 +650,24 @@ final class ProfileViewModel {
         // makes it someone else's.
         let owner = AccountBinding(env)
         let api = env.api
-        @MainActor func fetchMealPage(_ cursor: UUID?) async throws -> NutritionMealExportPage {
+        // This is an account read, independent of the drink upload gate. Recheck after token waits and on retries.
+        let checkOwner: @MainActor @Sendable () throws -> Void = {
             try Task.checkCancellation()
-            guard owner.isCurrent(in: self.env) else { throw CancellationError() }
+            guard owner.isCurrent(in: self.env), !self.auth.isLeaving else { throw CancellationError() }
+        }
+        @MainActor func fetchHydration(_ cursor: String?) async throws -> HydrationExportPage {
+            try checkOwner()
+            let page = try await self.auth.withBoundAccount(owner) {
+                try await api.hydrationExport(after: cursor) { try await checkOwner() }
+            }
+            try checkOwner()
+            return page
+        }
+        let hydrationExport: (@MainActor (String?) async throws -> HydrationExportPage)? = owner.demo ? nil : fetchHydration
+        @MainActor func fetchMealPage(_ cursor: UUID?) async throws -> NutritionMealExportPage {
+            try checkOwner()
             let page = try await self.auth.withBoundAccount(owner) { try await api.nutritionMealExport(after: cursor) }
-            guard owner.isCurrent(in: self.env) else { throw CancellationError() }
+            try checkOwner()
             return page
         }
         let mealExport: (@MainActor (UUID?) async throws -> NutritionMealExportPage)?
@@ -645,10 +678,9 @@ final class ProfileViewModel {
         }
         // RYFT Age's stored weeks (D336): a withdrawal deletes them, so the export offered before one carries them.
         @MainActor func fetchAge() async throws -> RyftAge {
-            try Task.checkCancellation()
-            guard owner.isCurrent(in: self.env) else { throw CancellationError() }
+            try checkOwner()
             let answer = try await self.auth.withBoundAccount(owner) { try await api.age() }
-            guard owner.isCurrent(in: self.env) else { throw CancellationError() }
+            try checkOwner()
             return answer
         }
         // Asked whatever this iPhone's flag says: the platform keeps the weeks while `age.enabled` is off, and a 404 or
@@ -656,12 +688,11 @@ final class ProfileViewModel {
         let ageExport: (@MainActor () async throws -> RyftAge)? = owner.demo ? nil : fetchAge
         // The status periods (D332), on the export's own binding-guarded read, never through the status sheet's store.
         @MainActor func fetchStatus() async throws -> StatusState {
-            try Task.checkCancellation()
-            guard owner.isCurrent(in: self.env) else { throw CancellationError() }
+            try checkOwner()
             let answer = try await self.auth.withBoundAccount(owner) {
                 try await APIClient.$accountExport.withValue(true) { try await api.status() }
             }
-            guard owner.isCurrent(in: self.env) else { throw CancellationError() }
+            try checkOwner()
             return answer
         }
         let statusExport: (@MainActor () async throws -> StatusState)? = owner.demo ? nil : fetchStatus
@@ -669,17 +700,16 @@ final class ProfileViewModel {
             // The import job of the binding the export started for (read now; decoded off the main actor).
             let pendingImport = await PendingImportExport.make(persistence: env.persistence,
                                                                account: ImportMappingStore(env: env).account)
-            guard owner.isCurrent(in: env) else { return }
+            try checkOwner()
             let archive = try await DataExport.archive(source: state.source, train: api,
                                                        rememberedMatches: ImportMappingStore(env: env).records(),
                                                        activities: api, onPhone: env.activities,
-                                                       pendingImport: pendingImport, meals: mealExport, age: ageExport,
-                                                       status: statusExport)
-            try Task.checkCancellation()
-            guard owner.isCurrent(in: env) else { return }
+                                                       pendingImport: pendingImport, now: env.clock.now(), meals: mealExport, age: ageExport,
+                                                       status: statusExport, hydration: hydrationExport)
+            try checkOwner()
             exported = ExportedFile(url: try DataExport.write(archive, to: exportFolder),
                                     nutritionDiaryStatus: archive.nutritionDiary?.status,
-                                    ryftAgeStatus: archive.ryftAge?.status)
+                                    ryftAgeStatus: archive.ryftAge?.status, hydrationStatus: archive.hydration?.status)
             env.analytics.track(.featureUsed(.dataExported))
         } catch where error.isCancellation {
             return

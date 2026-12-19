@@ -32391,6 +32391,16 @@
         }
       }
     },
+    "Withdrawing your health-data consent erases your health data (Section 8). If you want a copy, export it first, and ask us for anything that is available on request before you withdraw." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widerrufst du deine Einwilligung in die Gesundheitsdatenverarbeitung, werden deine Gesundheitsdaten gelöscht (Abschnitt 8). Möchtest du eine Kopie, exportiere sie vorher und frag uns vor dem Widerruf nach allem, was es nur auf Anfrage gibt."
+          }
+        }
+      }
+    },
     "Within target" : {
       "localizations" : {
         "de" : {

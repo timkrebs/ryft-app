@@ -168,7 +168,7 @@ final class WipeHarness {
     let state: AppState
 
     /// `demo`: the Demo data switch on (reads and writes go to demo data's store, the account signed in beside it).
-    init(persistence given: TrainStore? = nil, demo: Bool = false) {
+    init(persistence given: TrainStore? = nil, demo: Bool = false, hydrationJournal: HydrationHealthJournal? = nil) {
         let persistence = given ?? TrainStore(inMemory: true)
         self.persistence = persistence
         let defaults = UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard
@@ -178,7 +178,7 @@ final class WipeHarness {
         auth = AuthService(client: client, settings: settings, defaults: defaults,
                            wipeLocalData: { wipe in persistence.wipe(parkingActivitiesOf: wipe.parking, at: clock.now()) },
                            deleteRemoteAccount: { AccountDeleted(status: "deleted", authUserDeleted: true) },
-                           postAppleAuthorization: { _ in })
+                           postAppleAuthorization: { _ in }, now: { clock.now() }, hydrationJournal: hydrationJournal)
         let api = MockPlatformAPI()
         api.now = { clock.now() }
         env = AppEnvironment(settings: settings, health: MockHealthStore(), liveAPI: api, demoAPI: MockPlatformAPI(),

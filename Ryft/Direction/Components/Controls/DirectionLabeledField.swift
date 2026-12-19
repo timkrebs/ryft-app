@@ -8,7 +8,8 @@ struct DirectionLabeledField: View {
         let identifier: String
     }
 
-    private let title: LocalizedStringKey
+    private let title: Text
+    private var keyboard: UIKeyboardType = .default
     @Binding private var value: String
     private let readout: Text?
     private var prompt: Text?
@@ -18,7 +19,7 @@ struct DirectionLabeledField: View {
     @ScaledMetric(relativeTo: .caption) private var decimalTop = DirectionControlMetrics.fieldHeight - DirectionHeight.hitArea
 
     init(_ title: LocalizedStringKey, value: Binding<String>, prompt: Text? = nil, decimal: DecimalEntry? = nil, requestsFocus: Bool = false) {
-        self.title = title
+        self.title = Text(title, tableName: "Direction")
         readout = nil
         _value = value
         self.prompt = prompt
@@ -26,12 +27,19 @@ struct DirectionLabeledField: View {
         self.requestsFocus = requestsFocus
     }
 
+    init(label: Text, value: Binding<String>, keyboard: UIKeyboardType = .default) {
+        title = label
+        readout = nil
+        _value = value
+        self.keyboard = keyboard
+    }
+
     init(_ title: LocalizedStringKey, readout: String) {
         self.init(title, readout: Text(String(readout)))
     }
 
     init(_ title: LocalizedStringKey, readout: Text) {
-        self.title = title
+        self.title = Text(title, tableName: "Direction")
         self.readout = readout
         _value = .constant("")
     }
@@ -39,7 +47,7 @@ struct DirectionLabeledField: View {
     var body: some View {
         if let readout {
             field.accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(title, tableName: "Direction"))
+                .accessibilityLabel(title)
                 .accessibilityValue(readout)
         } else {
             field.onTapGesture { focused = true }
@@ -50,7 +58,7 @@ struct DirectionLabeledField: View {
     }
 
     private var field: some View {
-        let label = Text(title, tableName: "Direction")
+        let label = title
         let shape = RoundedRectangle(cornerRadius: DirectionRadius.field, style: .circular)
         return Group {
             if let decimal {
@@ -63,7 +71,7 @@ struct DirectionLabeledField: View {
                     if let readout {
                         readout.directionText(.button).foregroundStyle(DirectionColor.carbon)
                     } else {
-                        editor(label)
+                        editor(label, keyboard: keyboard)
                     }
                 }
                 .padding(.horizontal, DirectionControlMetrics.textInset)

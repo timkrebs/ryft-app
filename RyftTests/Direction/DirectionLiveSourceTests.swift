@@ -31,6 +31,9 @@ struct DirectionLiveSourceTests {
     @Test func measurementAdaptersDoNotLogHealthOrSourceValues() throws {
         let measurementAdapters = ["DirectionLiveMeasurements", "DirectionLiveSleep", "DirectionLiveDevices",
                                    "DirectionLiveEffort", "DirectionLiveTrain", "DirectionLiveTrainCatalog", "DirectionLiveWorkout",
+                                   "DirectionLiveHydration", "DirectionLiveHydrationSetup",
+                                   "DirectionLiveImportConfirm", "DirectionLiveImportMatches",
+                                   "DirectionLiveImport", "DirectionLiveImportFiles", "DirectionLiveImportMap", "DirectionLiveImportPreview",
                                    "DirectionLiveRefresh", "DirectionLiveSyncLine", "DirectionWelcomeCardStore"]
         for name in measurementAdapters {
             let file = try DirectionSources.file("Ryft/DirectionLive/" + name + ".swift")
@@ -57,6 +60,8 @@ struct DirectionLiveSourceTests {
         let viewLayer = try DirectionSources.direction().filter { !DirectionDebugOnlyRules.isDebugOnly($0.path) }
         let stateProperty = #"@State(?:\([^)]*\))?\s+(?:private\s+)?var\s+(\w+)"#
         let allowedLiveState: [String: Set<String>] = [
+            "DirectionLiveHydration.swift": ["surfaceID", "showing", "visible"],
+            "DirectionLiveImport.swift": ["detail", "matches"],
             "DirectionLiveRoot.swift": ["showsAccount", "showsDeveloperFlags", "sheet", "clockTick", "effort", "trainReads", "trainRetry", "activity",
                                         "checkInHistory", "refresh", "syncPresentation", "followsScoring", "visibleDay", "closedWelcome",
                                         "showsSyncLog", "pullHide"],
