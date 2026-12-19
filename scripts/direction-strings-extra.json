@@ -24,13 +24,57 @@
       "en": "Your access isn't active yet",
       "de": "Dein Zugang ist noch nicht aktiv"
     },
+    "activity_add" : {
+      "en" : "Add activity",
+      "de" : "Aktivität erfassen"
+    },
+    "activity_clear" : {
+      "en" : "Clear",
+      "de" : "Leeren"
+    },
     "activity_completed": {
       "en": "Completed",
       "de": "Abgeschlossen"
     },
+    "activity_distance" : {
+      "en" : "Distance (optional)",
+      "de" : "Distanz (optional)"
+    },
+    "activity_edit" : {
+      "en" : "Edit activity",
+      "de" : "Aktivität ändern"
+    },
+    "activity_effort" : {
+      "en" : "Perceived effort (optional)",
+      "de" : "Gefühlte Anstrengung (optional)"
+    },
+    "activity_end" : {
+      "en" : "End",
+      "de" : "Ende"
+    },
+    "activity_here" : {
+      "en" : "Add here anyway",
+      "de" : "Trotzdem hier erfassen"
+    },
+    "activity_log_train" : {
+      "en" : "Log in Train",
+      "de" : "Unter „Trainieren“ erfassen"
+    },
+    "activity_search" : {
+      "en" : "Search sports",
+      "de" : "Sportarten suchen"
+    },
     "activity_search_sample": {
       "en": "padel",
       "de": "padel"
+    },
+    "activity_sport" : {
+      "en" : "Sport",
+      "de" : "Sportart"
+    },
+    "activity_start" : {
+      "en" : "Start",
+      "de" : "Start"
     },
     "an_easy_day_helps_most": {
       "en": "An easy day helps most.",
@@ -63,6 +107,18 @@
     "back": {
       "en": "Back",
       "de": "Zurück"
+    },
+    "bedtime_turn_off" : {
+      "en" : "Turn off",
+      "de" : "Ausschalten"
+    },
+    "bedtime_turn_off_message" : {
+      "en" : "Your wake times, goal and wind-down are removed from this iPhone, and the bedtime reminder and the wake-up alarm stop.",
+      "de" : "Deine Weckzeiten, dein Ziel und die Zeit zum Abschalten werden von diesem iPhone gelöscht. Die Erinnerung an die Bettzeit und der Wecker sind dann aus."
+    },
+    "bedtime_turn_off_title" : {
+      "en" : "Turn off Bedtime and wake?",
+      "de" : "Bettzeit und Aufwachen ausschalten?"
     },
     "body_back": {
       "en": "Muscle groups, back view",
@@ -275,6 +331,10 @@
     "journal_entry_intro" : {
       "en" : "Your answers show what changes your mornings.",
       "de" : "Deine Antworten zeigen, was deinen Morgen beeinflusst."
+    },
+    "journal_keep_editing" : {
+      "en" : "Keep editing",
+      "de" : "Weiter bearbeiten"
     },
     "journal_last_seven_days" : {
       "en" : "Last 7 days",
@@ -540,9 +600,29 @@
       "en": "Workouts",
       "de": "Trainings"
     },
+    "log_out_title" : {
+      "en" : "Log out of RYFT?",
+      "de" : "Von RYFT abmelden?"
+    },
     "macro_grams": {
       "en": "%1$@ / %2$@ g",
       "de": "%1$@ / %2$@ g"
+    },
+    "misconfigured_https_only" : {
+      "en" : "(HTTPS only in Release)",
+      "de" : "(in Release-Builds nur HTTPS)"
+    },
+    "misconfigured_message" : {
+      "en" : "It’s missing %1$@. Install the latest version of RYFT.",
+      "de" : "%1$@ fehlt. Installiere die neueste Version von RYFT."
+    },
+    "misconfigured_message_plural" : {
+      "en" : "It’s missing %1$@. Install the latest version of RYFT.",
+      "de" : "%1$@ fehlen. Installiere die neueste Version von RYFT."
+    },
+    "misconfigured_title" : {
+      "en" : "This build is misconfigured",
+      "de" : "Diese Version ist falsch konfiguriert"
     },
     "next_day": {
       "en": "Next day",
@@ -562,7 +642,11 @@
     },
     "no_night_instruction": {
       "en": "Wear your device tonight, or check in for an estimate.",
-      "de": "Trag dein Gerät heute Nacht oder mach einen Check-in für eine Schätzung."
+      "de": "Trag dein Gerät heute Nacht oder mach den Check-in für eine Schätzung."
+    },
+    "no_night_wear_device": {
+      "en": "Wear your device tonight.",
+      "de": "Trag dein Gerät heute Nacht."
     },
     "omega_3": {
       "en": "Omega-3",
@@ -796,6 +880,14 @@
       "en": "Sort muscles",
       "de": "Muskeln sortieren"
     },
+    "splash_checking_account" : {
+      "en" : "Checking your account…",
+      "de" : "Dein Konto wird geprüft…"
+    },
+    "splash_mark" : {
+      "en" : "RYFT",
+      "de" : "RYFT"
+    },
     "spo2": {
       "en": "SpO₂",
       "de": "SpO₂"
@@ -827,6 +919,22 @@
     "switch_control": {
       "en": "Switch",
       "de": "Schalter"
+    },
+    "sync_banner_catching_up": {
+      "en": "Catching up",
+      "de": "Wird nachgeladen"
+    },
+    "sync_banner_catching_up_progress": {
+      "en": "Catching up %1$@",
+      "de": "Wird nachgeladen %1$@"
+    },
+    "sync_banner_offline": {
+      "en": "Offline",
+      "de": "Offline"
+    },
+    "sync_banner_retry": {
+      "en": "Couldn’t update · tap to try again",
+      "de": "Nicht aktualisiert · tippe zum Wiederholen"
     },
     "sync_banner_updating": {
       "en": "Updating",
@@ -875,6 +983,14 @@
     "time_in_bed" : {
       "en" : "Time in bed",
       "de" : "Zeit im Bett"
+    },
+    "today_updating_scores": {
+      "en": "Updating your scores",
+      "de": "Deine Werte werden aktualisiert"
+    },
+    "today_waiting_for_sleep": {
+      "en": "Waiting for last night’s sleep",
+      "de": "Warten auf die Schlafdaten der letzten Nacht"
     },
     "train_activity_effort": {
       "en": "RPE %1$@",
@@ -1008,6 +1124,26 @@
       "en": "Welcome to the RYFT beta",
       "de": "Willkommen in der RYFT Beta"
     },
+    "workout_exercise_list_hint": {
+      "en": "Shows all exercises.",
+      "de": "Zeigt alle Übungen."
+    },
+    "workout_open_exercise_hint": {
+      "en": "Opens this exercise.",
+      "de": "Öffnet diese Übung."
+    },
+    "workout_running_hint": {
+      "en": "Opens the workout.",
+      "de": "Öffnet das Workout."
+    },
+    "workout_running_label": {
+      "en": "Workout running, %1$@, %2$@.",
+      "de": "Workout läuft, %1$@, %2$@."
+    },
+    "workout_exercises_added": {
+      "en": "2 exercises added",
+      "de": "2 Übungen hinzugefügt"
+    },
     "workout_add": {
       "en": "Add",
       "de": "Hinzufügen"
@@ -1019,6 +1155,10 @@
     "workout_add_exercise": {
       "en": "Add exercise",
       "de": "Übung hinzufügen"
+    },
+    "workout_add_failed": {
+      "en": "Couldn’t add the exercises. Try again.",
+      "de": "Übungen konnten nicht hinzugefügt werden. Versuche es erneut."
     },
     "workout_add_set": {
       "en": "Add set",
@@ -1056,9 +1196,21 @@
       "en": "No exercise matches. Create it as a custom exercise.",
       "de": "Keine passende Übung. Lege eine eigene Übung an."
     },
+    "workout_catalog_no_results": {
+      "en": "No exercise matches.",
+      "de": "Keine passende Übung."
+    },
     "workout_catalog_offline": {
       "en": "Offline. Showing your saved exercise library.",
       "de": "Offline. Du siehst deine gespeicherten Übungen."
+    },
+    "workout_catalog_refresh_failed": {
+      "en": "Couldn’t refresh workout data.",
+      "de": "Die Workout-Daten konnten nicht aktualisiert werden."
+    },
+    "workout_catalog_unavailable": {
+      "en": "No exercises available.",
+      "de": "Es sind keine Übungen verfügbar."
     },
     "workout_character_count": {
       "en": "%lld of 500",
@@ -1275,6 +1427,10 @@
     "workout_paused": {
       "en": "Paused",
       "de": "Pausiert"
+    },
+    "workout_plan_estimated_info": {
+      "en": "%1$@ · %2$@ · about %3$lld min",
+      "de": "%1$@ · %2$@ · ca. %3$lld min"
     },
     "workout_plan_info": {
       "en": "%1$@ · %2$@",

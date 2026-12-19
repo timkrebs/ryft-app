@@ -83,7 +83,8 @@ struct DirectionReadStatus: View {
 
     var body: some View {
         let lastUpdate = syncHeader == nil && (keepsValues || unwired) ? data.staleSince : nil
-        if statusKey != nil || lastUpdate != nil || offersRetry {
+        let requestID = [DirectionScreenState.busy, .syncError, .pageError].contains(screen) ? data.requestID : nil
+        if statusKey != nil || lastUpdate != nil || offersRetry || requestID != nil {
             VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
                 if let key = statusKey {
                     Text(key, tableName: "Direction").directionText(.label)
@@ -100,7 +101,7 @@ struct DirectionReadStatus: View {
                 if offersRetry {
                     DirectionSecondaryButton("try_again", action: retry)
                 }
-                if let requestID = data.requestID, screen == .busy || screen == .syncError || screen == .pageError {
+                if let requestID {
                     Text(String(DirectionDetailFormat.text("request_id_value", requestID))).directionText(.caption)
                 }
             }
@@ -109,11 +110,12 @@ struct DirectionReadStatus: View {
     }
 
     private var offersRetry: Bool {
-        screen == .syncError || screen == .pageError || (screen == .offline && !unwired)
+        if syncHeader?.ownsStatus == true, screen == .offline || screen == .syncError { return false }
+        return screen == .syncError || screen == .pageError || (screen == .offline && !unwired)
     }
 
     private var statusKey: LocalizedStringKey? {
-        if syncHeader != nil, screen == .offline || screen == .syncError { return nil }
+        if syncHeader?.ownsStatus == true, screen == .offline || screen == .syncError { return nil }
         if syncHeader?.line != nil, screen == .loading { return nil }
         if keepsValues, screen == .loading || screen == .calibrating || screen == .empty || screen.usesNoDeviceFrames { return nil }
         return switch screen {

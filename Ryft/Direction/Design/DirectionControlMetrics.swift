@@ -68,6 +68,14 @@ enum DirectionControlMetrics {
     static let segmentTrackHeight = segmentHeight + 2 * segmentInset
     static let segmentHitInset = (DirectionHeight.hitArea - segmentHeight) / 2
 
+    // Confirmation sheets 253:3640, 253:3741 and 253:3853. Title padding plus the content stack gap.
+    static let confirmGap: CGFloat = 12
+    static let confirmTitleBottom: CGFloat = 8 + confirmGap
+    // A height detent excludes the frame's 34 pt home-indicator inset.
+    static let confirmDetent: CGFloat = 223 - 34
+    static let confirmMessageDetent: CGFloat = 352 - 34
+    static let dangerFill = DirectionColor.strain.opacity(36.0 / 255)
+
     // Sheet header 131:910–913.
     static let headerHeight: CGFloat = 76
     static let headerTitleTop: CGFloat = 28

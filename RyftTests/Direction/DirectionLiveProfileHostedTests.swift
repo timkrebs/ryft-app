@@ -199,14 +199,160 @@ struct DirectionLiveProfileHostedTests {
         try #require(rig.api.count("registerPush") == 1)
         try await hosted(rig, at: .account) { window in
             try await activate("logOut", in: window)
-            try await confirm("Log out", in: window)
+            let action = try await sheetAction("Log out", in: window)
+            try #require(action.activate())
+            action.activate()
             try await window.wait("Direction has signed out") { rig.auth.state == .signedOut }
         }
+        #expect(rig.client.signOutCount == 1)
         #expect(rig.api.count("deletePush") == 1)
         let relaunched = PushRegistrar(env: rig.env, apiStatus: APIStatus())
         await relaunched.refresh()
         await relaunched.signOut()
         #expect(rig.api.count("deletePush") == 1)
+    }
+
+    @Test func plainLogOutRechecksUploadsAndPresentsTheNewCount() async throws {
+        let rig = DirectionProfileTestRig(flags: [.designDirection: true, .activitiesManual: true])
+        await rig.ready()
+        rig.env.connectivityMonitor.update(true)
+        rig.env.uploader.gate = { _ in nil }
+        let hold = RequestHold()
+        rig.api.activitySource.beforeWrite = { await hold.wait() }
+        defer { hold.release() }
+        try await hosted(rig, at: .account) { window in
+            try await activate("logOut", in: window)
+            let action = try await sheetAction("Log out", in: window)
+            let end = rig.clock.now()
+            try #require(rig.env.activities.save(manual: ActivityDraft(sport: .yoga, start: end.addingTimeInterval(-900), end: end)) != nil)
+            try #require(rig.env.activities.saveSleep(day: DayFormat.string(from: end), bed: end.addingTimeInterval(-28_800), wake: end) != nil)
+            let count = rig.screens.profile.unconfirmedActivities
+            try #require(count == 2 && rig.screens.profile.sendFirst == .available)
+            try #require(action.activate())
+            try await window.wait("Upload warning after the plain sheet closes") { alert(in: window.host) != nil }
+            let warning = try #require(alert(in: window.host))
+            let expected = String(localized: "\(count) activities or nights haven't reached RYFT yet. Logging out deletes them from this iPhone.")
+            #expect(warning.message == expected)
+            #expect(warning.actions.contains { $0.title == String(localized: "Send first") })
+            #expect(warning.actions.contains { $0.title == String(localized: "Log out anyway") && $0.style == .destructive })
+            #expect(rig.auth.isSignedIn && rig.client.signOutCount == 0 && rig.screens.profile.unconfirmedActivities == count)
+        }
+    }
+
+    @Test func logOutConfirmationCannotSignOutTheNextAccount() async throws {
+        let rig = DirectionProfileTestRig(flags: [.designDirection: true])
+        await rig.ready()
+        let prompts = ProfilePrompts()
+        let owner = AccountBinding(rig.env)
+        // Keep A's presenter alive deliberately so we can exercise its button after the switch.
+        let page = Color.clear
+            .directionLogOutConfirmation(rig.screens.profile, prompts: prompts, isCurrent: { owner.isCurrent(in: rig.env) })
+            .environment(\.locale, rig.locale)
+        try await HostedWindow.run(width: 393, height: 852, page) { window in
+            prompts.confirmLogOut(rig.screens.profile)
+            let action = try await sheetAction("Log out", in: window)
+            try await rig.switchToB()
+            try #require(!owner.isCurrent(in: rig.env))
+            try #require(action.activate())
+            try await window.wait("A's sheet closes") { !prompts.showLogOutConfirm && window.presentedView == nil }
+            #expect(rig.client.signOutCount == 0 && rig.auth.isSignedIn && !rig.auth.isLeaving)
+        }
+    }
+
+    @Test func openingSignInMethodsDirectlyOmitsLogOutControls() async throws {
+        let rig = DirectionProfileTestRig(flags: [.designDirection: true], provider: "email")
+        await rig.ready()
+        try await hosted(rig, at: .account) { window in
+            try await activate("signInMethods", in: window)
+            try await window.wait("Sign-in methods from Account") {
+                window.presentedNodes()?.contains { $0.identifier == "signInMethods.addGoogle" } == true
+            }
+            try await window.waitForTransitions()
+            let nodes = try #require(window.presentedNodes())
+            let controls = [SignInMethodsID.logOutWarning, SignInMethodsID.logOutAnyway, SignInMethodsID.logOut]
+            #expect(Set(nodes.compactMap(\.identifier)).isDisjoint(with: controls))
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func signInMethodsPresentsOnlyTheMatchingLogOutPrompt(queued: Bool) async throws {
+        let rig = DirectionProfileTestRig(flags: [.designDirection: true, .activitiesManual: true], provider: "email")
+        await rig.ready()
+        try #require(rig.screens.profile.signInMethodMissing)
+        try await hosted(rig, at: .account) { window in
+            try await activate("logOut", in: window)
+            try await window.wait("Sign-in methods sheet opens") { window.presentedView != nil }
+            try await window.waitForTransitions()
+            let methods = try #require(window.presentedView)
+            try await window.wait("Email-only account gets the sign-in warning") {
+                window.nodes(in: methods).contains { $0.identifier == SignInMethodsID.logOutWarning }
+            }
+            #expect(window.nodes(in: methods).contains { $0.identifier == SignInMethodsID.logOutAnyway })
+
+            // Linking a method turns Log out anyway into Log out on the same sheet.
+            rig.client.methods.append(SignInMethod(provider: "apple", email: rig.session.user.email, addedAt: nil))
+            await rig.auth.loadSignInMethods()
+            try await window.wait("Log out from Sign-in methods") {
+                window.nodes(in: methods).contains { $0.identifier == SignInMethodsID.logOut }
+            }
+            if queued {
+                rig.env.connectivityMonitor.update(false)
+                let end = rig.clock.now()
+                try #require(rig.env.activities.save(manual: ActivityDraft(sport: .yoga, start: end.addingTimeInterval(-900), end: end)) != nil)
+            }
+            let logOut = try #require(window.nodes(in: methods).first { $0.identifier == SignInMethodsID.logOut })
+            try #require(logOut.activate())
+            if queued {
+                try await window.wait("System upload warning") { alert(in: window.host) != nil }
+                let warning = try #require(alert(in: window.host))
+                #expect(window.host.presentedViewController?.view === methods)
+                #expect(window.presentedView === warning.view)
+                #expect(warning.actions.contains { $0.style == .destructive })
+                #expect(rig.screens.profile.unconfirmedActivities == 1)
+            } else {
+                _ = try await sheetAction("Log out", in: window)
+                let sheet = try #require(window.presentedView)
+                let cancel = try #require(window.nodes(in: sheet).first { $0.identifier == "direction.confirm.cancel" })
+                try #require(cancel.activate())
+                try await window.wait("Only Sign-in methods remains") { window.host.presentedViewController?.presentedViewController == nil }
+                #expect(window.presentedView === methods)
+                #expect(window.nodes(in: methods).contains { $0.identifier == SignInMethodsID.logOut })
+            }
+            #expect(rig.auth.isSignedIn && rig.client.signOutCount == 0)
+        }
+    }
+
+    @Test func bedtimeOnlyTurnsOffAfterConfirmation() async throws {
+        let rig = DirectionProfileTestRig(flags: [.designDirection: true, .sleepPlanner: true])
+        await rig.ready()
+        let planner = rig.screens.bedtime
+        try #require(planner.commit(planner.draft, for: planner.owner))
+        let schedule = try #require(planner.schedule)
+        let page = DirectionProfilePage(.bedtime, profile: rig.input()).directionPresented().environment(\.locale, rig.locale)
+        try await HostedWindow.run(width: 393, height: 1500, page) { window in
+            try await activate("turnOffSchedule", in: window)
+            _ = try await sheetAction("Turn off", in: window)
+            let cancel = try #require(window.presentedNodes()?.first { $0.identifier == "direction.confirm.cancel" })
+            try #require(cancel.activate())
+            try await window.wait("Schedule retained") { window.presentedView == nil }
+            #expect(planner.schedule == schedule)
+            try await activate("turnOffSchedule", in: window)
+            let action = try await sheetAction("Turn off", in: window)
+            try #require(action.activate())
+            try await window.wait("Schedule removed") { planner.schedule == nil && window.presentedView == nil }
+            #expect(rig.input().live?.turnOffSchedule == nil)
+        }
+    }
+
+    private func sheetAction(_ title: String, in window: HostedWindow) async throws -> HostedWindow.Node {
+        func action() -> HostedWindow.Node? {
+            guard let sheet = window.presentedView else { return nil }
+            return window.nodes(in: sheet).first { $0.identifier == "direction.confirm.action" && $0.label == title }
+        }
+        try await window.wait("Direction confirmation for \(title)") { action() != nil }
+        try await window.waitForTransitions()
+        #expect(alert(in: window.host) == nil)
+        return try #require(action())
     }
 
     @Test func failedDeletionKeepsTheAccountAndShowsTheExistingFailure() async throws {

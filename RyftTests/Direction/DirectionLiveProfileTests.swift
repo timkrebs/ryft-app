@@ -398,7 +398,7 @@ final class DirectionProfileTestRig {
     let defaults: UserDefaults
     let store = TrainStore(inMemory: true)
     let notifier = MockNotifier()
-    let session = Session.preview(id: MockData.user.id, email: "a@example.test")
+    let session: Session
     let client: MockAuthClient
     let auth: AuthService
     let env: AppEnvironment
@@ -406,11 +406,13 @@ final class DirectionProfileTestRig {
     let screens: ScreenModels
     let train: TrainCoordinator
 
-    init(flags: [FeatureFlag: Bool] = [:], analyticsSink: AnalyticsSink = NoopAnalyticsSink(), welcomeOpen: Bool = false) {
+    init(flags: [FeatureFlag: Bool] = [:], analyticsSink: AnalyticsSink = NoopAnalyticsSink(), welcomeOpen: Bool = false,
+         provider: String = "apple") {
         guard let defaults = UserDefaults(suiteName: "ryft.test.direction.profile.\(UUID().uuidString)") else {
             preconditionFailure("Could not create the Direction profile defaults suite")
         }
         self.defaults = defaults
+        session = .preview(id: MockData.user.id, email: "a@example.test", provider: provider)
         client = MockAuthClient(session: session)
         auth = Self.auth(client: client, api: api, store: store, clock: clock, defaults: defaults)
         env = .test(api: api, clock: clock, notifier: notifier, auth: auth, flags: flags, analyticsSink: analyticsSink,
