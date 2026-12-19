@@ -74,7 +74,12 @@ struct DirectionNoDeviceToday: View {
             Text(title, tableName: "Direction").directionText(.cardTitle)
                 .offset(y: stacked ? 0 : -1)
             if !stacked { Spacer(minLength: 0) }
-            DirectionCheckInBadge(title: tag, minimumWidth: width)
+            Text(tag, tableName: "Direction").directionText(.microMedium)
+                .foregroundStyle(DirectionColor.muted)
+                .padding(.horizontal, DirectionControlMetrics.dotGap)
+                .frame(minWidth: width, minHeight: Metrics.badgeHeight)
+                .background(DirectionColor.cloud, in: Capsule())
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -150,7 +155,7 @@ struct DirectionNoDeviceToday: View {
 
     private func liveBody(_ input: DirectionNoDeviceReadings) -> some View {
         VStack(spacing: DirectionSpacing.cardGap) {
-            DirectionCheckInBanner(status: input.checkIn, identifier: "direction.noDevice")
+            liveBanner(input.checkIn)
             if checkedIn {
                 liveReadiness(input).directionRoute(.morningCheckIn, id: "direction.noDevice.readiness")
             } else {
@@ -177,6 +182,24 @@ struct DirectionNoDeviceToday: View {
             } else {
                 benefits.directionRoute(.devices, id: "direction.noDevice.devices")
             }
+        }
+    }
+
+    @ViewBuilder private func liveBanner(_ status: DirectionNoDeviceReadings.CheckIn) -> some View {
+        switch status {
+        case .due:
+            DirectionBannerRow(DirectionDetailFormat.text("morning_check_in", locale: locale),
+                               subtitle: DirectionDetailFormat.text("three_questions_duration", locale: locale, 20),
+                               icon: .sun, tint: DirectionColor.carbon, tile: DirectionDetailMetrics.sunTile,
+                               identifier: "direction.noDevice.banner", action: { open(.morningCheckIn) })
+        case .saved, .waiting:
+            DirectionBannerRow(DirectionDetailFormat.text(status == .saved ? "check_in_saved" : "check_in_queued"),
+                               subtitle: DirectionDetailFormat.text(status == .saved ? "your_estimate_uses_it_until_tomorrow_morning" : "check_in_queue_note"),
+                               icon: status == .saved ? .check : .clock, tint: DirectionColor.carbon,
+                               tile: DirectionColor.recovery.opacity(Metrics.savedTileOpacity), showsChevron: false,
+                               identifier: status == .saved ? "direction.noDevice.saved" : "direction.noDevice.waiting", action: nil)
+        case .unavailable, .skipped:
+            EmptyView()
         }
     }
 
@@ -246,7 +269,8 @@ struct DirectionNoDeviceToday: View {
     }
 
     private var sleepPill: some View {
-        DirectionAddSleepPill()
+        Text("add_sleep", tableName: "Direction").directionText(.labelStrong)
+            .frame(minWidth: Metrics.sleepActionWidth, minHeight: DirectionHeight.actionPill).background(DirectionColor.volt, in: Capsule())
     }
 
     private var benefits: some View {
@@ -267,55 +291,6 @@ struct DirectionNoDeviceToday: View {
     }
 }
 
-struct DirectionCheckInBanner: View {
-    let status: DirectionNoDeviceReadings.CheckIn
-    let identifier: String
-    @Environment(\.locale) private var locale
-    @Environment(\.directionOpen) private var open
-
-    var body: some View {
-        switch status {
-        case .due:
-            DirectionBannerRow(DirectionDetailFormat.text("morning_check_in", locale: locale),
-                               subtitle: DirectionDetailFormat.text("three_questions_duration", locale: locale, 20),
-                               icon: .sun, tint: DirectionColor.carbon, tile: DirectionDetailMetrics.sunTile,
-                               identifier: identifier + ".banner", action: { open(.morningCheckIn) })
-        case .saved, .waiting:
-            DirectionBannerRow(DirectionDetailFormat.text(status == .saved ? "check_in_saved" : "check_in_queued", locale: locale),
-                               subtitle: DirectionDetailFormat.text(status == .saved ? "your_estimate_uses_it_until_tomorrow_morning"
-                                   : "check_in_queue_note", locale: locale),
-                               icon: status == .saved ? .check : .clock, tint: DirectionColor.carbon,
-                               tile: DirectionColor.recovery.opacity(Metrics.savedTileOpacity), showsChevron: false,
-                               identifier: identifier + (status == .saved ? ".saved" : ".waiting"), action: nil)
-        case .unavailable, .skipped:
-            EmptyView()
-        }
-    }
-}
-
-struct DirectionCheckInBadge: View {
-    let title: LocalizedStringKey
-    let minimumWidth: CGFloat
-
-    var body: some View {
-        Text(title, tableName: "Direction").directionText(.microMedium)
-            .foregroundStyle(DirectionColor.muted)
-            .padding(.horizontal, DirectionControlMetrics.dotGap)
-            .frame(minWidth: minimumWidth, minHeight: Metrics.badgeHeight)
-            .background(DirectionColor.cloud, in: Capsule())
-            .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-struct DirectionAddSleepPill: View {
-    var body: some View {
-        Text("add_sleep", tableName: "Direction").directionText(.labelStrong)
-            .padding(.horizontal, DirectionSurfaceMetrics.iconGap)
-            .frame(minWidth: Metrics.sleepActionWidth, minHeight: DirectionHeight.actionPill)
-            .background(DirectionColor.volt, in: Capsule())
-    }
-}
-
 struct DirectionNoNightReadiness: View {
     let offersCheckIn: Bool
 
@@ -331,20 +306,6 @@ struct DirectionNoNightReadiness: View {
 }
 
 #if DEBUG
-#Preview("Morning check-in banner") {
-    VStack(spacing: DirectionSpacing.cardGap) {
-        DirectionCheckInBanner(status: .due, identifier: "direction.preview.checkIn")
-        DirectionCheckInBanner(status: .saved, identifier: "direction.preview.checkIn")
-    }
-    .padding()
-    .background(DirectionColor.cloud)
-    .directionPresented()
-}
-
-#Preview("Check-in estimate badge") { DirectionCheckInBadge(title: "estimate", minimumWidth: Metrics.estimateWidth).directionPresented() }
-
-#Preview("Add sleep pill") { DirectionAddSleepPill().directionPresented() }
-
 #Preview("Readiness without a night") { DirectionNoNightReadiness(offersCheckIn: true).directionPresented() }
 #Preview("Morning Today") { DirectionRoot(arguments: ["RYFT", "-DirectionStart", "app", "-DirectionScenario", "noDevice"]).directionPresented() }
 #Preview("Checked-in Today") { DirectionRoot(arguments: ["RYFT", "-DirectionStart", "app", "-DirectionScenario", "noDeviceCheckedIn"]).directionPresented() }

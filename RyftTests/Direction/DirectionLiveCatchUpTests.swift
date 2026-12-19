@@ -13,8 +13,12 @@ struct DirectionLiveCatchUpTests {
     private var shownAt: Date { newerRecord.addingTimeInterval(86_400) }
     private var day: String { DayFormat.string(from: shownAt) }
 
+    @Test func queuedUploadShowsWithoutPendingScores() {
+        #expect(banner(queued: true, status: status()) != nil)
+    }
+
     @Test func routineSyncDoesNotShowCatchUp() throws {
-        let state = stateWithSource()
+        let state = AppState(env: .test(clock: TestClock(now: shownAt)))
         let account = try #require(state.env.auth.accountID)
         var engine = SyncEngineState()
         engine.backfillDone = true
@@ -25,8 +29,9 @@ struct DirectionLiveCatchUpTests {
         #expect(DirectionLiveInputs(state: state, trackers: [], online: true, sync: sync).content.catchUp == nil)
     }
 
-    @Test func firstImportShowsWithoutAnActiveUpload() {
-        let state = stateWithSource()
+    @Test func firstImportShowsWithoutAnActiveUpload() throws {
+        let state = AppState(env: .test(clock: TestClock(now: shownAt)))
+        state.env.settings.devAPIURLOverride = "https://api.example.test"
         let sync = SyncService(env: state.env)
         #expect(!sync.isSyncing && !sync.engineState.backfillDone)
         #expect(DirectionLiveInputs(state: state, trackers: [], online: true, sync: sync).content.catchUp != nil)
@@ -34,106 +39,77 @@ struct DirectionLiveCatchUpTests {
         #expect(DirectionLiveInputs(state: state, trackers: [], online: true, sync: sync).content.catchUp == nil)
     }
 
+    @Test func pendingDaysShowWithoutHealthUpload() {
+        #expect(banner(status: status(pending: ["2026-08-06"])) != nil)
+    }
+
+    @Test func pendingTodayMustMatchTheShownDay() {
+        #expect(banner(status: status(scoring: .pending)) != nil)
+        #expect(banner(status: status(scoring: .pending, statusDay: "2026-08-06")) == nil)
+    }
+
     @Test func finishedWorkHidesBanner() {
         #expect(banner(status: status(latest: ["sleep": newerRecord])) == nil)
     }
 
-    @Test func pendingDaysAfterFirstImportDoNotBringBackTheBanner() throws {
-        let state = stateWithSource()
-        // Pending scores remain after the first import has finished.
+    @Test func scoredPushClearsOnlyTheDaysItConfirmed() throws {
+        let state = AppState(env: .test(clock: TestClock(now: shownAt)))
+        // The first import is done: only the pending days can hold the banner here.
         let account = try #require(state.env.auth.accountID)
         var engine = SyncEngineState()
         engine.backfillDone = true
         engine.save(account: account, defaults: state.env.defaults)
         let sync = SyncService(env: state.env)
         state.setSyncStatus(status(pending: [day, "2026-08-06"], scoring: .pending), askedAt: shownAt)
-        func input() -> DirectionLiveInputs {
-            DirectionLiveInputs(state: state, trackers: [], online: true, sync: sync)
+        func input() -> DirectionCatchUpData? {
+            DirectionLiveInputs(state: state, trackers: [], online: true, sync: sync).content.catchUp
         }
-        #expect(input().content.catchUp == nil && input().todayPending == .scoring)
+        #expect(input() != nil)
         sync.scored([day])
-        #expect(input().content.catchUp == nil && input().todayPending == nil)
+        #expect(input() != nil)
         sync.scored(["2026-08-06"])
-        #expect(input().content.catchUp == nil && input().todayPending == nil)
-    }
-
-    @Test(arguments: [ScoringState.pending, .waitingForSleep], [true, false])
-    func trackerWithoutValuesShowsOnlyTheShownDaysPendingState(scoring: ScoringState, matchesToday: Bool) async throws {
-        let state = stateWithSource()
-        let account = try #require(state.env.auth.accountID)
-        var engine = SyncEngineState()
-        engine.backfillDone = true
-        engine.save(account: account, defaults: state.env.defaults)
-        let sync = SyncService(env: state.env)
-        let statusDay = matchesToday ? day : "2026-08-06"
-        state.setSyncStatus(status(scoring: scoring, statusDay: statusDay), askedAt: shownAt)
-        let inputs = DirectionLiveInputs(state: state, trackers: [], online: true, sync: sync)
-        let message = scoring == .pending ? "Updating your scores" : "Waiting for last night’s sleep"
-        let tab = todayTab(todayData(), catchUp: inputs.content.catchUp, pending: inputs.todayPending)
-            .environment(\.directionSyncHeader, DirectionSyncHeader(line: .upToDate))
-        try await HostedWindow.run(width: 393, height: 852, tab) { window in
-            if matchesToday {
-                try await window.wait("the pending skeleton and its status") {
-                    node("direction.loading.today", in: window) != nil && window.node(message, exactly: true) != nil
-                }
-                #expect(window.node("No health data yet", exactly: true) == nil)
-            } else {
-                try await window.wait("the empty page") { window.node("No health data yet", exactly: true) != nil }
-                #expect(node("direction.loading.today", in: window) == nil)
-                #expect(window.node(message, exactly: true) == nil)
-            }
-            #expect(node(DirectionCatchUpBanner.identifier, in: window) == nil)
-        }
-    }
-
-    @Test func pendingDaysListKeepsTodayLoadingWithoutATodayStatus() {
-        let state = stateWithSource()
-        state.setSyncStatus(status(pending: [day], statusDay: "2026-08-06"), askedAt: shownAt)
-        let inputs = DirectionLiveInputs(state: state, trackers: [], online: true)
-        #expect(inputs.todayPending == .scoring)
-        #expect(inputs.content.catchUp == nil)
+        #expect(input() == nil)
     }
 
     @Test func offlineHidesBannerEvenWithUploadAndScoringWork() {
-        #expect(banner(screen: .offline, firstImport: true, status: status(scoring: .pending)) == nil)
+        #expect(banner(screen: .offline, queued: true, status: status(scoring: .pending)) == nil)
     }
 
     @Test(arguments: [DirectionScreenState.syncError, .busy])
     func syncErrorAndBusyWinOverCatchUp(screen: DirectionScreenState) {
-        #expect(banner(screen: screen, firstImport: true, status: status(scoring: .pending)) == nil)
+        #expect(banner(screen: screen, queued: true, status: status(scoring: .pending)) == nil)
     }
 
     @Test func syncedToUsesTheNewestRecordAcrossKinds() {
         let status = status(latest: ["workout": olderRecord, "sleep": newerRecord, "hr": olderRecord], scoring: .pending)
-        let input = banner(firstImport: true, status: status)
+        let input = banner(status: status)
         #expect(input?.syncedTo == newerRecord)
         #expect(input?.syncedTo != status.lastSyncAt)
     }
 
     @Test func timeIsOmittedWithoutAConfirmedRecord() throws {
-        let unread = try #require(banner(firstImport: true))
-        let empty = try #require(banner(firstImport: true, status: status()))
+        let unread = try #require(banner(queued: true))
+        let empty = try #require(banner(queued: true, status: status()))
         #expect(unread.syncedTo == nil)
         #expect(empty.syncedTo == nil)
     }
 
     @Test func fractionRequiresMeasuredBackfillProgress() {
         let progress = ImportProgress(step: .uploading, coveredDays: 45)
-        #expect(banner(firstImport: true, progress: progress)?.fraction == 0.5)
-        #expect(banner(firstImport: true)?.fraction == nil)
+        #expect(banner(queued: true, progress: progress)?.fraction == 0.5)
+        #expect(banner(queued: true)?.fraction == nil)
         #expect(banner(progress: progress) == nil)
     }
 
     @Test(arguments: [true, false])
-    func newerStatusWinsInBothArrivalOrders(olderFirst: Bool) {
-        let state = stateWithSource()
-        let sync = SyncService(env: state.env)
+    func newerStatusWinsInBothArrivalOrders(olderFirst: Bool) async throws {
+        let state = AppState(env: .test(clock: TestClock(now: shownAt)))
         let old = status(latest: ["sleep": olderRecord], scoring: .pending)
         let new = status(latest: ["sleep": newerRecord], scoring: .pending)
         let earlierAsk = shownAt
         let laterAsk = earlierAsk.addingTimeInterval(1)
         func catchUp() -> DirectionCatchUpData? {
-            DirectionLiveInputs(state: state, trackers: [], online: true, sync: sync).content.catchUp
+            DirectionLiveInputs(state: state, trackers: [], online: true).content.catchUp
         }
         if olderFirst {
             state.setSyncStatus(old, askedAt: earlierAsk)
@@ -145,17 +121,30 @@ struct DirectionLiveCatchUpTests {
             state.setSyncStatus(old, askedAt: earlierAsk)
         }
         #expect(catchUp()?.syncedTo == newerRecord)
+
+        let berlin = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let tab = todayTab(catchUp: catchUp()).environment(\.timeZone, berlin)
+        try await HostedWindow.run(width: 393, height: 852, tab) { window in
+            // 23:35 UTC on the last confirmed sample is 01:35 in Berlin, the next day. The sync attempt was an hour later.
+            try await window.wait("the latest confirmed sample in the phone time zone, in the one banner") {
+                let label = node(DirectionCatchUpBanner.identifier, in: window)?.label ?? ""
+                return label.hasPrefix("Data catching up, synced to ") && label.contains("Aug 8") && label.contains("1:35")
+            }
+        }
     }
 
     @Test func accountChangeClearsThePreviousAccountsTimestamp() {
-        let state = stateWithSource()
-        let sync = SyncService(env: state.env)
+        let state = AppState(env: .test(clock: TestClock(now: shownAt)))
         state.setSyncStatus(status(latest: ["sleep": newerRecord], scoring: .pending), askedAt: shownAt)
-        #expect(DirectionLiveInputs(state: state, trackers: [], online: true, sync: sync).content.catchUp?.syncedTo == newerRecord)
+        #expect(DirectionLiveInputs(state: state, trackers: [], online: true).content.catchUp?.syncedTo == newerRecord)
         state.accountWillChange(from: state.env.auth.accountID, to: "other-account", reason: nil)
-        // The account-change hook clears the server timestamp before auth publishes the new session.
-        // The engine still reports an unfinished first import at this point.
-        #expect(DirectionLiveInputs(state: state, trackers: [], online: true, sync: sync).content.catchUp == DirectionCatchUpData())
+        #expect(DirectionLiveInputs(state: state, trackers: [], online: true).content.catchUp == nil)
+    }
+
+    @Test func germanStringsArePresent() {
+        let german = Locale(identifier: "de_DE")
+        #expect(DirectionUnwiredNotice.localized("data_catching_up", locale: german) == "Daten werden nachgeladen")
+        #expect(DirectionUnwiredNotice.localized("synced_to", locale: german) == "Synchronisiert bis")
     }
 
     @Test(arguments: [true, false])
@@ -172,9 +161,12 @@ struct DirectionLiveCatchUpTests {
             let banner = try #require(nodes.first)
             #expect(nodes.count == 1)
             if measured {
-                #expect(banner.label == "Catching up 50%")
+                #expect(banner.label.hasPrefix("Data catching up, synced to "))
+                #expect(banner.label.contains("7 Aug"))
+                #expect(banner.label.contains("23:35"))
+                #expect(banner.label.contains("50%"))
             } else {
-                #expect(banner.label == "Catching up")
+                #expect(banner.label == "Data catching up")
             }
         }
     }
@@ -294,10 +286,10 @@ struct DirectionLiveCatchUpTests {
     }
 
     private func todayTab(_ today: DirectionTodayData? = nil, screen: DirectionScreenState = .device, catchUp: DirectionCatchUpData? = nil,
-                          staleSince: Date? = nil, locale: Locale = Locale(identifier: "en_US"), pending: DirectionTodayPending? = nil) -> some View {
+                          staleSince: Date? = nil, locale: Locale = Locale(identifier: "en_US")) -> some View {
         let fixture = DirectionDeviceFixtures.device
         let day = today.map { DirectionDayPages(today: $0, recovery: fixture.recoveryData, sleep: fixture.sleepData) }
-        let data = DirectionMeasurements(hasTracker: true, day: day, health: nil, showsEffort: false, effort: nil, todayPending: pending)
+        let data = DirectionMeasurements(hasTracker: true, day: day, health: nil, showsEffort: false, effort: nil)
         let read = DirectionUnwiredContent(day: fixture.day, calendar: DirectionDetailFormat.utcCalendar, staleSince: staleSince,
                                           requestID: nil, catchUp: catchUp)
         let state = DirectionShellState(screen: screen, loading: .none, busySecondsRemaining: 0,
@@ -323,15 +315,10 @@ struct DirectionLiveCatchUpTests {
         return host.sizeThatFits(in: CGSize(width: 393, height: 852)).width
     }
 
-    private func stateWithSource() -> AppState {
-        let state = AppState(env: .test(clock: TestClock(now: shownAt)))
-        state.env.settings.devAPIURLOverride = "https://api.example.test"
-        return state
-    }
-
-    private func banner(screen: DirectionScreenState = .device, firstImport: Bool = false,
+    private func banner(screen: DirectionScreenState = .device, queued: Bool = false,
                         status: SyncStatus? = nil, progress: ImportProgress? = nil) -> DirectionCatchUpData? {
-        DirectionLiveCatchUp.derive(screen: screen, firstImport: firstImport, status: status, importProgress: progress)
+        DirectionLiveCatchUp.derive(screen: screen, hasBacklog: queued, status: status, day: day,
+                                    scoringLedger: [:], importProgress: progress)
     }
 
     private func status(latest: [String: Date] = [:], pending: [String] = [],

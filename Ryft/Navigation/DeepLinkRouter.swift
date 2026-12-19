@@ -14,6 +14,8 @@ final class DeepLinkRouter {
     private let onboarding: OnboardingCoordinator?
     private let hydration: HydrationScanCoordinator?
     private(set) var pending: AppRoute?
+    /// Advances even when a route selects the tab that is already selected.
+    private(set) var navigationRevision = 0
     private var signedOutGeneration: Int?
     private var pendingOwner: AccountBinding?
     @ObservationIgnored private var flagWatch: ObservationWatch?
@@ -141,6 +143,7 @@ final class DeepLinkRouter {
             afterProfileDismissal = link
             return nil
         }
+        navigationRevision += 1
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: state.env.clock.now())
         switch link.available(hydration: state.env.flags.newest(.hydrationEnabled)) {

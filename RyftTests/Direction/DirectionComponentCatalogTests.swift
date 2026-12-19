@@ -28,23 +28,6 @@ struct DirectionComponentCatalogTests {
         for file in files { #expect(try DirectionSources.contains(#"#Preview\b"#, in: file.bare), "\(file.path)") }
     }
 
-    @Test func trackerNoNightPreviews() throws {
-        let screens = "Ryft/Direction/Screens"
-        let today = try DirectionSources.read("\(screens)/Today/DirectionToday.swift")
-        let noDevice = try DirectionSources.read("\(screens)/NoDevice/DirectionNoDeviceToday.swift")
-        let todayPreviews = try DirectionSources.slices(in: today, startingAt: #"#Preview\b"#)
-        let noDevicePreviews = try DirectionSources.slices(in: noDevice, startingAt: #"#Preview\b"#)
-        for component in ["DirectionTodayNoNightRecovery", "DirectionTodayNoNightSleep"] {
-            #expect(todayPreviews.contains { $0.bare.contains("\(component)(") }, "\(component) preview")
-        }
-        for component in ["DirectionCheckInBanner", "DirectionCheckInBadge", "DirectionAddSleepPill"] {
-            #expect(noDevicePreviews.contains { $0.bare.contains("\(component)(") }, "\(component) preview")
-        }
-        for status in ["due", "saved"] {
-            #expect(todayPreviews.contains { $0.bare.contains("trackerNoNightPreview(.init(checkIn: .\(status),") }, "\(status) Today preview")
-        }
-    }
-
     @Test func selectRowVariants() async throws {
         let variants = DirectionSelectSample.allCases
         #expect(variants.count == 8 && Set(variants).count == 8)

@@ -102,7 +102,6 @@ enum DirectionSyncStatus {
     /// Loading: updating, with the last sync.
     case updating(lastSync: DateComponents)
     case liveUpdating(syncedTo: Date?)
-    case todayPending(DirectionTodayPending)
     case calibrating(night: Int64, nights: Int64, day: Date)
     case syncError(lastSync: DateComponents)
     case offline(lastSync: DateComponents)
@@ -111,13 +110,8 @@ enum DirectionSyncStatus {
         switch self {
         case .calibrating: DirectionColor.sleep
         case .syncError: DirectionColor.strain
-        case .offline, .updating, .liveUpdating, .todayPending: DirectionColor.inactive
+        case .offline, .updating, .liveUpdating: DirectionColor.inactive
         }
-    }
-
-    var isTodayPending: Bool {
-        if case .todayPending = self { return true }
-        return false
     }
 
     func text(locale: Locale, timeZone: TimeZone = .current) -> String {
@@ -129,10 +123,6 @@ enum DirectionSyncStatus {
         case let .updating(lastSync): DirectionDetailFormat.text("updating_last_sync", DirectionDetailFormat.clock(lastSync))
         case let .liveUpdating(syncedTo):
             Self.updatingText(syncedTo: syncedTo, locale: locale, timeZone: timeZone)
-        case .todayPending(.scoring):
-            DirectionDetailFormat.text("today_updating_scores", locale: locale)
-        case .todayPending(.waitingForSleep):
-            DirectionDetailFormat.text("today_waiting_for_sleep", locale: locale)
         }
     }
 

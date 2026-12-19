@@ -51,16 +51,6 @@ enum DirectionTodayMetrics {
     static let rangeLead: CGFloat = 20
     static let rangeDot: CGFloat = 12
 
-    // 236:3055, 238:2546 and 236:3188. Tracker Today without a night.
-    static let noNightInset: CGFloat = 16
-    static let noNightTitleTop: CGFloat = 13
-    static let noNightTitleSlot: CGFloat = 31
-    static let noNightCopyGap: CGFloat = 6
-    static let estimateTitleSlot: CGFloat = 22
-    static let estimateScoreSlot: CGFloat = 91
-    static let noNightSleepHeight: CGFloat = 96
-    static let noNightSleepTitleSlot: CGFloat = 28
-
     // 116:687–768. Stage coordinates are relative to the exported 116:722 viewBox.
     static let cardInset: CGFloat = 18
     static let sleepTrailing: CGFloat = 19

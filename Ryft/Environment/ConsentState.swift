@@ -166,6 +166,12 @@ final class ConsentState {
         version.map { profileBodyVersions.contains($0) } ?? false
     }
 
+    /// API.md changelog, D337: the first published policy that names RYFT Age.
+    nonisolated static func namesRyftAge(_ version: String?) -> Bool {
+        guard let version, version.wholeMatch(of: #/[0-9]{4}-[0-9]{2}-[0-9]{2}/#) != nil else { return false }
+        return version >= "2026-12-01"
+    }
+
     /// API.md (D332): the policy versions whose text names the athlete status, an exact match (the platform's
     /// `NamesAthleteStatus`, empty until the January version). The contract lists none yet (`docs/API_REQUESTS.md`, CB10):
     /// each one is added here as it does. Empty, so a status `403 consent_required` never sends anyone to the consent screen.

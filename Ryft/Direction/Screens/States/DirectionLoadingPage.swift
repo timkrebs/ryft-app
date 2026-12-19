@@ -2,9 +2,7 @@ import SwiftUI
 
 struct DirectionLoadingPage: View {
     let screen: DirectionLoadingScreen
-    /// The status line and the Ryft Age placeholder's next update.
     let status: DirectionSyncStatus
-    var ageNextUpdate = 0
     let close: () -> Void
     @Environment(\.locale) private var locale
 
@@ -37,7 +35,7 @@ struct DirectionLoadingPage: View {
     }
 
     private var skeleton: DirectionSkeleton {
-        DirectionSkeleton(screen: screen, status: status, ageNextUpdate: ageNextUpdate)
+        DirectionSkeleton(screen: screen, status: status)
     }
 }
 

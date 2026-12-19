@@ -27,15 +27,6 @@ struct DirectionPackageCCaptureTests {
         case dayNotLoaded = "248-3509"
         case saveFailed = "248-3593"
 
-        case syncing = "236-2402"
-        case firstImport = "236-2560"
-        case syncOffline = "236-2717"
-        case syncFailed = "236-2872"
-        case trackerNoNight = "236-3031"
-        case trackerCheckedIn = "238-2528"
-
-        static let u1: [Self] = [.syncing, .firstImport, .syncOffline, .syncFailed, .trackerNoNight, .trackerCheckedIn]
-
         func key(language: String) -> String {
             self == .train && language == "de" ? "148-1774" : rawValue
         }
@@ -43,15 +34,6 @@ struct DirectionPackageCCaptureTests {
         @MainActor @ViewBuilder func view(locale: Locale) -> some View {
             let device = DirectionDeviceFixtures.device
             switch self {
-            case .syncing, .firstImport, .syncOffline, .syncFailed:
-                let studio = DirectionScenarioStore(options: .init(scenario: .device, start: .app))
-                DirectionAppShell(content: studio.content(.fixture(locale: locale)), state: studio.shellState, sheet: .constant(nil),
-                                  selection: .constant(.today), actions: studio.shellActions())
-                    .environment(\.directionSyncHeader, DirectionSyncHeader(line: syncLine(on: device.day),
-                                                                             now: { device.day.addingTimeInterval(9 * 3600) }))
-                    .directionPresented()
-            case .trackerNoNight, .trackerCheckedIn:
-                trackerToday(device)
             case .train, .checkedIn:
                 let studio = DirectionScenarioStore(options: .init(scenario: self == .train ? .device : .noDeviceCheckedIn, start: .app))
                 DirectionAppShell(content: studio.content(.fixture(locale: locale)), state: studio.shellState, sheet: .constant(nil),
@@ -85,35 +67,6 @@ struct DirectionPackageCCaptureTests {
                 DirectionJournalFixtures.entry(notice: "journal_save_failed", retry: {}, locale: locale)
             }
         }
-
-        private func syncLine(on day: Date) -> DirectionSyncLine {
-            let time = day.addingTimeInterval(7 * 3600 + 12 * 60)
-            return switch self {
-            case .syncing: .updating(lastSynced: time)
-            case .firstImport: .catchingUp(syncedTo: time, fraction: 0.42)
-            case .syncOffline: .offline(lastSynced: time)
-            case .syncFailed: .error(lastSynced: time)
-            default: .upToDate
-            }
-        }
-
-        @MainActor private func trackerToday(_ device: DirectionDeviceFixtures) -> some View {
-            let today = DirectionTodayData(day: device.day, recovery: nil, strain: Double(device.strain), strainTarget: 13.44...19.11,
-                                           hrv: device.hrv, hrvDelta: device.delta, comparisonDays: device.comparisonDays, hrvBars: device.barHeights,
-                                           night: .init(score: nil, duration: nil, bedBy: nil, ticks: [], stages: []))
-            let checkedIn = self == .trackerCheckedIn
-            let noNight = DirectionNoNightDay(checkIn: checkedIn ? .saved : .due, estimate: checkedIn ? 68 : nil)
-            let pages = DirectionDayPages(today: today, recovery: device.recoveryData, sleep: device.sleepData)
-            let health = device.healthData
-            let measurements = DirectionMeasurements(hasTracker: true, day: pages, health: health, showsEffort: false, effort: nil, noNight: noNight)
-            let read = DirectionUnwiredContent(day: device.day, calendar: DirectionDetailFormat.utcCalendar, staleSince: nil, requestID: nil)
-            let state = DirectionShellState(screen: .device, loading: .none, busySecondsRemaining: 0,
-                                            showsAnnouncement: false, showsWhatsNew: false, generation: 0)
-            return DirectionAppShell(unwired: read, state: state, sheet: .constant(nil), selection: .constant(.today),
-                                     profile: .constant(false), actions: DirectionShellActions(),
-                                     liveProfile: DirectionProfileStore().input(), measurements: measurements)
-                .directionPresented()
-        }
     }
 
     /// Opt-in: the env pair, or a local marker file `build/captures/r5/enabled` in this checkout (never on CI).
@@ -122,30 +75,14 @@ struct DirectionPackageCCaptureTests {
     nonisolated private static let enabled = ProcessInfo.processInfo.environment["RYFT_DIRECTION_C_SHOTS"] == "1"
         || FileManager.default.fileExists(atPath: localFolder.appendingPathComponent("enabled").path)
 
-    @Test(.enabled(if: enabled), arguments: Frame.allCases.filter { !Frame.u1.contains($0) }, ["en", "de"])
+    @Test(.enabled(if: enabled), arguments: Frame.allCases, ["en", "de"])
     func capture(_ frame: Frame, language: String) async throws {
         let path = ProcessInfo.processInfo.environment["RYFT_DIRECTION_C_SHOTS_DIR"] ?? Self.localFolder.path
-        try await render(frame, language: language, path: path)
-    }
-
-    nonisolated private static let u1Folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        .deletingLastPathComponent().appendingPathComponent("build/scratch/u1-shots", isDirectory: true)
-    nonisolated private static let u1Enabled = FileManager.default.fileExists(atPath: u1Folder.appendingPathComponent("enabled").path)
-
-    @Test(.enabled(if: u1Enabled), arguments: Frame.u1, ["en", "de"])
-    func captureN15N16(_ frame: Frame, language: String) async throws {
-        try await render(frame, language: language, path: Self.u1Folder.path)
-    }
-
-    private func render(_ frame: Frame, language: String, path: String) async throws {
         try #require(path.hasPrefix("/"), "The capture path must be absolute")
         let folder = URL(fileURLWithPath: path, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let locale = Locale(identifier: language == "de" ? "de_DE" : "en_US")
-        let content = frame.view(locale: locale)
-            .environment(\.locale, locale)
-            .transformEnvironment(\.timeZone) { if Frame.u1.contains(frame) { $0 = DirectionDetailFormat.utcCalendar.timeZone } }
-            .transformEnvironment(\.dynamicTypeSize) { if Frame.u1.contains(frame) { $0 = .large } }
+        let content = frame.view(locale: locale).environment(\.locale, locale)
         let insets = UIEdgeInsets(top: 59, left: 0, bottom: 34, right: 0)
         try await HostedWindow.run(width: 393, height: 852, deviceInsets: insets, content) { window in
             try await window.waitForTransitions()

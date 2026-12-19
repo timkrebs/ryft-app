@@ -7,7 +7,7 @@ enum DirectionSyncLine: Equatable {
     case upToDate
     case offline(lastSynced: Date?)
     case error(lastSynced: Date?)
-    /// The first import (`DirectionLiveCatchUp`).
+    /// A backlog, the first import or days the server still scores (`DirectionLiveCatchUp`).
     case catchingUp(syncedTo: Date?, fraction: Double?)
 
     enum Kind: Equatable {
@@ -33,7 +33,7 @@ enum DirectionSyncLine: Equatable {
         }
     }
 
-    /// The last available sync or imported record time.
+    /// The banner's "Synced to" time.
     var syncedTo: Date? {
         switch self {
         case .updating(let date), .offline(let date), .error(let date), .catchingUp(let date, _): date
@@ -42,33 +42,24 @@ enum DirectionSyncLine: Equatable {
         }
     }
 
-    func text(locale: Locale, timeZone: TimeZone, now: Date? = nil) -> String {
+    func text(locale: Locale, timeZone: TimeZone) -> String {
         switch self {
         case .updating(let lastSynced): Self.text("updating_last_sync", at: lastSynced, fallback: "sync_updating", locale: locale, timeZone: timeZone)
         case .synced(let date): Self.text("sync_synced_at", at: date, fallback: "sync_up_to_date", locale: locale, timeZone: timeZone)
         case .upToDate: DirectionUnwiredNotice.localized("sync_up_to_date", locale: locale)
-        case .offline(let lastSynced):
-            Self.text("offline_last_sync", at: lastSynced, fallback: "live_offline", locale: locale, timeZone: timeZone, now: now)
+        case .offline(let lastSynced): Self.text("offline_last_sync", at: lastSynced, fallback: "live_offline", locale: locale, timeZone: timeZone)
         case .error(let lastSynced):
             Self.text("update_failed_last_sync", at: lastSynced, fallback: "live_sync_error", locale: locale, timeZone: timeZone)
         case .catchingUp: DirectionUnwiredNotice.localized("data_catching_up", locale: locale)
         }
     }
 
-    private static func text(_ key: String, at date: Date?, fallback: String, locale: Locale, timeZone: TimeZone, now: Date? = nil) -> String {
+    private static func text(_ key: String, at date: Date?, fallback: String, locale: Locale, timeZone: TimeZone) -> String {
         guard let date else { return DirectionUnwiredNotice.localized(fallback, locale: locale) }
         let clock = Date.FormatStyle(locale: locale, timeZone: timeZone)
         let uses24Hours = locale.hourCycle == .zeroToTwentyThree || locale.hourCycle == .oneToTwentyFour
-        var style = uses24Hours ? clock.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)
+        let style = uses24Hours ? clock.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)
             : clock.hour(.defaultDigits(amPM: .abbreviated)).minute(.twoDigits)
-        if let now {
-            var calendar = Calendar(identifier: .gregorian)
-            calendar.timeZone = timeZone
-            if !calendar.isDate(date, inSameDayAs: now) {
-                style = style.month(.abbreviated).day()
-                if !calendar.isDate(date, equalTo: now, toGranularity: .year) { style = style.year() }
-            }
-        }
         return String(format: DirectionUnwiredNotice.localized(key, locale: locale), locale: locale, date.formatted(style))
     }
 }
@@ -92,7 +83,7 @@ struct DirectionSyncLinePresenter {
             if candidateSince == nil, line?.kind != .updating {
                 // A view first appearing in a settled state can display it immediately.
                 shown = line
-                if line?.banner != nil { shownSince = now }
+                if line?.kind == .offline || line?.kind == .error { shownSince = now }
             }
             candidateSince = now
         }
@@ -113,12 +104,9 @@ struct DirectionSyncLinePresenter {
 /// The live shell's settled sync state. Pages draw it only as their one banner (`DirectionSyncBannerSlot`).
 struct DirectionSyncHeader {
     let line: DirectionSyncLine?
-    var retry: () -> Void = {}
-    var hasPendingBanner = false
     var now: () -> Date = { .now }
 
     var banner: DirectionSyncLine? { line?.banner }
-    var ownsStatus: Bool { banner != nil || hasPendingBanner }
 }
 
 extension EnvironmentValues {
@@ -128,21 +116,13 @@ extension EnvironmentValues {
 /// The banner's place below a page title. Outside the live shell a Today fixture's catch-up still draws.
 struct DirectionSyncBannerSlot: View {
     @Environment(\.directionSyncHeader) private var syncHeader
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var fallback: DirectionCatchUpData?
     var edge: Edge.Set = .bottom
 
     var body: some View {
         let banner = syncHeader != nil ? syncHeader?.banner : fallback.map { DirectionSyncLine.catchingUp(syncedTo: $0.syncedTo, fraction: $0.fraction) }
-        // The live shell animates the banner from its own owner's state change (`updateSyncLine`). A view-level
-        // `.animation(value:)` here also animated the switch to another account inside the replaced shell, which left that
-        // shell's pushed page frozen on screen (account A's Apple Health rows under account B).
-        VStack(spacing: 0) {
-            if let banner {
-                DirectionCatchUpBanner(line: banner, retry: syncHeader?.retry ?? {}, now: syncHeader?.now ?? { .now })
-                    .padding(edge, DirectionSurfaceMetrics.iconGap)
-                    .transition(reduceMotion ? .identity : .offset(y: -DirectionSurfaceMetrics.iconGap).combined(with: .opacity))
-            }
+        if let banner {
+            DirectionCatchUpBanner(line: banner, now: syncHeader?.now ?? { .now }).padding(edge, DirectionSpacing.cardGap)
         }
     }
 }

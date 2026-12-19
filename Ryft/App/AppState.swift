@@ -48,9 +48,17 @@ final class AppState {
         get { AppTab.visible(tabSelection, structureV2: structureV2, nutrition: env.showsNutritionTab) }
         set { tabSelection = AppTab.visible(newValue, structureV2: structureV2, nutrition: env.showsNutritionTab) }
     }
-    private var tabSelection: AppTab
+    private var tabSelection: AppTab {
+        didSet { if oldValue == .profile, tabSelection != .profile, !showsProfile { profileBirthYearOwner = nil } }
+    }
     var structureV2: Bool { env.flags.isOn(.structureV2) }
-    var showsProfile = false
+    var showsProfile = false {
+        didSet { if !showsProfile { profileBirthYearOwner = nil } }
+    }
+    private var profileBirthYearOwner: AccountBinding?
+    var opensProfileAtBirthYear: Bool {
+        (showsProfile || selectedTab == .profile) && profileBirthYearOwner?.isCurrent(in: env) == true
+    }
     var showsQuickLog = false
     var quickLogDestination: QuickLogDestination?
     #if DEBUG
@@ -191,7 +199,10 @@ final class AppState {
         if tabSelection != visibleTab { tabSelection = visibleTab }
     }
 
-    func openProfile() {
+    func openProfile() { openProfile(editBirthYear: false) }
+
+    func openProfile(editBirthYear: Bool) {
+        profileBirthYearOwner = editBirthYear ? AccountBinding(env) : nil
         if structureV2 { showsProfile = true } else { selectedTab = .profile }
     }
 
@@ -297,6 +308,7 @@ final class AppState {
     /// A read of today, history, me, sync status, trends or insights is in flight. Stored, and set only
     /// when it changes: a journal's, config's or Train's read doesn't touch Today.
     private(set) var isLoading = false
+    private(set) var isLoadingProfile = false
 
     /// What Today's card and stale line depend on (`RefreshPolicy.inputs`): today's and history's
     /// states with their store times, and a final "signed out". Stored, replaced only when different;
@@ -310,10 +322,12 @@ final class AppState {
     private static let dayReads: [ReadResource] = [.today, .day, .activities]
 
     /// The read record or the days changed: recompute what Today shows from them, once, and publish
-    /// only what differs (a read that started changes nothing but `isLoading`).
+    /// only what differs (a read that started changes only the loading state).
     private func readsChanged(_ change: ReadScheduler.Change) {
         let loading = env.reads.inFlight.contains { Self.loadingResources.contains($0.resource) }
         if loading != isLoading { isLoading = loading }
+        let loadingProfile = env.reads.inFlight.contains(ReadKey(.me))
+        if loadingProfile != isLoadingProfile { isLoadingProfile = loadingProfile }
         guard change == .record else { return }
         let inputs = RefreshPolicy.inputs(resourceStates)
         if inputs != refreshInputs { refreshInputs = inputs }
@@ -655,8 +669,8 @@ final class AppState {
 
     /// `PATCH /v1/me`; a failure is the caller's to show (the setting's form, inline). An answer that arrives after a
     /// sign-out (another account, the Demo data switch) is dropped unwritten, as is one a change of the user begun
-    /// meanwhile may have overtaken. Returns `false` in those cases or when a learning change needs a fresh read and
-    /// the cache accepts none.
+    /// meanwhile may have overtaken. Returns `false` in those cases, when a learning change needs a fresh read and
+    /// the cache accepts none, and when the read after it shows other values than it sent (`Repository.PatchedUser`).
     @discardableResult
     func patchUser(_ patch: UserPatch) async throws -> Bool {
         try await patchUser(patch, begun: repository.userChange(), via: source)
@@ -666,6 +680,13 @@ final class AppState {
     /// sends it from a task of its own (`BodySettingsEditor`) sends it for that moment's account and platform, not the
     /// task's first turn's (the Demo data switch can come in between).
     func patchUser(_ patch: UserPatch, begun change: Repository.UserChange, via source: PlatformAPI) async throws -> Bool {
+        try await patchUserAnswer(patch, begun: change, via: source) == .stored
+    }
+
+    /// The same, saying what became of the answer: `differs` when a read of the user after it was accepted and doesn't
+    /// hold what it sent (`UserPatch.isHeld(by:)`), so the editor says so instead of "Saved." (PR #255 review, 1).
+    func patchUserAnswer(_ patch: UserPatch, begun change: Repository.UserChange,
+                         via source: PlatformAPI) async throws -> Repository.PatchedUser {
         // Sex and weight go only for the account and store they were asked for: one begun before a sign-out, another
         // account or the Demo data switch isn't sent. Other settings keep going to the platform they were begun on.
         if patch.carriesBodyDetails, !repository.isCurrent(change) { throw CancellationError() }
@@ -684,11 +705,12 @@ final class AppState {
             if user?.servesBodyFields != true { patch.goal = nil }
             patch.sex = nil
             patch.weightKg = nil
-            guard !patch.isEmpty else { return false }
+            guard !patch.isEmpty else { return .dropped }
         }
         // A value for sex or weight leaves only under a consent that covers it (#170, `ConsentState.coversBodyDetails`);
         // a clear always goes (D316).
         if patch.setsBodyDetails, !isDemo, !env.consent.coversBodyDetails(of: user) { throw BodyDetailsHeld() }
+        let fetchRevision = repository.userFetchRevision
         let patched: User
         if patch.setsBodyDetails || patch.goalDetail != nil, !isDemo {
             // The same check again at the transport boundary, right before each attempt leaves (after the bearer and App
@@ -719,8 +741,9 @@ final class AppState {
         } else {
             patched = try await source.patchMe(patch)
         }
-        return await repository.storePatchedUser(patched, asOf: change, changesRecognitionMemory: patch.recognitionMemory != nil,
-                                                 changesGoalDetail: patch.goalDetail != nil)
+        return await repository.storePatchedUser(patched, asOf: change, sentAtFetchRevision: fetchRevision,
+                                                 changesRecognitionMemory: patch.recognitionMemory != nil,
+                                                 changesGoalDetail: patch.goalDetail != nil, holds: patch.isHeld(by:))
     }
 
     enum RecognitionMemoryErasure: Equatable {
@@ -951,6 +974,22 @@ enum RefreshPolicy {
     private static func make(_ resource: ReadResource, _ s: ResourceState, _ error: ResourceError) -> RefreshIssue {
         RefreshIssue(reason: RefreshIssue.reason(for: error), resource: resource, dataFrom: s.fetchedAt,
                      failures: s.consecutiveFailures, error: error)
+    }
+}
+
+extension UserPatch {
+    /// `user` holds every value this change sets that a read of the user echoes as sent: the maximum heart rate, birth
+    /// year, baseline, sex and weight, and a manual value given up. Time zone, goal and learning aren't compared (the
+    /// platform derives or merges them).
+    func isHeld(by user: User) -> Bool {
+        if let maxHr, user.maxHr != maxHr { return false }
+        if maxHrManual == false, user.maxHrSource == .manual { return false }
+        if let birthYear, user.birthYear != birthYear { return false }
+        if let sleepBaseMin, user.sleepBaseMin != sleepBaseMin { return false }
+        if sleepBaseManual == false, user.sleepBaseSource == .manual { return false }
+        if let sex, user.sex != sex { return false }
+        if let weightKg, user.weightKg != weightKg { return false }
+        return true
     }
 }
 

@@ -40,7 +40,13 @@ private struct DirectionProfileContent: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
-    @State private var path: [DirectionProfileRoute]
+    private enum Destination: Hashable {
+        case more
+        case page(DirectionProfileRoute)
+    }
+
+    @State private var path: [Destination]
+    @State private var presentation: DirectionProfilePresentation?
     @State private var plus = false
     @State private var position = ScrollPosition(edge: .top)
     @State private var overviewHeight: CGFloat = 0
@@ -54,41 +60,40 @@ private struct DirectionProfileContent: View {
         self.profile = profile
         switch entry {
         case .top: _path = State(initialValue: [])
-        case let .path(routes): _path = State(initialValue: routes)
+        case let .path(routes): _path = State(initialValue: routes.map(Destination.page))
         }
     }
 
     var body: some View {
         NavigationStack(path: $path) {
-            VStack(spacing: metrics.contentTop) {
-                DirectionCoverHeader("profile", showsSync: true) {
-                    withTransaction(\.disablesAnimations, reduceMotion) { if let onClose { onClose() } else { dismiss() } }
-                }
-                GeometryReader { viewport in
-                    ScrollView {
-                        VStack(spacing: 0) {
-                            overview
-                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { overviewHeight = $0 }
-                            continuation
-                                .frame(minHeight: viewport.size.height, alignment: .top)
-                        }
-                        .padding(.horizontal, DirectionSpacing.cardPadding)
-                    }
-                    .scrollIndicators(.hidden)
-                    .scrollPosition($position)
-                    .directionPullToRefresh(.profile)
+            Group {
+                if profile.resources?.accountLoading == true {
+                    DirectionLoadingPage(screen: .profile, status: .liveUpdating(syncedTo: nil), close: close)
+                        .directionPullToRefresh(.profile)
+                } else {
+                    root
                 }
             }
-            .directionCoverSurface()
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: DirectionProfileRoute.self) { route in
-                DirectionProfilePage(route, profile: profile, push: push)
-                    .toolbar(.hidden, for: .navigationBar)
-                    .background { DirectionBackSwipe().allowsHitTesting(false) }
+            .navigationDestination(for: Destination.self) { destination in
+                Group {
+                    switch destination {
+                    case .more: more
+                    case let .page(route): DirectionProfilePage(route, profile: profile, push: push)
+                    }
+                }
+                .toolbar(.hidden, for: .navigationBar)
+                .background { DirectionBackSwipe().allowsHitTesting(false) }
             }
         }
+        .sheet(item: $presentation) { destination in
+            profile.resources?.destination(destination).directionPresented()
+        }
+        .task(id: profile.resources?.accountLoaded) {
+            if profile.resources?.accountLoaded == true { await profile.resources?.refreshHealthStatus() }
+        }
         .fullScreenCover(isPresented: $plus) {
-            DirectionRyftPlus(profile: profile)
+            DirectionRyftPlus(profile: profile, comingSoon: comingSoon.contains(.plus))
                 .environment(\.directionLoading, loading)
                 .modifier(DirectionHostControlsModifier())
                 .environment(\.directionHostControls, hostControls)
@@ -96,8 +101,62 @@ private struct DirectionProfileContent: View {
         }
     }
 
+    private var root: some View {
+        VStack(spacing: metrics.contentTop) {
+            DirectionCoverHeader("profile", showsSync: true, close: close)
+            GeometryReader { viewport in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        overview
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { overviewHeight = $0 }
+                        if profile.resources == nil {
+                            continuation.frame(minHeight: viewport.size.height, alignment: .top)
+                        }
+                    }
+                    .padding(.horizontal, DirectionSpacing.cardPadding)
+                }
+                .scrollIndicators(.hidden)
+                .scrollPosition($position)
+                .directionPullToRefresh(.profile)
+            }
+        }
+        .directionCoverSurface()
+    }
+
+    private var more: some View {
+        VStack(spacing: metrics.contentTop) {
+            DirectionCoverHeader("profile", showsSync: true, close: close)
+            ScrollView {
+                continuation.padding(.horizontal, DirectionSpacing.cardPadding)
+            }
+            .scrollIndicators(.hidden)
+            .directionPullToRefresh(.profile)
+        }
+        .directionCoverSurface()
+    }
+
+    private func close() {
+        withTransaction(\.disablesAnimations, reduceMotion) { if let onClose { onClose() } else { dismiss() } }
+    }
+
     private func push(_ route: DirectionProfileRoute) {
-        withTransaction(\.disablesAnimations, reduceMotion) { path.append(route) }
+        withTransaction(\.disablesAnimations, reduceMotion) { path.append(.page(route)) }
+    }
+
+    private func showMore() {
+        if profile.resources == nil {
+            scroll(to: overviewHeight)
+        } else {
+            withTransaction(\.disablesAnimations, reduceMotion) { path.append(.more) }
+        }
+    }
+
+    private func showOverview() {
+        if profile.resources == nil {
+            scroll(to: 0)
+        } else {
+            withTransaction(\.disablesAnimations, reduceMotion) { _ = path.popLast() }
+        }
     }
 
     private func scroll(to y: CGFloat) {
@@ -109,8 +168,8 @@ private struct DirectionProfileContent: View {
             identity
             banner(comingSoon: comingSoon.contains(.plus)).padding(.top, DirectionSpacing.cardGap)
             section("you", items: data.you)
-            section("general", items: data.general) { scroll(to: overviewHeight) }
-            Button { scroll(to: overviewHeight) } label: {
+            section("general", items: data.general, action: showMore)
+            Button(action: showMore) {
                 Color.clear.frame(height: metrics.moreHeight)
                     .padding(.top, metrics.moreTop)
                     .contentShape(Rectangle())
@@ -123,14 +182,9 @@ private struct DirectionProfileContent: View {
 
     private var continuation: some View {
         VStack(spacing: 0) {
-            section("data", items: data.data, first: true) { scroll(to: 0) }
+            section("data", items: data.data, first: true, action: showOverview)
             section("resources", items: data.resources)
             section("legal", items: data.legal)
-            #if DEBUG
-            if let developerFlags = profile.live?.developerFlags {
-                DirectionSecondaryButton("profile_feature_flags", action: developerFlags)
-            }
-            #endif
             DirectionSecondaryButton("log_out", action: profile.live?.logOut.run ?? logOut)
                 .disabled(profile.live?.logOut.disabled == true)
                 .accessibilityHint(Text(String(profile.live?.logOutHoldReason ?? "")))
@@ -153,7 +207,7 @@ private struct DirectionProfileContent: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(String(data.name)).directionText(.headline)
                         .frame(minHeight: metrics.identityNameSlot, alignment: .topLeading)
-                    if let status = data.syncStatus { DirectionDetailState(status, tint: DirectionColor.recovery, style: .caption) }
+                    if let status = data.syncStatus { DirectionDetailState(status, tint: DirectionColor.recovery, style: .caption, textColor: DirectionColor.muted) }
                 }
                 .padding(.top, metrics.identityNameTop - DirectionSpacing.controlPadding)
             }
@@ -164,17 +218,10 @@ private struct DirectionProfileContent: View {
     }
 
     private func banner(comingSoon: Bool) -> some View {
-        Group {
-            if comingSoon {
-                bannerFace(comingSoon: true)
-                    .accessibilityElement(children: .combine)
-            } else {
-                Button {
-                    withTransaction(\.disablesAnimations, reduceMotion) { plus = true }
-                } label: { bannerFace(comingSoon: false) }
-                    .buttonStyle(.plain)
-            }
-        }
+        Button {
+            withTransaction(\.disablesAnimations, reduceMotion) { plus = true }
+        } label: { bannerFace(comingSoon: comingSoon).contentShape(Rectangle()) }
+        .buttonStyle(.plain)
         .accessibilityIdentifier("direction.profile.plus")
     }
 
@@ -234,32 +281,54 @@ private struct DirectionProfileContent: View {
 
     private func row(_ item: DirectionProfileItem) -> some View {
         let formatted: String? = switch item.route {
+        case .goal where profile.resources?.accountLoaded == false: "—"
         case .bedtime where profile.live != nil: profile.live?.bedtimeSummary
         case .units: profile.live?.units
         case .bedtime:
             DirectionDetailFormat.text("sleep_time_range", DirectionDetailFormat.clock(minutes: settings.bedtime),
                                        DirectionDetailFormat.clock(minutes: settings.wake))
-        case .whatsNew where profile.live == nil: data.version.formatted(.number.served(digits: 1).locale(locale))
+        case .whatsNew: profile.releaseVersion
         default: nil
         }
         let (value, stateDot): (LocalizedStringKey?, Color?) = switch item.route {
         case .goal: (settings.goal?.summary, nil)
         case .units: (profile.live == nil ? "metric" : nil, nil)
         case .notifications:
-            if let enabled = profile.live == nil ? settings.notificationsEnabled : profile.live?.notificationsEnabled {
-                enabled ? ("on", DirectionColor.recovery) : ("off", DirectionColor.inactive)
-            } else { (nil, nil) }
-        case .appleHealth: profile.live == nil ? ("connected", DirectionColor.recovery) : (nil, nil)
+            if let enabled = profile.live?.notificationsEnabled {
+                (enabled ? "on" : "off", nil)
+            } else {
+                settings.notificationsEnabled ? ("on", DirectionColor.recovery) : ("off", DirectionColor.inactive)
+            }
+        case .appleHealth:
+            if let resources = profile.resources {
+                resources.appleHealthConnected ? ("connected", nil) : (nil, nil)
+            } else { ("connected", DirectionColor.recovery) }
         default: (nil, nil)
         }
+        let accessory: DirectionSettingsRow.DirectionAccessory
+        if let route = item.route {
+            accessory = .chevron { push(route) }
+        } else if let resources = profile.resources {
+            switch item.id {
+            case "rate_ryft": accessory = .chevron(resources.rate)
+            case "terms": accessory = .chevron { presentation = .terms }
+            case "licences": accessory = .chevron { presentation = .licences }
+            default: accessory = .readout
+            }
+        } else {
+            accessory = .chevron {}
+        }
         return DirectionSettingsRow(item.label, icon: item.icon, subtitle: item.route == .devices ? data.lastSync : nil,
-                                    value: value, formattedValue: formatted, stateDot: stateDot, tint: item.tint ?? DirectionColor.carbon,
-                                    tile: item.tint?.opacity(DirectionSurfaceMetrics.factorTileOpacity) ?? DirectionColor.cloud, accessory: .chevron {
-                                        if let route = item.route {
-                                            push(route)
-                                        }
-                                    })
+                                    value: value, formattedValue: formatted ?? appleHealthStatus(item), stateDot: stateDot,
+                                    tint: item.tint ?? DirectionColor.carbon,
+                                    tile: item.tint?.opacity(DirectionSurfaceMetrics.factorTileOpacity) ?? DirectionColor.cloud,
+                                    accessory: accessory)
             .accessibilityIdentifier("direction.profile.row." + item.id)
+    }
+
+    private func appleHealthStatus(_ item: DirectionProfileItem) -> String? {
+        guard item.route == .appleHealth, let resources = profile.resources, !resources.appleHealthConnected else { return nil }
+        return resources.appleHealthStatus ?? "—"
     }
 }
 

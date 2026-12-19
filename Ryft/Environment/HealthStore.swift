@@ -712,6 +712,11 @@ final class MockHealthStore: HealthStore, @unchecked Sendable {
         get { locked { _allowsWorkoutWrites } }
         set { locked { _allowsWorkoutWrites = newValue } }
     }
+    var beforeWorkoutWriteAccess: (@Sendable () async -> Void)? {
+        get { locked { _beforeWorkoutWriteAccess } }
+        set { locked { _beforeWorkoutWriteAccess = newValue } }
+    }
+
     var writeRequests: Int { locked { _writeRequests } }
     var savedWorkouts: [(sessionID: UUID, start: Date, end: Date)] { locked { _savedWorkouts } }
     /// Other sources' strength workouts.
@@ -719,6 +724,7 @@ final class MockHealthStore: HealthStore, @unchecked Sendable {
         get { locked { _otherWorkouts } }
         set { locked { _otherWorkouts = newValue } }
     }
+    private var _beforeWorkoutWriteAccess: (@Sendable () async -> Void)?
     private var _allowsWorkoutWrites = true
     private var _writeRequests = 0
     private var _savedWorkouts: [(sessionID: UUID, start: Date, end: Date)] = []
@@ -727,7 +733,8 @@ final class MockHealthStore: HealthStore, @unchecked Sendable {
     @MainActor var beforeWorkoutSave: (() async throws -> Void)?
 
     func requestWorkoutWriteAccess() async throws -> Bool {
-        locked {
+        await beforeWorkoutWriteAccess?()
+        return locked {
             _writeRequests += 1
             return _allowsWorkoutWrites
         }

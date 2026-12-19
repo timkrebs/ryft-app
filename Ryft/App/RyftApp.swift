@@ -329,6 +329,11 @@ struct RyftApp: App {
                 .onChange(of: state.lastUpdated) { _, _ in
                     Task(priority: .utility) { await screens.bedtime.refresh() }
                 }
+                // `sleep.planner` went off (or on again): the next pass takes the bedtime reminders and wake alarms off iOS
+                // (or sets them again from the saved choices).
+                .onChange(of: env.flags.isOn(.sleepPlanner)) { _, _ in
+                    Task(priority: .utility) { await screens.bedtime.refresh() }
+                }
             root
                 // GET /v1/config after the first frame, then whenever its ttl_sec (6 h) has
                 // passed; below the work the user waits for.
@@ -717,41 +722,23 @@ struct AppRootContent<SignedOut: View, Tabs: View, Gate: View>: View {
     }
     private var profileSheetUp: Bool { usesProfileSheet && state.showsProfile }
 
-    private func directionSplash(firstRun: Bool) -> some View {
-        DirectionSplash(delay: SplashSpec.captionDelay(firstRun: firstRun), fade: Theme.Motion.quick, sleep: env.clock.sleep(for:))
-            .transition(.opacity)
-    }
-
     var body: some View {
         ZStack {
             if !PlatformConfig.isComplete {
-                if direction {
-                    DirectionMisconfiguredBuild(missing: PlatformConfig.missing)
-                } else {
-                    MisconfiguredBuildView()
-                }
+                MisconfiguredBuildView()
             } else if settings.demoMode {
                 tabContent.transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
             } else {
                 // Nothing personal is built before there is a session. Every screen but the
                 // splash opens the launch barrier.
                 switch auth.state {
-                case .restoring:
-                    if direction {
-                        directionSplash(firstRun: false)
-                    } else {
-                        SplashView().transition(.opacity)
-                    }
+                case .restoring: SplashView().transition(.opacity)
                 case .signedOut:
                     signedOut()
                         .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
                 // The account's first run waits for the platform's answer: no flash of the tabs.
                 case .signedIn where waitsForDirectionAccount || onboarding.holdsFirstRun:
-                    if direction {
-                        directionSplash(firstRun: true)
-                    } else {
-                        SplashView(firstRun: true).transition(.opacity)
-                    }
+                    SplashView(firstRun: true).transition(.opacity)
                 case .signedIn where milestone != nil:
                     if let milestone {
                         gate(.directionMilestone(milestone, onboarding)).id(milestone)

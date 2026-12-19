@@ -59,12 +59,10 @@ struct DirectionBannerRow<Icon: View>: View {
                 } else {
                     Text(String(title)).directionText(.bodyMStrong)
                 }
-                if !subtitle.isEmpty {
-                    Text(String(subtitle)).directionText(.small).foregroundStyle(DirectionColor.muted)
-                }
+                Text(String(subtitle)).directionText(.small).foregroundStyle(DirectionColor.muted)
             }
             .padding(.top, DirectionSurfaceMetrics.bannerTextInset)
-            .frame(maxWidth: .infinity, minHeight: DirectionSurfaceMetrics.bannerTile, alignment: subtitle.isEmpty ? .leading : .topLeading)
+            .frame(maxWidth: .infinity, minHeight: DirectionSurfaceMetrics.bannerTile, alignment: .topLeading)
             if showsChevron { DirectionIconView(.right).accessibilityHidden(true) }
         }
     }
@@ -75,20 +73,16 @@ struct DirectionBannerSurface<Icon: View, Content: View>: View {
     private let tile: Color
     private let icon: Icon
     private let content: Content
-    private let stacked: Bool
 
-    init(tint: Color, tile: Color, stacked: Bool = false, @ViewBuilder icon: () -> Icon, @ViewBuilder content: () -> Content) {
+    init(tint: Color, tile: Color, @ViewBuilder icon: () -> Icon, @ViewBuilder content: () -> Content) {
         self.tint = tint
         self.tile = tile
-        self.stacked = stacked
         self.icon = icon()
         self.content = content()
     }
 
     var body: some View {
-        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: DirectionSurfaceMetrics.tileGap))
-            : AnyLayout(HStackLayout(spacing: DirectionSurfaceMetrics.tileGap))
-        layout {
+        HStack(spacing: DirectionSurfaceMetrics.tileGap) {
             icon
                 .foregroundStyle(tint)
                 .frame(width: DirectionSurfaceMetrics.bannerTile, height: DirectionSurfaceMetrics.bannerTile)

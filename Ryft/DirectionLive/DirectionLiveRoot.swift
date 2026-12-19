@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 /// The live Direction shell and the existing authentication, consent and workout presentations.
@@ -23,7 +24,7 @@ struct DirectionLiveRoot: View {
 struct DirectionLiveTabs: View {
     @Environment(\.appEnvironment) private var env
     var body: some View {
-        DirectionLiveShell().id(AccountBinding(env))
+        DirectionLiveShell().modifier(DirectionLiveAge()).id(AccountBinding(env))
     }
 }
 
@@ -36,20 +37,22 @@ private struct DirectionLiveShell: View {
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
     @Environment(\.openURL) private var openURL
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.requestReview) private var requestReview
+    @Environment(\.directionLiveAge) private var age
     @State private var sheet: DirectionShellSheet?
     @State private var clockTick = 0
     @State private var effort = DirectionLiveEffort()
+    @State private var workoutExport = DirectionLiveWorkoutExport()
     @State private var trainReads = DirectionLiveTrainReads()
     @State private var trainRetry = 0
-    @State private var activity: DirectionLiveActivity?
+    @State private var activity: AddActivityModel?
     @State private var checkInHistory: [RecoveryCheckin] = []
     @State private var refresh = DirectionLiveRefresh()
     @State private var syncPresentation = DirectionLiveSyncPresentation()
     @State private var followsScoring = false
     @State private var visibleDay = DirectionLiveDayPresentation()
+    @State private var fuelNavigationRevision: Int?
     @State private var closedWelcome = false
-    @State private var showsSyncLog = false
     #if DEBUG
     @State private var showsDeveloperFlags = false
     #endif
@@ -69,11 +72,12 @@ private struct DirectionLiveShell: View {
         let inputs = inputs
         if case .tabs(let screen) = inputs.scenario {
             ProfileAccountScope(model: screens.profile) { presentation in
-                let profile = DirectionLiveProfile(state: state, screens: screens, locale: locale,
-                                                   openSupportURL: { openURL($0) }, shareSyncLog: { showsSyncLog = true })
+                let profile = DirectionLiveProfile(state: state, screens: screens, locale: locale)
                 let input = profile.input(prompts: presentation.prompts, appIcons: DirectionAppIconPicker.system, policy: presentation.openPolicy,
                                           signInMethods: presentation.openSignInMethods,
-                                          developerFlags: actions.developerFlags, openHealth: { HealthLinks.open(with: openURL) })
+                                          developerFlags: actions.developerFlags, openHealth: { HealthLinks.open(with: openURL) },
+                                          rate: { requestReview() }, contact: { openURL($0) }, workoutExport: workoutExport,
+                                          syncLine: syncPresentation.line)
                 return tabs(inputs, screen: screen, profileInput: input)
             }
         }
@@ -84,33 +88,34 @@ private struct DirectionLiveShell: View {
         let dayBoundary = state.pickerDayBoundary
         let reads = DirectionLiveMeasurements(state: state, day: inputs.content.day, calendar: inputs.content.calendar, locale: locale)
         let hasTracker = DirectionLiveInputs.hasTracker(screens.devices.trackers)
+        let loadsCheckInOffer = reads.canRead && hasTracker && reads.checkInOfferConfigured && screens.recoveryCheckin.enabled
         let workout = hasTracker && env.recoveryCheckinEnabled ? reads.workout : nil
         let effortRead = workout.map {
             DirectionLiveEffort.WorkoutRead(workout: $0, fetchedAt: state.repository.detailFetchedAt(reads.key))
         }
         let rawLine = DirectionLiveSyncLine.current(state: state, screens: screens, online: connectivity.isOnline,
-                                                    working: followsScoring, refreshing: refresh.isRunning)
+                                                    working: refresh.isRunning || followsScoring)
         // The one banner's state: the routine line merged with a real catch-up (owner, 2026-12-15).
-        let bannerLine = refresh.isRunning ? rawLine : DirectionLiveSyncLine.merge(rawLine, catchUp: inputs.content.catchUp)
-        let updating = reads.canRead && rawLine?.kind == .updating
-        let health = visibleDay.resolveHealth(reads.health, key: reads.key, preserve: updating)
+        let bannerLine = DirectionLiveSyncLine.merge(rawLine, catchUp: inputs.content.catchUp)
+        let preserve = reads.canRead && rawLine?.kind == .updating
+        let health = visibleDay.resolveHealth(reads.health, key: reads.key, preserve: preserve)
         // My Focus (K1) reads the same health the Health tab shows, so the two never disagree.
         let measured = reads.pages(today: screens.today, brief: screens.coachBrief.brief, planner: screens.bedtime,
                                    recoveryCheckin: screens.recoveryCheckin, health: health, hasTracker: hasTracker)
-        let entries = DirectionLiveNoDevice(state: state, checkIn: screens.recoveryCheckin, planner: screens.bedtime, locale: locale)
-        let noNight = hasTracker ? entries.noNightToday(screens.today, day: reads.key) : nil
-        let day = visibleDay.resolve(measured, key: reads.key, preserve: updating && noNight == nil)
+        let day = visibleDay.resolve(measured, key: reads.key, preserve: preserve)
         let syncInput = DirectionLiveSyncPresentation.Input(line: bannerLine, key: reads.key, day: day.map(DirectionDayRevision.init))
+        let entries = DirectionLiveNoDevice(state: state, checkIn: screens.recoveryCheckin, planner: screens.bedtime, locale: locale)
         let journal = DirectionLiveJournal(store: screens.journal, notifications: screens.profileNotifications)
         let noDevice = hasTracker ? nil : entries.readings(day: inputs.content.day, calendar: inputs.content.calendar, history: checkInHistory)
+        let noNightData = reads.canRead && screens.today.content(recovery: nil).noNightData
         let measurements = DirectionMeasurements(hasTracker: hasTracker, day: day,
                                                  health: health, showsEffort: env.recoveryCheckinEnabled,
                                                  effort: effort.input(for: workout, from: reads),
-                                                 noDevice: noDevice, noNight: noNight, todayPending: inputs.todayPending,
+                                                 noDevice: noDevice, noNightData: noNightData,
                                                  closeWelcome: welcomeAction(owner: owner), entryPage: { route in
             guard owner.isCurrent(in: env), entries.canRead else { return nil }
             switch route {
-            case .morningCheckIn: return AnyView(entries.checkInPage(owner: owner, hasTracker: hasTracker))
+            case .morningCheckIn: return AnyView(entries.checkInPage(owner: owner))
             case .addSleep: return AnyView(entries.sleepPage(day: inputs.content.day, owner: owner))
             case .journal: return AnyView(DirectionLiveJournalPage(adapter: journal, isCurrentAccount: { journal.isCurrent(owner) }))
             default: return nil
@@ -121,24 +126,27 @@ private struct DirectionLiveShell: View {
         let trainLoad = trainAdapter.isCurrent && state.selectedTab == .strain ? TrainLoadID(read: trainAdapter.id, retry: trainRetry) : nil
         let pending: Set<DirectionLoadingScreen> = picker.status == .loading ? [.train, .trainLoad] : []
         let loading = DirectionLoading(run: 0, pending: pending, animatesPlaceholders: !pending.isEmpty, repeatsShimmer: true)
+        var comingSoon: Set<DirectionComingSoonArea> = [.fuel, .nutrition, .plus, .garmin]
+        if age?.visibility != .available { comingSoon.insert(.ryftAge) }
+        let navigationRevision = screens.router.navigationRevision
+        // Fuel without an app tab of its own shows over `selectedTab == .today`: Today's own reads and overlays wait.
+        let onFuel = fuelNavigationRevision == navigationRevision
+        let showsToday = state.selectedTab == .today && !onFuel
+        // screens.md §2.2: once per installed build after an update, on Today only, never over Profile.
+        let showsWhatsNew = env.directionWhatsNew.shouldShow() && showsToday && !state.showsProfile
         let shellState = DirectionShellState(screen: screen, loading: loading, busySecondsRemaining: inputs.busySeconds,
-                                             showsAnnouncement: false, showsWhatsNew: false, generation: 0,
-                                             comingSoon: [.fuel, .nutrition, .plus, .ryftAge, .garmin])
+                                             showsAnnouncement: false, showsWhatsNew: showsWhatsNew, generation: 0, comingSoon: comingSoon)
         let shell = DirectionAppShell(unwired: inputs.content, state: shellState, sheet: $sheet,
-                                      selection: Binding(get: { DirectionTab(appTab: state.selectedTab) }, set: select),
+                                      selection: Binding(get: {
+                                          onFuel ? .fuel : DirectionTab(appTab: state.selectedTab)
+                                      }, set: select),
                                       profile: Binding(get: { state.showsProfile || state.selectedTab == .profile }, set: showProfile),
                                       actions: actions, liveProfile: profileInput, measurements: measurements, train: picker,
-                                      workoutStart: env.flags.isOn(.trainEnabled) ? workoutStart : nil,
-                                      runningWorkout: DirectionLiveWorkout.pill(train: train, owner: owner, env: env, locale: locale))
-        let refreshPage = refreshAction(owner: owner, reads: reads, trainAdapter: trainAdapter)
-        let syncHeader = DirectionSyncHeader(line: reads.canRead ? syncPresentation.line : nil, retry: {
-            Task { await refreshPage(.today, {}) }
-        }, hasPendingBanner: reads.canRead && bannerLine?.banner != nil, now: env.clock.now)
-        let checkInRead = entries.statusReadID(owner: owner, hasTracker: hasTracker, today: screens.today, day: reads.key,
-                                              online: connectivity.isOnline)
+                                      workoutStart: env.flags.isOn(.trainEnabled) ? workoutStart : nil)
         let content = shell
-            .environment(\.directionSyncHeader, syncHeader)
-            .environment(\.directionRefresh, refreshPage)
+            .onChange(of: state.selectedTab) { _, _ in fuelNavigationRevision = nil }
+            .environment(\.directionSyncHeader, DirectionSyncHeader(line: reads.canRead ? syncPresentation.line : nil, now: env.clock.now))
+            .environment(\.directionRefresh, refreshAction(owner: owner, reads: reads, trainAdapter: trainAdapter))
             .onChange(of: syncInput, initial: true) { _, input in
                 visibleDay.remember(day, health: health, key: input.key)
                 updateSyncLine(input, owner: owner)
@@ -158,7 +166,7 @@ private struct DirectionLiveShell: View {
                 }
             }
             .safeAreaInset(edge: .top) {
-                if DirectionTab(appTab: state.selectedTab) == .today, state.selectedTab != .profile,
+                if DirectionTab(appTab: state.selectedTab) == .today, state.selectedTab != .profile, !onFuel,
                    !state.showsProfile, screens.push.showsPrePrompt {
                     let account = AccountBinding(env)
                     DirectionLiveNotifications(push: screens.push, isCurrent: {
@@ -174,10 +182,9 @@ private struct DirectionLiveShell: View {
                 guard reads.canRead, state.hasDataSource, hasTracker || state.selectedTab == .insights else { return }
                 _ = try? await state.dayDetail(for: reads.day)
             }
-            .task(id: checkInRead) {
-                guard let checkInRead else { return }
-                await entries.loadStatus(checkInRead, hasTracker: DirectionLiveInputs.hasTracker(screens.devices.trackers),
-                                         today: screens.today, online: connectivity.isOnline)
+            .task(id: !hasTracker && entries.canRead && connectivity.isOnline && env.recoveryCheckinEnabled ? reads.key : nil) {
+                guard !hasTracker, entries.canRead, owner.isCurrent(in: env) else { return }
+                await screens.recoveryCheckin.load()
             }
             .task(id: !hasTracker && entries.canRead && connectivity.isOnline && state.selectedTab == .today ? reads.key : nil) {
                 guard !hasTracker, entries.canRead, connectivity.isOnline, state.selectedTab == .today else { return }
@@ -208,7 +215,12 @@ private struct DirectionLiveShell: View {
                 if presenting { sheet = nil }
             }
         return appPresentations(content)
-            .coachBriefLoad(screens.coachBrief, state: state, active: hasTracker && state.selectedTab == .today)    }
+            .coachBriefLoad(screens.coachBrief, state: state, active: hasTracker && showsToday)
+            .task(id: loadsCheckInOffer ? screens.recoveryCheckin.today : nil) {
+                guard loadsCheckInOffer else { return }
+                await screens.recoveryCheckin.load()
+            }
+    }
 
     private func welcomeAction(owner: AccountBinding) -> (() -> Void)? {
         let store = DirectionWelcomeCardStore(accountID: owner.account, isDemo: owner.demo, settings: env.settings)
@@ -227,12 +239,7 @@ private struct DirectionLiveShell: View {
                     .directionPresented().presentedRoot()
             }
             .sheet(item: $activity) { model in
-                DirectionAddActivity { model.form(locale: locale) }
-                    .directionPresented().presentedRoot()
-            }
-            .sheet(isPresented: $showsSyncLog) {
-                ShareSheet(items: [screens.profile.syncDetails.diagnostics]) { showsSyncLog = false }
-                    .presentedRoot()
+                AddActivitySheet(model: model).presentedRoot()
             }
             .hydrationScanSurface()
             .environment(\.hydrationScan, screens.hydrationScan)
@@ -258,6 +265,8 @@ private struct DirectionLiveShell: View {
         #if DEBUG
         actions.developerFlags = { showsDeveloperFlags = true }
         #endif
+        // Close, Continue and the dimmed ground all settle What's new; the shell wraps this in the Reduce Motion transaction.
+        actions.settle = { if $0 == .whatsNew { env.directionWhatsNew.markSeen() } }
         return actions
     }
 
@@ -292,7 +301,7 @@ private struct DirectionLiveShell: View {
             } else if screens.myDay.isEnabled, screens.myDay.canAdd(on: adapter.reads.day) {
                 let model = screens.myDay.addActivityModel(on: adapter.reads.day)
                 model.sport = sport
-                activity = DirectionLiveActivity(model: model, env: env) { await train.quickStart(.auto) }
+                activity = model
             }
         }, resume: resume, retry: { if adapter.isCurrent { trainRetry += 1 } })
     }
@@ -305,10 +314,7 @@ private struct DirectionLiveShell: View {
     private func updateSyncLine(_ input: DirectionLiveSyncPresentation.Input? = nil, owner: AccountBinding) {
         guard owner.isCurrent(in: env), env.reads.ownsRecord, !env.auth.isLeaving, !env.auth.isDeletingAccount else { return }
         let now = env.clock.now()
-        // The banner's `banner` motion, for this owner only: an account switch replaces the shell without animating it.
-        let announcement = withAnimation(reduceMotion ? nil : .easeInOut(duration: DirectionSurfaceMetrics.syncBannerDuration)) {
-            if let input { syncPresentation.update(input, at: now) } else { syncPresentation.tick(at: now) }
-        }
+        let announcement = if let input { syncPresentation.update(input, at: now) } else { syncPresentation.tick(at: now) }
         guard let announcement else { return }
         let text = announcement.banner == nil ? announcement.text(locale: locale, timeZone: timeZone)
             : DirectionCatchUpBanner.spokenLabel(announcement, locale: locale, timeZone: timeZone, now: now)
@@ -344,8 +350,10 @@ private struct DirectionLiveShell: View {
 
     private func select(_ tab: DirectionTab) {
         let destination = tab.appTab
-        // The current app's feature visibility still owns selection, including the hidden Nutrition tab.
-        guard AppTab.visible(destination, structureV2: state.structureV2, nutrition: env.showsNutritionTab) == destination else { return }
+        // The Coming soon page is available even when the legacy Nutrition tab is hidden.
+        let visible = AppTab.visible(destination, structureV2: state.structureV2, nutrition: env.showsNutritionTab)
+        fuelNavigationRevision = tab == .fuel && destination != visible ? screens.router.navigationRevision : nil
+        guard destination == visible else { return }
         state.selectedTab = destination
     }
 

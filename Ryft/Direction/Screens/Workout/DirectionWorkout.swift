@@ -6,8 +6,6 @@ struct DirectionWorkout: View {
     private let summary: DirectionWorkoutSummaryData?
     private let actions: DirectionWorkoutActions
 
-    private let confirmationDelay: () async throws -> Void
-    @State private var confirmation: AddedConfirmation?
     @State private var sheet: DirectionWorkoutSheet?
     @State private var query = ""
     @State private var selected: [UUID] = []
@@ -21,9 +19,7 @@ struct DirectionWorkout: View {
 
     init(data: DirectionWorkoutData, catalog: DirectionWorkoutCatalog = .init(), summary: DirectionWorkoutSummaryData? = nil,
          actions: DirectionWorkoutActions = .init(), initialSheet: DirectionWorkoutSheet? = nil,
-         initialQuery: String = "", initialSelection: [UUID] = [],
-         confirmationDelay: @escaping () async throws -> Void = { try await Task.sleep(for: .seconds(3)) }) {
-        self.confirmationDelay = confirmationDelay
+         initialQuery: String = "", initialSelection: [UUID] = []) {
         self.data = data
         self.catalog = catalog
         self.summary = summary
@@ -45,7 +41,6 @@ struct DirectionWorkout: View {
                     } else {
                         workout(at: context.date)
                             .accessibilityHidden(sheet != nil)
-                            .allowsHitTesting(sheet == nil)
                             .transition(.opacity)
                         if let sheet {
                             DirectionWorkoutShade { dismiss(sheet) }.transition(.opacity)
@@ -59,32 +54,12 @@ struct DirectionWorkout: View {
             }
         }
         .directionCoverSurface()
-        .task(id: confirmation?.id) {
-            guard let confirmation, !Task.isCancelled else { return }
-            AccessibilityNotification.Announcement(confirmation.text).post()
-            try? await confirmationDelay()
-            guard !Task.isCancelled, self.confirmation?.id == confirmation.id else { return }
-            self.confirmation = nil
-        }
-        .onChange(of: catalog.rows.map(\.id), initial: true) { _, ids in
-            let available = Set(ids)
-            selected.removeAll { !available.contains($0) }
-        }
     }
 
     private func workout(at date: Date) -> some View {
         VStack(spacing: 0) {
             header
                 .padding(.horizontal, 14)
-            // Pinned under the header, as Today's sync banner: a long exercise can't push it below the fold (Codex review,
-            // owner round 2). Frame exception 1: no frame, the existing banner row.
-            if let confirmation {
-                DirectionBannerRow(confirmation.text, subtitle: "", icon: .check, tint: DirectionColor.strain, tile: DirectionQuickAddMetrics.warmTile,
-                                   showsChevron: false, identifier: "direction.workout.addedConfirmation", action: nil)
-                    .padding(.horizontal, 14)
-                    .padding(.top, 8)
-                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
-            }
             ScrollView {
                 VStack(spacing: 10) {
                     elapsed(at: date)
@@ -111,7 +86,6 @@ struct DirectionWorkout: View {
             }
             .animation(reduceMotion ? nil : .easeOut(duration: 0.28), value: data.focus != nil)
         }
-        .animation(reduceMotion ? nil : .easeInOut(duration: DirectionSurfaceMetrics.syncBannerDuration), value: confirmation?.id)
     }
 
     private var header: some View {
@@ -153,31 +127,25 @@ struct DirectionWorkout: View {
 
     @ViewBuilder private var strength: some View {
         HStack(spacing: 9) {
-            if let heartRate = data.heartRate {
-                DirectionMetricTile("workout_heart_rate", icon: .heart, value: String(heartRate), unit: "bpm", delta: "", state: nil)
-                    .accessibilityIdentifier("direction.workout.heartRate")
-            }
+            DirectionMetricTile("workout_heart_rate", icon: .heart, value: data.heartRate.map(String.init) ?? "—",
+                                unit: data.heartRate == nil ? "" : "bpm", delta: "", state: nil)
             DirectionMetricTile("workout_volume", icon: .dumbbell, value: DirectionWorkoutFormat.number(data.volume, locale: locale),
                                 unit: "kg", delta: "", state: nil)
-                .accessibilityIdentifier("direction.workout.volume")
         }
         if let exercise = data.current {
-            // Updated in place: a card rebuilt per exercise (`.id` with a push transition) left the new card's
-            // "Exercise n of N" dead to taps after a swipe (owner round 2, UI test).
-            DirectionWorkoutSetCard(exercise: exercise, total: data.exercises.count, sync: data.sync, actions: actions,
-                                    exerciseList: { open(.reorder) }, more: { open(.more) })
-            .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { drag in
-                guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
-                showNeighbour(drag.translation.width < 0 ? 1 : -1)
-            })
-            .accessibilityScrollAction { edge in
-                if edge == .leading { showNeighbour(-1) }
-                if edge == .trailing { showNeighbour(1) }
-            }
+            DirectionWorkoutSetCard(exercise: exercise, total: data.exercises.count, sync: data.sync, actions: actions) { open(.more) }
+                .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { drag in
+                    guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
+                    showNeighbour(drag.translation.width < 0 ? 1 : -1)
+                })
+                .accessibilityScrollAction { edge in
+                    if edge == .leading { showNeighbour(-1) }
+                    if edge == .trailing { showNeighbour(1) }
+                }
             if data.allDone {
                 allDone
             } else if let next = data.next {
-                Button { show(next.id) } label: {
+                Button { actions.show(next.id) } label: {
                     DirectionWorkoutRow(icon: .dumbbell, title: Text(String(next.title)),
                                         detail: Text(String(DirectionWorkoutFormat.text(next.sets.count == 1 ? "workout_next_set" : "workout_next_sets",
                                                                                  locale: locale, next.sets.count))),
@@ -185,44 +153,27 @@ struct DirectionWorkout: View {
                 }
                 .buttonStyle(.plain)
                 .background(DirectionColor.pure, in: RoundedRectangle(cornerRadius: 20))
-                .accessibilityIdentifier("direction.workout.nextExercise")
             }
         } else if sheet != .finish {
             empty
         }
-        // Undo first: its window is short and counting, and a later replace must not hide behind an earlier add's confirmation.
-        Group {
-            if let undo = data.undo {
-                DirectionCard {
-                    HStack {
-                        Text(String(undo)).directionText(.caption)
-                        Spacer()
-                        Button(action: actions.undo) { Text("workout_undo", tableName: "Direction").frame(minHeight: 44) }
-                    }
-                    .padding(.horizontal, 16)
+        if let undo = data.undo {
+            DirectionCard {
+                HStack {
+                    Text(String(undo)).directionText(.caption)
+                    Spacer()
+                    Button(action: actions.undo) { Text("workout_undo", tableName: "Direction").frame(minHeight: 44) }
                 }
+                .padding(.horizontal, 16)
             }
         }
     }
 
-    private struct AddedConfirmation: Identifiable {
-        let id = UUID()
-        let text: String
-    }
-
-    private var navigationActions: DirectionWorkoutActions {
-        var result = actions
-        result.show = show
-        return result
-    }
-
-    private func show(_ id: UUID) {
-        guard data.exercises.contains(where: { $0.id == id }) else { return }
-        actions.show(id)
-    }
-
     private func showNeighbour(_ step: Int) {
-        navigationActions.showNeighbour(step, in: data)
+        guard let current = data.current else { return }
+        let index = current.position - 1 + step
+        guard data.exercises.indices.contains(index) else { return }
+        actions.show(data.exercises[index].id)
     }
 
     private var empty: some View {
@@ -247,7 +198,7 @@ struct DirectionWorkout: View {
     }
 
     private var allDone: some View {
-        DirectionCard {
+        DirectionCard(radius: 20) {
             HStack(spacing: 12) {
                 DirectionIconView(.check, size: 18)
                     .frame(width: 36, height: 36)
@@ -272,7 +223,6 @@ struct DirectionWorkout: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityIdentifier("direction.workout.addAfterCompletion")
             }
             .padding(.horizontal, 14)
             .frame(minHeight: 60)
@@ -303,14 +253,15 @@ struct DirectionWorkout: View {
     }
 
     private var counts: String {
-        DirectionWorkoutFormat.counts(exercises: data.exercises.count, sets: data.checked, locale: locale)
+        DirectionWorkoutFormat.text("workout_counts", locale: locale, DirectionWorkoutFormat.exerciseCount(data.exercises.count, locale: locale),
+                                    DirectionWorkoutFormat.setCount(data.checked, locale: locale))
     }
 
     private func overlay(_ item: DirectionWorkoutSheet, at date: Date, height: CGFloat) -> some View {
         DirectionWorkoutOverlay(title(item), subtitle: item == .finish && data.canFinish
             ? Text(String(DirectionWorkoutFormat.text("workout_finish_detail", locale: locale, Int(max(0, data.elapsed(date)) / 60), counts))) : nil,
             height: min(height, sheetHeight(item)), dim: false, scrolling: item != .picker && item != .replace,
-            headerBottom: item == .finish && data.canFinish ? 24 : 16, contentBottom: item == .picker || item == .replace ? 0 : 8,
+            headerBottom: item == .finish && data.canFinish ? 24 : 16,
             close: { dismiss(item) }) {
                 sheetContent(item, date: date)
             }
@@ -319,11 +270,12 @@ struct DirectionWorkout: View {
     }
 
     private func sheetHeight(_ item: DirectionWorkoutSheet) -> CGFloat {
-        guard item == .picker || item == .replace else { return item.height(canFinish: data.canFinish) }
-        if catalog.showsLoading { return 513 }
-        let noticeHeight: CGFloat = catalog.offline || catalog.refreshFailed ? 28 : 0
-        if item == .picker, catalog.matching(query).isEmpty, selected.isEmpty { return 363 + noticeHeight }
-        return item.height(canFinish: data.canFinish) + noticeHeight
+        if item == .picker {
+            if catalog.loading && catalog.rows.isEmpty && !catalog.offline { return 513 }
+            if catalog.matching(query).isEmpty { return 363 }
+            return catalog.offline ? 674 : 646
+        }
+        return item.height(canFinish: data.canFinish)
     }
 
     @ViewBuilder private func sheetContent(_ item: DirectionWorkoutSheet, date: Date) -> some View {
@@ -340,18 +292,13 @@ struct DirectionWorkout: View {
             }
         case .picker, .replace:
             DirectionWorkoutPicker(catalog: catalog, replacing: item == .replace ? data.current : nil, query: $query,
-                                   selected: $selected, alsoChangePlan: $alsoChangePlan, addFailed: failed) { id in
+                                   selected: $selected, alsoChangePlan: $alsoChangePlan) { id in
                 guard let current = data.current else { return }
                 actions.replace(current.id, id, alsoChangePlan)
                 open(nil)
             } add: {
-                let count = actions.add(selected)
-                guard count > 0 else {
-                    failed = true
-                    return
-                }
+                actions.add(selected)
                 open(nil)
-                confirmation = AddedConfirmation(text: DirectionWorkoutFormat.text("workout_exercises_added", locale: locale, count))
             } custom: {
                 open(.custom)
             }
@@ -362,7 +309,7 @@ struct DirectionWorkout: View {
                 return true
             }
         case .reorder:
-            DirectionWorkoutReorder(exercises: data.exercises, actions: navigationActions) { open(nil) }
+            DirectionWorkoutReorder(exercises: data.exercises, actions: actions) { open(nil) }
         case .notes:
             notesSheet
         case .exerciseRest, .runningRest:
@@ -387,7 +334,6 @@ struct DirectionWorkout: View {
                 DirectionActionButton(title: "workout_discard", fill: DirectionColor.strain.opacity(0.14), ink: DirectionColor.carbon,
                                       action: discard)
                     .disabled(data.finishing)
-                    .accessibilityIdentifier("direction.workout.discardEmpty")
                 DirectionQuietButton("workout_keep_going") { open(nil) }
                     .accessibilityIdentifier("direction.workout.keepGoing")
             }

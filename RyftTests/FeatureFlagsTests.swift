@@ -57,7 +57,7 @@ struct FlagStoreTests {
         let flags = FlagStore(store: store, defaults: defaults)
         let off: Set<FeatureFlag> = [.nutritionEnabled, .nutritionRecognition, .plusEnabled, .pushEnabled, .appGlass, .designRyft, .designDirection,
                                      .todayRecommendation, .coachEnabled, .nutritionDiaryEnabled, .hydrationEnabled,
-                                     .activitiesRecording, .activityLiveHR, .activitiesManual, .trainImport, .connectGarmin, .connectSuunto]
+                                     .activitiesRecording, .activityLiveHR, .activitiesManual, .trainImport, .connectGarmin, .connectSuunto, .ageEnabled]
         #expect(Set(FeatureFlag.allCases.filter { !$0.compiledDefault }) == off)
         for flag in FeatureFlag.allCases {
             #expect(flags.isOn(flag) == (flag == .designDirection || flag.compiledDefault))

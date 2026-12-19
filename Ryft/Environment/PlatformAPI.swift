@@ -972,7 +972,16 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     }
     func insights() async throws -> [Insight] { try enter("insights"); return try await screens.insights() }
     func age() async throws -> RyftAge { try enter("age"); return try await screens.age() }
-    func recompute(from: Date, to: Date) async throws { try enter("recompute") }
+    #if DEBUG
+    var beforeRecompute: (@Sendable () async throws -> Void)?
+    #endif
+
+    func recompute(from: Date, to: Date) async throws {
+        #if DEBUG
+        try await beforeRecompute?()
+        #endif
+        try enter("recompute")
+    }
     func deleteMe() async throws -> AccountDeleted { try enter("deleteMe"); return try await screens.deleteMe() }
 
     // MARK: Train

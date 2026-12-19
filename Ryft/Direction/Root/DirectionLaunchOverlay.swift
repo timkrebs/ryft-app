@@ -41,7 +41,15 @@ struct DirectionLaunchOverlay: View {
         let side = mix(mix(metrics.initialSide, metrics.heldSide, growth), targetSize, travel)
         let radius = mix(mix(metrics.initialRadius, metrics.heldRadius, growth), targetSize / 2, travel)
         let ink = mix(mix(metrics.initialWordmark, metrics.heldWordmark, growth), metrics.finalWordmark, travel)
-        return DirectionLaunchTile(side: side, radius: radius, ink: ink, travel: travel)
+        let scale = ink / metrics.wordmarkInkWidth
+        return ZStack {
+            RoundedRectangle(cornerRadius: radius, style: .circular).fill(DirectionColor.volt)
+            DirectionWordmark().frame(width: DirectionWordmark.size.width * scale, height: DirectionWordmark.size.height * scale)
+                .opacity(1 - travel)
+            DirectionIconView(.plus, size: DirectionControlMetrics.quickAddIcon).opacity(travel)
+        }
+        .foregroundStyle(DirectionColor.carbon)
+        .frame(width: side, height: side)
     }
 }
 

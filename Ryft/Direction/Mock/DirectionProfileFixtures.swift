@@ -10,13 +10,7 @@ enum DirectionProfileFixtures {
     static let resources = [DirectionProfileItem(.whatsNew, .sparkle), .init(.scores, .info), .init(.help, .chat), .init(nil, .star, title: "rate_ryft")]
     static let legal = [DirectionProfileItem(.legal, .doc), .init(.legal, .doc, title: "terms"), .init(.legal, .book, title: "licences")]
 
-    static let features: [DirectionFeature] = [
-        .init(title: "coach_note", detail: "two_or_three_sentences_on_your_day_written_b", icon: .sparkle),
-        .init(title: "weekly_review", detail: "what_changed_and_why", icon: .calendar),
-        .init(title: "the_week_ahead", detail: "proposals_you_accept_or_decline", icon: .chart),
-        .init(title: "ask", detail: "questions_about_your_own_numbers", icon: .chat),
-        .init(title: "meal_capture", detail: "log_a_meal_from_a_photo", icon: .camera),
-    ]
+    static let features = DirectionFeature.ryftPlus
 
     static let birthYear = 1994
     static let weight = 78.0
@@ -47,9 +41,10 @@ enum DirectionProfileFixtures {
     static var data: DirectionProfileData {
         DirectionProfileData(you: you, general: general, data: dataItems, resources: resources, legal: legal, features: features,
                              birthYear: birthYear, weight: weight, heartRate: heartRate, sleepNeed: sleepNeed, reminder: reminder,
-                             windDownMinutes: windDownMinutes, syncTime: syncTime, sourceCount: sourceCount, version: version, build: build,
-                             policyDay: policyDay, healthReads: healthReads, requestID: DirectionStateFixtures.requestID,
-                             deviceID: "A81F-22C0", name: "Tim K.", initials: "TK", syncSources: "Apple Health, Garmin",
+                             windDownMinutes: windDownMinutes, syncTime: syncTime, sourceCount: sourceCount,
+                             prototype: .init(version: version, build: build, policyDay: policyDay, healthReads: healthReads,
+                                              requestID: DirectionStateFixtures.requestID, deviceID: "A81F-22C0"),
+                             name: "Tim K.", initials: "TK", syncSources: "Apple Health, Garmin",
                              email: "name@example.com", timeZone: "Europe/Berlin", signInProviders: "Apple, Google")
     }
 }

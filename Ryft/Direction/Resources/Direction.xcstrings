@@ -494,40 +494,6 @@
         }
       }
     },
-    "activity_add" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aktivität erfassen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add activity"
-          }
-        }
-      }
-    },
-    "activity_clear" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leeren"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clear"
-          }
-        }
-      }
-    },
     "activity_completed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -602,159 +568,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "activity_distance" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Distanz (optional)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Distance (optional)"
-          }
-        }
-      }
-    },
-    "activity_edit" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aktivität ändern"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit activity"
-          }
-        }
-      }
-    },
-    "activity_effort" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gefühlte Anstrengung (optional)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Perceived effort (optional)"
-          }
-        }
-      }
-    },
-    "activity_end" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ende"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "End"
-          }
-        }
-      }
-    },
-    "activity_here" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trotzdem hier erfassen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add here anyway"
-          }
-        }
-      }
-    },
-    "activity_log_train" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unter „Trainieren“ erfassen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Log in Train"
-          }
-        }
-      }
-    },
-    "activity_search" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sportarten suchen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Search sports"
-          }
-        }
-      }
-    },
-    "activity_sport" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sportart"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sport"
-          }
-        }
-      }
-    },
-    "activity_start" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Start"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Start"
           }
         }
       }
@@ -1037,6 +850,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "against your usual range"
+          }
+        }
+      }
+    },
+    "age_heart_zone_minutes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herzfrequenz-Zonenminuten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heart-zone minutes"
+          }
+        }
+      }
+    },
+    "age_older_than_calendar_age" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Jahre älter als dein Kalenderalter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ years older than your calendar age"
+          }
+        }
+      }
+    },
+    "age_same_as_calendar_age" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entspricht deinem Kalenderalter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same as your calendar age"
+          }
+        }
+      }
+    },
+    "age_sleep_regularity" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafregelmäßigkeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleep regularity"
           }
         }
       }
@@ -1591,57 +1472,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "bedtime_turn_off" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ausschalten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Turn off"
-          }
-        }
-      }
-    },
-    "bedtime_turn_off_message" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Weckzeiten, dein Ziel und die Zeit zum Abschalten werden von diesem iPhone gelöscht. Die Erinnerung an die Bettzeit und der Wecker sind dann aus."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your wake times, goal and wind-down are removed from this iPhone, and the bedtime reminder and the wake-up alarm stop."
-          }
-        }
-      }
-    },
-    "bedtime_turn_off_title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bettzeit und Aufwachen ausschalten?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Turn off Bedtime and wake?"
           }
         }
       }
@@ -2679,6 +2509,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Continue with Google"
+          }
+        }
+      }
+    },
+    "copy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy"
           }
         }
       }
@@ -5551,23 +5398,6 @@
         }
       }
     },
-    "journal_keep_editing" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Weiter bearbeiten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keep editing"
-          }
-        }
-      }
-    },
     "journal_last_seven_days" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7409,23 +7239,6 @@
         }
       }
     },
-    "log_out_title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Von RYFT abmelden?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Log out of RYFT?"
-          }
-        }
-      }
-    },
     "log_workouts_and_meals_in_seconds_ryft_sets_" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7711,74 +7524,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ min before bedtime"
-          }
-        }
-      }
-    },
-    "misconfigured_https_only" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "(in Release-Builds nur HTTPS)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "(HTTPS only in Release)"
-          }
-        }
-      }
-    },
-    "misconfigured_message" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ fehlt. Installiere die neueste Version von RYFT."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "It’s missing %1$@. Install the latest version of RYFT."
-          }
-        }
-      }
-    },
-    "misconfigured_message_plural" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ fehlen. Installiere die neueste Version von RYFT."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "It’s missing %1$@. Install the latest version of RYFT."
-          }
-        }
-      }
-    },
-    "misconfigured_title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Version ist falsch konfiguriert"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This build is misconfigured"
           }
         }
       }
@@ -8299,30 +8044,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trag dein Gerät heute Nacht oder mach den Check-in für eine Schätzung."
+            "value" : "Trag dein Gerät heute Nacht oder mach einen Check-in für eine Schätzung."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wear your device tonight, or check in for an estimate."
-          }
-        }
-      }
-    },
-    "no_night_wear_device" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trag dein Gerät heute Nacht."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wear your device tonight."
           }
         }
       }
@@ -9255,6 +8983,23 @@
         }
       }
     },
+    "plus_privacy_policy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenschutz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy Policy"
+          }
+        }
+      }
+    },
     "polar" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9527,6 +9272,23 @@
         }
       }
     },
+    "profile_build" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Build %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Build %1$@"
+          }
+        }
+      }
+    },
     "profile_details" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9710,6 +9472,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sync"
+          }
+        }
+      }
+    },
+    "profile_sync_date_and_time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "profile_synced_time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synced %1$@"
           }
         }
       }
@@ -10494,6 +10290,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reminder"
+          }
+        }
+      }
+    },
+    "renews_until_cancelled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bis zur Kündigung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renews until cancelled."
           }
         }
       }
@@ -11963,40 +11776,6 @@
         }
       }
     },
-    "splash_checking_account" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein Konto wird geprüft…"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Checking your account…"
-          }
-        }
-      }
-    },
-    "splash_mark" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "RYFT"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "RYFT"
-          }
-        }
-      }
-    },
     "spo2" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12486,74 +12265,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Switch"
-          }
-        }
-      }
-    },
-    "sync_banner_catching_up" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wird nachgeladen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Catching up"
-          }
-        }
-      }
-    },
-    "sync_banner_catching_up_progress" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wird nachgeladen %1$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Catching up %1$@"
-          }
-        }
-      }
-    },
-    "sync_banner_offline" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Offline"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Offline"
-          }
-        }
-      }
-    },
-    "sync_banner_retry" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nicht aktualisiert · tippe zum Wiederholen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t update · tap to try again"
           }
         }
       }
@@ -13193,40 +12904,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Today, %1$@"
-          }
-        }
-      }
-    },
-    "today_updating_scores" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Werte werden aktualisiert"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Updating your scores"
-          }
-        }
-      }
-    },
-    "today_waiting_for_sleep" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Warten auf die Schlafdaten der letzten Nacht"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Waiting for last night’s sleep"
           }
         }
       }
@@ -14693,23 +14370,6 @@
         }
       }
     },
-    "workout_add_failed" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Übungen konnten nicht hinzugefügt werden. Versuche es erneut."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t add the exercises. Try again."
-          }
-        }
-      }
-    },
     "workout_add_set" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14863,23 +14523,6 @@
         }
       }
     },
-    "workout_catalog_no_results" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine passende Übung."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No exercise matches."
-          }
-        }
-      }
-    },
     "workout_catalog_offline" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14893,40 +14536,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Offline. Showing your saved exercise library."
-          }
-        }
-      }
-    },
-    "workout_catalog_refresh_failed" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Workout-Daten konnten nicht aktualisiert werden."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t refresh workout data."
-          }
-        }
-      }
-    },
-    "workout_catalog_unavailable" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Es sind keine Übungen verfügbar."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No exercises available."
           }
         }
       }
@@ -15288,23 +14897,6 @@
         }
       }
     },
-    "workout_exercise_list_hint" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zeigt alle Übungen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shows all exercises."
-          }
-        }
-      }
-    },
     "workout_exercise_position" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15335,67 +14927,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rest for this exercise"
-          }
-        }
-      }
-    },
-    "workout_exercises_added" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@exercises@"
-          },
-          "substitutions" : {
-            "exercises" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg Übung hinzugefügt"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg Übungen hinzugefügt"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@exercises@"
-          },
-          "substitutions" : {
-            "exercises" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg exercise added"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg exercises added"
-                    }
-                  }
-                }
-              }
-            }
           }
         }
       }
@@ -15876,23 +15407,6 @@
         }
       }
     },
-    "workout_open_exercise_hint" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnet diese Übung."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opens this exercise."
-          }
-        }
-      }
-    },
     "workout_pace" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15940,23 +15454,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paused"
-          }
-        }
-      }
-    },
-    "workout_plan_estimated_info" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · %2$@ · ca. %3$lld min"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · %2$@ · about %3$lld min"
           }
         }
       }
@@ -16195,40 +15692,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Resume"
-          }
-        }
-      }
-    },
-    "workout_running_hint" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnet das Workout."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opens the workout."
-          }
-        }
-      }
-    },
-    "workout_running_label" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Workout läuft, %1$@, %2$@."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Workout running, %1$@, %2$@."
           }
         }
       }

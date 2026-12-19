@@ -11,12 +11,4 @@ enum DirectionLaunchMetrics {
     static let finalWordmark: CGFloat = 30
     // DirectionWordmark's 56.08 pt view box contains 54.57 pt of visible ink.
     static let wordmarkInkWidth: CGFloat = 54.57
-
-    // Splash and Misconfigured build (253:3890, 253:3908), measured from the held tile.
-    static let messageInset: CGFloat = 32
-    static let captionGap: CGFloat = 24
-    static let titleGap: CGFloat = 28
-    static let detailGap: CGFloat = 12
-    // The 264 pt stack in the 852 pt frame is centred 34 pt above the screen centre.
-    static let messageLift: CGFloat = 34
 }

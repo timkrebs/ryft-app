@@ -301,7 +301,7 @@ struct ReportProblemView: View {
 
     private var includedList: some View {
         VStack(alignment: .leading, spacing: ReportProblemLayout.includedSpacing) {
-            ForEach(included(about: model.context != nil), id: \.self) { item in
+            ForEach(Self.included(model), id: \.self) { item in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(verbatim: "•").accessibilityHidden(true)
                     Text(item).fixedSize(horizontal: false, vertical: true)
@@ -320,8 +320,9 @@ struct ReportProblemView: View {
         .padding(.bottom, ReportProblemLayout.includedBottom)
     }
 
-    /// "What's included": exactly what `FeedbackPayload` sends, in its order.
-    private func included(about context: Bool) -> [String] {
+    /// "What's included": exactly what `FeedbackPayload` sends, in its order (Direction's form lists the same).
+    static func included(_ model: ReportProblemModel) -> [String] {
+        let context = model.context != nil
         var rows = [
             String(localized: "App version and build"),
             String(localized: "Device model and iOS version"),

@@ -62,17 +62,21 @@ struct DirectionNutritionScore: View {
         }
     }
 
+    /// A value Fuel doesn't serve (Coming soon) reads "—", never a sample number.
+    private func optional(_ value: Int?) -> String {
+        value.map { format.integer($0, locale: locale) } ?? "—"
+    }
+
     private var targets: some View {
         let fuel = data.fuel
-        let amount = format.text("kcal_of_target", format.integer(fuel.eaten, locale: locale),
-                                 format.integer(fuel.burned, locale: locale))
+        let amount = format.text("kcal_of_target", optional(fuel.eaten), optional(fuel.burned))
         return DirectionDetailCard(height: metrics.targetsHeight) {
             DirectionDetailHeading("targets", note: amount).frame(minHeight: metrics.targetsHeader, alignment: .top)
             DirectionRulerGauge("targets", value: amount, fraction: data.targetFill, tint: DirectionColor.carbon, indicator: .fill)
             VStack(spacing: 0) {
                 ForEach(fuel.macros.indices, id: \.self) { index in
                     let macro = fuel.macros[index]
-                    DirectionMacroRow(macro.title, amount: format.text("macro_grams", macro.grams.formatted(), macro.goal.formatted()),
+                    DirectionMacroRow(macro.title, amount: format.text("macro_grams", optional(macro.grams), optional(macro.goal)),
                                       fraction: macro.fill, tint: macro.tint)
                         .frame(minHeight: metrics.macroRow)
                 }
@@ -82,8 +86,7 @@ struct DirectionNutritionScore: View {
 
     private var energy: some View {
         let value = format.text("energy_kcal", format.signed(data.energy, locale: locale))
-        let note = format.text("eaten_and_used_energy", format.integer(data.fuel.eaten, locale: locale),
-                               format.integer(data.fuel.burned, locale: locale))
+        let note = format.text("eaten_and_used_energy", optional(data.fuel.eaten), optional(data.fuel.burned))
         return DirectionDetailCard(height: metrics.energyHeight) {
             DirectionDetailHeading("net_energy").frame(minHeight: metrics.energyHeader, alignment: .top)
             HStack(alignment: .firstTextBaseline) {

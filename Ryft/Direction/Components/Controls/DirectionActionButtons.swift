@@ -11,7 +11,6 @@ struct DirectionActionButton: View {
     let action: () -> Void
     private let icon: DirectionIcon?
 
-    @Environment(\.directionSheetHitArea) private var hitArea
     @Environment(\.isEnabled) private var isEnabled
 
     init(title: LocalizedStringKey, fill: Color, ink: Color, bordered: Bool = false, quiet: Bool = false, action: @escaping () -> Void) {
@@ -43,7 +42,7 @@ struct DirectionActionButton: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, DirectionSpacing.controlPadding)
-                .frame(minWidth: hitArea, maxWidth: .infinity, minHeight: quiet ? max(hitArea, DirectionHeight.quietButton) : DirectionHeight.primaryButton)
+                .frame(minWidth: DirectionHeight.hitArea, maxWidth: .infinity, minHeight: quiet ? DirectionHeight.quietButton : DirectionHeight.primaryButton)
                 .background(fill, in: Capsule(style: .circular))
                 .overlay {
                     if bordered { Capsule(style: .circular).strokeBorder(DirectionColor.hairline, lineWidth: DirectionStroke.hairline) }

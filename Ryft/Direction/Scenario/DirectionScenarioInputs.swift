@@ -24,7 +24,7 @@ extension DirectionScenarioStore {
         DirectionShellActions(
             retry: { self.retryLoading($0) },
             countDown: { await self.countDownBusy() },
-            settle: { self.scenario = .device },
+            settle: { _ in self.scenario = .device },
             checkIn: { self.scenario = .noDeviceCheckedIn },
             finishEntry: { self.returnFromNoDeviceEntry(saved: $0) },
             dismissAnnouncement: dismissAnnouncement,

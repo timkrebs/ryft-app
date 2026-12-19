@@ -8,27 +8,27 @@ struct DirectionRecoveryDetail: View {
     private let calendar: Calendar
     private let readStatus: DirectionReadStatus?
     private let dayCaption: String?
-    private let noNight: DirectionNoNightDay?
+    private let noNightData: Bool
 
     init(data: DirectionRecoveryData, calendar: Calendar = DirectionDetailFormat.utcCalendar, readStatus: DirectionReadStatus? = nil,
-         dayCaption: String? = nil, noNight: DirectionNoNightDay? = nil) {
+         dayCaption: String? = nil, noNightData: Bool = false) {
         self.data = data
         self.calendar = calendar
         self.readStatus = readStatus
         self.dayCaption = dayCaption
-        self.noNight = noNight
+        self.noNightData = noNightData
     }
 
     var body: some View {
         let date = dayCaption ?? format.text("today_date", locale: locale, format.dayLabel(data.day, locale: locale, calendar: calendar))
         DirectionDetailPage("recovery", date: date, refresh: .recovery) {
             if let readStatus { readStatus }
-            if let title = data.briefingTitle, noNight == nil {
+            if let title = data.briefingTitle, !noNightData {
                 DirectionBannerRow(title, subtitle: data.briefingSubtitle ?? "", icon: .sun, tint: DirectionColor.carbon,
                                    tile: DirectionDetailMetrics.sunTile, showsChevron: false, action: nil)
             }
             Group {
-                if let noNight { DirectionNoNightRecovery(input: noNight) } else { score }
+                if noNightData { DirectionNoNightRecovery() } else { score }
             }.accessibilityIdentifier("direction.detail.recoveryDetail")
             driverRows
             if let rate = data.respiratoryRate {
@@ -135,29 +135,20 @@ struct DirectionRecoveryDetail: View {
 }
 
 struct DirectionNoNightRecovery: View {
-    let input: DirectionNoNightDay
-
     var body: some View {
-        if input.estimate != nil {
-            DirectionTodayNoNightRecovery(input: input, minimumHeight: DirectionDetailMetrics.scoreHeight)
-        } else {
-            DirectionDetailCard(height: DirectionDetailMetrics.scoreHeight) {
-                Text("recovery", tableName: "Direction").directionText(.bodyMStrong)
-                Text("no_night_data", tableName: "Direction").directionText(.cardTitle)
-                    .padding(.top, DirectionSpacing.cardGap)
-                Text(input.offersCheckIn ? "no_night_instruction" : "no_night_wear_device", tableName: "Direction")
-                    .directionText(.label)
-                    .foregroundStyle(DirectionColor.muted)
-            }
-            .accessibilityElement(children: .combine)
+        DirectionDetailCard(height: DirectionDetailMetrics.scoreHeight) {
+            Text("recovery", tableName: "Direction").directionText(.bodyMStrong)
+            Text("no_night_data", tableName: "Direction").directionText(.cardTitle)
+                .padding(.top, DirectionSpacing.cardGap)
+            Text("no_night_instruction", tableName: "Direction").directionText(.label)
+                .foregroundStyle(DirectionColor.muted)
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
 #if DEBUG
-#Preview("Recovery without a night") {
-    DirectionNoNightRecovery(input: .init(checkIn: .unavailable, estimate: nil)).directionPresented()
-}
+#Preview("Recovery without a night") { DirectionNoNightRecovery().directionPresented() }
 
 #Preview {
     DirectionRecoveryDetail(data: DirectionDeviceFixtures.device.recoveryData).directionPresented()

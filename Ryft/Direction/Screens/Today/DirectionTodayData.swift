@@ -122,21 +122,6 @@ struct DirectionTodayData {
     }
 }
 
-enum DirectionTodayPending: Equatable {
-    case scoring
-    case waitingForSleep
-}
-
-/// The status of a connected-device day for which the platform reports no wearable night, as 236:3031 and 238:2528 draw it.
-/// The live shell supplies it; `DirectionTodayNoNight` is the day's own offer rule.
-struct DirectionNoNightDay: Equatable {
-    let checkIn: DirectionNoDeviceReadings.CheckIn
-    let estimate: Int?
-    var enteredSleep: Duration?
-
-    var offersCheckIn: Bool { checkIn == .due }
-}
-
 /// What Today's actions do. The defaults do nothing.
 struct DirectionTodayActions {
     var dismissAnnouncement: () -> Void

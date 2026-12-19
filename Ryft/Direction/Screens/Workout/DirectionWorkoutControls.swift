@@ -5,17 +5,15 @@ struct DirectionWorkoutSetCard: View {
     private let total: Int
     private let sync: DirectionWorkoutSync
     private let actions: DirectionWorkoutActions
-    private let exerciseList: () -> Void
     private let more: () -> Void
     @Environment(\.locale) private var locale
 
     init(exercise: DirectionWorkoutExercise, total: Int, sync: DirectionWorkoutSync, actions: DirectionWorkoutActions,
-         exerciseList: @escaping () -> Void, more: @escaping () -> Void) {
+         more: @escaping () -> Void) {
         self.exercise = exercise
         self.total = total
         self.sync = sync
         self.actions = actions
-        self.exerciseList = exerciseList
         self.more = more
     }
 
@@ -55,18 +53,7 @@ struct DirectionWorkoutSetCard: View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(String(exercise.title)).directionText(.headline).accessibilityAddTraits(.isHeader)
-                // A tap gesture, not a Button: the card's swipe often starts on this line, and a Button that tracked that
-                // press stayed dead to taps after the swipe (owner round 2, UI test).
                 Text(String(subtitle)).directionText(.caption).foregroundStyle(DirectionColor.muted)
-                    .padding(.vertical, 16)
-                    .frame(minHeight: DirectionHeight.hitArea)
-                    .contentShape(Rectangle())
-                    .onTapGesture(perform: exerciseList)
-                    .padding(.vertical, -16)
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityAction(.default, exerciseList)
-                    .accessibilityIdentifier("direction.workout.exerciseList")
-                .accessibilityHint(Text("workout_exercise_list_hint", tableName: "Direction"))
             }
             .padding(.top, 2)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -141,7 +128,7 @@ struct DirectionWorkoutSetCard: View {
             Text(String(value)).directionText(.cardTitle)
                 .foregroundStyle(set.current || set.checked || active ? DirectionColor.carbon : DirectionColor.muted)
                 .frame(maxWidth: .infinity, minHeight: 36)
-                .background(active ? DirectionColor.volt.opacity(0.30) : set.current ? DirectionColor.pure : DirectionColor.cloud,
+                .background(active ? DirectionColor.volt.opacity(0.35) : set.current ? DirectionColor.pure : DirectionColor.cloud,
                             in: RoundedRectangle(cornerRadius: 12))
                 .overlay {
                     if set.current || active { RoundedRectangle(cornerRadius: 12).strokeBorder(DirectionColor.carbon, lineWidth: 1.5) }
@@ -152,7 +139,6 @@ struct DirectionWorkoutSetCard: View {
         .buttonStyle(.plain)
         .accessibilityLabel(Text(label, tableName: "Direction"))
         .accessibilityValue(Text(String(value)))
-        .accessibilityAddTraits(active ? .isSelected : [])
         .accessibilityIdentifier("direction.workout.set.\(field)")
     }
 
@@ -339,16 +325,6 @@ struct DirectionWorkoutTimedMetrics: View {
             tile("workout_distance", .run, timed.distance, "km")
             tile("workout_pace", .gauge, timed.pace, "/km")
         }
-        if let heartRate {
-            heartRateCard(heartRate)
-        }
-        HStack(spacing: 9) {
-            tile("workout_energy", .flame, timed.energy.map { DirectionDetailFormat.integer($0, locale: locale) }, "kcal")
-            tile("workout_steps", .walk, timed.steps.map { DirectionDetailFormat.integer($0, locale: locale) }, "")
-        }
-    }
-
-    private func heartRateCard(_ reading: Int) -> some View {
         DirectionCard {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
@@ -359,8 +335,8 @@ struct DirectionWorkoutTimedMetrics: View {
                 .frame(minHeight: 24)
                 HStack(alignment: .bottom, spacing: 8) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        DirectionMeasurementText(value: String(reading)).directionText(.scoreL)
-                        Text("workout_bpm", tableName: "Direction").directionText(.cardTitle)
+                        DirectionMeasurementText(value: heartRate.map(String.init)).directionText(.scoreL)
+                        if heartRate != nil { Text("workout_bpm", tableName: "Direction").directionText(.cardTitle) }
                     }
                     Spacer(minLength: 0)
                     if timed.heartRateSeries.count > 1 {
@@ -381,6 +357,10 @@ struct DirectionWorkoutTimedMetrics: View {
             .padding(.top, 12)
             .padding(.bottom, 8)
             .frame(minHeight: 196, alignment: .topLeading)
+        }
+        HStack(spacing: 9) {
+            tile("workout_energy", .flame, timed.energy.map { DirectionDetailFormat.integer($0, locale: locale) }, "kcal")
+            tile("workout_steps", .walk, timed.steps.map { DirectionDetailFormat.integer($0, locale: locale) }, "")
         }
     }
 

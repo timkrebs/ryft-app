@@ -70,7 +70,7 @@ final class Repository {
     @ObservationIgnored private var userChanges = 0
     /// The `GET /v1/me` answers stored so far (`store(fetchedUser:askedAt:)`), never reset: a `UserChange` taken before
     /// the last of them can't tell whether its own answer or that GET's user is newer (`store(plus:asOf:)`).
-    @ObservationIgnored private var fetchedUsers = 0
+    private var fetchedUsers = 0
     /// The latest GET whose write ticket committed in its original account and store.
     @ObservationIgnored private var acceptedUserRead: (scope: UserChange, askedAt: Date)?
     /// This process's own word that the server takes sex and weight (#170): a `GET /v1/me` with the key `goal`, stored, and
@@ -982,22 +982,56 @@ final class Repository {
         return change.binding.isCurrent(in: env) && change.store == s.epoch.store && change.epoch == s.epoch.current
     }
 
-    /// A learning change that overlaps a stored GET needs a read after the PATCH answered. The GET in flight may
-    /// already have read the user, even when it started in the same tick of the clock.
-    func storePatchedUser(_ user: User, asOf change: UserChange, changesRecognitionMemory: Bool,
-                          changesGoalDetail: Bool = false) async -> Bool {
-        let readsBack = changesRecognitionMemory && change.fetched != fetchedUsers
-            && isCurrent(change) && change.began == userChanges
-        let ticket = store(user: user, asOf: change, changesGoalDetail: changesGoalDetail)
+    var userFetchRevision: Int { fetchedUsers }
+
+    /// The PATCH confirmed settings before a GET still in flight could publish its snapshot.
+    /// Superseding also handles a GET started in the same clock tick.
+    func noteNotificationsSaved() -> Bool {
+        // The preferences reply is not a full User snapshot and does not invalidate other writes.
+        lastUserChange = now
+        return env.reads.supersede(ReadKey(.me))
+    }
+
+    /// What became of a `PATCH /v1/me` answer (`storePatchedUser`).
+    enum PatchedUser: Equatable, Sendable {
+        /// The account holds the change: its answer is stored, or a read of the user after it holds it.
+        case stored
+        /// A read of the user after the PATCH was accepted and holds other values than the change sent (another change
+        /// came after it on the platform): that user is what's stored and shown; the change isn't the account's.
+        case differs
+        /// Dropped unstored (another account or store, a change begun meanwhile), or no read after it was accepted.
+        case dropped
+    }
+
+    /// A GET accepted while the PATCH was out owns the current snapshot. Ask again after the PATCH
+    /// answers to learn whether the GET saw the write: the read-back's user is the account's, and only when it `holds`
+    /// the change is it stored (`differs` otherwise). A goal detail needs no second read: its answer is merged
+    /// into the fetched user field by field (`store(user:asOf:changesGoalDetail:)`). A learning change counts every GET
+    /// since `change` began, also one stored before the PATCH left: the store would keep that GET's setting.
+    func storePatchedUser(_ user: User, asOf change: UserChange, sentAtFetchRevision: Int,
+                          changesRecognitionMemory: Bool = false, changesGoalDetail: Bool = false,
+                          holds: (User) -> Bool = { _ in true }) async -> PatchedUser {
+        // Before any early return, whoever's answer it is (#170), as in `store(user:asOf:)`.
+        if !user.servesBodyFields { loseBodyFields() }
+        guard isCurrent(change) else { return .dropped }
+        let newerRead = fetchedUsers != (changesRecognitionMemory ? change.fetched : sentAtFetchRevision)
+        if changesGoalDetail || !newerRead || change.began != userChanges {
+            let dropped = (await store(user: user, asOf: change, changesGoalDetail: changesGoalDetail).committed()).dropped
+            return dropped ? .dropped : .stored
+        }
         let since = now
-        if readsBack { env.reads.supersede(ReadKey(.me)) }
-        guard !(await ticket.committed()).dropped else { return false }
-        guard readsBack else { return true }
-        guard isCurrent(change) else { return false }
-        let confirmed = (try? await readUserBack(since: since)) == true
-        guard isCurrent(change) else { return false }
-        if !confirmed { userMayDiffer() }
-        return confirmed
+        env.reads.supersede(ReadKey(.me))
+        // In a task of its own: the page that sent the PATCH may have stopped waiting and cancelled it (`SettingsWrite`),
+        // and its late answer still counts.
+        let confirmed = await Task { (try? await self.readUserBack(since: since)) == true }.value
+        guard isCurrent(change) else { return .dropped }
+        guard confirmed else {
+            userMayDiffer()
+            return .dropped
+        }
+        // An accepted read isn't the change saved: it may show a value set after this PATCH (PR #255 review, 1).
+        guard let read = self.user(), holds(read) else { return .differs }
+        return .stored
     }
 
     /// The platform's answer to this phone's change of the user, begun at `change`: written through as `store(user:)`
@@ -1020,6 +1054,8 @@ final class Repository {
         // The last GET (a cached one included) decides whether this server has the body fields: a PATCH answer doesn't.
         var user = user
         let cached = self.user()
+        // A goal answer merged into the cached user settles only the goal: a refresh that was owing stays owed.
+        let settlesUser = !(changesGoalDetail && cached != nil)
         if changesGoalDetail, let cached {
             // This edit owns only the fields the platform derives together.
             let patched = user
@@ -1040,7 +1076,7 @@ final class Repository {
         }
         user.plus = user.plus ?? cached?.plus
         noteUserChange()
-        userOutdated.remove(change.store)
+        if settlesUser { userOutdated.remove(change.store) }
         writtenThroughUser = (change.store, user)
         forget([.user])
         return submit(.user(user), at: change.epoch)
@@ -1086,7 +1122,8 @@ final class Repository {
 
     /// A change of the user may have gone through without its answer reaching this phone (none came, or the store dropped
     /// it), and RYFT couldn't be asked again (offline, or the question failed): the cached user may not be what the platform
-    /// holds. The next `refreshUser(mode: .ifStale)` asks, fresh or not; the next user stored in this store ends it.
+    /// holds. The next `refreshUser(mode: .ifStale)` asks, fresh or not; the next whole user stored in this store ends it
+    /// (a goal answer merged into the cached one doesn't).
     func userMayDiffer() {
         userOutdated.insert(store.epoch.store)
     }
@@ -1125,13 +1162,17 @@ final class Repository {
     }
 
     /// The scheduler uses the first caller's store callback, so each GET that stores a user records its acceptance.
-    func acceptFetchedUser(_ user: User, askedAt: Date, settles: Bool = true) async {
+    /// Returns whether the answer was committed to the account, store and epoch it was asked for: false when it was
+    /// dropped (a change of the user since it was asked, `store(fetchedUser:askedAt:)`) or the scope changed meanwhile.
+    @discardableResult
+    func acceptFetchedUser(_ user: User, askedAt: Date, settles: Bool = true) async -> Bool {
         let scope = userChange()
         let generation = accountGeneration
         let ticket = store(fetchedUser: user, askedAt: askedAt, settles: settles)
-        guard !(await ticket.committed()).dropped, generation == accountGeneration, isCurrent(scope) else { return }
-        if let accepted = acceptedUserRead, accepted.scope.fetched > scope.fetched { return }
+        guard !(await ticket.committed()).dropped, generation == accountGeneration, isCurrent(scope) else { return false }
+        if let accepted = acceptedUserRead, accepted.scope.fetched > scope.fetched { return true }
         acceptedUserRead = (scope, askedAt)
+        return true
     }
 
     @discardableResult
