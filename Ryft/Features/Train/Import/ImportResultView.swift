@@ -7,26 +7,18 @@ import SwiftUI
 struct ImportResultView: View {
     @Bindable var model: ImportFlowModel
 
-    @State private var showsRejected = false
-    @State private var showsDuplicates = false
-    /// The lead word: 20 Light, growing with Dynamic Type like `.title3` (Report a problem's headline).
-    @ScaledMetric(relativeTo: .title3) private var leadSize: CGFloat = ImportLayout.leadSize
-
-    private var job: ImportJobStatus? { model.job }
-
     var body: some View {
-        ImportStepScaffold(model: model, step: .result, showsBar: Self.hasButtons(job)) {
-            if model.blockedByRunningJob, job?.isFinished == false {
+        ImportStepScaffold(model: model, step: .result, showsBar: Self.hasButtons(model.job)) {
+            if model.blockedByRunningJob, model.job?.isFinished == false {
                 ImportNoteLine(systemImage: "info.circle", text: String(
                     localized: "An import is in progress. Finish it before starting another.",
                     comment: "Training import: one import at a time."))
             }
-            state
+            ImportResultStatus(model: model)
         } bottom: {
-            buttons
+            ImportResultButtons(model: model)
         }
-        // The result is shown: without refused items the resume row goes; with them (I4) it stays until Done.
-        .task(id: [job?.isFinished, job?.hasRejected]) { model.resultShown() }
+        .modifier(ImportResultPresentation(model: model))
         .alert(Text("Discard the saved import?", comment: "Training import S2: the confirmation's title."),
                isPresented: $model.confirmsDiscardJob) {
             Button(role: .destructive) {
@@ -40,17 +32,52 @@ struct ImportResultView: View {
             Text("Nothing more is uploaded from it. Anything already imported stays in RYFT. The file itself is not changed.",
                  comment: "Training import S2: what discarding a saved import does.")
         }
-        // VoiceOver hears the lead line as the state changes (offline, a retry, a hold, refused items), and the result as
-        // it arrives; the notices under the lead stay quiet (`announces: false`), so it's said once.
-        .onChange(of: job?.phase) { old, _ in
-            if let line = ImportResultText.announcement(from: old, to: job) { model.deps.announce(line) }
+    }
+
+    /// Whether the pinned bar has anything: nothing while the job prepares or uploads (the received-file link shows only
+    /// with a finished job).
+    static func hasButtons(_ job: ImportJobStatus?) -> Bool {
+        switch job?.phase {
+        case .finished?: true
+        case .paused?: true
+        case nil, .preparing?, .uploading?: false
         }
     }
+}
+
+/// Both presentations announce the same result changes.
+struct ImportResultPresentation: ViewModifier {
+    @Bindable var model: ImportFlowModel
+    var isCurrent: () -> Bool = { true }
+
+    func body(content: Content) -> some View {
+        let job = model.job
+        return content
+            // The result is shown: without refused items the resume row goes; with them (I4) it stays until Done.
+            .task(id: [job?.isFinished, job?.hasRejected]) { if isCurrent() { model.resultShown() } }
+            // VoiceOver hears the lead line as the state changes (offline, a retry, a hold, refused items), and the result as
+            // it arrives; the notices under the lead stay quiet (`announces: false`), so it's said once.
+            .onChange(of: job?.phase) { old, _ in
+                if isCurrent(), let line = ImportResultText.announcement(from: old, to: job) { model.deps.announce(line) }
+            }
+    }
+}
+
+/// The paused and rejected states keep these rows inside the Direction container until their frames land.
+struct ImportResultStatus: View {
+    let model: ImportFlowModel
+    var isCurrent: () -> Bool = { true }
+    @State private var showsRejected = false
+    @State private var showsDuplicates = false
+    /// The lead word: 20 Light, growing with Dynamic Type like `.title3` (Report a problem's headline).
+    @ScaledMetric(relativeTo: .title3) private var leadSize: CGFloat = ImportLayout.leadSize
+
+    private var job: ImportJobStatus? { model.job }
 
     // MARK: States
 
     @ViewBuilder
-    private var state: some View {
+    var body: some View {
         switch job?.phase {
         case nil, .preparing?:
             lead(systemImage: "hourglass")
@@ -189,7 +216,7 @@ struct ImportResultView: View {
             InlineMessage(message: String(localized: "The rest of your import is kept on this iPhone. Try again to send it.",
                                           comment: "Training import: Try again sends the pending rest."),
                           systemImage: "pause.circle",
-                          retry: { await model.deps.uploader.tryAgain() },
+                          retry: { if isCurrent() { await model.deps.uploader.tryAgain() } },
                           caption: ImportResultText.keptLimits, identifier: "import.confirmUpload", announces: false)
         case .needsAttention:
             // The platform refused everything in the last pass; the rest is still pending. Not "Importing…": nothing
@@ -200,7 +227,7 @@ struct ImportResultView: View {
                                           comment: "Training import: the platform refused every request of the last pass."),
                           systemImage: "exclamationmark.circle",
                           details: job.lastFailure?.details,
-                          retry: { await model.deps.uploader.tryAgain() },
+                          retry: { if isCurrent() { await model.deps.uploader.tryAgain() } },
                           caption: String(localized: "The rest of your import is kept on this iPhone. Try again to send it.",
                                           comment: "Training import: Try again sends the pending rest.")
                               + " " + ImportResultText.keptLimits,
@@ -225,7 +252,7 @@ struct ImportResultView: View {
             InlineMessage(message: String(localized: "The upload paused.", comment: "Training import I5."),
                           systemImage: "wifi.exclamationmark",
                           details: job.lastFailure?.details,
-                          retry: { await model.deps.uploader.tryAgain() },
+                          retry: { if isCurrent() { await model.deps.uploader.tryAgain() } },
                           caption: (seconds.map { $0 > 0
                               ? String(localized: "Trying again in \($0)\u{00A0}seconds", comment: "Training import I5: a Retry-After countdown.")
                               : String(localized: "Your import is kept on this iPhone. RYFT retries when the connection is back.",
@@ -310,7 +337,7 @@ struct ImportResultView: View {
             }
             ImportTextButton(title: String(localized: "Import these too", comment: "Training import: send the duplicates anyway."),
                              identifier: "import.importDuplicates") {
-                Task { await model.importDuplicatesFound() }
+                Task { if isCurrent() { await model.importDuplicatesFound() } }
             }
         }
     }
@@ -342,27 +369,22 @@ struct ImportResultView: View {
         .accessibilityIdentifier(identifier)
         .groupedRowHairline()
     }
+}
 
-    // MARK: Buttons
-
-    /// Whether the pinned bar has anything: nothing while the job prepares or uploads (the received-file link shows only
-    /// with a finished job).
-    static func hasButtons(_ job: ImportJobStatus?) -> Bool {
-        switch job?.phase {
-        case .finished?: true
-        case .paused?: true
-        case nil, .preparing?, .uploading?: false
-        }
-    }
+struct ImportResultButtons: View {
+    let model: ImportFlowModel
+    var allowsDiscard: () -> Bool = { true }
+    var isCurrent: () -> Bool = { true }
+    private var job: ImportJobStatus? { model.job }
 
     /// One primary and at most one secondary (c-23d): I3 Open history, then Open plan; I4 Retry, then Done. Saved on this
     /// iPhone and paused: Done; a gate: Continue in RYFT; each with Discard under it as a text action (C §2.6: a
     /// destructive pill only where it is a page's only action).
     @ViewBuilder
-    private var buttons: some View {
+    var body: some View {
         if let name = model.waitingFileName(), job?.isFinished == true {
             ImportTextButton(title: String(localized: "Open the file you just received", comment: "Training import: a file arrived meanwhile (E9).")) {
-                Task { await model.openReceivedFile() }
+                Task { if isCurrent() { await model.openReceivedFile() } }
             }
             .accessibilityHint(Text(verbatim: name))
         }
@@ -371,9 +393,11 @@ struct ImportResultView: View {
             if let job, job.hasRejected {
                 ImportStepButton(title: String(localized: "Retry \(job.rejected.count)", comment: "Training import I4: send the failed items again."),
                                  identifier: "import.retryRejected", systemImage: PillButton.Icon.retry) {
-                    Task { await model.retryRejected() }
+                    Task { if isCurrent() { await model.retryRejected() } }
                 }
-                ImportSecondaryButton(title: String(localized: "Done"), identifier: "import.done") { model.done() }
+                ImportSecondaryButton(title: String(localized: "Done"), identifier: "import.done") {
+                    if isCurrent() { model.done() }
+                }
             } else {
                 ImportStepButton(title: String(localized: "Open history", comment: "Training import I3."),
                                  identifier: "import.openHistory") {
@@ -386,7 +410,9 @@ struct ImportResultView: View {
                 }
             }
         case .paused(.notAvailable)?:
-            ImportStepButton(title: String(localized: "Done"), identifier: "import.done", systemImage: PillButton.Icon.confirm) { model.done() }
+            ImportStepButton(title: String(localized: "Done"), identifier: "import.done", systemImage: PillButton.Icon.confirm) {
+                if isCurrent() { model.done() }
+            }
             discardJob
         case .paused(.gated)? where model.gateAsksForStep:
             // The gate's sheet lives on the tab bar: close the cover so it can show; the import resumes once it's open.
@@ -398,18 +424,26 @@ struct ImportResultView: View {
             discardJob
         case .paused(.offline)?, .paused(.retrying)?, .paused(.gated)?, .paused(.held)?, .paused(.needsAttention)?, .paused(.needsConfirmation)?:
             // Done closes the result. A job that needs confirmation or attention waits for Try again.
-            ImportStepButton(title: String(localized: "Done"), identifier: "import.done", systemImage: PillButton.Icon.confirm) { model.done() }
+            ImportStepButton(title: String(localized: "Done"), identifier: "import.done", systemImage: PillButton.Icon.confirm) {
+                if isCurrent() { model.done() }
+            }
             discardJob
         case .paused(.waitingForAccount)?:
-            ImportStepButton(title: String(localized: "Done"), identifier: "import.done", systemImage: PillButton.Icon.confirm) { model.done() }
+            ImportStepButton(title: String(localized: "Done"), identifier: "import.done", systemImage: PillButton.Icon.confirm) {
+                if isCurrent() { model.done() }
+            }
         default:
             EmptyView()
         }
     }
 
     /// S2: a saved or paused job can always be discarded, after a confirmation: a text action under the primary.
-    private var discardJob: some View {
-        ImportDestructiveTextButton(title: Self.discardTitle, identifier: "import.discardJob") { model.confirmsDiscardJob = true }
+    @ViewBuilder private var discardJob: some View {
+        if allowsDiscard() {
+            ImportDestructiveTextButton(title: Self.discardTitle, identifier: "import.discardJob") {
+                if isCurrent(), allowsDiscard() { model.confirmsDiscardJob = true }
+            }
+        }
     }
 
     private static var discardTitle: String {

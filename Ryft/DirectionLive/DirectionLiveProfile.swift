@@ -34,7 +34,7 @@ struct DirectionLiveProfile {
         } else { BedtimePlanner.summary(planner.schedule, locale: locale, calendar: planner.calendar) }
         let unitsKey: String.LocalizationValue = ActivityFormat.usesMiles(locale) ? "profile_imperial" : "metric"
         let body = bodyEdits(isCurrent: isCurrent)
-        let pages = DirectionProfileLivePages(
+        var pages = DirectionProfileLivePages(
             body: body.aboutYou, baselines: body.baselines, bodyNote: model.bodySettings.bodyDetailsMessage ?? model.bodySettings.rescoreStatus,
             goals: goalOptions, goalSelection: goalID, goalSaving: accountSettings.isSaving,
             goalFailure: accountSettings.goalFailure?.saveMessage, retryGoal: retryGoal(owner),
@@ -52,6 +52,17 @@ struct DirectionLiveProfile {
                 AnyView(DirectionLiveJournalSettings(adapter: DirectionLiveJournal(store: screens.journal, notifications: notifications),
                                                      isCurrentAccount: isCurrent, close: close))
             }, contactSupport: supportAction(owner), shareSyncLog: shareSyncLog.map { share in { if isCurrent() { share() } } })
+        #if DEBUG
+        pages.debugImport = DirectionProfileAction(title: DirectionImportCopy.label("Training import (debug)")) {
+            guard isCurrent() else { return }
+            let importer = screens.importer
+            guard importer.isEnabled else {
+                importer.showsUnavailable = true
+                return
+            }
+            if importer.showsResumeRow { importer.resume() } else { importer.start() }
+        }
+        #endif
         return DirectionProfileInput(data: data, preferences: preferences(owner), appIcons: appIcons, live: pages,
                                      devices: DirectionLiveDevices(state: state, model: model, locale: locale).input(openHealth: openHealth))
     }

@@ -59,9 +59,13 @@ struct AddExerciseSheet: View {
     }
 
     private var results: [Exercise] {
+        Self.results(in: library.exercises, query: query, muscle: muscle, kind: kind, excluding: replacing?.exerciseID)
+    }
+
+    static func results(in exercises: [Exercise], query: String, muscle: Muscle?, kind: ExerciseKind?, excluding: UUID? = nil) -> [Exercise] {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
-        return library.exercises.filter { e in
-            e.id != replacing?.exerciseID
+        return exercises.filter { e in
+            e.id != excluding
                 && (q.isEmpty || e.name.lowercased().contains(q) || e.slug.contains(q))
                 && (muscle.map { e.primaryMuscles.contains($0) || e.secondaryMuscles.contains($0) } ?? true)
                 && (kind.map { e.kind == $0 } ?? true)
@@ -340,8 +344,8 @@ struct CustomExerciseForm: View {
     @State private var openedAs: TrainSyncService.Binding?
     @FocusState private var nameFocused: Bool
 
-    private static let muscles = Muscle.allCases.sorted { $0.title < $1.title }
-    private static let loadTypes: [LoadType] = [.weight, .bodyweight, .time, .distance]
+    static let muscles = Muscle.allCases.sorted { $0.title < $1.title }
+    static let loadTypes: [LoadType] = [.weight, .bodyweight, .time, .distance]
     /// Under the name while it is longer than the platform takes: "Up to 80 characters."
     static var tooLong: Text {
         Text("Up to \(CustomExerciseDraft.maxNameLength)\u{00A0}characters.",

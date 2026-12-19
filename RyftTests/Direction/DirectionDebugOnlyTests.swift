@@ -97,6 +97,17 @@ struct DirectionDebugOnlyTests {
         }
     }
 
+    @Test func trainingImportEntryIsDebugOnly() throws {
+        for path in ["Ryft/Direction/Screens/Profile/DirectionProfile.swift", "Ryft/Direction/Screens/Profile/DirectionProfileLivePages.swift",
+                     "Ryft/DirectionLive/DirectionLiveProfile.swift"] {
+            let file = try DirectionSources.file(path)
+            let flags = DirectionSources.debugLines(file.bare)
+            let lines = file.code.components(separatedBy: "\n")
+            let entry = lines.indices.filter { lines[$0].contains("debugImport") || lines[$0].contains("Training import (debug)") }
+            #expect(!entry.isEmpty && entry.allSatisfy { flags[$0] }, "\(path) must guard the import entry with #if DEBUG")
+        }
+    }
+
     // MARK: control cases
 
     private static func problems(_ text: String) -> [String] {

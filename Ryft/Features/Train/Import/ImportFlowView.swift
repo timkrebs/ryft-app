@@ -9,7 +9,15 @@ extension View {
     ///
     /// `active` false: this presenter steps aside (the root's while the Profile sheet, `app.structure_v2`, is up and
     /// presents them itself); the coordinator's state stays, so the other presenter shows it.
-    func importPresentations(_ importer: ImportCoordinator, active: Bool = true) -> some View {
+    @ViewBuilder func importPresentations(_ importer: ImportCoordinator, active: Bool = true) -> some View {
+        if importer.usesDirection {
+            directionImportPresentations(importer, active: active)
+        } else {
+            legacyImportPresentations(importer, active: active)
+        }
+    }
+
+    private func legacyImportPresentations(_ importer: ImportCoordinator, active: Bool) -> some View {
         fullScreenCover(item: Binding(get: { active ? importer.flow : nil },
                                       set: { if active { importer.flow = $0 } })) {
             ImportFlowView(model: $0).hydrationScanSurface().presentedRoot()
@@ -187,7 +195,7 @@ private struct ImportPinnedBar<Bar: View>: ViewModifier {
 /// Steps 2 to 5 go back with a swipe (`keepsBackSwipe`, as every subpage). Step 6 switches both swipes off while it shows
 /// (the edge's and iOS 26's from anywhere in the content), as well as hiding its Back button: the import has started, so
 /// popping back to step 5 would offer it a second time.
-private struct ImportBackSwipe: ViewModifier {
+struct ImportBackSwipe: ViewModifier {
     let allowed: Bool
 
     func body(content: Content) -> some View {
