@@ -174,8 +174,16 @@ final class DirectionWorkoutAddExercisesUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(pill.frame.height, 52)
         assertOnScreen(pill)
         shot("4-pill")
-        // Profile → Apple Health: its fixed Open Health button ends above the pill (second review, owner round 2).
+        // Profile → More → Apple Health: its fixed Open Health button ends above the pill (second review, owner round 2).
+        // Since D (#255) the live Profile's first page ends in More, and Apple Health is on the page behind it.
         tap("direction.profile.avatar")
+        let more = element("direction.profile.more")
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "Profile opens from the avatar while the pill shows")
+        for _ in 0..<10 where more.frame.maxY > pill.frame.minY - 8 {
+            app.swipeUp(velocity: .slow)
+        }
+        XCTAssertLessThanOrEqual(more.frame.maxY, pill.frame.minY, "More \(more.frame) reachable above the pill")
+        tap(more)
         let health = element("direction.profile.row.apple_health")
         XCTAssertTrue(health.waitForExistence(timeout: 10))
         for _ in 0..<10 where health.frame.maxY > pill.frame.minY - 8 {

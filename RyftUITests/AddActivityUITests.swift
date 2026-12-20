@@ -308,9 +308,10 @@ final class AddActivityUITests: XCTestCase {
 
     // MARK: 5. the flag off
 
-    /// `activities.manual` off, `today.my_day` on: nothing to add, and a manual activity's detail has no Edit or Delete.
+    /// `activities.manual` off, `today.my_day` on: nothing to add or edit, but a manual activity can still be deleted. A
+    /// flag that hides a feature never hides its deletion (#230, review class 7).
     @MainActor
-    func testWithManualEntriesOffNothingCanBeAddedEditedOrDeleted() throws {
+    func testWithManualEntriesOffNothingCanBeAddedOrEditedButDeleteStays() throws {
         let app = openMyDay(extra: Self.manualOff)
         XCTAssertFalse(app.buttons["myday.view.addActivity"].exists, "no Add activity under the list")
         let plus = app.buttons["myday.add"]
@@ -329,8 +330,12 @@ final class AddActivityUITests: XCTestCase {
         XCTAssertTrue(app.scrollViews["activityDetail"].waitForExistence(timeout: wait), "its detail")
         XCTAssertTrue(detailHeader(app).waitForExistence(timeout: wait))
 
-        XCTAssertFalse(app.buttons["activityDetail.menu"].exists, "no Edit or Delete menu")
-        XCTAssertFalse(app.buttons["activityDetail.edit"].exists, "no Edit button")
-        XCTAssertFalse(app.buttons["activityDetail.delete"].exists, "no Delete button")
+        XCTAssertFalse(app.buttons["activityDetail.edit"].exists, "no Edit pill")
+        XCTAssertTrue(app.buttons["activityDetail.delete"].exists, "the Delete pill stays")
+        let menu = app.buttons["activityDetail.menu"]
+        XCTAssertTrue(menu.exists, "the menu stays, for Delete")
+        menu.tap()
+        XCTAssertTrue(app.buttons["activityDetail.menu.delete"].waitForExistence(timeout: wait), "Delete in the menu")
+        XCTAssertFalse(app.buttons["activityDetail.menu.edit"].exists, "no Edit in the menu")
     }
 }
