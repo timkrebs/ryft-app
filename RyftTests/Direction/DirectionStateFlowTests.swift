@@ -208,6 +208,9 @@ struct DirectionStateFlowTests {
     func selectTab(_ tab: DirectionTab, in window: HostedWindow) async throws {
         let id = "direction.tab." + tab.rawValue
         try await window.wait(id) { window.nodes().contains { $0.identifier == id } }
+        // A tap is an event of its own run loop turn. Without this pause the tap follows, in the same turn, the read that made
+        // SwiftUI apply a pushed page's loading-to-content swap, and NavigationStack drops a pop written into that commit.
+        try await Task.sleep(for: HostedSettling.pollInterval)
         let button = try #require(window.nodes().first { $0.identifier == id })
         try #require(button.activate())
         try await window.wait("selected " + id) { window.nodes().contains { $0.identifier == id && $0.isSelected } }
