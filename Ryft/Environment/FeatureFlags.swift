@@ -97,29 +97,28 @@ final class FlagStore: FeatureFlagProvider {
     /// After every change of `newest` or `newestAnalytics` (ScreenModels: analytics' gate).
     @ObservationIgnored var onNewest: (@MainActor () -> Void)?
 
+    /// Debug reads the launch arguments and the saved Developer flags overrides; Release reads neither, so the platform's
+    /// `app.design_direction` alone decides the launch design (the kill switch).
+    nonisolated static let readsLocalChoices: Bool = {
+        #if DEBUG
+        return true
+        #else
+        return false
+        #endif
+    }()
+
     /// `appAttest`: `.live` for `shared`; it learns the cached mode here, before any request of a cold or background
-    /// launch.
+    /// launch. `readsLocal`: false runs a Debug build's store as Release does (tests).
     init(store: TrainStore, defaults: UserDefaults, account: String? = nil, demo: Bool = false,
          appAttest: AppAttestor? = nil, acceptsDesignRemote: Bool = RyftDesign.acceptsRemote,
-         arguments: [String] = ProcessInfo.processInfo.arguments) {
+         arguments: [String] = ProcessInfo.processInfo.arguments, readsLocal: Bool = FlagStore.readsLocalChoices) {
         self.acceptsDesignRemote = acceptsDesignRemote
         self.store = store
         self.defaults = defaults
         self.appAttest = appAttest
         let cached = store.document(Cached.self, key: Self.cacheKey(demo ? "demo" : account))
         #if DEBUG
-        let saved = defaults.dictionary(forKey: Self.overridesKey) as? [String: Bool] ?? [:]
-        let overrides = Dictionary(uniqueKeysWithValues: saved.compactMap { k, v in FeatureFlag(rawValue: k).map { ($0, v) } })
-        // `-RyftFlags devices.setup,sync.gzip`: these on for this launch (device tests), never saved.
-        let launchFlags = Self.launchValues(Self.launchFlagsKey, in: defaults)
-        let launchFlagsOff = Self.launchValues(Self.launchFlagsOffKey, in: defaults)
-        let directionFlag = FeatureFlag.designDirection
-        let directionLocal: Bool? = launchFlagsOff.contains(directionFlag) ? false
-            : launchFlags.contains(directionFlag) ? true : overrides[directionFlag]
-        launchDesign = DirectionSwitch.launchValue(arguments: arguments, local: directionLocal)
-        self.overrides = overrides
-        self.launchFlags = launchFlags
-        self.launchFlagsOff = launchFlagsOff
+        if readsLocal { readLocalChoices(arguments: arguments) }
         #endif
         self.account = account
         self.demo = demo
@@ -130,6 +129,21 @@ final class FlagStore: FeatureFlagProvider {
     }
 
     #if DEBUG
+    private func readLocalChoices(arguments: [String]) {
+        let saved = defaults.dictionary(forKey: Self.overridesKey) as? [String: Bool] ?? [:]
+        let overrides = Dictionary(uniqueKeysWithValues: saved.compactMap { k, v in FeatureFlag(rawValue: k).map { ($0, v) } })
+        // `-RyftFlags devices.setup,sync.gzip`: these on for this launch (device tests), never saved.
+        let launchFlags = Self.launchValues(Self.launchFlagsKey, in: defaults)
+        let launchFlagsOff = Self.launchValues(Self.launchFlagsOffKey, in: defaults)
+        let directionFlag = FeatureFlag.designDirection
+        let directionLocal: Bool? = launchFlagsOff.contains(directionFlag) ? false
+            : launchFlags.contains(directionFlag) ? true : nil
+        launchDesign = DirectionSwitch.launchValue(arguments: arguments, local: directionLocal, saved: overrides[directionFlag])
+        self.overrides = overrides
+        self.launchFlags = launchFlags
+        self.launchFlagsOff = launchFlagsOff
+    }
+
     /// A launch argument's flags (`-RyftFlags a,b`). Static, so the live environment can read them without creating
     /// `FlagStore.shared`, whose store must not open before `AuthService.shared` (`TrainStore`'s wipe-ledger check).
     nonisolated static func launchValues(_ key: String, in defaults: UserDefaults) -> Set<FeatureFlag> {

@@ -148,6 +148,39 @@ struct DirectionKillSwitchTests {
         #expect(rig.requests == 0)
         #expect(rig.flags.lastKnownDesignDirection == nil)
     }
+
+    struct SavedOverrideCase: Sendable, CustomTestStringConvertible {
+        let saved: Bool
+        let arguments: [String]
+        let opensDirection: Bool
+        var testDescription: String { "saved \(saved), \(arguments.isEmpty ? "no arguments" : arguments.joined(separator: " "))" }
+    }
+
+    /// The UI-test leak (20 Dec): a Developer flags override saved in one launch never decides a launch with arguments.
+    /// The harness (a Direction argument: on, any other: off) beats it, `-RyftFlags` / `-RyftFlagsOff` keep their
+    /// meaning, and only an argument-less launch (the Home Screen) reads the saved choice.
+    @Test(arguments: [
+        SavedOverrideCase(saved: true, arguments: ["-demoMode", "YES", "-RyftTab", "today"], opensDirection: false),
+        SavedOverrideCase(saved: false, arguments: ["-DirectionStart", "app"], opensDirection: true),
+        SavedOverrideCase(saved: false, arguments: ["-RyftFlags", FeatureFlag.designDirection.rawValue], opensDirection: true),
+        SavedOverrideCase(saved: true, arguments: ["-RyftFlagsOff", FeatureFlag.designDirection.rawValue], opensDirection: false),
+        SavedOverrideCase(saved: true, arguments: [], opensDirection: true),
+        SavedOverrideCase(saved: false, arguments: [], opensDirection: false),
+    ])
+    func savedOverrideNeverBeatsTheLaunchArguments(_ launch: SavedOverrideCase) async throws {
+        let defaults = try Rig.makeDefaults()
+        defaults.set([Self.flag.rawValue: launch.saved], forKey: FlagStore.overridesKey)
+        // The argument domain Foundation installs for `-RyftFlags x` / `-RyftFlagsOff x`.
+        if let key = launch.arguments.first, key == "-RyftFlags" || key == "-RyftFlagsOff" {
+            defaults.set(launch.arguments[1], forKey: String(key.dropFirst()))
+        }
+        let rig = try Rig(cached: !launch.opensDirection, defaults: defaults, arguments: ["RYFT"] + launch.arguments)
+        #expect(rig.flags.designDirectionResolved)
+        #expect(rig.flags.designDirectionLatched == launch.opensDirection)
+        await rig.refresh { rig.config(!launch.opensDirection) }.resolveDesignAtLaunch(in: rig.env)
+        #expect(await rig.flags.designDirectionAtLaunch() == launch.opensDirection)
+        #expect(rig.requests == 0)
+    }
     #endif
 
     @Test(arguments: [false, true])
@@ -315,6 +348,45 @@ struct DirectionKillSwitchTests {
         #expect(!choice(local: false, fresh: rig.config(true), cached: true))
     }
 
+    /// Release reads no saved override and no launch argument (`readsLocal: false` runs the store as Release does): with
+    /// a Developer flags override, `-RyftFlags` and `-RyftDirection` all saying the opposite, the platform's
+    /// `app.design_direction` alone decides the launch, both ways.
+    @Test(arguments: [false, true])
+    func releaseReadsNoSavedOverride(served: Bool) async throws {
+        let defaults = try Rig.makeDefaults()
+        defaults.set([Self.flag.rawValue: !served], forKey: FlagStore.overridesKey)
+        if !served { defaults.set(Self.flag.rawValue, forKey: FlagStore.launchFlagsKey) }
+        let arguments = ["RYFT", "-RyftDirection", served ? "0" : "1", "-RyftTab", "today"]
+        let rig = try Rig(cached: !served, defaults: defaults, arguments: arguments, readsLocal: false)
+        #expect(!rig.flags.designDirectionResolved)
+        #expect(rig.flags.source(of: Self.flag) == .remote)
+        await rig.refresh { rig.config(served) }.resolveDesignAtLaunch(in: rig.env)
+        #expect(rig.flags.designDirectionResolved)
+        #expect(rig.flags.designDirectionLatched == served)
+        #expect(rig.requests == 1)
+    }
+
+    /// The Release half of the test above at compile time: every read and write of the saved overrides sits under
+    /// `#if DEBUG`, so a Release build cannot reach them.
+    @Test func savedOverridesAreDebugOnly() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let path = root.appendingPathComponent("Ryft/Environment/FeatureFlags.swift")
+        let lines = try String(contentsOf: path, encoding: .utf8).components(separatedBy: "\n")
+        var directives: [String] = []
+        var uses = 0
+        for line in lines {
+            let text = line.trimmingCharacters(in: .whitespaces)
+            if text.hasPrefix("#if") { directives.append(text) }
+            if text.hasPrefix("#else"), let last = directives.popLast() { directives.append("#else of \(last)") }
+            if text.hasPrefix("#endif") { _ = directives.popLast() }
+            guard text.contains("forKey: Self.overridesKey") else { continue }
+            uses += 1
+            #expect(directives.contains("#if DEBUG"), "outside #if DEBUG: \(text)")
+        }
+        #expect(uses == 3, "the read at launch, setOverride and clearOverrides")
+    }
+
     @Test(arguments: [true, false])
     func coldAuthLinkWaitsForResolution(served: Bool) async throws {
         let client = MockAuthClient(session: .preview())
@@ -363,7 +435,8 @@ struct DirectionKillSwitchTests {
         }
 
         init(cached: Bool? = nil, signedIn: Bool = true, demo: Bool = false, client: MockAuthClient? = nil,
-             store: TrainStore? = nil, defaults: UserDefaults? = nil, arguments: [String] = ["RYFT"]) throws {
+             store: TrainStore? = nil, defaults: UserDefaults? = nil, arguments: [String] = ["RYFT"],
+             readsLocal: Bool = FlagStore.readsLocalChoices) throws {
             let store = store ?? TrainStore(inMemory: true)
             self.store = store
             let defaults = try defaults ?? Self.makeDefaults()
@@ -379,7 +452,8 @@ struct DirectionKillSwitchTests {
                 store.saveDocument(FlagStore.Cached(config: config, fetchedAt: clock.now()),
                                    key: FlagStore.cacheKey(account), at: clock.now())
             }
-            let flags = FlagStore(store: store, defaults: defaults, account: account, demo: demo, arguments: arguments)
+            let flags = FlagStore(store: store, defaults: defaults, account: account, demo: demo, arguments: arguments,
+                                  readsLocal: readsLocal)
             self.flags = flags
             let api = MockPlatformAPI()
             env = AppEnvironment(settings: settings, health: MockHealthStore(), liveAPI: api, demoAPI: api, auth: auth,
