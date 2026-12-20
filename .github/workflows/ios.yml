@@ -388,8 +388,9 @@ jobs:
     # limits. The hosted verdict needs only enough time to check results and coverage. The Mac's 100 leaves room for the
     # test step's 65 on a runner under 32 GB (ci-test.sh runs the shards one at a time there).
     # The Full plan (nightly, manual full) gets 160: its unit step 40 + UI step 80, StoreKit's prime up to 10, and ~30 for
-    # setup, the build (5:41 in run 50586000374, more when cold), results and cleanup. On free: unit 60 + UI 110 + ~40.
-    timeout-minutes: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && (github.event_name == 'workflow_dispatch' && inputs.plans != 'pr' && 210 || 5) || (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.plans != 'pr')) && 160 || 100 }}
+    # setup, the build (5:41 in run 50586000374, more when cold), results and cleanup. On free: unit 60 + UI 110, the
+    # prime 10 and a 25-40 min build: 230.
+    timeout-minutes: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && (github.event_name == 'workflow_dispatch' && inputs.plans != 'pr' && 230 || 5) || (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.plans != 'pr')) && 160 || 100 }}
     env:
       FORK: ${{ needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
       # MAC_POOL=free (docs/CI.md → Free runner): the nightly is the Mac's, and it is off.

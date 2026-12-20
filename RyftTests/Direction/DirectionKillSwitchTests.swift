@@ -350,7 +350,8 @@ struct DirectionKillSwitchTests {
 
     /// Release reads no saved override and no launch argument (`readsLocal: false` runs the store as Release does): with
     /// a Developer flags override, `-RyftFlags` and `-RyftDirection` all saying the opposite, the platform's
-    /// `app.design_direction` alone decides the launch, both ways.
+    /// `app.design_direction` alone decides the launch, both ways. Not the whole Release path: a Debug build's fallback
+    /// without any answer is still the branch default (on), which the served cases here never reach.
     @Test(arguments: [false, true])
     func releaseReadsNoSavedOverride(served: Bool) async throws {
         let defaults = try Rig.makeDefaults()

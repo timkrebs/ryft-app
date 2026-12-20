@@ -15,7 +15,9 @@ enum DirectionSwitch {
     /// Debug precedence: `-RyftDirection`, then `local` (`-RyftFlagsOff` / `-RyftFlags`), then the harness (a Direction
     /// argument: on; any other argument: off), and only then `saved`, the Developer flags override in `UserDefaults`.
     /// So a launch with arguments is decided by its arguments alone, and an override saved by one launch never carries
-    /// into a UI test's next launch; an argument-less launch (the Home Screen, Xcode's Run) still reads it.
+    /// into a UI test's next launch; an argument-less launch (the Home Screen, Xcode's Run) still reads it. A
+    /// `-flags.overrides <dict>` launch argument lands in `saved` too, so for `app.design_direction` it loses to the
+    /// harness: use `-RyftDirection` or `-RyftFlags` instead.
     /// The full argument vector includes the executable at index zero.
     static func launchValue(arguments: [String], local: Bool?, saved: Bool? = nil) -> Bool? {
         let launch = appArguments(arguments.dropFirst())

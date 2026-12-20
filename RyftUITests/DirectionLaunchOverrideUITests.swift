@@ -45,15 +45,21 @@ final class DirectionLaunchOverrideUITests: XCTestCase {
         let row = app.switches.matching(NSPredicate(format: "label CONTAINS %@", "app.design_direction")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: patience), "the app.design_direction row")
         for _ in 0..<15 where !row.isHittable { app.swipeUp() }
-        // The row combines the switch with its texts (and, once overridden, a button below), so tap the switch itself:
-        // at the right edge, halfway down the row as it is before the first tap.
-        let toggle = row.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0)).withOffset(CGVector(dx: 0, dy: row.frame.height / 2))
-        toggle.tap()
-        XCTAssertEqual(row.value as? String, "0", "the first tap turns it off")
-        toggle.tap()
+        flip(row, to: "0")
+        flip(row, to: "1")
         XCTAssertEqual(row.value as? String, "1", "the switch is on")
         XCTAssertTrue(row.label.contains("Local override"), "saved as an override: \(row.label)")
         app.terminate()
+    }
+
+    /// The row combines the switch with its texts (whose wrapping changes with the state and the device, and once
+    /// overridden a button below), so tap where the switch can be: the right edge, a few heights from the row's top,
+    /// until its value reads `value`.
+    private func flip(_ row: XCUIElement, to value: String) {
+        for offset in [CGFloat(16), 24, 32, 40, 52] where row.value as? String != value {
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0)).withOffset(CGVector(dx: 0, dy: offset)).tap()
+        }
+        XCTAssertEqual(row.value as? String, value, "the switch reads \(value)")
     }
 
     private func clearOverrides() {
