@@ -22,7 +22,7 @@ struct HydrationRig {
                                       online: online, analyticsSink: analyticsSink as AnalyticsSink? ?? NoopAnalyticsSink(),
                                       persistence: persistence, demo: demo)
         if analyticsSink != nil {
-            let version = "2026-12-17"
+            let version = "2026-12-22"
             env.consentedPolicyVersion = { version }
             let at = clock.now()
             let config = RemoteConfig(flags: [:], evaluatedAt: at, ttlSec: 60, privacyPolicyVersion: version)
