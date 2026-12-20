@@ -13316,6 +13316,23 @@
         }
       }
     },
+    "times_from_added_sleep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus dem Schlaf, den du eingetragen hast. Beim Speichern gehen diese Zeiten mit deinem Check-in an RYFT."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From the sleep you added. Saving sends these times with your check-in."
+          }
+        }
+      }
+    },
     "times_in_zone" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13329,6 +13346,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Times in %@"
+          }
+        }
+      }
+    },
+    "times_suggested" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorgeschlagene Zeiten. Vor dem Speichern prüfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggested times. Check before saving."
           }
         }
       }

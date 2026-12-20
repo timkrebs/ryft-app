@@ -75,15 +75,18 @@ struct DirectionSleepDial: View {
     private var radius: CGFloat { (diameter - DirectionInstrumentMetrics.sleepTrack) / 2 }
     private var radialInset: CGFloat { (diameter - DirectionInstrumentMetrics.sleepDiameter) / 2 }
     private let inBed: Bool
+    private let elapsedMinutes: Int?
     private let isEditable: Bool
     private let onEditEnded: (() -> Void)?
     private let sleepForAdjustment: (Duration) async throws -> Void
 
-    init(bedtime: Binding<Int>, wake: Binding<Int>, inBed: Bool = false, diameter: CGFloat = DirectionInstrumentMetrics.sleepDiameter,
-         isEditable: Bool = true, sleepForAdjustment: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+    init(bedtime: Binding<Int>, wake: Binding<Int>, elapsedMinutes: Int? = nil, inBed: Bool = false,
+         diameter: CGFloat = DirectionInstrumentMetrics.sleepDiameter, isEditable: Bool = true,
+         sleepForAdjustment: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
          onEditEnded: (() -> Void)? = nil) {
         self.diameter = diameter
         self.inBed = inBed
+        self.elapsedMinutes = elapsedMinutes
         self.isEditable = isEditable
         self.sleepForAdjustment = sleepForAdjustment
         self.onEditEnded = onEditEnded
@@ -114,7 +117,8 @@ struct DirectionSleepDial: View {
     }
 
     private var summary: some View {
-        let minutes = DirectionSleepClock.duration(from: bedtime, to: wake)
+        // The arc connects wall times. On a clock-change night it can span a different number of hours.
+        let minutes = elapsedMinutes ?? DirectionSleepClock.duration(from: bedtime, to: wake)
         let value = DirectionDetailFormat.duration(minutes: minutes, locale: locale)
         return VStack(spacing: DirectionInstrumentMetrics.sleepTextGap) {
             Text(String(value)).directionText(.scoreS).foregroundStyle(DirectionColor.carbon)

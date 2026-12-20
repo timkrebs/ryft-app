@@ -2,9 +2,15 @@ import SwiftUI
 
 private typealias Metrics = DirectionNoDeviceMetrics
 
-/// What the check-in's dial needs beside its values: the clock it shows, named only when it isn't the phone's.
+/// The dial names its clock when it differs from the phone's and explains where prefilled times came from.
 struct DirectionCheckInTimes {
+    enum Source {
+        case entered, suggested
+    }
+
     let zone: String?
+    let source: Source?
+    let elapsedMinutes: Int?
 }
 
 struct DirectionMorningCheckIn: View {
@@ -18,7 +24,7 @@ struct DirectionMorningCheckIn: View {
     private let issue: Text?
     private let actions: (save: () -> Void, skip: () -> Void)?
 
-    /// `times`: the dial for bedtime and wake, when nothing suggested them; nil leaves it out.
+    /// Pass `times` to show the editable bedtime and wake dial with its optional zone and source captions.
     init(ratings: ClosedRange<Int>, entry: Binding<DirectionNoDeviceEntry>, times: DirectionCheckInTimes? = nil, canSave: Bool = true,
          issue: Text? = nil, actions: (save: () -> Void, skip: () -> Void)? = nil) {
         self.ratings = ratings
@@ -60,7 +66,7 @@ struct DirectionMorningCheckIn: View {
         VStack(alignment: .leading, spacing: DirectionSpacing.cardGap) {
             question("bedtime_and_wake")
             DirectionCard {
-                DirectionSleepDial(bedtime: $entry.bedtime, wake: $entry.wake, diameter: Metrics.dialDiameter)
+                DirectionSleepDial(bedtime: $entry.bedtime, wake: $entry.wake, elapsedMinutes: times.elapsedMinutes, diameter: Metrics.dialDiameter)
                     .frame(maxWidth: .infinity).padding(.vertical, DirectionProfileMetrics.dialInset)
             }.padding(.horizontal, DirectionSpacing.cardPadding)
             if let zone = times.zone {
@@ -68,6 +74,14 @@ struct DirectionMorningCheckIn: View {
                     .foregroundStyle(DirectionColor.muted)
                     .padding(.horizontal, DirectionSpacing.titlePadding)
                     .accessibilityIdentifier("direction.checkIn.zone")
+            }
+            if let source = times.source {
+                Text(source == .entered ? "times_from_added_sleep" : "times_suggested", tableName: "Direction")
+                    .directionText(.caption)
+                    .foregroundStyle(DirectionColor.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, DirectionSpacing.titlePadding)
+                    .accessibilityIdentifier("direction.checkIn.timesSource")
             }
         }.padding(.bottom, DirectionSpacing.controlPadding)
     }
@@ -151,7 +165,9 @@ struct DirectionEntryChips<Option: RawRepresentable & Hashable>: View where Opti
 #if DEBUG
 #Preview("Morning check-in") {
     @Previewable @State var entry = DirectionNoDeviceFixtures.entry
-    DirectionMorningCheckIn(ratings: DirectionNoDeviceFixtures.data.ratings, entry: $entry).directionPresented()
+    DirectionMorningCheckIn(ratings: DirectionNoDeviceFixtures.data.ratings, entry: $entry,
+                            times: DirectionCheckInTimes(zone: nil, source: .entered, elapsedMinutes: nil))
+        .directionPresented()
 }
 
 #Preview("Soreness") {

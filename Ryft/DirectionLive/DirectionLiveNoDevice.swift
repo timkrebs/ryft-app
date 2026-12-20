@@ -35,8 +35,23 @@ struct DirectionLiveNoDevice {
             date: checkIn.ringDay, source: .none, confidence: nil, recoveryScore: nil, needsCheckin: true,
             checkin: nil, suggestedBedtime: nil, suggestedWakeTime: nil, suggestionBasis: nil
         )
+        let timeZone = checkIn.timeZone
         return CheckinSheetModel(store: checkIn, status: status, canSkip: true,
-                                 wakeDayClock: (status.date, checkIn.timeZone))
+                                 wakeDayClock: (status.date, timeZone), enteredNight: enteredNight(on: status.date, timeZone: timeZone))
+    }
+
+    // Add sleep files by the phone's wake day. Shift the keys in GMT and judge the wake on the account's clock.
+    private func enteredNight(on day: String, timeZone: TimeZone) -> (bedtime: Date, wakeTime: Date)? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        guard let date = DayFormat.date(from: day, calendar: calendar) else { return nil }
+        for shift in [0, -1, 1] {
+            let key = DayFormat.string(from: DayFormat.shift(date, days: shift, calendar: calendar), calendar: calendar)
+            guard let night = state.env.activities.manualSleep(onDay: key), !night.isTombstone else { continue }
+            let offset = SleepDialMath.tzOffset(for: night.wake, timeZone: timeZone)
+            if SleepDialMath.pathDate(night.wake, tzOffsetSec: offset) == day { return (night.bed, night.wake) }
+        }
+        return nil
     }
 
     func readings(day: Date, calendar: Calendar, history: [RecoveryCheckin] = []) -> DirectionNoDeviceReadings? {
@@ -187,8 +202,14 @@ struct DirectionLiveCheckIn: View {
 
     var body: some View {
         if isCurrent(), let model {
+            let source: DirectionCheckInTimes.Source? = switch model.timesSource {
+            case .entered: .entered
+            case .suggested: .suggested
+            case .answer, .defaults: nil
+            }
             DirectionMorningCheckIn(ratings: 1...5, entry: entry(model),
-                                    times: model.hasReportedTimes ? nil : DirectionCheckInTimes(zone: model.timeZoneName), canSave: model.canSave,
+                                    times: DirectionCheckInTimes(zone: model.timeZoneName, source: source, elapsedMinutes: model.duration),
+                                    canSave: model.canSave,
                                     issue: (model.error?.message ?? model.validation?.message).map { Text(verbatim: $0) },
                                     actions: (save: {
                                         Task {

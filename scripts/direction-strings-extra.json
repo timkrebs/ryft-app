@@ -1156,9 +1156,17 @@
       "en": "Wear your device tonight, or check in for an estimate.",
       "de": "Trag dein Gerät heute Nacht oder mach den Check-in für eine Schätzung."
     },
+    "times_from_added_sleep": {
+      "en": "From the sleep you added. Saving sends these times with your check-in.",
+      "de": "Aus dem Schlaf, den du eingetragen hast. Beim Speichern gehen diese Zeiten mit deinem Check-in an RYFT."
+    },
     "times_in_zone": {
       "en": "Times in %@",
       "de": "Zeiten in %@"
+    },
+    "times_suggested": {
+      "en": "Suggested times. Check before saving.",
+      "de": "Vorgeschlagene Zeiten. Vor dem Speichern prüfen."
     },
     "wear_your_device_tonight": {
       "en": "Wear your device tonight.",

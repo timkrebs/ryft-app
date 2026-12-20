@@ -13,7 +13,10 @@ final class CheckinSheetModel: Identifiable {
     private let usesExplicitWakeDay: Bool
     private let explicitCheckin: RecoveryCheckin?
     let canDelete: Bool
-    let hasReportedTimes: Bool
+    enum TimesSource {
+        case answer, entered, suggested, defaults
+    }
+    let timesSource: TimesSource
     var timeZoneName: String? {
         guard timeZone.identifier != phoneTimeZone.identifier else { return nil }
         return timeZone.localizedName(for: .generic, locale: .current) ?? timeZone.identifier
@@ -22,7 +25,7 @@ final class CheckinSheetModel: Identifiable {
     let canSkip: Bool
     /// The dial uses the supplied wake day's clock on Today. Otherwise it uses the stored answer's clock or the phone's.
     private let timeZone: TimeZone
-    /// What the sheet edits: the queued answer for the day (newer than RYFT's copy), else the stored check-in.
+    /// Exact instants from the queued or stored answer, or from the night entered on this device.
     private struct Stored {
         let bedtime: Date
         let wakeTime: Date
@@ -60,7 +63,7 @@ final class CheckinSheetModel: Identifiable {
     /// `timeZone` is the phone's zone, also used to decide whether to show the dial's zone label.
     init(store: RecoveryCheckinStore, status: RecoveryStatus, canSkip: Bool,
          timeZone phoneTimeZone: TimeZone = .autoupdatingCurrent, wakeDayClock: (day: String, timeZone: TimeZone)? = nil,
-         explicitCheckin: RecoveryCheckin? = nil) {
+         explicitCheckin: RecoveryCheckin? = nil, enteredNight: (bedtime: Date, wakeTime: Date)? = nil) {
         self.store = store
         owner = store.owner
         self.canSkip = canSkip
@@ -86,9 +89,6 @@ final class CheckinSheetModel: Identifiable {
         self.origin = origin
         let stored = queued.map { Stored(bedtime: $0.bedtime, wakeTime: $0.wakeTime, tzOffsetSec: $0.tzOffsetSec) }
             ?? checkin.map { Stored(bedtime: $0.bedtime, wakeTime: $0.wakeTime, tzOffsetSec: $0.tzOffsetSec) }
-        original = stored
-        hasReportedTimes = stored != nil || (status.suggestedBedtime.flatMap(SleepDialMath.parse) != nil
-            && status.suggestedWakeTime.flatMap(SleepDialMath.parse) != nil)
         if let wakeDayClock {
             self.timeZone = wakeDayClock.timeZone
         } else if let stored {
@@ -96,15 +96,24 @@ final class CheckinSheetModel: Identifiable {
         } else {
             self.timeZone = phoneTimeZone
         }
-        if let stored {
-            let clock = self.timeZone
-            initialBed = SleepDialMath.minutes(of: stored.bedtime, timeZone: clock)
-            initialWake = SleepDialMath.minutes(of: stored.wakeTime, timeZone: clock)
+        let clock = self.timeZone
+        // The phone may have filed this night under a different wake day than the account's clock would.
+        original = stored ?? enteredNight.flatMap { night in
+            let offset = SleepDialMath.tzOffset(for: night.wakeTime, timeZone: clock)
+            guard SleepDialMath.pathDate(night.wakeTime, tzOffsetSec: offset) == day else { return nil }
+            return Stored(bedtime: night.bedtime, wakeTime: night.wakeTime, tzOffsetSec: offset)
+        }
+        if let original {
+            timesSource = stored == nil ? .entered : .answer
+            initialBed = SleepDialMath.minutes(of: original.bedtime, timeZone: clock)
+            initialWake = SleepDialMath.minutes(of: original.wakeTime, timeZone: clock)
             clampedWake = nil
         } else {
-            initialBed = status.suggestedBedtime.flatMap(SleepDialMath.parse) ?? SleepDialMath.defaultBed
-            let suggested = status.suggestedWakeTime.flatMap(SleepDialMath.parse) ?? SleepDialMath.defaultWake
-            let prefill = Self.wakePrefill(suggested, wakeDay: day, now: now, timeZone: self.timeZone)
+            let suggestedBed = status.suggestedBedtime.flatMap(SleepDialMath.parse)
+            let suggestedWake = status.suggestedWakeTime.flatMap(SleepDialMath.parse)
+            timesSource = suggestedBed != nil || suggestedWake != nil ? .suggested : .defaults
+            initialBed = suggestedBed ?? SleepDialMath.defaultBed
+            let prefill = Self.wakePrefill(suggestedWake ?? SleepDialMath.defaultWake, wakeDay: day, now: now, timeZone: clock)
             initialWake = prefill.minutes
             clampedWake = wakeDayClock == nil ? nil : prefill.instant
         }
