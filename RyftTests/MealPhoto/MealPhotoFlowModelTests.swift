@@ -7,12 +7,12 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct MealPhotoFlowModelTests {
-    @Test func aSavedPhotoTracksOnlyItsSourceAndDistinctItemEditBuckets() async throws {
+    @Test func aSavedPhotoTracksOnlyImmediateStepsAndDeliversNothing() async throws {
         let rig = Rig()
-        let analytics = optedInAnalytics().analytics
+        let analytics = optedInAnalytics()
         var tracked: [AnalyticsEvent] = []
-        analytics.onTrack = { tracked.append($0) }
-        rig.analytics = analytics
+        analytics.analytics.onTrack = { tracked.append($0) }
+        rig.analytics = analytics.analytics
         rig.outcomes = [.draft(MockMealPhoto.saveReady)]
         rig.api.confirmResults = [.success(try Fixture.decode(NutritionMeal.self, "meal_recognition_meal"))]
 
@@ -33,10 +33,12 @@ struct MealPhotoFlowModelTests {
         await review.leave()
         rig.model.cancel()
 
+        #expect(review.state == .saved)
+        // The deferred save needs a policy-covered period before it can reach onTrack.
         #expect(tracked == [
             .mealPhoto(.pickerOpened), .mealPhoto(.photoTaken(.camera)), .mealPhoto(.analysisFinished(.camera, .recognized)),
-            .mealPhoto(.saved(.camera, items: .twoToThree, edits: .twoToThree)),
         ])
+        #expect(analytics.sink.captures.isEmpty)
         for event in tracked {
             for (key, value) in event.properties {
                 #expect(AnalyticsCatalog.events[event.name]?[key]?.contains(value) == true)
@@ -92,12 +94,12 @@ struct MealPhotoFlowModelTests {
         }
     }
 
-    @Test func leavingDuringASaveTracksSavedWhenTheDraftWasConfirmed() async throws {
+    @Test func leavingDuringASaveReconcilesTheDraftWithoutDeliveringAnalytics() async throws {
         let rig = Rig()
-        let analytics = optedInAnalytics().analytics
+        let analytics = optedInAnalytics()
         var tracked: [AnalyticsEvent] = []
-        analytics.onTrack = { tracked.append($0) }
-        rig.analytics = analytics
+        analytics.analytics.onTrack = { tracked.append($0) }
+        rig.analytics = analytics.analytics
         rig.outcomes = [.draft(MockMealPhoto.saveReady)]
         rig.api.confirmResults = [.failure(.http(503, ""))]
         rig.api.draftResult = .success(try Fixture.decode(NutritionRecognitionDraft.self, "meal_recognition_draft_confirmed"))
@@ -121,8 +123,8 @@ struct MealPhotoFlowModelTests {
         #expect(rig.api.discardedIDs.isEmpty)
         #expect(tracked == [
             .mealPhoto(.pickerOpened), .mealPhoto(.photoTaken(.camera)), .mealPhoto(.analysisFinished(.camera, .recognized)),
-            .mealPhoto(.saved(.camera, items: .twoToThree, edits: .zero)),
         ])
+        #expect(analytics.sink.captures.isEmpty)
     }
 
     @Test(arguments: [true, false], [true, false])
@@ -141,23 +143,19 @@ struct MealPhotoFlowModelTests {
             Issue.record("Expected a photo review")
             return
         }
-        let terminalNames = ["saved", "discarded"]
-        func terminalSteps() -> [String] {
-            analytics.sink.captures.compactMap { $0.properties["step"] }.filter { terminalNames.contains($0) }
-        }
         await review.save()
         rig.connectivity.update(false)
         await review.leave()
         rig.model.cancel()
         #expect(review.state == .discardPending)
-        #expect(terminalSteps().isEmpty)
+        #expect(analytics.sink.captures.isEmpty)
 
         // Even a successful DELETE cannot settle the outcome if the draft read failed.
         rig.connectivity.update(true)
         try #require(await eventually(timeout: .seconds(5)) { rig.clock.pendingUptimeDeadlines == [.seconds(1)] })
         #expect(review.state == .discardPending)
         #expect(rig.api.discardedIDs == [review.draftID])
-        #expect(terminalSteps().isEmpty)
+        #expect(analytics.sink.captures.isEmpty)
 
         if optedOut {
             analytics.analytics.setOptIn(false)
@@ -173,7 +171,7 @@ struct MealPhotoFlowModelTests {
         try #require(await eventually(timeout: .seconds(5)) { review.state == (confirmed ? .saved : .discarded) })
         await review.leave()
         #expect(rig.clock.pendingUptimeDeadlines.isEmpty)
-        #expect(terminalSteps() == (optedOut ? [] : [confirmed ? "saved" : "discarded"]))
+        #expect(analytics.sink.captures.isEmpty)
         #expect(rig.api.confirmedIDs == [review.draftID])
         #expect(rig.api.discardedIDs == (confirmed ? [review.draftID] : [review.draftID, review.draftID]))
     }
@@ -211,17 +209,14 @@ struct MealPhotoFlowModelTests {
         rig.connectivity.update(false)
         await review.leave()
         rig.model.cancel()
-        let discarded = AnalyticsEvent.mealPhoto(.discarded(.camera))
-        #expect(!analytics.sink.captures.contains { $0.properties == discarded.properties })
+        #expect(analytics.sink.captures.isEmpty)
         rig.connectivity.update(true)
         try #require(await eventually(timeout: .seconds(5)) { review.state == .saved })
         await review.leave()
 
         #expect(rig.api.readMealIDs == [meal.id])
         #expect(rig.api.discardedIDs.isEmpty)
-        let saved = AnalyticsEvent.mealPhoto(.saved(.camera, items: .twoToThree, edits: .one))
-        let terminal = analytics.sink.captures.filter { ["saved", "discarded"].contains($0.properties["step"] ?? "") }
-        #expect(terminal.map(\.properties) == [saved.properties])
+        #expect(analytics.sink.captures.isEmpty)
     }
 
     @Test(arguments: [false, true])

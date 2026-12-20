@@ -8,10 +8,10 @@ import Testing
 struct AnalyticsPolicyGateTests {
     nonisolated private static let named = PolicySwitch.naming
     nonisolated private static let older = "2026-11-26"
-    /// The privacy version in force since 2026-12-01.
     nonisolated private static let current = "2026-12-01"
     nonisolated private static let december8 = "2026-12-08"
     nonisolated private static let december17 = "2026-12-17"
+    nonisolated private static let december22 = "2026-12-22"
 
     private let earlier: [AnalyticsEvent] = [
         .syncTriggered(.homescreenTopRight, previousState: .stale),
@@ -19,18 +19,26 @@ struct AnalyticsPolicyGateTests {
         .quickLogAction(.logMeal),
     ]
 
+    private let foodLogging: [AnalyticsEvent] = [
+        AnalyticsEventFixture.searchCompleted, AnalyticsEventFixture.foodOpened,
+        AnalyticsEventFixture.foodLogged, AnalyticsEventFixture.diaryReopened,
+    ]
+
     private let beta: [AnalyticsEvent] = [
-        .mealPhoto(.saved(.library, items: .twoToThree, edits: .one)),
-        .hydrationAction(.manualAdded, source: .card),
-        .coachAction(.statusSet),
         .notificationOpened(.sleep),
         .recoveryCheckin(.opened),
         .plus(.offerViewed),
         .onboardingStepResult(.notifications, .allowed),
     ]
 
-    /// One of each policy-named event.
-    private var gated: [AnalyticsEvent] { earlier + beta }
+    private let drinks = AnalyticsEvent.hydrationAction(.manualAdded, source: .card)
+    private let unnamed: [AnalyticsEvent] = [
+        .mealPhoto(.saved(.library, items: .twoToThree, edits: .one)),
+        .coachAction(.statusSet),
+    ]
+
+    /// One of each gated event, including those named in no published version.
+    private var gated: [AnalyticsEvent] { earlier + foodLogging + beta + [drinks] + unnamed }
 
     /// An event every version in force names.
     private let ungated = AnalyticsEvent.screenViewed(.coachBrief)
@@ -45,9 +53,13 @@ struct AnalyticsPolicyGateTests {
             "sync_triggered": [Self.named, Self.current, Self.december8, Self.december17],
             "sync_completed": [Self.named, Self.current, Self.december8, Self.december17],
             "quick_log_action": [Self.named, Self.current, Self.december8, Self.december17],
-            "meal_photo": [Self.december17],
-            "hydration_action": [Self.december17],
-            "coach_action": [Self.december17],
+            "nutrition_search_completed": [Self.older, Self.named, Self.current, Self.december8],
+            "nutrition_food_opened": [Self.older, Self.named, Self.current, Self.december8],
+            "nutrition_food_logged": [Self.older, Self.named, Self.current, Self.december8],
+            "nutrition_diary_reopened": [Self.older, Self.named, Self.current, Self.december8],
+            "meal_photo": [],
+            "hydration_action": [Self.december22],
+            "coach_action": [],
             "notification_opened": [Self.december17],
             "recovery_checkin": [Self.december17],
             "plus": [Self.december17],
@@ -55,8 +67,43 @@ struct AnalyticsPolicyGateTests {
         ])
     }
 
-    private var namedByCurrent: [AnalyticsEvent] {
-        gated.filter { AnalyticsCatalog.namingPolicyVersions[$0.name]?.contains(Self.current) == true }
+    private func expectDelivery(under standing: Analytics.PolicyStanding, only expected: [AnalyticsEvent]) {
+        let rig = AnalyticsRig()
+        rig.policy.standing = standing
+        rig.optIn()
+        for event in gated + [ungated] { rig.analytics.track(event) }
+        #expect(rig.sink.captures.map(\.name) == (expected + [ungated]).map(\.name))
+        #expect(rig.refusals.isEmpty)
+        #expect(rig.analytics.running != nil)
+    }
+
+    @Test func december17KeepsSyncQuickLogAndTheFourBetaEvents() {
+        expectDelivery(under: .init(consented: Self.december17, inForce: Self.december17), only: earlier + beta)
+    }
+
+    @Test func december22AllowsOnlyDrinksAmongGatedEvents() {
+        expectDelivery(under: .init(consented: Self.december22, inForce: Self.december22), only: [drinks])
+    }
+
+    @Test func december8AllowsFoodLoggingAlongsideSyncAndQuickLog() {
+        expectDelivery(under: .init(consented: Self.december8, inForce: Self.december8), only: earlier + foodLogging)
+    }
+
+    @Test func rollingBackFromDecember22DropsQueuedAndDeferredDrinks() throws {
+        let rig = AnalyticsRig()
+        rig.policy.standing = .init(consented: Self.december22, inForce: Self.december22)
+        rig.optIn()
+        let period = try #require(rig.analytics.deferredPeriod(for: drinks))
+        rig.analytics.track(drinks)
+        #expect(rig.sink.queued.map(\.name) == [drinks.name])
+
+        rig.policy.standing.inForce = Self.december17
+        rig.analytics.reevaluate()
+        #expect(rig.sink.queued.isEmpty)
+        #expect(rig.analytics.deferredPeriod(for: drinks) == nil)
+        rig.policy.standing.inForce = Self.december22
+        rig.analytics.track(drinks, deferredFrom: period)
+        #expect(rig.sink.captures.map(\.name) == [drinks.name])
     }
 
     @Test(arguments: [
@@ -83,15 +130,8 @@ struct AnalyticsPolicyGateTests {
         Analytics.PolicyStanding(consented: named, inForce: current),   // consented to 2026-11-28, 2026-12-01 in force
         Analytics.PolicyStanding(consented: current, inForce: named),
     ])
-    func underEitherVersionOnlySyncAndQuickLogGo(standing: Analytics.PolicyStanding) {
-        let rig = AnalyticsRig()
-        rig.policy.standing = standing
-        rig.optIn()
-        for event in gated { rig.analytics.track(event) }
-        rig.analytics.track(ungated)
-        #expect(rig.sink.captures.map(\.name) == namedByCurrent.map(\.name) + [ungated.name])
-        #expect(rig.refusals.isEmpty)
-        #expect(rig.analytics.running != nil)
+    func bothVersionsNameFoodLoggingSyncAndQuickLog(standing: Analytics.PolicyStanding) {
+        expectDelivery(under: standing, only: earlier + foodLogging)
     }
 
     @Test(arguments: [named, current, december8, december17])
@@ -109,6 +149,7 @@ struct AnalyticsPolicyGateTests {
 
         rig.policy.standing = .init(consented: Self.december17, inForce: Self.december17)
         for event in gated { rig.analytics.track(event) }
+        #expect(rig.sink.queued.map(\.name) == (earlier + beta).map(\.name))
 
         // The rollback also works before the user's consent version changes.
         rig.policy.standing.inForce = Self.december8
@@ -116,8 +157,11 @@ struct AnalyticsPolicyGateTests {
         rig.policy.standing.consented = Self.december8
         for event in gated { rig.analytics.track(event) }
 
-        #expect(rig.sink.captures.map(\.name) == (earlier + gated + earlier + earlier).map(\.name))
-        #expect(rig.sink.queued.map(\.name) == (earlier + earlier).map(\.name))
+        let december8Events = earlier + foodLogging
+        let december17Events = earlier + beta
+        let expected = december8Events + december17Events + earlier + december8Events
+        #expect(rig.sink.captures.map(\.name) == expected.map(\.name))
+        #expect(rig.sink.queued.map(\.name) == (earlier + december8Events).map(\.name))
     }
 
     @Test func aConsentToTheNamingVersionSendsThem() {
@@ -125,7 +169,7 @@ struct AnalyticsPolicyGateTests {
         rig.optIn()
         for event in gated { rig.analytics.track(event) }
         rig.analytics.track(ungated)
-        #expect(rig.sink.captures.map(\.name) == namedByCurrent.map(\.name) + [ungated.name])
+        #expect(rig.sink.captures.map(\.name) == (earlier + foodLogging).map(\.name) + [ungated.name])
         #expect(rig.refusals.isEmpty)
     }
 
@@ -133,23 +177,23 @@ struct AnalyticsPolicyGateTests {
         Analytics.PolicyStanding(consented: older, inForce: named),   // the account's consent is older
         Analytics.PolicyStanding(consented: named, inForce: older),   // the server rolled back to an older text
         Analytics.PolicyStanding(consented: older, inForce: older),
+        Analytics.PolicyStanding(consented: older, inForce: current),
+    ])
+    func november26SharesOnlyFoodLoggingWithTheNextVersions(standing: Analytics.PolicyStanding) {
+        expectDelivery(under: standing, only: foodLogging)
+    }
+
+    @Test(arguments: [
+        Analytics.PolicyStanding(consented: december17, inForce: december22),
+        Analytics.PolicyStanding(consented: december22, inForce: december17),
         Analytics.PolicyStanding(consented: nil, inForce: named),     // no consent, or withdrawn on this phone
         Analytics.PolicyStanding(consented: named, inForce: nil),     // no config heard yet
         Analytics.PolicyStanding.unknown,
         Analytics.PolicyStanding(consented: "2026-12-15", inForce: "2026-12-15"),  // a later text: exact match only
-        Analytics.PolicyStanding(consented: older, inForce: current),
         Analytics.PolicyStanding(consented: " 2026-11-28", inForce: named),
     ])
     func anythingElseDropsThemBeforeTheSinkButKeepsTheRest(standing: Analytics.PolicyStanding) {
-        let rig = AnalyticsRig()
-        rig.policy.standing = standing
-        rig.optIn()
-        for event in gated { rig.analytics.track(event) }
-        rig.analytics.track(ungated)
-        #expect(rig.sink.captures.map(\.name) == [ungated.name])
-        // Dropped, not refused: a call site sending them is no bug, and the sink keeps running.
-        #expect(rig.refusals.isEmpty)
-        #expect(rig.analytics.running != nil)
+        expectDelivery(under: standing, only: [])
     }
 
     @Test func itAddsToTheOptInNeverReplacesIt() {
@@ -182,6 +226,7 @@ struct AnalyticsPolicyGateTests {
     func everyOtherEventPassesWhateverThePolicy(name: String) {
         #expect(Analytics.policyCovers(name, .unknown))
         #expect(Analytics.policyCovers(name, .init(consented: Self.older, inForce: Self.older)))
+        #expect(Analytics.policyCovers(name, .init(consented: Self.december17, inForce: Self.december17)))
     }
 
     // MARK: the live graph's inputs
@@ -202,7 +247,7 @@ struct AnalyticsPolicyGateTests {
         let policy = ConsentState.Record(policyVersion: Self.december17, answeredAt: clock.now(), ttl: 60)
         disk.saveDocument(policy, key: ConsentState.key(account), at: now)
         defaults.set(Analytics.OptIn.optedIn.rawValue, forKey: Analytics.answerKey(account))
-        defaults.set(gated.map(\.name), forKey: Analytics.queueCoversKey)
+        defaults.set((earlier + beta).map(\.name), forKey: Analytics.queueCoversKey)
         let sink = FakeAnalyticsSink()
         let event = try #require(beta.first)
         sink.capture(event.name, properties: event.properties)

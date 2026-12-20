@@ -63,20 +63,23 @@ enum AnalyticsCatalog {
         ],
     ]
 
-    /// Events only a privacy version that names them covers (platform D315, D322), each with the exact versions that
-    /// name it; both the account's consent and the policy in force must be one of them. §7 of privacy 2026-11-28,
-    /// 2026-12-01, 2026-12-08 and 2026-12-17 names the sync events and the Quick log action. Privacy 2026-12-17
-    /// (platform PR #345) also names meal photo, hydration, coach, notification opens, the morning check-in, Plus
-    /// and onboarding step results. Until it is in force and consented to, those events are dropped. An
-    /// exact list, like the platform's `profileBodyPolicyVersions`: a later policy that still names an event appends
-    /// itself in its app PR, and until then the event stops (the safe side). Every event not listed passes.
+    /// Both the account's consent and the policy in force must appear in the event's exact list (D315, D322).
+    /// §7 names food logging from 2026-11-26 through 2026-12-08, and sync and Quick log from 2026-11-28 through
+    /// 2026-12-17. The 2026-12-17 version also names notification opens, morning check-in, Plus and onboarding
+    /// step results. Only 2026-12-22 names drinks. No published version names meal photo or coach, so their
+    /// empty sets always drop them. Events without a key pass this gate.
+    /// Every list must match the table in `PolicyNamingTableTests` except for additions it marks as pending.
     static let namingPolicyVersions: [String: Set<String>] = [
+        "nutrition_search_completed": ["2026-11-26", "2026-11-28", "2026-12-01", "2026-12-08"],
+        "nutrition_food_opened": ["2026-11-26", "2026-11-28", "2026-12-01", "2026-12-08"],
+        "nutrition_food_logged": ["2026-11-26", "2026-11-28", "2026-12-01", "2026-12-08"],
+        "nutrition_diary_reopened": ["2026-11-26", "2026-11-28", "2026-12-01", "2026-12-08"],
         "sync_triggered": ["2026-11-28", "2026-12-01", "2026-12-08", "2026-12-17"],
         "sync_completed": ["2026-11-28", "2026-12-01", "2026-12-08", "2026-12-17"],
         "quick_log_action": ["2026-11-28", "2026-12-01", "2026-12-08", "2026-12-17"],
-        "meal_photo": ["2026-12-17"],
-        "hydration_action": ["2026-12-17"],
-        "coach_action": ["2026-12-17"],
+        "meal_photo": [],
+        "hydration_action": ["2026-12-22"],
+        "coach_action": [],
         "notification_opened": ["2026-12-17"],
         "recovery_checkin": ["2026-12-17"],
         "plus": ["2026-12-17"],
