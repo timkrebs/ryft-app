@@ -85,7 +85,7 @@ final class TodayCoachBriefUITests: XCTestCase {
         // A simulator may carry the Mac's "24-Hour Time" off (`AppleICUForce12HourTime`), which outranks the region: the
         // locale's own clock, for this launch only.
         if locale != "en_US" { app.launchArguments += ["-AppleICUForce12HourTime", "NO"] }
-        app.launch()
+        app.launchWithDirectionOffByDefault()
         let card = card(in: app)
         XCTAssertTrue(card.waitForExistence(timeout: wait))
         // Short drags (a swipe overshoots): until the strain tile, right above the card, is near the top.

@@ -185,7 +185,7 @@ final class CoachSetupUITests: XCTestCase {
             arguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         }
         app.launchArguments = arguments + extra
-        app.launch()
+        app.launchWithDirectionOffByDefault()
         return app
     }
 

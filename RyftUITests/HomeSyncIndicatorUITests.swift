@@ -7,7 +7,7 @@ final class HomeSyncIndicatorUITests: XCTestCase {
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
         app.launchArguments = ["-demoMode", "YES", "-RyftTab", "today", "-coachMarks.today.done", "YES",
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.launchWithDirectionOffByDefault()
 
         let avatar = app.buttons["header.avatar"]
         XCTAssertTrue(avatar.waitForExistence(timeout: 15))

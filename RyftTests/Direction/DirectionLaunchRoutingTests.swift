@@ -26,7 +26,8 @@ struct DirectionLaunchRoutingTests {
         #expect(live.bare.contains("AppRootContent(usesProfileSheet: false, direction: true"))
         #expect(!live.bare.contains("DirectionLaunchOverlay"))
         let app = try DirectionSources.file("Ryft/App/RyftApp.swift")
-        #expect(app.bare.contains("designDirection: state.env.flags.designDirectionLatched"))
+        // The kill switch (X): the launch sequence sees Direction only once the design is resolved for this launch.
+        #expect(app.bare.contains("designDirection: designResolved && state.env.flags.designDirectionLatched"))
         for path in ["Root/DirectionLaunchOverlay", "Screens/DirectionSplash", "Screens/DirectionMisconfiguredBuild"] {
             let file = try DirectionSources.file("Ryft/Direction/\(path).swift")
             #expect(file.bare.contains("DirectionLaunchTile("), "\(path) shares the hold frame")

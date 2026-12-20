@@ -14,7 +14,7 @@ final class StoreSmokeUITests: XCTestCase {
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
         app.launchArguments = ["-demoMode", demo ? "YES" : "NO", "-RyftTab", "today", "-coachMarks.today.done", "YES",
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-RyftAuthEntry", "legacy"]
-        app.launch()
+        app.launchWithDirectionOffByDefault()
         return app
     }
 

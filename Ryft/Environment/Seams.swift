@@ -285,6 +285,8 @@ enum FlagSource: String, Sendable {
 protocol FeatureFlagProvider: AnyObject {
     var designRyftLatched: Bool { get }
     var designDirectionLatched: Bool { get }
+    var designDirectionResolved: Bool { get }
+    func designDirectionAtLaunch() async -> Bool
     /// What the screens show: a newer answer waits for the next screen (`FlagStore.applyPending()`).
     func isOn(_ flag: FeatureFlag) -> Bool
     func source(of flag: FeatureFlag) -> FlagSource
@@ -313,6 +315,8 @@ extension FeatureFlagProvider {
 
     var designRyftLatched: Bool { isOn(.designRyft) }
     var designDirectionLatched: Bool { FeatureFlag.designDirection.compiledDefault }
+    var designDirectionResolved: Bool { true }
+    func designDirectionAtLaunch() async -> Bool { designDirectionLatched }
 
     func remoteValue(_ flag: FeatureFlag) -> Bool? { nil }
 

@@ -11,7 +11,7 @@ import UIKit
 enum LaunchSkip: String, Sendable {
     /// The Ryft light system omits the animated mark (ADR 0031 §5).
     case designRyft
-    /// Direction uses its own launch treatment (ADR 0032).
+    /// Direction uses its own launch treatment (ADR 0032); skip while the choice is still pending too.
     case designDirection
     /// A HealthKit delivery, a background task, a silent push: nobody is looking.
     case backgroundLaunch
@@ -65,6 +65,7 @@ struct LaunchContext: Equatable, Sendable {
     var launchedInBackground: Bool
     var designRyft: Bool
     var designDirection: Bool
+    var designDirectionResolved: Bool
     /// `ProcessInfo.arguments.count > 1`: no launch from the Home Screen, the App Store or TestFlight carries one.
     var hasLaunchArguments: Bool
     var override: Override?
@@ -78,9 +79,11 @@ struct LaunchContext: Equatable, Sendable {
 
     init(launchedInBackground: Bool = false, hasLaunchArguments: Bool = false, override: Override? = nil,
          reduceMotion: Bool = false, lowPower: Bool = false, voiceOver: Bool = false, workoutActive: Bool = false,
-         secondsSinceLastBackground: TimeInterval? = nil, designRyft: Bool = false, designDirection: Bool = false) {
+         secondsSinceLastBackground: TimeInterval? = nil, designRyft: Bool = false, designDirection: Bool = false,
+         designDirectionResolved: Bool = true) {
         self.designRyft = designRyft
         self.designDirection = designDirection
+        self.designDirectionResolved = designDirectionResolved
         self.launchedInBackground = launchedInBackground
         self.hasLaunchArguments = hasLaunchArguments
         self.override = override
@@ -104,7 +107,7 @@ struct LaunchContext: Equatable, Sendable {
     /// The only reader of process state. `RyftApp.init` passes the launch and scope values it has already read.
     @MainActor
     static func current(launchedInBackground: Bool, workoutActive: Bool, designRyft: Bool = false,
-                        designDirection: Bool = false, now: Date = Date(),
+                        designDirection: Bool = false, designDirectionResolved: Bool = true, now: Date = Date(),
                         defaults: UserDefaults = .standard) -> LaunchContext {
         let last = defaults.object(forKey: lastBackgroundKey) as? Date
         return LaunchContext(launchedInBackground: launchedInBackground,
@@ -115,7 +118,7 @@ struct LaunchContext: Equatable, Sendable {
                              voiceOver: UIAccessibility.isVoiceOverRunning,
                              workoutActive: workoutActive,
                              secondsSinceLastBackground: last.map { now.timeIntervalSince($0) }, designRyft: designRyft,
-                             designDirection: designDirection)
+                             designDirection: designDirection, designDirectionResolved: designDirectionResolved)
     }
 }
 
@@ -129,8 +132,8 @@ enum LaunchPolicy {
         if context.override == .skip { return .skip(.harness) }
         // 2. Nobody is looking; `play` never overrides it.
         if context.launchedInBackground { return .skip(.backgroundLaunch) }
-        // The Ryft light system has no animated mark (ADR 0031 §5); `play` never overrides it.
-        if context.designDirection { return .skip(.designDirection) }
+        // A pending choice can still open Direction. `play` never overrides either design's launch treatment.
+        if !context.designDirectionResolved || context.designDirection { return .skip(.designDirection) }
         if context.designRyft { return .skip(.designRyft) }
         // 3. UI tests, screenshot runs, `-RyftScreen`: any argument, unless `play` asks for it.
         if context.hasLaunchArguments, context.override != .play { return .skip(.harness) }

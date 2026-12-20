@@ -261,9 +261,12 @@ final class ScreenModels {
         featureFlags = (env.flags as? FlagStore).map { store in
             FeatureFlags(flags: store, clock: env.clock) {
                 // Flags are evaluated per user: nothing to ask before sign-in (and nothing recorded).
-                guard env.isDemo || env.auth.isSignedIn else { throw APIError.signedOut }
+                guard env.isDemo || (env.auth.isSignedIn && !env.auth.isLeaving) else { throw APIError.signedOut }
+                let binding = AccountBinding(env)
+                guard store.account == binding.account, store.demo == binding.demo else { throw ReadScheduler.NotSent() }
                 // The one door for the config: its policy version is recorded for the gates too.
-                guard let config = try await env.consent.fetchConfig() else { throw ReadScheduler.NotSent() }
+                guard let config = try await env.consent.fetchConfig(), binding.isCurrent(in: env),
+                      env.isDemo || !env.auth.isLeaving else { throw ReadScheduler.NotSent() }
                 return config
             }
         }

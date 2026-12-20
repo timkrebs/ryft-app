@@ -31,6 +31,7 @@ struct LaunchPolicyTests {
         Row("2 a background launch", C(launchedInBackground: true), .skip(.backgroundLaunch)),
         Row("2 a background launch with the Ryft look", C(launchedInBackground: true, designRyft: true), .skip(.backgroundLaunch)),
         Row("Direction skips even a forced play", C(override: .play, designDirection: true), .skip(.designDirection)),
+        Row("A pending design choice skips even a forced play", C(override: .play, designDirectionResolved: false), .skip(.designDirection)),
         Row("Ryft skips even a forced play", C(override: .play, designRyft: true), .skip(.designRyft)),
         Row("Ryft skips the reduced sequence with Reduce Motion", C(reduceMotion: true, designRyft: true), .skip(.designRyft)),
         Row("Ryft skips the reduced sequence with VoiceOver", C(voiceOver: true, designRyft: true), .skip(.designRyft)),
