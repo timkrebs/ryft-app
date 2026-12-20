@@ -1585,6 +1585,8 @@ final class ReadScheduler {
     /// what they need through `onChange` (AppState's stored summary) or `revision` (Sync details).
     @ObservationIgnored private(set) var states: [ReadResource: ResourceState] = [:]
     @ObservationIgnored private(set) var inFlight: Set<ReadKey> = []
+    /// Whether a status read failed or was held back since launch or account change.
+    private(set) var hasFailedSyncStatusRead = false
     /// Bumped when the record changes (a read landed, a reset): what Sync details observes.
     private(set) var revision = 0
     /// What changed: `.inFlight` when a read started, `.record` when one landed or the record was
@@ -1772,6 +1774,7 @@ final class ReadScheduler {
         pendingSave = nil
         cancelAll()
         states = load()
+        hasFailedSyncStatusRead = false
         if let env { recordOwner = AccountBinding(env) }
         changed(.record)
     }
@@ -1806,7 +1809,10 @@ final class ReadScheduler {
 
     func hold(_ key: ReadKey, userInitiated: Bool) -> Hold? {
         guard let env, env.isDemo || (env.connectivity.isOnline && env.auth.accountID != nil) else { return .offline }
-        if !userInitiated, let notBefore = states[key.resource]?.retryNotBefore, clock.now() < notBefore { return .heldBack }
+        if !userInitiated, let notBefore = states[key.resource]?.retryNotBefore, clock.now() < notBefore {
+            if key.resource == .syncStatus, bindingIsCurrent, ownsRecord, !Task.isCancelled { hasFailedSyncStatusRead = true }
+            return .heldBack
+        }
         return nil
     }
 
@@ -2007,6 +2013,7 @@ final class ReadScheduler {
     }
 
     private func failed(_ resource: ReadResource, _ error: Error, kind: FailureKind, attempts: Int, cap: Duration) {
+        if resource == .syncStatus { hasFailedSyncStatusRead = true }
         let now = clock.now()
         var s = states[resource] ?? ResourceState()
         s.lastError = ResourceError(error, kind: kind, attempts: attempts, at: now)

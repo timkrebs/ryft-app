@@ -12694,6 +12694,40 @@
         }
       }
     },
+    "sync_banner_last_synced" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt synchronisiert %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last synced %1$@"
+          }
+        }
+      }
+    },
+    "sync_banner_not_synced" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nicht synchronisiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not synced yet"
+          }
+        }
+      }
+    },
     "sync_banner_offline" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12724,6 +12758,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn’t update · tap to try again"
+          }
+        }
+      }
+    },
+    "sync_banner_scores_late" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Werte brauchen länger als sonst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scores are taking longer than usual"
           }
         }
       }

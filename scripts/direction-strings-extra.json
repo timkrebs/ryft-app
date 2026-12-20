@@ -968,6 +968,14 @@
       "en": "Catching up %1$@",
       "de": "Wird nachgeladen %1$@"
     },
+    "sync_banner_last_synced": {
+      "en": "Last synced %1$@",
+      "de": "Zuletzt synchronisiert %1$@"
+    },
+    "sync_banner_not_synced": {
+      "en": "Not synced yet",
+      "de": "Noch nicht synchronisiert"
+    },
     "sync_banner_offline": {
       "en": "Offline",
       "de": "Offline"
@@ -975,6 +983,10 @@
     "sync_banner_retry": {
       "en": "Couldn’t update · tap to try again",
       "de": "Nicht aktualisiert · tippe zum Wiederholen"
+    },
+    "sync_banner_scores_late": {
+      "en": "Scores are taking longer than usual",
+      "de": "Deine Werte brauchen länger als sonst"
     },
     "sync_banner_updating": {
       "en": "Updating",

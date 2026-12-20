@@ -49,9 +49,9 @@ struct DirectionCatchUpBanner: View {
 
     private func row(_ copy: String) -> some View {
         let tile = switch line.kind {
-        case .offline: DirectionColor.cloud
+        case .offline, .stale: DirectionColor.cloud
         case .error: DirectionColor.strain.opacity(DirectionSurfaceMetrics.syncTileOpacity)
-        default: DirectionColor.sleep.opacity(DirectionSurfaceMetrics.syncTileOpacity)
+        case .updating, .scoresPending, .catchingUp, .synced, .upToDate: DirectionColor.sleep.opacity(DirectionSurfaceMetrics.syncTileOpacity)
         }
         return DirectionBannerSurface(tint: DirectionColor.carbon, tile: tile, stacked: typeSize.isAccessibilitySize) {
             if line.kind == .error {
@@ -132,7 +132,7 @@ struct DirectionCatchUpBanner: View {
             DirectionDetailFormat.text("sync_banner_offline", locale: locale)
         case .error:
             DirectionDetailFormat.text("sync_banner_retry", locale: locale)
-        case .offline, .synced, .upToDate:
+        case .offline, .scoresPending, .stale, .synced, .upToDate:
             line.text(locale: locale, timeZone: timeZone, now: now)
         }
     }
@@ -156,6 +156,8 @@ private struct DirectionCloudOutline: Shape {
     let synced = Date.now.addingTimeInterval(-600)
     VStack(spacing: DirectionSpacing.cardGap) {
         DirectionCatchUpBanner(line: .updating(lastSynced: synced))
+        DirectionCatchUpBanner(line: .scoresPending(lastSynced: synced))
+        DirectionCatchUpBanner(line: .stale(lastSynced: synced))
         DirectionCatchUpBanner(line: .catchingUp(syncedTo: synced, fraction: 0.42))
         DirectionCatchUpBanner(line: .catchingUp(syncedTo: nil, fraction: nil))
         DirectionCatchUpBanner(line: .offline(lastSynced: synced))

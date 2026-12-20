@@ -485,6 +485,7 @@ private struct DirectionTodayFocusPreview: View {
     let updatedAt = cached.day.addingTimeInterval(8 * 3600 + 17 * 60)
     let states: [DirectionSyncLine] = [
         .synced(syncedAt), .updating(lastSynced: syncedAt), .synced(updatedAt),
+        .scoresPending(lastSynced: updatedAt), .stale(lastSynced: updatedAt), .stale(lastSynced: nil),
         .catchingUp(syncedTo: updatedAt, fraction: 0.6), .offline(lastSynced: updatedAt), .error(lastSynced: updatedAt),
     ]
     let night = index < 2 ? cached.night : DirectionNightData(

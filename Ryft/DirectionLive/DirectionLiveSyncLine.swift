@@ -7,12 +7,40 @@ enum DirectionLiveSyncLine {
         guard env.reads.ownsRecord, state.hasDataSource, !env.auth.isLeaving, !env.auth.isDeletingAccount else { return nil }
         let home = screens.homeSync
         let phase = screens.sync.phase
-        return derive(state: home.actualState, lastSync: home.lastSync, online: env.isDemo || online,
-                      working: working || home.runInFlight || (!env.isDemo && (screens.sync.isSyncing
-                          || phase == .awaitingScores || phase == .refreshing)),
-                      // An unconfirmed upload stops holding "Updating" once the scoring limit passes.
-                      unconfirmedUpload: home.hasUnconfirmedUpload && !home.scoresTakingLonger,
-                      readFailed: (state.refreshInputs[.today]?.consecutiveFailures ?? 0) > 0, refreshing: refreshing)
+        let isOnline = env.isDemo || online
+        let isWorking = working || home.runInFlight || (!env.isDemo && (screens.sync.isSyncing || phase == .awaitingScores || phase == .refreshing))
+        // An unconfirmed upload stops holding "Updating" once the scoring limit passes.
+        let unconfirmed = home.hasUnconfirmedUpload && !home.scoresTakingLonger
+        let readFailed = (state.refreshInputs[.today]?.consecutiveFailures ?? 0) > 0
+        func line(for indicator: SyncIndicatorState) -> DirectionSyncLine? {
+            derive(state: indicator, lastSync: home.lastSync, online: isOnline, working: isWorking,
+                   unconfirmedUpload: unconfirmed, readFailed: readFailed, refreshing: refreshing)
+        }
+        // A pull or failed Today read can precede the first status response. Only suppress idle freshness.
+        if !isOnline || refreshing || isWorking || unconfirmed || readFailed { return line(for: home.actualState) }
+        let todayReading = env.reads.inFlight.contains { $0.resource == .today }
+        guard let indicator = liveState(home.actualState, isDemo: env.isDemo, healthDeclined: env.settings.healthIntroDeclined,
+                                        statusRead: freshnessKnown(statusRead: state.syncStatus != nil || env.reads.hasFailedSyncStatusRead,
+                                                                   todayReading: todayReading)) else { return nil }
+        return line(for: indicator)
+    }
+
+    /// Freshness is known once this launch's first status read has finished and the Today read that follows
+    /// is no longer running. A failed Today read is shown through `readFailed`.
+    static func freshnessKnown(statusRead: Bool, todayReading: Bool) -> Bool { statusRead && !todayReading }
+
+    /// Demo has no real upload or reload. A nil line keeps the banner and VoiceOver quiet until freshness is known
+    /// or while Today's connect card offers a way back after declining Apple Health.
+    static func liveState(_ state: SyncIndicatorState, isDemo: Bool, healthDeclined: Bool = false, statusRead: Bool = true) -> SyncIndicatorState? {
+        switch state {
+        case .stale(.awaitingReload), .stale(.old):
+            if isDemo { return .upToDate }
+            return statusRead ? state : nil
+        case .stale(.neverSynced):
+            if isDemo { return .upToDate }
+            return statusRead && !healthDeclined ? state : nil
+        case .stale(.scoresPending), .stale(.offline), .syncing, .upToDate, .error: return state
+        }
     }
 
     struct PullHideKey: Equatable {
@@ -34,16 +62,17 @@ enum DirectionLiveSyncLine {
         return current
     }
 
-    /// One indicator (owner, 2026-12-15): offline and an error win, then a real catch-up, then a routine update.
+    /// Offline and errors win, then a real first import, then the routine sync or freshness banner.
     static func merge(_ line: DirectionSyncLine?, catchUp: DirectionCatchUpData?) -> DirectionSyncLine? {
         switch line?.kind {
         case .offline, .error: return line
-        default:
+        case .updating, .scoresPending, .stale, .synced, .upToDate, .catchingUp, nil:
             guard let catchUp else { return line }
             return .catchingUp(syncedTo: catchUp.syncedTo ?? line?.syncedTo, fraction: catchUp.fraction)
         }
     }
 
+    /// After connectivity, active work and failures, only a current day can report a completed sync.
     static func derive(state: SyncIndicatorState, lastSync: Date?, online: Bool, working: Bool,
                        unconfirmedUpload: Bool, readFailed: Bool, refreshing: Bool = false) -> DirectionSyncLine? {
         guard online, state != .stale(.offline) else { return .offline(lastSynced: lastSync) }
@@ -51,8 +80,15 @@ enum DirectionLiveSyncLine {
         if case .error = state { return .error(lastSynced: lastSync) }
         if state == .syncing || working || unconfirmedUpload { return .updating(lastSynced: lastSync) }
         if readFailed { return .error(lastSynced: lastSync) }
-        if let lastSync { return .synced(lastSync) }
-        return state == .upToDate ? .upToDate : nil
+        switch state {
+        case .upToDate: return lastSync.map(DirectionSyncLine.synced) ?? .upToDate
+        case .stale(.scoresPending): return .scoresPending(lastSynced: lastSync)
+        case .stale(.old), .stale(.awaitingReload): return .stale(lastSynced: lastSync)
+        case .stale(.neverSynced): return .stale(lastSynced: nil)
+        case .syncing: return .updating(lastSynced: lastSync)
+        case .stale(.offline): return .offline(lastSynced: lastSync)
+        case .error: return .error(lastSynced: lastSync)
+        }
     }
 }
 

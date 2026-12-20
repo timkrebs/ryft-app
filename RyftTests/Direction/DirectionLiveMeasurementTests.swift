@@ -373,6 +373,27 @@ struct DirectionLiveMeasurementTests {
         #expect(opened)
     }
 
+    @Test func devicesWithoutASyncLineDoNotClaimAllSynced() throws {
+        let rig = DirectionProfileTestRig()
+        rig.clock.set(DirectionSyncLineTests.bannerSyncDate)
+        let now = rig.clock.now()
+        let day = DayFormat.string(from: now, calendar: DirectionDetailFormat.utcCalendar)
+        rig.state.user = MockData.user
+        rig.state.syncStatus = SyncStatus(gate: nil, lastSyncAt: now, lastSyncDevice: nil, latest: [:],
+                                          today: TodayState(day: day, state: .scored, scoredAt: now, modelVersion: "test"),
+                                          pendingDays: [], expectedWithinSec: 30, resyncRequestedAt: nil)
+        let devices = DirectionLiveDevices(state: rig.state, model: rig.screens.profile, locale: rig.locale)
+        try #require(devices.lastSyncAt == now)
+
+        let unknown = devices.input(openHealth: {}, syncLine: nil)
+        #expect(unknown.syncHeadline == "Last sync")
+        #expect(!unknown.allSynced)
+
+        let synced = devices.input(openHealth: {}, syncLine: .synced(now))
+        #expect(synced.syncHeadline == "All synced")
+        #expect(synced.allSynced)
+    }
+
     @Test(arguments: [false, true])
     func healthHRVTrendUsesTheLatestKnownMetricWhenTodayHasNoHRV(switchInMiddle: Bool) throws {
         let rig = DirectionProfileTestRig()
