@@ -355,6 +355,10 @@ final class OnboardingCoordinator {
     private var consent: ConsentState { env.consent }
 
     var facts: Facts {
+        facts(reviewsSavedAboutYou: env.flags.designDirectionLatched)
+    }
+
+    private func facts(reviewsSavedAboutYou: Bool) -> Facts {
         let u = user
         // The refusals kept from before show their steps as a 403 does (an enforced invite is kept, never a warning).
         let refusals = consent.refusals
@@ -365,7 +369,7 @@ final class OnboardingCoordinator {
                      agreedVersion: consent.unsettledAgreement, policyVersion: consent.latestPolicyVersion,
                      serverGate: serverGate,
                      reported: reported, birthYear: u?.birthYear, aboutYouDone: aboutYouDone,
-                     reviewsSavedAboutYou: env.flags.designDirectionLatched, aboutYouSaved: aboutYouSaved || savingAboutYou,
+                     reviewsSavedAboutYou: reviewsSavedAboutYou, aboutYouSaved: aboutYouSaved || savingAboutYou,
                      wearAsked: wearAsked, devicesSetup: env.flags.isOn(.devicesSetup),
                      demo: env.isDemo, inviteBlocked: apiStatus.inviteBlocked || refusals.contains(.inviteRequired),
                      policyFresh: consent.isPolicyFresh(at: env.clock.now()), recordReadable: consent.isRecordReadable,
@@ -470,7 +474,7 @@ final class OnboardingCoordinator {
     /// The sync gate still waiting, deferred or not: Today's "Action needed" line.
     var pendingGate: Step? {
         guard !env.isDemo, env.auth.isSignedIn else { return nil }
-        return Self.missing(facts).first { $0.isGate }
+        return Self.missing(facts(reviewsSavedAboutYou: false)).first { $0.isGate }
     }
 
     /// Full screen, before the tabs (first run only).
@@ -697,7 +701,8 @@ final class OnboardingCoordinator {
     /// What `path`'s next `write` waits for: `gate(facts, path, write)` (ADR 0008). Observable: a new answer, a
     /// refusal or its end re-renders whoever read it.
     func uploadGate(for path: UploadPath, write: UploadWrite = .data) -> UploadGate? {
-        Self.gate(facts, path: path, write: write)
+        // A background upload can check consent before the launch design has resolved.
+        Self.gate(facts(reviewsSavedAboutYou: false), path: path, write: write)
     }
 
     // MARK: the policy
@@ -912,6 +917,8 @@ final class OnboardingCoordinator {
     /// `check`, with the `/v1/me` read's failure when one came back (Check with RYFT's words and Details, code review round
     /// 3, S). Nil: it answered, nothing was asked, or no answer came within `checkTimeout`.
     private func runCheck(force: Bool = false, changedSince: Date? = nil, userInitiated: Bool = false) async -> (any Error)? {
+        _ = await env.flags.designDirectionAtLaunch()
+        guard !Task.isCancelled else { return nil }
         guard !env.isDemo, env.auth.isSignedIn else {
             phase = .ready
             return nil
@@ -1102,7 +1109,7 @@ final class OnboardingCoordinator {
         directionConnectionReviewed = false
         revisitsDirectionConnection = false
         returnsToDirectionMilestone = false
-        if env.flags.designDirectionLatched { directionWearConnections.setAccount(nil) }
+        directionWearConnections.setAccount(nil)
         switchCheck = nil
         switchWarning = nil
         firstRunShown = []

@@ -568,7 +568,12 @@ final class AppState {
     /// account forgets its screens; every change, a sign-in after an expired session included,
     /// gives the read record to the account now signed in (never what failed while signed out).
     func accountChanged(from old: String?) {
-        if old != nil { reset() } else { env.reads.reset() }
+        if old != nil {
+            reset()
+        } else if !env.reads.ownsRecord {
+            // A cold restore's config read may already have loaded this account's record.
+            env.reads.reset()
+        }
     }
 
     // MARK: accounts: activities (design.md §8.4)

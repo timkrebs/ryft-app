@@ -60,7 +60,7 @@ final class DirectConnectionsUITests: XCTestCase {
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
         app.launchArguments = ["-demoMode", "YES", "-coachMarks.today.done", "YES", "-RyftScreen", "devices",
                                "-RyftDirectConnectionsFixture", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.launchWithDirectionOffByDefault()
 
         let status = app.descendants(matching: .any)["devices.direct.status"]
         let suunto = app.buttons["devices.direct.suunto"]

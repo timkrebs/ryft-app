@@ -93,7 +93,7 @@ for tab in $TABS; do
     name="$tab-dark"
     set -- "$@" -AppleLanguages '(en)' -AppleLocale en_US
   fi
-  xcrun simctl launch "$DEVICE" "$BUNDLE" -demoMode YES "$@" -AppleICUForce12HourTime NO >/dev/null
+  xcrun simctl launch "$DEVICE" "$BUNDLE" -RyftDirection 0 -demoMode YES "$@" -AppleICUForce12HourTime NO >/dev/null
   sleep "${SHOT_DELAY:-3}"
   # Into a temporary file first: a capture that fails the check leaves the previous image in place.
   xcrun simctl io "$DEVICE" screenshot --type=png "$OUT/.$name.tmp.png" >/dev/null 2>&1

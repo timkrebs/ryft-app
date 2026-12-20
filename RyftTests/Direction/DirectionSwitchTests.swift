@@ -20,20 +20,25 @@ struct DirectionSwitchTests {
         let reader = flags(defaults)
         #expect(reader.remoteValue(Self.flag) == nil)
         #expect(reader.source(of: Self.flag) == .compiled)
-        #expect(reader.designDirectionLatched)
+        #expect(!reader.designDirectionResolved)
+        #expect(reader.cachedDesignDirection(for: nil) == nil)
     }
 
-    @Test(arguments: [
-        ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-com.apple.CoreData.SQLDebug", "0"],
-        ["-DirectionScenario", "offline"], ["-DirectionStart", "app"], ["-DirectionFont", "retired"],
-    ])
-    func directionAndSystemArgumentsKeepDebugOn(arguments: [String]) throws {
-        #expect(try flags(makeDefaults(), arguments: arguments).designDirectionLatched)
+    @Test func systemArgumentsLeaveTheLaunchChoiceOpen() throws {
+        let arguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-com.apple.CoreData.SQLDebug", "0"]
+        #expect(try !flags(makeDefaults(), arguments: arguments).designDirectionResolved)
+    }
+
+    @Test(arguments: [["-DirectionScenario", "offline"], ["-DirectionStart", "app"], ["-DirectionFont", "retired"]])
+    func directionHarnessArgumentsResolveOn(arguments: [String]) throws {
+        let flags = try flags(makeDefaults(), arguments: arguments)
+        #expect(flags.designDirectionResolved && flags.designDirectionLatched)
     }
 
     @Test(arguments: [["-demoMode", "YES"], ["-RyftScreen", "consent"], ["-RyftTab", "today"], ["-UITest", "1"]])
     func nonSystemHarnessArgumentsKeepTheCurrentApp(arguments: [String]) throws {
-        #expect(try !flags(makeDefaults(), arguments: arguments).designDirectionLatched)
+        let flags = try flags(makeDefaults(), arguments: arguments)
+        #expect(flags.designDirectionResolved && !flags.designDirectionLatched)
     }
 
     @Test(arguments: ["1", "YES", "true", "0", "NO", "false"])
@@ -56,26 +61,6 @@ struct DirectionSwitchTests {
         defaults.set(Self.flag.rawValue, forKey: FlagStore.launchFlagsOffKey)
         #expect(!flags(defaults, arguments: ["-DirectionStart", "app"]).designDirectionLatched)
         #expect(!flags(defaults, arguments: ["-RyftDirection", "invalid"]).designDirectionLatched)
-    }
-
-    @Test func cacheAppliesOnTheNextLaunchOnly() throws {
-        let defaults = try makeDefaults()
-        let first = flags(defaults, account: "A")
-        #expect(first.designDirectionLatched)
-        first.apply(.init(flags: [Self.flag.rawValue: false], evaluatedAt: now, ttlSec: 60), fetchedAt: now)
-        first.applyPending()
-        #expect(first.designDirectionLatched)
-
-        let again = flags(defaults, account: "A")
-        #expect(!again.designDirectionLatched)
-        flags(defaults, account: "B").apply(.init(flags: [Self.flag.rawValue: true], evaluatedAt: now, ttlSec: 60), fetchedAt: now)
-        again.switchAccount("B")
-        #expect(again.isOn(Self.flag) && !again.designDirectionLatched)
-        again.setDemo(true)
-        #expect(!again.designDirectionLatched)
-        again.setOverride(Self.flag, true)
-        #expect(!again.designDirectionLatched)
-        #expect(flags(defaults, account: "B").designDirectionLatched)
     }
 
     @Test func onlyScenarioOrStartArgumentsRequestFixtureScreens() {

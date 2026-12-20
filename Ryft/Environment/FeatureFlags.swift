@@ -1,6 +1,14 @@
 import Foundation
 import Observation
 
+enum DesignLaunchChoice {
+    static func resolve(local: Bool?, signedIn: Bool, fresh: RemoteConfig?, cached: Bool?, lastKnown: Bool?, signedInFallback: Bool) -> Bool {
+        if let local { return local }
+        guard signedIn else { return lastKnown ?? true }
+        return fresh.map { $0.flags[FeatureFlag.designDirection.rawValue] ?? false } ?? cached ?? signedInFallback
+    }
+}
+
 /// What the screens read: the platform's flags (`GET /v1/config`, evaluated per
 /// user) over the compiled defaults, with Debug overrides on top.
 ///
@@ -21,6 +29,9 @@ final class FlagStore: FeatureFlagProvider {
                                   demo: Settings.shared.demoMode, appAttest: .live)
 
     static let overridesKey = "flags.overrides"
+    // The device's last platform rollout value is a single Boolean with no account identity or other account data.
+    // Keep it through sign-out and account deletion so the kill switch still applies on the next signed-out launch.
+    private static let lastKnownDesignKey = "design.direction.lastKnown"
     /// Debug launch argument: flags turned on for one launch.
     static let launchFlagsKey = "RyftFlags"
     #if DEBUG
@@ -42,7 +53,10 @@ final class FlagStore: FeatureFlagProvider {
     private let defaults: UserDefaults
     private let acceptsDesignRemote: Bool
     /// The window design cannot change during this process, even across accounts or Demo data.
-    let designDirectionLatched: Bool
+    private var launchDesign: Bool?
+    var designDirectionLatched: Bool { launchDesign ?? false }
+    var designDirectionResolved: Bool { launchDesign != nil }
+    @ObservationIgnored private var designWaiters: [CheckedContinuation<Bool, Never>] = []
     /// A late answer or an override takes effect at the next launch. An account or demo switch re-reads the new
     /// scope's remote value before its root appears (review class 3); the local part (launch arguments, the saved
     /// override) is fixed for the launch, so a Demo data switch never applies an override set since.
@@ -93,8 +107,6 @@ final class FlagStore: FeatureFlagProvider {
         self.defaults = defaults
         self.appAttest = appAttest
         let cached = store.document(Cached.self, key: Self.cacheKey(demo ? "demo" : account))
-        let accountConfig = demo ? store.document(Cached.self, key: Self.cacheKey(account)) : cached
-        let directionRemote = accountConfig?.config.flags[FeatureFlag.designDirection.rawValue]
         #if DEBUG
         let saved = defaults.dictionary(forKey: Self.overridesKey) as? [String: Bool] ?? [:]
         let overrides = Dictionary(uniqueKeysWithValues: saved.compactMap { k, v in FeatureFlag(rawValue: k).map { ($0, v) } })
@@ -104,12 +116,10 @@ final class FlagStore: FeatureFlagProvider {
         let directionFlag = FeatureFlag.designDirection
         let directionLocal: Bool? = launchFlagsOff.contains(directionFlag) ? false
             : launchFlags.contains(directionFlag) ? true : overrides[directionFlag]
-        designDirectionLatched = DirectionSwitch.launchValue(arguments: arguments, local: directionLocal, remote: directionRemote)
+        launchDesign = DirectionSwitch.launchValue(arguments: arguments, local: directionLocal)
         self.overrides = overrides
         self.launchFlags = launchFlags
         self.launchFlagsOff = launchFlagsOff
-        #else
-        designDirectionLatched = directionRemote ?? FeatureFlag.designDirection.compiledDefault
         #endif
         self.account = account
         self.demo = demo
@@ -134,6 +144,28 @@ final class FlagStore: FeatureFlagProvider {
     }
 
     // MARK: FeatureFlagProvider
+
+    func designDirectionAtLaunch() async -> Bool {
+        if let launchDesign { return launchDesign }
+        return await withCheckedContinuation { designWaiters.append($0) }
+    }
+
+    func cachedDesignDirection(for account: String?) -> Bool? {
+        store.document(Cached.self, key: Self.cacheKey(account))?.config.flags[FeatureFlag.designDirection.rawValue]
+    }
+
+    var lastKnownDesignDirection: Bool? { defaults.object(forKey: Self.lastKnownDesignKey) as? Bool }
+
+    func resolveDesignAtLaunch(signedIn: Bool, fresh: RemoteConfig?, cached: Bool?, beforePublishing: @MainActor (Bool) -> Void) {
+        guard !designDirectionResolved else { return }
+        let value = DesignLaunchChoice.resolve(local: nil, signedIn: signedIn, fresh: fresh, cached: cached,
+                                               lastKnown: lastKnownDesignDirection, signedInFallback: defaultValue(.designDirection))
+        beforePublishing(value)
+        launchDesign = value
+        let waiters = designWaiters
+        designWaiters.removeAll()
+        for waiter in waiters { waiter.resume(returning: value) }
+    }
 
     private func localValue(_ flag: FeatureFlag) -> Bool? {
         #if DEBUG
@@ -218,6 +250,9 @@ final class FlagStore: FeatureFlagProvider {
         if let generation, generation != self.generation { return }
         let cached = Cached(config: config, fetchedAt: fetchedAt)
         store.saveDocument(cached, key: cacheKey, at: fetchedAt)
+        if account != nil, !demo {
+            defaults.set(config.flags[FeatureFlag.designDirection.rawValue] ?? false, forKey: Self.lastKnownDesignKey)
+        }
         if evaluatedAt == nil {
             show(cached)
             pending = nil
@@ -332,10 +367,15 @@ final class FlagStore: FeatureFlagProvider {
 actor FeatureFlags {
     typealias Fetch = @Sendable @MainActor () async throws -> RemoteConfig
 
+    private struct Answer: Sendable {
+        let config: RemoteConfig
+        let generation: Int
+    }
+
     private let flags: FlagStore
     private let clock: AppClock
     private let fetch: Fetch
-    private var inFlight: Task<Bool, Never>?
+    private var inFlight: Task<Answer?, Never>?
 
     init(flags: FlagStore, clock: AppClock, fetch: @escaping Fetch) {
         self.flags = flags
@@ -347,23 +387,88 @@ actor FeatureFlags {
     /// A failure keeps what's cached (or the compiled defaults).
     @discardableResult
     func refresh(force: Bool = false) async -> Bool {
+        await refreshConfig(force: force) != nil
+    }
+
+    private func refreshConfig(force: Bool) async -> Answer? {
         if let inFlight { return await inFlight.value }
-        let task = Task { [flags, clock, fetch] in
-            let due = await flags.isStale(at: clock.now())
-            guard force || due else { return false }
-            let generation = await flags.generation
+        if !force {
+            guard await flags.isStale(at: clock.now()) else { return nil }
+            if let inFlight { return await inFlight.value }
+        }
+        let task = Task<Answer?, Never> { @MainActor [flags, clock, fetch] in
+            let generation = flags.generation
             do {
                 let config = try await fetch()
-                await flags.apply(config, fetchedAt: clock.now(), generation: generation)
-                return true
+                guard generation == flags.generation else { return nil }
+                flags.apply(config, fetchedAt: clock.now(), generation: generation)
+                return Answer(config: config, generation: generation)
             } catch {
-                return false
+                return nil
             }
         }
         inFlight = task
         let applied = await task.value
         inFlight = nil
         return applied
+    }
+
+    /// Bounds session restore and the first config read together. The refresh owns its flight, so a response
+    /// after the deadline can still be cached for the next launch.
+    @MainActor
+    func resolveDesignAtLaunch(in env: AppEnvironment, beforePublishing: @escaping @MainActor (Bool) -> Void = { _ in }) async {
+        guard !flags.designDirectionResolved else { return }
+        let deadline = clock.uptime() + .milliseconds(1500)
+        var awaitingRestore = env.auth.isRestoring
+        var cacheBeforeRequest: (binding: AccountBinding, value: Bool?)?
+
+        func finish(fresh: RemoteConfig? = nil) {
+            guard !flags.designDirectionResolved else { return }
+            let binding = AccountBinding(env)
+            let signedIn = !awaitingRestore && binding.account != nil
+            // The refresh may have written a late answer before this task got back onto the main actor.
+            let cached: Bool? = if !signedIn {
+                nil
+            } else if let cacheBeforeRequest, cacheBeforeRequest.binding == binding {
+                cacheBeforeRequest.value
+            } else {
+                flags.cachedDesignDirection(for: binding.account)
+            }
+            flags.switchAccount(binding.account)
+            flags.setDemo(binding.demo)
+            flags.resolveDesignAtLaunch(signedIn: signedIn, fresh: fresh, cached: cached, beforePublishing: beforePublishing)
+        }
+
+        let request = Task { @MainActor in
+            if awaitingRestore {
+                await env.auth.awaitRestore()
+                // A restore that missed the launch deadline uses the signed-out choice.
+                if clock.uptime() < deadline { awaitingRestore = false }
+            }
+            guard !Task.isCancelled, !flags.designDirectionResolved else { return }
+            guard clock.uptime() < deadline, !env.isDemo, env.auth.isSignedIn, !env.auth.isLeaving else {
+                finish()
+                return
+            }
+            let binding = AccountBinding(env)
+            // Restore can publish the session before the scene's account-change handler runs.
+            flags.switchAccount(binding.account)
+            flags.setDemo(binding.demo)
+            if !env.reads.ownsRecord { env.reads.reset() }
+            cacheBeforeRequest = (binding, flags.cachedDesignDirection(for: binding.account))
+            let answer = await refreshConfig(force: true)
+            guard !flags.designDirectionResolved else { return }
+            let isFresh = clock.uptime() < deadline && binding.isCurrent(in: env) && !env.auth.isLeaving
+                && answer?.generation == flags.generation
+            finish(fresh: isFresh ? answer?.config : nil)
+        }
+        let timeout = Task { @MainActor in
+            do { try await clock.sleep(untilUptime: deadline) } catch { return }
+            finish()
+        }
+        _ = await flags.designDirectionAtLaunch()
+        timeout.cancel()
+        request.cancel()
     }
 
     /// While the app runs (RyftApp `.task`): fetch now, then each time the config is due.

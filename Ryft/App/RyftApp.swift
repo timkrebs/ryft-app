@@ -55,19 +55,6 @@ struct RyftApp: App {
         // Read once: the coordinator and the launch sequence's decision both use it.
         let launchedInBackground = UIApplication.shared.applicationState == .background
         let state = AppState(env: .live)
-        if state.env.flags.designRyftLatched, !state.env.flags.designDirectionLatched {
-            let appearance = UINavigationBarAppearance()
-            appearance.configureWithOpaqueBackground()
-            appearance.backgroundColor = UIColor(Theme.Ryft.paper)
-            appearance.shadowColor = nil
-            appearance.titleTextAttributes = [.foregroundColor: UIColor(Theme.Ryft.ink)]
-            appearance.largeTitleTextAttributes = appearance.titleTextAttributes
-            let bar = UINavigationBar.appearance()
-            bar.standardAppearance = appearance
-            bar.scrollEdgeAppearance = appearance
-            bar.compactAppearance = appearance
-            bar.compactScrollEdgeAppearance = appearance
-        }
         // The JSON response cache of earlier versions moves into SwiftData once.
         LegacyCacheMigration.runOnce(into: state.repository, train: .shared, defaults: .standard)
         // The store's copy from before the App Group, and export files an earlier run left: off the main actor, at
@@ -181,10 +168,12 @@ struct RyftApp: App {
         #else
         let holdForTapTest = false
         #endif
+        let designResolved = state.env.flags.designDirectionResolved
         let launch = LaunchSequenceModel(
             decision: LaunchPolicy.decide(.current(launchedInBackground: launchedInBackground,
                                                    workoutActive: workoutActive, designRyft: state.env.flags.designRyftLatched,
-                                                   designDirection: state.env.flags.designDirectionLatched)),
+                                                   designDirection: designResolved && state.env.flags.designDirectionLatched,
+                                                   designDirectionResolved: designResolved)),
             clock: AppEnvironment.live.clock, holdForTapTest: holdForTapTest)
         _launch = State(initialValue: launch)
         LaunchInterruptions.post = { [launch] in launch.send(.interrupted($0)) }
@@ -196,10 +185,37 @@ struct RyftApp: App {
         // Measurements: `-RyftFrameLog YES` logs frames and hitches per second (`DebugFrameLog`).
         DebugFrameLog.startIfRequested()
         #endif
+        let launchEnv = state.env
+        if designResolved {
+            Self.configureNavigationBar(flags: launchEnv.flags, usesDirection: launchEnv.flags.designDirectionLatched)
+        } else if let featureFlags = screens.featureFlags {
+            Task { @MainActor in
+                await featureFlags.resolveDesignAtLaunch(in: launchEnv) { usesDirection in
+                    Self.configureNavigationBar(flags: launchEnv.flags, usesDirection: usesDirection)
+                }
+            }
+        }
+    }
+
+    @MainActor
+    private static func configureNavigationBar(flags: FeatureFlagProvider, usesDirection: Bool) {
+        guard flags.designRyftLatched, !usesDirection else { return }
+        let appearance = UINavigationBarAppearance()
+        appearance.configureWithOpaqueBackground()
+        appearance.backgroundColor = UIColor(Theme.Ryft.paper)
+        appearance.shadowColor = nil
+        appearance.titleTextAttributes = [.foregroundColor: UIColor(Theme.Ryft.ink)]
+        appearance.largeTitleTextAttributes = appearance.titleTextAttributes
+        let bar = UINavigationBar.appearance()
+        bar.standardAppearance = appearance
+        bar.scrollEdgeAppearance = appearance
+        bar.compactAppearance = appearance
+        bar.compactScrollEdgeAppearance = appearance
     }
 
     var body: some Scene {
         WindowGroup {
+            let usesDirection = env.flags.designDirectionResolved && env.flags.designDirectionLatched
             // The launch sequence over the root, never instead of it (ADR 0017). Two statements, not one chain: Swift 6.2
             // (Xcode 26) gave up type-checking the whole chain in reasonable time (docs/CI.md → Free runner).
             let root = LaunchHost(model: launch) { AppLaunchRoot(flags: env.flags) }
@@ -213,9 +229,8 @@ struct RyftApp: App {
                 .environment(trainSync)
                 .environment(trainCoordinator)
                 .environment(connectivity)
-                // Dark with the flag off, light with it on (ADR 0031). Controls use the corresponding ink.
-                // UIUserInterfaceStyle keeps the system launch screen dark until cutover.
-                .modifier(RyftDesignScope(flags: env.flags, usesDirection: env.flags.designDirectionLatched))
+                // Apply the chosen design's appearance once its root is available.
+                .modifier(RyftDesignScope(flags: env.flags, usesDirection: usesDirection))
                 // Every toggle is the Nocturne switch (§P5-1.4); a screen that needs another style sets its own.
                 // Presented content doesn't inherit the style: every sheet and cover ends with `presentedRoot()`.
                 .toggleStyle(.ryft)
@@ -337,8 +352,7 @@ struct RyftApp: App {
                     Task(priority: .utility) { await screens.bedtime.refresh() }
                 }
             root
-                // GET /v1/config after the first frame, then whenever its ttl_sec (6 h) has
-                // passed; below the work the user waits for.
+                // Resume the normal GET /v1/config cadence after the first frame and any owed wipe.
                 .task(priority: .utility) {
                     await LaunchSignpost.afterFirstFrame()
                     await auth.finishOwedWipe(train: trainCoordinator, bedtime: screens.bedtime)
@@ -478,7 +492,8 @@ struct RyftApp: App {
         if trainCoordinator.handle(url) { return }
         Task {
             if await screens.router.open(url) { return }
-            _ = await auth.handle(url, allowsLegacySignIn: !env.flags.designDirectionLatched)
+            let usesDirection = await env.flags.designDirectionAtLaunch()
+            _ = await auth.handle(url, allowsLegacySignIn: !usesDirection)
         }
     }
 
@@ -501,6 +516,8 @@ struct RyftApp: App {
     }
 
     private func bootstrap() async {
+        _ = await env.flags.designDirectionAtLaunch()
+        guard !Task.isCancelled else { return }
         guard !env.isDemo else {
             await state.refresh()
             return

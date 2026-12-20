@@ -15,12 +15,12 @@ final class TrainHistoryUITests: XCTestCase {
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
         app.launchArguments = ["-demoMode", "YES", "-RyftTab", "strain", "-RyftResetTrain", "YES",
                                "-coachMarks.today.done", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.launchWithDirectionOffByDefault()
         // As `FocusedSessionUITests`: the Strain tab being selected proves the arguments arrived; if not, one relaunch.
         let arrived = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: app.tab("Strain"))
         if XCTWaiter.wait(for: [arrived], timeout: 15) != .completed {
             app.terminate()
-            app.launch()
+            app.launchWithDirectionOffByDefault()
         }
         return app
     }

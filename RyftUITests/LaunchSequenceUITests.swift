@@ -21,6 +21,7 @@ final class LaunchSequenceUITests: XCTestCase {
     @MainActor
     func testUITestLaunchesSkipIt() throws {
         let app = launchDemo()
+        XCTAssertEqual(Array(app.launchArguments.prefix(2)), ["-RyftDirection", "0"])
         let overlay = overlay(in: app)
         XCTAssertFalse(overlay.exists, "no launch sequence in a UI test")
         let gauge = gauge(in: app)

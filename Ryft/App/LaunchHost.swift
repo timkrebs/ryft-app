@@ -45,7 +45,11 @@ struct AppLaunchRoot: View {
     }
 
     var body: some View {
-        if flags.designDirectionLatched {
+        if !flags.designDirectionResolved {
+            Color(.launchCloud)
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
+        } else if flags.designDirectionLatched {
             #if DEBUG
             if DirectionSwitch.requestsFixtures(ProcessInfo.processInfo.arguments) {
                 DirectionRoot()
@@ -101,8 +105,8 @@ struct LaunchOverlay: View {
     @ViewBuilder
     private func content(safeAreaBottom: CGFloat) -> some View {
         if model.phase == .armed {
-            // Pixel for pixel the system launch screen (`UILaunchScreen`'s colour is this asset, `Background`, ADR 0016).
-            Theme.background
+            // Match the system launch screen pixel for pixel with the same LaunchCloud asset.
+            Color(.launchCloud)
         } else {
             let palette = LaunchFrame.Palette.resolved(in: environment)
             TimelineView(.animation(paused: !model.isAnimating)) { context in
