@@ -117,7 +117,7 @@ final class TrainCoordinator {
                 return .resumed
             }
             if let last {
-                repeatSession(last)
+                repeatAvailableExercises(last)
                 return .repeated
             }
             startEmpty()
@@ -163,9 +163,23 @@ final class TrainCoordinator {
         start(SessionFactory.empty(id: id, owner: owner, in: store))
     }
 
-    func repeatSession(_ last: TrainSession) {
-        let (id, owner) = newSessionIdentity()
-        start(SessionFactory.repeating(last, library: library.exercises, id: id, owner: owner, in: store))
+    @discardableResult
+    func repeatSession(_ last: TrainSession, skipping: Set<UUID> = []) -> SessionFactory.RepeatResult {
+        let result = SessionFactory.repeating(last, resolve: library.exercise(id:), skipping: skipping,
+                                              identity: newSessionIdentity, in: store)
+        if case .session(let session) = result { start(session) }
+        return result
+    }
+
+    func repeatSession(resolution: SessionFactory.RepeatResolution) {
+        start(SessionFactory.repeating(resolution: resolution, identity: newSessionIdentity, in: store))
+    }
+
+    /// Quick starts and the original Train sheet have no missing-exercise prompt.
+    func repeatAvailableExercises(_ last: TrainSession) {
+        if case .missing(let missing) = repeatSession(last) {
+            repeatSession(last, skipping: Set(missing.map(\.id)))
+        }
     }
 
     // MARK: presenting

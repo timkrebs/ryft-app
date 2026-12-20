@@ -155,7 +155,7 @@ struct StartWorkoutSheet: View {
         if let last {
             option(title: String(localized: "Repeat last session"), detailParts: StartOptionText.lastParts(last),
                    systemImage: "arrow.clockwise", starts: true) {
-                coordinator.repeatSession(last)
+                coordinator.repeatAvailableExercises(last)
             }
         }
         if let plan, !plan.days.isEmpty {

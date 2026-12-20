@@ -30,6 +30,20 @@ final class DirectionWorkoutAddExercisesUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    func testFirstLaunchRepeatLastKeepsEveryExerciseAndWorkingSet() {
+        // The last demo session is Upper A. Its first bench set is a warm-up.
+        let expected = [("Bench press", 4), ("Barbell row", 4), ("Overhead press", 3), ("Lat pulldown", 3), ("Face pull", 3)]
+        start("repeatLast")
+        XCTAssertEqual(exerciseCount(), expected.count)
+        tap("direction.workout.exerciseList")
+        for (index, exercise) in expected.enumerated() {
+            let row = element("direction.workout.exerciseList.row.\(index)")
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "Missing exercise at position \(index + 1)")
+            XCTAssertTrue(row.label.hasPrefix(exercise.0), row.label)
+            XCTAssertTrue(row.label.contains("\(exercise.1) sets"), row.label)
+        }
+    }
+
     func testAddTwoRevisitCheckedExerciseAndResumeFromPill() {
         // The first launch after an install offers no plan yet, and Start workout begins an empty one (residual R1 of the
         // owner's round 2, package L). The owner's path is a phone that has run the app before.

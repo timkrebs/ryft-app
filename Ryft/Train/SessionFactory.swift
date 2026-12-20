@@ -30,17 +30,58 @@ enum SessionFactory {
         return s
     }
 
-    /// Same exercises and number of sets; last time's numbers appear ghosted.
-    static func repeating(_ last: TrainSession, library: [Exercise], id: UUID = UUID(),
-                          owner: String? = nil, in store: TrainStore) -> LocalSession {
-        let s = LocalSession(id: id, title: last.title.isEmpty ? String(localized: "Workout") : last.title)
+    struct MissingExercise {
+        let id: UUID
+        let name: String?
+        let position: Int
+    }
+
+    enum RepeatResult {
+        case session(LocalSession)
+        case missing([MissingExercise])
+    }
+
+    /// A read-only check for the start sheet. Resolve each occurrence separately so it keeps its own working sets.
+    struct RepeatResolution {
+        fileprivate let title: String
+        fileprivate var rows: [(Exercise, [SessionSet])] = []
+        fileprivate(set) var missing: [MissingExercise] = []
+    }
+
+    static func resolveRepeat(_ last: TrainSession, resolve: (UUID) -> Exercise?, skipping: Set<UUID> = [],
+                              in store: TrainStore) -> RepeatResolution {
+        var result = RepeatResolution(title: last.title)
+        // The wire document carries row IDs but no names. Only the local session can supply the original name.
+        lazy var local = store.session(id: last.id)
+        for (index, old) in last.exercises.sorted(by: { $0.position < $1.position }).enumerated() {
+            if skipping.contains(old.exerciseId) { continue }
+            if let exercise = resolve(old.exerciseId) {
+                result.rows.append((exercise, old.sets.filter { !$0.isWarmup }))
+            } else {
+                let name = local?.exercises.first { $0.id == old.id }?.name
+                result.missing.append(MissingExercise(id: old.exerciseId, name: name, position: index + 1))
+            }
+        }
+        return result
+    }
+
+    /// Even recording a demo session ID waits for a complete result.
+    static func repeating(_ last: TrainSession, resolve: (UUID) -> Exercise?, skipping: Set<UUID> = [],
+                          identity: () -> (UUID, String?) = { (UUID(), nil) }, in store: TrainStore) -> RepeatResult {
+        let result = resolveRepeat(last, resolve: resolve, skipping: skipping, in: store)
+        guard result.missing.isEmpty else { return .missing(result.missing) }
+        return .session(repeating(resolution: result, identity: identity, in: store))
+    }
+
+    /// Insert exactly the resolved rows after a complete check or an explicit decision to omit the missing ones.
+    static func repeating(resolution: RepeatResolution, identity: () -> (UUID, String?), in store: TrainStore) -> LocalSession {
+        let (id, owner) = identity()
+        let s = LocalSession(id: id, title: resolution.title.isEmpty ? String(localized: "Workout") : resolution.title)
         s.owner = owner
         store.context.insert(s)
-        for old in last.exercises.sorted(by: { $0.position < $1.position }) {
-            guard let ex = library.first(where: { $0.id == old.exerciseId }) else { continue }
-            let working = old.sets.filter { !$0.isWarmup }
-            let e = add(ex, to: s, sets: max(1, working.count), in: store)
-            e.lastTime = working
+        for (exercise, working) in resolution.rows {
+            let row = add(exercise, to: s, sets: max(1, working.count), in: store)
+            row.lastTime = working
         }
         store.save()
         return s

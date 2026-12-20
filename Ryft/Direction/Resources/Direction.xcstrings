@@ -15995,6 +15995,23 @@
         }
       }
     },
+    "workout_loading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird geladen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading"
+          }
+        }
+      }
+    },
     "workout_loading_exercises" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16437,6 +16454,40 @@
         }
       }
     },
+    "workout_repeat_missing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Übungen konnten nicht geladen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These exercises couldn’t be loaded."
+          }
+        }
+      }
+    },
+    "workout_repeat_unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein letztes Workout konnte nicht geladen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t load your last workout."
+          }
+        }
+      }
+    },
     "workout_replace" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16790,6 +16841,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Start workout"
+          }
+        }
+      }
+    },
+    "workout_start_empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leeres Workout starten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start empty session"
+          }
+        }
+      }
+    },
+    "workout_start_unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Workout-Optionen konnten nicht geladen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t load your workout options."
+          }
+        }
+      }
+    },
+    "workout_start_without" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne diese Übungen starten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start without them"
           }
         }
       }

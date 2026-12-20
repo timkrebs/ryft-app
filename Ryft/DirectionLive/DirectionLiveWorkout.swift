@@ -470,40 +470,83 @@ struct DirectionLiveWorkoutStart {
             let title = directionWorkoutTitle($0.title, planDayID: $0.planDayId, locale: locale)
             return "\(title) · \($0.startedAt.formatted(weekday))"
         }
+        let ownsStart: @MainActor () -> Bool = { isCurrent() && binding == coordinator.sync.binding }
+        let previousID = previous?.id
+        let canRepeat: @MainActor () -> Bool = {
+            guard ownsStart(), let previousID, admitsPreviousSession(previousID) else { return false }
+            return library.hasCompletedSession(id: previousID)
+        }
+        // This guards only this closure. DirectionLiveRoot.workoutStart is rebuilt every body pass.
+        // The sheet's @State request, .disabled modifier and resolve latch enforce a single in-flight repeat.
+        var repeating = false
         return DirectionWorkoutStartData(plan: plan, last: last, startPlan: {
-            guard isCurrent(), binding == coordinator.sync.binding, let day,
+            guard ownsStart(), let day,
                   library.today?.day.id == day.id,
                   !library.todayIsStale(now: coordinator.now, calendar: calendar) else { return }
             if resumeIfActive() { return }
             coordinator.start(day: day)
         }, repeatLast: {
-            Task {
-                guard isCurrent(), binding == coordinator.sync.binding, let previous, admitsPreviousSession(previous.id) else { return }
-                if resumeIfActive() { return }
-                guard let session = await library.session(id: previous.id) else { return }
-                // `SessionFactory.repeating` leaves out an exercise the phone doesn't know yet (a fresh sign-in, a library
-                // read still on its way): the choice would start without its exercises. Archived ones are known.
-                if coordinator.sync.isOnline, session.exercises.contains(where: { library.exercise(id: $0.exerciseId) == nil }) {
-                    await library.refresh()
-                }
-                guard isCurrent(), binding == coordinator.sync.binding, admitsPreviousSession(previous.id), !resumeIfActive() else { return }
-                coordinator.repeatSession(session)
-            }
-        }, startEmpty: {
-            guard isCurrent(), binding == coordinator.sync.binding, !resumeIfActive() else { return }
+            guard !repeating, let previousID else { return .gone }
+            repeating = true
+            defer { repeating = false }
+            return await prepareRepeat(previousID, canRepeat: canRepeat)
+        }, canRepeat: canRepeat, startEmpty: {
+            guard ownsStart(), !resumeIfActive() else { return }
             coordinator.startEmpty()
-        }, onOpen: {
-            let ownsStart: @MainActor () -> Bool = { isCurrent() && binding == coordinator.sync.binding }
-            guard ownsStart() else { return false }
+        }, onOpen: { retry in
+            guard ownsStart(), !Task.isCancelled else { return .cancelled }
+            if hasActiveWorkout { return .resume(resumeAfterDismissal(ownsStart)) }
+            var confirmed = false
             if coordinator.sync.isOnline {
                 async let todayRead = day == nil ? library.refreshToday(isCurrent: ownsStart) : false
-                async let historyRead = previous == nil ? library.sessionsRead(now: now, isCurrent: ownsStart) : nil
-                _ = await (todayRead, historyRead)
+                async let historyRead = previous == nil ? library.sessionsRead(now: now, userInitiated: retry, isCurrent: ownsStart) : nil
+                let (today, history) = await (todayRead, historyRead)
+                confirmed = today && history?.fresh == true
             }
-            guard ownsStart(), !Task.isCancelled else { return false }
-            return (library.today != nil && !library.todayIsStale(now: coordinator.now, calendar: calendar))
-                || previousSession != nil
+            guard ownsStart(), !Task.isCancelled else { return .cancelled }
+            if hasActiveWorkout { return .resume(resumeAfterDismissal(ownsStart)) }
+            if (library.today != nil && !library.todayIsStale(now: coordinator.now, calendar: calendar)) || previousSession != nil {
+                return .choices
+            }
+            return confirmed ? .confirmedNone : .unavailable
         })
+    }
+
+    private func prepareRepeat(_ id: UUID, canRepeat: @escaping @MainActor () -> Bool) async -> DirectionWorkoutStartData.RepeatResult {
+        let library = coordinator.library
+        func interruption() -> DirectionWorkoutStartData.RepeatResult? {
+            guard !Task.isCancelled, canRepeat() else { return .gone }
+            if hasActiveWorkout { return .ready(start: resumeAfterDismissal(canRepeat)) }
+            return nil
+        }
+        if let result = interruption() { return result }
+        // A cached summary can outlive the connection. Only a local detail can be repeated offline.
+        guard coordinator.sync.isOnline || library.store.session(id: id) != nil else { return .unavailable }
+        let read = await library.sessionRead(id: id, userInitiated: true)
+        if let result = interruption() { return result }
+        guard let session = read?.value, session.id == id else { return .unavailable }
+
+        func resolve() -> SessionFactory.RepeatResolution {
+            SessionFactory.resolveRepeat(session, resolve: library.exercise(id:), in: library.store)
+        }
+        var resolution = resolve()
+        if !resolution.missing.isEmpty, coordinator.sync.isOnline {
+            await library.refreshExercises(userInitiated: true)
+            if let result = interruption() { return result }
+            resolution = resolve()
+        }
+
+        // Keep the rows the user approved even if the catalog changes while the picker dismisses.
+        let start = { [resolution] in
+            guard canRepeat(), !resumeIfActive() else { return }
+            coordinator.repeatSession(resolution: resolution)
+        }
+        if resolution.missing.isEmpty { return .ready(start: start) }
+        let names = resolution.missing.map { row in
+            if let name = row.name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return name }
+            return DirectionWorkoutFormat.text("workout_exercise_position", locale: locale, row.position, session.exercises.count)
+        }
+        return .missing(names: names, startWithout: start)
     }
 
     private var previousSession: SessionSummary? {
@@ -521,9 +564,20 @@ struct DirectionLiveWorkoutStart {
         }
     }
 
-    private func resumeIfActive() -> Bool {
+    private var hasActiveWorkout: Bool {
         coordinator.refreshActive()
-        guard coordinator.active != nil else { return false }
+        return coordinator.active != nil
+    }
+
+    private func resumeAfterDismissal(_ ownsStart: @escaping @MainActor () -> Bool) -> () -> Void {
+        {
+            guard ownsStart() else { return }
+            coordinator.resume()
+        }
+    }
+
+    private func resumeIfActive() -> Bool {
+        guard hasActiveWorkout else { return false }
         coordinator.resume()
         return true
     }

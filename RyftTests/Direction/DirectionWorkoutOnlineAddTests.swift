@@ -32,6 +32,41 @@ struct DirectionWorkoutOnlineAddTests {
         try await walk(answer: .saved, start: "startEmpty", keeps: [], adds: Array(Self.picks.prefix(2)))
     }
 
+    @Test(arguments: [false, true])
+    func repeatingAnArchivedOnlyServerWorkoutKeepsItsExercise(wipeOwed: Bool) async throws {
+        let now = MockData.today
+        let plank = MockTrain.plank
+        let set = SessionSet(setIndex: 0, durationSec: 45, completedAt: now, updatedAt: now)
+        let previous = TrainSession(title: "Core", startedAt: now.addingTimeInterval(-3600), endedAt: now,
+                                    status: .completed, exercises: [SessionExercise(exerciseId: plank.id, position: 0, sets: [set])])
+        let server = WorkoutServer(previous: previous, answer: .saved, holds: 1)
+        WorkoutServerProtocol.server.withLock { $0 = server }
+        defer { WorkoutServerProtocol.server.withLock { $0 = nil } }
+        let rig = DirectionLiveWorkoutTests.Rig(api: MockPlatformAPI(train: workoutClient()))
+        defer { rig.train.live?.stop() }
+        if wipeOwed { rig.store.readScope = { .nothing } }
+        let options = rig.startOptions(now: now)
+        guard case .choices = await options.data.onOpen(false) else {
+            Issue.record("Expected the previous workout")
+            return
+        }
+        try #require(options.data.last?.contains(previous.title) == true)
+        guard case .ready(let start) = await options.data.repeatLast() else {
+            Issue.record("Expected a complete repeat")
+            return
+        }
+        start()
+        try #require(await eventually { rig.train.live != nil })
+        let live = try #require(rig.train.live)
+        #expect(rig.api.count("exercises") == 1)
+        #expect(rig.train.library.exercise(id: plank.id)?.archived == true)
+        #expect(!rig.train.library.exercises.contains { $0.id == plank.id })
+        #expect(live.exercises.map(\.exerciseId) == [plank.id])
+        #expect(live.exercises.first?.sets.count == 1)
+        #expect(live.exercises.first?.lastTime == [set])
+        #expect(server.lastPut == nil)
+    }
+
     private func workoutClient() -> APIClient {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [WorkoutServerProtocol.self]

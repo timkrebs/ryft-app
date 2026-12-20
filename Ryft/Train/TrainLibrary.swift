@@ -128,6 +128,24 @@ final class TrainLibrary {
 
     // MARK: refresh
 
+    /// Repeating a workout needs only the exercise catalog. Leave the Plans page's reads and error alone.
+    func refreshExercises(userInitiated: Bool) async {
+        let client = client()
+        let result = await fetch("exercises", from: client, userInitiated: userInitiated) { try await $0.exercises() }
+        if case .answer(let list) = result { cacheExercises(list, from: client) }
+    }
+
+    private func cacheExercises(_ list: [Exercise], from client: Client) {
+        // Save archive updates too, so the picker drops previously cached exercises that are now archived.
+        // Bind archived IDs for historical lookups. The store still filters the picker list.
+        store.cache(exercises: list)
+        bind(client.binding) { $0.exercises.formUnion(list.map(\.id)) }
+        cachedExercises = store.exercises()
+        // The outbox's evidence of which custom exercises this binding's platform has, archived ones included (its
+        // recovery never re-creates, nor re-posts an archived one).
+        client.outbox.exercisesListed(list, by: client.binding)
+    }
+
     /// App active / pull to refresh. Each part (exercises, plans, today's plan day) succeeds or
     /// fails on its own; the cache stays. The message is the first failure's, if any.
     ///
@@ -149,14 +167,7 @@ final class TrainLibrary {
             }
         }
         note(await fetch("exercises", from: client, userInitiated: userInitiated) { try await $0.exercises() }) { list in
-            // Save archive updates too, so the picker drops previously cached exercises that are now archived.
-            let shown = list.filter { !$0.archived }
-            store.cache(exercises: list)
-            bind(client.binding) { $0.exercises.formUnion(shown.map(\.id)) }
-            cachedExercises = store.exercises()
-            // The outbox's evidence of which custom exercises this binding's platform has, archived ones included (its
-            // recovery never re-creates, nor re-posts an archived one).
-            client.outbox.exercisesListed(list, by: client.binding)
+            cacheExercises(list, from: client)
         }
         let writes = catalogWrites
         let plans = await fetch("plans", from: client, userInitiated: userInitiated) { try await $0.plans() }
@@ -477,6 +488,12 @@ final class TrainLibrary {
             return summary
         }
         return Self.merged(local: local, remote: storedSessions())
+    }
+
+    /// Recheck a selection across awaits without rebuilding every local workout's exercises and sets.
+    func hasCompletedSession(id: UUID) -> Bool {
+        if let local = store.session(id: id) { return local.status == .completed }
+        return storedSessions().contains { $0.id == id && $0.status == .completed }
     }
 
     /// The demo's discard (ADR 0019, `TrainCoordinator.discardDemoWorkouts`): these sessions leave what Train shows
