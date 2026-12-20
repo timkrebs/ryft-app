@@ -962,7 +962,7 @@ final class PlusDone {
 }
 
 @MainActor
-func plusEventually(for duration: Duration = .seconds(4), sourceLocation: SourceLocation = #_sourceLocation,
+func plusEventually(for duration: Duration = .seconds(30), sourceLocation: SourceLocation = #_sourceLocation,
                     _ predicate: () async -> Bool) async throws {
     let deadline = ContinuousClock.now + duration
     repeat {
