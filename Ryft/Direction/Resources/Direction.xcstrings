@@ -1126,23 +1126,6 @@
         }
       }
     },
-    "ai_log" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "KI-Eintrag"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Log with AI"
-          }
-        }
-      }
-    },
     "alcohol" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3746,13 +3729,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "So könnte RYFT Plus aussehen."
+            "value" : "Deine Werte, dein Verlauf und der Export deiner Daten bleiben auch nach der Beta kostenlos. Wenn später RYFT Plus kommt, kommen Funktionen dazu; was du schon hast, bleibt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Here’s a preview of what RYFT Plus could look like."
+            "value" : "Your scores, your history and the export of your data stay free after the beta too. If RYFT Plus comes later, it adds features; it never takes away what you already have."
           }
         }
       }

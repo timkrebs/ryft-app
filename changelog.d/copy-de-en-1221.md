@@ -10,7 +10,12 @@
 - Onboarding explains what data Garmin and Suunto share after you connect them.
 - The journal describes possible links between your habits and how you feel.
 - Training options make it easier to choose between starting a new workout and repeating one.
-- Profile asks for more specific feedback, and the Plus preview identifies upcoming features.
+- Profile asks for more specific feedback. The Plus page now uses the website's wording: your scores, history and data
+  export stay free after the beta.
+
+### Removed
+
+- Fuel's "AI log" tile, which did nothing. Scan, Search and Add food remain.
 - Widgets distinguish missing sleep data from analysis in progress, and permission prompts explain camera and NFC use.
 
 ### Fixed

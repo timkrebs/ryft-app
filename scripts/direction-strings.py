@@ -12,6 +12,7 @@ OVERRIDES = Path(__file__).with_name("direction-strings-overrides.json")
 # Export keys with no remaining Swift consumer after the view data migration.
 DROPPED = {
     "activity_search_sample",
+    "ai_log",  # Fuel's AI tile had no function (owner D12, 21 Dec)
     "avatar_initials",
     "profile_device_id",
     "profile_name",

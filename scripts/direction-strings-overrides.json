@@ -89,16 +89,6 @@
       "after": "After your first night wearing your device, you’ll see your HRV, resting heart rate and sleep data."
     }
   },
-  "ai_log": {
-    "de": {
-      "before": "KI-Log",
-      "after": "KI-Eintrag"
-    },
-    "en": {
-      "before": "AI log",
-      "after": "Log with AI"
-    }
-  },
   "all_synced": {
     "de": {
       "before": "Alles synchron",
@@ -279,11 +269,11 @@
   "everything_you_see_today_stays_free_plus_add": {
     "de": {
       "before": "Alles, was du heute siehst, bleibt gratis. Plus ergänzt Worte und Wochenplan.",
-      "after": "So könnte RYFT Plus aussehen."
+      "after": "Deine Werte, dein Verlauf und der Export deiner Daten bleiben auch nach der Beta kostenlos. Wenn später RYFT Plus kommt, kommen Funktionen dazu; was du schon hast, bleibt."
     },
     "en": {
       "before": "Everything you see today stays free. Plus adds the words and the week ahead.",
-      "after": "Here’s a preview of what RYFT Plus could look like."
+      "after": "Your scores, your history and the export of your data stay free after the beta too. If RYFT Plus comes later, it adds features; it never takes away what you already have."
     }
   },
   "food_quality_against_your_targets": {

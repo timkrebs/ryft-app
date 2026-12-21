@@ -140,12 +140,13 @@ struct DirectionFuel: View {
     }
 
     private var shortcuts: some View {
+        // Three tiles (owner D12 removed "AI log"): one row of three, or one per row at accessibility sizes, so no row
+        // carries an empty slot or an orphan.
         let grid = GridItem(.flexible(), spacing: DirectionSurfaceMetrics.iconGap)
-        return LazyVGrid(columns: Array(repeating: grid, count: typeSize.isAccessibilitySize ? 2 : 4), spacing: DirectionSurfaceMetrics.iconGap) {
+        return LazyVGrid(columns: Array(repeating: grid, count: typeSize.isAccessibilitySize ? 1 : 3), spacing: DirectionSurfaceMetrics.iconGap) {
             shortcut("scan") { DirectionIconView(.camera, size: DirectionControlMetrics.tabIcon) }
             shortcut("search") { DirectionIconView(.search, size: DirectionControlMetrics.tabIcon) }
             shortcut("add_food") { DirectionGlyph.addFoodBag.frame(width: DirectionControlMetrics.tabIcon, height: DirectionControlMetrics.tabIcon) }
-            shortcut("ai_log") { DirectionIconView(.sparkle, size: DirectionControlMetrics.tabIcon) }
         }
     }
 

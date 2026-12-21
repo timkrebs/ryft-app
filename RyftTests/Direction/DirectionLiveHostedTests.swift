@@ -62,11 +62,15 @@ struct DirectionLiveHostedTests {
             #expect(!containsNumber)
             #expect(!balance.isEnabled)
             #expect(balance.frame.width >= 44 && balance.frame.height >= 44)
-            for key in ["breakfast", "lunch", "dinner", "scan", "search", "add_food", "ai_log"] {
+            for key in ["breakfast", "lunch", "dinner", "scan", "search", "add_food"] {
                 let name = DirectionUnwiredNotice.localized(key, locale: locale)
                 let control = try #require(window.node(name, exactly: true))
                 #expect(!control.isEnabled)
                 #expect(control.frame.width >= 44 && control.frame.height >= 44)
+            }
+            // Owner D12: the AI tile had no function, so it is gone in both languages (old and revised labels).
+            for label in ["AI log", "Log with AI", "KI-Log", "KI-Eintrag"] {
+                #expect(window.node(label, exactly: true) == nil)
             }
             #expect(rig.api.calls.filter(Self.fuelOrPlusCall).isEmpty)
         }

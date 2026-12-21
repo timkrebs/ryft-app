@@ -229,7 +229,7 @@ struct DirectionStringTableTests {
         #expect(exported.isDisjoint(with: prototype))
         let formats = try json("scripts/direction-strings-formats.json")
         let dropped: Set<String> = [
-            "activity_search_sample", "avatar_initials", "profile_device_id", "profile_name", "profile_sources",
+            "activity_search_sample", "ai_log", "avatar_initials", "profile_device_id", "profile_name", "profile_sources",
             "sample_email", "sample_time_zone", "sat_dec_12", "sign_in_providers",
         ]
         let sources = exported.union(prototype)
@@ -243,7 +243,7 @@ struct DirectionStringTableTests {
         #expect(catalog["sourceLanguage"] as? String == "en")
         let keys = Set(try Self.catalogStrings().keys)
         let expected = try Self.expectedKeys()
-        #expect(keys.count == 974, "the catalog holds \(keys.count) keys")
+        #expect(keys.count == 973,"the catalog holds \(keys.count) keys")
         #expect(keys.subtracting(expected).sorted().isEmpty, "unexpected catalog keys: \(keys.subtracting(expected).sorted())")
         #expect(expected.subtracting(keys).sorted().isEmpty, "keys missing from the catalog: \(expected.subtracting(keys).sorted())")
     }

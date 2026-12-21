@@ -4,7 +4,7 @@ The owner's change order `RYFT-Copy.json` (374 entries; app reference `a7ca520a`
 `copy/de-en-1221`. Status: **taken** (as ordered), **already there**, **adjusted** (a different wording or scope, with
 the reason) or **open**. The IDs are references from the order; the text is found by catalog and key.
 
-Totals: taken 353, already there 0, adjusted 21, open 0.
+Totals: taken 352, already there 0, adjusted 22, open 0.
 
 | ID | Group | Key | Status | Reason |
 |---|---|---|---|---|
@@ -184,7 +184,7 @@ Totals: taken 353, already there 0, adjusted 21, open 0.
 | L2938 | Journal und Gewohnheiten | `Log a few days in the journal to see how your habits chan…` | taken |  |
 | D38 | Training und Aktivitäten | `activity_log_train` | taken |  |
 | D39 | Training und Aktivitäten | `activity_search` | taken |  |
-| D61 | Training und Aktivitäten | `ai_log` | taken |  |
+| D61 | Training und Aktivitäten | `ai_log` | adjusted | Owner D12 A, 21 Dec: the Fuel tile had no function, so the tile and the key are removed. |
 | D221 | Training und Aktivitäten | `from_logged_workouts` | taken |  |
 | D436 | Training und Aktivitäten | `move_to_the_next_exercise_after_a_set` | taken |  |
 | D667 | Training und Aktivitäten | `start_a_workout_or_add_one_you_did_earlier` | taken |  |
@@ -327,7 +327,7 @@ Totals: taken 353, already there 0, adjusted 21, open 0.
 | L2591 | Sync und Fehler | `Your night hasn't reached Apple Health yet. Keep your App…` | taken |  |
 | L2592 | Sync und Fehler | `Your night hasn't reached Apple Health yet. Open %@ to sy…` | taken |  |
 | D128 | Profil, Plus und Feedback | `coach_note_weekly_review_and_ask` | adjusted | Labels the existing preview: Coach and Ask are outside the shipped feature set (no new promise). |
-| D207 | Profil, Plus und Feedback | `everything_you_see_today_stays_free_plus_add` | adjusted | Direction shows Plus as a coming-soon preview; only photo meals ship behind config: no permanent price or weekly-plan promise. |
+| D207 | Profil, Plus und Feedback | `everything_you_see_today_stays_free_plus_add` | adjusted | Owner D12 B (21 Dec), supersedes D207's adjustment: the site's wording, word for word, in DE and EN. |
 | D507 | Profil, Plus und Feedback | `permanent_asks_you_to_confirm` | taken |  |
 | D543 | Profil, Plus und Feedback | `proposals_you_accept_or_decline` | taken |  |
 | D546 | Profil, Plus und Feedback | `questions_about_your_own_numbers` | adjusted | Ask is a preview only: no invitation to ask while the feature is off. |
