@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum DirectionProfilePresentation: String, Identifiable {
-    case recovery, sleep, strain, age, problem, feature, syncDetails, terms, privacyPolicy, licences
+    case age, problem, feature, syncDetails, terms, privacyPolicy, licences
 
     var id: String { rawValue }
 }
@@ -24,6 +24,7 @@ struct DirectionProfileResources {
     let contactSupport: () -> Void
     let copySyncLog: () -> Void
     let syncLogConfirmation: String?
+    var intro: ((DirectionIntroPage, @escaping (DirectionIntroPage?) -> Void) -> AnyView)?
     let destination: (DirectionProfilePresentation) -> AnyView
     let saveWorkouts: Binding<Bool>
     let workoutToggleDisabled: Bool

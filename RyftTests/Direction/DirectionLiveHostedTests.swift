@@ -890,6 +890,7 @@ struct DirectionLiveHostedTests {
             #expect(Self.node("onboarding.goal.continue", in: window) == nil && api.mePatches.isEmpty)
             try await tapGate("consent.healthData", in: window)
             try await tapGate("consent.agree", in: window)
+            try await tapGate("onboarding.setup.continue", in: window)
             let strength = try await gateControl("onboarding.goal.build_strength", in: window)
             let event = try await gateControl("onboarding.goal.prepare_for_an_event", in: window)
             #expect(!event.isEnabled && api.mePatches.isEmpty)
@@ -1475,7 +1476,8 @@ struct DirectionLiveHostedTests {
             _ = try await gateControl("aboutYou.year", in: window)
             try await tapGate("aboutYou.continue", in: window)
             try await tapGate("health.continue", in: window)
-
+            _ = try await gateControl("onboarding.reading.title", in: window)
+            rig.clock.advance(by: .seconds(20))
             _ = try await gateControl("direction.onboarding.connected", in: window)
             try await tapGate("firstRun.back", in: window)
             _ = try await gateControl("aboutYou.year", in: window)
@@ -2060,6 +2062,13 @@ struct DirectionLiveHostedTests {
             try await tapGate("wear.noDevice.continue", in: window)
             try await tapGate("notifications.notNow", in: window)
             try await tapGate("onboarding.allSet.openToday", in: window)
+            try #require(model.isFirstRun && model.directionMilestone == .intro)
+            for page in DirectionIntroPage.allCases {
+                let id = "intro.next." + page.rawValue
+                try await window.wait(id) { Self.node(id, in: window) != nil }
+                let next = try #require(Self.node(id, in: window))
+                try #require(next.activate())
+            }
             #expect(!model.isFirstRun)
             #expect(!model.isDue(.health))
             #expect(model.devices.trackers == [TrackerSelectionStore.iPhone])
@@ -2099,7 +2108,8 @@ struct DirectionLiveHostedTests {
             let action = try await gateControl("health.continue", in: window)
             #expect(action.label == (german ? "Weiter" : "Continue"))
             #expect(Self.node("health.privacy", in: window) == nil)
-            #expect(Self.node("health.notNow", in: window) == nil)
+            let skip = try await gateControl("health.notNow", in: window)
+            #expect(skip.label == (german ? "Nicht jetzt" : "Not now"))
             #expect(window.node(german ? "Was RYFT liest" : "What RYFT reads", exactly: true) == nil)
             try await tapGate("health.continue", in: window)
             try await window.wait("Continue requests Apple Health once") { rig.env.settings.healthIntroDone }
@@ -2116,7 +2126,9 @@ struct DirectionLiveHostedTests {
         try #require(model.saveDirectionWear("apple_watch", owner: owner))
         model.finishDirectionWear(owner: owner)
         model.healthIntroAnswered(.continued)
-        try #require(model.directionMilestone == .connected)
+        try #require(model.directionMilestone == .readingData)
+        rig.clock.advance(by: .seconds(20))
+        try #require(await eventually { model.directionMilestone == .connected })
         let locale = Locale(identifier: language)
         let german = language == "de"
         try await withKeyWindow(rig, DirectionLiveRoot().environment(\.locale, locale)) { window in
@@ -2165,8 +2177,9 @@ struct DirectionLiveHostedTests {
         let rig = Rig(reachedTabs: false)
         let content = try await onboardingShot(.allSet, rig: rig)
         let german = language == "de"
-        let timelineCopy = german ? ["Heute Nacht", "Morgen", "Nach 7 Nächten", "Trag dein Gerät im Bett."]
-            : ["Tonight", "Tomorrow", "After 7 nights", "Wear your device to bed."]
+        let timelineCopy = german
+            ? ["Heute Nacht", "Morgen", "Nach 7 Nächten", "Trag dein Gerät im Bett.", "sobald RYFT genug Daten", "täglichen Werten für HRV und Ruhepuls"]
+            : ["Tonight", "Tomorrow", "After 7 nights", "Wear your device to bed.", "once enough data reaches RYFT", "daily HRV and resting heart rate"]
         let view = content.environment(\.locale, Locale(identifier: language)).directionPresented()
         try await withKeyWindow(rig, view) { window in
             let today = try await gateControl("onboarding.allSet.openToday", in: window)
@@ -2466,6 +2479,56 @@ struct DirectionLiveHostedTests {
         }
     }
 
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["RYFT_E_SHOTS_DIR"] != nil), arguments: ["en_GB", "de_DE"])
+    func capturesFirstRunE(_ language: String) async throws {
+        let folder = try #require(ProcessInfo.processInfo.environment["RYFT_E_SHOTS_DIR"])
+        let parent = URL(fileURLWithPath: folder, isDirectory: true)
+        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+        let german = language == "de_DE"
+        let pages = ["setup", "reading", "offline", "apple-health", "notifications", "all-set"] + DirectionIntroPage.allCases.map(\.rawValue)
+        for name in pages {
+            let rig = Rig(reachedTabs: false, extraFlags: [.devicesSetup: false, .pushEnabled: name == "notifications"],
+                          now: Date(timeIntervalSince1970: 1_797_076_800))
+            let content: AnyView
+            if let intro = DirectionIntroPage(rawValue: name) {
+                content = AnyView(DirectionIntro(values: .init(showsReadiness: true), page: intro, select: { _ in }, finish: {}))
+            } else if name == "setup" {
+                content = AnyView(DirectionSetupInterlude {})
+            } else if name == "reading" || name == "offline" {
+                content = AnyView(DirectionReadingData(offline: name == "offline"))
+            } else {
+                let page = try #require(OnboardingShot(rawValue: name))
+                content = try await onboardingShot(page, rig: rig)
+            }
+            let root = content.directionPresented()
+                .environment(\.locale, Locale(identifier: language))
+                .environment(\.timeZone, .gmt)
+                .environment(\.dynamicTypeSize, german ? .accessibility5 : .large)
+            try await rig.withWindow(root) { window in
+                try await window.waitForTransitions()
+                try await window.settle()
+                window.window.layoutIfNeeded()
+                let renderer = UIGraphicsImageRenderer(bounds: window.window.bounds)
+                let image = renderer.image { _ in window.window.drawHierarchy(in: window.window.bounds, afterScreenUpdates: true) }
+                let png = try #require(image.pngData())
+                try png.write(to: parent.appendingPathComponent("\(name)-\(language).png"), options: .atomic)
+                // The rest of a long page, one screen at a time (the Intro's parts sit below the fold at AX5).
+                guard let scroll = Self.views(in: window).compactMap({ $0 as? UIScrollView })
+                    .first(where: { $0.window === window.window && $0.contentSize.height > $0.bounds.height }) else { return }
+                let bottom = scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom
+                var part = 1
+                while scroll.contentOffset.y < bottom, part < 6 {
+                    scroll.contentOffset.y = min(bottom, scroll.contentOffset.y + scroll.bounds.height * 0.8)
+                    try await window.settle()
+                    window.window.layoutIfNeeded()
+                    let next = renderer.image { _ in window.window.drawHierarchy(in: window.window.bounds, afterScreenUpdates: true) }
+                    try #require(next.pngData()).write(to: parent.appendingPathComponent("\(name)-\(language)-\(part).png"), options: .atomic)
+                    part += 1
+                }
+            }
+        }
+    }
+
     enum OnboardingShot: String, CaseIterable {
         case welcome, welcomeSleep = "welcome-sleep", welcomeStrain = "welcome-strain", account
         case consent, goal, aboutYou = "about-you", aboutYouConsent = "about-you-consent", wear, direct
@@ -2554,7 +2617,10 @@ struct DirectionLiveHostedTests {
             rig.env.settings.healthIntroDone = false
             gate = .health(nil, model.firstRunBackAction(from: .health), model.healthIntroAnswered)
         case .notifications:
+            if model.flowStep == .wear { model.answerWear(["apple_watch"]) }
             model.healthIntroAnswered(.continued)
+            rig.clock.advance(by: .seconds(20))
+            try #require(await eventually { model.directionMilestone == .connected })
             model.reviewDirectionConnection(owner: owner)
             gate = .notifications(rig.screens.push, nil, model.firstRunBackAction(from: .notifications))
         case .analytics: gate = .analytics(nil, nil, sheetOwner: nil) { model.answerAnalytics($0, for: owner) }

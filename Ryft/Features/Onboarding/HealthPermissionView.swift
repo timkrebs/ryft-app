@@ -37,6 +37,11 @@ final class HealthOnboardingViewModel {
     init(env: AppEnvironment, answered: @escaping @MainActor (OnboardingStepResult) -> Void) {
         self.env = env
         self.answered = answered
+        resetMachine()
+    }
+
+    private func resetMachine() {
+        phase = .explain
         machine = HealthOnboardingMachine.make { [weak self] to, _ in
             self?.phase = to
             if to == .denied || to == .firstSync { self?.env.settings.healthIntroDone = true }
@@ -68,6 +73,39 @@ final class HealthOnboardingViewModel {
         guard phase == .explain else { return }
         answered(.skipped)
         env.settings.healthIntroDeclined = true
+        machine.enter(.denied)
+    }
+
+    /// Direction keeps the step open until iOS confirms the request, or the user explicitly defers it.
+    func connect(direction: OnboardingCoordinator, isCurrent: () -> Bool = { true }) async {
+        guard isCurrent(), machine.enter(.requesting) else { return }
+        let owner = AccountBinding(env)
+        direction.beginDirectionHealth(owner: owner)
+        let access: HealthAccess
+        do {
+            env.analytics.track(.healthAccessRequested)
+            try await env.health.requestAuthorization()
+            guard isCurrent(), owner.isCurrent(in: env) else { return }
+            access = await env.health.accessStatus()
+        } catch {
+            access = .notAsked
+        }
+        guard isCurrent(), owner.isCurrent(in: env) else { return }
+        guard access == .asked else {
+            // Leave both choices available. Only an explicit Not now is a deferral.
+            direction.abandonDirectionHealth(owner: owner)
+            resetMachine()
+            return
+        }
+        machine.enter(.granted)
+        answered(.continued)
+        machine.enter(.firstSync)
+    }
+
+    func notNowForDirection() {
+        guard phase == .explain else { return }
+        env.settings.healthIntroDeclined = true
+        answered(.skipped)
         machine.enter(.denied)
     }
 }

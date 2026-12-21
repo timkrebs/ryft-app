@@ -1,9 +1,10 @@
-const assetPathPrefix = "https://www.figma.com/api/mcp/asset/6c2c5088-6c90-4ae0-a965-07ab560e1c9e";
+const assetPathPrefix = "https://www.figma.com/api/mcp/asset/4d5fa556-bfd3-497f-9caa-2ee27056dc68";
 const imgGlass = `${assetPathPrefix}/6614ec47f6ef77be.svg`;
 const imgGroup = `${assetPathPrefix}/d402b08a302c56dc.svg`;
 const imgLight = `${assetPathPrefix}/6f95d7ad04517b45.svg`;
 const imgStatus = `${assetPathPrefix}/a87b5adbf4e73108.svg`;
 const imgGroup1 = `${assetPathPrefix}/b71c3570d201086b.svg`;
+const imgAppIcon = `${assetPathPrefix}/89ed99554c0449fa.svg`;
 
 type ProgressProps = {
   className?: string;
@@ -55,7 +56,7 @@ export default function Onboarding10Notifications() {
           <img alt="" className="block max-w-none size-full" src={imgLight} />
         </div>
       </div>
-      <p className="[word-break:break-word] absolute font-['Inter:Semi_Bold'] font-semibold leading-[normal] left-[36px] not-italic text-[16px] text-[color:var(--carbon,#151515)] top-[20px] tracking-[-0.128px] whitespace-nowrap" data-node-id="132:1214">
+      <p className="[word-break:break-word] absolute font-['Inter:Semi_Bold'] font-semibold leading-[normal] left-[36px] not-italic text-[16px] text-[color:var(--carbon,#151515)] top-[20px] tracking-[-0.8%] whitespace-nowrap" data-node-id="132:1214">
         9:41
       </p>
       <div className="absolute bg-[#0b0b0c] h-[34px] left-[136.5px] rounded-[17px] top-[12px] w-[120px]" data-node-id="132:1215" data-name="Island" />
@@ -74,18 +75,24 @@ export default function Onboarding10Notifications() {
           </div>
         </div>
       </div>
-      <p className="-translate-x-1/2 [word-break:break-word] absolute font-['Inter:Semi_Bold'] font-semibold leading-[34px] left-[196.5px] not-italic text-[28px] text-[color:var(--carbon,#151515)] text-center top-[176px] tracking-[-0.56px] w-[329px]" data-node-id="132:1240">
+      <p className="-translate-x-1/2 [word-break:break-word] absolute font-['Inter:Semi_Bold'] font-semibold leading-[34px] left-[196.5px] not-italic text-[28px] text-[color:var(--carbon,#151515)] text-center top-[176px] tracking-[-2%] w-[329px]" data-node-id="132:1240">
         Stay on top of your day
       </p>
       <p className="-translate-x-1/2 [word-break:break-word] absolute font-['Inter:Regular'] font-normal leading-[22px] left-[196.5px] not-italic text-[15px] text-[color:var(--muted,#6c6c73)] text-center top-[220px] w-[313px]" data-node-id="132:1241">
         A morning summary and a wind-down reminder. Nothing else.
       </p>
-      <div className="absolute h-[64px] left-[32px] top-[300px] w-[329px]" data-node-id="132:1242" data-name="Sample 1">
+      <div className="[word-break:break-word] absolute bg-[var(--carbon,#151515)] h-[416px] leading-[normal] left-[76px] not-italic overflow-clip rounded-[40px] top-[288px] w-[241px]" data-node-id="215:2334" data-name="Lock screen">
+        <p className="-translate-x-1/2 absolute font-['Inter:Medium'] font-medium left-[120.5px] text-[#ffffffb3] text-[13px] text-center top-[46px] w-[241px]" data-node-id="215:2335">
+          Tuesday 15 December
+        </p>
+        <p className="absolute font-['Inter:Semi_Bold'] font-semibold left-[67px] text-[52px] text-[color:var(--pure,white)] top-[64px] whitespace-nowrap" data-node-id="215:2336">
+          9:41
+        </p>
+      </div>
+      <div className="absolute h-[64px] left-[32px] top-[436px] w-[329px]" data-node-id="132:1242" data-name="Sample 1">
         <div className="absolute bg-[#ffffffe6] h-[64px] left-0 overflow-clip rounded-[20px] shadow-[0px_6px_18px_0px_#14141f1a] top-0 w-[329px]" data-node-id="I132:1242;131:864" data-name="Notification">
-          <div className="absolute bg-[var(--carbon,#151515)] left-[12px] overflow-clip rounded-[9px] size-[36px] top-[14px]" data-node-id="I132:1242;131:865" data-name="App icon">
-            <p className="[word-break:break-word] absolute font-['Inter:Semi_Bold'] font-semibold leading-[normal] left-[13px] not-italic text-[15px] text-[color:var(--volt,#d1fa38)] top-[8px] whitespace-nowrap" data-node-id="I132:1242;131:866">
-              R
-            </p>
+          <div className="absolute left-[12px] size-[36px] top-[14px]" data-node-id="I132:1242;131:865" data-name="App icon">
+            <img alt="" className="absolute block inset-0 max-w-none size-full" src={imgAppIcon} />
           </div>
           <p className="[word-break:break-word] absolute font-['Inter:Semi_Bold'] font-semibold leading-[normal] left-[58px] not-italic text-[13px] text-[color:var(--carbon,#151515)] top-[13px] whitespace-nowrap" data-node-id="I132:1242;131:867">
             Recovery is ready
@@ -98,12 +105,10 @@ export default function Onboarding10Notifications() {
           </p>
         </div>
       </div>
-      <div className="absolute h-[64px] left-[32px] top-[376px] w-[329px]" data-node-id="132:1249" data-name="Sample 2">
+      <div className="absolute h-[64px] left-[32px] top-[512px] w-[329px]" data-node-id="132:1249" data-name="Sample 2">
         <div className="absolute bg-[#ffffffe6] h-[64px] left-0 overflow-clip rounded-[20px] shadow-[0px_6px_18px_0px_#14141f1a] top-0 w-[329px]" data-node-id="I132:1249;131:864" data-name="Notification">
-          <div className="absolute bg-[var(--carbon,#151515)] left-[12px] overflow-clip rounded-[9px] size-[36px] top-[14px]" data-node-id="I132:1249;131:865" data-name="App icon">
-            <p className="[word-break:break-word] absolute font-['Inter:Semi_Bold'] font-semibold leading-[normal] left-[13px] not-italic text-[15px] text-[color:var(--volt,#d1fa38)] top-[8px] whitespace-nowrap" data-node-id="I132:1249;131:866">
-              R
-            </p>
+          <div className="absolute left-[12px] size-[36px] top-[14px]" data-node-id="I132:1249;131:865" data-name="App icon">
+            <img alt="" className="absolute block inset-0 max-w-none size-full" src={imgAppIcon} />
           </div>
           <p className="[word-break:break-word] absolute font-['Inter:Semi_Bold'] font-semibold leading-[normal] left-[58px] not-italic text-[13px] text-[color:var(--carbon,#151515)] top-[13px] whitespace-nowrap" data-node-id="I132:1249;131:867">
             Time to wind down
@@ -116,6 +121,7 @@ export default function Onboarding10Notifications() {
           </p>
         </div>
       </div>
+      <div className="absolute bg-gradient-to-b from-[#f2f2f400] h-[124px] left-0 to-[#f2f2f4] to-[85%] top-[590px] w-[393px]" data-node-id="215:2337" data-name="Fade" />
       <a className="absolute block cursor-pointer h-[56px] left-[16px] top-[714px] w-[361px]" data-node-id="132:1256" data-name="CTA">
         <div className="absolute bg-[var(--volt,#d1fa38)] h-[56px] left-0 overflow-clip rounded-[28px] top-0 w-[361px]" data-node-id="I132:1256;131:620" data-name="Button">
           <p className="-translate-x-1/2 [word-break:break-word] absolute font-['Inter:Semi_Bold'] font-semibold leading-[normal] left-[180.5px] not-italic text-[16px] text-[color:var(--carbon,#151515)] text-center top-[19px] w-[361px]" data-node-id="I132:1256;131:621">

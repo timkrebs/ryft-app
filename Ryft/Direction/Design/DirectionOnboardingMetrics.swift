@@ -17,7 +17,7 @@ enum DirectionOnboardingMetrics {
         case .direct: .init(title: 180, detailGap: 24)
         case .appleHealth: .init(title: 176, detailGap: 52)
         case .connected, .allSet: .init(title: 204, detailGap: 24)
-        case .notifications: .init(title: 176, detailGap: 36)
+        case .notifications: .init(title: 176, detailGap: 24)
         }
     }
 

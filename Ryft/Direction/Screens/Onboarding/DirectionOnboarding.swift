@@ -105,13 +105,7 @@ struct DirectionOnboardingPage: View {
             DirectionOnboardingRows(items: data.connected)
             DirectionConnectionCalibrationNote(nights: data.nights)
         case .notifications:
-            VStack(spacing: metrics.sampleGap) {
-                ForEach(data.notifications.indices, id: \.self) { index in
-                    let sample = data.notifications[index]
-                    DirectionNotificationPreview(sample.title, message: sample.message, time: "now",
-                                                 monogram: DirectionDetailFormat.text("ryft_monogram"), monogramTop: metrics.notificationMonogramTop)
-                }
-            }.padding(.horizontal, DirectionSpacing.controlPadding)
+            DirectionNotificationLockScreen(now: .now).padding(.horizontal, DirectionSpacing.controlPadding)
         case .allSet: DirectionOnboardingTimeline(timeline: data.timeline)
         }
     }

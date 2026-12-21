@@ -269,6 +269,33 @@ final class Repository {
         }
     }
 
+    /// Range and detail can arrive in either order. Train alone can supply active minutes and muscular strain.
+    func hasHealthMeasurements(from: Date, to: Date) -> Bool {
+        let lo = calendar.startOfDay(for: from), hi = calendar.startOfDay(for: to)
+        return memoized(.days, "hasHealthMeasurements.\(DayFormat.string(from: lo)).\(DayFormat.string(from: hi))") {
+            func measured(_ score: DailyScore) -> Bool {
+                // A strength contribution always sets strengthMin. Without it, strain comes from heart rate.
+                if score.strain != nil && score.strengthMin == nil { return true }
+                // DailyScore.recovery is wearable-only. Check-in estimates live in RecoveryStatus.
+                if score.recovery != nil || score.hrvMs != nil || score.rhr != nil || score.respRate != nil || score.spo2 != nil { return true }
+                if score.steps != nil || score.activeKcal != nil || score.vo2max != nil || score.hrrBpm != nil { return true }
+                if score.sleepActualMin != nil || score.sleepPerformance != nil || score.sleepQuality != nil || (score.napMin ?? 0) > 0 { return true }
+                return score.drivers?.contains { ["hrv", "rhr", "resp_rate", "sleep_performance"].contains($0.metric) } == true
+            }
+            var request = FetchDescriptor<CachedDay>(predicate: #Predicate { $0.date >= lo && $0.date <= hi })
+            request.fetchLimit = Self.maxHistoryRows
+            return ((try? context.fetch(request)) ?? []).contains { row in
+                if let score = WireCoding.decode(DailyScore.self, row.scoreData), measured(score) { return true }
+                guard let detail = WireCoding.decode(DayDetail.self, row.detailData) else { return false }
+                if measured(detail.score) || detail.workouts.contains(where: { $0.source != "ryft-session" }) { return true }
+                if let sleep = detail.sleep, sleep.totalMin != nil || sleep.timeInBedMin != nil || sleep.efficiency != nil
+                    || !sleep.stages.isEmpty || !sleep.segments.isEmpty { return true }
+                guard let strain = detail.strain else { return false }
+                return strain.hrMin > 0 || strain.steps != nil || strain.activeKcal != nil
+            }
+        }
+    }
+
     func trend(_ metric: TrendMetric, _ range: TrendRange) -> TrendSeries? {
         let key = Self.trendKey(metric, range)
         return memoized(.trends, key) {

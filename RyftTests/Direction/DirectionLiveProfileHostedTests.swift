@@ -112,6 +112,7 @@ struct DirectionLiveProfileHostedTests {
         title.locale = rig.locale
         let methodTitle = String(localized: title)
         try await HostedWindow.run(width: 393, height: 1100, usesPreviewEnvironment: false, page) { window in
+            try #require(try await sheetControl("intro.close", in: window).activate())
             let row = try await control("score.age", in: window)
             #expect(row.frame.width >= 44 && row.frame.height >= 44)
             _ = row.activate()
