@@ -12694,6 +12694,40 @@
         }
       }
     },
+    "sync_banner_last_synced" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt synchronisiert %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last synced %1$@"
+          }
+        }
+      }
+    },
+    "sync_banner_not_synced" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nicht synchronisiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not synced yet"
+          }
+        }
+      }
+    },
     "sync_banner_offline" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12724,6 +12758,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn’t update · tap to try again"
+          }
+        }
+      }
+    },
+    "sync_banner_scores_late" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Werte brauchen länger als sonst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scores are taking longer than usual"
           }
         }
       }
@@ -13265,6 +13316,23 @@
         }
       }
     },
+    "times_from_added_sleep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus dem Schlaf, den du eingetragen hast. Beim Speichern gehen diese Zeiten mit deinem Check-in an RYFT."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From the sleep you added. Saving sends these times with your check-in."
+          }
+        }
+      }
+    },
     "times_in_zone" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13278,6 +13346,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Times in %@"
+          }
+        }
+      }
+    },
+    "times_suggested" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorgeschlagene Zeiten. Vor dem Speichern prüfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggested times. Check before saving."
           }
         }
       }
@@ -15910,6 +15995,23 @@
         }
       }
     },
+    "workout_loading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird geladen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading"
+          }
+        }
+      }
+    },
     "workout_loading_exercises" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16352,6 +16454,40 @@
         }
       }
     },
+    "workout_repeat_missing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Übungen konnten nicht geladen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These exercises couldn’t be loaded."
+          }
+        }
+      }
+    },
+    "workout_repeat_unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein letztes Workout konnte nicht geladen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t load your last workout."
+          }
+        }
+      }
+    },
     "workout_replace" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16705,6 +16841,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Start workout"
+          }
+        }
+      }
+    },
+    "workout_start_empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leeres Workout starten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start empty session"
+          }
+        }
+      }
+    },
+    "workout_start_unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Workout-Optionen konnten nicht geladen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t load your workout options."
+          }
+        }
+      }
+    },
+    "workout_start_without" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne diese Übungen starten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start without them"
           }
         }
       }

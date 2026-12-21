@@ -266,56 +266,168 @@ struct DirectionWorkoutReorder: View {
 }
 
 struct DirectionWorkoutStart: View {
+    enum Request { case open, repeatLast }
+    enum Issue {
+        case missing([String], startWithout: () -> Void)
+        case unavailable(Request)
+    }
+
     let data: DirectionWorkoutStartData
     let close: () -> Void
+    let leave: (@escaping () -> Void) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var resolved = false
+    @State private var request: Request?
+    // Keep the actions bound to the session the user tapped while new history rebuilds the choices.
+    @State private var selectedRepeat: DirectionWorkoutStartData?
+    @State private var issue: Issue?
+    @AccessibilityFocusState private var issueFocused: Bool
 
-    init(data: DirectionWorkoutStartData, close: @escaping () -> Void) {
+    init(data: DirectionWorkoutStartData, initialIssue: Issue? = nil, leave: @escaping (@escaping () -> Void) -> Void = { $0() },
+         close: @escaping () -> Void) {
         self.data = data
         self.close = close
+        self.leave = leave
+        _issue = State(initialValue: initialIssue)
+        _selectedRepeat = State(initialValue: initialIssue == nil ? nil : data)
+        _request = State(initialValue: initialIssue == nil ? .open : nil)
     }
 
     var body: some View {
         GeometryReader { proxy in
-            DirectionWorkoutOverlay(Text("workout_start", tableName: "Direction"), height: min(312, proxy.size.height),
+            let height = typeSize.isAccessibilitySize ? proxy.size.height : min(312, proxy.size.height)
+            DirectionWorkoutOverlay(Text("workout_start", tableName: "Direction"), height: height,
                                     close: { resolve(close) }) {
                 VStack(spacing: 12) {
-                    if let plan = data.plan {
-                        row("workout_from_plan", detail: Text(String(plan))) { resolve(data.startPlan) }
-                            .accessibilityIdentifier("direction.workout.startPlan")
+                    switch issue {
+                    case .missing(let names, let startWithout):
+                        VStack(spacing: 12) {
+                            Text("workout_repeat_missing", tableName: "Direction").directionText(.bodyMStrong)
+                            Text(String(names.joined(separator: "\n"))).directionText(.bodyLMedium)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityFocused($issueFocused)
+                        retry(.repeatLast)
+                        DirectionSecondaryButton("workout_start_without") {
+                            guard selectedRepeat?.canRepeat() == true else {
+                                returnToChoices()
+                                return
+                            }
+                            start(startWithout)
+                        }
+                    case .unavailable(let failed):
+                        Text(failed == .open ? "workout_start_unavailable" : "workout_repeat_unavailable", tableName: "Direction")
+                            .directionText(.bodyMStrong)
+                            .accessibilityFocused($issueFocused)
+                        retry(failed)
+                        DirectionSecondaryButton("workout_start_empty") { start(data.startEmpty) }
+                            .accessibilityIdentifier("direction.workout.startEmpty")
+                    case nil:
+                        choices
                     }
-                    if let last = data.last {
-                        row("workout_repeat", detail: Text(String(last))) { resolve(data.repeatLast) }
-                            .accessibilityIdentifier("direction.workout.repeatLast")
-                    }
-                    row("workout_empty_session", detail: Text("workout_empty_session_detail", tableName: "Direction")) { resolve(data.startEmpty) }
-                        .accessibilityIdentifier("direction.workout.startEmpty")
                 }
+                .disabled(request == .repeatLast)
             }
         }
         .allowsHitTesting(!resolved)
         .accessibilityHidden(resolved)
-        .task {
-            let hasChoices = await data.onOpen()
-            if !hasChoices, !Task.isCancelled { resolve(data.startEmpty) }
+        .task(id: request) { [request] in
+            guard let request, !resolved, !Task.isCancelled else { return }
+            await load(request)
         }
+    }
+
+    @ViewBuilder private var choices: some View {
+        if let plan = data.plan {
+            row("workout_from_plan", detail: Text(String(plan))) { start(data.startPlan) }
+                .accessibilityIdentifier("direction.workout.startPlan")
+        }
+        if let last = data.last {
+            row("workout_repeat", detail: Text(String(last)), busy: request == .repeatLast) {
+                guard !resolved, request != .repeatLast else { return }
+                selectedRepeat = data
+                request = .repeatLast
+            }
+            .accessibilityIdentifier("direction.workout.repeatLast")
+        }
+        row("workout_empty_session", detail: Text("workout_empty_session_detail", tableName: "Direction")) { start(data.startEmpty) }
+            .accessibilityIdentifier("direction.workout.startEmpty")
+    }
+
+    private func retry(_ failed: Request) -> some View {
+        DirectionActionButton(text: Text("workout_try_again", tableName: "Direction"), fill: DirectionColor.volt, ink: DirectionColor.carbon,
+                              busy: request != nil) {
+            guard !resolved, request == nil else { return }
+            issueFocused = false
+            request = failed
+        }
+        .accessibilityValue(Text("workout_loading", tableName: "Direction"), isEnabled: request != nil)
+    }
+
+    private func load(_ pending: Request) async {
+        switch pending {
+        case .open:
+            let result = await data.onOpen(issue != nil)
+            guard !Task.isCancelled, !resolved, request == pending else { return }
+            request = nil
+            switch result {
+            case .resume(let action): start(action)
+            case .choices: issue = nil
+            case .confirmedNone: start(data.startEmpty)
+            case .unavailable: show(.unavailable(.open))
+            case .cancelled: break
+            }
+        case .repeatLast:
+            let result = await selectedRepeat?.repeatLast() ?? .gone
+            guard !Task.isCancelled, !resolved, request == pending else { return }
+            request = nil
+            switch result {
+            case .ready(let action): start(action)
+            case .missing(let names, let startWithout): show(.missing(names, startWithout: startWithout))
+            case .unavailable: show(.unavailable(.repeatLast))
+            case .gone: returnToChoices()
+            }
+        }
+    }
+
+    private func returnToChoices() {
+        selectedRepeat = nil
+        issue = nil
+    }
+
+    private func show(_ problem: Issue) {
+        issue = problem
+        // The message exists only after this update: focus set in the same update is often dropped.
+        Task { @MainActor in issueFocused = true }
+    }
+
+    private func start(_ action: @escaping () -> Void) {
+        guard request != .repeatLast else { return }
+        resolve { leave(action) }
     }
 
     private func resolve(_ action: () -> Void) {
         guard !resolved else { return }
         resolved = true
+        request = nil
         action()
     }
 
-    private func row(_ title: LocalizedStringKey, detail: Text, action: @escaping () -> Void) -> some View {
+    private func row(_ title: LocalizedStringKey, detail: Text, busy: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title, tableName: "Direction").directionText(.button)
                     detail.directionText(.label).foregroundStyle(DirectionColor.muted)
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 Spacer()
-                DirectionIconView(.right, size: 18).foregroundStyle(DirectionColor.muted).accessibilityHidden(true)
+                if busy {
+                    ProgressView().accessibilityHidden(true)
+                } else {
+                    DirectionIconView(.right, size: 18).foregroundStyle(DirectionColor.muted).accessibilityHidden(true)
+                }
             }
             .padding(.horizontal, 18)
             .frame(minHeight: 68)
@@ -325,11 +437,14 @@ struct DirectionWorkoutStart: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+        .accessibilityValue(Text("workout_loading", tableName: "Direction"), isEnabled: busy)
     }
 }
 
 #if DEBUG
 #Preview("Start") { DirectionWorkoutFixtures.startSheet }
+#Preview("Start · Missing exercises") { DirectionWorkoutFixtures.start(issue: .missing(["Bench press", "Barbell row"], startWithout: {})) }
+#Preview("Start · Unavailable") { DirectionWorkoutFixtures.start(issue: .unavailable(.open)) }
 #Preview("More") { DirectionWorkoutFixtures.screen(sheet: .more) }
 #Preview("Reorder") { DirectionWorkoutFixtures.screen(sheet: .reorder) }
 #Preview("Notes") { DirectionWorkoutFixtures.screen(sheet: .notes) }

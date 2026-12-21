@@ -1542,6 +1542,42 @@ struct ReadSchedulerTests {
         #expect(env.reads.states[.me]?.retryNotBefore == nil)
     }
 
+    #if DEBUG
+    @Test func failedStatusReadDoesNotFollowAnAccountSwitch() async throws {
+        let rig = DirectionProfileTestRig(flags: [.designDirection: true])
+        rig.clock.set(Date(timeIntervalSince1970: 1_792_400_000))
+        rig.env.settings.devAPIURLOverride = "https://api.example.test"
+        rig.api.faults["syncStatus"] = .init(.status(503, retryAfter: nil), times: 1)
+        let steps = LiveSyncSteps(state: rig.state, sync: rig.screens.sync, apiStatus: rig.status)
+        await #expect(throws: APIError.self) { try await steps.homeSyncStatus(since: nil, deadline: nil) }
+        try #require(rig.env.reads.hasFailedSyncStatusRead)
+
+        try await rig.switchToB()
+        rig.env.settings.lastSync = rig.clock.now().addingTimeInterval(-3600)
+        try #require(rig.state.hasDataSource && rig.env.reads.ownsRecord && rig.state.syncStatus == nil)
+        try #require(rig.screens.homeSync.actualState == .stale(.old))
+        #expect(!rig.env.reads.hasFailedSyncStatusRead)
+        #expect(DirectionLiveSyncLine.current(state: rig.state, screens: rig.screens, online: true, working: false) == nil)
+    }
+    #endif
+
+    @Test func heldBackStatusReadCountsAsAttempted() async throws {
+        let api = MockPlatformAPI()
+        let (env, state, clock) = readGraph(api: api, now: Date(timeIntervalSince1970: 1_792_400_000))
+        let steps = LiveSyncSteps(state: state, sync: SyncService.ungated(env: env), apiStatus: APIStatus())
+        api.faults["syncStatus"] = .init(.status(503, retryAfter: 30), times: 1)
+        await #expect(throws: APIError.self) { try await steps.homeSyncStatus(since: nil, deadline: nil) }
+        await env.reads.savePending()
+        env.reads.reset()
+
+        try #require(env.reads.states[.syncStatus]?.retryNotBefore == clock.now().addingTimeInterval(30))
+        try #require(!env.reads.hasFailedSyncStatusRead)
+        await #expect(throws: ReadScheduler.NotSent.self) { try await steps.homeSyncStatus(since: nil, deadline: nil) }
+        #expect(api.count("syncStatus") == 1)
+        #expect(env.reads.hasFailedSyncStatusRead)
+        #expect(env.reads.hold(ReadKey(.syncStatus), userInitiated: false) == .heldBack)
+    }
+
     /// Criterion 4: a cancellation is never a failure, from the fault or from `cancelAll`.
     @Test func cancellationIsNeverRecorded() async {
         let api = MockPlatformAPI()

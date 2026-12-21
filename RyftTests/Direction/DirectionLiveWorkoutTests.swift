@@ -1,5 +1,6 @@
 #if DEBUG
 import Auth
+import SwiftData
 import SwiftUI
 import Testing
 import UIKit
@@ -421,6 +422,479 @@ struct DirectionLiveWorkoutTests {
         controller.stop()
     }
 
+    @Test func repeatRefreshesOnlyExercisesAndPreservesThePlansError() async throws {
+        let rig = Rig(api: MockPlatformAPI(train: MockTrainSource(start: .empty)))
+        _ = rig.previousWorkout([MockTrain.bench])
+        rig.train.library.error = "Earlier failure"
+        guard case .ready = await rig.startOptions().data.repeatLast() else {
+            Issue.record("The exercise should resolve after one refresh")
+            return
+        }
+        #expect(rig.api.count("exercises") == 1)
+        #expect(rig.api.count("plans") == 0 && rig.api.count("planToday") == 0)
+        #expect(rig.train.library.error == "Earlier failure")
+    }
+
+    @Test(arguments: [false, true])
+    func openingDefersResumeUntilThePickerLeaves(activeBeforeOpen: Bool) async throws {
+        let reads = StartReads()
+        let rig = Rig(api: MockPlatformAPI(train: reads))
+        defer {
+            reads.plan.open()
+            reads.history.open()
+            rig.train.live?.stop()
+        }
+        let active = LocalSession(title: "In progress", startedAt: rig.clock.now())
+        active.owner = rig.owner.id
+        if activeBeforeOpen { rig.store.insert(active) }
+        var resume: (() -> Void)?
+        let page = DirectionWorkoutStart(data: rig.startOptions().data, leave: { resume = $0 }, close: {}).directionPresented()
+        try await HostedWindow.run(width: 393, height: 852, page) { window in
+            if !activeBeforeOpen {
+                try await window.wait("Both opening reads started") { reads.plan.waiting == 1 && reads.history.waiting == 1 }
+                rig.store.insert(active)
+                reads.plan.open()
+                reads.history.open()
+            }
+            try await window.wait("The sheet asks to leave") { resume != nil || rig.train.live != nil }
+            #expect(rig.train.live == nil)
+            let start = try #require(resume)
+            start()
+            #expect(rig.train.live?.id == active.id)
+            #expect(try rig.store.context.fetchCount(FetchDescriptor<LocalSession>()) == 1)
+        }
+    }
+
+    @Test func repeatDefersResumeWhenAWorkoutAppearsDuringTheRead() async throws {
+        let reads = StartReads()
+        reads.plan.open()
+        reads.history.open()
+        let rig = Rig(api: MockPlatformAPI(train: reads))
+        defer {
+            reads.detail.open()
+            rig.train.live?.stop()
+        }
+        let now = rig.clock.now()
+        let previous = TrainSession(title: "Earlier", startedAt: now.addingTimeInterval(-3600), endedAt: now, status: .completed, exercises: [])
+        reads.previous = previous
+        reads.sessions = [SessionSummary(previous)]
+        let options = rig.startOptions()
+        _ = await options.data.onOpen(false)
+        var resume: (() -> Void)?
+        let task = Task {
+            if case .ready(let action) = await options.data.repeatLast() { resume = action }
+        }
+        try #require(await eventually { reads.detail.waiting == 1 })
+        let active = LocalSession(title: "In progress", startedAt: now)
+        active.owner = rig.owner.id
+        rig.store.insert(active)
+        reads.detail.open()
+        await task.value
+        let start = try #require(resume, "Repeat should hand resume to the picker")
+        #expect(rig.train.live == nil)
+        start()
+        #expect(rig.train.live?.id == active.id)
+        #expect(try rig.store.context.fetchCount(FetchDescriptor<LocalSession>()) == 1)
+    }
+
+    @Test func repeatWithArchivedExerciseShouldNotSilentlyDropIt() async throws {
+        var archived = MockTrain.bench
+        archived.archived = true
+        let store = TrainStore(inMemory: true)
+        store.cache(exercises: [archived, MockTrain.squat])
+        let rig = Rig(store: store)
+        defer { rig.train.live?.stop() }
+        let previous = rig.previousWorkout([archived, MockTrain.squat])
+        let bench = try #require(previous.orderedExercises.first)
+        let squat = try #require(previous.orderedExercises.last)
+        bench.orderedSets[0].isWarmup = true
+        for (index, set) in (bench.orderedSets + squat.orderedSets).enumerated() {
+            set.reps = 10 - index
+            set.weightKg = 40 + Double(index) * 5
+            set.completedAt = rig.clock.now()
+            set.updatedAt = rig.clock.now()
+        }
+        store.save()
+        let original = previous.wire
+        try #require(rig.train.library.exercise(id: archived.id)?.archived == true)
+        #expect(!rig.train.library.exercises.contains { $0.id == archived.id })
+        let options = rig.startOptions()
+        try #require(options.data.last != nil)
+        guard case .ready(let start) = await options.data.repeatLast() else {
+            Issue.record("Expected a complete repeat")
+            return
+        }
+        start()
+        try #require(await eventually { rig.train.live != nil })
+        let live = try #require(rig.train.live)
+        #expect(live.id != previous.id)
+        #expect(store.session(id: previous.id)?.wire == original)
+        #expect(live.exercises.map(\.exerciseId) == [archived.id, MockTrain.squat.id])
+        #expect(live.exercises.map(\.position) == [0, 1])
+        #expect(live.exercises.map(\.sets.count) == [2, 3])
+        #expect(live.exercises.map(\.lastTime) == [Array(original.exercises[0].sets.dropFirst()), original.exercises[1].sets])
+        #expect(rig.api.count("exercises") == 0)
+    }
+
+    @Test func automaticOpenHonoursRetryAfterUntilTryAgain() async throws {
+        let rig = Rig(api: MockPlatformAPI(train: MockTrainSource(start: .empty)))
+        let env = AppEnvironment.test(clock: rig.clock)
+        defer {
+            withExtendedLifetime(env) {}
+            rig.train.live?.stop()
+        }
+        env.reads.seed([.train: ResourceState(retryNotBefore: rig.clock.now().addingTimeInterval(300))])
+        rig.train.library.reads = env.reads
+        let options = rig.startOptions()
+        guard case .unavailable = await options.data.onOpen(false) else {
+            Issue.record("A held history read cannot confirm an empty history")
+            return
+        }
+        #expect(rig.api.count("sessions") == 0)
+        let page = LoadingStart(options: options).environment(\.locale, options.locale)
+        try await HostedWindow.run(width: 393, height: 852, page) { window in
+            try await window.wait("Automatic opening respects the hold") { window.node("Try again") != nil }
+            #expect(rig.api.count("sessions") == 0 && rig.train.live == nil)
+            try #require(window.node("Try again")?.activate() == true)
+            try await window.wait("Explicit retry confirms empty history") { rig.train.live != nil }
+            #expect(rig.api.count("sessions") == 1)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func activeWorkoutWaitsForPickerDismissal(repeating: Bool) async throws {
+        let rig = Rig()
+        defer { rig.train.live?.stop() }
+        _ = rig.previousWorkout([MockTrain.bench])
+        let data = rig.startOptions().data
+        let active = LocalSession(title: "In progress", startedAt: rig.clock.now())
+        active.owner = rig.owner.id
+        rig.store.insert(active)
+        let resume: () -> Void
+        if repeating {
+            guard case .ready(let action) = await data.repeatLast() else {
+                Issue.record("Repeat must defer the resume until dismissal")
+                return
+            }
+            resume = action
+        } else {
+            guard case .resume(let action) = await data.onOpen(false) else {
+                Issue.record("Open must defer the resume until dismissal")
+                return
+            }
+            resume = action
+        }
+        #expect(rig.train.live == nil)
+        resume()
+        #expect(rig.train.live?.id == active.id)
+        #expect(try rig.store.context.fetchCount(FetchDescriptor<LocalSession>()) == 2)
+    }
+
+    @Test(arguments: [false, true])
+    func repeatUsesResolvedExercisesAfterCacheRemoval(startWithout: Bool) async throws {
+        var archived = MockTrain.bench
+        archived.archived = true
+        let store = TrainStore(inMemory: true)
+        store.cache(exercises: [archived, MockTrain.squat])
+        let rig = Rig(store: store, connectivity: .preview(online: false))
+        defer { rig.train.live?.stop() }
+        let previous = rig.previousWorkout([archived, MockTrain.squat] + (startWithout ? [MockTrain.row] : []))
+        let start: () -> Void
+        switch await rig.startOptions().data.repeatLast() {
+        case .ready(let action) where !startWithout: start = action
+        case .missing(let names, let action) where startWithout:
+            #expect(names == [MockTrain.row.name])
+            start = action
+        default:
+            Issue.record("Expected a deferred repeat decision")
+            return
+        }
+        let cached = try #require(store.context.fetch(FetchDescriptor<CachedExercise>()).first { $0.id == archived.id })
+        store.context.delete(cached)
+        store.save()
+        try #require(rig.train.library.exercise(id: archived.id) == nil)
+        #expect(store.activeSession() == nil)
+        start()
+        let live = try #require(rig.train.live)
+        #expect(live.session.title == previous.title)
+        #expect(live.exercises.map(\.exerciseId) == [archived.id, MockTrain.squat.id])
+        #expect(live.exercises.map(\.sets.count) == [3, 3])
+    }
+
+    @Test func repeatExposesLoadingAndOneAccessibleMessageWithMissingNames() async throws {
+        let gate = JournalTestGate()
+        defer { gate.open() }
+        let data = DirectionWorkoutStartData(plan: nil, last: "Upper body", startPlan: {}, repeatLast: {
+            await gate.wait()
+            return .missing(names: ["Bench press", "Barbell row"], startWithout: {})
+        }, startEmpty: {}, onOpen: { _ in .choices })
+        let page = DirectionWorkoutStart(data: data, close: {}).directionPresented().environment(\.locale, Locale(identifier: "en_US"))
+        try await HostedWindow.run(width: 393, height: 852, page) { window in
+            let id = "direction.workout.repeatLast"
+            try await tap(id, in: window)
+            try await window.wait("Repeat exposes progress to VoiceOver") { node(id, in: window)?.value == "Loading" }
+            gate.open()
+            try await window.wait("The focus target includes the message and both names") {
+                window.nodes().contains {
+                    $0.label.contains("These exercises couldn’t be loaded.") && $0.label.contains("Bench press") && $0.label.contains("Barbell row")
+                }
+            }
+        }
+    }
+
+    @Test func missingExerciseAfterRefreshRequiresAnExplicitDecision() async throws {
+        let rig = Rig(api: MockPlatformAPI(train: MockTrainSource(start: .empty)))
+        defer { rig.train.live?.stop() }
+        let missing = Exercise(slug: "", name: "Tempo press", kind: .barbell, primaryMuscles: [.chest], isCustom: true)
+        let previous = rig.previousWorkout([MockTrain.squat, missing, MockTrain.bench])
+        let original = previous.wire
+        rig.train.library.error = "Existing Plans error"
+        let options = rig.startOptions()
+        let page = LoadingStart(options: options).environment(\.locale, options.locale)
+        try await HostedWindow.run(width: 393, height: 852, page) { window in
+            try await tap("direction.workout.repeatLast", in: window)
+            try await window.wait("Repeat finishes checking the catalog") {
+                rig.train.live != nil || window.node("Start without them") != nil
+            }
+            #expect(rig.api.count("exercises") == 1)
+            #expect(rig.api.count("plans") == 0)
+            #expect(rig.train.library.error == "Existing Plans error")
+            #expect(rig.train.library.exercise(id: missing.id) == nil)
+            #expect(try rig.store.context.fetchCount(FetchDescriptor<LocalSession>()) == 1)
+            #expect(rig.store.activeSession() == nil)
+            #expect(rig.store.pendingOps().isEmpty && rig.api.count("putSession") == 0)
+            #expect(window.nodes().contains { $0.label.contains(missing.name) })
+            #expect(window.node("Try again")?.isEnabled == true)
+            try #require(window.node("Start without them")?.activate() == true)
+            try #require(await eventually { rig.train.live != nil })
+            #expect(rig.train.live?.exercises.map(\.exerciseId) == [MockTrain.squat.id, MockTrain.bench.id])
+            #expect(try rig.store.context.fetchCount(FetchDescriptor<LocalSession>()) == 2)
+            #expect(rig.store.session(id: previous.id)?.wire == original)
+        }
+    }
+
+    enum RepeatDecision: CaseIterable {
+        case retryMissing, retryUnavailable, startWithout, removedBeforeRetry, removedBeforeStartWithout, historyBeforeDetail
+    }
+
+    @Test(arguments: RepeatDecision.allCases)
+    func repeatPromptKeepsTheTappedWorkout(_ decision: RepeatDecision) async throws {
+        let reads = StartReads()
+        reads.plan.open()
+        reads.history.open()
+        let rig = Rig(api: MockPlatformAPI(train: reads))
+        defer {
+            reads.detail.open()
+            rig.train.live?.stop()
+        }
+        let now = rig.clock.now()
+        let missing = Exercise(slug: "", name: "Tempo press", kind: .barbell, primaryMuscles: [.chest], isCustom: true)
+        rig.store.cache(exercises: [MockTrain.bench, MockTrain.squat])
+        let tapped = TrainSession(title: "Workout A", startedAt: now.addingTimeInterval(-7200), endedAt: now.addingTimeInterval(-5400),
+                                  status: .completed, exercises: [SessionExercise(exerciseId: MockTrain.bench.id, position: 0, sets: []),
+                                                                  SessionExercise(exerciseId: missing.id, position: 1, sets: [])])
+        reads.previous = tapped
+        reads.sessions = [SessionSummary(tapped)]
+        _ = await rig.train.library.sessionsRead(now: now)
+        if decision == .retryUnavailable { rig.api.faults["session"] = .init(.timeout, times: 1) }
+        if decision != .historyBeforeDetail { reads.detail.open() }
+        let removed = decision == .removedBeforeRetry || decision == .removedBeforeStartWithout
+        let omit = decision == .startWithout || decision == .removedBeforeStartWithout
+        let options = rig.startOptions()
+        var latest: String?
+        let page = LoadingStart(options: options, historyChanged: { latest = $0 }).environment(\.locale, options.locale).presentedRoot()
+        try await HostedWindow.run(width: 393, height: 852, page) { window in
+            let repeatID = "direction.workout.repeatLast"
+            try await window.wait("A is offered") { node(repeatID, in: window)?.label.contains(tapped.title) == true }
+            try await tap(repeatID, in: window)
+            if decision == .historyBeforeDetail {
+                try await window.wait("A's detail is pending") { reads.detail.waiting == 1 }
+            } else {
+                try await window.wait("A needs a decision") { window.node("Try again")?.isEnabled == true }
+            }
+
+            let newer = rig.previousWorkout([MockTrain.squat])
+            newer.title = "Workout B"
+            reads.sessions = removed ? [] : [SessionSummary(tapped)]
+            _ = await rig.train.library.sessionsRead(now: now)
+            try await window.wait("The picker received newer history") { latest?.contains(newer.title) == true }
+            reads.detail.open()
+            try await window.wait("A's prompt is still visible") { window.node("Try again")?.isEnabled == true }
+            if !omit { rig.store.cache(exercises: [missing]) }
+            try #require(window.node(omit ? "Start without them" : "Try again")?.activate() == true)
+            try await window.wait("The decision starts a workout or returns to choices") {
+                rig.train.live != nil || node(repeatID, in: window)?.isEnabled == true
+            }
+            if removed {
+                #expect(rig.train.live == nil)
+                #expect(node(repeatID, in: window)?.label.contains(newer.title) == true)
+            } else {
+                #expect(rig.train.live?.session.title == tapped.title)
+                let expected = omit ? [MockTrain.bench.id] : [MockTrain.bench.id, missing.id]
+                #expect(rig.train.live?.exercises.map(\.exerciseId) == expected)
+            }
+        }
+    }
+
+    @Test func offlineWithCompleteCacheOffersAndRepeatsThePreviousWorkout() async throws {
+        let store = TrainStore(inMemory: true)
+        store.cache(exercises: [MockTrain.bench, MockTrain.row])
+        let rig = Rig(store: store, connectivity: .preview(online: false))
+        defer { rig.train.live?.stop() }
+        let previous = rig.previousWorkout([MockTrain.bench, MockTrain.row])
+        let options = rig.startOptions()
+        try #require(!rig.train.sync.isOnline)
+        guard case .choices = await options.data.onOpen(false) else {
+            Issue.record("Offline history should be available")
+            return
+        }
+        try #require(options.data.last?.contains(previous.title) == true)
+        guard case .ready(let start) = await options.data.repeatLast() else {
+            Issue.record("Expected a complete repeat")
+            return
+        }
+        start()
+        try #require(await eventually { rig.train.live != nil })
+        let live = try #require(rig.train.live)
+        #expect(live.exercises.map(\.exerciseId) == [MockTrain.bench.id, MockTrain.row.id])
+        #expect(live.exercises.map(\.sets.count) == [3, 3])
+        #expect(["planToday", "sessions", "session", "exercises"].allSatisfy { rig.api.count($0) == 0 })
+    }
+
+    @Test(arguments: [false, true])
+    func unavailableStartReadsNeverAuthorizeAnAutomaticEmptyWorkout(offline: Bool) async throws {
+        let rig = Rig(api: MockPlatformAPI(train: MockTrainSource(start: .empty)), connectivity: .preview(online: !offline))
+        defer { rig.train.live?.stop() }
+        rig.api.faults["planToday"] = .init(.timeout)
+        rig.api.faults["sessions"] = .init(.offline)
+        let data = rig.startOptions().data
+        try #require(!data.hasChoices)
+        guard case .unavailable = await data.onOpen(false) else {
+            Issue.record("Unavailable reads must keep the sheet open without starting an empty workout")
+            return
+        }
+        #expect(rig.api.count("planToday") == (offline ? 0 : 1))
+        #expect(rig.api.count("sessions") == (offline ? 0 : 1))
+        #expect(rig.store.activeSession() == nil)
+        data.startEmpty()
+        #expect(rig.train.live?.exercises.isEmpty == true)
+    }
+
+    @Test func retryAfterFailedStartReadsShowsRecoveredHistory() async throws {
+        let reads = StartReads()
+        reads.plan.open()
+        reads.history.open()
+        let rig = Rig(api: MockPlatformAPI(train: reads))
+        defer { rig.train.live?.stop() }
+        rig.api.faults["planToday"] = .init(.offline)
+        rig.api.faults["sessions"] = .init(.timeout)
+        let options = rig.startOptions()
+        let page = LoadingStart(options: options).environment(\.locale, options.locale)
+        try await HostedWindow.run(width: 393, height: 852, page) { window in
+            try await window.wait("opening reads have finished") {
+                rig.train.live != nil || window.node("Try again") != nil
+            }
+            #expect(rig.store.activeSession() == nil)
+            #expect(node("direction.workout.startEmpty", in: window)?.isEnabled == true)
+            rig.api.faults["planToday"] = nil
+            rig.api.faults["sessions"] = nil
+            let previous = TrainSession(title: "Recovered workout", startedAt: rig.clock.now().addingTimeInterval(-3600),
+                                        endedAt: rig.clock.now(), status: .completed, exercises: [])
+            reads.sessions = [SessionSummary(previous)]
+            try #require(window.node("Try again")?.activate() == true)
+            try await window.wait("Repeat Last returns after Retry") {
+                node("direction.workout.repeatLast", in: window)?.label.contains(previous.title) == true
+            }
+            #expect(rig.store.activeSession() == nil)
+        }
+    }
+
+    @Test func confirmedEmptyPlanAndHistoryAutomaticallyStartAnEmptyWorkout() async throws {
+        let rig = Rig(api: MockPlatformAPI(train: MockTrainSource(start: .empty)))
+        defer { rig.train.live?.stop() }
+        let options = rig.startOptions()
+        let page = LoadingStart(options: options).environment(\.locale, options.locale)
+        try await HostedWindow.run(width: 393, height: 852, page) { _ in
+            try #require(await eventually { rig.train.live != nil })
+            #expect(rig.api.count("planToday") == 1 && rig.api.count("sessions") == 1)
+            #expect(rig.train.live?.exercises.isEmpty == true)
+            #expect(try rig.store.context.fetchCount(FetchDescriptor<LocalSession>()) == 1)
+        }
+    }
+
+    enum DuringRepeat: CaseIterable { case doubleTap, close, switchAccount, startAnotherWorkout }
+
+    private final class Presentation {
+        var open = true
+    }
+
+    @Test(arguments: DuringRepeat.allCases)
+    func lateRepeatAnswerRespectsPresentationAccountAndActiveWorkout(_ event: DuringRepeat) async throws {
+        let reads = StartReads()
+        reads.plan.open()
+        reads.history.open()
+        let bench = MockTrain.bench
+        let store = TrainStore(inMemory: true)
+        store.cache(exercises: [bench])
+        let rig = Rig(store: store, api: MockPlatformAPI(train: reads))
+        defer {
+            reads.detail.open()
+            rig.train.live?.stop()
+        }
+        let now = rig.clock.now()
+        let previous = TrainSession(title: "Earlier workout", startedAt: now.addingTimeInterval(-3600), endedAt: now, status: .completed,
+                                    exercises: [SessionExercise(exerciseId: bench.id, position: 0, sets: [])])
+        reads.sessions = [SessionSummary(previous)]
+        reads.previous = previous
+        guard case .choices = await rig.startOptions().data.onOpen(false) else {
+            Issue.record("Expected the previous workout")
+            return
+        }
+
+        // Hold the presentation until each async decision and any resulting start have finished.
+        weak var pending: Presentation?
+        do {
+            let presentation = Presentation()
+            pending = presentation
+            let data = rig.startOptions { presentation.open }.data
+            try #require(data.last != nil)
+            for _ in 0..<(event == .doubleTap ? 2 : 1) {
+                Task {
+                    if case .ready(let start) = await data.repeatLast() { start() }
+                }
+            }
+        }
+        try #require(await eventually { reads.detail.waiting > 0 })
+        #expect(rig.store.activeSession() == nil)
+        switch event {
+        case .doubleTap: break
+        case .close: pending?.open = false
+        case .switchAccount:
+            rig.owner.id = "account-b"
+            rig.train.accountChanged()
+        case .startAnotherWorkout:
+            rig.train.startEmpty()
+            rig.train.live?.stop()
+            rig.train.close()
+        }
+        let existing = rig.store.activeSession()?.id
+        reads.detail.open()
+        try #require(await eventually { pending == nil })
+        #expect(rig.api.count("session") == 1)
+        let stored = try rig.store.context.fetch(FetchDescriptor<LocalSession>())
+        switch event {
+        case .doubleTap:
+            #expect(stored.count == 1)
+            #expect(rig.train.live?.exercises.map(\.exerciseId) == [bench.id])
+        case .close, .switchAccount:
+            #expect(stored.isEmpty && rig.train.live == nil)
+            #expect(rig.store.pendingOps().isEmpty)
+        case .startAnotherWorkout:
+            #expect(stored.count == 1)
+            #expect(existing != nil && rig.train.live?.id == existing)
+        }
+    }
+
     @Test func planRepeatAndEmptyOptionsUseTheExistingStarts() async throws {
         let rig = Rig()
         var calendar = Calendar(identifier: .gregorian)
@@ -444,7 +918,11 @@ struct DirectionLiveWorkoutTests {
         previous.endedAt = rig.clock.now()
         rig.store.insert(previous)
         try #require(options.data.last != nil)
-        options.data.repeatLast()
+        guard case .ready(let start) = await options.data.repeatLast() else {
+            Issue.record("Expected a complete repeat")
+            return
+        }
+        start()
         try #require(await eventually { rig.train.live?.session.title == previous.title })
         let repeated = try #require(rig.train.live)
         #expect(repeated.id != previous.id)
@@ -516,8 +994,7 @@ struct DirectionLiveWorkoutTests {
         try #require(rig.store.session(id: previous.id) != nil)
         let current = options.data
         #expect(current.last == nil)
-        let hasChoices = await current.onOpen()
-        #expect(!hasChoices)
+        if case .choices = await current.onOpen(false) { Issue.record("Previous account's history was offered") }
     }
 
     @Test(arguments: [true, false])
@@ -739,9 +1216,12 @@ struct DirectionLiveWorkoutTests {
 
     private struct LoadingStart: View {
         let options: DirectionLiveWorkoutStart
+        var historyChanged: ((String?) -> Void)?
 
         var body: some View {
-            DirectionWorkoutStart(data: options.data, close: {})
+            let data = options.data
+            DirectionWorkoutStart(data: data, close: {})
+                .onChange(of: data.last) { _, last in historyChanged?(last) }
                 .directionPresented()
         }
     }
@@ -750,6 +1230,8 @@ struct DirectionLiveWorkoutTests {
     private final class StartReads: TrainDataSource {
         let plan = JournalTestGate()
         let history = JournalTestGate()
+        let detail = JournalTestGate()
+        var previous: TrainSession?
         var sessions: [SessionSummary] = []
         private let source = MockTrainSource(start: .empty)
 
@@ -772,7 +1254,11 @@ struct DirectionLiveWorkoutTests {
         func deletePlan(id: UUID) async throws { try await source.deletePlan(id: id) }
         func enroll(planID: UUID) async throws -> Enrollment { try await source.enroll(planID: planID) }
         func pauseEnrollment() async throws { try await source.pauseEnrollment() }
-        func session(id: UUID) async throws -> TrainSession { try await source.session(id: id) }
+        func session(id: UUID) async throws -> TrainSession {
+            guard let previous, id == previous.id else { return try await source.session(id: id) }
+            await detail.wait()
+            return previous
+        }
         func putSession(_ s: TrainSession) async throws -> SessionPutResult { try await source.putSession(s) }
         func completeSession(id: UUID, _ body: SessionComplete) async throws -> TrainSession { try await source.completeSession(id: id, body) }
         func deleteSession(id: UUID) async throws { try await source.deleteSession(id: id) }
@@ -1160,18 +1646,37 @@ struct DirectionLiveWorkoutTests {
         let export: WorkoutHealthExport
         let liveActivity = WorkoutActivitySpy()
 
-        init(store: TrainStore? = nil, api: MockPlatformAPI = MockPlatformAPI(train: MockTrainSource())) {
+        init(store: TrainStore? = nil, api: MockPlatformAPI = MockPlatformAPI(train: MockTrainSource()),
+             connectivity: ConnectivityMonitor? = nil) {
             let store = store ?? TrainStore(inMemory: true)
             self.store = store
             self.api = api
             let defaults = UserDefaults(suiteName: "direction.workout.\(UUID().uuidString)") ?? .standard
-            let sync = TrainSyncService(store: store, remote: { [api] in api }, owner: { [owner] in owner.id }, monitorsNetwork: false,
-                                        defaults: defaults, clock: clock)
+            let sync = TrainSyncService(store: store, remote: { [api] in api }, owner: { [owner] in owner.id },
+                                        monitorsNetwork: connectivity != nil, connectivity: connectivity, defaults: defaults, clock: clock)
             sync.gate = { _ in nil }
             let library = TrainLibrary(store: store, remote: { [api] in api }, outbox: { sync }, defaults: defaults)
             train = TrainCoordinator(sync: sync, library: library, clock: clock, liveActivity: liveActivity)
             train.sessionLayout = { .list }
             export = WorkoutHealthExport(health: MockHealthStore(), defaults: defaults, account: { [owner] in owner.id }, isDemo: { false })
+        }
+
+        func startOptions(now: Date? = nil, isCurrent: @escaping () -> Bool = { true }) -> DirectionLiveWorkoutStart {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = .gmt
+            return DirectionLiveWorkoutStart(coordinator: train, locale: Locale(identifier: "en_US"),
+                                             now: now ?? clock.now(), calendar: calendar, isCurrent: isCurrent)
+        }
+
+        func previousWorkout(_ exercises: [Exercise]) -> LocalSession {
+            let previous = LocalSession(title: "Earlier workout", startedAt: clock.now().addingTimeInterval(-3600))
+            previous.owner = owner.id
+            previous.status = .completed
+            previous.endedAt = clock.now()
+            store.insert(previous)
+            for exercise in exercises { SessionFactory.add(exercise, to: previous, in: store) }
+            store.save()
+            return previous
         }
 
         func open() async throws -> SessionController {

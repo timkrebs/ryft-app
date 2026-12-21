@@ -39,11 +39,13 @@ enum DirectionWorkoutFixtures {
             .directionPresented()
     }
 
-    static var startSheet: some View {
+    static var startSheet: some View { start(issue: nil) }
+
+    static func start(issue: DirectionWorkoutStart.Issue?) -> some View {
         ZStack {
             DirectionSelectActivity(data: DirectionActivityFixture().data, effort: DirectionDeviceFixtures.device.effortData, query: "")
             DirectionWorkoutStart(data: .init(plan: "Upper Body · 5 exercises · about 55 min", last: "Strength · Upper Body · Thursday",
-                                              startPlan: {}, repeatLast: {}, startEmpty: {}), close: {})
+                                              startPlan: {}, repeatLast: {}, startEmpty: {}), initialIssue: issue, close: {})
         }
         .directionPresented()
     }

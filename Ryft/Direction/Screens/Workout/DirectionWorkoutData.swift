@@ -291,23 +291,45 @@ struct DirectionWorkoutSummaryData {
 }
 
 struct DirectionWorkoutStartData {
+    enum OpenResult {
+        case resume(() -> Void)
+        case choices, confirmedNone, unavailable, cancelled
+    }
+
+    enum RepeatResult {
+        case ready(start: () -> Void)
+        case missing(names: [String], startWithout: () -> Void)
+        case unavailable
+        case gone
+    }
+
     let plan: String?
     let last: String?
-    let onOpen: @MainActor () async -> Bool
+    let onOpen: @MainActor (Bool) async -> OpenResult
     let startPlan: () -> Void
-    let repeatLast: () -> Void
+    let repeatLast: @MainActor () async -> RepeatResult
+    let canRepeat: @MainActor () -> Bool
     let startEmpty: () -> Void
 
     var hasChoices: Bool { plan != nil || last != nil }
 
-    init(plan: String?, last: String?, startPlan: @escaping () -> Void, repeatLast: @escaping () -> Void,
-         startEmpty: @escaping () -> Void, onOpen: (@MainActor () async -> Bool)? = nil) {
+    init(plan: String?, last: String?, startPlan: @escaping () -> Void, repeatLast: @escaping @MainActor () async -> RepeatResult,
+         canRepeat: @escaping @MainActor () -> Bool = { true }, startEmpty: @escaping () -> Void,
+         onOpen: @escaping @MainActor (Bool) async -> OpenResult) {
         self.plan = plan
         self.last = last
-        self.onOpen = onOpen ?? { plan != nil || last != nil }
+        self.onOpen = onOpen
         self.startPlan = startPlan
         self.repeatLast = repeatLast
+        self.canRepeat = canRepeat
         self.startEmpty = startEmpty
+    }
+
+    init(plan: String?, last: String?, startPlan: @escaping () -> Void, repeatLast: @escaping () -> Void,
+         startEmpty: @escaping () -> Void) {
+        self.init(plan: plan, last: last, startPlan: startPlan, repeatLast: { .ready(start: repeatLast) }, startEmpty: startEmpty) { _ in
+            plan != nil || last != nil ? .choices : .confirmedNone
+        }
     }
 }
 

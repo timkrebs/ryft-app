@@ -523,12 +523,13 @@ private struct DirectionTabShell: View {
                     .accessibilityHidden(workoutStartPresentation != nil)
                     .allowsHitTesting(workoutStartPresentation == nil)
                 if let presentation = workoutStartPresentation, let workoutStart {
-                    DirectionWorkoutStart(data: .init(plan: workoutStart.plan, last: workoutStart.last,
-                                                      startPlan: { leaveActivityPicker(workoutStart.startPlan) },
-                                                      repeatLast: { leaveActivityPicker(workoutStart.repeatLast) },
-                                                      startEmpty: { leaveActivityPicker(workoutStart.startEmpty) }, onOpen: workoutStart.onOpen)) {
+                    DirectionWorkoutStart(data: workoutStart, leave: { start in
+                        guard cover == .selectActivity, workoutStartPresentation == presentation else { return }
+                        leaveActivityPicker(start)
+                    }, close: {
+                        guard workoutStartPresentation == presentation else { return }
                         setWorkoutStart(false)
-                    }
+                    })
                     // Reopening during the fade must get a fresh start decision and task.
                     .id(presentation)
                     .transition(.opacity)

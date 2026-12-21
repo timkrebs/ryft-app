@@ -5,13 +5,17 @@ enum DirectionSyncLine: Equatable {
     case updating(lastSynced: Date?)
     case synced(Date)
     case upToDate
+    /// The upload was accepted, but scoring has exceeded its wait limit.
+    case scoresPending(lastSynced: Date?)
+    /// The data is old, today's reload is outstanding, or there has been no sync.
+    case stale(lastSynced: Date?)
     case offline(lastSynced: Date?)
     case error(lastSynced: Date?)
     /// The first import (`DirectionLiveCatchUp`).
     case catchingUp(syncedTo: Date?, fraction: Double?)
 
     enum Kind: Equatable {
-        case updating, synced, upToDate, offline, error, catchingUp
+        case updating, synced, upToDate, scoresPending, stale, offline, error, catchingUp
     }
 
     var kind: Kind {
@@ -19,6 +23,8 @@ enum DirectionSyncLine: Equatable {
         case .updating: .updating
         case .synced: .synced
         case .upToDate: .upToDate
+        case .scoresPending: .scoresPending
+        case .stale: .stale
         case .offline: .offline
         case .error: .error
         case .catchingUp: .catchingUp
@@ -29,7 +35,15 @@ enum DirectionSyncLine: Equatable {
     var banner: DirectionSyncLine? {
         switch kind {
         case .synced, .upToDate: nil
-        case .updating, .offline, .error, .catchingUp: self
+        case .updating, .scoresPending, .stale, .offline, .error, .catchingUp: self
+        }
+    }
+
+    /// Freshness alone leaves the page's own error and retry visible.
+    var ownsPageStatus: Bool {
+        switch kind {
+        case .updating, .offline, .error, .catchingUp: true
+        case .scoresPending, .stale, .synced, .upToDate: false
         }
     }
 
@@ -37,6 +51,7 @@ enum DirectionSyncLine: Equatable {
     var syncedTo: Date? {
         switch self {
         case .updating(let date), .offline(let date), .error(let date), .catchingUp(let date, _): date
+        case .scoresPending(let date), .stale(let date): date
         case .synced(let date): date
         case .upToDate: nil
         }
@@ -47,6 +62,9 @@ enum DirectionSyncLine: Equatable {
         case .updating(let lastSynced): Self.text("updating_last_sync", at: lastSynced, fallback: "sync_updating", locale: locale, timeZone: timeZone)
         case .synced(let date): Self.text("sync_synced_at", at: date, fallback: "sync_up_to_date", locale: locale, timeZone: timeZone)
         case .upToDate: DirectionUnwiredNotice.localized("sync_up_to_date", locale: locale)
+        case .scoresPending: DirectionUnwiredNotice.localized("sync_banner_scores_late", locale: locale)
+        case .stale(let lastSynced):
+            Self.text("sync_banner_last_synced", at: lastSynced, fallback: "sync_banner_not_synced", locale: locale, timeZone: timeZone, now: now)
         case .offline(let lastSynced):
             Self.text("offline_last_sync", at: lastSynced, fallback: "live_offline", locale: locale, timeZone: timeZone, now: now)
         case .error(let lastSynced):
@@ -114,15 +132,17 @@ struct DirectionSyncLinePresenter {
 struct DirectionSyncHeader {
     let line: DirectionSyncLine?
     var retry: () -> Void = {}
+    /// A banner that takes over the page's status is waiting to settle.
     var hasPendingBanner = false
     var now: () -> Date = { .now }
     /// The page whose system pull spinner shows: its banner leaves out the routine "Updating" (one indicator).
     var hidesUpdatingOn: DirectionRefreshTarget?
 
     var banner: DirectionSyncLine? { line?.banner }
-    var ownsStatus: Bool { banner != nil || hasPendingBanner }
+    /// Suppress duplicate offline or sync error controls while their banner settles or is shown.
+    var ownsStatus: Bool { banner?.ownsPageStatus == true || hasPendingBanner }
 
-    /// The banner on `page`: offline, error and catch-up always; "Updating" unless this page's own spinner shows it.
+    /// Only routine "Updating" yields to the page's own pull spinner.
     func banner(on page: DirectionRefreshTarget?) -> DirectionSyncLine? {
         guard let banner, banner.kind == .updating, let hidesUpdatingOn, hidesUpdatingOn == page else { return banner }
         return nil

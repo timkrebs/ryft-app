@@ -245,7 +245,291 @@ struct DirectionSyncLineTests {
         }
     }
 
-    private nonisolated static let bannerSyncDate = Date(timeIntervalSince1970: 1_786_129_800) // 7 August 2026, 19:10 UTC
+    /// Review of finding 1: a freshness banner never takes over a page's own failed read and its retry.
+    @Test(arguments: [DirectionSyncLine.stale(lastSynced: bannerSyncDate), .scoresPending(lastSynced: bannerSyncDate)])
+    func freshnessBannerKeepsThePagesRetry(line: DirectionSyncLine) async throws {
+        let utc = try #require(TimeZone(secondsFromGMT: 0))
+        let read = DirectionUnwiredContent(day: Self.bannerSyncDate, calendar: DirectionDetailFormat.utcCalendar,
+                                          staleSince: nil, requestID: nil)
+        let header = DirectionSyncHeader(line: line, now: { Self.bannerSyncDate })
+        #expect(!header.ownsStatus)
+        let slot = VStack {
+            DirectionSyncBannerSlot()
+            DirectionReadStatus(state: .syncError, data: read, seconds: 0) {}
+        }
+            .environment(\.directionSyncHeader, header)
+            .environment(\.locale, Locale(identifier: "en_GB"))
+            .environment(\.timeZone, utc)
+            .presentedRoot()
+        try await HostedWindow.run(width: 393, height: 852, slot) { window in
+            try await window.wait("the banner") { window.nodes().contains { $0.identifier == DirectionCatchUpBanner.identifier } }
+            #expect(window.node("Try again", exactly: true) != nil)
+        }
+    }
+
+    nonisolated static let bannerSyncDate = Date(timeIntervalSince1970: 1_786_129_800) // 7 August 2026, 19:10 UTC
+
+    private func derive(_ state: SyncIndicatorState, lastSync: Date? = bannerSyncDate, unconfirmedUpload: Bool = false,
+                        readFailed: Bool = false, refreshing: Bool = false) -> DirectionSyncLine? {
+        DirectionLiveSyncLine.derive(state: state, lastSync: lastSync, online: true, working: false,
+                                     unconfirmedUpload: unconfirmedUpload, readFailed: readFailed, refreshing: refreshing)
+    }
+
+    private func spoken(_ line: DirectionSyncLine, at now: Date, language: String = "en_GB") throws -> String {
+        let utc = try #require(TimeZone(secondsFromGMT: 0))
+        return DirectionCatchUpBanner.spokenLabel(line, locale: Locale(identifier: language), timeZone: utc, now: now)
+    }
+
+    @Test func demoIgnoresOnlyMissingUploadAndReloadFreshness() {
+        for reason in [SyncIndicatorState.StaleReason.awaitingReload, .old, .neverSynced, .scoresPending, .offline] {
+            let state = SyncIndicatorState.stale(reason)
+            let expected: SyncIndicatorState = reason == .scoresPending || reason == .offline ? state : .upToDate
+            #expect(DirectionLiveSyncLine.liveState(state, isDemo: true, healthDeclined: true, statusRead: false) == expected)
+            #expect(DirectionLiveSyncLine.liveState(state, isDemo: false, healthDeclined: false, statusRead: true) == state)
+        }
+    }
+
+    @Test func healthDeclinedNeverSyncedShowsNoLine() {
+        let never = SyncIndicatorState.stale(.neverSynced)
+        #expect(DirectionLiveSyncLine.liveState(never, isDemo: false, healthDeclined: true) == nil)
+        #expect(DirectionLiveSyncLine.liveState(never, isDemo: false, healthDeclined: false) == never)
+        #expect(DirectionLiveSyncLine.liveState(.stale(.old), isDemo: false, healthDeclined: true) == .stale(.old))
+    }
+
+    @Test func launchStaysQuietUntilTheFirstStatusRead() {
+        let quiet: [SyncIndicatorState] = [.stale(.awaitingReload), .stale(.old), .stale(.neverSynced)]
+        let visible: [SyncIndicatorState] = [.stale(.scoresPending), .stale(.offline), .error(.uploadFailed), .syncing, .upToDate]
+        for state in quiet + visible {
+            #expect(DirectionLiveSyncLine.liveState(state, isDemo: false, statusRead: false) == (quiet.contains(state) ? nil : state))
+            #expect(DirectionLiveSyncLine.liveState(state, isDemo: false, statusRead: true) == state)
+        }
+    }
+
+    @Test func noLocalTimestampWaitsForStatusBeforeAnnouncingNeverSynced() throws {
+        let now = Self.bannerSyncDate
+        let state = SyncIndicatorState.resolve(.init(now: now, calendar: DirectionDetailFormat.utcCalendar))
+        func line(statusRead: Bool) -> DirectionSyncLine? {
+            guard let live = DirectionLiveSyncLine.liveState(state, isDemo: false, statusRead: statusRead) else { return nil }
+            return derive(live, lastSync: nil)
+        }
+        #expect(line(statusRead: false) == nil)
+        let banner = try #require(line(statusRead: true)?.banner)
+        #expect(try spoken(banner, at: now) == "Not synced yet")
+        #expect(try spoken(banner, at: now, language: "de_DE") == "Noch nicht synchronisiert")
+    }
+
+    @Test func awaitingReloadStaysQuietWhileTodayReloads() async throws {
+        let awaiting = SyncIndicatorState.stale(.awaitingReload)
+        let reloading = DirectionLiveSyncLine.freshnessKnown(statusRead: true, todayReading: true)
+        let idle = DirectionLiveSyncLine.freshnessKnown(statusRead: true, todayReading: false)
+        #expect(!reloading)
+        #expect(idle)
+        #expect(!DirectionLiveSyncLine.freshnessKnown(statusRead: false, todayReading: false))
+        #expect(DirectionLiveSyncLine.liveState(awaiting, isDemo: false, statusRead: reloading) == nil)
+        #expect(DirectionLiveSyncLine.liveState(awaiting, isDemo: false, statusRead: idle) == awaiting)
+
+        let rig = DirectionProfileTestRig(flags: [.designDirection: true])
+        rig.env.settings.devAPIURLOverride = "https://api.example.test"
+        rig.clock.set(Self.bannerSyncDate)
+        let now = rig.clock.now()
+        let day = DayFormat.string(from: now, calendar: DirectionDetailFormat.utcCalendar)
+        rig.state.syncStatus = SyncStatus(gate: nil, lastSyncAt: now, lastSyncDevice: nil, latest: [:],
+                                          today: TodayState(day: day, state: .scored, scoredAt: now, modelVersion: "test"),
+                                          pendingDays: [], expectedWithinSec: 30, resyncRequestedAt: nil, freshness: .current)
+        try #require(rig.screens.homeSync.actualState == awaiting)
+        // Repository keys Today by day. env.reads.inFlight identifies .today specifically, while AppState.isLoading covers other reads too.
+        let reading = try await rig.env.reads.run(ReadKey(.today, id: day)) {
+            #expect(DirectionLiveSyncLine.current(state: rig.state, screens: rig.screens, online: true, working: false) == nil)
+            return rig.env.reads.inFlight.contains { $0.resource == .today }
+        }
+        #expect(reading == true)
+        #expect(!rig.env.reads.inFlight.contains { $0.resource == .today })
+        #expect(DirectionLiveSyncLine.current(state: rig.state, screens: rig.screens, online: true, working: false) == .stale(lastSynced: now))
+    }
+
+    @Test(arguments: [true, false])
+    func firstStatusReadBelongsToThisLaunchAndAccount(fails: Bool) async throws {
+        let rig = DirectionProfileTestRig(flags: [.designDirection: true])
+        let old = rig.clock.now().addingTimeInterval(-3600)
+        func line(_ rig: DirectionProfileTestRig, online: Bool = true) -> DirectionSyncLine? {
+            DirectionLiveSyncLine.current(state: rig.state, screens: rig.screens, online: online, working: false)
+        }
+        rig.env.settings.devAPIURLOverride = "https://api.example.test"
+        rig.env.settings.lastSync = old
+        try #require(rig.screens.homeSync.actualState == .stale(.old))
+        #expect(line(rig) == nil)
+        #expect(line(rig, online: false) == .offline(lastSynced: old))
+
+        if fails { rig.api.faults["syncStatus"] = .init(.status(503, retryAfter: nil), times: 1) }
+        let steps = LiveSyncSteps(state: rig.state, sync: rig.screens.sync, apiStatus: rig.status)
+        _ = try? await steps.homeSyncStatus(since: nil, deadline: nil)
+        #expect((rig.state.syncStatus == nil) == fails)
+        #expect(line(rig) == .stale(lastSynced: old))
+
+        await rig.env.reads.savePending()
+        let relaunched = DirectionProfileTestRig(flags: [.designDirection: true], relaunching: rig)
+        if fails { try #require(relaunched.env.reads.states[.syncStatus]?.consecutiveFailures == 1) }
+        #expect(line(relaunched) == nil)
+
+        try await rig.switchToB()
+        rig.env.settings.lastSync = old
+        try #require(rig.screens.homeSync.actualState == .stale(.old))
+        #expect(line(rig) == nil)
+    }
+
+    @Test func staleReasonsNeverDeriveSynced() throws {
+        for reason in [SyncIndicatorState.StaleReason.scoresPending, .awaitingReload, .old, .neverSynced] {
+            let line = try #require(derive(.stale(reason)))
+            #expect(line.kind != .synced, "\(reason)")
+            #expect(line.kind != .updating, "\(reason) must not spin")
+            #expect(line.banner != nil, "\(reason)")
+        }
+        #expect(derive(.upToDate) == .synced(Self.bannerSyncDate))
+    }
+
+    @Test func scoringLimitBoundaryWithAControlledClock() throws {
+        let upload = Self.bannerSyncDate
+        let clock = TestClock(now: upload)
+        func resolve() -> SyncIndicatorState {
+            .resolve(.init(lastUpload: upload, scoringWaitStartedAt: upload, now: clock.now(), calendar: DirectionDetailFormat.utcCalendar))
+        }
+        clock.advance(by: .seconds(179))
+        let waiting = resolve()
+        #expect(waiting == .syncing)
+        #expect(derive(waiting, unconfirmedUpload: true)?.kind == .updating)
+
+        for elapsed in [180.0, 250.0] {
+            clock.set(upload.addingTimeInterval(elapsed))
+            let state = resolve()
+            #expect(state == .stale(.scoresPending))
+            let line = try #require(derive(state))
+            let label = try spoken(line, at: clock.now())
+            #expect(label == "Scores are taking longer than usual", "\(elapsed) seconds after upload")
+            #expect(line.kind != .synced)
+            #expect(!label.hasPrefix("Synced"))
+        }
+    }
+
+    @Test func dataAgeBoundaryWithAControlledClock() throws {
+        let upload = Self.bannerSyncDate
+        let clock = TestClock(now: upload)
+        let status = SyncStatus(gate: nil, lastSyncAt: upload, lastSyncDevice: nil, latest: [:],
+                                today: TodayState(day: "2026-08-07", state: .scored, scoredAt: upload, modelVersion: ""),
+                                pendingDays: [], expectedWithinSec: 30, resyncRequestedAt: nil, freshness: .current)
+        func resolve() -> SyncIndicatorState {
+            .resolve(.init(lastUpload: upload, status: status, todayReloaded: true, now: clock.now(), calendar: DirectionDetailFormat.utcCalendar))
+        }
+        clock.advance(by: .seconds(1799))
+        let current = resolve()
+        #expect(current == .upToDate)
+        #expect(derive(current) == .synced(upload))
+
+        clock.advance(by: .seconds(1))
+        let old = resolve()
+        #expect(old == .stale(.old))
+        let line = try #require(derive(old))
+        #expect(line.banner != nil)
+        let english = try spoken(line, at: clock.now())
+        let german = try spoken(line, at: clock.now(), language: "de_DE")
+        #expect(english == "Last synced 19:10")
+        #expect(german == "Zuletzt synchronisiert 19:10")
+    }
+
+    @Test func neverSyncedShowsNoInventedTime() throws {
+        let now = Self.bannerSyncDate
+        let state = SyncIndicatorState.resolve(.init(now: now, calendar: DirectionDetailFormat.utcCalendar))
+        #expect(state == .stale(.neverSynced))
+        let banner = try #require(derive(state, lastSync: nil)?.banner)
+        for (language, expected) in [("en_GB", "Not synced yet"), ("de_DE", "Noch nicht synchronisiert")] {
+            let label = try spoken(banner, at: now, language: language)
+            #expect(label == expected)
+            #expect(!label.contains { $0.isNumber })
+        }
+    }
+
+    @Test func pendingCurrentFailedReadRetryShowsSuccessOnlyAtTheEnd() {
+        let clock = TestClock(now: Self.bannerSyncDate)
+        var presentation = DirectionLiveSyncPresentation()
+        var shown: [DirectionSyncLine.Kind] = []
+        var announced: [DirectionSyncLine.Kind] = []
+        func record(_ announcement: DirectionSyncLine?) {
+            if let line = presentation.line { shown.append(line.kind) }
+            if let announcement { announced.append(announcement.kind) }
+        }
+        func settle(_ line: DirectionSyncLine?, day: DirectionDayRevision? = nil) {
+            let input = DirectionLiveSyncPresentation.Input(line: line, key: "2026-08-07", day: day)
+            record(presentation.update(input, at: clock.now()))
+            clock.advance(by: .seconds(1))
+            record(presentation.tick(at: clock.now()))
+            #expect(presentation.line == line)
+        }
+
+        settle(derive(.syncing))
+        #expect(presentation.line?.kind == .updating)
+        settle(derive(.stale(.scoresPending)))
+        settle(derive(.stale(.awaitingReload)))
+        settle(derive(.stale(.awaitingReload), readFailed: true))
+        #expect(presentation.line?.kind == .error)
+        settle(derive(.stale(.awaitingReload), readFailed: true, refreshing: true))
+        #expect(presentation.line?.kind == .updating)
+        #expect(!shown.contains(.synced))
+        #expect(!announced.contains(.synced))
+
+        let fixture = DirectionDeviceFixtures.device
+        let day = DirectionDayRevision(.init(today: fixture.today, recovery: fixture.recoveryData, sleep: fixture.sleepData))
+        settle(derive(.upToDate), day: day)
+        #expect(presentation.line == .synced(Self.bannerSyncDate))
+        #expect(announced.last == .synced)
+    }
+
+    @Test func pendingBannerIsReadOnceAndNeverAsSynced() throws {
+        let clock = TestClock(now: Self.bannerSyncDate)
+        var presentation = DirectionLiveSyncPresentation()
+        func input(_ state: SyncIndicatorState) -> DirectionLiveSyncPresentation.Input {
+            .init(line: derive(state), key: "2026-08-07", day: nil)
+        }
+        #expect(presentation.update(input(.syncing), at: clock.now()) == nil)
+        clock.advance(by: .seconds(1))
+        #expect(presentation.tick(at: clock.now())?.kind == .updating)
+        let pending = input(.stale(.scoresPending))
+        #expect(presentation.update(pending, at: clock.now()) == nil)
+        clock.advance(by: .seconds(1))
+        let announcement = presentation.tick(at: clock.now())
+        clock.advance(by: .seconds(1))
+        #expect(presentation.tick(at: clock.now()) == nil)
+        let line = try #require(announcement)
+        #expect(line == pending.line)
+        let label = try spoken(line, at: clock.now())
+        #expect(label == "Scores are taking longer than usual")
+    }
+
+    @Test(arguments: ["en_GB", "de_DE"], [SyncIndicatorState.StaleReason.scoresPending, .old])
+    func todayWithValuesKeepsThePendingBanner(language: String, reason: SyncIndicatorState.StaleReason) async throws {
+        let utc = try #require(TimeZone(secondsFromGMT: 0))
+        let german = language == "de_DE"
+        let expected = reason == .scoresPending
+            ? (german ? "Deine Werte brauchen länger als sonst" : "Scores are taking longer than usual")
+            : (german ? "Zuletzt synchronisiert 19:10" : "Last synced 19:10")
+        let fixture = DirectionDeviceFixtures.device
+        let content = DirectionUnwiredContent(day: fixture.day, calendar: DirectionDetailFormat.utcCalendar, staleSince: nil, requestID: nil)
+        let header = DirectionSyncHeader(line: derive(.stale(reason)), now: { Self.bannerSyncDate.addingTimeInterval(1800) })
+        let today = DirectionToday(data: fixture.today, calendar: content.calendar,
+                                   readStatus: DirectionReadStatus(state: .device, data: content, seconds: 0) {}, showsEffort: false)
+            .directionTabScroll()
+            .environment(\.directionSyncHeader, header)
+            .environment(\.locale, Locale(identifier: language))
+            .environment(\.timeZone, utc)
+            .presentedRoot()
+        try await HostedWindow.run(width: 393, height: 852, today) { window in
+            try await window.wait("Today") { window.nodes().contains { $0.identifier == "direction.today.sleep" } }
+            let nodes = window.nodes()
+            let banners = nodes.filter { $0.identifier == DirectionCatchUpBanner.identifier }
+            #expect(banners.map(\.label) == [expected])
+            #expect(nodes.contains { $0.identifier == "direction.today.recovery" })
+            #expect(nodes.contains { $0.identifier == "direction.today.sleep" })
+            #expect(!nodes.contains { $0.label.hasPrefix("Synced") || $0.label.hasPrefix("Synchronisiert") })
+        }
+    }
 
     @Test(arguments: [DirectionSyncLine.updating(lastSynced: bannerSyncDate), .catchingUp(syncedTo: bannerSyncDate, fraction: nil),
                       .offline(lastSynced: bannerSyncDate), .error(lastSynced: bannerSyncDate)])

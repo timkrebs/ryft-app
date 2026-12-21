@@ -968,6 +968,14 @@
       "en": "Catching up %1$@",
       "de": "Wird nachgeladen %1$@"
     },
+    "sync_banner_last_synced": {
+      "en": "Last synced %1$@",
+      "de": "Zuletzt synchronisiert %1$@"
+    },
+    "sync_banner_not_synced": {
+      "en": "Not synced yet",
+      "de": "Noch nicht synchronisiert"
+    },
     "sync_banner_offline": {
       "en": "Offline",
       "de": "Offline"
@@ -975,6 +983,10 @@
     "sync_banner_retry": {
       "en": "Couldn’t update · tap to try again",
       "de": "Nicht aktualisiert · tippe zum Wiederholen"
+    },
+    "sync_banner_scores_late": {
+      "en": "Scores are taking longer than usual",
+      "de": "Deine Werte brauchen länger als sonst"
     },
     "sync_banner_updating": {
       "en": "Updating",
@@ -1144,9 +1156,17 @@
       "en": "Wear your device tonight, or check in for an estimate.",
       "de": "Trag dein Gerät heute Nacht oder mach den Check-in für eine Schätzung."
     },
+    "times_from_added_sleep": {
+      "en": "From the sleep you added. Saving sends these times with your check-in.",
+      "de": "Aus dem Schlaf, den du eingetragen hast. Beim Speichern gehen diese Zeiten mit deinem Check-in an RYFT."
+    },
     "times_in_zone": {
       "en": "Times in %@",
       "de": "Zeiten in %@"
+    },
+    "times_suggested": {
+      "en": "Suggested times. Check before saving.",
+      "de": "Vorgeschlagene Zeiten. Vor dem Speichern prüfen."
     },
     "wear_your_device_tonight": {
       "en": "Wear your device tonight.",
@@ -1424,6 +1444,10 @@
       "en": "%1$@ · last time %2$@ kg × %3$lld",
       "de": "%1$@ · zuletzt %2$@ kg × %3$lld"
     },
+    "workout_loading": {
+      "en": "Loading",
+      "de": "Wird geladen"
+    },
     "workout_loading_exercises": {
       "en": "Loading exercises",
       "de": "Übungen werden geladen"
@@ -1524,6 +1548,14 @@
       "en": "Repeat last session",
       "de": "Letztes Workout wiederholen"
     },
+    "workout_repeat_missing": {
+      "en": "These exercises couldn’t be loaded.",
+      "de": "Diese Übungen konnten nicht geladen werden."
+    },
+    "workout_repeat_unavailable": {
+      "en": "Couldn’t load your last workout.",
+      "de": "Dein letztes Workout konnte nicht geladen werden."
+    },
     "workout_replace": {
       "en": "Replace",
       "de": "Ersetzen"
@@ -1599,6 +1631,18 @@
     "workout_start": {
       "en": "Start workout",
       "de": "Workout starten"
+    },
+    "workout_start_empty": {
+      "en": "Start empty session",
+      "de": "Leeres Workout starten"
+    },
+    "workout_start_unavailable": {
+      "en": "Couldn’t load your workout options.",
+      "de": "Die Workout-Optionen konnten nicht geladen werden."
+    },
+    "workout_start_without": {
+      "en": "Start without them",
+      "de": "Ohne diese Übungen starten"
     },
     "workout_steps": {
       "en": "Steps",

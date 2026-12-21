@@ -168,7 +168,7 @@ private struct DirectionLiveShell: View {
         // The banner's retry is a tap, not a pull: no spinner stands in for its "Updating", so the banner keeps it.
         let syncHeader = DirectionSyncHeader(line: reads.canRead ? syncPresentation.line : nil, retry: {
             Task { await refreshPage(.today, .accessibility, {}) }
-        }, hasPendingBanner: reads.canRead && bannerLine?.banner != nil, now: env.clock.now, hidesUpdatingOn: pullHide)
+        }, hasPendingBanner: reads.canRead && bannerLine?.banner?.ownsPageStatus == true, now: env.clock.now, hidesUpdatingOn: pullHide)
         let checkInRead = entries.statusReadID(owner: owner, hasTracker: hasTracker, today: screens.today, day: reads.key,
                                               online: connectivity.isOnline)
         let content = shell

@@ -42,6 +42,9 @@ struct DirectionLiveDevices {
         let headline: String = switch syncLine {
         case .synced: "all_synced"
         case .upToDate: "sync_up_to_date"
+        case .scoresPending: "sync_banner_scores_late"
+        case .stale(nil): "sync_banner_not_synced"
+        case .stale: "last_sync"
         case .offline: "live_offline"
         case .error: "live_sync_error"
         case .updating: "sync_updating"
@@ -54,7 +57,7 @@ struct DirectionLiveDevices {
             } else if active, model.isSyncing {
                 "sync_updating"
             } else {
-                lastSyncAt == nil ? "last_sync" : "all_synced"
+                "last_sync"
             }
         }
         let addDevice: (() -> AnyView)? = active ? {
