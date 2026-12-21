@@ -31,7 +31,8 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "30 0 * * *"   # 00:30 UTC, before the nightly TestFlight build
+    # 00:30 UTC. Nothing waits for it: nightly.yml (TestFlight) runs whatever this run says.
+    - cron: "30 0 * * *"
   workflow_dispatch:
     inputs:
       runner:
@@ -104,14 +105,15 @@ jobs:
           fi
           if [ "$EVENT" = "schedule" ]; then
             head="$(git rev-parse HEAD)"
-            # Successful nightlies on this commit (a month of them at most), then one whose Full plan step passed.
+            # Successful nightlies on this commit (a month of them at most), then one whose Full plan UI step passed (it
+            # runs last; a successful run passed the unit step too).
             ids="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ios.yml --event schedule --branch main \
               --status success --limit 30 --json databaseId,headSha \
               --jq ".[] | select(.headSha == \"$head\") | .databaseId" 2>/dev/null)" || ids=""
             tested=""
             for id in $ids; do
               full="$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json jobs \
-                --jq '.jobs[] | select(.name == "Build, unit tests, UI smoke") | .steps[] | select(.name == "Full test plan") | .conclusion' \
+                --jq '.jobs[] | select(.name == "Build, unit tests, UI smoke") | .steps[] | select(.name == "Full test plan, UI") | .conclusion' \
                 2>/dev/null)" || full=""
               if [ "$full" = "success" ]; then tested="$id"; break; fi
             done
@@ -385,7 +387,10 @@ jobs:
     # GitHub's free macos-26 (MAC_POOL=free) has 3 cores: more time for a manual Full run there, the same per-test
     # limits. The hosted verdict needs only enough time to check results and coverage. The Mac's 100 leaves room for the
     # test step's 65 on a runner under 32 GB (ci-test.sh runs the shards one at a time there).
-    timeout-minutes: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && (github.event_name == 'workflow_dispatch' && inputs.plans != 'pr' && 180 || 5) || 100 }}
+    # The Full plan (nightly, manual full) gets 160: its unit step 40 + UI step 80, StoreKit's prime up to 10, and ~30 for
+    # setup, the build (5:41 in run 50586000374, more when cold), results and cleanup. On free: unit 60 + UI 110, the
+    # prime 10 and a 25-40 min build: 230.
+    timeout-minutes: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && (github.event_name == 'workflow_dispatch' && inputs.plans != 'pr' && 230 || 5) || (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.plans != 'pr')) && 160 || 100 }}
     env:
       FORK: ${{ needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
       # MAC_POOL=free (docs/CI.md → Free runner): the nightly is the Mac's, and it is off.
@@ -623,18 +628,34 @@ jobs:
           xcodebuild test-without-building -scheme Ryft -testPlan Full -destination "$DESTINATION" \
             -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages -collect-test-diagnostics never \
             -only-testing:RyftTests/PlusStoreKitSessionTests -resultBundlePath build/StoreKitPrime.xcresult || true
-      - name: Full test plan
+      # TestPlans/Full (every unit and UI test plus the performance tests) in two steps, each with its own limit (#149).
+      # In one 45-minute step it never finished: in run 50586000374 the unit half took 28 min and 39 of 174 UI tests 14,
+      # so the UI half needs ~62 min one at a time, and the suites after DirectionWorkoutAddExercisesUITests never ran.
+      - name: Full test plan, unit
+        id: full-unit
         if: env.RUN == 'true' && env.FULL == 'true'
-        timeout-minutes: ${{ env.POOL == 'free' && 150 || 45 }}
-        # TestPlans/Full: every unit and UI test plus the performance tests.
+        timeout-minutes: ${{ env.POOL == 'free' && 60 || 40 }}
+        # RyftTests, the performance tests among them; the coverage floor reads this half.
         run: |
-          rm -rf build/Full.xcresult
+          rm -rf build/Full.xcresult build/FullUnit.xcresult
           unset XCODE_XCCONFIG_FILE
-          xcodebuild test-without-building -scheme Ryft -testPlan Full -destination "$DESTINATION" \
+          xcodebuild test-without-building -scheme Ryft -testPlan Full -only-testing:RyftTests -destination "$DESTINATION" \
             -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages -collect-test-diagnostics never \
-            -resultBundlePath build/Full.xcresult
-          xcrun xccov view --report --json build/Full.xcresult > build/coverage.json
+            -resultBundlePath build/FullUnit.xcresult
+          xcrun xccov view --report --json build/FullUnit.xcresult > build/coverage.json
           python3 scripts/coverage.py build/coverage.json --summary "$GITHUB_STEP_SUMMARY"
+      - name: Full test plan, UI
+        # Also after a red unit half, so one night reports both; not when the build never got that far.
+        if: env.RUN == 'true' && env.FULL == 'true' && !cancelled() && steps.full-unit.outcome != 'skipped'
+        timeout-minutes: ${{ env.POOL == 'free' && 110 || 80 }}
+        # RyftUITests, one at a time on one simulator; no coverage (the floor reads the unit half's).
+        run: |
+          rm -rf build/FullUI.xcresult
+          unset XCODE_XCCONFIG_FILE
+          xcodebuild test-without-building -scheme Ryft -testPlan Full -only-testing:RyftUITests -enableCodeCoverage NO \
+            -destination "$DESTINATION" \
+            -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages -collect-test-diagnostics never \
+            -resultBundlePath build/FullUI.xcresult
       - name: Test times
         if: always() && env.RUN == 'true'
         # Timing must never fail the job. The JSON supplies the shard weights.
@@ -648,7 +669,7 @@ jobs:
           if [ "${#bundles[@]}" -eq 0 ] && [ -d build/Unit.xcresult ]; then
             bundles+=(build/Unit.xcresult)
           fi
-          for bundle in build/UISmoke-*.xcresult build/UISmoke.xcresult build/Full.xcresult; do
+          for bundle in build/UISmoke-*.xcresult build/UISmoke.xcresult build/FullUnit.xcresult build/FullUI.xcresult; do
             if [ -d "$bundle" ]; then bundles+=("$bundle"); fi
           done
           if [ "${#bundles[@]}" -eq 0 ]; then

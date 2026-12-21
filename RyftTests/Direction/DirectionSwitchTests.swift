@@ -49,12 +49,18 @@ struct DirectionSwitchTests {
         #expect(flags(defaults, arguments: ["-RyftDirection", value, "-demoMode", "YES"]).designDirectionLatched == expected)
     }
 
-    @Test func developerOverrideAndLaunchFlagsBeatHarnessAndCache() throws {
+    /// Launch flags beat the harness; the harness beats a saved Developer flags override (the UI-test leak, #265); the
+    /// override beats the cache, and decides an argument-less launch.
+    @Test func launchFlagsBeatHarnessAndHarnessBeatsDeveloperOverride() throws {
         let defaults = try makeDefaults()
         let writer = flags(defaults)
         writer.apply(.init(flags: [Self.flag.rawValue: true], evaluatedAt: now, ttlSec: 60), fetchedAt: now)
         writer.setOverride(Self.flag, false)
-        #expect(!flags(defaults, arguments: ["-DirectionStart", "app"]).designDirectionLatched)
+        #expect(!flags(defaults).designDirectionLatched)
+        #expect(flags(defaults, arguments: ["-DirectionStart", "app"]).designDirectionLatched)
+        writer.setOverride(Self.flag, true)
+        #expect(!flags(defaults, arguments: ["-RyftScreen", "consent"]).designDirectionLatched)
+        writer.setOverride(Self.flag, false)
 
         defaults.set(Self.flag.rawValue, forKey: FlagStore.launchFlagsKey)
         #expect(flags(defaults, arguments: ["-RyftScreen", "consent"]).designDirectionLatched)

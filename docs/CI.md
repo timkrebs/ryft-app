@@ -266,7 +266,7 @@ its queue short:
    commit, so don't merge in the same breath as `gh pr ready`. A fork's draft takes the normal path, and the fork check
    fails it as before.
 3. **An unchanged nightly skips the build.** On `schedule` only, `Changes` lists the successful scheduled `ios.yml`
-   runs on `main` at `HEAD` (`gh run list`, the last 30) and looks for one whose "Full test plan" step passed
+   runs on `main` at `HEAD` (`gh run list`, the last 30) and looks for one whose "Full test plan, UI" step passed
    (`gh run view --json jobs`). If there is one, that commit already passed the `Full` plan: `code=false`, and the job
    log names the run. A nightly that only echoed (an earlier skip, or `MAC_POOL=free`) doesn't count. The contract
    still runs (`contract=true`): it checks the platform's current API.md, which changes without the app. If a query
@@ -310,7 +310,7 @@ image's Xcodes; the five measures save hosted minutes too.
   | --- | --- | --- |
   | `Unit` | PRs, `main`, manual `plans=pr` | `RyftTests` without `PerformanceTests`; parallel, random order, 60 s per test, coverage of the `Ryft` target only |
   | `UISmoke` | PRs, `main`, manual `plans=pr` | The tests listed in `TestPlans/UISmoke.xctestplan`, among them `JumpToNextUITests`, four of `FocusedSessionUITests` and the two of `NocturneGateKeyboardUITests` that keep Report a problem's bar above a real keyboard, about 40 s, which no hosted test can show (demo mode, no server or HealthKit); a failing test is retried up to twice. It shares a 40-minute step with `Unit` (Shards below). Green runs took 11–13 minutes in mid-November 2026, and one timed out at 15 with every test so far passing, because the runner is the Mac the agents build on. Still, a whole slow class doesn't fit: pick the tests that carry its acceptance criteria and leave the rest to `Full`. |
-  | `Full` | nightly, manual `plans=full` (default) | every unit and UI test plus `PerformanceTests` |
+  | `Full` | nightly, manual `plans=full` (default) | every unit and UI test plus `PerformanceTests`, in two steps (#149): `-only-testing:RyftTests` with 40 minutes (coverage from it), then `-only-testing:RyftUITests` with 80 (no coverage, run even after a red unit step), one UI test at a time, no retries; on the free runner 60 and 110. The job has 160 minutes on these runs (230 on free), 100 otherwise. In one 45-minute step it never finished: in run 50586000374 the unit half took 28 minutes and 39 of 174 UI tests 14, so all UI tests need about 62. Nothing waits for this run: `nightly.yml` uploads to TestFlight at 01:00 whatever it says. |
 
   - Swift Testing parallelism is capped at 4 tests in flight (`Unit` and `Full`,
     `environmentVariableEntries` → `SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH`). Uncapped,
