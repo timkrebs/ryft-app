@@ -203,13 +203,15 @@ final class CheckinSheetModel: Identifiable {
     }
 
     /// Returns true when the draft can close.
-    func save() async -> Bool {
+    func save(whileAllowed: (@MainActor @Sendable () -> Bool)? = nil) async -> Bool {
         guard canSave, let body else { return false }
         saving = true
         error = nil
         defer { saving = false }
         do {
-            if try await store.save(date: wakeDay, body: body, as: owner, from: origin, interactive: explicitCheckin == nil) == .consentRequired {
+            let result = try await store.save(date: wakeDay, body: body, as: owner, from: origin,
+                                              interactive: explicitCheckin == nil, whileAllowed: whileAllowed)
+            if result == .consentRequired {
                 // Nothing was kept (D8): the sheet closes for the consent gate, and the card asks again after it.
                 consentNotice = String(localized: "RYFT needs your consent first.",
                                        comment: "Morning check-in not saved: consent is required first.")

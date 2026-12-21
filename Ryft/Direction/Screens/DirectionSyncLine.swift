@@ -153,6 +153,16 @@ extension EnvironmentValues {
     @Entry var directionSyncHeader: DirectionSyncHeader?
 }
 
+/// The offline line on a page outside the shell's header (first run's Reading your data), drawn by the same banner, so
+/// every sync indicator is still built here.
+struct DirectionOfflineLine: View {
+    let label: String
+
+    var body: some View {
+        DirectionCatchUpBanner(line: .offline(lastSynced: nil), label: label)
+    }
+}
+
 /// The banner's place below a page title. Outside the live shell a Today fixture's catch-up still draws.
 struct DirectionSyncBannerSlot: View {
     @Environment(\.directionSyncHeader) private var syncHeader

@@ -77,10 +77,6 @@ extension DirectionLiveProfile {
                 SafariView(url: model.policyPage.url).ignoresSafeArea()
             case .licences:
                 LicensesView()
-            case .recovery, .sleep, .strain:
-                let opening = ScoreGuideSection(rawValue: destination.rawValue)
-                let day = screens.today.content(recovery: screens.recoveryCheckin)
-                RecoveryScoreGuide(content: day.scoreGuide, opening: opening)
             case .age:
                 // Health → RYFT Age's explanation, with this account's numbers when it has a reading.
                 AgeMethodSheet(presentation: screens.insights.age.presentation)

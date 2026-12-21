@@ -83,7 +83,8 @@ struct DirectionLiveSourceTests {
             "DirectionLiveProfileBody.swift": ["policy"], // The Safari sheet's presentation only.
             "DirectionLiveTrackers.swift": ["destination", "fixture"],
             "DirectionLiveMilestone.swift": ["draftGoal"],
-            "DirectionLiveNoDevice.swift": ["model", "soreness", "quality", "issue"],
+            // `dismissed`: whether the check-in overlay already finished, so it finishes once (presentation only).
+            "DirectionLiveNoDevice.swift": ["model", "soreness", "quality", "issue", "dismissed"],
             "DirectionLiveJournal.swift": ["model", "page", "choosingDay", "pending", "failure"],
         ]
         let storedAccountData = #"(?m)^\s*(?:private\s+)?(?:let|var)\s+\w+\s*:\s*(?:User\b|DailyScore\b|DayDetail\b|AccountBinding\b|Session\b)(?:\?|\s*$)"#

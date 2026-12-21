@@ -5228,6 +5228,661 @@
         }
       }
     },
+    "intro_asleep_detail" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Schlafzeit, ohne Wachphasen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What you slept, without the time awake."
+          }
+        }
+      }
+    },
+    "intro_example" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beispiel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Example"
+          }
+        }
+      }
+    },
+    "intro_how" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So liest du den Wert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How to read it"
+          }
+        }
+      }
+    },
+    "intro_hrv_detail" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachts im Vergleich zu den letzten 30 Tagen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overnight, against your last 30 days."
+          }
+        }
+      }
+    },
+    "intro_inputs" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das fließt ein"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What goes into it"
+          }
+        }
+      }
+    },
+    "intro_need" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Schlafbedarf"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your sleep need"
+          }
+        }
+      }
+    },
+    "intro_need_detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus deinen Nächten gelernt, außer du legst ihn selbst fest."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Learned from your nights, unless you set it yourself."
+          }
+        }
+      }
+    },
+    "intro_performance" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafleistung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleep performance"
+          }
+        }
+      }
+    },
+    "intro_performance_detail" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie viel deines Schlafbedarfs du gedeckt hast."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How much of your sleep need you got."
+          }
+        }
+      }
+    },
+    "intro_readiness_feel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie du dich fühlst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How you feel"
+          }
+        }
+      }
+    },
+    "intro_readiness_high" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoch: Heute ist mehr drin."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "High: a good day to take on more."
+          }
+        }
+      }
+    },
+    "intro_readiness_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie bereit du für die heutige Belastung bist. Ohne Gerät kommt der Wert aus deinem Check-in am Morgen: wie du dich fühlst und wie du geschlafen hast."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How ready you are for today’s strain. Without a device, it comes from your morning check-in: how you feel and how you slept."
+          }
+        }
+      }
+    },
+    "intro_readiness_low" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niedrig: Lass es ruhig angehen und erhol dich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Low: keep it light and let your body catch up."
+          }
+        }
+      }
+    },
+    "intro_readiness_night" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Nacht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your night"
+          }
+        }
+      }
+    },
+    "intro_readiness_range" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0–100"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0–100"
+          }
+        }
+      }
+    },
+    "intro_recovery_detail" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie gut du dich über Nacht erholt hast."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How your body handled last night."
+          }
+        }
+      }
+    },
+    "intro_recovery_high" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoch: Du bist bereit für Belastung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "High: your body is ready for load."
+          }
+        }
+      }
+    },
+    "intro_recovery_lead" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie gut du dich im Vergleich zu sonst über Nacht erholt hast."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How your body handled last night, against your own baseline."
+          }
+        }
+      }
+    },
+    "intro_recovery_low" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niedrig: Du erholst dich noch."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Low: it is still catching up."
+          }
+        }
+      }
+    },
+    "intro_recovery_range" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0–100"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0–100"
+          }
+        }
+      }
+    },
+    "intro_recovery_weight" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "50 %"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "50 %"
+          }
+        }
+      }
+    },
+    "intro_reserve" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herzfrequenzreserve"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heart-rate reserve"
+          }
+        }
+      }
+    },
+    "intro_reserve_detail" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minute für Minute erfasst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Counted minute by minute."
+          }
+        }
+      }
+    },
+    "intro_respiratory" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atemfrequenz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Respiratory rate"
+          }
+        }
+      }
+    },
+    "intro_respiratory_detail" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atmest du schneller als sonst, sinkt der Wert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Higher than usual lowers the score."
+          }
+        }
+      }
+    },
+    "intro_resting_detail" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein niedrigerer Puls als sonst hebt den Wert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lower than usual raises the score."
+          }
+        }
+      }
+    },
+    "intro_sleep_high" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoch: Schlafbedarf fast oder ganz gedeckt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "High: you met or nearly met your sleep need."
+          }
+        }
+      }
+    },
+    "intro_sleep_lead" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie viel deines Schlafbedarfs du gedeckt hast."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How much of the sleep you needed you got."
+          }
+        }
+      }
+    },
+    "intro_sleep_low" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niedrig: Schlafbedarf nicht gedeckt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Low: you fell short of your need."
+          }
+        }
+      }
+    },
+    "intro_sleep_weight" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "50 %"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "50 %"
+          }
+        }
+      }
+    },
+    "intro_strain_builds" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie steigt, wenn dein Herz mehr arbeitet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It builds through the day as your heart works."
+          }
+        }
+      }
+    },
+    "intro_strain_higher" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je höher, desto härter war dein Tag."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Higher means a harder day for your body."
+          }
+        }
+      }
+    },
+    "intro_strain_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie stark dein Körper heute belastet wurde."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How much load your body carried today."
+          }
+        }
+      }
+    },
+    "intro_strength" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Krafteinheiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strength sessions"
+          }
+        }
+      }
+    },
+    "intro_strength_detail" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abgeschlossene Sätze zählen mit."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completed sets add load."
+          }
+        }
+      }
+    },
+    "intro_welcome" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Willkommen bei RYFT"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welcome to RYFT"
+          }
+        }
+      }
+    },
+    "intro_welcome_lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeden Morgen deine Werte. Hier erfährst du, was sie bedeuten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your scores, every morning. Here is what each one means."
+          }
+        }
+      }
+    },
     "journal" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8847,6 +9502,24 @@
         }
       }
     },
+    "onboarding_all_set_calibration" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit täglichen Werten für HRV und Ruhepuls steht deine Basis fest."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With daily HRV and resting heart rate readings, your baseline is ready."
+          }
+        }
+      }
+    },
     "onboarding_all_set_data" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8928,6 +9601,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sex and weight are optional. If you enter them, RYFT processes them under this policy."
+          }
+        }
+      }
+    },
+    "onboarding_reading_lead" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das kann ein paar Minuten dauern. Lass RYFT geöffnet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This can take a few minutes. Keep RYFT open."
+          }
+        }
+      }
+    },
+    "onboarding_reading_title" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT liest Daten aus Apple Health"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading your Apple Health data"
+          }
+        }
+      }
+    },
+    "onboarding_setup_lead" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Ziel, ein paar Angaben zu dir und dein Gerät. Dann folgen deine Daten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A goal, a few facts about you and the device you wear. Then your data."
+          }
+        }
+      }
+    },
+    "onboarding_setup_title" : {
+      "comment" : "pending owner wording: German draft, for the owner's review on the device",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir richten RYFT für dich ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now let’s set RYFT up for you."
           }
         }
       }

@@ -337,6 +337,13 @@ final class ConsentState {
     /// `invite_required`.
     var refusals: Set<APIErrorCode> { record.map { Set($0.refusals.keys) } ?? [] }
 
+    /// A fresh /me grant can lift a refusal immediately. A status may still be cached from before it.
+    func canResolveConsent(askedAt: Date?, fromStatus: Bool = false) -> Bool {
+        guard env?.flags.designDirectionLatched == true, let refusedAt = record?.refusals[.consentRequired] else { return true }
+        guard let askedAt else { return false }
+        return fromStatus ? askedAt.timeIntervalSince(refusedAt) >= ScoringWord.statusCacheTime : askedAt > refusedAt
+    }
+
     /// When the user withdrew consent on this phone, until it ends (`consented`, `heard`); nil signed out and in demo
     /// mode. Before the first unlock the defaults can't be read either, and then the record isn't readable
     /// (`isRecordReadable`), which holds every write anyway.
@@ -701,7 +708,11 @@ final class ConsentState {
     /// (`APIStatus` decides). Only the platform's word is recorded, never a hold the app decided.
     func refused(_ code: APIErrorCode, at: Date) {
         write { record in
-            if record.refusals[code] == nil { record.refusals[code] = at }
+            if code == .consentRequired, env?.flags.designDirectionLatched == true {
+                record.refusals[code] = max(record.refusals[code] ?? at, at)
+            } else if record.refusals[code] == nil {
+                record.refusals[code] = at
+            }
         }
     }
 

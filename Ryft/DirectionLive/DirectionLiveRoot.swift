@@ -76,15 +76,14 @@ private struct DirectionLiveShell: View {
 
     private var inputs: DirectionLiveInputs {
         _ = clockTick
-        return DirectionLiveInputs(state: state, trackers: screens.devices.trackers, online: connectivity.isOnline,
-                                   sync: screens.sync, importProgress: screens.today.importRow)
+        return DirectionLiveInputs(state: state, screens: screens, online: connectivity.isOnline)
     }
 
     var body: some View {
         let inputs = inputs
         if case .tabs(let screen) = inputs.scenario {
             ProfileAccountScope(model: screens.profile) { presentation in
-                let profile = DirectionLiveProfile(state: state, screens: screens, locale: locale)
+                let profile = DirectionLiveProfile(state: state, screens: screens, locale: locale, openToday: { select(.today) })
                 let input = profile.input(prompts: presentation.prompts, appIcons: DirectionAppIconPicker.system, policy: presentation.openPolicy,
                                           signInMethods: presentation.openSignInMethods,
                                           developerFlags: actions.developerFlags, openHealth: { HealthLinks.open(with: openURL) },
@@ -99,7 +98,7 @@ private struct DirectionLiveShell: View {
         let owner = AccountBinding(env)
         let dayBoundary = state.pickerDayBoundary
         let reads = DirectionLiveMeasurements(state: state, day: inputs.content.day, calendar: inputs.content.calendar, locale: locale)
-        let hasTracker = DirectionLiveInputs.hasTracker(screens.devices.trackers)
+        let hasTracker = inputs.hasDataSource
         let workout = hasTracker && env.recoveryCheckinEnabled ? reads.workout : nil
         let effortRead = workout.map {
             DirectionLiveEffort.WorkoutRead(workout: $0, fetchedAt: state.repository.detailFetchedAt(reads.key))
@@ -133,7 +132,7 @@ private struct DirectionLiveShell: View {
                                                  closeWelcome: welcomeAction(owner: owner), entryPage: { route in
             guard owner.isCurrent(in: env), entries.canRead else { return nil }
             switch route {
-            case .morningCheckIn: return AnyView(entries.checkInPage(owner: owner, hasTracker: hasTracker))
+            case .morningCheckIn: return AnyView(entries.checkInPage(owner: owner, screens: screens))
             case .addSleep: return AnyView(entries.sleepPage(day: inputs.content.day, owner: owner))
             case .journal: return AnyView(DirectionLiveJournalPage(adapter: journal, isCurrentAccount: { journal.isCurrent(owner) }))
             default: return nil
@@ -201,7 +200,7 @@ private struct DirectionLiveShell: View {
             }
             .safeAreaInset(edge: .top) {
                 if DirectionTab(appTab: state.selectedTab) == .today, state.selectedTab != .profile, !onFuel,
-                   !state.showsProfile, screens.push.showsPrePrompt {
+                   !state.showsProfile, screens.push.showsPrePrompt, env.flags.newest(.pushEnabled) {
                     let account = AccountBinding(env)
                     DirectionLiveNotifications(push: screens.push, isCurrent: {
                         account.isCurrent(in: env) && !env.auth.isLeaving
@@ -218,7 +217,7 @@ private struct DirectionLiveShell: View {
             }
             .task(id: checkInRead) {
                 guard let checkInRead else { return }
-                await entries.loadStatus(checkInRead, hasTracker: DirectionLiveInputs.hasTracker(screens.devices.trackers),
+                await entries.loadStatus(checkInRead, hasTracker: DirectionLiveInputs.hasDataSource(state: state, screens: screens),
                                          today: screens.today, online: connectivity.isOnline)
             }
             .task(id: !hasTracker && entries.canRead && connectivity.isOnline && state.selectedTab == .today ? reads.key : nil) {

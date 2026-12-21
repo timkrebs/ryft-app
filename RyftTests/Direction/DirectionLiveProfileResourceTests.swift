@@ -277,8 +277,30 @@ struct DirectionLiveProfileResourceTests {
         }
     }
 
+    @Test func profileReplaysIntroWithoutWritingFirstRun() async throws {
+        let rig = DirectionProfileTestRig()
+        await rig.ready()
+        rig.state.selectedTab = .insights
+        rig.state.openProfile()
+        let account = try #require(rig.auth.accountID)
+        let done = "onboarding.firstRunDone." + account
+        let resume = "onboarding.directionResume." + account
+        let previous = rig.env.defaults.bool(forKey: done)
+        let root = rig.root(at: .scores)
+        try await HostedWindow.run(width: 393, height: 1100, usesPreviewEnvironment: false, root) { window in
+            let pages = DirectionLiveIntro.values(state: rig.state, screens: rig.screens, locale: rig.locale).pages
+            for page in pages {
+                let next = try await control("intro.next." + page.rawValue, in: window)
+                if page == .welcome { #expect(node("intro.back", in: window) == nil) }
+                try #require(next.activate())
+            }
+            try await window.wait("Profile closes on Today") { rig.state.selectedTab == .today && !rig.state.showsProfile }
+            #expect(rig.env.defaults.bool(forKey: done) == previous && rig.env.defaults.data(forKey: resume) == nil)
+        }
+    }
+
     @Test(arguments: [ScoreGuideSection.recovery, .sleep, .strain])
-    func aScoreRowOpensTheExistingExplanation(_ section: ScoreGuideSection) async throws {
+    func aScoreRowReplaysTheCorrespondingIntroPage(_ section: ScoreGuideSection) async throws {
         let rig = DirectionProfileTestRig()
         await rig.ready()
         try seedProfile(rig)
@@ -287,7 +309,7 @@ struct DirectionLiveProfileResourceTests {
             #expect(row.frame.height >= 44 && row.frame.width >= 44)
             try #require(row.activate())
             try await window.wait("The guide opens at the chosen explanation") {
-                window.presentedNodes()?.contains { $0.identifier == "guide.heading." + section.rawValue } == true
+                node("intro.heading." + section.rawValue, in: window) != nil
             }
         }
     }
@@ -502,7 +524,12 @@ struct DirectionLiveProfileResourceTests {
                           body: (HostedWindow) async throws -> Void) async throws {
         rig.state.openProfile()
         let root = rig.root(at: page)
-        try await HostedWindow.run(width: 393, height: 1100, usesPreviewEnvironment: false, root, body: body)
+        try await HostedWindow.run(width: 393, height: 1100, usesPreviewEnvironment: false, root) { window in
+            if page == .scores {
+                try #require(try await control("intro.close", in: window).activate())
+            }
+            try await body(window)
+        }
     }
 
     private func expectHitArea(_ id: String, in window: HostedWindow) async throws {

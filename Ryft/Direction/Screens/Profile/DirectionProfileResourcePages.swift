@@ -35,15 +35,15 @@ extension DirectionProfilePage {
     @ViewBuilder var scores: some View {
         group {
             iconRow("recovery", icon: .sun, detail: "hrv_resting_heart_rate_and_sleep", tint: DirectionColor.recovery,
-                    accessory: resourceAccessory(.recovery))
+                    accessory: .chevron { scorePage = .recovery })
                 .accessibilityIdentifier("direction.profile.score.recovery")
                 .directionProfileDivider(leading: iconDivider)
             iconRow("sleep", icon: .moon, detail: "duration_stages_and_consistency", tint: DirectionColor.sleep,
-                    accessory: resourceAccessory(.sleep))
+                    accessory: .chevron { scorePage = .sleep })
                 .accessibilityIdentifier("direction.profile.score.sleep")
                 .directionProfileDivider(leading: iconDivider)
             iconRow("strain", icon: .flame, detail: "time_in_heart_rate_zones", tint: DirectionColor.strain,
-                    accessory: resourceAccessory(.strain))
+                    accessory: .chevron { scorePage = .strain })
                 .accessibilityIdentifier("direction.profile.score.strain")
                 .directionProfileDivider(leading: iconDivider)
             let nutritionComingSoon = profile.resources?.nutritionEnabled == false
