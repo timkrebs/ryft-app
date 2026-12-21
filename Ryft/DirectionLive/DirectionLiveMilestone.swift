@@ -3,6 +3,8 @@ import SwiftUI
 struct DirectionLiveMilestone: View {
     let milestone: OnboardingCoordinator.DirectionMilestone
     let model: OnboardingCoordinator
+    @Environment(AppState.self) private var state
+    @Environment(ScreenModels.self) private var screens
     @Environment(\.appEnvironment) private var env
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
@@ -19,10 +21,29 @@ struct DirectionLiveMilestone: View {
     }
 
     var body: some View {
+        let owner = AccountBinding(env)
         switch milestone {
+        case .setupInterlude:
+            DirectionSetupInterlude {
+                if isCurrent() { model.continueDirectionSetup(owner: owner) }
+            }
         case .goal: goalPage
+        case .readingData:
+            DirectionReadingData(offline: !env.connectivity.isOnline)
+                .onAppear { if isCurrent() { model.observeDirectionReading(owner: owner) } }
         case .connected: connected
-        case .allSet: allSet
+        case .allSet:
+            allSet.onAppear { if isCurrent() { model.showDirectionAllSet(owner: owner) } }
+        case .intro:
+            if isCurrent(), let page = model.directionIntroPage {
+                DirectionIntro(values: DirectionLiveIntro.values(state: state, screens: screens, locale: locale),
+                               page: DirectionIntroPage(rawValue: page) ?? .welcome, select: { next in
+                                   if isCurrent() { model.selectDirectionIntroPage(next.rawValue, owner: owner) }
+                               }, finish: {
+                                   if isCurrent() { model.finishDirectionRun(owner: owner) }
+                               })
+                    .task(id: state.pickerDayBoundary.scheduleRevision) { await state.pickerDayBoundary.followWhileVisible() }
+            }
         }
     }
 
@@ -124,7 +145,7 @@ struct DirectionLiveMilestone: View {
     }
 
     private var allSet: some View {
-        let wearable = model.pendingGate == nil && DirectionLiveInputs.hasTracker(model.devices.trackers)
+        let wearable = model.pendingGate == nil && DirectionLiveInputs.hasDataSource(state: state, screens: screens)
         return DirectionOnboardingFrame(route: .allSet, title: model.pendingGate == nil ? nil : Text("Finish setup for now")) {
             DirectionOnboardingTimeline(timeline: wearable ? DirectionOnboardingCopy.wearableTimeline(locale: locale) : [
                 .init(title: String(localized: "Today"), detail: "onboarding_all_set_today"),
@@ -139,7 +160,7 @@ struct DirectionLiveMilestone: View {
                     .padding(.horizontal, DirectionOnboardingMetrics.subtitleInset - DirectionSpacing.controlPadding)
                     .frame(maxWidth: .infinity, minHeight: DirectionOnboardingMetrics.medicalSlot, alignment: .top)
                 DirectionPrimaryButton("open_today") {
-                    if isCurrent() { model.finishDirectionRun(owner: AccountBinding(env)) }
+                    if isCurrent() { model.openDirectionIntro(owner: AccountBinding(env)) }
                 }
                 .accessibilityIdentifier("onboarding.allSet.openToday")
             }

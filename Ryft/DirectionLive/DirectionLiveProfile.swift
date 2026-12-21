@@ -6,6 +6,7 @@ struct DirectionLiveProfile {
     let state: AppState
     let screens: ScreenModels
     let locale: Locale
+    var openToday: (() -> Void)?
 
     var env: AppEnvironment { state.env }
     var model: ProfileViewModel { screens.profile }
@@ -63,7 +64,16 @@ struct DirectionLiveProfile {
             }, pausedSchedule: pausedSchedule(owner))
         let devices = DirectionLiveDevices(state: state, model: model, locale: locale)
         let deviceInput = devices.input(openHealth: openHealth, syncLine: syncLine)
-        let resources = resources(devices, owner: owner, rate: rate, contact: contact, workoutExport: workoutExport)
+        var resources = resources(devices, owner: owner, rate: rate, contact: contact, workoutExport: workoutExport)
+        resources.intro = { page, select in
+            guard isCurrent() else { return AnyView(EmptyView()) }
+            return AnyView(DirectionIntro(values: DirectionLiveIntro.values(state: state, screens: screens, locale: locale),
+                                          page: page, select: { if isCurrent() { select($0) } }, finish: {
+                                              guard isCurrent() else { return }
+                                              state.showsProfile = false
+                                              if let openToday { openToday() } else { state.selectedTab = .today }
+                                          }, close: { if isCurrent() { select(nil) } }).presentedRoot())
+        }
         return DirectionProfileInput(data: data(devices, sourceCount: deviceInput.sources?.count ?? 0),
                                      preferences: preferences(owner), appIcons: appIcons, live: pages, devices: deviceInput, resources: resources)
     }

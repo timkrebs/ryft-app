@@ -21,6 +21,7 @@ struct DirectionLiveAnalytics: View {
 }
 
 struct DirectionLiveHealth: View {
+    @Environment(ScreenModels.self) private var screens
     @State private var operation: HealthOnboardingViewModel
     let back: (() -> Void)?
     let isCurrent: () -> Bool
@@ -34,14 +35,15 @@ struct DirectionLiveHealth: View {
 
     var body: some View {
         DirectionHealthGate(header: .init(route: .appleHealth, back: back, busy: operation.isRequesting), busy: operation.isRequesting) {
-            Task { await operation.connect(isCurrent: isCurrent) }
+            Task { await operation.connect(direction: screens.onboarding, isCurrent: isCurrent) }
+        } notNow: {
+            if isCurrent() { operation.notNowForDirection() }
         }
     }
 }
 
 struct DirectionLiveNotifications: View {
     @Environment(\.appEnvironment) private var env
-    @Environment(\.locale) private var locale
     @State private var operation: NotificationPrimerModel
     let back: (() -> Void)?
     let isCurrent: () -> Bool
@@ -55,6 +57,10 @@ struct DirectionLiveNotifications: View {
         _operation = State(initialValue: NotificationPrimerModel(push: push))
     }
 
+    private var canAnswer: Bool {
+        isCurrent() && env.flags.isOn(.pushEnabled) && env.flags.newest(.pushEnabled)
+    }
+
     var body: some View {
         let gate = DirectionNotificationsGate(
             header: .init(route: .notifications, back: back, busy: operation.isAsking, sheet: !firstRun, dismissible: false),
@@ -64,20 +70,16 @@ struct DirectionLiveNotifications: View {
             notNowTitle: firstRun ? Text("not_now", tableName: "Direction") : DirectionGateCopy.notNowTitle,
             permissionHint: Text("iOS asks next"),
             busy: operation.isAsking, allow: {
-                Task { if isCurrent() { await operation.allow(in: env, firstRun: firstRun) } }
+                Task {
+                    if canAnswer {
+                        await operation.allow(in: env, firstRun: firstRun)
+                    }
+                }
             }, notNow: {
-                if isCurrent() { operation.notNow(in: env, firstRun: firstRun) }
+                if canAnswer { operation.notNow(in: env, firstRun: firstRun) }
             }) {
                 if firstRun {
-                    let samples = DirectionOnboardingCopy.notificationSamples(locale: locale)
-                    VStack(spacing: DirectionOnboardingMetrics.sampleGap) {
-                        ForEach(samples.indices, id: \.self) { index in
-                            let sample = samples[index]
-                            DirectionNotificationPreview(sample.title, message: sample.message, time: "now",
-                                                         monogram: DirectionDetailFormat.text("ryft_monogram"),
-                                                         monogramTop: DirectionOnboardingMetrics.notificationMonogramTop)
-                        }
-                    }
+                    DirectionNotificationLockScreen(now: env.clock.now())
                 } else {
                     NotificationPrimerExample.mock(style: .card, on: env.clock.now())
                 }

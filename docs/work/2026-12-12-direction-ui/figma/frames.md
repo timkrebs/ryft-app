@@ -210,3 +210,16 @@ All rows are on **RYFT · Direction**. The build spec records measured layouts, 
 | Muscle groups | `133:1101` | App · Train, Fuel, Health, Profile | Reused · [taps #221](frames/133-1101.interactions.md) |
 | Select activity | `133:1278` | App · Train, Fuel, Health, Profile | Reused · [taps #222](frames/133-1278.interactions.md) |
 | Quick Add | `125:483` | App · Tabs and details | Reused · [taps #216](frames/125-483.interactions.md) |
+
+## Package E · First run (20 December 2026)
+
+| Screen | Node | Section | Status |
+|---|---|---|---|
+| Onboarding 3b · Setup interlude | `215:2091` | Onboarding | Read · [context](frames/215-2091.tsx) · [PNG](frames/215-2091.png) · [notes](frames/215-2091.md) · [taps](frames/215-2091.interactions.md) |
+| Onboarding 8b · Reading your data | `215:2142` | Onboarding | Read · [context](frames/215-2142.tsx) · [PNG](frames/215-2142.png) · [notes](frames/215-2142.md) · [taps](frames/215-2142.interactions.md) |
+| Onboarding 10 · Notifications | `132:1212` | Onboarding | Re-read (lock screen, two samples, fade) · [context](frames/132-1212.tsx) · [PNG](frames/132-1212.png) · [notes](frames/132-1212.md) · [taps](frames/132-1212.interactions.md) |
+| Intro 1 · Welcome | `216:2110` | Intro | Read · [context](frames/216-2110.tsx) · [PNG](frames/216-2110.png) · [notes](frames/216-2110.md) · [taps](frames/216-2110.interactions.md) |
+| Intro 2 · Readiness | `216:2164` | Intro | Read · [context](frames/216-2164.tsx) · [PNG](frames/216-2164.png) · [notes](frames/216-2164.md) · [taps](frames/216-2164.interactions.md) |
+| Intro 3 · Recovery | `216:2267` | Intro | Read · [context](frames/216-2267.tsx) · [PNG](frames/216-2267.png) · [notes](frames/216-2267.md) · [taps](frames/216-2267.interactions.md) |
+| Intro 4 · Sleep | `216:2390` | Intro | Read · [context](frames/216-2390.tsx) · [PNG](frames/216-2390.png) · [notes](frames/216-2390.md) · [taps](frames/216-2390.interactions.md) |
+| Intro 5 · Strain | `216:2493` | Intro | Read · [context](frames/216-2493.tsx) · [PNG](frames/216-2493.png) · [notes](frames/216-2493.md) · [taps](frames/216-2493.interactions.md) |

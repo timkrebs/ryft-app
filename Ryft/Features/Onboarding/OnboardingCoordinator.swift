@@ -181,13 +181,105 @@ final class OnboardingCoordinator {
     private(set) var trackerSetupDone = false
 
     enum DirectionMilestone: String, Hashable {
-        case goal, connected, allSet
+        case setupInterlude, goal, readingData, connected, allSet, intro
     }
 
     private var directionGoalAnswered = false
     private var revisitsDirectionGoal = false
-    private var directionHealthSetupAnswered = false
-    private var directionConnectionReviewed = false
+    // A pending request is not an answer. Only iOS can confirm it after a relaunch.
+    private enum DirectionResume: Codable, Equatable {
+        case setup, awaitingHealth, reading(expires: Date), connected, notifications(reviewed: Bool), allSet, intro(String)
+    }
+
+    /// Sign-out clears the selection and install settings. Resume this account's source choice
+    /// without treating it as authorization or confirmation of a provider connection.
+    private struct DirectionCheckpoint: Codable {
+        // Wear can be complete before there is a Health answer or a milestone to resume.
+        let position: DirectionResume?
+        let noDevice: Bool
+        let declined: Bool
+        let directProvider: String?
+    }
+
+    private var directionResume: DirectionResume?
+    private var reconcileHealthRequest = false
+    @ObservationIgnored private var receiptStatus: Task<Void, Never>?
+    @ObservationIgnored var uploadReceipt: @MainActor () -> SyncUploadReceipt? = { nil }
+    @ObservationIgnored private var readingWatch: ObservationWatch?
+    @ObservationIgnored private var readingTimer: Task<Void, Never>?
+    @ObservationIgnored private var readingStatus: Task<Void, Never>?
+
+    var directionIntroPage: String? {
+        guard ownsCurrentAccount, directionPrerequisitesAnswered, case .intro(let page) = directionResume else { return nil }
+        return page
+    }
+
+    private func resumeDirection(at position: DirectionResume?, keepingWear: Bool = false) {
+        guard ownsCurrentAccount, let account else { return }
+        let key = Self.key("directionResume", account)
+        if let position, position != .setup, !directionPrerequisitesAnswered { return }
+        let provider = wearAsked && (position != nil || keepingWear)
+            ? DirectionWearable.directProviders.first { devices.directionTrackerIDs.contains($0.rawValue) } : nil
+        if position != nil || provider != nil {
+            let checkpoint = DirectionCheckpoint(position: position, noDevice: choseNoDirectionWearable,
+                                                 declined: env.settings.healthIntroDeclined, directProvider: provider?.rawValue)
+            defaults.set(try? JSONEncoder().encode(checkpoint), forKey: key)
+        } else {
+            defaults.removeObject(forKey: key)
+        }
+        directionResume = position
+    }
+
+    private var hasDirectionGoalAnswer: Bool {
+        directionGoalAnswered || user?.goal != nil || user?.goalDetail != nil
+    }
+
+    private var directionPrerequisitesAnswered: Bool {
+        guard let user, aboutYouDone, wearAsked || !env.flags.isOn(.devicesSetup) else { return false }
+        // Goal isn't offered while a gate is deferred. Once eligible, it takes precedence over a later position.
+        return hasDirectionGoalAnswer || !(user.servesBodyFields || user.servesGoalDetail) || pendingGate.map(deferred.contains) == true
+    }
+
+    private func restoreDirectionCheckpoint() {
+        guard ownsCurrentAccount, isFirstRun, env.flags.designDirectionLatched, !env.isDemo,
+              let data = defaults.data(forKey: key("directionResume")) else { return }
+        let decoder = JSONDecoder()
+        let checkpoint = try? decoder.decode(DirectionCheckpoint.self, from: data)
+        directionResume = checkpoint?.position ?? (try? decoder.decode(DirectionResume.self, from: data))
+        reconcileHealthRequest = directionResume == .awaitingHealth
+        if let checkpoint, wearAsked, devices.selection == nil {
+            if checkpoint.noDevice {
+                devices.setDirectionWear(TrackerSelectionStore.iPhone)
+            } else if let id = checkpoint.directProvider, DirectionWearable.directProviders.contains(where: { $0.rawValue == id }) {
+                devices.setDirectionWear(id)
+            }
+        }
+        if checkpoint?.declined == true, !env.settings.healthIntroDone {
+            env.settings.healthIntroDeclined = true
+            env.settings.healthIntroDone = true
+        }
+    }
+
+    func continueDirectionSetup(owner: AccountBinding) {
+        guard owner.isCurrent(in: env), directionMilestone == .setupInterlude else { return }
+        resumeDirection(at: nil)
+    }
+
+    func showDirectionAllSet(owner: AccountBinding) {
+        guard owner.isCurrent(in: env), directionMilestone == .allSet, directionResume != .allSet else { return }
+        resumeDirection(at: .allSet)
+    }
+
+    func openDirectionIntro(owner: AccountBinding) {
+        guard owner.isCurrent(in: env), directionMilestone == .allSet else { return }
+        resumeDirection(at: .intro("welcome"))
+    }
+
+    func selectDirectionIntroPage(_ page: String, owner: AccountBinding) {
+        guard owner.isCurrent(in: env), directionMilestone == .intro else { return }
+        resumeDirection(at: .intro(page))
+    }
+
     private var revisitsDirectionConnection = false
     private var returnsToDirectionMilestone = false
     @ObservationIgnored private(set) lazy var directionWearConnections = DirectConnectionsModel(directionWear: true)
@@ -200,15 +292,27 @@ final class OnboardingCoordinator {
     var directionMilestone: DirectionMilestone? {
         guard env.flags.designDirectionLatched, phase == .ready, isFirstRun, !env.isDemo, ownsCurrentAccount else { return nil }
         guard flowStep?.isGate != true else { return nil }
+        if firstRunReturnScreen == nil, !revisitsDirectionGoal, directionResume == .setup,
+           !aboutYouDone, !wearAsked, !hasDirectionGoalAnswer { return .setupInterlude }
+        if firstRunReturnScreen == nil, !revisitsDirectionGoal, directionPrerequisitesAnswered {
+            switch directionResume {
+            case .reading: return .readingData
+            case .intro: return .intro
+            case .allSet: return .allSet
+            case .connected where !choseNoDirectionWearable: return .connected
+            case .notifications where revisitsDirectionConnection && !choseNoDirectionWearable: return .connected
+            case .notifications: return isDue(.notifications) ? nil : .allSet
+            default: break
+            }
+        }
         if pendingGate == nil, user?.servesBodyFields == true || user?.servesGoalDetail == true,
-           revisitsDirectionGoal || (!directionGoalAnswered && user?.goal == nil && user?.goalDetail == nil && activeFirstRunScreen == nil) {
+           revisitsDirectionGoal || (!hasDirectionGoalAnswer && activeFirstRunScreen == nil) {
             return .goal
         }
-        guard flowStep == nil, !showsAnalyticsStep, !showsCrashReportsStep, !isDue(.health) else { return nil }
-        let confirmedData = syncStatus?.latest.isEmpty == false
-        if !choseNoDirectionWearable,
-           revisitsDirectionConnection || (!directionConnectionReviewed &&
-               (directionHealthSetupAnswered || (confirmedData && devices.trackers != [TrackerSelectionStore.iPhone]))) {
+        guard directionPrerequisitesAnswered, firstRunReturnScreen == nil, flowStep == nil,
+              !showsAnalyticsStep, !showsCrashReportsStep, !isDue(.health) else { return nil }
+        if !env.settings.healthIntroDeclined, !choseNoDirectionWearable, syncStatus?.latest.isEmpty == false,
+           devices.directionTrackerIDs != [TrackerSelectionStore.iPhone] {
             return .connected
         }
         if !isDue(.notifications), firstRunScreen == nil { return .allSet }
@@ -253,7 +357,7 @@ final class OnboardingCoordinator {
 
     func reviewDirectionConnection(owner: AccountBinding) {
         guard owner.isCurrent(in: env), directionMilestone == .connected else { return }
-        directionConnectionReviewed = true
+        resumeDirection(at: .notifications(reviewed: true))
         revisitsDirectionConnection = false
     }
 
@@ -264,22 +368,136 @@ final class OnboardingCoordinator {
             do { try await env.clock.sleep(for: .seconds(interval)) } catch { return }
             guard !Task.isCancelled, owner.isCurrent(in: env), directionMilestone == .connected,
                   syncStatus?.importCoverage?.complete == false else { return }
-            let answer = await ReadScheduler.$automaticRetries.withValue(false) {
-                try? await Self.readSyncStatus(via: env.reads, api: api, mode: .latest, userInitiated: false)
+            // Leaving Connected cancels the view's task. Keep this one waiter alive for a gate in the body.
+            let started = flight
+            let withdrawal = consent.withdrawalRevision
+            let agreedAt = consent.agreement?.at
+            let read = Task { @MainActor () -> (value: SyncStatus, asked: Date)? in
+                guard started == flight, directionMilestone == .connected, consent.withdrawalRevision == withdrawal else { return nil }
+                return await ReadScheduler.$automaticRetries.withValue(false) {
+                    try? await Self.readSyncStatus(via: env.reads, api: api, mode: .latest, userInitiated: false)
+                }
             }
-            guard !Task.isCancelled, owner.isCurrent(in: env), directionMilestone == .connected else { return }
-            guard let answer, (syncStatusAskedAt.map { answer.asked >= $0 } ?? true) else { continue }
-            // A shared read may have already been overtaken while onboarding was waiting.
-            if let asked = state.syncStatusAskedAt, asked > answer.asked, let current = state.syncStatus {
-                syncStatus = current
-                syncStatusAskedAt = asked
-            } else {
-                syncStatus = answer.value
-                syncStatusAskedAt = answer.asked
-                state.setSyncStatus(answer.value, askedAt: answer.asked)
-                statusReceived?(answer.value, answer.asked)
+            let answer = await read.value
+            guard started == flight, ownsCurrentAccount, consent.withdrawalRevision == withdrawal, consent.agreement?.at == agreedAt else { return }
+            if let answer { acceptDirectionStatus(answer) }
+        }
+    }
+
+    private func acceptDirectionStatus(_ answer: (value: SyncStatus, asked: Date)) {
+        guard syncStatusAskedAt.map({ answer.asked >= $0 }) ?? true else { return }
+        if let asked = state.syncStatusAskedAt, asked > answer.asked, let current = state.syncStatus {
+            syncStatus = current
+            syncStatusAskedAt = asked
+        } else {
+            acceptStatus(answer.value, askedAt: answer.asked, resolvesInvite: false)
+        }
+    }
+
+    private func acceptStatus(_ status: SyncStatus, askedAt: Date?, resolvesInvite: Bool) {
+        guard state.setSyncStatus(status, askedAt: askedAt) else { return }
+        syncStatus = status
+        syncStatusAskedAt = askedAt
+        statusReceived?(status, askedAt)
+        // R2: asked within the platform's cache time of this phone's consent `204`, it may be from before it, so it
+        // says nothing about consent either way. Its other fields count, the invite's gate too.
+        let speaks = askedAt.map(consent.statusSpeaksForConsent(askedAt:)) ?? true
+        // Status can't distinguish a warning from an enforced invite. Only the onboarding check may
+        // resolve it here. Direction's extra reads still record a consent gate from the body alone.
+        switch status.gate {
+        case nil:
+            if resolvesInvite { apiStatus.resolved(.inviteRequired) }
+            if speaks, consent.canResolveConsent(askedAt: askedAt, fromStatus: true) { apiStatus.resolved(.consentRequired) }
+        case .consentRequired?:
+            if resolvesInvite { apiStatus.resolved(.inviteRequired) }
+            if speaks {
+                consent.refused(.consentRequired, at: env.clock.now())
+            }
+        // The App Attest codes are never a `gate` (API.md → Errors → App Attest).
+        case .inviteRequired?, .importInProgress?, .importNotEnabled?, .appAttestRequired?,
+             .appAttestChallengeInvalid?, .appAttestInvalid?, .appAttestKeyUnknown?,
+             .unknownProvider?, .connectionLimit?, .connectTicketInvalid?, .connectExpired?,
+             .plusRequired?, .plusOtherAccount?, .plusUnlinked?, .plusPurchaseNotFound?, .preconditionFailed?,
+             .consentChanged?, .aiConsentRequired?, .recognitionQuota?, .imageUnsupported?, .recognitionNotOpen?,
+             .hydrationTagLimit?, .hydrationTagDeleted?, .hydrationSyncReset?, .hydrationConflict?, .revisionConflict?:
+            break
+        }
+    }
+
+    /// The import has its own lifecycle. This wait only observes acknowledgements and reads status.
+    func observeDirectionReading(owner: AccountBinding) {
+        guard owner.isCurrent(in: env), directionMilestone == .readingData, readingTimer == nil,
+              case .reading(let expires) = directionResume else { return }
+        let started = flight
+        let clock = env.clock
+        let remaining = min(20, expires.timeIntervalSince(clock.now()))
+        guard remaining > 0 else {
+            finishReading(started)
+            return
+        }
+        let deadline = clock.uptime() + .seconds(remaining)
+        let receipt = uploadReceipt
+        let previous = receipt()
+        readingWatch = ObservationWatch(read: { _ = receipt() }, changed: { [weak self] in
+            guard let next = receipt(), next.uptime != previous?.uptime || next.at != previous?.at else { return }
+            self?.finishReading(started, receipt: next)
+        })
+        readingTimer = Task { [weak self] in
+            do { try await clock.sleep(untilUptime: deadline) } catch { return }
+            if !Task.isCancelled { self?.finishReading(started) }
+        }
+        guard env.connectivity.isOnline else { return }
+        let withdrawal = consent.withdrawalRevision
+        readingStatus = Task { [weak self, reads = env.reads, api] in
+            guard !Task.isCancelled, self?.flight == started, self?.directionMilestone == .readingData else { return }
+            let answer = await ReadScheduler.$automaticRetries.withValue(false) {
+                try? await Self.readSyncStatus(via: reads, api: api, mode: .latest, userInitiated: false)
+            }
+            guard !Task.isCancelled, let answer, self?.flight == started, self?.ownsCurrentAccount == true,
+                  self?.consent.withdrawalRevision == withdrawal else { return }
+            self?.acceptDirectionStatus(answer)
+        }
+    }
+
+    private func finishReading(_ started: Flight, receipt: SyncUploadReceipt? = nil) {
+        guard started == flight, ownsCurrentAccount, case .reading = directionResume else { return }
+        stopReadingWait()
+        guard directionPrerequisitesAnswered else { return }
+        resumeDirection(at: .connected)
+        guard let receipt, env.connectivity.isOnline else { return }
+        // The immediate read can still hit the platform's pre-upload cache, even without import coverage.
+        // Ask once more outside that window. Neither read holds up Connected.
+        let withdrawal = consent.withdrawalRevision
+        receiptStatus = Task { [weak self, clock = env.clock, reads = env.reads, api] in
+            for delay in [0, ScoringWord.statusCacheTime] {
+                if delay > 0 {
+                    do { try await clock.sleep(untilUptime: receipt.uptime + .seconds(delay)) } catch { return }
+                }
+                guard !Task.isCancelled, self?.flight == started, self?.ownsCurrentAccount == true,
+                      self?.consent.withdrawalRevision == withdrawal, self?.choseNoDirectionWearable == false else { return }
+                let mode = ReadMode.changed(since: receipt.at.addingTimeInterval(delay))
+                let answer = await ReadScheduler.$automaticRetries.withValue(false) {
+                    try? await Self.readSyncStatus(via: reads, api: api, mode: mode, userInitiated: false)
+                }
+                guard !Task.isCancelled, self?.flight == started, self?.ownsCurrentAccount == true,
+                      self?.consent.withdrawalRevision == withdrawal else { return }
+                if let answer { self?.acceptDirectionStatus(answer) }
             }
         }
+    }
+
+    private func cancelReading() {
+        stopReadingWait()
+        receiptStatus?.cancel()
+        receiptStatus = nil
+        readingStatus?.cancel()
+        readingStatus = nil
+    }
+
+    private func stopReadingWait() {
+        readingWatch = nil
+        readingTimer?.cancel()
+        readingTimer = nil
     }
 
     func directionBackAction(from milestone: DirectionMilestone) -> (() -> Void)? {
@@ -293,7 +511,7 @@ final class OnboardingCoordinator {
     }
 
     func finishDirectionRun(owner: AccountBinding) {
-        guard owner.isCurrent(in: env), directionMilestone == .allSet else { return }
+        guard owner.isCurrent(in: env), directionMilestone == .intro, directionIntroPage == "strain" else { return }
         state.selectedTab = .today
         reachedTabs()
     }
@@ -410,10 +628,15 @@ final class OnboardingCoordinator {
     /// RootView showed the tabs: from now on a gate is a sheet over them.
     func reachedTabs() {
         guard !env.isDemo, !firstRunDone, let account = env.auth.accountID else { return }
+        // An offline or failed first /me can fall through to the tabs. Keep the run open for its next answer.
+        if env.flags.designDirectionLatched, phase == .ready, user == nil { return }
         firstRunDone = true
         firstRunReturnPath = []
         wearDraft = nil
         defaults.set(true, forKey: Self.key("firstRunDone", account))
+        // Ending the presentation must not discard a same-account status gate still on its way.
+        stopReadingWait()
+        resumeDirection(at: nil)
         env.analytics.track(.onboardingStep(.done))
     }
 
@@ -484,7 +707,16 @@ final class OnboardingCoordinator {
         // A newly due gate can interrupt a revisit. The gate Back left still has its turn on return.
         if let next, next.isGate, FirstRunStep(next) != firstRunReturnPath.first { return next }
         if let returningTo = firstRunReturnScreen { return returningTo.flowStep }
+        if pastDirectionHealth { return nil }
         return next
+    }
+
+    private var pastDirectionHealth: Bool {
+        guard env.flags.designDirectionLatched, ownsCurrentAccount, isFirstRun, directionPrerequisitesAnswered else { return false }
+        switch directionResume {
+        case .reading, .connected, .notifications, .allSet, .intro: return true
+        default: return false
+        }
     }
 
     private var firstRunReturnScreen: FirstRunStep? {
@@ -535,7 +767,7 @@ final class OnboardingCoordinator {
                     coordinator.revisitsDirectionGoal = true
                 }
             }
-            if step == .notifications, directionConnectionReviewed {
+            if step == .notifications, directionResume == .notifications(reviewed: true) {
                 return guardedFirstRunBack { coordinator in
                     guard coordinator.firstRunScreen == .notifications, coordinator.pendingGate == nil else { return }
                     coordinator.revisitsDirectionConnection = true
@@ -569,6 +801,7 @@ final class OnboardingCoordinator {
         if let returningTo = firstRunReturnScreen { return returningTo }
         guard let last = firstRunShown.last else { return nil }
         if let step = last.flowStep { return missing.contains(step) && !deferred.contains(step) ? last : nil }
+        if env.flags.designDirectionLatched, !directionPrerequisitesAnswered, last == .health || last == .notifications { return nil }
         return isDue(last) ? last : nil
     }
 
@@ -600,16 +833,16 @@ final class OnboardingCoordinator {
         case .analytics: return env.analytics.showsPrompt
         case .crashReports: return env.crashReporting.showsPrompt
         case .health:
-            if env.flags.designDirectionLatched, choseNoDirectionWearable { return false }
+            if pastDirectionHealth || (env.flags.designDirectionLatched && choseNoDirectionWearable) { return false }
             return HealthBootstrap.needsIntro(in: env)
         // The routing's own predicate (`showsNotificationsStep`): the primer is still to be shown on this phone.
-        case .notifications: return push?.showsPrimer == true
+        case .notifications: return push?.showsPrimer == true && (!env.flags.designDirectionLatched || env.flags.newest(.pushEnabled))
         case .trackerSetup: return trackerSetupDue
         }
     }
 
     private var choseNoDirectionWearable: Bool {
-        ownsCurrentAccount && wearAsked && devices.trackers == [TrackerSelectionStore.iPhone]
+        ownsCurrentAccount && wearAsked && devices.directionTrackerIDs == [TrackerSelectionStore.iPhone]
     }
 
     /// The counted screen RootView shows now, in its order; nil on the splash, the tabs, a sheet and outside a first run.
@@ -629,6 +862,11 @@ final class OnboardingCoordinator {
     func firstRunScreenShown(_ step: FirstRunStep?) {
         if firstRunReturnPath.count == 1, firstRunReturnScreen == nil { firstRunReturnPath = [] }
         guard let step, isFirstRun, !env.isDemo else { return }
+        // This can be the first screen after Wear, even when iOS already answered Health on this phone.
+        if step == .notifications, env.flags.designDirectionLatched, ownsCurrentAccount, directionMilestone == nil,
+           firstRunScreen == .notifications, directionResume == nil {
+            resumeDirection(at: .notifications(reviewed: false))
+        }
         let isFirstPresentation = recordFirstRunStep(step)
         guard isFirstPresentation || step.flowStep?.isGate == true,
               let name = OnboardingStepName(firstRunStep: step) else { return }
@@ -650,12 +888,12 @@ final class OnboardingCoordinator {
     /// ends it. An account past its first run is asked once over the tabs instead (`showsAnalyticsAsk`). Observable
     /// through what it reads.
     var showsAnalyticsStep: Bool {
-        phase == .ready && isFirstRun && flowStep == nil && !env.isDemo && env.auth.isSignedIn && isDue(.analytics)
+        !pastDirectionHealth && phase == .ready && isFirstRun && flowStep == nil && !env.isDemo && env.auth.isSignedIn && isDue(.analytics)
             && mayRoute(.analytics)
     }
 
     var showsCrashReportsStep: Bool {
-        phase == .ready && isFirstRun && flowStep == nil && !showsAnalyticsStep && isDue(.crashReports)
+        !pastDirectionHealth && phase == .ready && isFirstRun && flowStep == nil && !showsAnalyticsStep && isDue(.crashReports)
             && mayRoute(.crashReports)
     }
 
@@ -793,6 +1031,7 @@ final class OnboardingCoordinator {
 
     /// "About you" is answered (or skipped) for good on this phone; Profile can change it later.
     func finishAboutYou(result: OnboardingStepResult = .continued) {
+        if !env.flags.designDirectionLatched || directionResume == .setup { resumeDirection(at: nil) }
         let answersNow = !aboutYouDone
         recordFirstRunStep(.aboutYou)
         clearError()
@@ -806,14 +1045,31 @@ final class OnboardingCoordinator {
         finishFirstRunRevisit(.aboutYou)
     }
 
+    func beginDirectionHealth(owner: AccountBinding) {
+        guard owner.isCurrent(in: env), ownsCurrentAccount, env.flags.designDirectionLatched, isFirstRun,
+              !env.isDemo, !choseNoDirectionWearable, directionResume == nil, firstRunScreen == .health else { return }
+        resumeDirection(at: .awaitingHealth)
+    }
+
+    func abandonDirectionHealth(owner: AccountBinding) {
+        guard owner.isCurrent(in: env), directionResume == .awaitingHealth else { return }
+        resumeDirection(at: nil, keepingWear: true)
+    }
+
     /// Apple Health's intro answered (Continue or Not now), from its view model: on a first run the screen keeps its
     /// slot and the answer is a step result. An account past its first run sees the intro again after a sign-out (the
     /// install's flags go, iOS never asked): its answer is neither (Codex r1, finding 4).
     func healthIntroAnswered(_ result: OnboardingStepResult) {
         recordFirstRunStep(.health)
         trackFirstRunResult(.health, result)
-        if env.flags.designDirectionLatched, isFirstRun {
-            directionHealthSetupAnswered = result == .continued
+        guard env.flags.designDirectionLatched, isFirstRun, ownsCurrentAccount, !env.isDemo,
+              directionResume == nil || directionResume == .awaitingHealth, !choseNoDirectionWearable else { return }
+        finishFirstRunRevisit(.health)
+        if result == .continued {
+            resumeDirection(at: .reading(expires: env.clock.now().addingTimeInterval(20)))
+            observeDirectionReading(owner: AccountBinding(env))
+        } else {
+            resumeDirection(at: .notifications(reviewed: false))
         }
     }
 
@@ -925,19 +1181,33 @@ final class OnboardingCoordinator {
         }
         let account = env.auth.accountID
         if account != self.account { switchAccount(account) }
+        let binding = AccountBinding(env)
+        if phase == .idle, directionResume == nil { restoreDirectionCheckpoint() }
+        defer {
+            if !Task.isCancelled, binding.isCurrent(in: env), reconcileHealthRequest, directionResume == .awaitingHealth,
+               env.settings.healthIntroDone, !env.settings.healthIntroDeclined, directionPrerequisitesAnswered {
+                reconcileHealthRequest = false
+                healthIntroAnswered(.continued)
+            }
+            observeDirectionReading(owner: binding)
+        }
         let unsettled = consent.pendingAgreement
         // A withdrawal without an answer the same way: every check asks, `/v1/me` asked for after it (security review
         // round 3, S-2).
         let unresolved = [consent.withdrawalUnresolvedSince, consent.analyticsWithdrawalHoldSince].compactMap { $0 }.max()
-        if !force, phase == .ready, let lastCheck, unsettled == nil, unresolved == nil,
+        if !force, phase == .ready, let lastCheck, unsettled == nil, unresolved == nil, !reconcileHealthRequest,
            env.clock.now().timeIntervalSince(lastCheck) < Self.recheckInterval { return nil }
-        let binding = AccountBinding(env)
-        // An earlier installation may already have answered Apple's prompt. Resolve it before counting the intro.
-        if HealthBootstrap.needsIntro(in: env) {
+        // An active sheet belongs to its callback. Only a restored request is reconciled here.
+        let interrupted = reconcileHealthRequest && directionResume == .awaitingHealth
+        let needsProbe = HealthBootstrap.needsIntro(in: env) && directionResume != .awaitingHealth
+        if interrupted || needsProbe {
             let access = await env.health.accessStatus()
             guard binding.isCurrent(in: env), !Task.isCancelled else { return nil }
             if access == .asked, !env.settings.healthIntroDeclined {
                 env.settings.healthIntroDone = true
+            } else if interrupted, reconcileHealthRequest {
+                reconcileHealthRequest = false
+                abandonDirectionHealth(owner: binding)
             }
         }
         // iOS's notification status, once per account's first run and before the run is ready: the notification step's
@@ -963,41 +1233,19 @@ final class OnboardingCoordinator {
         // withdrawal) was dropped there, and its consent mustn't clear a gate here either.
         let user = answer.user == nil ? nil : state.repository.user()
         // The config was recorded inside its read (`ConsentState.fetchConfig`).
-        if let status = answer.status, state.setSyncStatus(status, askedAt: answer.statusAskedAt) {
-            syncStatus = status
-            syncStatusAskedAt = answer.statusAskedAt
-            statusReceived?(status, answer.statusAskedAt)
-            // R2: asked within the platform's cache time of this phone's consent `204`, it may be from before it, so it
-            // says nothing about consent either way. Its other fields count, the invite's gate too.
-            let speaks = answer.statusAskedAt.map(consent.statusSpeaksForConsent(askedAt:)) ?? true
-            // The platform no longer reports a gate this phone still remembers: it's passed.
-            // Kept for the account (`ConsentState`): `consent_required` here as anywhere. `invite_required` here
-            // can't tell warn from enforced, so it's never kept (a warn-mode invite doesn't hold uploads).
-            switch status.gate {
-            case nil:
-                apiStatus.resolved(.inviteRequired)
-                if speaks { apiStatus.resolved(.consentRequired) }
-            case .consentRequired?:
-                apiStatus.resolved(.inviteRequired)
-                if speaks {
-                    consent.refused(.consentRequired, at: env.clock.now())
-                }
-            // The App Attest codes are never a `gate` (API.md → Errors → App Attest).
-            case .inviteRequired?, .importInProgress?, .importNotEnabled?, .appAttestRequired?,
-                 .appAttestChallengeInvalid?, .appAttestInvalid?, .appAttestKeyUnknown?,
-                 .unknownProvider?, .connectionLimit?, .connectTicketInvalid?, .connectExpired?,
-                 .plusRequired?, .plusOtherAccount?, .plusUnlinked?, .plusPurchaseNotFound?, .preconditionFailed?,
-                 .consentChanged?, .aiConsentRequired?, .recognitionQuota?, .imageUnsupported?, .recognitionNotOpen?,
-                 .hydrationTagLimit?, .hydrationTagDeleted?, .hydrationSyncReset?, .hydrationConflict?, .revisionConflict?:
-                break
-            }
-        }
+        if let status = answer.status { acceptStatus(status, askedAt: answer.statusAskedAt, resolvesInvite: true) }
         // A newer sync poll may have stored a refusal while this check waited for its other answers.
         let refusesConsent = state.syncStatus?.gate == .consentRequired
             && (state.syncStatusAskedAt.map(consent.statusSpeaksForConsent(askedAt:)) ?? true)
         if let user, !refusesConsent,
            let version = answer.config?.privacyPolicyVersion, user.consent?.policyVersion == version {
-            consent.cleared(.consentRequired)
+            if !env.flags.designDirectionLatched {
+                consent.cleared(.consentRequired)
+            } else if let grant = state.repository.confirmedConsentRecord(), grant.consent?.policyVersion == version,
+                      consent.canResolveConsent(askedAt: grant.askedAt) {
+                // A confirmed grant clears both the live gate and its stored refusal even while status is cached.
+                apiStatus.resolved(.consentRequired)
+            }
         }
         if let user, user.betaAccess, state.syncStatus?.gate != .inviteRequired {
             consent.cleared(.inviteRequired)
@@ -1105,8 +1353,9 @@ final class OnboardingCoordinator {
         self.account = account
         directionGoalAnswered = account.map { defaults.bool(forKey: Self.key("goalDeferred", $0)) } ?? false
         revisitsDirectionGoal = false
-        directionHealthSetupAnswered = false
-        directionConnectionReviewed = false
+        cancelReading()
+        directionResume = nil
+        reconcileHealthRequest = false
         revisitsDirectionConnection = false
         returnsToDirectionMilestone = false
         directionWearConnections.setAccount(nil)
@@ -1185,7 +1434,7 @@ final class OnboardingCoordinator {
     /// (`/v1/me` only): consent to this version there is the `204` that didn't come, recorded settled; otherwise
     /// `consentUnansweredMessage` (trying again is safe: a repeat keeps the first `granted_at`).
     @discardableResult
-    func agree(shown: String? = nil, bodyDetailsNamed: Bool? = nil, maySend: @escaping @MainActor () -> Bool = { true },
+    func agree(shown: String? = nil, bodyDetailsNamed: Bool? = nil, directionFullScreen: Bool = false, maySend: @escaping @MainActor () -> Bool = { true },
                onRecorded: @MainActor () -> Void = {}) async -> Bool {
         guard let version = policyVersion, shown == nil || shown == version else { return false }
         // A step's request is out, or this version's agreement is being confirmed with the step gone (the re-read below
@@ -1199,6 +1448,10 @@ final class OnboardingCoordinator {
         let namesBodyDetails = bodyDetailsNamed ?? (!env.flags.designDirectionLatched || bodySettings.needsBodyDetailsConsent)
         // For the failure's sentence: the step it belongs to, at the tap (`tieErrorToConsentStep(wasMissing:)`).
         let consentWasMissing = missing.contains(.consent)
+        let freshDirectionGrant = directionFullScreen && env.flags.designDirectionLatched && ownsCurrentAccount
+            && flowStep == .consent && directionResume == nil && user != nil && user?.consent == nil
+            && consent.agreement == nil && consent.withdrawnAt == nil && !withdrawalHolds
+            && !bodySettings.needsBodyDetailsConsent && !aboutYouDone && !wearAsked && !hasDirectionGoalAnswer
         var agreedAt: Date?
         // RYFT's word was heard inside `perform`: the POST had no answer, and the re-read showed the consent.
         var heardInside = false
@@ -1257,6 +1510,7 @@ final class OnboardingCoordinator {
             self.apiStatus.resolved(.consentRequired)
             self.resetConsentOffer()
             self.deferred.remove(.consent)
+            if freshDirectionGrant { self.resumeDirection(at: .setup) }
             timer?.stepRecorded()
             // Direction also records its optional analytics choice here, before the next step can appear.
             onRecorded()
@@ -1561,6 +1815,10 @@ final class OnboardingCoordinator {
             // Withdrawn now, whatever the re-check below manages: sync stops at once. Kept outside the store too, so a
             // save the store refuses, or a launch that never checks, can't open the gate again (`ConsentState`).
             self.consent.withdrew(at: revokedAt)
+            self.cancelReading()
+            if self.directionResume != nil || self.env.flags.designDirectionLatched && self.isFirstRun {
+                self.resumeDirection(at: nil)
+            }
             // Recorded (a re-read that showed the consent gone ended the flight already, at the hold).
             if requestOut {
                 requestOut = false
@@ -1817,11 +2075,33 @@ extension OnboardingCoordinator {
     func finishDirectionWear(owner: AccountBinding) {
         guard env.flags.designDirectionLatched, ownsCurrentAccount, owner.isCurrent(in: env), flowStep == .wear else { return }
         finishWear()
+        if choseNoDirectionWearable {
+            stopReadingWait()
+            reconcileHealthRequest = false
+            revisitsDirectionConnection = false
+            // Rewrite even an unchanged Notifications position: sign-out wipes the tracker store.
+            switch directionResume {
+            case .awaitingHealth, .reading, .connected, .notifications:
+                resumeDirection(at: .notifications(reviewed: false))
+            case .intro, .allSet:
+                resumeDirection(at: directionResume)
+            case .setup, nil:
+                // Save the choice before Notifications appears, without bypassing earlier questions.
+                if !showsAnalyticsStep, !showsCrashReportsStep { resumeDirection(at: .notifications(reviewed: false)) }
+            }
+        } else if directionResume == .notifications(reviewed: false), HealthBootstrap.needsIntro(in: env) {
+            // Back from the no-device path, this time choosing a wearable. Health has not been answered.
+            resumeDirection(at: nil, keepingWear: true)
+            finishFirstRunRevisit(.notifications)
+        } else {
+            resumeDirection(at: directionResume, keepingWear: true)
+        }
     }
 
     /// "What do you wear?" is answered or skipped for good on this phone; Profile → Devices & sync changes it.
     private func finishWear(result: OnboardingStepResult = .continued) {
         wearDraft = nil
+        if !env.flags.designDirectionLatched || directionResume == .setup { resumeDirection(at: nil) }
         let answersNow = !wearAsked
         recordFirstRunStep(.wear)
         if answersNow {
@@ -1870,6 +2150,7 @@ extension OnboardingCoordinator {
         defaults.removeObject(forKey: Self.key("wearAsked", account))
         defaults.removeObject(forKey: Self.key("trackerSetupDone", account))
         defaults.removeObject(forKey: Self.key("goalDeferred", account))
+        defaults.removeObject(forKey: Self.key("directionResume", account))
     }
 
     /// Done (the guides count as set up, but those put off) or "Show me again later" (all of them, for
