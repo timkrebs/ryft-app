@@ -128,7 +128,7 @@ struct TrainFailureWordsTests {
     @Test("The three online sentences: calm, no apology, each its page's own")
     func theOnlineSentences() {
         let texts = Page.allCases.map(Self.onlineText)
-        #expect(texts == ["Your workouts couldn't be loaded. Try again.",
+        #expect(texts == ["Couldn’t load your workouts. Try again.",
                           "This exercise's history couldn't be loaded. Try again.",
                           "This workout couldn't be loaded. Try again."])
         for (page, text) in zip(Page.allCases, texts) {

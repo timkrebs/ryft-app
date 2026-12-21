@@ -304,7 +304,7 @@ struct PresentedRootTests {
             try await Self.expectNocturneFrame(w, sheet, "Sleep need", header: "subpage.close")
             try #require(w.nodes(in: sheet).first { $0.identifier == "sleepNeed.changeBaseline" }).activate()
             try await w.wait("the baseline form, pushed") {
-                w.nodes(in: sheet).contains { $0.label.hasPrefix("Each night's sleep need starts from this baseline") }
+                w.nodes(in: sheet).contains { $0.label.hasPrefix("RYFT uses this baseline to estimate how much sleep you need each night") }
             }
             try await Self.expectNocturneFrame(w, sheet, "Baseline sleep need", header: "subpage.back")
             try await Self.dismiss(w)

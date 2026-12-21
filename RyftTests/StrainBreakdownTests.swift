@@ -30,9 +30,9 @@ struct StrainBreakdownTests {
 struct RecordWordingTests {
     /// The same words as the PR_BODY_* push keys.
     @Test func recordsReadLikeTheirPush() {
-        #expect(PRKind.e1rm.sentence(102.5).hasPrefix("Estimated one-rep max"))
+        #expect(PRKind.e1rm.sentence(102.5).hasPrefix("Your estimated one-rep max is now"))
         #expect(PRKind.maxWeight.sentence(100).contains("heaviest set yet"))
-        #expect(PRKind.maxReps.sentence(12) == "12 reps in one set, your most yet.")
-        #expect(PRKind.maxVolume.sentence(1250).contains("reps × kg"))
+        #expect(PRKind.maxReps.sentence(12) == "You’ve set a new single-set rep record of 12!")
+        #expect(PRKind.maxVolume.sentence(1250).contains("kg of volume in one set"))
     }
 }

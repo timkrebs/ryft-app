@@ -72,8 +72,8 @@ struct DirectionLiveMeasurementTests {
                 let nodes = window.nodes()
                 let recovery = nodes.first { $0.identifier == "direction.today.recovery" }
                 return recovery?.label.range(of: #"(?<![0-9.,])1%"#, options: .regularExpression) != nil
-                    && nodes.contains { $0.label.contains("No strain recorded yet today") }
-                    && nodes.contains { $0.identifier == "direction.today.sleep" && $0.label.contains("No sleep recorded for this night yet") }
+                    && nodes.contains { $0.label.contains("No strain score yet today") }
+                    && nodes.contains { $0.identifier == "direction.today.sleep" && $0.label.contains("No sleep data for this night yet") }
             }
             // 116:494 has no calibrating line: the note stays on the Recovery detail, not on Today.
             let note = try #require(live.calibration)
@@ -192,14 +192,14 @@ struct DirectionLiveMeasurementTests {
 
     @Test func missingMeasurementCopyIsLocalized() {
         let english = Locale(identifier: "en")
-        #expect(DirectionUnwiredNotice.localized("live_no_strain_today", locale: english) == "No strain recorded yet today")
-        #expect(DirectionUnwiredNotice.localized("live_no_sleep_for_night", locale: english) == "No sleep recorded for this night yet")
+        #expect(DirectionUnwiredNotice.localized("live_no_strain_today", locale: english) == "No strain score yet today")
+        #expect(DirectionUnwiredNotice.localized("live_no_sleep_for_night", locale: english) == "No sleep data for this night yet")
         #expect(DirectionUnwiredNotice.localized("live_not_available", locale: english) == "Not available")
         let german = Locale(identifier: "de")
         #expect(DirectionUnwiredNotice.localized("live_not_available", locale: german) == "Nicht verfügbar")
-        #expect(DirectionUnwiredNotice.localized("live_no_strain_today", locale: german) == "Heute ist noch keine Belastung erfasst")
-        #expect(DirectionUnwiredNotice.localized("live_no_strain_for_day", locale: german) == "Für diesen Tag ist keine Belastung erfasst")
-        #expect(DirectionUnwiredNotice.localized("live_no_sleep_for_night", locale: german) == "Für diese Nacht ist noch kein Schlaf erfasst")
+        #expect(DirectionUnwiredNotice.localized("live_no_strain_today", locale: german) == "Für heute gibt es noch keinen Belastungswert")
+        #expect(DirectionUnwiredNotice.localized("live_no_strain_for_day", locale: german) == "Für diesen Tag liegt kein Belastungswert vor")
+        #expect(DirectionUnwiredNotice.localized("live_no_sleep_for_night", locale: german) == "Für diese Nacht fehlen noch Schlafdaten")
     }
 
     @Test(arguments: [false, true])
@@ -245,7 +245,7 @@ struct DirectionLiveMeasurementTests {
             try await window.wait("today's strain and the missing Recovery and Sleep") {
                 let nodes = window.nodes()
                 // Spec §2.1: no night says "No sleep recorded" in words; "Add sleep" only with the check-in offered.
-                return nodes.contains { $0.identifier == "direction.today.recovery" && $0.label.contains("No night data") }
+                return nodes.contains { $0.identifier == "direction.today.recovery" && $0.label.contains("No score yet") }
                     && nodes.contains {
                         $0.identifier == "direction.today.sleep" && $0.label.contains("No sleep recorded")
                             && !$0.label.contains("for this night yet") && !$0.label.contains("Add sleep")

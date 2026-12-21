@@ -51,9 +51,9 @@ struct DirectionTodayCheckInOfferTests {
         try await HostedWindow.run(width: 393, height: 852, page) { window in
             try await window.wait("Recovery tile is present") { window.nodes().contains { $0.identifier == "direction.today.recovery" } }
             let tile = try #require(window.nodes().first { $0.identifier == "direction.today.recovery" })
-            let helper = enabled ? "Wear your device tonight, or check in for an estimate." : "Wear your device tonight."
+            let helper = enabled ? "Wear your device tonight or check in for an estimate." : "Wear your device tonight."
             let recovery = try #require(tile.label.range(of: "Recovery"))
-            let reason = try #require(tile.label.range(of: "No night data"))
+            let reason = try #require(tile.label.range(of: "No score yet"))
             let advice = try #require(tile.label.range(of: helper))
             #expect(recovery.upperBound <= reason.lowerBound && reason.upperBound <= advice.lowerBound)
             // Spec §2.1: no night → "No sleep recorded"; with needs_checkin (the offer), "Add sleep" opens Add sleep.
@@ -162,10 +162,10 @@ struct DirectionTodayCheckInOfferTests {
 
     @Test func tileHelperCopyInGerman() {
         let german = Locale(identifier: "de")
-        #expect(DirectionUnwiredNotice.localized("no_night_data", locale: german) == "Keine Nachtdaten")
+        #expect(DirectionUnwiredNotice.localized("no_night_data", locale: german) == "Noch kein Wert")
         #expect(DirectionUnwiredNotice.localized(DirectionTodayNoNight.wearDevice.helperKey, locale: german) == "Trag dein Gerät heute Nacht.")
         #expect(DirectionUnwiredNotice.localized(DirectionTodayNoNight.checkInOffered.helperKey, locale: german)
-            == "Trag dein Gerät heute Nacht oder mach den Check-in für eine Schätzung.")
+            == "Trag dein Gerät heute Nacht oder nutze den Check-in für eine Schätzung.")
         #expect(DirectionUnwiredNotice.localized("no_sleep_recorded", locale: german) == "Kein Schlaf aufgezeichnet")
         #expect(DirectionUnwiredNotice.localized("add_sleep", locale: german) == "Schlaf eintragen")
     }

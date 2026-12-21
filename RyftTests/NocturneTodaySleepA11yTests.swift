@@ -219,7 +219,7 @@ struct NocturneTodaySleepA11yTests {
         let sleep = SleepDetail(totalMin: 427, inBedMin: 475, efficiency: 90, quality: 89, hasStages: false)
         state.today = DayDetail(score: score, sleep: sleep, workouts: [])
         state.syncStatus = TodayScenario.status(now: now, .scored)
-        let text = String(localized: "Readiness is unavailable from the data received.")
+        let text = String(localized: "Not enough data to calculate your readiness yet.")
 
         try await today(state, ax3: ax3, height: Self.noteWindowHeight) { w in
             let gauge = try node(w, "today.readinessGauge")

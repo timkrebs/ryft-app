@@ -125,25 +125,25 @@ enum PushRecipient {
             String(localized: "PUSH_OTHER_ACCOUNT_BODY", defaultValue: "Open RYFT to see this notification.",
                    comment: "Shown for another account, when signed out, or before the recipient is verified.")
         case "MORNING_SCORE":
-            String(localized: "HIDDEN_PREVIEW_MORNING_SCORE", defaultValue: "Your morning score is ready",
+            String(localized: "HIDDEN_PREVIEW_MORNING_SCORE", defaultValue: "Your morning scores are ready",
                    comment: "Lock screen with previews hidden: a morning score arrived. Shown alone under the app name; no score.")
         case morningNoNight:
-            String(localized: "HIDDEN_PREVIEW_MORNING_NO_NIGHT", defaultValue: "Your day is in",
+            String(localized: "HIDDEN_PREVIEW_MORNING_NO_NIGHT", defaultValue: "Your daily overview",
                    comment: "Lock screen with previews hidden: the morning push without a night, so without a score. No value.")
         case "ACTIVITY_SCORED":
-            String(localized: "HIDDEN_PREVIEW_ACTIVITY_SCORED", defaultValue: "Activity scored",
+            String(localized: "HIDDEN_PREVIEW_ACTIVITY_SCORED", defaultValue: "Your activity summary",
                    comment: "Lock screen with previews hidden: an activity (a run, a ride) was scored. No name, no value.")
         case "SESSION_SCORED":
-            String(localized: "HIDDEN_PREVIEW_SESSION_SCORED", defaultValue: "Strength session scored",
+            String(localized: "HIDDEN_PREVIEW_SESSION_SCORED", defaultValue: "Your strength workout summary",
                    comment: "Lock screen with previews hidden: a logged strength session was scored. No name, no value.")
         case "PR":
-            String(localized: "HIDDEN_PREVIEW_PR", defaultValue: "New record",
+            String(localized: "HIDDEN_PREVIEW_PR", defaultValue: "New personal record",
                    comment: "Lock screen with previews hidden: a new personal record. No exercise, no weight.")
         case "SYNC_STALE":
-            String(localized: "HIDDEN_PREVIEW_SYNC_STALE", defaultValue: "Your data may be behind",
+            String(localized: "HIDDEN_PREVIEW_SYNC_STALE", defaultValue: "Your data may be out of date",
                    comment: "Lock screen with previews hidden: RYFT hasn't synced for a while (the server's or this iPhone's).")
         case "COACH_GUARDRAIL":
-            String(localized: "HIDDEN_PREVIEW_COACH_GUARDRAIL", defaultValue: "Plan update",
+            String(localized: "HIDDEN_PREVIEW_COACH_GUARDRAIL", defaultValue: "Your plan has changed",
                    comment: "Lock screen with previews hidden: today's coach plan changed (the fuel guardrail). No value, no stance, no number.")
         case "JOURNAL_REMINDER":
             String(localized: "HIDDEN_PREVIEW_JOURNAL_REMINDER", defaultValue: "Journal reminder",
@@ -152,7 +152,7 @@ enum PushRecipient {
             String(localized: "HIDDEN_PREVIEW_BEDTIME", defaultValue: "Bedtime reminder",
                    comment: "Lock screen with previews hidden: the bedtime reminder. No sleep need or goal.")
         case "WAKE":
-            String(localized: "HIDDEN_PREVIEW_WAKE", defaultValue: "Wake-up time",
+            String(localized: "HIDDEN_PREVIEW_WAKE", defaultValue: "Time to wake up",
                    comment: "Lock screen with previews hidden: Bedtime & wake's wake notification (below iOS 26). No time.")
         default: nil
         }

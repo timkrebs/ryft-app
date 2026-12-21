@@ -16,14 +16,14 @@ struct DirectionTodayBriefingTests {
         let german: String
         switch expected {
         case .high:
-            english = "Recovery is high. Great day for a workout."
-            german = "Erholung ist hoch. Guter Tag für ein Training."
+            english = "Your recovery is high. Up for a workout?"
+            german = "Du bist gut erholt. Wie wäre es mit einem Training?"
         case .moderate:
-            english = "Recovery is moderate. Train, but keep something in reserve."
-            german = "Erholung ist mittel. Trainiere, aber lass Reserven."
+            english = "Your recovery is moderate. Aim for a steady workout today."
+            german = "Du bist teilweise erholt. Wähle heute ein ruhiges Training."
         case .low:
-            english = "Recovery is low. Keep today easy."
-            german = "Erholung ist niedrig. Mach heute langsam."
+            english = "Your recovery is low. Give yourself an easy day."
+            german = "Dein Erholungswert ist niedrig. Gönn dir einen ruhigen Tag."
         }
         #expect(DirectionLiveMeasurements.briefing(band: band, calibrating: false, estimated: false, coachLine: nil,
                                                    locale: Locale(identifier: "en")) == english)
@@ -32,11 +32,11 @@ struct DirectionTodayBriefingTests {
     }
 
     @Test(arguments: [
-        (DirectionRecoveryBand.high, "Recovery is high", "A good day for a hard session.",
-         "Erholung ist hoch", "Guter Tag für eine harte Einheit."),
-        (.moderate, "Recovery is moderate", "Train, but keep something in reserve.",
-         "Erholung ist mittel", "Trainiere, aber halte etwas in Reserve."),
-        (.low, "Recovery is low", "An easy day helps most.", "Erholung ist niedrig", "Ein leichter Tag hilft am meisten."),
+        (DirectionRecoveryBand.high, "Your recovery is high", "If you feel up to it, try a harder workout today.",
+         "Du bist gut erholt", "Wenn du magst, trainiere heute etwas intensiver."),
+        (.moderate, "Your recovery is moderate", "Finish today’s workout with a little energy to spare.",
+         "Du bist teilweise erholt", "Lass beim Training heute etwas Kraft übrig."),
+        (.low, "Your recovery is low", "Give yourself time to rest today.", "Dein Erholungswert ist niedrig", "Gönn dir heute etwas Ruhe."),
     ])
     func detailBannerInBothLanguages(band: DirectionRecoveryBand, title: String, subtitle: String,
                                      germanTitle: String, germanSubtitle: String) {
@@ -65,14 +65,14 @@ struct DirectionTodayBriefingTests {
         let brief = try CoachBriefTestSupport.edited(MockCoach.Scenario.mara.fixtureName) { $0["day"] = reads.key }
         let pages = try #require(reads.pages(today: rig.screens.today, brief: brief))
         let coach = CoachBriefPresentation(brief, strainSoFar: score.strain, now: rig.clock.now(), calendar: reads.calendar, locale: reads.locale)
-        #expect(pages.today.briefingSubtitle == (enabled ? coach.line : "Recovery is high. Great day for a workout."))
+        #expect(pages.today.briefingSubtitle == (enabled ? coach.line : "Your recovery is high. Up for a workout?"))
         #expect(pages.today.recoveryBand == "High")
-        #expect(pages.recovery.briefingTitle == (enabled ? coach.stanceWord : "Recovery is high"))
-        #expect(pages.recovery.briefingSubtitle == (enabled ? coach.line : "A good day for a hard session."))
+        #expect(pages.recovery.briefingTitle == (enabled ? coach.stanceWord : "Your recovery is high"))
+        #expect(pages.recovery.briefingSubtitle == (enabled ? coach.line : "If you feel up to it, try a harder workout today."))
 
         let yesterday = DayFormat.string(from: DayFormat.shift(reads.day, days: -1, calendar: reads.calendar), calendar: reads.calendar)
         let oldBrief = try CoachBriefTestSupport.edited(MockCoach.Scenario.mara.fixtureName) { $0["day"] = yesterday }
-        #expect(reads.pages(today: rig.screens.today, brief: oldBrief)?.today.briefingSubtitle == "Recovery is high. Great day for a workout.")
+        #expect(reads.pages(today: rig.screens.today, brief: oldBrief)?.today.briefingSubtitle == "Your recovery is high. Up for a workout?")
     }
 
     @Test(arguments: [false, true])

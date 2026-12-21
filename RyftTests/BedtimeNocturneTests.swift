@@ -102,7 +102,7 @@ struct TonightBoardTests {
     @Test("Offline says so without a button: the plan comes once online")
     func offlineProblem() {
         let offline = TonightProblem.offline
-        #expect(offline.message == "Tonight's bedtime needs a connection. It appears once you're online.")
+        #expect(offline.message == "You’ll see tonight’s bedtime when you’re back online.")
         #expect(offline.action == .noButton && offline.details == nil && offline.systemImage == "wifi.exclamationmark")
     }
 }
@@ -837,7 +837,7 @@ struct BedtimeHostedTests {
         let screen = await BedtimeShotScreen.screen("tonight-not-set-up")
         try await host(screen.view) { w in
             try await w.wait("Set up") { has(w, id: "tonight.setUp") }
-            #expect(w.node("Tell RYFT when you want to wake up.") != nil)
+            #expect(w.node("Choose when you want to wake up.") != nil)
             #expect(!has(w, id: "tonight.tile") && !has(w, id: "tonight.planning"))
         }
     }
@@ -876,7 +876,7 @@ struct BedtimeHostedTests {
         let planner = BedtimePlanner(state: state, alarms: MockWakeAlarms())
         await planner.update(.default)
         try await host(BedtimeShotScreen.tonight(state, planner)) { w in
-            let line = "Tonight's bedtime needs a connection. It appears once you're online."
+            let line = "You’ll see tonight’s bedtime when you’re back online."
             try await w.wait("the offline line") { w.node(line) != nil }
             try await w.settle()
             #expect(!has(w, id: "tonight.planning") && !has(w, id: "tonight.failure.retry") && w.node("Details") == nil)

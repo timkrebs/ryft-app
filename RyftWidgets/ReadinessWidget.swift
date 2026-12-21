@@ -59,7 +59,7 @@ struct ReadinessWidget: Widget {
                 .widgetURL(URL(string: "ryft://today"))
         }
         .configurationDisplayName(Text("Readiness"))
-        .description(Text("Today's readiness, or how far scoring your night is."))
+        .description(Text("Shows your readiness or the progress of your sleep analysis."))
         .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular, .accessoryInline])
         // The small tile sets its own 12 pt (F24); the lock screen's families keep the system's margins (below).
         .contentMarginsDisabled()
@@ -123,10 +123,10 @@ enum Words {
         guard let s else { return String(localized: "Open RYFT to see your readiness.") }
         switch s.kind {
         case .score: return s.readiness.map(band) ?? ""
-        case .pending: return String(localized: "Scoring your night…")
-        case .waitingForSleep: return String(localized: "Waiting for last night")
+        case .pending: return String(localized: "Analysing your sleep…")
+        case .waitingForSleep: return String(localized: "Waiting for sleep data")
         case .calibrating:
-            return String(localized: "Baselines \(s.baselineNights ?? 0)\u{00A0}of\u{00A0}\(ReadinessSnapshot.baselineNightsRequired)")
+            return String(localized: "Baselines · \(s.baselineNights ?? 0)\u{00A0}of\u{00A0}\(ReadinessSnapshot.baselineNightsRequired)")
         }
     }
 
@@ -216,7 +216,7 @@ enum Words {
         case .night(_, let previous, let values):
             // The previous day's ring is drawn dimmed: its scores as the score case reads them ("…, Strain 21.0 of 21,
             // all out").
-            spoken = WidgetSpeech.sentences([status(s), previous.map { String(localized: "Last readiness \($0).") },
+            spoken = WidgetSpeech.sentences([status(s), previous.map { String(localized: "Last readiness score \($0).") },
                                              values.map(scores)])
         case .baselines:
             spoken = status(s)

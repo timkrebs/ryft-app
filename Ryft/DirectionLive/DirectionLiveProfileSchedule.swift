@@ -108,7 +108,7 @@ extension DirectionLiveProfile {
             guard isCurrent(owner), planner.isEnabled || !on, planner.schedule != nil else { return nil }
             let scheduleOwner = planner.owner
             if on, !(await planner.allowReminders()) {
-                return String(localized: "Notifications are off in iOS Settings", locale: locale)
+                return String(localized: "Notifications are turned off in iOS Settings", locale: locale)
             }
             guard isCurrent(owner), planner.isEnabled || !on, planner.owner == scheduleOwner, var latest = planner.schedule else { return nil }
             latest.reminderOn = on

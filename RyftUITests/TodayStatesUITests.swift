@@ -75,7 +75,7 @@ final class TodayStatesUITests: XCTestCase {
         // One element, the sentence then the data's age (design.md §D3.5); the action is the second.
         let sentence = app.staticTexts.containing(NSPredicate(
             format: "label BEGINSWITH %@ AND label CONTAINS 'Last data from Garmin Connect: '",
-            "Your night hasn't reached Apple Health yet. Open Garmin Connect to sync it.")).firstMatch
+            "Last night’s sleep data isn’t in Apple Health yet. Open Garmin Connect to sync.")).firstMatch
         XCTAssertTrue(sentence.exists, "the sentence and the data's age")
         // Garmin Connect isn't installed on the simulator: canOpenURL says no, so the App Store page.
         assertHintElements(app, "today.nightHint", sentence: sentence, action: "Garmin Connect in the App Store")

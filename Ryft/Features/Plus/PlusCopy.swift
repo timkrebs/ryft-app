@@ -156,7 +156,7 @@ struct PlusCopy {
         case .weeklyReview:
             return (String(localized: LocalizedStringResource("The weekly review", locale: locale,
                                                               comment: "RYFT Plus feature, title. A look back at the week.")),
-                    String(localized: LocalizedStringResource("A look back at your week, set against your usual.", locale: locale,
+                    String(localized: LocalizedStringResource("See how this week compares with your usual patterns.", locale: locale,
                                                               comment: "RYFT Plus feature, detail line. \"Your usual\" is the user's own baseline.")))
         case .proposals, .ask, .photoMeals:
             return nil

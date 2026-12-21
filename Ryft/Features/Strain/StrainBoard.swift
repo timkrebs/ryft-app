@@ -16,7 +16,7 @@ struct StrainHero: Equatable {
     var split: String?
     /// The workout's caption starts "Strain · " (it has no title of its own above the numeral).
     var namesStrain = false
-    /// What the caption says without a strain ("No strain recorded for this day."); `nil` keeps an empty line.
+    /// What the caption says without a strain ("No strain score for this day."); `nil` keeps an empty line.
     var missingCaption: String?
     /// The numeral, its VoiceOver label and the ruler's value are written in this (a view passes its environment's).
     var locale: Locale = .autoupdatingCurrent
@@ -226,9 +226,9 @@ struct StrainBoard: Equatable {
 
     /// How final the day's numbers are, which decides what a missing strain or missing zones say (§P5-3.7).
     enum DayScoring: Equatable {
-        /// A past day the platform has scored: an absence is final ("No strain recorded for this day.").
+        /// A past day the platform has scored: an absence is final ("No strain score for this day.").
         case final
-        /// Today, not being scored: the day isn't over ("No strain yet today.").
+        /// Today, not being scored: the day isn't over ("No strain score yet today.").
         case today
         /// The platform is scoring newer data (`pending`): no absence sentence, the rows keep "–".
         case pending
@@ -317,14 +317,14 @@ struct StrainBoard: Equatable {
     var energyText: String { Fmt.integer(activeKcal.map(Double.init)) }
 
     static var noStrainSentence: String {
-        String(localized: "No strain recorded for this day.", comment: "Strain's caption under the unlit numeral: the day loaded without a strain.")
+        String(localized: "No strain score for this day.", comment: "Strain's caption under the unlit numeral: the day loaded without a strain.")
     }
     static var noZonesSentence: String {
         String(localized: "Your watch didn't record heart-rate zones for this day.",
                comment: "Strain's zones tile without zone data for the day.")
     }
     static var noStrainTodaySentence: String {
-        String(localized: "No strain yet today.",
+        String(localized: "No strain score yet today.",
                comment: "Strain's caption under the unlit numeral, and Profile's identity row (VoiceOver): nothing has added strain so far today.")
     }
     static var noZonesTodaySentence: String {

@@ -84,7 +84,7 @@ struct JournalSettingsView: View {
                 Task { await delete(habit) }
             }
         } message: { _ in
-            Text("This removes the habit from your Journal.")
+            Text("This removes the habit from your journal.")
         }
         .task { await store.load() }
     }

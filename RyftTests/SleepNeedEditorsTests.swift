@@ -72,7 +72,7 @@ extension MockSleepNeedStates {
     }
 }
 
-private let noAnswerWords = "RYFT didn't answer, so this may not have saved. Try again in a moment."
+private let noAnswerWords = "RYFT didn’t respond. Your change may not have been saved. Try again in a moment."
 private let offlineWords = "You're offline, so this wasn't saved. Try again when you're back online."
 private let serverErrorWords = "RYFT had a problem saving this, so it's back as it was. Try again in a moment."
 private let savedWords = "Saved. Past days keep their scores until you rescore them."
@@ -1143,7 +1143,7 @@ struct BodySettingsEditorHostedTests {
             try await w.settle()
             let notice = try #require(w.node(message, exactly: true))
             let value = try stepper(w)
-            let paragraph = try #require(w.node("Each night's sleep need starts from this baseline"))
+            let paragraph = try #require(w.node("RYFT uses this baseline to estimate how much sleep you need each night"))
             #expect(notice.frame.minY > value.frame.maxY && notice.frame.maxY < paragraph.frame.minY,
                     "under the value, above the paragraph: \(notice.frame) \(value.frame) \(paragraph.frame)")
             #expect(value.value == "7 hours 30 minutes" && editor.sleepBase == 450, "back to the saved value")
@@ -1530,7 +1530,7 @@ struct SleepNeedHostedTests {
             let labels = w.nodes().map(\.label)
             let order = ["Sleep need, 8 hours 18 minutes", "How it adds up", "Baseline, 7 hours 30 minutes",
                          "Strain, plus 20 minutes", "Sleep debt, plus 28 minutes",
-                         SleepNeedBreakdown(MockSleepNeedStates.need).spokenSentence, "Your baseline is yours to set",
+                         SleepNeedBreakdown(MockSleepNeedStates.need).spokenSentence, "You can set your own baseline.",
                          "Baseline sleep need"].map { label in labels.firstIndex { $0.hasPrefix(label) } ?? -1 }
             #expect(!order.contains(-1) && order == order.sorted(), "\(order) in \(labels)")
             let head = try #require(w.node("How it adds up", exactly: true))

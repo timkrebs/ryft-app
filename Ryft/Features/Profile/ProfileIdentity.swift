@@ -65,7 +65,7 @@ struct ProfileIdentity: Equatable, Sendable {
     /// The strain ring's sentence for VoiceOver.
     var spokenStrain: String {
         guard let strain else {
-            return String(localized: "No strain yet today.",
+            return String(localized: "No strain score yet today.",
                           comment: "Strain's caption under the unlit numeral, and Profile's identity row (VoiceOver): nothing has added strain so far today.")
         }
         return String(localized: "Strain today \(Fmt.strain(strain)) of 21.",

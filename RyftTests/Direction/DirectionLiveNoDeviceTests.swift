@@ -44,6 +44,35 @@ struct DirectionLiveNoDeviceTests {
         #expect(page.confidence != nil)
     }
 
+    @Test(arguments: ["en_GB", "de_DE"])
+    func savedCheckInAnnouncesRecoveryEstimateAndValue(language: String) async throws {
+        let rig = try Rig(now: berlin(9))
+        try setBerlinAccount(rig.state, api: rig.api)
+        await rig.checkIn.load()
+        let draft = try ratedDraft(rig.adapter)
+        try #require(await rig.save(draft))
+        let score = try #require(rig.checkIn.status?.recoveryScore)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = rig.checkIn.timeZone
+        let locale = Locale(identifier: language)
+        let adapter = DirectionLiveNoDevice(state: rig.state, checkIn: rig.checkIn, planner: rig.planner, locale: locale)
+        let page = try #require(adapter.readings(day: rig.clock.now(), calendar: calendar))
+        let german = language == "de_DE"
+        let today = DirectionNoDeviceToday(live: page)
+            .environment(\.locale, locale)
+            .environment(\.timeZone, calendar.timeZone)
+        try await HostedWindow.run(width: 375, height: 812, today) { window in
+            try await window.wait("the saved check-in names the estimate") {
+                window.nodes().contains { node in
+                    guard node.identifier == "direction.noDevice.readiness", node.frame.height >= 44 else { return false }
+                    let spoken = [node.label, node.value ?? ""].joined(separator: " ")
+                    return spoken.contains(german ? "Erholung" : "Recovery") && spoken.contains(german ? "Schätzung" : "Estimate")
+                        && spoken.contains(score.formatted(.number.locale(locale)))
+                }
+            }
+        }
+    }
+
     @Test(arguments: [nil, "23:00"] as [String?])
     func missingSleepTimesShowControlsAndAllowSaving(bedtime: String?) async throws {
         let rig = Rig()
@@ -189,7 +218,7 @@ struct DirectionLiveNoDeviceTests {
         try await HostedWindow.run(width: 393, height: 852, page) { window in
             try await window.wait("On-device sleep disclosure") {
                 window.nodes().contains { $0.identifier == "direction.sleep.localOnly"
-                    && $0.label.contains("This night stays on this iPhone and isn’t synced.") }
+                    && $0.label.contains("This sleep entry stays on this iPhone. RYFT won’t sync it.") }
             }
         }
     }
@@ -276,10 +305,10 @@ struct DirectionLiveNoDeviceTests {
         try await HostedWindow.run(width: 393, height: 852, view(before)) { window in
             @MainActor func node(_ id: String) -> HostedWindow.Node? { window.nodes().first { $0.identifier == id } }
             try await window.wait("the plain Recovery card") {
-                node("direction.today.recovery")?.label.contains("No night data") == true
+                node("direction.today.recovery")?.label.contains("No score yet") == true
             }
             let recovery = try #require(node("direction.today.recovery"))
-            let instruction = needsCheckIn ? "Wear your device tonight, or check in for an estimate." : "Wear your device tonight."
+            let instruction = needsCheckIn ? "Wear your device tonight or check in for an estimate." : "Wear your device tonight."
             #expect(recovery.label.contains(instruction) && !recovery.label.contains("%"))
             #expect(recovery.traits.contains(.button) && recovery.frame.height >= 44)
             try #require(recovery.activate())
@@ -310,8 +339,8 @@ struct DirectionLiveNoDeviceTests {
                 node("direction.today.recovery")?.label.contains(String(estimate)) == true && node("direction.today.checkIn.saved") != nil
             }
             let estimatedRecovery = try #require(node("direction.today.recovery"))
-            #expect(estimatedRecovery.label.contains("Estimate"))
-            #expect(estimatedRecovery.label.contains("From your check-in, last night and recent training."))
+            #expect(estimatedRecovery.label.range(of: #"\bEstimate\b"#, options: .regularExpression) != nil)
+            #expect(estimatedRecovery.label.contains("Estimated from your check-in and sleep times."))
             #expect(!estimatedRecovery.label.contains("Range"))
             #expect(node("direction.today.sleep")?.label.contains("No sleep recorded") == true)
             try #require(estimatedRecovery.activate())
@@ -319,9 +348,9 @@ struct DirectionLiveNoDeviceTests {
             window.host.rootView = AnyView(view(saved, detail: true))
             try await window.wait("Recovery detail shows the same estimate") {
                 let label = node("direction.detail.recoveryDetail")?.label ?? ""
-                return label.contains("Estimate") && label.contains(String(estimate))
-                    && label.contains("From your check-in, last night and recent training.")
-                    && !label.contains("No night data") && !label.contains("check in for an estimate")
+                return label.range(of: #"\bEstimate\b"#, options: .regularExpression) != nil && label.contains(String(estimate))
+                    && label.contains("Estimated from your check-in and sleep times.")
+                    && !label.contains("No score yet") && !label.contains("check in for an estimate")
             }
         }
         rig.clock.advance(by: .seconds(86_400))
@@ -494,7 +523,7 @@ struct DirectionLiveNoDeviceTests {
         try await HostedWindow.run(width: 393, height: 852, detail) { window in
             try await window.wait("Recovery without a night") {
                 window.nodes().contains {
-                    $0.identifier == "direction.detail.recoveryDetail" && $0.label.contains("No night data")
+                    $0.identifier == "direction.detail.recoveryDetail" && $0.label.contains("No score yet")
                         && $0.label.contains("Wear your device tonight.")
                         && !$0.label.contains("%") && !$0.label.contains("Calibrating")
                 }
@@ -571,6 +600,27 @@ extension DirectionLiveNoDeviceTests {
         draft.quality = 6
         draft.freshness = 8
         return draft
+    }
+
+    @Test(arguments: ["en_GB", "de_DE"])
+    func enteredNightWithoutARecoveryScore(language: String) async throws {
+        let rig = try morning()
+        try addNight(rig)
+        await rig.checkIn.load()
+        let locale = Locale(identifier: language)
+        let adapter = DirectionLiveNoDevice(state: rig.state, checkIn: rig.checkIn, planner: rig.planner, locale: locale)
+        let page = try #require(adapter.readings(day: rig.clock.now(), calendar: Berlin.calendar))
+        try #require(page.night?.minutes == 300 && page.readiness == nil && page.confidence == nil)
+        let today = DirectionNoDeviceToday(live: page)
+            .environment(\.locale, locale)
+            .environment(\.timeZone, Berlin.calendar.timeZone)
+        try await HostedWindow.run(width: 375, height: 812, today) { window in
+            let expected = language == "de_DE" ? "Noch kein Wert" : "No score yet"
+            try await window.wait("entered sleep alongside an unavailable recovery score") {
+                let nodes = window.nodes()
+                return nodes.contains { $0.label.contains(expected) } && nodes.contains { $0.identifier == "direction.noDevice.sleep" }
+            }
+        }
     }
 
     @Test func enteredNightFeedsTheCheckIn() async throws {
@@ -812,6 +862,16 @@ extension DirectionLiveNoDeviceTests {
         }
     }
 
+    private static let enteredTimesNotice = "With your consent, the sleep times you entered go to your RYFT account when your saved check-in syncs."
+
+    @Test(arguments: ["en_GB", "de_DE"])
+    func enteredTimesDisclosureRequiresConsentAndSync(language: String) {
+        let notice = DirectionUnwiredNotice.localized("times_from_added_sleep", locale: Locale(identifier: language))
+        #expect(notice == (language == "de_DE"
+            ? "Mit deiner Einwilligung sendet RYFT die eingetragenen Schlafzeiten beim Sync deines gespeicherten Check-ins an dein Konto."
+            : Self.enteredTimesNotice))
+    }
+
     @Test func enteredNightTimesAreVisibleAndNamed() async throws {
         let rig = try morning()
         rig.api.recoveryStatusOverride = RecoveryStatus(date: rig.checkIn.ringDay, source: .none, confidence: nil, recoveryScore: nil,
@@ -819,10 +879,10 @@ extension DirectionLiveNoDeviceTests {
                                                        suggestionBasis: .expectedBedtime)
         await rig.checkIn.load()
         let suggested = try #require(rig.adapter.makeCheckIn())
-        try await checkDial(suggested, bed: 22 * 60 + 30, wake: 7 * 60 + 30, source: "Suggested times. Check before saving.")
+        try await checkDial(suggested, bed: 22 * 60 + 30, wake: 7 * 60 + 30, source: "These times are suggestions. Check them before saving.")
         try addNight(rig)
         let manual = try ratedDraft(rig.adapter)
-        try await checkDial(manual, bed: 60, wake: 6 * 60, source: "From the sleep you added. Saving sends these times with your check-in.")
+        try await checkDial(manual, bed: 60, wake: 6 * 60, source: Self.enteredTimesNotice)
 
         manual.bed = 22 * 60
         manual.wake = 8 * 60

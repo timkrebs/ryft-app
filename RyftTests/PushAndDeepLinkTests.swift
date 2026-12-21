@@ -530,6 +530,48 @@ struct NotificationSettingsViewModelTests {
         model = NotificationSettingsViewModel(state: state, push: PushRegistrar(env: env))
     }
 
+    @Test(arguments: ["en", "de"])
+    func notificationSettingsWording(_ language: String) throws {
+        let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
+        let bundle = try #require(Bundle(path: path))
+        let german = language == "de"
+        let locale = Locale(identifier: german ? "de_DE" : "en_GB")
+        func text(_ key: String) -> String {
+            bundle.localizedString(forKey: key, value: german ? "MISSING" : key, table: nil)
+        }
+
+        let morning = text("Morning summary")
+        let workout = text("Workout summary")
+        #expect(morning == (german ? "Morgenübersicht" : "Morning summary"))
+        #expect(workout == (german ? "Trainingsübersicht" : "Workout summary"))
+        #expect(bundle.localizedString(forKey: "morning_summary", value: nil, table: "Direction") == morning)
+        #expect(bundle.localizedString(forKey: "workout_summary", value: nil, table: "Direction") == workout)
+        let records = text("When you set a personal record and Workout summary is off.")
+        #expect(records == (german ? "Bei einer neuen Bestleistung, wenn die \(workout) ausgeschaltet ist."
+                            : "When you set a personal record and \(workout) is off."))
+        let summary = text("Once strain is calculated for your first strength workout of the day and for each synced activity.")
+        #expect(summary == (german ? "Nach der ersten Krafteinheit des Tages und jeder synchronisierten Aktivität, sobald RYFT die Belastung berechnet hat."
+                            : "Once strain is calculated for your first strength workout of the day and for each synced activity."))
+        if Bundle.main.preferredLocalizations.first == language {
+            #expect(NotificationSettingsViewModel.title(.morningScore, locale: locale) == morning)
+            #expect(NotificationSettingsViewModel.title(.sessionScored, locale: locale) == workout)
+            #expect(NotificationSettingsViewModel.detail(.sessionScored, locale: locale) == summary)
+            #expect(NotificationSettingsViewModel.detail(.pr, locale: locale) == records)
+        }
+
+        let exceptions = text("Quiet hours don’t affect bedtime or wake-up alerts. Your morning summary may arrive afterwards.")
+        #expect(exceptions == (german
+            ? "Die Ruhezeiten gelten nicht für die Erinnerung ans Schlafengehen und den Wecker. Die Morgenübersicht kann danach eintreffen."
+            : "Quiet hours don’t affect bedtime or wake-up alerts. Your morning summary may arrive afterwards."))
+        let quiet = text("We’ll remind you at %@, when quiet hours end.")
+        #expect(String(format: quiet, locale: locale, "07:00") == (german ? "Deine Ruhezeit endet um 07:00. Dann erinnern wir dich."
+            : "We’ll remind you at 07:00, when quiet hours end."))
+        let lead = text("RYFT reminds you %lld\u{00A0}min before bedtime. The reminder adjusts as your bedtime changes.")
+        #expect(String(format: lead, locale: locale, Int64(30)) == (german
+            ? "RYFT erinnert dich 30 Minuten vor deiner Schlafenszeit. Die Uhrzeit passt sich deinem Tag an."
+            : "RYFT reminds you 30\u{00A0}min before bedtime. The reminder adjusts as your bedtime changes."))
+    }
+
     @Test func aToggleIsSavedAndKeptOnTheUser() async {
         #expect(model.isOn(.pr))
         await model.set(.pr, on: false)

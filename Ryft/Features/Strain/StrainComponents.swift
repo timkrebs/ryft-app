@@ -119,7 +119,7 @@ struct StrainHeroView: View {
     let key: String
     var numeralStyle: DotNumeral.Style = .dots
     /// The numeral's VoiceOver label while there is no strain ("Loading this day", a workout's "No strain"); nil: the
-    /// caption's sentence ("No strain recorded for this day."), or hidden without one (the failure's message speaks).
+    /// caption's sentence ("No strain score for this day."), or hidden without one (the failure's message speaks).
     var pendingLabel: String?
     /// `strain` (the screen) or `workout`: the identifiers' prefix.
     var identifierPrefix = "strain"

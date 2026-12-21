@@ -2016,7 +2016,7 @@ struct NumberedStep: View {
 
 #Preview("Inline message · action", traits: .sizeThatFitsLayout) {
     DarkPreview {
-        InlineMessage(message: "Your night hasn't reached Apple Health yet. Open Garmin Connect to sync it.", systemImage: "moon.zzz",
+        InlineMessage(message: "Last night’s sleep data isn’t in Apple Health yet. Open Garmin Connect to sync.", systemImage: "moon.zzz",
                       caption: "Last data from Garmin Connect: Wed 23:24", action: ("Garmin Connect in the App Store", {}))
     }
 }

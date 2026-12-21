@@ -130,7 +130,7 @@ struct SignedOutOnboardingShotsTests {
             Screen(name: "a-10-about-you-saved", view: AnyView(OnboardingStepPreview(step: .aboutYou, saved: true)),
                    ready: "Maximum heart rate"),
             // A change of the baseline that never heard back once its sheet had gone: the notice under the card.
-            Screen(name: "a-10-about-you-missed", view: AnyView(AboutYouMissedSavePreview()), ready: "RYFT didn't answer"),
+            Screen(name: "a-10-about-you-missed", view: AnyView(AboutYouMissedSavePreview()), ready: "RYFT didn’t respond"),
             Screen(name: "a-11-apple-health", view: AnyView(HealthPermissionView()), ready: "Connect Apple Health"),
             Screen(name: "a-11-apple-health-busy", view: AnyView(HealthPermissionView(showsBusy: true)), ready: "Connect Apple Health"),
             Screen(name: "a-12-wear",

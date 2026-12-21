@@ -96,22 +96,19 @@ enum DirectionLoadingMetrics {
                 .init(253, 161, 65, 23, 11.5), .init(327, 163, 20, 20, 10),
             ]),
         ])),
+        // Three shortcut tiles since owner D12 removed "AI log": the frame's 365 pt row and 8 pt gaps, marks centred.
         .init(gap: 10, height: 78, content: .cards([
             // Scan
-            .init(14, 85.25, 20, marks: [
-                .init(31.6, 16, 22, 22, 11), .init(28.1, 51, 25, 9, 4.5),
+            .init(14, 116.33, 20, marks: [
+                .init(47.17, 16, 22, 22, 11), .init(45.67, 51, 25, 9, 4.5),
             ]),
             // Search
-            .init(107.25, 85.25, 20, marks: [
-                .init(31.6, 16, 22, 22, 11), .init(22.6, 51, 34, 9, 4.5),
+            .init(138.33, 116.33, 20, marks: [
+                .init(47.17, 16, 22, 22, 11), .init(41.17, 51, 34, 9, 4.5),
             ]),
             // Add food
-            .init(200.5, 85.25, 20, marks: [
-                .init(31.6, 16, 22, 22, 11), .init(16.6, 51, 45, 9, 4.5),
-            ]),
-            // AI log
-            .init(293.75, 85.25, 20, marks: [
-                .init(31.6, 16, 22, 22, 11), .init(26.6, 51, 28, 9, 4.5),
+            .init(262.67, 116.33, 20, marks: [
+                .init(47.17, 16, 22, 22, 11), .init(35.67, 51, 45, 9, 4.5),
             ]),
         ])),
     ]

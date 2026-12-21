@@ -69,7 +69,7 @@ struct DirectionLiveCatchUpTests {
         let statusDay = matchesToday ? day : "2026-08-06"
         state.setSyncStatus(status(scoring: scoring, statusDay: statusDay), askedAt: shownAt)
         let inputs = DirectionLiveInputs(state: state, trackers: [], online: true, sync: sync)
-        let message = scoring == .pending ? "Updating your scores" : "Waiting for last night’s sleep"
+        let message = scoring == .pending ? "Updating your scores" : "Waiting for last night’s sleep data"
         let tab = todayTab(todayData(), catchUp: inputs.content.catchUp, pending: inputs.todayPending)
             .environment(\.directionSyncHeader, DirectionSyncHeader(line: .upToDate))
         try await HostedWindow.run(width: 393, height: 852, tab) { window in
@@ -91,7 +91,7 @@ struct DirectionLiveCatchUpTests {
     func withoutValuesPendingAndWaitingStayDistinct(pending: DirectionTodayPending) async throws {
         let utc = try #require(TimeZone(secondsFromGMT: 0))
         let scoring = "Updating your scores"
-        let waiting = "Waiting for last night’s sleep"
+        let waiting = "Waiting for last night’s sleep data"
         let expected = pending == .scoring ? scoring : waiting
         let tab = todayTab(todayData(), locale: Locale(identifier: "en_GB"), pending: pending)
             .environment(\.directionSyncHeader, staleHeader(.scoresPending))
@@ -218,7 +218,7 @@ struct DirectionLiveCatchUpTests {
         let line = DirectionLiveSyncLine.derive(state: home.actualState, lastSync: home.lastSync, online: true, working: home.runInFlight,
                                                 unconfirmedUpload: home.hasUnconfirmedUpload && !home.scoresTakingLonger, readFailed: false)
         let label = line?.banner.map { DirectionCatchUpBanner.spokenLabel($0, locale: Locale(identifier: "en_GB"), timeZone: utc, now: clock.now()) }
-        #expect(label != "Scores are taking longer than usual")
+        #expect(label != "Your scores are taking longer than usual")
     }
 
     @Test(arguments: [true, false])

@@ -631,7 +631,7 @@ struct DirectionLiveProfileTests {
         let page = try #require(rig.input().live)
         let switches = page.notifications.categories.filter { $0.isOn != nil }.map(\.id)
         #expect(switches == (reminders ? [NotificationCategory.syncStale.rawValue] : []))
-        #expect(page.notifications.note == "Notifications are being rolled out")
+        #expect(page.notifications.note == "We’re rolling out notifications gradually")
         #expect(page.notificationsEnabled == reminders)
     }
 
@@ -766,6 +766,11 @@ struct DirectionLiveProfileTests {
         for category in flagOffNotifications.shownCategories {
             let item = try #require(live.notifications.categories.first { $0.id == category.rawValue })
             #expect(item.isOn?.wrappedValue == flagOffNotifications.isOn(category))
+            switch category {
+            case .morningScore: #expect(item.detail == "When your daily overview is ready")
+            case .sessionScored: #expect(item.detail == "When your workout summary is ready")
+            default: #expect(item.detail == NotificationSettingsViewModel.detail(category, locale: rig.locale))
+            }
         }
     }
 

@@ -47,7 +47,7 @@ enum JournalLayout {
 
 // MARK: - Today's card
 
-/// Today → Journal: "How was yesterday?" until yesterday is answered, then "Yesterday" and the answers. Hidden while the journal
+/// Today → Journal: "How did yesterday go?" until yesterday is answered, then "Yesterday" and the answers. Hidden while the journal
 /// isn't live (M5).
 struct JournalCard: View {
     let store: JournalStore
@@ -127,11 +127,11 @@ struct JournalCardBody: View {
                     .foregroundStyle(Theme.Ryft.ink)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                Text("How was yesterday?")
+                Text("How did yesterday go?")
                     .ryftType(.body)
                     .foregroundStyle(Theme.Ryft.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("A few taps, and RYFT shows how your habits change the morning after.")
+                Text("Take a moment to fill in your journal. Over time, you may start to spot patterns.")
                     .ryftType(.bodySmall)
                     .foregroundStyle(Theme.Ryft.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -159,11 +159,11 @@ struct JournalCardBody: View {
                     .foregroundStyle(Theme.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                Text("How was yesterday?")
+                Text("How did yesterday go?")
                     .font(.ryft(.callout))
                     .foregroundStyle(Theme.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("A few taps, and RYFT shows how your habits change the morning after.")
+                Text("Take a moment to fill in your journal. Over time, you may start to spot patterns.")
                     .font(.ryft(.caption))
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -352,7 +352,7 @@ struct JournalSheetBody: View {
     var actions = JournalSheetActions()
 
     static var noHabitsMessage: String {
-        String(localized: "Choose habits in Profile → Journal.",
+        String(localized: "Choose your habits in Profile → Journal.",
                comment: "Journal sheet: no habit is chosen yet; a button to Profile → Journal follows.")
     }
 
@@ -460,7 +460,7 @@ struct JournalSheetBody: View {
         }
     }
 
-    /// "Choose habits in Profile → Journal." and the pill that opens it.
+    /// "Choose your habits in Profile → Journal." and the pill that opens it.
     private var noHabits: some View {
         VStack(alignment: .leading, spacing: JournalLayout.noHabitsGap) {
             Text(verbatim: Self.noHabitsMessage)
@@ -470,7 +470,7 @@ struct JournalSheetBody: View {
                 .accessibilityIdentifier("journal.noHabits")
             PillButton(Text("Choose habits", comment: "Journal sheet, no habits chosen: opens Profile → Journal."),
                        style: .secondary, action: actions.chooseHabits)
-                .accessibilityHint(Text("Opens the Journal page in Profile",
+                .accessibilityHint(Text("Opens Journal in Profile",
                                         comment: "VoiceOver hint of the Journal sheet's Choose habits button."))
                 .accessibilityIdentifier("journal.chooseHabits")
         }

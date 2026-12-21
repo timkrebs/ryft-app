@@ -237,8 +237,8 @@ final class NotificationSettingsViewModel {
 
     static func title(_ category: NotificationCategory, locale: Locale = .autoupdatingCurrent) -> String {
         switch category {
-        case .morningScore: return String(localized: "Morning score", locale: locale)
-        case .sessionScored: return String(localized: "Workout scored", locale: locale)
+        case .morningScore: return String(localized: "Morning summary", locale: locale)
+        case .sessionScored: return String(localized: "Workout summary", locale: locale)
         case .pr: return String(localized: "Records", locale: locale)
         case .syncStale: return String(localized: "No new data", locale: locale)
         case .coachGuardrail: return String(localized: "Plan changes", locale: locale)
@@ -249,16 +249,16 @@ final class NotificationSettingsViewModel {
     static func detail(_ category: NotificationCategory, locale: Locale = .autoupdatingCurrent) -> String {
         switch category {
         case .morningScore:
-            return String(localized: "When today's recovery is scored after a night's sleep, once a day.", locale: locale)
+            return String(localized: "Once a day when your recovery score is ready, or later if sleep data is still missing.", locale: locale)
         case .sessionScored:
-            return String(localized: "When a logged strength session is scored, the first one each day.", locale: locale)
+            return String(localized: "Once strain is calculated for your first strength workout of the day and for each synced activity.", locale: locale)
         case .pr:
-            return String(localized: "When a session sets a record and Workout scored is off.", locale: locale)
+            return String(localized: "When you set a personal record and Workout summary is off.", locale: locale)
         case .syncStale:
-            return String(localized: "When no heart rate or steps arrived for 20\u{00A0}hours, between 09:00 and 21:00.", locale: locale)
+            return String(localized: "Between 09:00 and 21:00 if there’s been no new heart rate or step data for 20 hours.", locale: locale)
         case .coachGuardrail:
             // Quiet hours win (owner, 2026-12-04): nothing here promises a later delivery.
-            return String(localized: "When today's plan changes because of your fuel. Not sent during quiet hours.", locale: locale)
+            return String(localized: "When RYFT adjusts today’s plan based on your energy intake. You won’t get this notification during quiet hours.", locale: locale)
         }
     }
 

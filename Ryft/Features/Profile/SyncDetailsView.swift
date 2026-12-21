@@ -28,7 +28,7 @@ struct SyncDetailsView: View {
         SubpageScaffold(Text("Sync details"), navigation: placement.navigation, isSheet: placement.isSheet) {
             VStack(alignment: .leading, spacing: GroupedListSpec.groupSpacing) {
                 if model.isOffline {
-                    InlineMessage(message: String(localized: "Offline — will sync when back"), systemImage: "wifi.slash",
+                    InlineMessage(message: String(localized: "Offline · Will sync when you’re back online"), systemImage: "wifi.slash",
                                   announces: false, readsAsOne: true)
                         .accessibilityIdentifier("syncDetails.offline")
                 }
@@ -242,7 +242,7 @@ struct SyncDetailsView: View {
 
     private var actionsFooter: Text {
         guard model.isOffline else { return SyncDetailsView.diagnosticsNote }
-        return Text("You're offline. Syncing again works when you're back online.",
+        return Text("You’re offline. Try syncing again when you’re back online.",
                     comment: "Sync details: under the actions while offline; Sync last 3 days again and Full resync are disabled.")
             + Text(verbatim: " ") + SyncDetailsView.diagnosticsNote
     }

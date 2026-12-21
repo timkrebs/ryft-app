@@ -51,18 +51,18 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ausgangswerte"
+            "value" : "Basiswerte"
           }
         }
       }
     },
-    "Baselines %lld of %lld" : {
+    "Baselines · %lld of %lld" : {
       "comment" : "Widget, the small orbit's caption while the baselines count: nights counted of the nights the baselines need, e.g. Baselines 3 of 7. Keep the no-break spaces.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ausgangswerte: %1$lld von %2$lld"
+            "value" : "Basiswerte · %1$lld von %2$lld"
           }
         }
       }
@@ -72,7 +72,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ins Bett bis %@"
+            "value" : "Bis %@ ins Bett"
           }
         }
       }
@@ -87,12 +87,12 @@
         }
       }
     },
-    "Last readiness %lld." : {
+    "Last readiness score %lld." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Letzte Tagesform: %lld."
+            "value" : "Letzte Tagesform %lld."
           }
         }
       }
@@ -222,12 +222,12 @@
         }
       }
     },
-    "Scoring your night…" : {
+    "Analysing your sleep…" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Nacht wird ausgewertet …"
+            "value" : "RYFT wertet deinen Schlaf aus …"
           }
         }
       }
@@ -327,32 +327,32 @@
         }
       }
     },
-    "Today's readiness, or how far scoring your night is." : {
+    "Shows your readiness or the progress of your sleep analysis." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zeigt deine Tagesform oder den Stand der Nachtauswertung."
+            "value" : "Zeigt deine Tagesform oder den Fortschritt der Schlafauswertung."
           }
         }
       }
     },
-    "Waiting for last night" : {
+    "Waiting for sleep data" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wartet auf die letzte Nacht"
+            "value" : "Warten auf Schlafdaten"
           }
         }
       }
     },
-    "Your alarm rings again" : {
+    "Your alarm will ring again" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein Wecker klingelt erneut"
+            "value" : "Dein Wecker klingelt noch einmal"
           }
         }
       }

@@ -186,7 +186,7 @@ struct DirectionLiveJournalTests {
         let model = adapter.makeModel()
         try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, page(adapter, model: model, rig: rig)) { window in
             try await window.wait("offline day") { node("retry", in: window)?.isEnabled == true }
-            #expect(window.node("This journal day isn’t on this iPhone yet.", exactly: true) != nil)
+            #expect(window.node("This day’s journal entries aren’t on this iPhone yet.", exactly: true) != nil)
             #expect(node("save", in: window)?.isEnabled == false && node("choose", in: window) == nil)
             #expect(!window.nodes().contains { $0.label == MockJournal.behaviors.first?.name })
         }

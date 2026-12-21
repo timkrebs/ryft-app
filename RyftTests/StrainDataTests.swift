@@ -308,7 +308,7 @@ struct StrainStateTests {
         let board = StrainBoard(detail: detail(strain: nil), score: nil, prior: [], split: nil, isLoading: false, failure: nil)
         #expect(board.look == .loaded)
         #expect(board.hero.numeral == nil)
-        #expect(board.hero.caption == "No strain recorded for this day.")
+        #expect(board.hero.caption == "No strain score for this day.")
         #expect(board.stepsText == Fmt.integer(9_412))
     }
 
@@ -333,7 +333,7 @@ struct StrainStateTests {
         #expect(final.zonesMissing == .sentence(StrainBoard.noZonesSentence) && final.lacksZones)
 
         let today = board(.today)
-        #expect(today.hero.caption == "No strain yet today.")
+        #expect(today.hero.caption == "No strain score yet today.")
         #expect(today.zonesMissing == .sentence("No heart-rate zones yet today.") && today.lacksZones)
 
         let pending = board(.pending)

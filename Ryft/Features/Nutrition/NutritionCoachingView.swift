@@ -445,7 +445,7 @@ enum NutritionCoachingLabels {
             if reasons.contains(belowUsual) { return reason(belowUsual) }
             if reasons.contains(lowRatings) { return reason(lowRatings) }
             if key == "LOW_RECOVERY_UNEXPLAINED" {
-                return String(localized: "Your recovery was below your usual range.",
+                return String(localized: "Your recovery was lower than usual.",
                               comment: "Coaching detail for a lower recovery reading without a check-in drop reason.")
             }
             return String(localized:

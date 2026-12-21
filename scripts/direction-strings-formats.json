@@ -321,13 +321,13 @@
       "en": "82 % · a good day for a hard session.",
       "de": "82 % · guter Tag für eine harte Einheit."
     },
-    "en": "%1$lld %% · a good day for a hard session.",
-    "de": "%1$lld %% · guter Tag für eine harte Einheit.",
+    "en": "%1$lld %% · A good day to push a little harder.",
+    "de": "%1$lld %% · Heute kannst du etwas intensiver trainieren.",
     "arguments": [
       {
         "name": "readiness",
         "type": "lld",
-        "meaning": "Locale-formatted readiness"
+        "meaning": "Example recovery percentage, without the percent sign"
       }
     ]
   },
@@ -489,8 +489,8 @@
       "en": "Couldn’t update · data from 07:12",
       "de": "Nicht aktualisiert · Daten von 07:12"
     },
-    "en": "Couldn’t update · data from %1$@",
-    "de": "Nicht aktualisiert · Daten von %1$@",
+    "en": "Couldn’t update · Last updated %1$@",
+    "de": "Nicht aktualisiert · Stand %1$@",
     "arguments": [
       {
         "name": "time",
@@ -505,8 +505,8 @@
       "en": "Eaten 1,845 · Used 2,382",
       "de": "Gegessen 1.845 · Verbraucht 2.382"
     },
-    "en": "Eaten %1$@ · Used %2$@",
-    "de": "Gegessen %1$@ · Verbraucht %2$@",
+    "en": "Intake %1$@ · Burned %2$@",
+    "de": "Aufgenommen %1$@ · Verbraucht %2$@",
     "arguments": [
       {
         "name": "intake",
@@ -588,8 +588,8 @@
       "en": "In bed by 22:50 for a full night.",
       "de": "Bis 22:50 im Bett für eine volle Nacht."
     },
-    "en": "In bed by %1$@ for a full night.",
-    "de": "Bis %1$@ im Bett für eine volle Nacht.",
+    "en": "A %1$@ bedtime gives you time for a full night’s sleep.",
+    "de": "Wenn du um %1$@ ins Bett gehst, bleibt genug Zeit zum Schlafen.",
     "arguments": [
       {
         "name": "time",
@@ -1015,8 +1015,8 @@
       "en": "Recommended for a 07:10 wake-up.",
       "de": "Empfohlen fürs Aufstehen um 07:10."
     },
-    "en": "Recommended for a %1$@ wake-up.",
-    "de": "Empfohlen fürs Aufstehen um %1$@.",
+    "en": "Based on your wake-up time of %1$@.",
+    "de": "Passend zu deiner Aufstehzeit um %1$@.",
     "arguments": [
       {
         "name": "time",
@@ -1077,8 +1077,8 @@
       "en": "Recovery appears after 7 nights.",
       "de": "Erholung erscheint nach 7 Nächten."
     },
-    "en": "Recovery appears after %#@nights@.",
-    "de": "Erholung erscheint nach %#@nights@.",
+    "en": "You’ll see your recovery score after %#@nights@.",
+    "de": "Nach %#@nights@ siehst du deinen Erholungswert.",
     "arguments": [
       {
         "name": "nights",
@@ -1298,8 +1298,8 @@
       "en": "Trying again in 30 seconds. You stay signed in.",
       "de": "Neuer Versuch in 30 Sekunden. Du bleibst angemeldet."
     },
-    "en": "Trying again in %#@seconds@. You stay signed in.",
-    "de": "Neuer Versuch in %#@seconds@. Du bleibst angemeldet.",
+    "en": "RYFT will try again in %#@seconds@. You’ll stay signed in.",
+    "de": "RYFT versucht es in %#@seconds@ erneut. Du bleibst angemeldet.",
     "arguments": [
       {
         "name": "seconds",
@@ -1340,8 +1340,8 @@
       "en": "Updating · last synced 07:12",
       "de": "Aktualisiere · letzter Sync 07:12"
     },
-    "en": "Updating · last synced %1$@",
-    "de": "Aktualisiere · letzter Sync %1$@",
+    "en": "Updating · Last synced %1$@",
+    "de": "Aktualisierung läuft · Letzter Sync %1$@",
     "arguments": [
       {
         "name": "time",
@@ -1398,8 +1398,8 @@
       "en": "Your scores sharpen over your first 7 nights.",
       "de": "Deine Scores schärfen sich in 7 Nächten."
     },
-    "en": "Your scores sharpen over your first %#@nights@.",
-    "de": "Deine Scores schärfen sich in %#@nights@.",
+    "en": "After %#@nights@, RYFT knows more about your usual range.",
+    "de": "Nach %#@nights@ kennt RYFT deine üblichen Werte besser.",
     "arguments": [
       {
         "name": "nights",

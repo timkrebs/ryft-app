@@ -60,7 +60,7 @@ struct DirectionLiveReport: View {
         case .rateLimited?:
             String(localized: "You've reached today's limit of 10 reports. Your message is kept; try again tomorrow.", locale: locale)
         case .rejected?: String(localized: "RYFT couldn't take this report. Copy your message and try again later.", locale: locale)
-        case .saveFailed?: String(localized: "Couldn't save your report. Copy it and try again later.", locale: locale)
+        case .saveFailed?: String(localized: "Couldn’t save your report. Copy it and try again later.", locale: locale)
         case .signedOut?: String(localized: "You're signed out, so this report can't be sent. Your message is kept.", locale: locale)
         case .sent?, .queued?, nil: nil
         }

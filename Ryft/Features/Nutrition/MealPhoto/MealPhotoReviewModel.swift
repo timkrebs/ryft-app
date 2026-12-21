@@ -244,7 +244,7 @@ final class MealPhotoReviewModel {
     }
 
     var saveFailureMessage: LocalizedStringResource {
-        "Couldn't save this meal. Your list is still here."
+        LocalizedStringResource("Couldn't save this meal. Your list is still here.", defaultValue: "Couldn’t save your meal. You still have your list.")
     }
 
     func chooseCandidate(_ foodID: UUID, for rowID: UUID) {

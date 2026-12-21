@@ -319,35 +319,35 @@ enum SyncStalePlan {
 /// Symbolic keys, as the server's `loc-key`s.
 enum ReminderCopy {
     static var journalTitle: String {
-        String(localized: "JOURNAL_REMINDER_TITLE", defaultValue: "How was yesterday?",
+        String(localized: "JOURNAL_REMINDER_TITLE", defaultValue: "How did yesterday go?",
                comment: "The journal reminder (a local notification, the morning after the day it asks about): its title. No habit names, no health values.")
     }
 
     static var journalBody: String {
         String(localized: "JOURNAL_REMINDER_BODY",
-               defaultValue: "A few taps, and RYFT shows how your habits change the morning after.",
-               comment: "The journal reminder's body: Today's journal card's sentence. No habit names.")
+               defaultValue: "Take a moment to fill in your journal. Over time, you may start to spot patterns.",
+               comment: "Body of the local journal reminder. No habit names.")
     }
 
     static var syncStaleTitle: String {
-        String(localized: "SYNC_STALE_LOCAL_1_TITLE", defaultValue: "Your data hasn't synced",
+        String(localized: "SYNC_STALE_LOCAL_1_TITLE", defaultValue: "It’s been a while since your last sync",
                comment: "The local \"not syncing\" notification (sync.stale.1, about 20 hours after the last successful sync, 09:00–21:00): its title.")
     }
 
     static var syncStaleBody: String {
         String(localized: "SYNC_STALE_LOCAL_1_BODY",
-               defaultValue: "Open RYFT to bring it up to date. Closing RYFT from the app switcher can stop background sync.",
+               defaultValue: "Open RYFT to update your data. Leave it running in the background so it can keep syncing.",
                comment: "The local \"not syncing\" notification's body (sync.stale.1). No hour count: it can fire 19 to about 30 hours after the last sync.")
     }
 
     static var syncStaleLaterTitle: String {
-        String(localized: "SYNC_STALE_LOCAL_2_TITLE", defaultValue: "Your data is still behind",
+        String(localized: "SYNC_STALE_LOCAL_2_TITLE", defaultValue: "Ready to catch up on your data?",
                comment: "The second local \"not syncing\" notification (sync.stale.2, about 72 hours after the last successful sync): its title.")
     }
 
     static var syncStaleLaterBody: String {
         String(localized: "SYNC_STALE_LOCAL_2_BODY",
-               defaultValue: "It's been about three days since RYFT last synced. Open RYFT to catch up on your scores.",
+               defaultValue: "It’s been about three days since your last sync. Open RYFT to update your data.",
                comment: "The second local \"not syncing\" notification's body (sync.stale.2).")
     }
 }

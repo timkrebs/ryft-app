@@ -54,7 +54,7 @@ struct DirectionTodayLayoutTests {
         let target = german ? "11,2 – 15,2" : "11.2 – 15.2"
         let caption = german ? "OPTIMALER BEREICH" : "OPTIMAL RANGE"
         let unavailable = german ? "Nicht verfügbar" : "Not available"
-        let noStages = german ? "Für diese Nacht sind keine Schlafphasen verfügbar" : "No sleep stages available for this night"
+        let noStages = german ? "Für diese Nacht fehlen die Schlafphasen" : "No sleep stages for this night"
         let locale = Locale(identifier: language)
         try await HostedWindow.run(width: viewport.width, height: viewport.height,
                                    page(data(strain: 12.4, target: 11.2...15.2)).environment(\.locale, locale)) { window in

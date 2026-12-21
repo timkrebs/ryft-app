@@ -107,7 +107,7 @@ struct DirectionWorkoutEarlierTests {
     @Test("None done: \"—\", spoken as no sets done")
     func noneDone() {
         let exercise = Self.exercise(0, sets: [Self.set(80, 8, checked: false), Self.set(nil, nil, checked: false)])
-        #expect(DirectionWorkoutEarlier.summary(exercise, locale: Self.english) == .init(text: "—", spoken: "No sets done", allDone: false))
+        #expect(DirectionWorkoutEarlier.summary(exercise, locale: Self.english) == .init(text: "—", spoken: "No sets completed yet", allDone: false))
     }
 
     @Test("Some done: only the done sets, ranges where they differ, no check")

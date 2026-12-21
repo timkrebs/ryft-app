@@ -115,7 +115,7 @@ struct SleepNightScoringTests {
         #expect(board.caption == waiting && board.spokenCaption == waiting, "\(state): \(board.caption)")
         #expect(board.clock == nil && board.numeralLabel == nil && board.ruler.value == nil, "no raw night: \(state)")
         #expect(board.ruler.zone == nil, "no need from a day without its night")
-        #expect(!board.caption.contains("being scored") && !board.caption.contains("No sleep"))
+        #expect(!board.caption.contains("analysing your sleep") && !board.caption.contains("No sleep"))
         #expect(vm.stepAnnouncement.hasSuffix(". \(waiting)"), "the announcement follows: \(vm.stepAnnouncement)")
     }
 

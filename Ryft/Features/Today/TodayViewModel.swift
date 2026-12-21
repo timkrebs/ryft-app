@@ -572,7 +572,7 @@ struct TodayContent {
     var pendingDetail: String {
         guard case .pending(let night) = hero else { return "" }
         if night.waitingForSleep, TodayStates.nightGap(facts) != nil { return "" }
-        if pendingIsStatic { return String(localized: "Your data is safe. RYFT will keep trying.") }
+        if pendingIsStatic { return String(localized: "Your data is saved. RYFT will try again.") }
         return night.detail
     }
 
@@ -781,7 +781,7 @@ enum SyncLine: Equatable {
         switch self {
         case .actionNeeded(.invite): return String(localized: "Action needed: enter your invite code")
         case .actionNeeded: return String(localized: "Action needed: agree to the privacy policy")
-        case .offline: return String(localized: "Offline — will sync when back")
+        case .offline: return String(localized: "Offline · Will sync when you’re back online")
         case .waitingForUnlock: return String(localized: "Waiting for you to unlock your iPhone")
         case .reading(let stream): return SyncActivity.reading(stream).text
         case .uploading(let records): return String(localized: "Uploading \(records.formatted()) readings")
@@ -866,11 +866,11 @@ struct WatchSyncHint: Equatable {
         if case .night(let gap) = kind {
             switch gap.kind {
             case .app:
-                return String(localized: "Your night hasn't reached Apple Health yet. Open \(gap.name) to sync it.")
+                return String(localized: "Last night’s sleep data isn’t in Apple Health yet. Open \(gap.name) to sync.")
             case .appleDevice:
-                return String(localized: "Your night hasn't reached Apple Health yet. Keep your Apple Watch near your iPhone so it syncs.")
+                return String(localized: "Last night’s sleep data isn’t in Apple Health yet. Keep your Apple Watch near your iPhone to sync.")
             case .unknown:
-                return String(localized: "Your night hasn't reached Apple Health yet.")
+                return String(localized: "Last night’s sleep data isn’t in Apple Health yet.")
             }
         }
         let time = calendar.isDate(since, inSameDayAs: now) ? Fmt.time(since, locale: locale) : Self.dayAndTime(since, locale: locale)
@@ -881,7 +881,7 @@ struct WatchSyncHint: Equatable {
         if isApp {
             return String(localized: "Nothing new from \(source) since \(time). Open the \(source) app to sync it to Apple Health.")
         }
-        return String(localized: "Nothing new from \(source) since \(time). Wear it and keep it near your iPhone so it syncs.")
+        return String(localized: "No new data from \(source) since \(time). Wear your device and keep it near your iPhone to sync.")
     }
 
     /// The night's data age, a real time with its day: "Last data from Garmin Connect: Wed 23:24".

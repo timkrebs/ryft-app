@@ -8,7 +8,7 @@ extension CoachRowContent {
     /// The account withdrew elsewhere. The Nutrition row can open consent without displaying any brief data.
     static func reviewConsent(locale: Locale) -> Self {
         let bundle = Bundle.strings(for: locale)
-        let kicker = String(localized: "coach.card.kicker", defaultValue: "Today's brief", bundle: bundle, locale: locale)
+        let kicker = String(localized: "coach.card.kicker", defaultValue: "Your daily brief", bundle: bundle, locale: locale)
         let review = String(localized: "coach.consent.review", defaultValue: "Review consent", bundle: bundle, locale: locale)
         let hint = String(localized: "coach.row.consent.hint", defaultValue: "Opens your consent", bundle: bundle, locale: locale)
         return Self(slice: .nutrition, kicker: kicker, value: Fmt.placeholder, unit: nil, ruler: nil, macros: [], noun: nil, tag: nil,
@@ -35,14 +35,14 @@ extension CoachBriefPresentation {
     /// second.
     private var rowKicker: String {
         brief.stale ? kicker
-            : String(localized: "coach.card.kicker.stance", defaultValue: "Today's brief\u{00A0}· \(stanceWord)", bundle: bundle,
+            : String(localized: "coach.card.kicker.stance", defaultValue: "Your daily brief\u{00A0}· \(stanceWord)", bundle: bundle,
                      locale: locale, comment: "Coach row: the kicker with the stance word, e.g. Today's brief · Ease.")
     }
 
     /// Said first: "Today's brief, Ease." or, stale, "From yesterday, Sunday 17 January."
     private var rowSpokenKicker: String {
         staleSpoken
-            ?? String(localized: "coach.row.kicker.a11y", defaultValue: "Today's brief, \(stanceWord).", bundle: bundle, locale: locale,
+            ?? String(localized: "coach.row.kicker.a11y", defaultValue: "Your daily brief, \(stanceWord).", bundle: bundle, locale: locale,
                       comment: "VoiceOver, coach row: said first; the stance word.")
     }
 

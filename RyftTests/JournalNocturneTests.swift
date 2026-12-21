@@ -153,7 +153,7 @@ struct JournalNocturneTests {
             #expect(states[off]?.canSave == false, "\(off)")
         }
         #expect(states[.readOnly]?.saveHint == "This day can't be changed any more.")
-        #expect(states[.noHabits]?.saveHint == "Choose habits in Profile → Journal.")
+        #expect(states[.noHabits]?.saveHint == "Choose your habits in Profile → Journal.")
         #expect(states[.loading]?.saveHint == "Available once this day has loaded.")
         #expect(states[.offlineUncached]?.saveHint == "This day's answers appear once you're online.")
     }
@@ -362,7 +362,7 @@ struct JournalNocturneTests {
             try await w.settle()
             let nodes = w.nodes()
             let sentence = try #require(nodes.first { $0.identifier == "journal.noHabits" })
-            #expect(sentence.label == "Choose habits in Profile → Journal.")
+            #expect(sentence.label == "Choose your habits in Profile → Journal.")
             let choose = try #require(nodes.first { $0.identifier == "journal.chooseHabits" })
             #expect(choose.label == "Choose habits" && choose.traits.contains(.button))
             #expect(choose.frame.height >= PillButton.minHeight - 0.5 && choose.frame.minY >= sentence.frame.maxY)
@@ -553,7 +553,8 @@ struct JournalNocturneTests {
                 #expect(nodes.filter { $0.frame.intersects(card.frame) }.count == 1, "one element: \(nodes.map(\.label))")
                 #expect(card.traits.contains(.button) && card.hint == "Opens the journal")
                 if summary == nil {
-                    #expect(card.label.hasPrefix("How was yesterday?") && card.label.hasSuffix("Answer"), "\(card.label)")
+                    #expect(card.label.hasPrefix("How did yesterday go?") && card.label.hasSuffix("Answer"), "\(card.label)")
+                    #expect(card.label.contains("Take a moment to fill in your journal. Over time, you may start to spot patterns."))
                 } else {
                     #expect(card.label.hasPrefix("Yesterday") && card.label.hasSuffix("Edit"), "\(card.label)")
                 }

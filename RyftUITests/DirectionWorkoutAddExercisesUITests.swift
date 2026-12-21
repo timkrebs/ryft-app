@@ -184,7 +184,7 @@ final class DirectionWorkoutAddExercisesUITests: XCTestCase {
         tap("direction.workout.minimise")
         let pill = element("direction.workout.runningPill")
         XCTAssertTrue(pill.waitForExistence(timeout: 10))
-        XCTAssertTrue(pill.label.hasPrefix("Workout läuft"), pill.label)
+        XCTAssertTrue(pill.label.hasPrefix("Training läuft"), pill.label)
         XCTAssertGreaterThanOrEqual(pill.frame.height, 52)
         assertOnScreen(pill)
         shot("4-pill")

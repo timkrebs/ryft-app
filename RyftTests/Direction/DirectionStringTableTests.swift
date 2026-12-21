@@ -229,7 +229,7 @@ struct DirectionStringTableTests {
         #expect(exported.isDisjoint(with: prototype))
         let formats = try json("scripts/direction-strings-formats.json")
         let dropped: Set<String> = [
-            "activity_search_sample", "avatar_initials", "profile_device_id", "profile_name", "profile_sources",
+            "activity_search_sample", "ai_log", "avatar_initials", "profile_device_id", "profile_name", "profile_sources",
             "sample_email", "sample_time_zone", "sat_dec_12", "sign_in_providers",
         ]
         let sources = exported.union(prototype)
@@ -243,9 +243,79 @@ struct DirectionStringTableTests {
         #expect(catalog["sourceLanguage"] as? String == "en")
         let keys = Set(try Self.catalogStrings().keys)
         let expected = try Self.expectedKeys()
-        #expect(keys.count == 974, "the catalog holds \(keys.count) keys")
+        #expect(keys.count == 973,"the catalog holds \(keys.count) keys")
         #expect(keys.subtracting(expected).sorted().isEmpty, "unexpected catalog keys: \(keys.subtracting(expected).sorted())")
         #expect(expected.subtracting(keys).sorted().isEmpty, "keys missing from the catalog: \(expected.subtracting(keys).sorted())")
+    }
+
+    @Test(arguments: ["en", "de"])
+    func onboardingExamplesShowRecoveryAndBedtime(_ language: String) {
+        let german = language == "de"
+        let locale = Locale(identifier: german ? "de_DE" : "en_GB")
+        let samples = DirectionOnboardingCopy.notificationSamples(locale: locale)
+        let recovery = german ? "82\u{00A0}% · Heute kannst du etwas intensiver trainieren." : "82 % · A good day to push a little harder."
+        let bedtime = german ? "Wenn du um 22:50 ins Bett gehst, bleibt genug Zeit zum Schlafen."
+            : "A 22:50 bedtime gives you time for a full night’s sleep."
+        #expect(samples.map(\.message) == [recovery, bedtime])
+    }
+
+    @Test(arguments: ["en_GB", "de_DE"], [Int64(1), Int64(7)])
+    func calibrationAndRetryPlurals(language: String, count: Int64) {
+        let locale = Locale(identifier: language)
+        let german = language == "de_DE"
+        let nights = german ? (count == 1 ? "1 Nacht" : "7 Nächten") : (count == 1 ? "1 night" : "7 nights")
+        let seconds = german ? (count == 1 ? "1 Sekunde" : "7 Sekunden") : (count == 1 ? "1 second" : "7 seconds")
+        let score = DirectionDetailFormat.text("recovery_appears_after_nights", locale: locale, count)
+        let baseline = DirectionOnboardingCopy.calibrationNote(locale: locale, nights: count)
+        let retry = DirectionDetailFormat.text("retry_in_seconds", locale: locale, count)
+        #expect(score == (german ? "Nach \(nights) siehst du deinen Erholungswert." : "You’ll see your recovery score after \(nights)."))
+        #expect(baseline == (german ? "Nach \(nights) kennt RYFT deine üblichen Werte besser."
+            : "After \(nights), RYFT knows more about your usual range."))
+        #expect(retry == (german ? "RYFT versucht es in \(seconds) erneut. Du bleibst angemeldet."
+            : "RYFT will try again in \(seconds). You’ll stay signed in."))
+    }
+
+    @Test(arguments: ["en_GB", "de_DE"])
+    func checkInDescribesEstimatedRecoveryAndPendingAnswers(language: String) {
+        let german = language == "de_DE"
+        let locale = Locale(identifier: language)
+        func text(_ key: String) -> String { DirectionUnwiredNotice.localized(key, locale: locale) }
+        #expect(text("readiness") == (german ? "Erholung" : "Recovery"))
+        #expect(text("estimate") == (german ? "Schätzung" : "Estimate"))
+        #expect(text("readiness_estimate") == (german ? "Geschätzte Erholung" : "Estimated recovery"))
+        #expect(text("check_in_queued") == (german ? "Check-in noch ausstehend" : "Check-in pending"))
+        #expect(text("check_in_queue_note") == (german ? "Deine Antworten sind auf diesem iPhone gespeichert." : "Your answers are saved on this iPhone."))
+    }
+
+    @Test(arguments: ["en_GB", "de_DE"])
+    func welcomePageBreaks(language: String) {
+        let locale = Locale(identifier: language)
+        let headings = DirectionWelcomePage.allCases.map { DirectionUnwiredNotice.localized($0.heading, locale: locale) }
+        #expect(headings == (language == "de_DE"
+            ? ["Wofür bist du\nheute bereit?", "Wie war\ndeine Nacht?", "Training und Essen,\ndie zu dir passen."]
+            : ["What are you\nready for today?", "How did\nyou sleep?", "Fit training and meals\ninto your day."]))
+        for page in DirectionWelcomePage.allCases {
+            let subtitle = DirectionUnwiredNotice.localized(page.subtitle, locale: locale)
+            #expect(!subtitle.contains("\n") && subtitle != page.subtitle)
+        }
+    }
+
+    @Test(arguments: ["en_GB", "de_DE"])
+    func sleepEnergyAndJournalArguments(language: String) {
+        let locale = Locale(identifier: language)
+        let german = language == "de_DE"
+        let wake = DirectionDetailFormat.text("recommended_for_wake_time", locale: locale, "07:10")
+        #expect(wake == (german ? "Passend zu deiner Aufstehzeit um 07:10." : "Based on your wake-up time of 07:10."))
+        let energy = DirectionDetailFormat.text("eaten_and_used_energy", locale: locale, german ? "1.845" : "1,845", german ? "2.382" : "2,382")
+        #expect(energy == (german ? "Aufgenommen 1.845 · Verbraucht 2.382" : "Intake 1,845 · Burned 2,382"))
+        let method = DirectionWorkoutFormat.text("journal_effects_method", locale: locale, Int64(30))
+        #expect(method == (german
+            ? "RYFT vergleicht deine Morgenwerte nach Tagen mit und ohne diese Gewohnheit. Der Vergleich umfasst die letzten 30 Tage."
+            : "Compare your morning scores after days with and without this habit over the last 30 days."))
+        let limit = DirectionDetailFormat.text("journal_limit", locale: locale, Int64(50))
+        #expect(limit == (german
+            ? "Du hast schon 50 eigene Gewohnheiten. Lösche eine, um Platz für eine neue zu schaffen."
+            : "You’ve reached the limit of 50 custom habits. Delete one to make room for a new one."))
     }
 
     @Test func directionAboutYouConsentCopyIsBilingual() throws {
@@ -254,8 +324,8 @@ struct DirectionStringTableTests {
             "about_you_consent_title": ("Sex and weight", "Geschlecht und Gewicht"),
             "about_you_consent_zones": ("Your sex and weight are stored with your RYFT account.",
                                       "Dein Geschlecht und dein Gewicht werden in deinem RYFT-Konto gespeichert."),
-            "about_you_consent_estimates": ("They help estimate your RYFT Age and your energy use at rest.",
-                                          "Die Angaben helfen, dein RYFT Age und deinen Energieverbrauch in Ruhe zu schätzen."),
+            "about_you_consent_estimates": ("RYFT uses these details to estimate your RYFT Age and how much energy you burn at rest.",
+                                          "Damit schätzt RYFT dein RYFT Age und deinen Energieverbrauch in Ruhe."),
             "about_you_consent_allow": ("Allow", "Erlauben"),
             "not_now": ("Not now", "Nicht jetzt"),
         ]

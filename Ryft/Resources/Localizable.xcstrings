@@ -4357,13 +4357,13 @@
         }
       }
     },
-    "A look back at your week, set against your usual." : {
+    "See how this week compares with your usual patterns." : {
       "comment" : "RYFT Plus feature, detail line. \"Your usual\" is the user's own baseline.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Rückblick auf deine Woche im Vergleich zu deinem Üblichen."
+            "value" : "Deine Woche im Vergleich zu deinen üblichen Werten."
           }
         }
       }
@@ -4389,22 +4389,22 @@
         }
       }
     },
-    "A notification %lld min before tonight's bedtime. It moves with your day." : {
+    "RYFT reminds you %lld min before bedtime. The reminder adjusts as your bedtime changes." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine Mitteilung %lld Minuten vor der geplanten Schlafenszeit. Die Uhrzeit passt sich deinem Tag an."
+            "value" : "RYFT erinnert dich %lld Minuten vor deiner Schlafenszeit. Die Uhrzeit passt sich deinem Tag an."
           }
         }
       }
     },
-    "A notification at your wake time. It won't ring like an alarm on this iOS version." : {
+    "You’ll get a notification at your wake-up time. On this version of iOS, it won’t ring like an alarm." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine Mitteilung zur Weckzeit. Auf dieser iOS-Version klingelt sie nicht wie ein Wecker."
+            "value" : "Du bekommst zur Aufstehzeit eine Mitteilung. Auf dieser iOS-Version klingelt sie nicht wie ein Wecker."
           }
         }
       }
@@ -6593,6 +6593,23 @@
         }
       }
     },
+    "BEDTIME_WIND_DOWN_TITLE" : {
+      "comment" : "Title of the local wind-down notification. The heading in Bedtime & wake is separate.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit zum Abschalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time to wind down"
+          }
+        }
+      }
+    },
     "Below optimal" : {
       "comment" : "Training load below the optimal band.",
       "localizations" : {
@@ -7457,13 +7474,13 @@
         }
       }
     },
-    "Choose habits in Profile → Journal." : {
+    "Choose your habits in Profile → Journal." : {
       "comment" : "Journal sheet: no habit is chosen yet; a button to Profile → Journal follows.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wähle deine Gewohnheiten unter „Profil → Tagebuch“."
+            "value" : "Wähle deine Gewohnheiten unter „Profil → Journal“."
           }
         }
       }
@@ -7584,13 +7601,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Today's brief"
+            "value" : "Your daily brief"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Heutiger Überblick"
+            "value" : "Dein Tagesüberblick"
           }
         }
       }
@@ -7602,13 +7619,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Today's brief · %@"
+            "value" : "Your daily brief · %@"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Heutiger Überblick · %@"
+            "value" : "Dein Tagesüberblick · %@"
           }
         }
       }
@@ -9318,13 +9335,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Your load is above your usual."
+            "value" : "Your training load is higher than usual."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Trainingslast liegt über dem Üblichen."
+            "value" : "Deine Trainingsbelastung ist höher als sonst."
           }
         }
       }
@@ -9354,13 +9371,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Your load is below your usual."
+            "value" : "Your training load is lower than usual."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Trainingslast liegt unter dem Üblichen."
+            "value" : "Deine Trainingsbelastung ist niedriger als sonst."
           }
         }
       }
@@ -9372,13 +9389,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "There is no recovery yet today."
+            "value" : "Your recovery score isn’t available yet today."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Heute gibt es noch keine Erholung."
+            "value" : "Für heute gibt es noch keinen Erholungswert."
           }
         }
       }
@@ -9930,13 +9947,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Above your usual."
+            "value" : "Higher than usual."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Über dem Üblichen."
+            "value" : "Höher als sonst."
           }
         }
       }
@@ -10020,13 +10037,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Below your usual."
+            "value" : "Lower than usual."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unter dem Üblichen."
+            "value" : "Niedriger als sonst."
           }
         }
       }
@@ -10439,13 +10456,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Today's brief, %@."
+            "value" : "Your daily brief, %@."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Heutiger Überblick, %@."
+            "value" : "Dein Tagesüberblick, %@."
           }
         }
       }
@@ -11084,13 +11101,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Your range is lower because your load is above your usual."
+            "value" : "Your target range is lower because your training load is higher than usual."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein Bereich ist niedriger, weil deine Trainingslast über dem Üblichen liegt."
+            "value" : "Dein Zielbereich liegt niedriger, weil deine Trainingsbelastung höher ist als sonst."
           }
         }
       }
@@ -11102,13 +11119,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Your range is higher because your load is below your usual."
+            "value" : "Your target range is higher because your training load is lower than usual."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein Bereich ist höher, weil deine Trainingslast unter dem Üblichen liegt."
+            "value" : "Dein Zielbereich liegt höher, weil deine Trainingsbelastung niedriger ist als sonst."
           }
         }
       }
@@ -11570,13 +11587,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "No range without a recovery yet"
+            "value" : "Your target range needs a recovery score"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kein Bereich ohne Erholungswert"
+            "value" : "Für den Zielbereich fehlt noch dein Erholungswert"
           }
         }
       }
@@ -11678,13 +11695,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "No recovery yet today."
+            "value" : "Your recovery score isn’t available yet today."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Heute gibt es noch keine Erholung."
+            "value" : "Für heute gibt es noch keinen Erholungswert."
           }
         }
       }
@@ -12426,13 +12443,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't save this meal. Your list is still here."
+            "value" : "Couldn’t save your meal. You still have your list."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Mahlzeit konnte nicht gespeichert werden. Deine Liste ist noch da."
+            "value" : "RYFT konnte die Mahlzeit nicht speichern. Deine Liste ist noch da."
           }
         }
       }
@@ -12518,13 +12535,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't refresh. Last updated %@."
+            "value" : "Couldn’t update. Last updated %@."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aktualisierung nicht möglich. Zuletzt aktualisiert: %@."
+            "value" : "Aktualisierung fehlgeschlagen. Letzter Stand %@."
           }
         }
       }
@@ -12540,12 +12557,12 @@
         }
       }
     },
-    "Couldn't save your report. Copy it and try again later." : {
+    "Couldn’t save your report. Copy it and try again later." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Meldung konnte nicht gespeichert werden. Kopiere sie und versuche es später erneut."
+            "value" : "RYFT konnte deine Meldung nicht speichern. Kopiere sie und versuch es später noch einmal."
           }
         }
       }
@@ -13698,12 +13715,12 @@
         }
       }
     },
-    "Each night's sleep need starts from this baseline, plus top-ups for strain and sleep debt, minus naps. RYFT adjusts it from your nights unless you set it." : {
+    "RYFT uses this baseline to estimate how much sleep you need each night. Strain and sleep debt increase your need, while naps reduce it. Unless you set it yourself, RYFT adjusts your baseline using your sleep data." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieser Basiswert ist der Ausgangspunkt für deinen Schlafbedarf. Belastung und Schlafrückstand erhöhen ihn. Nickerchen werden abgezogen. RYFT passt den Wert anhand deiner Nächte an, sofern du ihn nicht selbst festlegst."
+            "value" : "RYFT berechnet deinen Schlafbedarf aus diesem Basiswert. Belastung und Schlafdefizit erhöhen den Bedarf, Nickerchen senken ihn. Wenn du den Basiswert nicht selbst festlegst, passt RYFT ihn an deine Schlafdaten an."
           }
         }
       }
@@ -15745,13 +15762,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activity scored"
+            "value" : "Your activity summary"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aktivität ausgewertet"
+            "value" : "Deine Aktivität im Überblick"
           }
         }
       }
@@ -15779,13 +15796,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plan update"
+            "value" : "Your plan has changed"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plan-Update"
+            "value" : "Dein Plan hat sich geändert"
           }
         }
       }
@@ -15802,7 +15819,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tagebuch-Erinnerung"
+            "value" : "Erinnerung an dein Journal"
           }
         }
       }
@@ -15813,13 +15830,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your day is in"
+            "value" : "Your daily overview"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein Tag ist da"
+            "value" : "Dein Tagesüberblick"
           }
         }
       }
@@ -15830,7 +15847,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your morning score is ready"
+            "value" : "Your morning scores are ready"
           }
         },
         "de" : {
@@ -15847,13 +15864,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "New record"
+            "value" : "New personal record"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Neue Bestleistung"
+            "value" : "Neue persönliche Bestleistung"
           }
         }
       }
@@ -15864,13 +15881,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Strength session scored"
+            "value" : "Your strength workout summary"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Krafteinheit ausgewertet"
+            "value" : "Dein Krafttraining im Überblick"
           }
         }
       }
@@ -15881,13 +15898,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your data may be behind"
+            "value" : "Your data may be out of date"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Daten sind möglicherweise veraltet"
+            "value" : "Deine Daten sind eventuell veraltet"
           }
         }
       }
@@ -15898,13 +15915,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wake-up time"
+            "value" : "Time to wake up"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aufstehzeit"
+            "value" : "Zeit zum Aufstehen"
           }
         }
       }
@@ -16092,13 +16109,13 @@
         }
       }
     },
-    "How your body is doing overnight against your own usual levels." : {
+    "See how your overnight readings compare with your usual range." : {
       "comment" : "Score guide: What Recovery measures.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wie es deinem Körper nachts im Vergleich zu deinen üblichen Werten geht."
+            "value" : "So unterscheiden sich deine Nachtwerte von deinen üblichen Werten."
           }
         }
       }
@@ -16296,12 +16313,12 @@
         }
       }
     },
-    "If it still shows nothing after it has synced, the Apple Health permission is the usual cause." : {
+    "Still missing data after syncing? Check what RYFT can read in Apple Health." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn nach dem Abgleich weiterhin keine Daten zu sehen sind, prüfe die Berechtigung für Apple Health."
+            "value" : "Fehlen nach dem Sync noch Daten? Prüf, was RYFT aus Apple Health lesen darf."
           }
         }
       }
@@ -16800,23 +16817,23 @@
         }
       }
     },
-    "In bed by %@ for %lld %% of your need: %@." : {
+    "Going to bed by %@ gives you time for %lld %% of the sleep you need. That’s %@." : {
       "comment" : "The wind-down reminder: the bedtime, the share of the sleep need it gives, that sleep. The % sign is literal.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Um %@ ins Bett gehen, um %lld %% deines Bedarfs zu decken (%@)."
+            "value" : "Wenn du um %@ ins Bett gehst, bleibt Zeit für %lld %% deines Schlafbedarfs. Das sind %@."
           }
         }
       }
     },
-    "In bed by %@ for your full %@." : {
+    "Head to bed by %@ to give yourself time for %@ of sleep." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn du um %@ ins Bett gehst, hast du Zeit für die vollen %@."
+            "value" : "Wenn du um %@ ins Bett gehst, bleibt Zeit für %@ Schlaf."
           }
         }
       }
@@ -17068,18 +17085,18 @@
       }
     },
     "JOURNAL_REMINDER_BODY" : {
-      "comment" : "The journal reminder's body: Today's journal card's sentence. No habit names.",
+      "comment" : "Body of the local journal reminder. No habit names.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A few taps, and RYFT shows how your habits change the morning after."
+            "value" : "Take a moment to fill in your journal. Over time, you may start to spot patterns."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trage deine Gewohnheiten ein. RYFT zeigt, wie sich deine Werte am nächsten Morgen verändern."
+            "value" : "Nimm dir einen Moment für dein Journal. Mit der Zeit erkennst du vielleicht ein Muster."
           }
         }
       }
@@ -17090,7 +17107,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "How was yesterday?"
+            "value" : "How did yesterday go?"
           }
         },
         "de" : {
@@ -17251,7 +17268,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Letzter Abgleich fehlgeschlagen"
+            "value" : "Letzter Sync fehlgeschlagen"
           }
         }
       }
@@ -18724,35 +18741,35 @@
         }
       }
     },
-    "No strain for this workout." : {
+    "No strain score for this workout." : {
       "comment" : "Session detail, under the unlit strain numeral: the session has no strain (imported, or not scored yet).",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für dieses Training wurde keine Belastung berechnet."
+            "value" : "Für dieses Training gibt es keinen Belastungswert."
           }
         }
       }
     },
-    "No strain recorded for this day." : {
+    "No strain score for this day." : {
       "comment" : "Strain's caption under the unlit numeral: the past day loaded without a strain.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für diesen Tag wurde keine Belastung aufgezeichnet."
+            "value" : "Für diesen Tag liegt kein Belastungswert vor."
           }
         }
       }
     },
-    "No strain yet today." : {
+    "No strain score yet today." : {
       "comment" : "Strain's caption under the unlit numeral, and Profile's identity row (VoiceOver): nothing has added strain so far today.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Heute wurde noch keine Belastung erfasst."
+            "value" : "Für heute gibt es noch keinen Belastungswert."
           }
         }
       }
@@ -18946,13 +18963,13 @@
         }
       }
     },
-    "Nothing below reaches you until you allow it." : {
+    "Allow notifications to receive the updates you choose below." : {
       "comment" : "Caption under the notification permission notice before iOS asks.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du erhältst diese Mitteilungen erst, wenn du sie erlaubst."
+            "value" : "Erlaube Mitteilungen, um die ausgewählten Hinweise zu erhalten."
           }
         }
       }
@@ -19409,13 +19426,13 @@
         }
       }
     },
-    "Offline. Showing your saved exercise library." : {
+    "You’re offline. Here are your saved exercises." : {
       "comment" : "Caption in the replace sheet without a connection.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Offline. Zeigt deine gespeicherte Übungsbibliothek."
+            "value" : "Du bist offline. Hier sind deine gespeicherten Übungen."
           }
         }
       }
@@ -19627,13 +19644,13 @@
         }
       }
     },
-    "Opens the Journal page in Profile" : {
+    "Opens Journal in Profile" : {
       "comment" : "VoiceOver hint of the Journal sheet's Choose habits button.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffnet das Tagebuch im Profil"
+            "value" : "Öffnet das Journal im Profil"
           }
         }
       }
@@ -20329,13 +20346,13 @@
         }
       }
     },
-    "Readiness blends Recovery (60%) and sleep performance (40%). Only measured sleep counts: when sleep is missing or estimated from time in bed, Readiness starts from Recovery alone." : {
+    "Your readiness is based on recovery (60%) and sleep performance (40%). If sleep data is missing or estimated from time in bed, readiness starts from recovery." : {
       "comment" : "Score guide: How Readiness is made (it = Readiness). Followed by the strain adjustment sentence.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Tagesform verbindet Erholung (60 %) und Schlafleistung (40 %). Es zählt nur gemessener Schlaf: Fehlt der Schlaf oder ist er nur aus der Zeit im Bett geschätzt, geht sie allein von der Erholung aus."
+            "value" : "Deine Tagesform setzt sich zu 60 % aus deiner Erholung und zu 40 % aus deiner Schlafleistung zusammen. Fehlen Schlafmessungen oder gibt es nur eine Schätzung aus der Zeit im Bett, ist deine Erholung der Ausgangswert für die Tagesform."
           }
         }
       }
@@ -20350,24 +20367,24 @@
         }
       }
     },
-    "Readiness is today's overall score: 60% Recovery and 40% last night's sleep performance. Only measured sleep counts: when sleep is missing or estimated from time in bed, Readiness starts from Recovery alone." : {
+    "Your readiness combines recovery (60%) and last night’s sleep performance (40%). If sleep wasn’t measured, readiness starts from recovery, even when there’s an estimate based on time in bed." : {
       "comment" : "Score guide: Readiness in the opening comparison card (it = Readiness).",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Tagesform ist dein Gesamtwert für heute: 60 % Erholung und 40 % Schlafleistung der letzten Nacht. Es zählt nur gemessener Schlaf: Fehlt der Schlaf oder ist er nur aus der Zeit im Bett geschätzt, geht sie allein von der Erholung aus."
+            "value" : "Deine Tagesform setzt sich zu 60 % aus deiner Erholung und zu 40 % aus der Schlafleistung der letzten Nacht zusammen. Wurde dein Schlaf nur geschätzt oder fehlen Schlafdaten, ist deine Erholung der Ausgangswert für die Tagesform."
           }
         }
       }
     },
-    "Readiness is unavailable from the data received." : {
+    "Not enough data to calculate your readiness yet." : {
       "comment" : "Note under Today's orbit when the day was scored without a readiness score.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aus den vorliegenden Daten lässt sich keine Tagesform ermitteln."
+            "value" : "Für deine Tagesform fehlen noch Daten."
           }
         }
       }
@@ -21196,13 +21213,13 @@
         }
       }
     },
-    "RYFT can tell you when your morning score is ready, and when your data stops syncing. You choose which in Profile." : {
+    "RYFT can let you know when your morning scores are ready or your data stops syncing. Choose what you’d like to hear about in Profile." : {
       "comment" : "First-run notification step: the lead under the title, before iOS asks.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT kann dir sagen, wann deine Morgenwerte da sind und wann deine Daten nicht mehr synchronisiert werden. Welche Meldungen du erhältst, wählst du im Profil."
+            "value" : "RYFT kann dich informieren, wenn deine Morgenwerte da sind oder der Sync ausbleibt. Du entscheidest im Profil, welche Mitteilungen du bekommst."
           }
         }
       }
@@ -21416,13 +21433,13 @@
         }
       }
     },
-    "RYFT didn't answer, so this may not have saved. Try again in a moment." : {
+    "RYFT didn’t respond. Your change may not have been saved. Try again in a moment." : {
       "comment" : "Settings (Notifications, the body-setting editors): sent, no answer (a timeout, a lost connection); RYFT is asked again.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT hat nicht geantwortet. Die Änderung wurde möglicherweise nicht gespeichert. Versuche es gleich erneut."
+            "value" : "RYFT hat nicht geantwortet. Vielleicht wurde deine Änderung nicht gespeichert. Versuch es gleich noch einmal."
           }
         }
       }
@@ -21509,13 +21526,13 @@
         }
       }
     },
-    "RYFT may not sync while it's closed. Turn it on in iOS Settings, or open RYFT to sync." : {
+    "RYFT may not sync while it’s closed. Turn on Background App Refresh in iOS Settings or open RYFT to sync." : {
       "comment" : "Caption when Background App Refresh is off for RYFT.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn RYFT geschlossen ist, kann die Synchronisierung ausbleiben. Schalte die Hintergrundaktualisierung in den iOS-Einstellungen ein oder öffne RYFT zum Synchronisieren."
+            "value" : "Wenn RYFT geschlossen ist, werden deine Daten eventuell nicht synchronisiert. Aktiviere die Hintergrundaktualisierung in den iOS-Einstellungen oder öffne RYFT für den Sync."
           }
         }
       }
@@ -21850,13 +21867,13 @@
         }
       }
     },
-    "Screen Time or a device profile limits it, so RYFT may not sync while it's closed. Open RYFT to sync." : {
+    "Screen Time or a device profile limits Background App Refresh. Open RYFT to sync your data." : {
       "comment" : "Caption when the device restricts Background App Refresh.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bildschirmzeit oder ein Geräteprofil schränkt die Hintergrundaktualisierung ein. Wenn RYFT geschlossen ist, kann die Synchronisierung ausbleiben. Öffne RYFT zum Synchronisieren."
+            "value" : "Die Bildschirmzeit oder ein Geräteprofil schränkt die Hintergrundaktualisierung ein. Öffne RYFT, um deine Daten zu synchronisieren."
           }
         }
       }
@@ -22393,7 +22410,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hoher Schlafrückstand"
+            "value" : "Hohes Schlafdefizit"
           }
         }
       }
@@ -23488,13 +23505,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open RYFT to bring it up to date. Closing RYFT from the app switcher can stop background sync."
+            "value" : "Open RYFT to update your data. Leave it running in the background so it can keep syncing."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffne RYFT, um deine Daten abzugleichen. Wenn du RYFT im App-Umschalter schließt, kann der Abgleich im Hintergrund stoppen."
+            "value" : "Öffne RYFT, um deine Daten zu aktualisieren. Lass die App danach im Hintergrund laufen."
           }
         }
       }
@@ -23505,13 +23522,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your data hasn't synced"
+            "value" : "It’s been a while since your last sync"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Daten wurden noch nicht abgeglichen"
+            "value" : "Der letzte Sync ist eine Weile her"
           }
         }
       }
@@ -23522,13 +23539,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "It's been about three days since RYFT last synced. Open RYFT to catch up on your scores."
+            "value" : "It’s been about three days since your last sync. Open RYFT to update your data."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der letzte Abgleich ist etwa drei Tage her. Öffne RYFT, um deine Werte zu aktualisieren."
+            "value" : "Dein letzter Sync ist etwa drei Tage her. Öffne RYFT, um deine Daten zu aktualisieren."
           }
         }
       }
@@ -23539,13 +23556,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your data is still behind"
+            "value" : "Ready to catch up on your data?"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Daten sind weiterhin veraltet"
+            "value" : "Möchtest du deine Daten aktualisieren?"
           }
         }
       }
@@ -26039,12 +26056,12 @@
         }
       }
     },
-    "Nothing new from %@ since %@. Wear it and keep it near your iPhone so it syncs." : {
+    "No new data from %@ since %@. Wear your device and keep it near your iPhone to sync." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keine neuen Daten von %@ seit %@. Trage dein Gerät und halte es für den Abgleich in der Nähe deines iPhone."
+            "value" : "Keine neuen Daten von %@ seit %@. Trag dein Gerät und lass es zum Synchronisieren in der Nähe deines iPhone."
           }
         }
       }
@@ -26124,17 +26141,17 @@
         }
       }
     },
-    "Notifications are being rolled out" : {
+    "We’re rolling out notifications gradually" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mitteilungen werden schrittweise freigeschaltet"
+            "value" : "Wir schalten Mitteilungen nach und nach frei"
           }
         }
       }
     },
-    "Notifications are off in iOS Settings" : {
+    "Notifications are turned off in iOS Settings" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -26154,12 +26171,12 @@
         }
       }
     },
-    "Offline — will sync when back" : {
+    "Offline · Will sync when you’re back online" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Offline · Abgleich, sobald du wieder online bist"
+            "value" : "Offline · Sync, sobald du wieder online bist"
           }
         }
       }
@@ -29363,12 +29380,12 @@
         }
       }
     },
-    "Tell RYFT when you want to wake up. It tells you when to go to bed, with what today's strain and your sleep debt add." : {
+    "Choose when you want to wake up. RYFT suggests a bedtime based on today’s strain and your sleep debt." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lege fest, wann du aufstehen willst. RYFT schlägt eine Schlafenszeit vor und berücksichtigt die heutige Belastung und deinen Schlafrückstand."
+            "value" : "Wähle deine Aufstehzeit. RYFT schlägt dir eine Schlafenszeit vor und berücksichtigt dabei deine heutige Belastung und dein Schlafdefizit."
           }
         }
       }
@@ -29985,13 +30002,13 @@
         }
       }
     },
-    "This removes the habit from your Journal." : {
+    "This removes the habit from your journal." : {
       "comment" : "The message of the dialog that deletes one of the user's own habits.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dadurch wird die Gewohnheit aus deinem Tagebuch entfernt."
+            "value" : "Damit entfernst du die Gewohnheit aus deinem Journal."
           }
         }
       }
@@ -30371,7 +30388,7 @@
         }
       }
     },
-    "Time to get up" : {
+    "Time to wake up" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -30593,12 +30610,12 @@
         }
       }
     },
-    "Tonight's bedtime needs a connection. It appears once you're online." : {
+    "You’ll see tonight’s bedtime when you’re back online." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Schlafenszeit für heute Nacht erscheint, sobald du online bist."
+            "value" : "Sobald du wieder online bist, siehst du deine Schlafenszeit für heute Abend."
           }
         }
       }
@@ -31964,12 +31981,12 @@
         }
       }
     },
-    "We'll let you know here when notifications reach your account." : {
+    "You’ll see a message here when notifications are available." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hier erfährst du, sobald Mitteilungen für dein Konto verfügbar sind."
+            "value" : "Sobald du Mitteilungen aktivieren kannst, siehst du es hier."
           }
         }
       }
@@ -33057,13 +33074,13 @@
         }
       }
     },
-    "You're offline. Syncing again works when you're back online." : {
+    "You’re offline. Try syncing again when you’re back online." : {
       "comment" : "Sync details: under the actions while offline; Sync last 3 days again and Full resync are disabled.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du bist offline. Sobald du wieder online bist, kannst du erneut synchronisieren."
+            "value" : "Du bist offline. Versuch es erneut, wenn du wieder online bist."
           }
         }
       }
@@ -33186,12 +33203,12 @@
         }
       }
     },
-    "Your baseline is yours to set. The top-ups follow yesterday's strain and your sleep debt; a nap lowers the next night's need." : {
+    "You can set your own baseline. Daily strain and sleep debt increase your sleep need for the following night. A nap reduces it." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deinen Grundschlafbedarf legst du fest. Die Belastung von gestern und dein Schlafrückstand erhöhen den Bedarf. Ein Nickerchen senkt ihn für die nächste Nacht."
+            "value" : "Du kannst deinen Grundbedarf selbst festlegen. Die Belastung am Tag und dein Schlafdefizit erhöhen deinen Schlafbedarf für die folgende Nacht. Ein Nickerchen senkt ihn."
           }
         }
       }
@@ -33290,12 +33307,12 @@
         }
       }
     },
-    "Your choices below are kept for when you turn notifications back on." : {
+    "We’ll keep your choices even if you turn notifications off." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Auswahl bleibt erhalten, wenn du Mitteilungen wieder einschaltest."
+            "value" : "Deine Auswahl bleibt gespeichert, auch wenn du Mitteilungen ausschaltest."
           }
         }
       }
@@ -33321,13 +33338,13 @@
         }
       }
     },
-    "Your data is safe. RYFT will keep trying." : {
+    "Your data is saved. RYFT will try again." : {
       "comment" : "Pending gauge line when scoring takes longer than usual.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Daten bleiben gespeichert. RYFT versucht es weiter."
+            "value" : "Deine Daten bleiben gespeichert. RYFT versucht es erneut."
           }
         }
       }
@@ -33546,13 +33563,13 @@
         }
       }
     },
-    "Your need starts from your baseline. Each point of a day's Strain adds 3 minutes to the following night's need, at most 60. Sleep debt adds to it; a nap lowers it." : {
+    "RYFT starts with your baseline. Each point of strain adds 3 minutes to the sleep you need that night, up to 60 extra minutes. Sleep debt increases your need and naps reduce it." : {
       "comment" : "Score guide: How the served sleep need is made (base + strain + debt − nap; it = the need).",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein Schlafbedarf geht von deinem Grundbedarf aus. Jeder Punkt Belastung eines Tages erhöht den Bedarf der folgenden Nacht um 3 Minuten, höchstens um 60. Ein Schlafrückstand erhöht ihn, ein Nickerchen senkt ihn."
+            "value" : "RYFT geht von deinem Grundbedarf aus. Pro Belastungspunkt kommen für die nächste Nacht 3 Minuten hinzu, insgesamt höchstens 60 Minuten. Ein Schlafdefizit erhöht den Bedarf, ein Nickerchen senkt ihn."
           }
         }
       }
@@ -33568,35 +33585,35 @@
         }
       }
     },
-    "Your night hasn't reached Apple Health yet." : {
+    "Last night’s sleep data isn’t in Apple Health yet." : {
       "comment" : "Today's morning hint when the quiet source isn't a known tracker.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Nachtdaten sind noch nicht in Apple Health angekommen."
+            "value" : "In Apple Health fehlen noch die Schlafdaten der letzten Nacht."
           }
         }
       }
     },
-    "Your night hasn't reached Apple Health yet. Keep your Apple Watch near your iPhone so it syncs." : {
+    "Last night’s sleep data isn’t in Apple Health yet. Keep your Apple Watch near your iPhone to sync." : {
       "comment" : "Today's morning hint when the quiet source is an Apple Watch. German: a soft hyphen in “synchronisieren” keeps the full stop off a line of its own at accessibility sizes.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Daten der letzten Nacht sind noch nicht in Apple Health. Halte deine Apple Watch für den Abgleich in der Nähe deines iPhone."
+            "value" : "In Apple Health fehlen noch die Schlafdaten der letzten Nacht. Lass deine Apple Watch für den Sync in der Nähe deines iPhone."
           }
         }
       }
     },
-    "Your night hasn't reached Apple Health yet. Open %@ to sync it." : {
+    "Last night’s sleep data isn’t in Apple Health yet. Open %@ to sync." : {
       "comment" : "Today's morning hint: the tracker's app (e.g. Garmin Connect) hasn't sent last night to Apple Health yet. German: a soft hyphen in “synchronisieren” keeps the full stop off a line of its own at accessibility sizes.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Nachtdaten sind noch nicht in Apple Health angekommen. Öffne %@, um sie zu synchronisieren."
+            "value" : "In Apple Health fehlen noch die Schlafdaten der letzten Nacht. Öffne %@, um sie zu synchronisieren."
           }
         }
       }
@@ -33622,12 +33639,12 @@
         }
       }
     },
-    "Your night is being scored." : {
+    "RYFT is analysing your sleep." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Nacht wird ausgewertet."
+            "value" : "RYFT wertet deinen Schlaf aus."
           }
         }
       }
@@ -33697,13 +33714,13 @@
         }
       }
     },
-    "Your recovery was below your usual range." : {
+    "Your recovery was lower than usual." : {
       "comment" : "Coaching detail for a lower recovery reading without a check-in drop reason.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Erholung lag unter deinem üblichen Bereich."
+            "value" : "Deine Erholung war niedriger als sonst."
           }
         }
       }
@@ -33793,12 +33810,12 @@
         }
       }
     },
-    "Your wake time from Bedtime & wake." : {
+    "This is the wake-up time you set in RYFT." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Aufstehzeit aus „Schlafen und aufstehen“."
+            "value" : "Du hast diese Aufstehzeit in RYFT gewählt."
           }
         }
       }
@@ -33873,24 +33890,24 @@
         }
       }
     },
-    "Your workouts couldn't be loaded. Try again when you're online." : {
+    "Couldn’t load your workouts. Try again when you’re back online." : {
       "comment" : "History: the platform couldn't be reached and nothing is cached (as the session detail's message).",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Trainings konnten nicht geladen werden. Versuche es erneut, sobald du online bist."
+            "value" : "RYFT konnte deine Trainings nicht laden. Versuch es noch einmal, wenn du wieder online bist."
           }
         }
       }
     },
-    "Your workouts couldn't be loaded. Try again." : {
+    "Couldn’t load your workouts. Try again." : {
       "comment" : "History: the read failed online and nothing is cached. Try again and Details are under it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Trainings konnten nicht geladen werden. Versuche es erneut."
+            "value" : "RYFT konnte deine Trainings nicht laden. Versuch es noch einmal."
           }
         }
       }
@@ -34851,7 +34868,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "+%@ Schlafrückstand"
+            "value" : "+%@ Schlafdefizit"
           }
         }
       }
@@ -35123,14 +35140,14 @@
         }
       }
     },
-    "A few taps, and RYFT shows how your habits change the morning after." : {
+    "Take a moment to fill in your journal. Over time, you may start to spot patterns." : {
       "comment" : "A description of the journal.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mit wenigen Eingaben siehst du in RYFT, wie sich deine Gewohnheiten am nächsten Morgen zeigen."
+            "value" : "Nimm dir einen Moment für dein Journal. Mit der Zeit erkennst du vielleicht ein Muster."
           }
         }
       }
@@ -35238,13 +35255,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Strain %@."
+            "value" : "Your strain was %@. See the details in RYFT."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Belastung %@."
+            "value" : "Deine Belastung lag bei %@. In RYFT siehst du die Details."
           }
         }
       }
@@ -35256,13 +35273,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activity scored"
+            "value" : "Your activity summary"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aktivität ausgewertet"
+            "value" : "Deine Aktivität im Überblick"
           }
         }
       }
@@ -35534,12 +35551,12 @@
         }
       }
     },
-    "An example. What your lock screen shows follows your iOS setting for previews. Change what RYFT sends in Profile → Notifications." : {
+    "Here’s how notifications can look. Your iOS preview settings control what appears on the Lock Screen. Choose what RYFT sends in Profile → Notifications." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Beispiel. Was dein Sperrbildschirm zeigt, richtet sich nach deiner iOS-Einstellung für Vorschauen. Was RYFT sendet, änderst du unter Profil → Mitteilungen."
+            "value" : "So können Mitteilungen aussehen. Was auf dem Sperrbildschirm erscheint, bestimmst du in iOS. Unter Profil → Mitteilungen wählst du die Themen."
           }
         }
       }
@@ -36119,13 +36136,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open RYFT to see what changed and why."
+            "value" : "See what’s changed and why in RYFT."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffne RYFT, um zu sehen, was sich geändert hat und warum."
+            "value" : "In RYFT siehst du, was neu ist und warum."
           }
         }
       }
@@ -36137,13 +36154,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Today's plan has changed"
+            "value" : "Your plan for today has changed"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein Plan für heute hat sich geändert"
+            "value" : "Dein Tagesplan hat sich geändert"
           }
         }
       }
@@ -37089,14 +37106,14 @@
         }
       }
     },
-    "Fairly consistent — bedtime varies by about %lld min." : {
+    "Your bedtime is fairly consistent. It varies by about %lld min." : {
       "comment" : "\"min\" is a unit of measurement for minutes.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ziemlich regelmäßig. Die Schlafenszeit schwankt um rund %lld Minuten."
+            "value" : "Deine Schlafenszeit ist recht regelmäßig. Sie schwankt um etwa %lld Minuten."
           }
         }
       }
@@ -37396,12 +37413,12 @@
         }
       }
     },
-    "Hear from RYFT when it matters" : {
+    "Would you like notifications?" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Von RYFT hören, wenn es zählt"
+            "value" : "Möchtest du Mitteilungen erhalten?"
           }
         }
       }
@@ -37571,14 +37588,14 @@
         }
       }
     },
-    "How was yesterday?" : {
+    "How did yesterday go?" : {
       "comment" : "The Today journal card's heading while yesterday is unanswered: a question to the user, not a placeholder.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wie war dein gestriger Tag?"
+            "value" : "Wie war dein Tag gestern?"
           }
         }
       }
@@ -37715,13 +37732,13 @@
         }
       }
     },
-    "iOS asks next" : {
+    "iOS will ask for permission next" : {
       "comment" : "VoiceOver hint on the notification primer's Continue button: iOS's own permission prompt comes next.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Als Nächstes fragt iOS"
+            "value" : "Gleich fragt iOS nach deiner Erlaubnis"
           }
         }
       }
@@ -37736,14 +37753,14 @@
         }
       }
     },
-    "Irregular — bedtime varies by about %lld min. A steadier rhythm helps recovery." : {
+    "Your bedtime varies by about %lld min. A steadier routine may help you recover." : {
       "comment" : "The last sentence is a suggestion to encourage users to improve their sleep hygiene.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unregelmäßig. Die Schlafenszeit schwankt um rund %lld Minuten. Ein gleichmäßigerer Rhythmus unterstützt deine Erholung."
+            "value" : "Deine Schlafenszeit schwankt um etwa %lld Minuten. Ein gleichmäßigerer Rhythmus kann dir helfen, dich zu erholen."
           }
         }
       }
@@ -37779,7 +37796,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tagebuch"
+            "value" : "Journal"
           }
         }
       }
@@ -37790,7 +37807,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tagebuch-Erinnerung"
+            "value" : "Erinnerung ans Journal"
           }
         }
       }
@@ -38110,14 +38127,14 @@
         }
       }
     },
-    "Log a few days in the journal to see how your habits change the morning after." : {
+    "Keep a journal for a few days and see if you notice any patterns in your morning scores." : {
       "comment" : "A description of the benefits of journaling.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Führe ein paar Tage Tagebuch, um zu sehen, wie sich deine Gewohnheiten am nächsten Morgen zeigen."
+            "value" : "Füll dein Journal ein paar Tage lang aus. Vielleicht erkennst du dann Muster in deinen Morgenwerten."
           }
         }
       }
@@ -38402,14 +38419,14 @@
         }
       }
     },
-    "Morning score" : {
-      "comment" : "Text for the \"Morning score\" notification category.",
+    "Morning summary" : {
+      "comment" : "Text for the \"Morning summary\" notification category.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Morgenwerte"
+            "value" : "Morgenübersicht"
           }
         }
       }
@@ -38421,13 +38438,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No night data yet, so no Recovery for now."
+            "value" : "We need last night’s sleep data before we can show your recovery score."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Noch keine Nachtdaten, daher vorerst keine Erholung."
+            "value" : "Für deinen Erholungswert fehlen noch die Schlafdaten der letzten Nacht."
           }
         }
       }
@@ -38439,13 +38456,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your day is in"
+            "value" : "No recovery score yet"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein Tag ist da"
+            "value" : "Noch kein Erholungswert"
           }
         }
       }
@@ -38457,13 +38474,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Readiness %@. You're ready to perform: a good day to push."
+            "value" : "Readiness %@. Feeling good? Try a slightly harder workout today."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tagesform %@. Heute kannst du dich fordern."
+            "value" : "Tagesform %@. Wenn du dich gut fühlst, kannst du heute etwas intensiver trainieren."
           }
         }
       }
@@ -38475,13 +38492,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your brief for today is ready."
+            "value" : "Your daily brief is ready whenever you are."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein Briefing für heute ist da."
+            "value" : "Dein Tagesüberblick ist da. Schau rein, wenn du magst."
           }
         }
       }
@@ -38493,13 +38510,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Readiness %@. RYFT is still learning your baselines."
+            "value" : "Readiness %@. RYFT is still learning what’s typical for you."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tagesform %@. RYFT ermittelt noch deine Basiswerte."
+            "value" : "Tagesform %@. RYFT lernt noch, welche Werte für dich typisch sind."
           }
         }
       }
@@ -38511,13 +38528,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Readiness %@. Take it easy today and protect tonight's sleep."
+            "value" : "Readiness %@. Take it easy today and give yourself time for a good night’s sleep."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tagesform %@. Lass es heute ruhiger angehen und plane genug Zeit zum Schlafen ein."
+            "value" : "Tagesform %@. Lass es heute ruhig angehen und nimm dir Zeit für eine erholsame Nacht."
           }
         }
       }
@@ -38529,13 +38546,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Readiness %@. Keep the load moderate today."
+            "value" : "Readiness %@. Keep a steady pace and save a little energy for later."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tagesform %@. Halte die heutige Belastung moderat."
+            "value" : "Tagesform %@. Ein moderates Training passt heute gut."
           }
         }
       }
@@ -38547,13 +38564,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recovery %@"
+            "value" : "Your recovery is %@"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erholung %@"
+            "value" : "Deine Erholung liegt bei %@"
           }
         }
       }
@@ -39060,14 +39077,14 @@
         }
       }
     },
-    "Nothing arrives in this window; the morning score waits until it ends." : {
+    "Quiet hours don’t affect bedtime or wake-up alerts. Your morning summary may arrive afterwards." : {
       "comment" : "A description of the quiet hours feature.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Während dieses Zeitraums erhältst du keine Mitteilungen. Die Morgenwerte werden danach zugestellt."
+            "value" : "Die Ruhezeiten gelten nicht für die Erinnerung ans Schlafengehen und den Wecker. Die Morgenübersicht kann danach eintreffen."
           }
         }
       }
@@ -39277,12 +39294,12 @@
         }
       }
     },
-    "Open RYFT to see how you recovered overnight." : {
+    "See how well you recovered overnight in RYFT." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffne RYFT, um zu sehen, wie du dich über Nacht erholt hast."
+            "value" : "In RYFT siehst du, wie gut du dich über Nacht erholt hast."
           }
         }
       }
@@ -39382,7 +39399,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffnet das Tagebuch"
+            "value" : "Öffnet das Journal"
           }
         }
       }
@@ -39712,13 +39729,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Estimated one-rep max %@ kg."
+            "value" : "Your estimated one-rep max is now %@ kg."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Geschätztes Maximalgewicht für eine Wiederholung: %@ kg."
+            "value" : "Dein geschätztes Maximalgewicht für eine Wiederholung liegt jetzt bei %@ kg."
           }
         }
       }
@@ -39730,13 +39747,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ reps in one set, your most yet."
+            "value" : "You’ve set a new single-set rep record of %@!"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Wiederholungen in einem Satz, dein bisheriger Rekord."
+            "value" : "Dein neuer Rekord für Wiederholungen in einem Satz liegt bei %@!"
           }
         }
       }
@@ -39748,13 +39765,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ kg in one set (reps × kg), your best yet."
+            "value" : "%@ kg of volume in one set! That’s a new personal best."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ kg in einem Satz (Wiederholungen × kg), dein bisheriger Rekord."
+            "value" : "%@ kg Trainingsvolumen in einem Satz! Das ist deine neue Bestleistung."
           }
         }
       }
@@ -39766,13 +39783,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ kg, your heaviest set yet."
+            "value" : "%@ kg! That’s your heaviest set yet."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ kg, dein bisher schwerster Satz."
+            "value" : "%@ kg! Das ist dein bisher schwerster Satz."
           }
         }
       }
@@ -39784,13 +39801,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "New record: %@"
+            "value" : "New personal record · %@"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Neue Bestleistung: %@"
+            "value" : "Neue Bestleistung · %@"
           }
         }
       }
@@ -39912,13 +39929,13 @@
         }
       }
     },
-    "Quiet hours end at %@, so it arrives then." : {
+    "We’ll remind you at %@, when quiet hours end." : {
       "comment" : "Note when the reminder is set during quiet hours. The placeholder is the local time when quiet hours end.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Ruhezeiten enden um %@. Dann erhältst du die Erinnerung."
+            "value" : "Deine Ruhezeit endet um %@. Dann erinnern wir dich."
           }
         }
       }
@@ -40486,14 +40503,14 @@
         }
       }
     },
-    "RYFT hasn't asked to send notifications yet." : {
+    "RYFT hasn’t asked for notification permission yet." : {
       "comment" : "A description of the user's notification settings.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT hat die Berechtigung für Mitteilungen noch nicht angefragt."
+            "value" : "RYFT hat dich noch nicht gefragt, ob du Mitteilungen erhalten möchtest."
           }
         }
       }
@@ -40664,13 +40681,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Strain %@."
+            "value" : "Nice work! Your strain was %@."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Belastung %@."
+            "value" : "Gut gemacht! Deine Belastung lag bei %@."
           }
         }
       }
@@ -40682,13 +40699,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Strain %@, 1 new record."
+            "value" : "You set a new personal record! Your strain was %@."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Belastung %@, 1 neue Bestleistung."
+            "value" : "Du hast eine neue Bestleistung aufgestellt! Deine Belastung lag bei %@."
           }
         }
       }
@@ -40700,13 +40717,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Strain %1$@, %2$@ new records."
+            "value" : "You set %2$@ new personal records! Your strain was %1$@."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Belastung %1$@, %2$@ neue Bestleistungen."
+            "value" : "Du hast %2$@ neue Bestleistungen aufgestellt! Deine Belastung lag bei %1$@."
           }
         }
       }
@@ -40718,13 +40735,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ scored"
+            "value" : "%@ · Workout summary"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ausgewertet"
+            "value" : "%@ · Trainingsübersicht"
           }
         }
       }
@@ -40736,13 +40753,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Workout scored"
+            "value" : "Your workout summary"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Training ausgewertet"
+            "value" : "Dein Training im Überblick"
           }
         }
       }
@@ -40949,7 +40966,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schlafrückstand"
+            "value" : "Schlafdefizit"
           }
         }
       }
@@ -41089,14 +41106,14 @@
         }
       }
     },
-    "Stages, need and debt, every night." : {
+    "See your sleep stages, sleep need and sleep debt for each night." : {
       "comment" : "Text describing the sleep data tracked by the app.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schlafphasen, Schlafbedarf und Schlafrückstand für jede Nacht."
+            "value" : "Schlafphasen, Schlafbedarf und Schlafdefizit für jede Nacht."
           }
         }
       }
@@ -41356,13 +41373,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing new from your watch for %@ hours. Open RYFT to sync."
+            "value" : "No new data has come through for %@ hours. Open RYFT to sync."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seit %@ Stunden sind keine neuen Daten von deiner Uhr angekommen. Öffne RYFT für den Abgleich."
+            "value" : "Seit %@ Stunden sind keine neuen Daten angekommen. Öffne RYFT für den nächsten Sync."
           }
         }
       }
@@ -41374,13 +41391,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No new data"
+            "value" : "Time to sync"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keine neuen Daten"
+            "value" : "Daten aktualisieren"
           }
         }
       }
@@ -41680,14 +41697,14 @@
         }
       }
     },
-    "Times are local. Equal times turn quiet hours off; a start later than the end spans midnight." : {
+    "Times are local. Choose the same start and end time to turn quiet hours off. A later start than end means quiet hours run overnight." : {
       "comment" : "A description of the times displayed in the quiet hours section.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Zeiten gelten vor Ort. Bei gleichen Uhrzeiten sind die Ruhezeiten aus. Liegt der Beginn nach dem Ende, reicht die Ruhezeit über Mitternacht."
+            "value" : "Es gilt die Ortszeit. Wählst du zweimal dieselbe Uhrzeit, sind die Ruhezeiten aus. Liegt der Beginn nach dem Ende, gilt die Ruhezeit über Nacht."
           }
         }
       }
@@ -42049,14 +42066,44 @@
         }
       }
     },
-    "Very consistent — bedtime varies by about %lld min." : {
+    "Your bedtime is very consistent. It varies by about %lld min." : {
       "comment" : "The first argument is a number of minutes.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Your bedtime is very consistent. It varies by about %lld minute."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Your bedtime is very consistent. It varies by about %lld minutes."
+                }
+              }
+            }
+          }
+        },
         "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sehr regelmäßig. Die Schlafenszeit schwankt um rund %lld Minuten."
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Deine Schlafenszeit ist sehr regelmäßig. Sie schwankt um etwa %lld Minute."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Deine Schlafenszeit ist sehr regelmäßig. Sie schwankt um etwa %lld Minuten."
+                }
+              }
+            }
           }
         }
       }
@@ -42339,38 +42386,38 @@
         }
       }
     },
-    "When a logged strength session is scored, the first one each day." : {
-      "comment" : "Detail text for the workout scored notification category.",
+    "Once strain is calculated for your first strength workout of the day and for each synced activity." : {
+      "comment" : "Detail text for the workout summary notification category.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn das erste erfasste Krafttraining des Tages bewertet wurde."
+            "value" : "Nach der ersten Krafteinheit des Tages und jeder synchronisierten Aktivität, sobald RYFT die Belastung berechnet hat."
           }
         }
       }
     },
-    "When a session sets a record and Workout scored is off." : {
+    "When you set a personal record and Workout summary is off." : {
       "comment" : "Text for the description of a notification category.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn du in einer Einheit einen Rekord erreichst und „Training bewertet“ ausgeschaltet ist."
+            "value" : "Bei einer neuen Bestleistung, wenn die Trainingsübersicht ausgeschaltet ist."
           }
         }
       }
     },
-    "When no heart rate or steps arrived for 20 hours, between 09:00 and 21:00." : {
+    "Between 09:00 and 21:00 if there’s been no new heart rate or step data for 20 hours." : {
       "comment" : "Detail text for the \"No new data\" notification category.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zwischen 09:00 und 21:00, wenn seit 20 Stunden keine Herzfrequenz- oder Schrittdaten eingegangen sind."
+            "value" : "Zwischen 9 und 21 Uhr, wenn seit 20 Stunden keine neuen Puls- oder Schrittdaten vorliegen."
           }
         }
       }
@@ -42392,25 +42439,25 @@
         }
       }
     },
-    "When today's plan changes because of your fuel. Not sent during quiet hours." : {
+    "When RYFT adjusts today’s plan based on your energy intake. You won’t get this notification during quiet hours." : {
       "comment" : "Notification settings: the detail under Plan changes. Quiet hours hold it back; nothing promises a later delivery.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn sich dein Plan für heute wegen deiner Energiezufuhr ändert. Wird während der Ruhezeiten nicht gesendet."
+            "value" : "Wenn RYFT deinen Tagesplan an deine Energiezufuhr anpasst. Während der Ruhezeiten erhältst du dazu keine Mitteilung."
           }
         }
       }
     },
-    "When today's recovery is scored after a night's sleep, once a day." : {
-      "comment" : "Text for the detail of the Morning score notification.",
+    "Once a day when your recovery score is ready, or later if sleep data is still missing." : {
+      "comment" : "Text for the detail of the Morning summary notification.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Einmal täglich, sobald die Erholung nach dem Nachtschlaf berechnet ist."
+            "value" : "Einmal am Tag, sobald dein Erholungswert da ist oder falls noch Schlafdaten fehlen."
           }
         }
       }
@@ -42558,14 +42605,14 @@
         }
       }
     },
-    "Workout scored" : {
-      "comment" : "Text displayed in the notification when a workout has been scored.",
+    "Workout summary" : {
+      "comment" : "Title of the workout summary notification switch for strength workouts and synced activities.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Training bewertet"
+            "value" : "Trainingsübersicht"
           }
         }
       }
@@ -42713,7 +42760,7 @@
         }
       }
     },
-    "Your morning score is ready" : {
+    "Your morning scores are ready" : {
       "comment" : "The title of the example notification for a morning score, on the lock screen and in its VoiceOver label.",
       "localizations" : {
         "de" : {
@@ -42795,14 +42842,14 @@
         }
       }
     },
-    "Your scores appear after the first synced night." : {
+    "You’ll see your scores once your first night’s sleep data has synced." : {
       "comment" : "Sentence displayed on the Today screen when the user's health scores are not yet available.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Werte erscheinen nach dem Abgleich der ersten Nacht."
+            "value" : "Nach der ersten synchronisierten Nacht siehst du deine Werte."
           }
         }
       }

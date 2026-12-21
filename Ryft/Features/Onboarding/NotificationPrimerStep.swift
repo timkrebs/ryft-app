@@ -57,7 +57,7 @@ struct NotificationPrimer: View {
         _model = State(initialValue: NotificationPrimerModel(push: push))
     }
 
-    private var title: Text { Text("Hear from RYFT when it matters") }
+    private var title: Text { Text("Would you like notifications?") }
     private var isScreen: Bool { style == .screen }
     private var isBusy: Bool { model.isAsking || showsBusy }
 
@@ -83,7 +83,7 @@ struct NotificationPrimer: View {
                 VStack(alignment: .leading, spacing: Theme.Ryft.space(4)) {
                     NotificationPrimerExample.mock(style: .card, on: env.clock.now())
                         .accessibilityIdentifier("notifications.example")
-                    Text("An example. What your lock screen shows follows your iOS setting for previews. Change what RYFT sends in Profile → Notifications.")
+                    Text("Here’s how notifications can look. Your iOS preview settings control what appears on the Lock Screen. Choose what RYFT sends in Profile → Notifications.")
                         .ryftType(.bodySmall)
                         .foregroundStyle(Theme.Ryft.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -98,7 +98,7 @@ struct NotificationPrimer: View {
     @ViewBuilder private var existingBody: some View {
         if isScreen {
             OnboardingScreen(title: title,
-                             lead: Text("RYFT can tell you when your morning score is ready, and when your data stops syncing. You choose which in Profile."),
+                             lead: Text("RYFT can let you know when your morning scores are ready or your data stops syncing. Choose what you’d like to hear about in Profile."),
                              showsLockup: true, dismissible: false, progress: progress, back: back, backDisabled: isBusy) {
                 example
             }
@@ -122,7 +122,7 @@ struct NotificationPrimer: View {
         VStack(alignment: .leading, spacing: OnboardingSpec.actionGap) {
             NotificationPrimerExample.mock(style: isScreen ? .phone : .card, on: env.clock.now())
                 .accessibilityIdentifier("notifications.example")
-            Text("An example. What your lock screen shows follows your iOS setting for previews. Change what RYFT sends in Profile → Notifications.")
+            Text("Here’s how notifications can look. Your iOS preview settings control what appears on the Lock Screen. Choose what RYFT sends in Profile → Notifications.")
                 .font(.ryft(.caption))
                 .foregroundStyle(Theme.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -131,7 +131,7 @@ struct NotificationPrimer: View {
 
     @ViewBuilder private var actions: some View {
         PillButton(Text("Continue"), busy: isBusy) { await model.allow(in: env, firstRun: isScreen) }
-            .accessibilityHint(Text("iOS asks next"))
+            .accessibilityHint(Text("iOS will ask for permission next"))
             .accessibilityIdentifier(isScreen ? "notifications.continue" : "push.continue")
         LaterButton(title: "Not now") { model.notNow(in: env, firstRun: isScreen) }
             .disabled(isBusy)

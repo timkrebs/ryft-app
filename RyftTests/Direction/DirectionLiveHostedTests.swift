@@ -62,11 +62,15 @@ struct DirectionLiveHostedTests {
             #expect(!containsNumber)
             #expect(!balance.isEnabled)
             #expect(balance.frame.width >= 44 && balance.frame.height >= 44)
-            for key in ["breakfast", "lunch", "dinner", "scan", "search", "add_food", "ai_log"] {
+            for key in ["breakfast", "lunch", "dinner", "scan", "search", "add_food"] {
                 let name = DirectionUnwiredNotice.localized(key, locale: locale)
                 let control = try #require(window.node(name, exactly: true))
                 #expect(!control.isEnabled)
                 #expect(control.frame.width >= 44 && control.frame.height >= 44)
+            }
+            // Owner D12: the AI tile had no function, so it is gone in both languages (old and revised labels).
+            for label in ["AI log", "Log with AI", "KI-Log", "KI-Eintrag"] {
+                #expect(window.node(label, exactly: true) == nil)
             }
             #expect(rig.api.calls.filter(Self.fuelOrPlusCall).isEmpty)
         }
@@ -1232,7 +1236,7 @@ struct DirectionLiveHostedTests {
         try await rig.withWindow(DirectionLiveRoot().environment(\.locale, Locale(identifier: "en_GB"))) { window in
             _ = try await gateControl("aboutYou.year", in: window)
             let estimate = try await gateControl("aboutYou.estimate", in: window)
-            #expect(estimate.label.contains("Choose a birth year to see your estimates."))
+            #expect(estimate.label.contains("Select your birth year to see your estimates."))
             let button = try await gateControl("aboutYou.continue", in: window)
             #expect(!button.isEnabled)
             if servesBodyFields {
@@ -2008,7 +2012,7 @@ struct DirectionLiveHostedTests {
         let model = rig.screens.onboarding
         await model.check()
         let german = language == "de"
-        let lead = german ? "RYFT richtet deine Tagesempfehlung danach aus." : "RYFT shapes your daily recommendation around it."
+        let lead = german ? "RYFT passt deine tägliche Empfehlung an dein Ziel an." : "RYFT uses your goal to tailor your daily recommendation."
         try await rig.withWindow(DirectionLiveRoot().environment(\.locale, Locale(identifier: language))) { window in
             _ = try await gateControl("aboutYou.year", in: window)
             try await tapGate("firstRun.back", in: window)
@@ -2046,8 +2050,8 @@ struct DirectionLiveHostedTests {
         try #require(model.flowStep == .wear)
 
         let german = language == "de"
-        let lead = german ? "Das geht vom ersten Tag an. Ein Gerät fügst du später im Profil hinzu."
-            : "These are ready from day one. Add a device later in Profile."
+        let lead = german ? "Damit kannst du gleich loslegen. Ein Gerät kannst du später im Profil hinzufügen."
+            : "You can get started right away and add a device later in Profile."
         try await withKeyWindow(rig, DirectionLiveRoot().environment(\.locale, Locale(identifier: language))) { window in
             try await tapGate("onboarding.goal.later", in: window)
             try await tapGate("wear.tile.no-device", in: window)
@@ -2122,7 +2126,7 @@ struct DirectionLiveHostedTests {
         try await withKeyWindow(rig, DirectionLiveRoot().environment(\.locale, locale)) { window in
             let alternate = try await gateControl("onboarding.connected.anotherDevice", in: window)
             #expect(alternate.label == (german ? "Weiteres Gerät verbinden" : "Connect another device"))
-            let note = german ? "Deine Scores schärfen sich in 7 Nächten." : "Your scores sharpen over your first 7 nights."
+            let note = german ? "Nach 7 Nächten kennt RYFT deine üblichen Werte besser." : "After 7 nights, RYFT knows more about your usual range."
             #expect(window.node(note, exactly: true) != nil)
             let receipt = rig.clock.now().formatted(.dateTime.year().month(.abbreviated).day().locale(locale))
             for label in german ? ["Schlaf", "Trainings", "Herzfrequenz"] : ["Sleep", "Workouts", "Heart rate"] {
@@ -2143,8 +2147,8 @@ struct DirectionLiveHostedTests {
         let rig = Rig(reachedTabs: false, extraFlags: [.pushEnabled: true])
         let content = try await onboardingShot(.notifications, rig: rig)
         let german = language == "de"
-        let lead = german ? "Morgens dein Überblick, abends eine Erinnerung. Sonst nichts."
-            : "A morning summary and a wind-down reminder. Nothing else."
+        let lead = german ? "Zum Beispiel ein Überblick am Morgen oder eine Erinnerung am Abend."
+            : "You can get a morning summary or a reminder to wind down."
         let view = content.environment(\.locale, Locale(identifier: language)).directionPresented()
         try await rig.withWindow(view) { window in
             let enable = try await gateControl("notifications.continue", in: window)
@@ -2152,11 +2156,11 @@ struct DirectionLiveHostedTests {
             #expect(enable.label == (german ? "Mitteilungen aktivieren" : "Turn on notifications"))
             #expect(skip.label == (german ? "Nicht jetzt" : "Not now"))
             #expect(window.node(lead, exactly: true) != nil)
-            #expect(window.node(german ? "Erholung bereit" : "Recovery is ready")?.label.contains("82") == true)
+            #expect(window.node(german ? "Dein Erholungswert ist da" : "Your recovery score is ready")?.label.contains("82") == true)
             #expect(window.node(german ? "Zeit zum Abschalten" : "Time to wind down")?.label.contains("22:50") == true)
             let labels = window.nodes().map(\.label)
             #expect(!labels.contains { $0.contains(german ? "zuletzt synchronisiert" : "Check when your data last synced") })
-            #expect(!labels.contains { $0.contains(german ? "Vorschauen" : "iOS setting for previews") })
+            #expect(!labels.contains { $0.contains(german ? "Was auf dem Sperrbildschirm erscheint" : "Your iOS preview settings") })
         }
     }
 
@@ -2165,8 +2169,8 @@ struct DirectionLiveHostedTests {
         let rig = Rig(reachedTabs: false)
         let content = try await onboardingShot(.allSet, rig: rig)
         let german = language == "de"
-        let timelineCopy = german ? ["Heute Nacht", "Morgen", "Nach 7 Nächten", "Trag dein Gerät im Bett."]
-            : ["Tonight", "Tomorrow", "After 7 nights", "Wear your device to bed."]
+        let timelineCopy = german ? ["Heute Nacht", "Morgen", "Nach 7 Nächten", "Trag dein Gerät beim Schlafen."]
+            : ["Tonight", "Tomorrow", "After 7 nights", "Wear your device while you sleep."]
         let view = content.environment(\.locale, Locale(identifier: language)).directionPresented()
         try await withKeyWindow(rig, view) { window in
             let today = try await gateControl("onboarding.allSet.openToday", in: window)
@@ -2188,18 +2192,19 @@ struct DirectionLiveHostedTests {
         let view = content.environment(\.locale, Locale(identifier: language)).directionPresented()
         let german = language == "de"
         let heading = german ? "Garmin direkt verbinden" : "Connect Garmin directly"
-        let lead = german ? "Schlaf und nächtliche HRV kommen ab heute direkt von Garmin Connect."
-            : "Sleep and overnight HRV arrive straight from Garmin Connect, from today on."
-        let history = german ? "Dein Verlauf kommt weiterhin aus Apple Health." : "Your history still comes from Apple Health."
+        let lead = german ? "Nach dem Verbinden erhält RYFT deine Schlafdaten und deine nächtliche HRV direkt von Garmin Connect."
+            : "Once connected, RYFT gets your sleep data and overnight HRV directly from Garmin Connect."
+        let history = german ? "Mit deiner Erlaubnis kann RYFT frühere Daten aus Apple Health lesen."
+            : "With your permission, RYFT can read past data from Apple Health."
         let rows = german ? [
             ("Nur lesen", "RYFT schreibt nie in dein Garmin-Konto."),
-            ("Nur was deine Scores brauchen", "Schlaf, Herzfrequenz, HRV und Workouts."),
-            ("Jederzeit trennen", "RYFT löscht dann, was Garmin gesendet hat."),
+            ("Nur was RYFT für deine Werte braucht", "Schlaf, Herzfrequenz, HRV und Training."),
+            ("Jederzeit trennen", "RYFT löscht dabei die von Garmin übertragenen Daten."),
             ("Ab heute", history),
         ] : [
             ("Read only", "RYFT never writes to your Garmin account."),
-            ("Only what your scores need", "Sleep, heart rate, HRV and workouts."),
-            ("Disconnect at any time", "RYFT then deletes what Garmin sent."),
+            ("Only the data needed for your scores", "Sleep, heart rate, HRV and workouts."),
+            ("Disconnect at any time", "RYFT will delete the data it received from Garmin."),
             ("From today on", history),
         ]
         try await withKeyWindow(rig, view) { window in
@@ -2209,7 +2214,7 @@ struct DirectionLiveHostedTests {
             for (title, detail) in rows {
                 #expect(window.node(title)?.label.contains(detail) == true, "\(title): \(detail)")
             }
-            let historyWording = ["history", "historical", "past data", "backfill", "Verlauf", "historisch"]
+            let historyWording = ["history", "historical", "past data", "backfill", "Verlauf", "historisch", "frühere Daten"]
             let historyLabels = window.nodes().map(\.label).filter { label in
                 historyWording.contains { label.localizedCaseInsensitiveContains($0) }
             }
@@ -2580,7 +2585,7 @@ struct DirectionLiveHostedTests {
             case .sleep: "7h 43m"
             case .effort: "9.5"
             case .devices: "Account A sensor"
-            case .appleHealth: "Data arriving"
+            case .appleHealth: "Receiving data"
             }
         }
 

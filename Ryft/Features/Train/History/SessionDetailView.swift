@@ -136,7 +136,7 @@ struct SessionDetailContent: Equatable {
 
     /// Under the unlit numeral: an imported session, or one the platform hasn't scored.
     static var noStrainCaption: String {
-        String(localized: "No strain for this workout.",
+        String(localized: "No strain score for this workout.",
                comment: "Session detail, under the unlit strain numeral: the session has no strain (imported, or not scored yet).")
     }
 

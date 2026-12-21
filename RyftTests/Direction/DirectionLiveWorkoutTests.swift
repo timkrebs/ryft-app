@@ -90,7 +90,12 @@ struct DirectionLiveWorkoutTests {
         rig.store.save()
         let locale = Locale(identifier: "de_DE")
         let adapter = rig.adapter(controller, locale: locale)
-        let expected = storedTitle == "Oberkörper A" ? storedTitle : "Workout"
+        // Pinned, not looked up: the copy revision (2026-12-21) set the German default title to "Training".
+        let expected = storedTitle == "Oberkörper A" ? storedTitle : "Training"
+        if storedTitle == "Training" {
+            // The stored German default and the German display title now coincide. Switching languages distinguishes them.
+            #expect(rig.adapter(controller, locale: Locale(identifier: "en_GB")).data.title == "Workout")
+        }
         let page = DirectionWorkout(data: adapter.data).environment(\.locale, locale)
         try await HostedWindow.run(width: 393, height: 852, page) { window in
             try await window.wait("the German empty workout shows its title") {
@@ -112,6 +117,8 @@ struct DirectionLiveWorkoutTests {
         let locale = Locale(identifier: "de_DE")
         let adapter = rig.adapter(controller, locale: locale)
         #expect(adapter.data.title == day.name)
+        // In English a default-named session would read "Workout"; a plan called "Training" keeps its name.
+        #expect(rig.adapter(controller, locale: Locale(identifier: "en_GB")).data.title == day.name)
         let summary = FinishSummary(sessionID: controller.id, completed: controller.session.wire)
         #expect(adapter.summary(summary, effort: nil, health: nil)?.title == day.name)
 
@@ -636,7 +643,7 @@ struct DirectionLiveWorkoutTests {
             gate.open()
             try await window.wait("The focus target includes the message and both names") {
                 window.nodes().contains {
-                    $0.label.contains("These exercises couldn’t be loaded.") && $0.label.contains("Bench press") && $0.label.contains("Barbell row")
+                    $0.label.contains("Couldn’t load these exercises.") && $0.label.contains("Bench press") && $0.label.contains("Barbell row")
                 }
             }
         }
@@ -962,7 +969,7 @@ struct DirectionLiveWorkoutTests {
                 node(repeatLast, in: window)?.label.contains(previousTitle) == true && node(startEmpty, in: window)?.isEnabled == true
             }
             try await tap(startEmpty, in: window)
-            try await window.wait("Empty session starts a live workout") { rig.train.live != nil }
+            try await window.wait("New workout starts a live workout") { rig.train.live != nil }
             let controller = try #require(rig.train.live)
             #expect(controller.exercises.isEmpty)
             #expect(DirectionLiveWorkout.admits(controller, in: rig.train))
@@ -1495,7 +1502,7 @@ struct DirectionLiveWorkoutTests {
                 rig.state.selectedTab = tab.appTab
                 try await window.wait("pill on \(tab.rawValue)") {
                     node("direction.tab.\(tab.rawValue)", in: window)?.isSelected == true
-                        && node(identifier, in: window)?.label == "Workout running, Upper A, 24:18."
+                        && node(identifier, in: window)?.label == "Workout in progress, Upper A, 24:18."
                 }
                 #expect(node(identifier, in: window)?.traits.contains(.button) == true)
             }
@@ -1595,8 +1602,14 @@ struct DirectionLiveWorkoutTests {
     @Test func workoutCopyUsesEnglishAndGerman() {
         let english = Locale(identifier: "en")
         let german = Locale(identifier: "de")
+        #expect(DirectionWorkoutFormat.text("workout_empty_session", locale: english) == "New workout")
+        #expect(DirectionWorkoutFormat.text("workout_empty_session", locale: german) == "Freies Training")
+        #expect(DirectionWorkoutFormat.text("workout_start_empty", locale: english) == "Start from scratch")
+        #expect(DirectionWorkoutFormat.text("workout_start_empty", locale: german) == "Freies Training starten")
+        #expect(DirectionWorkoutFormat.text("workout_repeat", locale: english) == "Repeat last workout")
+        #expect(DirectionWorkoutFormat.text("workout_repeat", locale: german) == "Letztes Training wiederholen")
         #expect(DirectionWorkoutFormat.text("workout_finish_question", locale: english) == "Finish workout?")
-        #expect(DirectionWorkoutFormat.text("workout_finish_question", locale: german) == "Workout beenden?")
+        #expect(DirectionWorkoutFormat.text("workout_finish_question", locale: german) == "Training beenden?")
         #expect(DirectionWorkoutFormat.text("workout_last_time", locale: german, "Übung 2 von 5", "62,5", 8)
                 == "Übung 2 von 5 · zuletzt 62,5 kg × 8")
         #expect(DirectionWorkoutFormat.number(62.5, locale: german) == "62,5")
@@ -1604,7 +1617,7 @@ struct DirectionLiveWorkoutTests {
         #expect(DirectionWorkoutFormat.text("workout_exercises_added", locale: english, 2) == "2 exercises added")
         #expect(DirectionWorkoutFormat.text("workout_exercises_added", locale: german, 1) == "1 Übung hinzugefügt")
         #expect(DirectionWorkoutFormat.text("workout_exercises_added", locale: german, 2) == "2 Übungen hinzugefügt")
-        #expect(DirectionWorkoutFormat.text("workout_running_label", locale: german, "Kraft", "24:18") == "Workout läuft, Kraft, 24:18.")
+        #expect(DirectionWorkoutFormat.text("workout_running_label", locale: german, "Kraft", "24:18") == "Training läuft, Kraft, 24:18.")
         #expect(DirectionWorkoutFormat.addTitle(1, locale: english) == "Add exercise")
         #expect(DirectionWorkoutFormat.addTitle(2, locale: english) == "Add 2 exercises")
         #expect(DirectionWorkoutFormat.addTitle(1, locale: german) == "Übung hinzufügen")

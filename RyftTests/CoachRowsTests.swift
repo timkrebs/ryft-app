@@ -91,19 +91,19 @@ struct CoachRowsTests {
         let jonas = try Support.presentation(.jonas)
         for slice in Self.slices {
             // The no-break space keeps the separator on the first line when the kicker wraps (AX3: never "· Ease").
-            #expect(jonas.coachRow(slice).kicker == "Today's brief\u{00A0}· Ease", "\(slice)")
-            #expect(jonas.coachRow(slice).accessibilityLabel.hasPrefix("Today's brief, Ease."), "\(slice)")
+            #expect(jonas.coachRow(slice).kicker == "Your daily brief\u{00A0}· Ease", "\(slice)")
+            #expect(jonas.coachRow(slice).accessibilityLabel.hasPrefix("Your daily brief, Ease."), "\(slice)")
             #expect(jonas.coachRow(slice).accessibilityHint == "Opens how today was decided", "\(slice)")
         }
         let german = try Support.presentation(.jonas, locale: Locale(identifier: "de_DE"))
-        #expect(german.coachRow(.fitness).kicker == "Heutiger Überblick\u{00A0}· Leichter", "the owner's stance word")
+        #expect(german.coachRow(.fitness).kicker == "Dein Tagesüberblick\u{00A0}· Leichter", "the owner's stance word")
     }
 
     @Test func anUnknownStanceReadsHold() throws {
         let brief = try Support.edited("coach-brief-mara-build") { $0["stance"] = "taper" }
         let p = Support.presentation(brief, strainSoFar: 12.4)
         for slice in Self.slices {
-            #expect(Support.plain(p.coachRow(slice).kicker) == "Today's brief · Hold", "\(slice)")
+            #expect(Support.plain(p.coachRow(slice).kicker) == "Your daily brief · Hold", "\(slice)")
         }
     }
 
@@ -138,7 +138,7 @@ struct CoachRowsTests {
 
     @Test func fitnessSpeaksTheSpecsSentence() throws {
         let row = try Support.presentation(.jonas).coachRow(.fitness)
-        #expect(row.accessibilityLabel == "Today's brief, Ease. Strain range 6.7 to 10.7 of 21. 2.4 so far, below the range.")
+        #expect(row.accessibilityLabel == "Your daily brief, Ease. Strain range 6.7 to 10.7 of 21. 2.4 so far, below the range.")
     }
 
     @Test func fitnessNotScoredYetSaysSo() throws {
@@ -150,7 +150,7 @@ struct CoachRowsTests {
     @Test func pausedFitnessHasNoRangeAndNutritionKeepsItsPlan() throws {
         let p = try Support.presentation(.paused)
         let fitness = p.coachRow(.fitness)
-        #expect(Support.plain(fitness.kicker) == "Today's brief · Paused")
+        #expect(Support.plain(fitness.kicker) == "Your daily brief · Paused")
         #expect(fitness.value == "–")
         #expect(fitness.ruler?.zone == nil, "the pending ruler")
         #expect(fitness.captions == ["No range while your status is set"])

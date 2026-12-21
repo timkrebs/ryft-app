@@ -57,7 +57,7 @@ enum SettingsWriteFailure: Equatable {
             return String(localized: "You're offline, so this wasn't saved. Try again when you're back online.",
                           comment: "Settings (Notifications, the body-setting editors): nothing was sent, the iPhone is offline; the value went back.")
         case .noAnswer:
-            return String(localized: "RYFT didn't answer, so this may not have saved. Try again in a moment.",
+            return String(localized: "RYFT didn’t respond. Your change may not have been saved. Try again in a moment.",
                           comment: "Settings (Notifications, the body-setting editors): sent, no answer (a timeout, a lost connection); RYFT is asked again.")
         case .serverError:
             return String(localized: "RYFT had a problem saving this, so it's back as it was. Try again in a moment.",

@@ -97,7 +97,9 @@ struct TodaySheetsRyftTests {
                 #expect(wide.isEmpty, "\(sheet.rawValue) at \(size.name): wider than the screen: \(wide.map(\.label))")
                 for id in TodaySheetsRyft.controls(sheet) {
                     let control = try #require(nodes.first { $0.identifier == id }, "\(id) at \(size.name)")
-                    #expect(control.frame.width >= 44 && control.frame.height >= 44,
+                    // The pinned back button's 44 pt accessibility frame can round down by one ULP in screen coordinates.
+                    let minimumHeight = id == "subpage.back" ? CGFloat(44).nextDown : 44
+                    #expect(control.frame.width >= 44 && control.frame.height >= minimumHeight,
                             "\(id) at \(size.name): \(control.frame.size) is under 44 × 44")
                 }
                 if sheet != .scoreGuide { try checkChrome(sheet, in: w, nodes: nodes) }

@@ -148,7 +148,7 @@ extension BodySetting {
         switch self {
         case .sleepBase:
             // swiftlint:disable:next line_length
-            return Text("Each night's sleep need starts from this baseline, plus top-ups for strain and sleep debt, minus naps. RYFT adjusts it from your nights unless you set it.")
+            return Text("RYFT uses this baseline to estimate how much sleep you need each night. Strain and sleep debt increase your need, while naps reduce it. Unless you set it yourself, RYFT adjusts your baseline using your sleep data.")
         case .maxHR:
             return Text("Strain and heart-rate zones are measured against it. If you know yours from a test, set it here.")
         }

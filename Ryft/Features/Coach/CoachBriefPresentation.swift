@@ -86,7 +86,7 @@ struct CoachBriefPresentation: Sendable {
     /// "Today's brief"; stale: "From yesterday · Sun 17 Jan" or "From Sun 17 Jan".
     var kicker: String {
         guard brief.stale, let day = dayDate else {
-            return String(localized: "coach.card.kicker", defaultValue: "Today's brief", bundle: bundle, locale: locale,
+            return String(localized: "coach.card.kicker", defaultValue: "Your daily brief", bundle: bundle, locale: locale,
                           comment: "Coach card: the kicker over the stance word.")
         }
         let date = shortDate(day)
@@ -182,11 +182,11 @@ struct CoachBriefPresentation: Sendable {
                           comment: "Coach card line: recovery is in its low band.")
         case .loadAboveUsual:
             pillar = .training
-            text = String(localized: "coach.line.loadAbove", defaultValue: "Your load is above your usual.", bundle: bundle, locale: locale,
+            text = String(localized: "coach.line.loadAbove", defaultValue: "Your training load is higher than usual.", bundle: bundle, locale: locale,
                           comment: "Coach card line: this week's training load is above the account's usual.")
         case .loadBelowUsual:
             pillar = .training
-            text = String(localized: "coach.line.loadBelow", defaultValue: "Your load is below your usual.", bundle: bundle, locale: locale,
+            text = String(localized: "coach.line.loadBelow", defaultValue: "Your training load is lower than usual.", bundle: bundle, locale: locale,
                           comment: "Coach card line: this week's training load is below the account's usual.")
         case .fuelLow:
             pillar = .fuel
@@ -225,7 +225,7 @@ struct CoachBriefPresentation: Sendable {
     }
 
     private var noRecoveryLine: String {
-        String(localized: "coach.line.noRecovery", defaultValue: "There is no recovery yet today.", bundle: bundle, locale: locale,
+        String(localized: "coach.line.noRecovery", defaultValue: "Your recovery score isn’t available yet today.", bundle: bundle, locale: locale,
                comment: "Coach card line: no recovery score yet today.")
     }
 
@@ -324,7 +324,7 @@ struct CoachBriefPresentation: Sendable {
                            bundle: bundle, locale: locale, comment: "Coach Train row caption: no strain range while a status is set."), false)
         }
         if Self.confidenceKind(brief.confidence.recovery) == .missing {
-            return (String(localized: "coach.train.noRange.recovery", defaultValue: "No range without a recovery yet",
+            return (String(localized: "coach.train.noRange.recovery", defaultValue: "Your target range needs a recovery score",
                            bundle: bundle, locale: locale, comment: "Coach Train row caption: no strain range until there is a recovery."),
                     brief.levers.contains { $0.code == .checkIn })
         }

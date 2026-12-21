@@ -1,8 +1,8 @@
 {
   "strings": {
     "age_heart_zone_minutes": {
-      "en": "Heart-zone minutes",
-      "de": "Herzfrequenz-Zonenminuten"
+      "en": "Time in heart rate zones",
+      "de": "Minuten in Herzfrequenzzonen"
     },
     "age_older_than_calendar_age": {
       "en": "%1$@ years older than your calendar age",
@@ -21,16 +21,16 @@
       "de": "Wähle dein Geburtsjahr"
     },
     "about_you_estimate_unavailable": {
-      "en": "Choose a birth year to see your estimates.",
-      "de": "Wähle ein Geburtsjahr, um deine Schätzwerte zu sehen."
+      "en": "Select your birth year to see your estimates.",
+      "de": "Wähle dein Geburtsjahr, um die Schätzwerte zu sehen."
     },
     "about_you_not_set": {
       "en": "Not set",
       "de": "Nicht festgelegt"
     },
     "about_you_save_failed": {
-      "en": "Your changes could not be saved. Try again.",
-      "de": "Deine Änderungen konnten nicht gespeichert werden. Versuche es erneut."
+      "en": "Couldn’t save your changes. Please try again.",
+      "de": "RYFT konnte deine Änderungen nicht speichern. Versuch es noch einmal."
     },
     "about_you_weight_unit": {
       "en": "kg",
@@ -74,11 +74,11 @@
     },
     "activity_log_train" : {
       "en" : "Log in Train",
-      "de" : "Unter „Trainieren“ erfassen"
+      "de" : "Unter „Training“ erfassen"
     },
     "activity_search" : {
       "en" : "Search sports",
-      "de" : "Sportarten suchen"
+      "de" : "Sportart suchen"
     },
     "activity_search_sample": {
       "en": "padel",
@@ -93,8 +93,8 @@
       "de" : "Start"
     },
     "an_easy_day_helps_most": {
-      "en": "An easy day helps most.",
-      "de": "Ein leichter Tag hilft am meisten."
+      "en": "Give yourself time to rest today.",
+      "de": "Gönn dir heute etwas Ruhe."
     },
     "app_icon": {
       "en": "App icon",
@@ -129,8 +129,8 @@
       "de" : "Ausschalten"
     },
     "bedtime_turn_off_message" : {
-      "en" : "Your wake times, goal and wind-down are removed from this iPhone, and the bedtime reminder and the wake-up alarm stop.",
-      "de" : "Deine Weckzeiten, dein Ziel und die Zeit zum Abschalten werden von diesem iPhone gelöscht. Die Erinnerung an die Bettzeit und der Wecker sind dann aus."
+      "en" : "This removes your wake-up times, sleep goal and wind-down time from this iPhone. It also turns off your bedtime reminder and alarm.",
+      "de" : "Du löschst deine Weckzeiten, dein Schlafziel und die Zeit zum Abschalten von diesem iPhone. Die Erinnerung und der Wecker werden ausgeschaltet."
     },
     "bedtime_turn_off_title" : {
       "en" : "Turn off Bedtime and wake?",
@@ -161,16 +161,16 @@
       "de": "Ändert das Icon auf deinem Home-Bildschirm."
     },
     "check_in_needs_sleep_times" : {
-      "en" : "Bedtime and wake time are needed to save a check-in.",
-      "de" : "Zum Speichern brauchst du eine Einschlaf- und Aufwachzeit."
+      "en" : "Enter your bedtime and wake-up time to save your check-in.",
+      "de" : "Gib zum Speichern an, wann du ins Bett gegangen und aufgewacht bist."
     },
     "check_in_queue_note" : {
       "en" : "Your answers are saved on this iPhone.",
       "de" : "Deine Antworten sind auf diesem iPhone gespeichert."
     },
     "check_in_queued" : {
-      "en" : "Check-in waiting",
-      "de" : "Check-in wartet"
+      "en" : "Check-in pending",
+      "de" : "Check-in noch ausstehend"
     },
     "clear_search": {
       "en": "Clear search",
@@ -197,8 +197,8 @@
       "de": "Ausgewählt"
     },
     "consent_policy_load_failed": {
-      "en": "The privacy policy couldn't load. Try again to continue.",
-      "de": "Die Datenschutzerklärung konnte nicht geladen werden. Versuche es erneut, um fortzufahren."
+      "en": "Couldn’t load the privacy policy. Try again to continue.",
+      "de": "RYFT konnte die Datenschutzerklärung nicht laden. Versuch es noch einmal, um fortzufahren."
     },
     "consent_unchecked": {
       "en": "Unchecked",
@@ -253,8 +253,8 @@
       "de": "bisher %@"
     },
     "import_counts_pending": {
-      "en": "Still importing. These are the counts so far.",
-      "de": "Der Import läuft noch. Das sind die Zahlen bis jetzt."
+      "en": "The import is still running. Here’s the progress so far.",
+      "de": "Der Import läuft noch. Hier siehst du den aktuellen Stand."
     },
     "in_profile_devices_and_sync": {
       "en": "In Profile → Devices and sync.",
@@ -305,8 +305,8 @@
       "de" : "Anzahl"
     },
     "journal_day_offline" : {
-      "en" : "This journal day isn’t on this iPhone yet.",
-      "de" : "Dieser Journaltag ist noch nicht auf diesem iPhone."
+      "en" : "This day’s journal entries aren’t on this iPhone yet.",
+      "de" : "Die Einträge für diesen Tag sind noch nicht auf diesem iPhone."
     },
     "journal_day_yesterday" : {
       "en" : "Yesterday",
@@ -337,20 +337,20 @@
       "de" : "Antworten verwerfen?"
     },
     "journal_effects_method" : {
-      "en" : "From the last %1$lld days: mornings after a day with the habit against mornings without.",
-      "de" : "Aus den letzten %1$lld Tagen: Morgen nach einem Tag mit der Gewohnheit im Vergleich zu Morgen danach ohne sie."
+      "en" : "Compare your morning scores after days with and without this habit over the last %1$lld days.",
+      "de" : "RYFT vergleicht deine Morgenwerte nach Tagen mit und ohne diese Gewohnheit. Der Vergleich umfasst die letzten %1$lld Tage."
     },
     "journal_effects_title" : {
-      "en" : "What changes your mornings",
-      "de" : "Was deinen Morgen beeinflusst"
+      "en" : "Patterns in your morning scores",
+      "de" : "Muster in deinen Morgenwerten"
     },
     "journal_effects_unavailable" : {
-      "en" : "No effects available yet.",
-      "de" : "Noch keine Auswirkungen verfügbar."
+      "en" : "No patterns to show yet.",
+      "de" : "Noch keine Muster erkennbar."
     },
     "journal_entry_intro" : {
-      "en" : "Your answers show what changes your mornings.",
-      "de" : "Deine Antworten zeigen, was deinen Morgen beeinflusst."
+      "en" : "Your entries can help you spot links between your habits and your morning scores.",
+      "de" : "Mit deinen Einträgen kannst du Zusammenhänge zwischen deinen Gewohnheiten und deinen Morgenwerten entdecken."
     },
     "journal_keep_editing" : {
       "en" : "Keep editing",
@@ -365,8 +365,8 @@
       "de" : "Anzahl verringern"
     },
     "journal_limit" : {
-      "en" : "You’ve reached the limit of %1$lld habits of your own. Delete one to add another.",
-      "de" : "Du hast das Limit von %1$lld eigenen Gewohnheiten erreicht. Lösche eine, um eine hinzuzufügen."
+      "en" : "You’ve reached the limit of %1$lld custom habits. Delete one to make room for a new one.",
+      "de" : "Du hast schon %1$lld eigene Gewohnheiten. Lösche eine, um Platz für eine neue zu schaffen."
     },
     "journal_more" : {
       "en" : "Increase count",
@@ -385,12 +385,12 @@
       "de" : "Noch 3 Tage mit dieser Gewohnheit nötig"
     },
     "journal_no_clear_effect" : {
-      "en" : "No clear effect",
-      "de" : "Kein klarer Effekt"
+      "en" : "No clear link",
+      "de" : "Kein klarer Zusammenhang"
     },
     "journal_no_habits" : {
-      "en" : "Choose habits to answer your journal.",
-      "de" : "Wähle Gewohnheiten, um dein Journal auszufüllen."
+      "en" : "Choose the habits you’d like to track in your journal.",
+      "de" : "Wähle die Gewohnheiten, die du im Journal festhalten möchtest."
     },
     "journal_not_answered" : {
       "en" : "Not answered yet",
@@ -401,20 +401,20 @@
       "de" : "Wie war dein %@?"
     },
     "journal_save_failed" : {
-      "en" : "Couldn't save your answers. Try again.",
-      "de" : "Deine Antworten konnten nicht gespeichert werden. Versuch es erneut."
+      "en" : "Couldn’t save your answers. Please try again.",
+      "de" : "RYFT konnte deine Antworten nicht speichern. Versuch es noch einmal."
     },
     "journal_save_offline" : {
-      "en" : "Offline. You can save once you’re back online.",
-      "de" : "Offline. Du kannst speichern, sobald du wieder online bist."
+      "en" : "You can save your answers when you’re back online.",
+      "de" : "Sobald du wieder online bist, kannst du speichern."
     },
     "journal_set_time" : {
       "en" : "Set time",
       "de" : "Uhrzeit festlegen"
     },
     "journal_settings_failed" : {
-      "en" : "Couldn’t change your habits. Try again.",
-      "de" : "Deine Gewohnheiten konnten nicht geändert werden. Versuch es erneut."
+      "en" : "Couldn’t update your habits. Please try again.",
+      "de" : "RYFT konnte deine Gewohnheiten nicht ändern. Versuch es noch einmal."
     },
     "journal_tile": {
       "en": "Journal",
@@ -433,8 +433,8 @@
       "de" : "Ja oder nein"
     },
     "journal_yesterday" : {
-      "en" : "How was yesterday?",
-      "de" : "Wie war dein gestriger Tag?"
+      "en" : "How did yesterday go?",
+      "de" : "Wie war dein Tag gestern?"
     },
     "label": {
       "en": "Label",
@@ -446,23 +446,23 @@
     },
     "live_baseline_comparison": {
       "en": "Compared with your baseline",
-      "de": "Im Vergleich zu deinem Ausgangswert"
+      "de": "Verglichen mit deinem Basiswert"
     },
     "live_baseline_delta": {
-      "en": "%@ vs. baseline",
-      "de": "%@ zum Ausgangswert"
+      "en": "%@ from baseline",
+      "de": "%@ zum Basiswert"
     },
     "live_busy_wait": {
       "en": "Try again in %@.",
       "de": "Versuche es in %@ erneut."
     },
     "live_calibration_progress": {
-      "en": "Calibrating · %1$lld of %2$lld nights",
-      "de": "Kalibrierung · %1$lld von %2$lld Nächten"
+      "en": "Learning your baseline · %1$lld of %2$lld nights",
+      "de": "Basiswerte · %1$lld von %2$lld Nächten"
     },
     "live_data_arriving": {
-      "en": "Data arriving",
-      "de": "Daten kommen an"
+      "en": "Receiving data",
+      "de": "Daten treffen ein"
     },
     "live_direct_source": {
       "en": "Direct connection",
@@ -478,11 +478,11 @@
     },
     "live_effort_empty": {
       "en": "No workout to rate",
-      "de": "Kein Training zum Bewerten"
+      "de": "Kein Training zum Einschätzen"
     },
     "live_effort_empty_detail": {
-      "en": "When a workout is recorded for this day, it will appear here.",
-      "de": "Sobald für diesen Tag ein Training erfasst wurde, erscheint es hier."
+      "en": "Once you log a workout for this day, you’ll see it here.",
+      "de": "Hier siehst du das Training, sobald es für diesen Tag erfasst ist."
     },
     "live_empty": {
       "en": "No health data yet",
@@ -506,7 +506,7 @@
     },
     "live_no_baseline": {
       "en": "Baseline unavailable",
-      "de": "Ausgangswert nicht verfügbar"
+      "de": "Noch kein Basiswert verfügbar"
     },
     "live_no_device": {
       "en": "No wearable connected",
@@ -517,20 +517,20 @@
       "de" : "Gestern kein Training erfasst"
     },
     "live_no_sleep_for_night": {
-      "en": "No sleep recorded for this night yet",
-      "de": "Für diese Nacht ist noch kein Schlaf erfasst"
+      "en": "No sleep data for this night yet",
+      "de": "Für diese Nacht fehlen noch Schlafdaten"
     },
     "live_no_sleep_stages": {
-      "en": "No sleep stages available for this night",
-      "de": "Für diese Nacht sind keine Schlafphasen verfügbar"
+      "en": "No sleep stages for this night",
+      "de": "Für diese Nacht fehlen die Schlafphasen"
     },
     "live_no_strain_for_day": {
-      "en": "No strain recorded for this day",
-      "de": "Für diesen Tag ist keine Belastung erfasst"
+      "en": "No strain score for this day",
+      "de": "Für diesen Tag liegt kein Belastungswert vor"
     },
     "live_no_strain_today": {
-      "en": "No strain recorded yet today",
-      "de": "Heute ist noch keine Belastung erfasst"
+      "en": "No strain score yet today",
+      "de": "Für heute gibt es noch keinen Belastungswert"
     },
     "live_not_available": {
       "en": "Not available",
@@ -553,8 +553,8 @@
       "de": "%@ Punkte im Vergleich zu gestern"
     },
     "live_samples_unavailable": {
-      "en": "Sample count unavailable",
-      "de": "Anzahl der Messwerte nicht verfügbar"
+      "en": "Reading count unavailable",
+      "de": "Anzahl der Messungen unbekannt"
     },
     "live_saving": {
       "en": "Saving…",
@@ -569,8 +569,8 @@
       "de": "Bei RYFT anmelden"
     },
     "live_sleep_save_failed" : {
-      "en" : "Couldn’t save this night. Try again.",
-      "de" : "Die Nacht konnte nicht gespeichert werden. Versuch es erneut."
+      "en" : "Couldn’t save your sleep times. Please try again.",
+      "de" : "RYFT konnte deine Schlafzeiten nicht speichern. Versuch es noch einmal."
     },
     "live_source_last_seen": {
       "en": "Last data %@",
@@ -581,8 +581,8 @@
       "de": "Unbekannte Herkunft"
     },
     "live_sources_unloaded": {
-      "en": "Sources have not loaded yet",
-      "de": "Quellen wurden noch nicht geladen"
+      "en": "Sources haven’t loaded yet",
+      "de": "Datenquellen noch nicht geladen"
     },
     "live_stale_since": {
       "en": "Last update %@",
@@ -598,15 +598,15 @@
     },
     "live_sync_error": {
       "en": "Couldn’t update your data",
-      "de": "Deine Daten konnten nicht aktualisiert werden"
+      "de": "RYFT konnte deine Daten nicht aktualisieren"
     },
     "live_syncing": {
       "en": "Syncing…",
       "de": "Wird synchronisiert …"
     },
     "live_unwired_message": {
-      "en": "This screen will show your data in a coming update.",
-      "de": "Dieser Bildschirm zeigt deine Daten mit einem kommenden Update."
+      "en": "You’ll see your data here in a future update.",
+      "de": "Mit einem späteren Update siehst du hier deine Daten."
     },
     "live_unwired_title": {
       "en": "Not connected yet",
@@ -653,16 +653,16 @@
       "de": "Nein"
     },
     "no_device_check_in_estimate": {
-      "en": "Check in for an estimate.",
-      "de": "Mach einen Check-in für eine Schätzung."
+      "en": "Check in to get an estimate.",
+      "de": "Mit dem Check-in bekommst du eine Schätzung."
     },
     "no_night_data": {
-      "en": "No night data",
-      "de": "Keine Nachtdaten"
+      "en": "No score yet",
+      "de": "Noch kein Wert"
     },
     "no_night_instruction": {
-      "en": "Wear your device tonight, or check in for an estimate.",
-      "de": "Trag dein Gerät heute Nacht oder mach den Check-in für eine Schätzung."
+      "en": "Wear your device tonight or check in for an estimate.",
+      "de": "Trag dein Gerät heute Nacht oder nutze den Check-in für eine Schätzung."
     },
     "no_night_wear_device": {
       "en": "Wear your device tonight.",
@@ -673,12 +673,12 @@
       "de": "Omega-3"
     },
     "onboarding_all_set_data": {
-      "en": "Your scores appear once enough data reaches RYFT.",
-      "de": "Deine Werte erscheinen, sobald RYFT genug Daten erhalten hat."
+      "en": "You’ll see your scores here once there’s enough data.",
+      "de": "Sobald genug Daten vorliegen, siehst du hier deine Werte."
     },
     "onboarding_all_set_today": {
-      "en": "Open Today to see what’s available.",
-      "de": "Öffne Heute und sieh, was verfügbar ist."
+      "en": "Open Today to see which scores are available.",
+      "de": "Unter „Heute“ siehst du, welche Werte schon da sind."
     },
     "onboarding_estimate_duration": {
       "en": "%1$@h %2$@m",
@@ -798,7 +798,7 @@
     },
     "profile_scores": {
       "en": "Scores",
-      "de": "Scores"
+      "de": "Werte"
     },
     "profile_sources": {
       "en": "Apple Health, Garmin",
@@ -833,20 +833,20 @@
       "de": "%1$@ · %2$@ %%"
     },
     "recovery_is_low": {
-      "en": "Recovery is low",
-      "de": "Erholung ist niedrig"
+      "en": "Your recovery is low",
+      "de": "Dein Erholungswert ist niedrig"
     },
     "recovery_is_low_keep_today_easy": {
-      "en": "Recovery is low. Keep today easy.",
-      "de": "Erholung ist niedrig. Mach heute langsam."
+      "en": "Your recovery is low. Give yourself an easy day.",
+      "de": "Dein Erholungswert ist niedrig. Gönn dir einen ruhigen Tag."
     },
     "recovery_is_moderate": {
-      "en": "Recovery is moderate",
-      "de": "Erholung ist mittel"
+      "en": "Your recovery is moderate",
+      "de": "Du bist teilweise erholt"
     },
     "recovery_is_moderate_keep_something_in_reserve": {
-      "en": "Recovery is moderate. Train, but keep something in reserve.",
-      "de": "Erholung ist mittel. Trainiere, aber lass Reserven."
+      "en": "Your recovery is moderate. Aim for a steady workout today.",
+      "de": "Du bist teilweise erholt. Wähle heute ein ruhiges Training."
     },
     "recovery_not_enough_data": {
       "en": "Not enough data yet",
@@ -909,8 +909,8 @@
       "de": "OK"
     },
     "sleep_stays_on_iphone" : {
-      "en" : "This night stays on this iPhone and isn’t synced.",
-      "de" : "Diese Nacht bleibt auf diesem iPhone und wird nicht synchronisiert."
+      "en" : "This sleep entry stays on this iPhone. RYFT won’t sync it.",
+      "de" : "Dein Schlafeintrag bleibt auf diesem iPhone. RYFT synchronisiert ihn nicht."
     },
     "sleep_time_range": {
       "en": "%1$@ – %2$@",
@@ -981,12 +981,12 @@
       "de": "Offline"
     },
     "sync_banner_retry": {
-      "en": "Couldn’t update · tap to try again",
-      "de": "Nicht aktualisiert · tippe zum Wiederholen"
+      "en": "Couldn’t update · Tap to retry",
+      "de": "Nicht aktualisiert · Erneut versuchen"
     },
     "sync_banner_scores_late": {
-      "en": "Scores are taking longer than usual",
-      "de": "Deine Werte brauchen länger als sonst"
+      "en": "Your scores are taking longer than usual",
+      "de": "Die Berechnung dauert länger als sonst"
     },
     "sync_banner_updating": {
       "en": "Updating",
@@ -1013,16 +1013,16 @@
       "de": "Synchronisiert bis"
     },
     "tell_us_what_works_and_what_doesnt": {
-      "en": "Tell us what works and what doesn't. Every note reaches us.",
-      "de": "Sag uns, was funktioniert und was nicht. Jede Nachricht erreicht uns."
+      "en": "What’s working well? What could be better?",
+      "de": "Was gefällt dir? Wo hakt es noch?"
     },
     "temperature_celsius": {
       "en": "%1$@ °C",
       "de": "%1$@ °C"
     },
     "train_but_keep_something_in_reserve": {
-      "en": "Train, but keep something in reserve.",
-      "de": "Trainiere, aber halte etwas in Reserve."
+      "en": "Finish today’s workout with a little energy to spare.",
+      "de": "Lass beim Training heute etwas Kraft übrig."
     },
     "training": {
       "en": "Training",
@@ -1038,11 +1038,11 @@
     },
     "today_updating_scores": {
       "en": "Updating your scores",
-      "de": "Deine Werte werden aktualisiert"
+      "de": "RYFT aktualisiert deine Werte"
     },
     "today_waiting_for_sleep": {
-      "en": "Waiting for last night’s sleep",
-      "de": "Warten auf die Schlafdaten der letzten Nacht"
+      "en": "Waiting for last night’s sleep data",
+      "de": "Noch keine Schlafdaten für letzte Nacht"
     },
     "train_activity_effort": {
       "en": "RPE %1$@",
@@ -1053,8 +1053,8 @@
       "de": "%1$lld Min."
     },
     "train_activity_unavailable": {
-      "en": "Activity logging is unavailable.",
-      "de": "Aktivitäten können derzeit nicht erfasst werden."
+      "en": "You can’t log activities right now.",
+      "de": "Du kannst gerade keine Aktivitäten eintragen."
     },
     "train_average_daily_strain": {
       "en": "Average daily strain",
@@ -1073,8 +1073,8 @@
       "de": "Dauer unbekannt"
     },
     "train_load_baseline": {
-      "en": "Baseline %1$lld of %2$lld days",
-      "de": "Basis %1$lld von %2$lld Tagen"
+      "en": "Baseline · %1$lld of %2$lld days",
+      "de": "Basiswerte · %1$lld von %2$lld Tagen"
     },
     "train_measured_days": {
       "en": "%1$lld of %2$lld days",
@@ -1097,8 +1097,8 @@
       "de": "Sätze in 7 Tagen"
     },
     "train_no_activities_today": {
-      "en": "No activities today",
-      "de": "Heute keine Aktivitäten"
+      "en": "No activities yet today",
+      "de": "Heute noch keine Aktivitäten"
     },
     "train_try_another_search": {
       "en": "Try a different search.",
@@ -1153,20 +1153,20 @@
       "de": "VO₂max"
     },
     "wear_your_device_or_check_in": {
-      "en": "Wear your device tonight, or check in for an estimate.",
-      "de": "Trag dein Gerät heute Nacht oder mach den Check-in für eine Schätzung."
+      "en": "Wear your device tonight or check in for an estimate.",
+      "de": "Trag dein Gerät heute Nacht oder nutze den Check-in für eine Schätzung."
     },
     "times_from_added_sleep": {
-      "en": "From the sleep you added. Saving sends these times with your check-in.",
-      "de": "Aus dem Schlaf, den du eingetragen hast. Beim Speichern gehen diese Zeiten mit deinem Check-in an RYFT."
+      "en": "With your consent, the sleep times you entered go to your RYFT account when your saved check-in syncs.",
+      "de": "Mit deiner Einwilligung sendet RYFT die eingetragenen Schlafzeiten beim Sync deines gespeicherten Check-ins an dein Konto."
     },
     "times_in_zone": {
       "en": "Times in %@",
       "de": "Zeiten in %@"
     },
     "times_suggested": {
-      "en": "Suggested times. Check before saving.",
-      "de": "Vorgeschlagene Zeiten. Vor dem Speichern prüfen."
+      "en": "These times are suggestions. Check them before saving.",
+      "de": "Das sind Vorschläge. Prüf die Zeiten vor dem Speichern."
     },
     "wear_your_device_tonight": {
       "en": "Wear your device tonight.",
@@ -1194,11 +1194,11 @@
     },
     "workout_running_hint": {
       "en": "Opens the workout.",
-      "de": "Öffnet das Workout."
+      "de": "Öffnet das Training."
     },
     "workout_running_label": {
-      "en": "Workout running, %1$@, %2$@.",
-      "de": "Workout läuft, %1$@, %2$@."
+      "en": "Workout in progress, %1$@, %2$@.",
+      "de": "Training läuft, %1$@, %2$@."
     },
     "workout_earlier_label": {
       "en": "Earlier exercise, %1$@, %2$@.",
@@ -1221,8 +1221,8 @@
       "de": "%1$@ · %2$@ kg"
     },
     "workout_earlier_none": {
-      "en": "No sets done",
-      "de": "Keine Sätze erledigt"
+      "en": "No sets completed yet",
+      "de": "Noch kein Satz abgeschlossen"
     },
     "workout_earlier_all_done": {
       "en": "%@, all sets done",
@@ -1245,8 +1245,8 @@
       "de": "Übung hinzufügen"
     },
     "workout_add_failed": {
-      "en": "Couldn’t add the exercises. Try again.",
-      "de": "Übungen konnten nicht hinzugefügt werden. Versuche es erneut."
+      "en": "Couldn’t add the exercises. Please try again.",
+      "de": "RYFT konnte die Übungen nicht hinzufügen. Versuch es noch einmal."
     },
     "workout_add_set": {
       "en": "Add set",
@@ -1257,8 +1257,8 @@
       "de": "Alle Übungen"
     },
     "workout_all_sets_done": {
-      "en": "All sets done",
-      "de": "Alle Sätze erledigt"
+      "en": "All sets complete",
+      "de": "Alle Sätze geschafft"
     },
     "workout_also_plan": {
       "en": "Also change the plan",
@@ -1281,24 +1281,24 @@
       "de": "bpm"
     },
     "workout_catalog_empty": {
-      "en": "No exercise matches. Create it as a custom exercise.",
-      "de": "Keine passende Übung. Lege eine eigene Übung an."
+      "en": "No matches. You can create your own exercise.",
+      "de": "Keine passende Übung gefunden. Du kannst eine eigene anlegen."
     },
     "workout_catalog_no_results": {
-      "en": "No exercise matches.",
-      "de": "Keine passende Übung."
+      "en": "No matching exercises.",
+      "de": "Keine passende Übung gefunden."
     },
     "workout_catalog_offline": {
-      "en": "Offline. Showing your saved exercise library.",
-      "de": "Offline. Du siehst deine gespeicherten Übungen."
+      "en": "You’re offline. Here are your saved exercises.",
+      "de": "Du bist offline. Hier sind deine gespeicherten Übungen."
     },
     "workout_catalog_refresh_failed": {
-      "en": "Couldn’t refresh workout data.",
-      "de": "Die Workout-Daten konnten nicht aktualisiert werden."
+      "en": "Couldn’t update your workout data.",
+      "de": "RYFT konnte deine Trainingsdaten nicht aktualisieren."
     },
     "workout_catalog_unavailable": {
       "en": "No exercises available.",
-      "de": "Es sind keine Übungen verfügbar."
+      "de": "Keine Übungen verfügbar."
     },
     "workout_character_count": {
       "en": "%lld of 500",
@@ -1317,8 +1317,8 @@
       "de": "Eigene Übung"
     },
     "workout_custom_failed": {
-      "en": "Couldn’t add the exercise. Try again.",
-      "de": "Übung konnte nicht hinzugefügt werden. Versuche es erneut."
+      "en": "Couldn’t add the exercise. Please try again.",
+      "de": "RYFT konnte die Übung nicht hinzufügen. Versuch es noch einmal."
     },
     "workout_delete_set": {
       "en": "Delete set",
@@ -1326,11 +1326,11 @@
     },
     "workout_discard": {
       "en": "Discard workout",
-      "de": "Workout verwerfen"
+      "de": "Training verwerfen"
     },
     "workout_discard_failed": {
-      "en": "Couldn’t discard the workout. Try again.",
-      "de": "Workout konnte nicht verworfen werden. Versuche es erneut."
+      "en": "Couldn’t discard your workout. Please try again.",
+      "de": "RYFT konnte das Training nicht verwerfen. Versuch es noch einmal."
     },
     "workout_distance": {
       "en": "Distance",
@@ -1361,16 +1361,16 @@
       "de": "Noch nichts erfasst"
     },
     "workout_empty_finish_detail": {
-      "en": "There is nothing to save from this workout.",
-      "de": "Für dieses Workout gibt es nichts zu speichern."
+      "en": "There’s nothing to save in this workout yet.",
+      "de": "In diesem Training gibt es noch nichts zu speichern."
     },
     "workout_empty_session": {
-      "en": "Empty session",
-      "de": "Leeres Workout"
+      "en": "New workout",
+      "de": "Freies Training"
     },
     "workout_empty_session_detail": {
       "en": "Add exercises as you go",
-      "de": "Füge Übungen während des Workouts hinzu"
+      "de": "Füge beim Training Übungen hinzu"
     },
     "workout_energy": {
       "en": "Active energy",
@@ -1394,7 +1394,7 @@
     },
     "workout_finish": {
       "en": "Finish workout",
-      "de": "Workout beenden"
+      "de": "Training beenden"
     },
     "workout_finish_detail": {
       "en": "%1$lld min · %2$@",
@@ -1402,7 +1402,7 @@
     },
     "workout_finish_question": {
       "en": "Finish workout?",
-      "de": "Workout beenden?"
+      "de": "Training beenden?"
     },
     "workout_finish_short": {
       "en": "Finish",
@@ -1413,8 +1413,8 @@
       "de": "Füge deine erste Übung hinzu"
     },
     "workout_first_exercise_detail": {
-      "en": "Pick one from your recent exercises or search the library.",
-      "de": "Wähle eine deiner letzten Übungen oder suche in der Bibliothek."
+      "en": "Choose a recent exercise or search the library.",
+      "de": "Wähle eine deiner letzten Übungen oder durchsuche die Bibliothek."
     },
     "workout_from_plan": {
       "en": "From today's plan",
@@ -1458,7 +1458,7 @@
     },
     "workout_minimise": {
       "en": "Minimise workout",
-      "de": "Workout minimieren"
+      "de": "Training minimieren"
     },
     "workout_minutes_rpe": {
       "en": "%1$@ min · RPE %2$@",
@@ -1489,12 +1489,12 @@
       "de": "Als Nächstes · %lld Sätze"
     },
     "workout_no_last": {
-      "en": "No previous session",
-      "de": "Kein früheres Workout"
+      "en": "No previous workout",
+      "de": "Kein früheres Training"
     },
     "workout_no_plan": {
-      "en": "No workout planned today",
-      "de": "Heute ist kein Workout geplant"
+      "en": "No workout planned for today",
+      "de": "Heute ist kein Training geplant"
     },
     "workout_notes": {
       "en": "Notes",
@@ -1505,8 +1505,8 @@
       "de": "Notizen zu dieser Übung"
     },
     "workout_offline_sets": {
-      "en": "Offline. Your sets are saved on this iPhone.",
-      "de": "Offline. Deine Sätze sind auf diesem iPhone gespeichert."
+      "en": "You’re offline. Your sets are saved on this iPhone.",
+      "de": "Du bist offline. Deine Sätze sind auf diesem iPhone gespeichert."
     },
     "workout_pace": {
       "en": "Pace",
@@ -1545,16 +1545,16 @@
       "de": "Reihenfolge ändern"
     },
     "workout_repeat": {
-      "en": "Repeat last session",
-      "de": "Letztes Workout wiederholen"
+      "en": "Repeat last workout",
+      "de": "Letztes Training wiederholen"
     },
     "workout_repeat_missing": {
-      "en": "These exercises couldn’t be loaded.",
-      "de": "Diese Übungen konnten nicht geladen werden."
+      "en": "Couldn’t load these exercises.",
+      "de": "RYFT konnte diese Übungen nicht laden."
     },
     "workout_repeat_unavailable": {
       "en": "Couldn’t load your last workout.",
-      "de": "Dein letztes Workout konnte nicht geladen werden."
+      "de": "RYFT konnte dein letztes Training nicht laden."
     },
     "workout_replace": {
       "en": "Replace",
@@ -1589,12 +1589,12 @@
       "de": "Fortsetzen"
     },
     "workout_scoring": {
-      "en": "Strain is being scored",
-      "de": "Belastung wird berechnet"
+      "en": "No strain score yet",
+      "de": "Noch kein Belastungswert"
     },
     "workout_scoring_detail": {
-      "en": "It appears on Today after the next sync.",
-      "de": "Sie erscheint nach dem nächsten Sync unter Heute."
+      "en": "You’ll see your score in Today when it’s available.",
+      "de": "Sobald der Wert vorliegt, siehst du ihn unter „Heute“."
     },
     "workout_search_exercises": {
       "en": "Search exercises",
@@ -1617,8 +1617,8 @@
       "de": "Satz %lld"
     },
     "workout_set_rest": {
-      "en": "Set as rest for this exercise",
-      "de": "Als Pause für diese Übung speichern"
+      "en": "Use this rest time for this exercise",
+      "de": "Als Pausendauer für diese Übung speichern"
     },
     "workout_similar": {
       "en": "Similar",
@@ -1630,15 +1630,15 @@
     },
     "workout_start": {
       "en": "Start workout",
-      "de": "Workout starten"
+      "de": "Training starten"
     },
     "workout_start_empty": {
-      "en": "Start empty session",
-      "de": "Leeres Workout starten"
+      "en": "Start from scratch",
+      "de": "Freies Training starten"
     },
     "workout_start_unavailable": {
       "en": "Couldn’t load your workout options.",
-      "de": "Die Workout-Optionen konnten nicht geladen werden."
+      "de": "RYFT konnte deine Trainingsoptionen nicht laden."
     },
     "workout_start_without": {
       "en": "Start without them",
@@ -1653,12 +1653,12 @@
       "de": "Sync fehlgeschlagen"
     },
     "workout_sync_pending": {
-      "en": "Saved on this iPhone. Waiting to sync.",
-      "de": "Auf diesem iPhone gespeichert. Der Sync steht noch aus."
+      "en": "Saved on this iPhone. Not synced yet.",
+      "de": "Auf diesem iPhone gespeichert. Noch nicht synchronisiert."
     },
     "workout_this_rest_only": {
-      "en": "Changes the length of this rest only.",
-      "de": "Ändert nur die Dauer dieser Pause."
+      "en": "Applies to this rest only.",
+      "de": "Gilt nur für diese Pause."
     },
     "workout_time": {
       "en": "Time",
@@ -1666,7 +1666,7 @@
     },
     "workout_title": {
       "en": "Workout",
-      "de": "Workout"
+      "de": "Training"
     },
     "workout_total_sets": {
       "en": "Total sets",
@@ -1678,7 +1678,7 @@
     },
     "workout_uncheck": {
       "en": "Mark set incomplete",
-      "de": "Satz wieder öffnen"
+      "de": "Satz als offen markieren"
     },
     "workout_undo": {
       "en": "Undo",

@@ -11,7 +11,7 @@ import UIKit
 @Suite("About you: the editor's rows and a failure that came after the sheet went", .serialized)
 struct AboutYouEditorTests {
     private static let wait: Duration = .seconds(15)
-    private static let noAnswer = "RYFT didn't answer, so this may not have saved. Try again in a moment."
+    private static let noAnswer = "RYFT didn’t respond. Your change may not have been saved. Try again in a moment."
 
     @Test("A write out: its row says Saving…, the other keeps its value; its failure, with no editor open, is under the card")
     func savingRowAndMissedFailure() async throws {

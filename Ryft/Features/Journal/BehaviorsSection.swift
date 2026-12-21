@@ -82,7 +82,7 @@ struct BehaviorsSection: View {
                         if impact.id != impacts.impacts.last?.id { Divider().overlay(Theme.separator) }
                     }
                     if impacts.impacts.isEmpty {
-                        Text("Log a few days in the journal to see how your habits change the morning after.")
+                        Text("Keep a journal for a few days and see if you notice any patterns in your morning scores.")
                             .font(.ryft(.callout))
                             .foregroundStyle(Theme.textSecondary)
                     }

@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// The morning sheet ("How was yesterday?"): one row per enabled behavior,
+/// The morning sheet ("How did yesterday go?"): one row per enabled behavior,
 /// grouped by category in the platform's order. Saving sends **every row shown**
 /// (off rows as `value_bool: false`): that is what makes a "no".
 @MainActor

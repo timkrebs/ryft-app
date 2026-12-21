@@ -189,7 +189,7 @@ struct AddExerciseSheet: View {
     private func replaceHeader(_ r: ReplaceContext) -> some View {
         if r.offline {
             Label {
-                Text("Offline. Showing your saved exercise library.",
+                Text("You’re offline. Here are your saved exercises.",
                      comment: "Caption in the replace sheet without a connection.")
             } icon: {
                 Image(systemName: "wifi.slash")
