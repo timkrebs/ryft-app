@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Tests for scripts/check-entitlements-signed.py (make lint): python3 scripts/test_check_entitlements_signed.py
 
-The cases live in scripts/fixtures/entitlements-signed/: export-ok.json is a good App Store export of the app and the
-widget (signed entitlements by bundle ID), cases.json the broken variants and the errors each must produce. If an
+The cases live in scripts/fixtures/entitlements-signed/: export-ok.json is a good App Store export of the app, the
+widget and the notification service (signed entitlements by bundle ID), cases.json the broken variants and the errors each must produce. If an
 entitlements file gains a capability, add it to export-ok.json.
 """
 import copy
@@ -100,22 +100,23 @@ class ExportTests(unittest.TestCase):
 
 class ArchiveTests(unittest.TestCase):
     def test_archive_wants_file_values(self):
-        app = check.wanted_entitlements(check.APP_ID)
-        widget = check.wanted_entitlements(check.WIDGET_ID)
-        self.assertEqual(check.check_bundles("archive", {check.APP_ID: app, check.WIDGET_ID: widget}), [])
+        found = {bid: check.wanted_entitlements(bid) for bid in check.BUNDLES}
+        app = found[check.APP_ID]
+        self.assertEqual(check.check_bundles("archive", found), [])
         self.assertEqual(check.check_bundles("archive", {check.APP_ID: {**app, "aps-environment": "production"}}), [
             "missing bundle dev.timkrebs.ryft.RyftWidgets",
+            "missing bundle dev.timkrebs.ryft.NotificationService",
             "dev.timkrebs.ryft: aps-environment is 'production', want 'development'",
         ])
 
     def test_archive_needs_associated_domains_and_nfc(self):
-        app = check.wanted_entitlements(check.APP_ID)
-        widget = check.wanted_entitlements(check.WIDGET_ID)
+        found = {bid: check.wanted_entitlements(bid) for bid in check.BUNDLES}
+        app = found[check.APP_ID]
         self.assertEqual(app["com.apple.developer.associated-domains"], ["applinks:ryftlab.de"])
         self.assertEqual(app["com.apple.developer.nfc.readersession.formats"], ["TAG"])
         signed = {k: v for k, v in app.items() if k != "com.apple.developer.associated-domains"}
         signed["com.apple.developer.nfc.readersession.formats"] = ["NDEF"]
-        self.assertEqual(check.check_bundles("archive", {check.APP_ID: signed, check.WIDGET_ID: widget}), [
+        self.assertEqual(check.check_bundles("archive", {**found, check.APP_ID: signed}), [
             "dev.timkrebs.ryft: missing com.apple.developer.associated-domains",
             "dev.timkrebs.ryft: com.apple.developer.nfc.readersession.formats is ['NDEF'], want ['TAG']",
         ])
@@ -124,16 +125,16 @@ class ArchiveTests(unittest.TestCase):
 class BundleDiscoveryTests(unittest.TestCase):
     """The bundles are found by CFBundleIdentifier on disk, so an app without PlugIns/ fails."""
 
-    def make_app(self, root, with_widget):
+    def make_app(self, root, extensions):
         app = os.path.join(root, "Payload", "Ryft.app")
         os.makedirs(app)
         with open(os.path.join(app, "Info.plist"), "wb") as f:
             plistlib.dump({"CFBundleIdentifier": check.APP_ID}, f, fmt=plistlib.FMT_BINARY)
-        if with_widget:
-            appex = os.path.join(app, "PlugIns", "Renamed.appex")
+        for index, bundle_id in enumerate(extensions):
+            appex = os.path.join(app, "PlugIns", f"Renamed{index}.appex")
             os.makedirs(appex)
             with open(os.path.join(appex, "Info.plist"), "wb") as f:
-                plistlib.dump({"CFBundleIdentifier": check.WIDGET_ID}, f, fmt=plistlib.FMT_BINARY)
+                plistlib.dump({"CFBundleIdentifier": bundle_id}, f, fmt=plistlib.FMT_BINARY)
         return app
 
     def run_collect(self, app):
@@ -151,14 +152,23 @@ class BundleDiscoveryTests(unittest.TestCase):
             found, profs = check.collect("export", app)
         return check.check_bundles("export", found, TEAM, profs)
 
-    def test_app_with_widget_passes(self):
+    def test_app_with_both_extensions_passes(self):
         with tempfile.TemporaryDirectory() as root:
-            self.assertEqual(self.run_collect(self.make_app(root, with_widget=True)), [])
+            self.assertEqual(
+                self.run_collect(self.make_app(root, [check.WIDGET_ID, check.NOTIFICATION_SERVICE_ID])), []
+            )
+
+    def test_app_without_the_notification_service_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.assertEqual(self.run_collect(self.make_app(root, [check.WIDGET_ID])),
+                             ["missing bundle dev.timkrebs.ryft.NotificationService"])
 
     def test_app_without_plugins_fails(self):
         with tempfile.TemporaryDirectory() as root:
-            self.assertEqual(self.run_collect(self.make_app(root, with_widget=False)),
-                             ["missing bundle dev.timkrebs.ryft.RyftWidgets"])
+            self.assertEqual(self.run_collect(self.make_app(root, [])), [
+                "missing bundle dev.timkrebs.ryft.RyftWidgets",
+                "missing bundle dev.timkrebs.ryft.NotificationService",
+            ])
 
 
 if __name__ == "__main__":

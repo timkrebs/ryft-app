@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		342E595730C7241A00A22AC9 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = 342E595630C7241A00A22AC9 /* Sentry */; };
+		3469582430D97D210024E5A1 /* RyftNotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 3469581D30D97D210024E5A1 /* RyftNotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		34A4094030B36BD80091E2F7 /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = 34A4093F30B36BD80091E2F7 /* PostHog */; };
 		34FAE7C03086252800C9A7B8 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 34FAE7BF3086252800C9A7B8 /* WidgetKit.framework */; };
 		34FAE7C23086252800C9A7B8 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 34FAE7C13086252800C9A7B8 /* SwiftUI.framework */; };
@@ -16,6 +17,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		3469582230D97D210024E5A1 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 12E344137F2E1CE7C33F8C58 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3469581C30D97D210024E5A1;
+			remoteInfo = RyftNotificationService;
+		};
 		34FAE7CB3086252900C9A7B8 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 12E344137F2E1CE7C33F8C58 /* Project object */;
@@ -39,6 +47,7 @@
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
+				3469582430D97D210024E5A1 /* RyftNotificationService.appex in Embed Foundation Extensions */,
 				34FAE7CD3086252900C9A7B8 /* RyftWidgetsExtension.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
@@ -48,6 +57,7 @@
 
 /* Begin PBXFileReference section */
 		3416FD283088F76B007FBA96 /* RyftWidgetsExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = RyftWidgetsExtension.entitlements; sourceTree = "<group>"; };
+		3469581D30D97D210024E5A1 /* RyftNotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = RyftNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		34FAE7BD3086252800C9A7B8 /* RyftWidgetsExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = RyftWidgetsExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		34FAE7BF3086252800C9A7B8 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = /System/Library/Frameworks/WidgetKit.framework; sourceTree = "<absolute>"; };
 		34FAE7C13086252800C9A7B8 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = /System/Library/Frameworks/SwiftUI.framework; sourceTree = "<absolute>"; };
@@ -59,6 +69,25 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		3469582830D97D210024E5A1 /* Exceptions for "RyftNotificationService" folder in "RyftNotificationService" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 3469581C30D97D210024E5A1 /* RyftNotificationService */;
+		};
+		3469582B30D97FC10024E5A1 /* Exceptions for "Ryft" folder in "RyftNotificationService" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Push/NotificationRing.swift,
+				Push/PushRecipient.swift,
+				Push/PushRotation.swift,
+				Push/PushVariants.swift,
+				Resources/Localizable.xcstrings,
+				"Resources/RYFT-Push.xcstrings",
+			);
+			target = 3469581C30D97D210024E5A1 /* RyftNotificationService */;
+		};
 		34F14D7C308B4F6200BF7E45 /* Exceptions for "Ryft" folder in "Ryft" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -82,10 +111,19 @@
 			path = Shared;
 			sourceTree = "<group>";
 		};
+		3469581E30D97D210024E5A1 /* RyftNotificationService */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				3469582830D97D210024E5A1 /* Exceptions for "RyftNotificationService" folder in "RyftNotificationService" target */,
+			);
+			path = RyftNotificationService;
+			sourceTree = "<group>";
+		};
 		34F14CF4308B4F6100BF7E45 /* Ryft */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				34F14D7C308B4F6200BF7E45 /* Exceptions for "Ryft" folder in "Ryft" target */,
+				3469582B30D97FC10024E5A1 /* Exceptions for "Ryft" folder in "RyftNotificationService" target */,
 			);
 			path = Ryft;
 			sourceTree = "<group>";
@@ -111,6 +149,13 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		3469581A30D97D210024E5A1 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		34FAE7BA3086252800C9A7B8 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -165,6 +210,7 @@
 				3EDBBFC9C3DEB89C4FD40DBA /* RyftTests.xctest */,
 				34FAE7BD3086252800C9A7B8 /* RyftWidgetsExtension.appex */,
 				34FAE80D308630B400C9A7B8 /* RyftUITests.xctest */,
+				3469581D30D97D210024E5A1 /* RyftNotificationService.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -178,6 +224,7 @@
 				34F14DB5308B4F6600BF7E45 /* RyftTests */,
 				34FAE7C33086252800C9A7B8 /* RyftWidgets */,
 				34FAE80E308630B400C9A7B8 /* RyftUITests */,
+				3469581E30D97D210024E5A1 /* RyftNotificationService */,
 				34FAE7BE3086252800C9A7B8 /* Frameworks */,
 				344B522A3093E4B50016C2E6 /* Shared */,
 				951CCC6E27AE2ED91A784299 /* Products */,
@@ -187,6 +234,28 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		3469581C30D97D210024E5A1 /* RyftNotificationService */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3469582730D97D210024E5A1 /* Build configuration list for PBXNativeTarget "RyftNotificationService" */;
+			buildPhases = (
+				3469581930D97D210024E5A1 /* Sources */,
+				3469581A30D97D210024E5A1 /* Frameworks */,
+				3469581B30D97D210024E5A1 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				3469581E30D97D210024E5A1 /* RyftNotificationService */,
+			);
+			name = RyftNotificationService;
+			packageProductDependencies = (
+			);
+			productName = RyftNotificationService;
+			productReference = 3469581D30D97D210024E5A1 /* RyftNotificationService.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		34FAE7BC3086252800C9A7B8 /* RyftWidgetsExtension */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 34FAE7CF3086252900C9A7B8 /* Build configuration list for PBXNativeTarget "RyftWidgetsExtension" */;
@@ -245,6 +314,7 @@
 			);
 			dependencies = (
 				34FAE7CC3086252900C9A7B8 /* PBXTargetDependency */,
+				3469582330D97D210024E5A1 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				344B522A3093E4B50016C2E6 /* Shared */,
@@ -289,9 +359,12 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastSwiftUpdateCheck = 2710;
+				LastSwiftUpdateCheck = 2730;
 				LastUpgradeCheck = 2710;
 				TargetAttributes = {
+					3469581C30D97D210024E5A1 = {
+						CreatedOnToolsVersion = 27.3;
+					};
 					34FAE7BC3086252800C9A7B8 = {
 						CreatedOnToolsVersion = 27.1;
 					};
@@ -328,12 +401,20 @@
 				74BE68EE8E916D7B728DD656 /* RyftTests */,
 				34FAE7BC3086252800C9A7B8 /* RyftWidgetsExtension */,
 				34FAE80C308630B400C9A7B8 /* RyftUITests */,
+				3469581C30D97D210024E5A1 /* RyftNotificationService */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		22D9DB021D6DCFB6F49890EB /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3469581B30D97D210024E5A1 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -364,6 +445,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		3469581930D97D210024E5A1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		34FAE7B93086252800C9A7B8 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -399,6 +487,11 @@
 			isa = PBXTargetDependency;
 			target = 589CA62357E07E34FDA39AC9 /* Ryft */;
 			targetProxy = 3F93C2CD89E5779935C80DE7 /* PBXContainerItemProxy */;
+		};
+		3469582330D97D210024E5A1 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3469581C30D97D210024E5A1 /* RyftNotificationService */;
+			targetProxy = 3469582230D97D210024E5A1 /* PBXContainerItemProxy */;
 		};
 		34FAE7CC3086252900C9A7B8 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -501,13 +594,95 @@
 				PRODUCT_BUNDLE_IDENTIFIER = dev.timkrebs.ryft;
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				REGISTER_APP_GROUPS = YES;
+				RESOURCES_TARGETED_DEVICE_FAMILY = iPhone;
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
+		};
+		3469582530D97D210024E5A1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CODE_SIGN_ENTITLEMENTS = RyftNotificationService/RyftNotificationService.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = M77SKHKG63;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = RyftNotificationService/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = RyftNotificationService;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.timkrebs.ryft.NotificationService;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				RESOURCES_TARGETED_DEVICE_FAMILY = iPhone;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.10;
+				TARGETED_DEVICE_FAMILY = iPhone;
+			};
+			name = Debug;
+		};
+		3469582630D97D210024E5A1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CODE_SIGN_ENTITLEMENTS = RyftNotificationService/RyftNotificationService.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = M77SKHKG63;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = RyftNotificationService/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = RyftNotificationService;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.timkrebs.ryft.NotificationService;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				RESOURCES_TARGETED_DEVICE_FAMILY = iPhone;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.10;
+				TARGETED_DEVICE_FAMILY = iPhone;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
 		};
 		34FAE7D03086252900C9A7B8 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -719,7 +894,9 @@
 				PRODUCT_BUNDLE_IDENTIFIER = dev.timkrebs.ryft;
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				REGISTER_APP_GROUPS = YES;
+				RESOURCES_TARGETED_DEVICE_FAMILY = iPhone;
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -812,6 +989,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		3469582730D97D210024E5A1 /* Build configuration list for PBXNativeTarget "RyftNotificationService" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3469582530D97D210024E5A1 /* Debug */,
+				3469582630D97D210024E5A1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		34FAE7CF3086252900C9A7B8 /* Build configuration list for PBXNativeTarget "RyftWidgetsExtension" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

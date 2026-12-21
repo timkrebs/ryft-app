@@ -11,12 +11,16 @@ PR: draft, on `main` after #266 (whose wording is slot A) merged
   Design: `docs/work/2026-12-21-push-rotation/plan.md`. Local gate on the simulator (iOS 27.2): `make lint`,
   `make style`, strict build for testing, and 60 suites (567 tests, green) — the scan tests, every class touching the
   changed types, and the new `PushVariantCatalogTests`, `PushRotationTests` and `LocalPushRotationTests`.
+- Done (21 Dec, second part). The owner added the `RyftNotificationService` target in Xcode (bundle
+  `dev.timkrebs.ryft.NotificationService`, App Group `group.dev.timkrebs.ryft`, embedded in the app). Its CI and archive
+  checks: `check-entitlements-signed.py` and fixtures, `adhoc-sign-archive.sh`, `check-embedded-extensions.py` in
+  `make check-entitlements`, `docs/CI.md`.
 - Open.
-  - **The notification service extension target doesn't exist yet**, so the remote rotation (and the ring) doesn't run
-    on a device until it is added in Xcode (see Blocked).
   - Device: real APNs in DE and EN, the lock screen with previews shown and hidden, an account switch with a pending
-    push, the wake notification below iOS 26, AlarmKit on iOS 26+.
-- Blocked on the owner. Xcode → File → New → Target → Notification Service Extension `RyftNotificationService`. Replace
-  its template with `RyftNotificationService/NotificationService.swift`. Add `Ryft/Push/PushRecipient.swift`,
-  `NotificationRing.swift`, `PushVariants.swift` and `PushRotation.swift`, plus `Ryft/Resources/Localizable.xcstrings`
-  and `RYFT-Push.xcstrings`, to its membership. Add the App Group capability `group.dev.timkrebs.ryft`.
+    push, the ring image, the wake notification below iOS 26, AlarmKit on iOS 26+.
+- Blocked on the owner.
+  - The extension's `TARGETED_DEVICE_FAMILY` reads `iPhone` in both configurations; the app uses `1`. The repo's guard
+    blocks hand edits of the pbxproj. In Xcode: target RyftNotificationService → General → Supported Destinations,
+    leave only iPhone, or Build Settings → Targeted Device Family → iPhone.
+  - The first TestFlight export registers `dev.timkrebs.ryft.NotificationService` through the API key. If it refuses,
+    register the App ID with App Groups → `group.dev.timkrebs.ryft` in the developer portal.

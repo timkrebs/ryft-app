@@ -46,6 +46,16 @@
       "expect": ["missing bundle dev.timkrebs.ryft.RyftWidgets"]
     },
     {
+      "name": "no notification service",
+      "drop": ["dev.timkrebs.ryft.NotificationService"],
+      "expect": ["missing bundle dev.timkrebs.ryft.NotificationService"]
+    },
+    {
+      "name": "no App Group in the notification service",
+      "set": {"dev.timkrebs.ryft.NotificationService": {"com.apple.security.application-groups": null}},
+      "expect": ["dev.timkrebs.ryft.NotificationService: missing com.apple.security.application-groups"]
+    },
+    {
       "name": "no app",
       "drop": ["dev.timkrebs.ryft"],
       "expect": ["missing bundle dev.timkrebs.ryft"]
