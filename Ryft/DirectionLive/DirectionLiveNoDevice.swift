@@ -80,7 +80,7 @@ struct DirectionLiveNoDevice {
         }
     }
 
-    private func estimate(for day: String) -> RecoveryStatus? {
+    func estimate(for day: String) -> RecoveryStatus? {
         guard checkIn.enabled, checkIn.availability != .notLive, let status = checkIn.status,
               status.date == day, status.source == .checkin, status.checkin?.superseded != true else { return nil }
         return status

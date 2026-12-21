@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Motion tokens from screens.md §0.5.
 enum DirectionMotion {
+    static let select = Animation.easeInOut(duration: 0.15)
     static let stateSwap = Animation.easeInOut(duration: 0.2)
     static let banner = Animation.easeOut(duration: 0.25)
     static let collapse = Animation.easeInOut(duration: 0.25)

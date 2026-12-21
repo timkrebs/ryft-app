@@ -1,5 +1,204 @@
 {
   "strings": {
+    "intro_asleep_detail": {
+      "en": "What you slept, without the time awake.",
+      "de": "Deine Schlafzeit, ohne Wachphasen.",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_example": {
+      "en": "Example",
+      "de": "Beispiel"
+    },
+    "intro_how": {
+      "en": "How to read it",
+      "de": "So liest du den Wert",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_hrv_detail": {
+      "en": "Overnight, against your last 30 days.",
+      "de": "Nachts im Vergleich zu den letzten 30 Tagen.",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_inputs": {
+      "en": "What goes into it",
+      "de": "Das fließt ein",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_need": {
+      "en": "Your sleep need",
+      "de": "Dein Schlafbedarf",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_need_detail": {
+      "en": "Learned from your nights, unless you set it yourself.",
+      "de": "Aus deinen Nächten gelernt, außer du legst ihn selbst fest."
+    },
+    "intro_performance": {
+      "en": "Sleep performance",
+      "de": "Schlafleistung",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_performance_detail": {
+      "en": "How much of your sleep need you got.",
+      "de": "Wie viel deines Schlafbedarfs du gedeckt hast.",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_readiness_feel": {
+      "en": "How you feel",
+      "de": "Wie du dich fühlst"
+    },
+    "intro_readiness_night": {
+      "en": "Your night",
+      "de": "Deine Nacht"
+    },
+    "intro_readiness_high": {
+      "en": "High: a good day to take on more.",
+      "de": "Hoch: Heute ist mehr drin.",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_readiness_lead": {
+      "en": "How ready you are for today’s strain. Without a device, it comes from your morning check-in: how you feel and how you slept.",
+      "de": "Wie bereit du für die heutige Belastung bist. Ohne Gerät kommt der Wert aus deinem Check-in am Morgen: wie du dich fühlst und wie du geschlafen hast."
+    },
+    "intro_readiness_low": {
+      "en": "Low: keep it light and let your body catch up.",
+      "de": "Niedrig: Lass es ruhig angehen und erhol dich.",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_readiness_range": {
+      "en": "0–100",
+      "de": "0–100"
+    },
+    "onboarding_reading_lead": {
+      "en": "This can take a few minutes. Keep RYFT open.",
+      "de": "Das kann ein paar Minuten dauern. Lass RYFT geöffnet.",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "onboarding_reading_title": {
+      "en": "Reading your Apple Health data",
+      "de": "RYFT liest Daten aus Apple Health",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_recovery_detail": {
+      "en": "How your body handled last night.",
+      "de": "Wie gut du dich über Nacht erholt hast.",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_recovery_high": {
+      "en": "High: your body is ready for load.",
+      "de": "Hoch: Du bist bereit für Belastung.",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_recovery_lead": {
+      "en": "How your body handled last night, against your own baseline.",
+      "de": "Wie gut du dich im Vergleich zu sonst über Nacht erholt hast.",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_recovery_low": {
+      "en": "Low: it is still catching up.",
+      "de": "Niedrig: Du erholst dich noch.",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_recovery_range": {
+      "en": "0–100",
+      "de": "0–100"
+    },
+    "intro_recovery_weight": {
+      "en": "50 %",
+      "de": "50 %"
+    },
+    "intro_reserve": {
+      "en": "Heart-rate reserve",
+      "de": "Herzfrequenzreserve",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_reserve_detail": {
+      "en": "Counted minute by minute.",
+      "de": "Minute für Minute erfasst.",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_respiratory": {
+      "en": "Respiratory rate",
+      "de": "Atemfrequenz",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_respiratory_detail": {
+      "en": "Higher than usual lowers the score.",
+      "de": "Atmest du schneller als sonst, sinkt der Wert.",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_resting_detail": {
+      "en": "Lower than usual raises the score.",
+      "de": "Ein niedrigerer Puls als sonst hebt den Wert.",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "onboarding_setup_lead": {
+      "en": "A goal, a few facts about you and the device you wear. Then your data.",
+      "de": "Ein Ziel, ein paar Angaben zu dir und dein Gerät. Dann folgen deine Daten.",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "onboarding_setup_title": {
+      "en": "Now let’s set RYFT up for you.",
+      "de": "Wir richten RYFT für dich ein.",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_sleep_high": {
+      "en": "High: you met or nearly met your sleep need.",
+      "de": "Hoch: Schlafbedarf fast oder ganz gedeckt.",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_sleep_lead": {
+      "en": "How much of the sleep you needed you got.",
+      "de": "Wie viel deines Schlafbedarfs du gedeckt hast.",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_sleep_low": {
+      "en": "Low: you fell short of your need.",
+      "de": "Niedrig: Schlafbedarf nicht gedeckt.",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_sleep_weight": {
+      "en": "50 %",
+      "de": "50 %"
+    },
+    "intro_strain_builds": {
+      "en": "It builds through the day as your heart works.",
+      "de": "Sie steigt, wenn dein Herz mehr arbeitet.",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_strain_higher": {
+      "en": "Higher means a harder day for your body.",
+      "de": "Je höher, desto härter war dein Tag.",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_strain_lead": {
+      "en": "How much load your body carried today.",
+      "de": "Wie stark dein Körper heute belastet wurde."
+    },
+    "intro_strength": {
+      "en": "Strength sessions",
+      "de": "Krafteinheiten",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_strength_detail": {
+      "en": "Completed sets add load.",
+      "de": "Abgeschlossene Sätze zählen mit.",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_welcome": {
+      "en": "Welcome to RYFT",
+      "de": "Willkommen bei RYFT",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
+    "intro_welcome_lead": {
+      "en": "Your scores, every morning. Here is what each one means.",
+      "de": "Jeden Morgen deine Werte. Hier erfährst du, was sie bedeuten."
+    },
+    "onboarding_all_set_calibration": {
+      "en": "With daily HRV and resting heart rate readings, your baseline is ready.",
+      "de": "Mit täglichen Werten für HRV und Ruhepuls steht deine Basis fest.",
+      "comment": "pending owner wording: German draft, for the owner's review on the device"
+    },
     "age_heart_zone_minutes": {
       "en": "Heart-zone minutes",
       "de": "Herzfrequenz-Zonenminuten"

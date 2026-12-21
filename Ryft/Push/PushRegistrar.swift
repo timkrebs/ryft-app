@@ -59,6 +59,10 @@ final class PushRegistrar {
     private var account: String? { env.auth.accountID }
     private func key(_ base: String) -> String { "\(base).\(account ?? "signed-out")" }
     private var isEnabled: Bool { env.flags.isOn(.pushEnabled) && !env.isDemo }
+    /// Direction honours a pending disable even while the system prompt or an APNs callback is outstanding.
+    private var canRegister: Bool {
+        isEnabled && (!env.flags.designDirectionLatched || env.flags.newest(.pushEnabled))
+    }
     var isAllowed: Bool { Self.allowsNotifications(status) }
 
     static func allowsNotifications(_ status: UNAuthorizationStatus) -> Bool {
@@ -129,7 +133,7 @@ final class PushRegistrar {
     func refresh() async {
         await readAuthorizationStatus()
         updateCategories()
-        guard isEnabled, env.auth.isSignedIn, isAllowed, !isInviteBlocked else { return }
+        guard canRegister, env.auth.isSignedIn, isAllowed, !isInviteBlocked else { return }
         env.notifier.registerForRemoteNotifications()
         await send()
     }
@@ -159,8 +163,8 @@ final class PushRegistrar {
         // `feature_used.notifications_allowed` as before (named by the published policy); the first run's answer also
         // goes to `onboarding_step_result`, which its own policy entry gates.
         await requestPermission()
-        guard binding.isCurrent(in: env) else { return nil }
-        if isAllowed, isEnabled, !isInviteBlocked {
+        guard binding.isCurrent(in: env), !env.flags.designDirectionLatched || canRegister else { return nil }
+        if isAllowed, canRegister, !isInviteBlocked {
             env.notifier.registerForRemoteNotifications()
         }
         return status
@@ -202,7 +206,7 @@ final class PushRegistrar {
 
     /// `POST /v1/devices/{id}/push`, unless the platform already has exactly this.
     func send() async {
-        guard isEnabled, env.auth.isSignedIn, !isInviteBlocked, let token, let account else { return }
+        guard canRegister, env.auth.isSignedIn, !isInviteBlocked, let token, let account else { return }
         let record = Record(account: account, token: token, env: PushEnvironment.current(), locale: Self.locale())
         guard env.persistence.document(Record.self, key: Self.recordKey) != record else { return }
         do {

@@ -15,6 +15,7 @@ struct DirectionCatchUpBanner: View {
     static let identifier = "direction.sync.banner"
 
     let line: DirectionSyncLine
+    private let label: String?
     private let retry: () -> Void
     private let now: () -> Date
     @Environment(\.locale) private var locale
@@ -22,8 +23,9 @@ struct DirectionCatchUpBanner: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(line: DirectionSyncLine, retry: @escaping () -> Void = {}, now: @escaping () -> Date = { .now }) {
+    init(line: DirectionSyncLine, label: String? = nil, retry: @escaping () -> Void = {}, now: @escaping () -> Date = { .now }) {
         self.line = line
+        self.label = label
         self.retry = retry
         self.now = now
     }
@@ -33,7 +35,7 @@ struct DirectionCatchUpBanner: View {
     }
 
     var body: some View {
-        let copy = Self.spokenLabel(line, locale: locale, timeZone: timeZone, now: now())
+        let copy = label ?? Self.spokenLabel(line, locale: locale, timeZone: timeZone, now: now())
         if line.kind == .error {
             Button(action: retry) { row(copy) }
                 .buttonStyle(.plain)

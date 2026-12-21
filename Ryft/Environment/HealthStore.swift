@@ -644,7 +644,13 @@ final class MockHealthStore: HealthStore, @unchecked Sendable {
 
     var hasAnchors: Bool { locked { !position.isEmpty } }
 
-    func requestAuthorization() async throws { authorizationRequests += 1; access = .asked }
+    var beforeAuthorization: (@Sendable () async -> Void)?
+    var authorizationResult: Result<HealthAccess, Error> = .success(.asked)
+    func requestAuthorization() async throws {
+        authorizationRequests += 1
+        await beforeAuthorization?()
+        access = try authorizationResult.get()
+    }
     func accessStatus() async -> HealthAccess {
         locked { _accessStatusReads += 1 }
         return access

@@ -84,7 +84,7 @@ private struct DirectionLiveShell: View {
         let inputs = inputs
         if case .tabs(let screen) = inputs.scenario {
             ProfileAccountScope(model: screens.profile) { presentation in
-                let profile = DirectionLiveProfile(state: state, screens: screens, locale: locale)
+                let profile = DirectionLiveProfile(state: state, screens: screens, locale: locale, openToday: { select(.today) })
                 let input = profile.input(prompts: presentation.prompts, appIcons: DirectionAppIconPicker.system, policy: presentation.openPolicy,
                                           signInMethods: presentation.openSignInMethods,
                                           developerFlags: actions.developerFlags, openHealth: { HealthLinks.open(with: openURL) },
@@ -201,7 +201,7 @@ private struct DirectionLiveShell: View {
             }
             .safeAreaInset(edge: .top) {
                 if DirectionTab(appTab: state.selectedTab) == .today, state.selectedTab != .profile, !onFuel,
-                   !state.showsProfile, screens.push.showsPrePrompt {
+                   !state.showsProfile, screens.push.showsPrePrompt, env.flags.newest(.pushEnabled) {
                     let account = AccountBinding(env)
                     DirectionLiveNotifications(push: screens.push, isCurrent: {
                         account.isCurrent(in: env) && !env.auth.isLeaving

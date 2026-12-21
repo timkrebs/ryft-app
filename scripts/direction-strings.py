@@ -98,7 +98,8 @@ def main():
         emitted_key = formats.get(key, {}).get("key", key)
         if emitted_key in entries:
             raise ValueError(f"Duplicate catalog key {emitted_key!r} (from {key!r})")
-        entries[emitted_key] = {"extractionState": "manual", "localizations": {
+        comment = {"comment": pair["comment"]} if pair.get("comment") else {}
+        entries[emitted_key] = {**comment, "extractionState": "manual", "localizations": {
             lang: localized(key, lang, pair[lang], formats) for lang in ("de", "en")
         }}
     catalog = {"sourceLanguage": "en", "strings": dict(sorted(entries.items())), "version": "1.0"}

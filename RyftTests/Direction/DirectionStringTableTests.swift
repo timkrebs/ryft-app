@@ -203,6 +203,52 @@ enum DirectionStringRules {
 @MainActor
 @Suite("T5: the Direction string table")
 struct DirectionStringTableTests {
+    @Test func directionIntroPendingWording() throws {
+        let items = DirectionIntroPendingWording.items
+        let catalog = try Self.catalogStrings()
+        let drafts = Set(items.map(\.key))
+        #expect(items.allSatisfy { $0.kind == .germanDraft && $0.reason == "German draft, for the owner's review on the device" })
+        #expect(items.count == 31 && drafts.count == 31)
+        let pending = catalog.filter { ($0.value["comment"] as? String)?.hasPrefix("pending owner wording: ") == true }
+        #expect(drafts == Set(pending.keys))
+        for item in items {
+            let entry = try #require(catalog[item.key])
+            let translations = try #require(entry["localizations"] as? [String: [String: Any]])
+            let english = try #require(translations["en"])
+            #expect(Self.allValues(english) == [item.english])
+        }
+    }
+
+    @Test func approvedIntroWordingIsBilingual() throws {
+        let catalog = try Self.catalogStrings()
+        let approved = [
+            "intro_example": ("Example", "Beispiel"),
+            "intro_welcome_lead": ("Your scores, every morning. Here is what each one means.",
+                                   "Jeden Morgen deine Werte. Hier erfährst du, was sie bedeuten."),
+            "intro_readiness_range": ("0–100", "0–100"),
+            "intro_readiness_lead": (
+                "How ready you are for today’s strain. Without a device, it comes from your morning check-in: how you feel and how you slept.",
+                "Wie bereit du für die heutige Belastung bist. Ohne Gerät kommt der Wert aus deinem Check-in am Morgen: "
+                    + "wie du dich fühlst und wie du geschlafen hast."
+            ),
+            "intro_readiness_feel": ("How you feel", "Wie du dich fühlst"),
+            "intro_readiness_night": ("Your night", "Deine Nacht"),
+            "intro_recovery_weight": ("50 %", "50 %"),
+            "intro_sleep_weight": ("50 %", "50 %"),
+            "intro_recovery_range": ("0–100", "0–100"),
+            "intro_need_detail": ("Learned from your nights, unless you set it yourself.", "Aus deinen Nächten gelernt, außer du legst ihn selbst fest."),
+            "intro_strain_lead": ("How much load your body carried today.", "Wie stark dein Körper heute belastet wurde."),
+            "recovery_is_ready": ("Recovery is ready", "Erholung bereit"),
+        ]
+        for (key, (english, german)) in approved {
+            let entry = try #require(catalog[key])
+            #expect(entry["comment"] == nil)
+            let translations = try #require(entry["localizations"] as? [String: [String: [String: String]]])
+            #expect(translations["en"]?["stringUnit"]?["value"] == english)
+            #expect(translations["de"]?["stringUnit"]?["value"] == german)
+        }
+    }
+
     static let catalogPath = "Ryft/Direction/Resources/Direction.xcstrings"
     static let stringsPath = "docs/work/2026-12-12-direction-ui/strings.json"
     static let appCatalogPath = "Ryft/Resources/Localizable.xcstrings"
@@ -243,7 +289,7 @@ struct DirectionStringTableTests {
         #expect(catalog["sourceLanguage"] as? String == "en")
         let keys = Set(try Self.catalogStrings().keys)
         let expected = try Self.expectedKeys()
-        #expect(keys.count == 963, "the catalog holds \(keys.count) keys")
+        #expect(keys.count == 1005, "the catalog holds \(keys.count) keys")
         #expect(keys.subtracting(expected).sorted().isEmpty, "unexpected catalog keys: \(keys.subtracting(expected).sorted())")
         #expect(expected.subtracting(keys).sorted().isEmpty, "keys missing from the catalog: \(expected.subtracting(keys).sorted())")
     }
