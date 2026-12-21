@@ -38456,13 +38456,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your daily overview"
+            "value" : "No recovery score yet"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein Tagesüberblick"
+            "value" : "Noch kein Erholungswert"
           }
         }
       }
@@ -38474,13 +38474,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Readiness %@. You're ready to perform: a good day to push."
+            "value" : "Readiness %@. Feeling good? Try a slightly harder workout today."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tagesform %@. Heute kannst du dich fordern."
+            "value" : "Tagesform %@. Wenn du dich gut fühlst, kannst du heute etwas intensiver trainieren."
           }
         }
       }
@@ -38510,13 +38510,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Readiness %@. RYFT is still learning your baselines."
+            "value" : "Readiness %@. RYFT is still learning what’s typical for you."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tagesform %@. RYFT ermittelt noch deine Basiswerte."
+            "value" : "Tagesform %@. RYFT lernt noch, welche Werte für dich typisch sind."
           }
         }
       }
@@ -38528,13 +38528,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Readiness %@. Take it easy today and protect tonight's sleep."
+            "value" : "Readiness %@. Take it easy today and give yourself time for a good night’s sleep."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tagesform %@. Lass es heute ruhiger angehen und plane genug Zeit zum Schlafen ein."
+            "value" : "Tagesform %@. Lass es heute ruhig angehen und nimm dir Zeit für eine erholsame Nacht."
           }
         }
       }
@@ -38546,13 +38546,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Readiness %@. Keep the load moderate today."
+            "value" : "Readiness %@. Keep a steady pace and save a little energy for later."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tagesform %@. Halte die heutige Belastung moderat."
+            "value" : "Tagesform %@. Ein moderates Training passt heute gut."
           }
         }
       }

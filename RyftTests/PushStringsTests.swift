@@ -102,7 +102,7 @@ struct PushStringsTests {
     /// N5 (RFT-116, API.md 2026-12-15, D435): the morning push for a day without a night (`MORNING_SCORE`) and the
     /// activity push (`ACTIVITY_SCORED`). Key → (English, German, `loc-args` count the server sends).
     static let n5: [String: (en: String, de: String, args: Int)] = [
-        "MORNING_NO_NIGHT_TITLE": ("Your daily overview", "Dein Tagesüberblick", 0),
+        "MORNING_NO_NIGHT_TITLE": ("No recovery score yet", "Noch kein Erholungswert", 0),
         "MORNING_NO_NIGHT_BODY": ("We need last night’s sleep data before we can show your recovery score.",
                                   "Für deinen Erholungswert fehlen noch die Schlafdaten der letzten Nacht.", 0),
         "ACTIVITY_SCORED_TITLE": ("Your activity summary", "Deine Aktivität im Überblick", 0),
@@ -141,17 +141,38 @@ struct PushStringsTests {
         }
     }
 
+    private func pushRenderer(for language: String) throws -> (String, [String]) -> String {
+        let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
+        let bundle = try #require(Bundle(path: path))
+        let locale = Locale(identifier: language == "de" ? "de_DE" : "en_GB")
+        return { key, args in
+            let format = bundle.localizedString(forKey: key, value: "MISSING", table: nil)
+            return String(format: format, locale: locale, arguments: args)
+        }
+    }
+
+    @Test(arguments: ["de", "en"])
+    func morningScoreShowsRecoveryInTitleAndReadinessInBody(_ language: String) throws {
+        let render = try pushRenderer(for: language)
+        let title = render("MORNING_SCORE_TITLE", ["71%"])
+        let body = render("MORNING_SCORE_BODY_STRAINED", ["64"])
+        if language == "de" {
+            #expect(title == "Deine Erholung liegt bei 71%")
+            #expect(body == "Tagesform 64. Ein moderates Training passt heute gut.")
+        } else {
+            #expect(title == "Your recovery is 71%")
+            #expect(body == "Readiness 64. Keep a steady pace and save a little energy for later.")
+        }
+    }
+
     /// APNs sends preformatted strings. Strain stays first in loc-args even when the record count is read first.
     @Test(arguments: ["de", "en"])
     func formattedPushes(_ language: String) throws {
-        let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
-        let bundle = try #require(Bundle(path: path))
+        let render = try pushRenderer(for: language)
         let german = language == "de"
-        let locale = Locale(identifier: german ? "de_DE" : "en_GB")
         let strain = german ? "11,2" : "11.2"
         func check(_ key: String, _ args: [String], de: String, en: String, sourceLocation: SourceLocation = #_sourceLocation) {
-            let format = bundle.localizedString(forKey: key, value: "MISSING", table: nil)
-            let text = String(format: format, locale: locale, arguments: args)
+            let text = render(key, args)
             #expect(text == (german ? de : en), "\(key) \(language)", sourceLocation: sourceLocation)
         }
 

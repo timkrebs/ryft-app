@@ -4,17 +4,17 @@ The owner's change order `RYFT-Copy.json` (374 entries; app reference `a7ca520a`
 `copy/de-en-1221`. Status: **taken** (as ordered), **already there**, **adjusted** (a different wording or scope, with
 the reason) or **open**. The IDs are references from the order; the text is found by catalog and key.
 
-Totals: taken 350, already there 0, adjusted 20, open 4.
+Totals: taken 353, already there 0, adjusted 21, open 0.
 
 | ID | Group | Key | Status | Reason |
 |---|---|---|---|---|
 | L2970 | Push · Tagesform | `MORNING_SCORE_TITLE` | taken |  |
-| L2965 | Push · Tagesform | `MORNING_SCORE_BODY_BALANCED` | open | Held: waits for the platform answer on the Recovery fallback in notify.Morning (head architect, 21 Dec). |
-| L2969 | Push · Tagesform | `MORNING_SCORE_BODY_STRAINED` | open | Held: waits for the platform answer on the Recovery fallback in notify.Morning (head architect, 21 Dec). |
-| L2968 | Push · Tagesform | `MORNING_SCORE_BODY_DEPLETED` | open | Held: waits for the platform answer on the Recovery fallback in notify.Morning (head architect, 21 Dec). |
-| L2967 | Push · Tagesform | `MORNING_SCORE_BODY_CALIBRATING` | open | Held: waits for the platform answer on the Recovery fallback in notify.Morning (head architect, 21 Dec). |
+| L2965 | Push · Tagesform | `MORNING_SCORE_BODY_BALANCED` | taken |  |
+| L2969 | Push · Tagesform | `MORNING_SCORE_BODY_STRAINED` | taken |  |
+| L2968 | Push · Tagesform | `MORNING_SCORE_BODY_DEPLETED` | taken |  |
+| L2967 | Push · Tagesform | `MORNING_SCORE_BODY_CALIBRATING` | taken |  |
 | L2966 | Push · Tagesform | `MORNING_SCORE_BODY_BRIEF` | taken |  |
-| L2964 | Push · Tagesform | `MORNING_NO_NIGHT_TITLE` | taken |  |
+| L2964 | Push · Tagesform | `MORNING_NO_NIGHT_TITLE` | adjusted | Owner, 21 Dec (editorial acceptance): the no-night title must differ from the brief body “Dein Tagesüberblick ist da”: DE “Noch kein Erholungswert”, EN “No recovery score yet”. |
 | L2963 | Push · Tagesform | `MORNING_NO_NIGHT_BODY` | taken |  |
 | L2774 | Push · Tagesform | `COACH_GUARDRAIL_TITLE` | taken |  |
 | L2773 | Push · Tagesform | `COACH_GUARDRAIL_BODY` | taken |  |

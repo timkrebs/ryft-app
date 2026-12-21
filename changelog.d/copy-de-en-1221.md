@@ -1,6 +1,7 @@
 ### Changed
 
-- German and English push notifications explain missing sleep data and list personal records before workout strain.
+- Morning notifications in German and English suggest how hard to train based on readiness and explain when missing sleep data prevents a recovery score.
+- Workout notifications list personal records before workout strain.
 - Local reminders suggest next steps for journaling and syncing, and show how much sleep a suggested bedtime allows.
 - Hidden previews describe the update without revealing scores, exercise names or account details.
 - Notification settings explain which alerts share a switch and which can arrive during quiet hours.
