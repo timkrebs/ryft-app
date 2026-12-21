@@ -224,7 +224,8 @@ enum JournalReminderPlan {
     /// `habits`: some habit is on (nil: the catalog isn't known yet; false also when the journal isn't live). `answered`:
     /// what this iPhone knows of a day (nil: nothing). `allowed`: iOS lets RYFT notify (nil: not read yet).
     static func wish(_ settings: JournalReminderSettings?, habits: Bool?, answered: (String) -> Bool?, allowed: Bool?,
-                     quiet: QuietHours?, account: String, now: Date, calendar: Calendar) -> ReminderWish {
+                     quiet: QuietHours?, account: String, now: Date, calendar: Calendar,
+                     bundle: Bundle = .main) -> ReminderWish {
         guard let settings else { return .unknown }
         guard settings.on, allowed != false, habits != false else { return .these([]) }
         guard habits != nil, allowed != nil else { return .unknown }
@@ -242,8 +243,11 @@ enum JournalReminderPlan {
             guard !ahead.contains(day) else { continue }
             ahead.append(day)
             guard answered(day) != true else { continue }
+            let slot = PushVariants.localSlot(kind: .journal, day: asked, account: account, calendar: calendar)
+            let text = PushVariants.localText(.journalReminderTitle, .journalReminderBody, slot: slot, bundle: bundle)
+                ?? (title: ReminderCopy.journalTitle, body: ReminderCopy.journalBody)
             reminders.append(LocalReminder(id: ReminderKind.journal.prefix + day, kind: .journal, fire: fire,
-                                           title: ReminderCopy.journalTitle, body: ReminderCopy.journalBody,
+                                           title: text.title, body: text.body,
                                            category: category, route: route(day), day: day, account: account))
         }
         return .these(reminders)
@@ -286,23 +290,30 @@ enum SyncStalePlan {
     /// `scheduled`: the `sync.stale.*` the scheduler put on iOS for this account (its ledger). `allowed`: iOS lets RYFT
     /// notify (nil: not read yet). `route` nil: not known yet.
     static func wish(lastSync: Date?, route: SyncStaleRoute?, allowed: Bool?, quiet: QuietHours?,
-                     scheduled: [LocalReminder], account: String, now: Date, calendar: Calendar) -> ReminderWish {
+                     scheduled: [LocalReminder], account: String, now: Date, calendar: Calendar,
+                     bundle: Bundle = .main) -> ReminderWish {
         guard route != nil, allowed != nil else { return .unknown }
         guard route == .thisIPhone, allowed == true, let lastSync else { return .these([]) }
         let one = QuietWindow.firstAllowed(atOrAfter: lastSync.addingTimeInterval(first), quiet: quiet, daytime: daytime,
                                            calendar: calendar)
+        let scheduled = scheduled.filter { $0.account == account }
         if let one, let want = calendar.date(from: one),
            let kept = scheduled.first(where: { $0.id == firstID }), let keptAt = kept.fireDate(in: calendar),
            want >= keptAt, want.timeIntervalSince(keptAt) < keepWithin {
-            // Kept: `.2` moves with `.1`.
-            return .these(scheduled)
+            // Both stages keep their original trigger and slot, even if lastSync crossed midnight.
+            return .these(scheduled.map { kept in
+                guard let at = kept.fireDate(in: calendar), kept.id == firstID || kept.id == secondID else { return kept }
+                let pair = text(kept.id, at: at, account: account, calendar: calendar, bundle: bundle)
+                return LocalReminder(id: kept.id, kind: kept.kind, fire: kept.fire, title: pair.title, body: pair.body,
+                                     category: kept.category, route: kept.route, day: kept.day, account: kept.account)
+            })
         }
         let two = QuietWindow.firstAllowed(atOrAfter: lastSync.addingTimeInterval(second), quiet: quiet, daytime: daytime,
                                            calendar: calendar)
         var reminders: [LocalReminder] = []
-        for (id, fire, title, body) in [(firstID, one, ReminderCopy.syncStaleTitle, ReminderCopy.syncStaleBody),
-                                        (secondID, two, ReminderCopy.syncStaleLaterTitle, ReminderCopy.syncStaleLaterBody)] {
+        for (id, fire) in [(firstID, one), (secondID, two)] {
             guard let fire, let at = calendar.date(from: fire), at > now else { continue }
+            let (title, body) = text(id, at: at, account: account, calendar: calendar, bundle: bundle)
             reminders.append(LocalReminder(id: id, kind: .syncStale, fire: fire, title: title, body: body,
                                            category: NotificationCategory.syncStale.rawValue, route: nil,
                                            day: reminderDay(at, calendar: calendar), account: account))
@@ -310,6 +321,17 @@ enum SyncStalePlan {
         return .these(reminders)
     }
     // swiftlint:enable function_parameter_count
+
+    /// Each trigger supplies its own day, including after a restart with only the second request pending.
+    private static func text(_ id: String, at fire: Date, account: String, calendar: Calendar, bundle: Bundle) -> (title: String, body: String) {
+        let slot = PushVariants.localSlot(kind: id == firstID ? .syncStale1 : .syncStale2, day: fire, account: account, calendar: calendar)
+        if id == firstID {
+            return PushVariants.localText(.syncStaleLocal1Title, .syncStaleLocal1Body, slot: slot, bundle: bundle)
+                ?? (ReminderCopy.syncStaleTitle, ReminderCopy.syncStaleBody)
+        }
+        return PushVariants.localText(.syncStaleLocal2Title, .syncStaleLocal2Body, slot: slot, bundle: bundle)
+            ?? (ReminderCopy.syncStaleLaterTitle, ReminderCopy.syncStaleLaterBody)
+    }
 }
 
 // MARK: - words

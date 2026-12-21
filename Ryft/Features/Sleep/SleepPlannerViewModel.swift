@@ -928,14 +928,14 @@ final class BedtimePlanner {
     private func scheduleReminders(schedule: SleepSchedule, plan: SleepPlan) async {
         guard !env.isDemo else { return }
         let account = env.auth.accountID ?? ""
-        let wanted = Self.reminders(schedule: schedule, plan: plan, now: now, calendar: calendar)
+        let wanted = Self.reminders(schedule: schedule, plan: plan, now: now, account: account, calendar: calendar)
             .compactMap { LocalReminder.bedtime($0, account: account) }
         await reminders.offerBedtime(.these(wanted), owner: owner)
     }
 
     /// Tonight's reminder from the plan; the following nights from tonight's time in bed at each night's wake (refined
     /// when the app plans those nights); none that would fire before `now`, none with the reminder off. Pure.
-    static func reminders(schedule: SleepSchedule, plan: SleepPlan, now: Date,
+    static func reminders(schedule: SleepSchedule, plan: SleepPlan, now: Date, account: String = "",
                           calendar: Calendar = .current, bundle: Bundle = .main, locale: Locale = .autoupdatingCurrent,
                           timeZone: TimeZone = .autoupdatingCurrent) -> [UNNotificationRequest] {
         guard schedule.reminderOn else { return [] }
@@ -951,20 +951,30 @@ final class BedtimePlanner {
             let fire = bed.addingTimeInterval(-Double(schedule.windDownMin) * 60)
             guard fire > now else { continue }
             let content = UNMutableNotificationContent()
-            content.title = String(localized: "BEDTIME_WIND_DOWN_TITLE", defaultValue: "Time to wind down",
-                                   bundle: bundle, locale: locale,
-                                   comment: "Title of the local wind-down notification. The heading in Bedtime & wake is separate.")
             let time = Fmt.time(bed, locale: locale, timeZone: timeZone), sleep = Fmt.duration(minutes: sleepMin)
-            content.body = schedule.goal == .peak
-                ? String(localized: "Head to bed by \(time) to give yourself time for \(sleep) of sleep.", bundle: bundle, locale: locale)
-                : String(localized: "Going to bed by \(time) gives you time for \(schedule.goal.rawValue)\u{00A0}% of the sleep you need. That’s \(sleep).",
-                         bundle: bundle, locale: locale,
-                         comment: "The wind-down reminder: the bedtime, the share of the sleep need it gives, that sleep. The % sign is literal.")
+            let slot = PushVariants.localSlot(kind: .bedtime, day: wakeDay, account: account, calendar: calendar)
+            let full = schedule.goal == .peak
+            let arguments: [Any] = full ? [time, sleep] : [time, schedule.goal.rawValue, sleep]
+            if let text = PushVariants.localText(.bedtimeWindDownTitle, full ? .bedtimeFullBody : .bedtimeGoalBody,
+                                                 slot: slot, arguments: arguments, bundle: bundle, locale: locale) {
+                content.title = text.title
+                content.body = text.body
+            } else {
+                content.title = String(localized: "BEDTIME_WIND_DOWN_TITLE", defaultValue: "Time to wind down",
+                                       bundle: bundle, locale: locale,
+                                       comment: "Title of the local wind-down notification. The heading in Bedtime & wake is separate.")
+                content.body = full
+                    ? String(localized: "Head to bed by \(time) to give yourself time for \(sleep) of sleep.", bundle: bundle, locale: locale)
+                    : String(localized: "Going to bed by \(time) gives you time for \(schedule.goal.rawValue)\u{00A0}% of the sleep you need. That’s \(sleep).",
+                             bundle: bundle, locale: locale,
+                             comment: "The wind-down reminder: the bedtime, the share of the sleep need it gives, that sleep. The % sign is literal.")
+            }
             content.sound = .default
             content.categoryIdentifier = PushCategories.bedtime
             // A floating wall-clock minute on the phone's clock, as every other RYFT reminder.
             let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
-            requests.append(UNNotificationRequest(identifier: reminderPrefix + DayFormat.string(from: wakeDay), content: content,
+            requests.append(UNNotificationRequest(identifier: reminderPrefix + DayFormat.string(from: wakeDay, calendar: calendar),
+                                                  content: content,
                                                   trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
         }
         return requests
@@ -1440,14 +1450,19 @@ final class SystemWakeAlarms: WakeAlarms {
     }
 
     func schedule(_ times: [String]) async throws {
-        await cancelAll()
         #if canImport(AlarmKit)
         if #available(iOS 26.0, *) {
+            await cancelAll()
             try await AlarmKitWake.schedule(times)
             return
         }
         #endif
-        // Below iOS 26: a notification at each weekday's wake time (it won't ring like an alarm).
+        try await scheduleNotifications(times)
+    }
+
+    /// Below iOS 26: a notification at each weekday's wake time (it won't ring like an alarm).
+    func scheduleNotifications(_ times: [String]) async throws {
+        notifier.removePending(ids: BedtimePlanner.wakeIDs)
         let account = account() ?? ""
         for (i, hhmm) in times.enumerated() {
             guard let request = Self.request(index: i, at: hhmm, account: account) else { continue }
@@ -1460,12 +1475,16 @@ final class SystemWakeAlarms: WakeAlarms {
     /// Shaped like RYFT's other local requests (`ryft: {category, day, account}`, the thread is the category), so it
     /// presents while RYFT is open for the account it was set for (review S-3), and with previews hidden its category's
     /// placeholder stands in.
-    static func request(index: Int, at hhmm: String, account: String) -> UNNotificationRequest? {
+    static func request(index: Int, at hhmm: String, account: String, bundle: Bundle = .main) -> UNNotificationRequest? {
         let parts = hhmm.split(separator: ":").compactMap { Int($0) }
         guard parts.count == 2 else { return nil }
         let content = UNMutableNotificationContent()
-        content.title = String(localized: "Time to wake up")
-        content.body = String(localized: "This is the wake-up time you set in RYFT.")
+        let slot = PushVariants.wakeSlot(index: index, account: account)
+        let text = PushVariants.localText(.wakeNotificationTitle, .wakeNotificationBody, slot: slot, bundle: bundle)
+            ?? (title: String(localized: "Time to wake up", bundle: bundle),
+                body: String(localized: "This is the wake-up time you set in RYFT.", bundle: bundle))
+        content.title = text.title
+        content.body = text.body
         content.sound = .default
         content.interruptionLevel = .timeSensitive
         content.categoryIdentifier = PushCategories.wake
