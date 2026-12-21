@@ -95,7 +95,7 @@ struct DirectionLiveNoDevice {
         }
     }
 
-    private func estimate(for day: String) -> RecoveryStatus? {
+    func estimate(for day: String) -> RecoveryStatus? {
         guard checkIn.enabled, checkIn.availability != .notLive, let status = checkIn.status,
               status.date == day, status.source == .checkin, status.checkin?.superseded != true else { return nil }
         return status
@@ -178,8 +178,12 @@ struct DirectionLiveNoDevice {
             + effort.formatted(.number.servedPrecision(.fractionLength(0...1)).locale(locale))
     }
 
-    func checkInPage(owner: AccountBinding, hasTracker: Bool) -> some View {
-        let isCurrent = { owner.isCurrent(in: state.env) && canRead && (!hasTracker || trackerCheckInEnabled) }
+    func checkInPage(owner: AccountBinding, screens: ScreenModels) -> some View {
+        // A save can outlive this render. Recheck the source even before SwiftUI updates the overlay.
+        let isCurrent = { @MainActor @Sendable in
+            owner.isCurrent(in: state.env) && canRead
+                && (trackerCheckInEnabled || !DirectionLiveInputs.hasDataSource(state: state, screens: screens))
+        }
         return DirectionLiveCheckIn(model: isCurrent() ? makeCheckIn() : nil, isCurrent: isCurrent)
     }
 
@@ -192,16 +196,25 @@ struct DirectionLiveNoDevice {
 struct DirectionLiveCheckIn: View {
     @State private var model: CheckinSheetModel?
     @State private var soreness: DirectionSoreness?
+    @State private var dismissed = false
     @Environment(\.directionFinishEntry) private var finish
-    let isCurrent: () -> Bool
+    let isCurrent: @MainActor @Sendable () -> Bool
 
-    init(model: CheckinSheetModel?, isCurrent: @escaping () -> Bool) {
+    init(model: CheckinSheetModel?, isCurrent: @escaping @MainActor @Sendable () -> Bool) {
         _model = State(initialValue: model)
         self.isCurrent = isCurrent
     }
 
     var body: some View {
-        if isCurrent(), let model {
+        content.onChange(of: isCurrent(), initial: true) { _, eligible in
+            guard !eligible, !dismissed else { return }
+            dismissed = true
+            finish(false)
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        if let model {
             let source: DirectionCheckInTimes.Source? = switch model.timesSource {
             case .entered: .entered
             case .suggested: .suggested
@@ -213,7 +226,7 @@ struct DirectionLiveCheckIn: View {
                                     issue: (model.error?.message ?? model.validation?.message).map { Text(verbatim: $0) },
                                     actions: (save: {
                                         Task {
-                                            if await Self.save(model, isCurrent: isCurrent) { finish(true) }
+                                            if await Self.save(model, isCurrent: { !dismissed && isCurrent() }) { finish(true) }
                                         }
                                     }, skip: {
                                         guard isCurrent() else { return }
@@ -221,16 +234,16 @@ struct DirectionLiveCheckIn: View {
                                         finish(false)
                                     }))
             .disabled(model.isWorking)
-        } else if isCurrent() {
+        } else {
             DirectionDetailPage("morning_check_in") { DirectionUnwiredNotice(comingSoon: false) }
         }
     }
 
-    static func save(_ model: CheckinSheetModel, isCurrent: () -> Bool) async -> Bool {
+    static func save(_ model: CheckinSheetModel, isCurrent: @escaping @MainActor @Sendable () -> Bool) async -> Bool {
         guard isCurrent(), model.canSave else { return false }
         model.quality = DirectionLiveNoDevice.storedRating(DirectionLiveNoDevice.ratingStep(model.quality))
         model.freshness = DirectionLiveNoDevice.storedRating(DirectionLiveNoDevice.ratingStep(model.freshness))
-        let closed = await model.save()
+        let closed = await model.save(whileAllowed: isCurrent)
         return isCurrent() && closed
     }
 

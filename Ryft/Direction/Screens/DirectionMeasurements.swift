@@ -98,15 +98,14 @@ struct DirectionMeasurementPages {
                     if let noNight = data.noNight { DirectionNoNightRecovery(input: noNight) }
                 }
             }
-        case .enteredSleep:
-            if let noDevice = data.noDevice { DirectionEnteredSleep(live: noDevice) }
         case .morningCheckIn, .addSleep, .journal:
             if let page = data.entryPage?(route) {
                 page
             } else {
                 DirectionUnwiredRoute(route, state: state, actions: actions)
             }
-        case .sleepDetail:
+        case .enteredSleep, .sleepDetail:
+            // The navigation stack survives a source change while this night is open.
             if !data.hasTracker, let noDevice = data.noDevice {
                 DirectionEnteredSleep(live: noDevice)
             } else if let day = data.day {

@@ -34,10 +34,17 @@ enum DirectionLiveScenario: Equatable {
 /// Rebuilt from the current models every time the live shell renders.
 struct DirectionLiveInputs {
     let scenario: DirectionLiveScenario
+    let hasDataSource: Bool
     let content: DirectionUnwiredContent
     let busySeconds: Int
     let retryAt: Date?
     let todayPending: DirectionTodayPending?
+
+    @MainActor
+    init(state: AppState, screens: ScreenModels, online: Bool) {
+        self.init(state: state, trackers: screens.devices.directionTrackerIDs, online: online,
+                  sync: screens.sync, importProgress: screens.today.importRow)
+    }
 
     @MainActor
     init(state: AppState, trackers: [String], online: Bool, dayBoundary: PickerDayBoundary? = nil,
@@ -56,9 +63,12 @@ struct DirectionLiveInputs {
         busySeconds = backoff.map { Int(ceil($0.0.timeIntervalSince(now))) } ?? 0
         retryAt = backoff?.0
         let issueState: DirectionScreenState? = issue.map { $0.resource == .today || $0.resource == .history ? .syncError : .pageError }
-        let availability = DirectionLiveScenario.Availability(hasTracker: Self.hasTracker(trackers),
+        let source = Self.source(state: state, trackers: trackers, sync: sync)
+        hasDataSource = source.available
+        let empty = ownsReadRecord && source.available && !source.received && state.hasNoHealthData
+        let availability = DirectionLiveScenario.Availability(hasTracker: source.available,
                                                               calibrating: ownsReadRecord && state.today?.score.calibrating == true,
-                                                              empty: ownsReadRecord && state.hasNoHealthData)
+                                                              empty: empty)
         scenario = DirectionLiveScenario.derive(session: state.env.isDemo ? .signedIn : state.env.auth.state,
                                                 busySeconds: busySeconds, online: state.env.isDemo || online,
                                                 issue: issueState, loading: !ownsReadRecord || state.isLoading, availability: availability)
@@ -101,10 +111,51 @@ struct DirectionLiveInputs {
         }
     }
 
-    /// No device only when the person chose "Just my iPhone". No selection yet (an account from before the tracker
-    /// question, or one not loaded) says nothing about the wrist, so it keeps the device screens.
+    /// An unanswered Wear question doesn't rule out a tracker. Only "Just my iPhone" does.
     static func hasTracker(_ trackers: [String]) -> Bool {
         trackers.isEmpty || trackers.contains { $0 != TrackerSelectionStore.iPhone }
+    }
+
+    static func hasDataSource(trackers: [String], healthDeclined: Bool, backfillDone: Bool, receivedHealthData: Bool) -> Bool {
+        guard hasTracker(trackers) else { return false }
+        return !(healthDeclined || backfillDone) || receivedHealthData || DirectionWearable.directProviders.contains { trackers.contains($0.rawValue) }
+    }
+
+    @MainActor static func hasDataSource(state: AppState, screens: ScreenModels) -> Bool {
+        source(state: state, trackers: screens.devices.directionTrackerIDs, sync: screens.sync).available
+    }
+
+    @MainActor private static func source(state: AppState, trackers: [String], sync: SyncService?) -> (available: Bool, received: Bool) {
+        let env = state.env
+        // The scene reloads the account's engine alongside its read record. Ignore the outgoing snapshot until then.
+        guard !env.isDemo, env.reads.ownsRecord, env.auth.isSignedIn, !env.auth.isLeaving, !env.auth.isDeletingAccount else {
+            return (hasTracker(trackers), false)
+        }
+        let declined = env.settings.healthIntroDeclined
+        // An explicit Not now still uses the platform and measured history alone.
+        let engine = declined ? nil : sync?.engineState
+        let completed = engine?.backfillDone == true
+        // A successful POST can precede both the status read and scoring. Sent counts include the recent pass
+        // and survive empty incremental runs and relaunches, even when the POST touched no new days.
+        let uploaded = completed && engine?.streams.values.contains { $0.sent > 0 } == true
+        let received = uploaded || ((declined || completed) && receivedHealthData(in: state))
+        return (hasDataSource(trackers: trackers, healthDeclined: declined, backfillDone: completed, receivedHealthData: received), received)
+    }
+
+    /// The account's sync status lists records delivered by sources, excluding workouts created by Train.
+    /// Status can be missing or cached while measured days, nights or trends have already arrived.
+    @MainActor private static func receivedHealthData(in state: AppState) -> Bool {
+        let env = state.env
+        if state.syncStatus?.latest.isEmpty == false { return true }
+        let now = env.clock.now()
+        let from = DayFormat.shift(now, days: -(AppState.historyDays - 1))
+        if state.repository.hasHealthMeasurements(from: from, to: now) { return true }
+        let days = DayFormat.string(from: from)...DayFormat.string(from: now)
+        // The sleep range omits missing nights. A trend can include a day with a null value.
+        if state.cachedSleepRange(.week)?.days.contains(where: { days.contains($0.day) }) == true { return true }
+        return [TrendMetric.hrv, .rhr].contains { metric in
+            state.cachedTrend(metric, range: .week)?.points.contains { days.contains($0.day) && $0.value != nil } == true
+        }
     }
 }
 

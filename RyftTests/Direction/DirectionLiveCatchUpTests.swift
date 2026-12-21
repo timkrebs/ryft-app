@@ -16,11 +16,7 @@ struct DirectionLiveCatchUpTests {
 
     @Test func routineSyncDoesNotShowCatchUp() throws {
         let state = stateWithSource()
-        let account = try #require(state.env.auth.accountID)
-        var engine = SyncEngineState()
-        engine.backfillDone = true
-        engine.save(account: account, defaults: state.env.defaults)
-        let sync = SyncService(env: state.env)
+        let sync = try completedImport(in: state)
         sync.advance(to: .reading)
         #expect(sync.isSyncing)
         #expect(DirectionLiveInputs(state: state, trackers: [], online: true, sync: sync).content.catchUp == nil)
@@ -42,11 +38,7 @@ struct DirectionLiveCatchUpTests {
     @Test func pendingDaysAfterFirstImportDoNotBringBackTheBanner() throws {
         let state = stateWithSource()
         // Pending scores remain after the first import has finished.
-        let account = try #require(state.env.auth.accountID)
-        var engine = SyncEngineState()
-        engine.backfillDone = true
-        engine.save(account: account, defaults: state.env.defaults)
-        let sync = SyncService(env: state.env)
+        let sync = try completedImport(in: state)
         state.setSyncStatus(status(pending: [day, "2026-08-06"], scoring: .pending), askedAt: shownAt)
         func input() -> DirectionLiveInputs {
             DirectionLiveInputs(state: state, trackers: [], online: true, sync: sync)
@@ -61,11 +53,7 @@ struct DirectionLiveCatchUpTests {
     @Test(arguments: [ScoringState.pending, .waitingForSleep], [true, false])
     func trackerWithoutValuesShowsOnlyTheShownDaysPendingState(scoring: ScoringState, matchesToday: Bool) async throws {
         let state = stateWithSource()
-        let account = try #require(state.env.auth.accountID)
-        var engine = SyncEngineState()
-        engine.backfillDone = true
-        engine.save(account: account, defaults: state.env.defaults)
-        let sync = SyncService(env: state.env)
+        let sync = try completedImport(in: state)
         let statusDay = matchesToday ? day : "2026-08-06"
         state.setSyncStatus(status(scoring: scoring, statusDay: statusDay), askedAt: shownAt)
         let inputs = DirectionLiveInputs(state: state, trackers: [], online: true, sync: sync)
@@ -428,6 +416,15 @@ struct DirectionLiveCatchUpTests {
         let host = UIHostingController(rootView: content.fixedSize().environment(\.dynamicTypeSize, .large)
             .environment(\.locale, Locale(identifier: "en_US")))
         return host.sizeThatFits(in: CGSize(width: 393, height: 852)).width
+    }
+
+    private func completedImport(in state: AppState) throws -> SyncService {
+        let account = try #require(state.env.auth.accountID)
+        var engine = SyncEngineState()
+        engine.backfillDone = true
+        engine.streams[SampleType.heartRate.rawValue, default: .init()].records = 1
+        engine.save(account: account, defaults: state.env.defaults)
+        return SyncService(env: state.env)
     }
 
     private func stateWithSource() -> AppState {

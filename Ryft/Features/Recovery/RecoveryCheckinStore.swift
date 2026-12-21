@@ -619,8 +619,9 @@ final class RecoveryCheckinStore {
     /// `origin`: what the sheet opened on (`origin(for:)` then). Given, an online save first reads RYFT's answer and
     /// sends only while it is still that one (or this phone's own); otherwise the draft stays with `newerElsewhere`.
     /// Queued, the outbox carries it, and the replay makes the same check.
+    /// `whileAllowed`: the presenting sheet's eligibility through dispatch. An answer already sent may finish.
     func save(date: String, body: RecoveryCheckinPut, as owner: Owner, from origin: Origin? = nil,
-              interactive: Bool = false) async throws -> SaveResult {
+              interactive: Bool = false, whileAllowed: (@MainActor @Sendable () -> Bool)? = nil) async throws -> SaveResult {
         guard owns(owner), enabled, availability != .notLive, !isSending else { throw CancellationError() }
         restore()
         if interactive, !(offersSheet && isEditableDay(date)) { throw RecoveryWriteError.dayChanged }
@@ -639,6 +640,7 @@ final class RecoveryCheckinStore {
         // Only an open gate or an unknown policy keeps the answer (#180 r2): behind the consent gate nothing is kept,
         // and what was queued goes too; behind the invite gate this one isn't kept either.
         guard Self.stages(under: hold) else { return closed(by: hold) }
+        guard whileAllowed?() != false else { throw CancellationError() }
 
         let previous = pending.first { $0.date == date }
         let checks = origin != nil
@@ -655,6 +657,18 @@ final class RecoveryCheckinStore {
         }
         guard hold == nil, online else { return .waiting }
 
+        // Remove an ineligible draft from disk even while the read or PUT is suspended. Never restore
+        // over an erasure, a consent withdrawal or a successful PUT, all of which took the draft.
+        func discardIfIneligible() {
+            guard owns(owner), whileAllowed?() == false,
+                  let staged = pending.first(where: { $0.date == date }), staged != previous else { return }
+            unstage(date, restoring: previous)
+        }
+        let watch = whileAllowed.map { allowed in
+            ObservationWatch(read: { _ = allowed() }, changed: discardIfIneligible)
+        }
+        defer { withExtendedLifetime(watch) { discardIfIneligible() } }
+
         let api = env.api
         if deletes.contains(date) {
             // This day's erasure is still open: no PUT for it leaves before RYFT confirms the DELETE.
@@ -670,6 +684,7 @@ final class RecoveryCheckinStore {
                 discardHeldDrafts()
                 return .unavailable
             }
+            guard whileAllowed?() != false else { throw CancellationError() }
         }
         do {
             var sending = entry
@@ -680,6 +695,7 @@ final class RecoveryCheckinStore {
                     discardHeldDrafts()
                     return .unavailable
                 }
+                guard whileAllowed?() != false else { throw CancellationError() }
                 switch replay {
                 case .landed(let answer):
                     guard owns(owner) else { throw CancellationError() }
@@ -698,7 +714,7 @@ final class RecoveryCheckinStore {
             // The body about to leave is on disk next to the draft until RYFT's answer says how it went: a lost
             // response then reads as this phone's own answer on the next replay, not another device's.
             guard stage(sending) else { throw RecoveryWriteError.notStored }
-            let answer = try await send(sending, owner: owner, api: api)
+            let answer = try await send(sending, owner: owner, api: api, whileAllowed: whileAllowed)
             guard owns(owner) else { throw CancellationError() }
             // The flag went off meanwhile: nothing stays queued (D8); what RYFT took stays there.
             guard enabled else {
@@ -814,10 +830,12 @@ final class RecoveryCheckinStore {
         return true
     }
 
-    private func send(_ entry: Pending, owner: Owner, api: PlatformAPI) async throws -> RecoveryCheckin {
+    private func send(_ entry: Pending, owner: Owner, api: PlatformAPI,
+                      whileAllowed: (@MainActor @Sendable () -> Bool)? = nil) async throws -> RecoveryCheckin {
         try await SettingsWrite.answer(in: env) {
             // An erasure of the day queued meanwhile wins: no PUT for it leaves until RYFT confirmed the DELETE.
-            guard self.owns(owner), self.enabled, !self.deletes.contains(entry.date) else { throw CancellationError() }
+            guard self.owns(owner), self.enabled, !self.deletes.contains(entry.date),
+                  whileAllowed?() != false else { throw CancellationError() }
             guard self.online else { throw SettingsWrite.NoAnswer() }
             // The gate again, right before each attempt: it may have closed since the save began.
             switch self.heldBy {
@@ -831,6 +849,7 @@ final class RecoveryCheckinStore {
                 // The flag too: nothing but reads and DELETE leaves with it off (contract). A save stopped here
                 // drops its draft and returns `.unavailable` (D8).
                 self.owns(owner) && self.enabled && self.heldBy == nil && !self.deletes.contains(entry.date)
+                    && whileAllowed?() != false
             }) {
                 try await api.putRecoveryCheckin(date: entry.date, entry.body)
             }

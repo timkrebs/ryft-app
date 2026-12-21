@@ -128,6 +128,7 @@ final class ScreenModels {
         state.env.mealPhotoGate = { uploadGate(.mealPhoto, .data) }
         // The launch check's sync status reaches the sync (an operator's re-sync request), with when it was asked for: the
         // sync's ledger counts from then (code review round 2, 9).
+        onboarding.uploadReceipt = { [weak sync] in sync?.lastUploadReceipt }
         onboarding.statusReceived = { [weak sync] in sync?.receive($0, requestedAt: $1) }
         // A step's failure, its sentence and request ID (Profile → Privacy shows them), is the side's: it goes with the
         // account-state forgetters, so the Demo data switch takes it both ways (an account change's `switchAccount` does too).

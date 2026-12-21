@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DirectionLiveGate: View {
     @Environment(\.appEnvironment) private var env
+    @Environment(ScreenModels.self) private var screens
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     let gate: AppRootGate
@@ -44,7 +45,10 @@ struct DirectionLiveGate: View {
         case .health(_, let back, let answer):
             DirectionLiveHealth(env: env, back: guarded(back, isCurrent), isCurrent: isCurrent, answer: answer)
         case .notifications(let push, _, let back):
-            DirectionLiveNotifications(push: push, back: guarded(back, isCurrent), isCurrent: isCurrent)
+            let model = screens.onboarding
+            DirectionLiveNotifications(push: push, back: guarded(back, isCurrent), isCurrent: {
+                isCurrent() && model.directionMilestone == nil && model.firstRunScreen == .notifications
+            })
         case .trackerSetup:
             // Only the flag-off coordinator routes here.
             EmptyView()
@@ -182,7 +186,7 @@ struct DirectionLiveConsent: View {
     private func agree(shown: String, share: Bool) async {
         guard isCurrent(),
               model.canAgree(healthConsent: true, showsCrashReportsPrompt: asksCrashReportsOnReconsent) else { return }
-        await model.agree(shown: shown, onRecorded: {
+        await model.agree(shown: shown, directionFullScreen: !header.isSheet, onRecorded: {
             if isCurrent() { answerAnalytics(share) }
         })
     }

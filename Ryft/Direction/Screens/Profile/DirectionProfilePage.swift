@@ -40,6 +40,7 @@ struct DirectionProfilePage: View {
     var settings: DirectionProfilePreferences { profile.settings }
 
     let push: (DirectionProfileRoute) -> Void
+    @State var scorePage: DirectionIntroPage? = .welcome
     @State var presentation: DirectionProfilePresentation?
     @State var isRescoring = false
     @State var editor: DirectionProfileEdit?
@@ -69,7 +70,9 @@ struct DirectionProfilePage: View {
     var body: some View {
         // A pushed destination can still hold its original input while the account's stack is being replaced.
         if profile.live?.isCurrentAccount() != false {
-            if route == .journal, let journal = profile.live?.journal {
+            if route == .scores, let scorePage, let intro = profile.resources?.intro {
+                intro(scorePage) { self.scorePage = $0 }
+            } else if route == .journal, let journal = profile.live?.journal {
                 journal { withTransaction(\.disablesAnimations, reduceMotion) { dismiss() } }
             } else {
                 standardPage
