@@ -44,7 +44,7 @@ private extension AlarmPresentationState {
     }
 }
 
-/// "Snoozing" and "Your alarm rings again" in `textSecondary`, the countdown 40 Light in ink. One element for VoiceOver.
+/// "Snoozing" and "Your alarm will ring again" in `textSecondary`, the countdown 40 Light in ink. One element for VoiceOver.
 struct SnoozeLockScreen: View {
     let fireDate: Date?
 
@@ -53,7 +53,7 @@ struct SnoozeLockScreen: View {
             VStack(alignment: .leading, spacing: WorkoutActivityLook.labelGap) {
                 Text("Snoozing")
                     .font(.caption2.weight(.medium))
-                Text("Your alarm rings again")
+                Text("Your alarm will ring again")
                     .font(.caption)
             }
             .foregroundStyle(WidgetInk.secondary.colour)

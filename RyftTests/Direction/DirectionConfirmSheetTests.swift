@@ -94,9 +94,9 @@ struct DirectionConfirmSheetTests {
         let size: DynamicTypeSize = german ? .accessibility5 : .large
         let category: UIContentSizeCategory = german ? .accessibilityExtraExtraExtraLarge : .large
         let message = german
-            ? "Deine Weckzeiten, dein Ziel und die Zeit zum Abschalten werden von diesem iPhone gelöscht. "
-                + "Die Erinnerung an die Bettzeit und der Wecker sind dann aus."
-            : "Your wake times, goal and wind-down are removed from this iPhone, and the bedtime reminder and the wake-up alarm stop."
+            ? "Du löschst deine Weckzeiten, dein Schlafziel und die Zeit zum Abschalten von diesem iPhone. "
+                + "Die Erinnerung und der Wecker werden ausgeschaltet."
+            : "This removes your wake-up times, sleep goal and wind-down time from this iPhone. It also turns off your bedtime reminder and alarm."
         let cancel = german ? "Abbrechen" : "Cancel"
         let cases: [(String, DirectionConfirmSheet.Copy, String, String?, String, String)] = [
             ("253-3592", .logOut, german ? "Von RYFT abmelden?" : "Log out of RYFT?", nil, german ? "Abmelden" : "Log out", cancel),

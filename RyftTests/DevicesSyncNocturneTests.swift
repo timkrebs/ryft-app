@@ -606,11 +606,11 @@ struct DevicesSyncNocturneTests {
             let nodes = w.nodes()
             #expect(nodes.first { $0.identifier == "syncDetails.resendRecent" }?.isEnabled == false)
             #expect(nodes.first { $0.identifier == "syncDetails.fullResync" }?.isEnabled == false)
-            #expect(nodes.contains { $0.label.contains("You're offline. Syncing again works when you're back online.") })
+            #expect(nodes.contains { $0.label.contains("You’re offline. Try syncing again when you’re back online.") })
         }
         let here = MockDevicesStates.graph(demo: false)
         try await host(here, NavigationStack { SyncDetailsView(model: here.details) }) { w in
-            #expect(!w.nodes().contains { $0.label.contains("Syncing again works") })
+            #expect(!w.nodes().contains { $0.label.contains("Try syncing again") })
         }
     }
 

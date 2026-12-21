@@ -90,13 +90,13 @@ struct DirectionLiveWhatsNewTests {
         let closeText = german ? "Schließen" : "Close"
         let continueText = german ? "Weiter" : "Continue"
         let highlights = german ? [
-            ("Ein helleres Design", "Karten, Schrift und Farben überarbeitet."),
-            ("Schnell-Log", "Workout, Mahlzeit oder Notiz aus jedem Tab."),
-            ("Muskelgruppen", "Belastung und Frische je Muskel."),
+            ("Ein helleres Design", "Neue Karten, Schriften und Farben."),
+            ("Schnell hinzufügen", "In jedem Tab kannst du ein Training, eine Mahlzeit oder eine Notiz hinzufügen."),
+            ("Muskelgruppen", "Belastung und Erholung deiner Muskeln."),
         ] : [
-            ("A lighter design", "Cards, type and colour reworked."),
-            ("Quick Add", "Log a workout, meal or note from any tab."),
-            ("Muscle groups", "Load and freshness per muscle."),
+            ("A lighter design", "Updated cards, typography and colours."),
+            ("Quick Add", "Add a workout, meal or note from any tab."),
+            ("Muscle groups", "See each muscle’s load and freshness."),
         ]
         let notes = try #require(DirectionReleaseNotes.notes(for: "1.0.0"))
         var exits: [DirectionAnnouncementFlowTests.Exit] = []

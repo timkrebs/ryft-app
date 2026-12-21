@@ -127,7 +127,7 @@ struct ScoreGuideTests {
         let readiness = try #require(board.sections.first { $0.id == .readiness })
         for text in [board.comparison.joined(separator: " "), readiness.inputs] {
             #expect(text.contains("60%") && text.contains("40%"), "\(text)")
-            #expect(text.contains("missing or estimated") && text.contains("Recovery alone"), "\(text)")
+            #expect(text.contains("readiness starts from recovery") && text.contains("time in bed"), "\(text)")
             #expect(text.contains("up to 10 points") && text.contains("above 14") && text.contains("below 50"), "\(text)")
         }
     }
@@ -145,7 +145,7 @@ struct ScoreGuideTests {
     @Test func sleepCopySaysTheScaleAndTheStrainTerm() throws {
         let sleep = try #require(board.sections.first { $0.id == .sleep })
         #expect(sleep.scale.contains("from 0 to 100%"), "\(sleep.scale)")
-        #expect(sleep.inputs.contains("adds 3 minutes") && sleep.inputs.contains("at most 60"), "\(sleep.inputs)")
+        #expect(sleep.inputs.contains("adds 3 minutes") && sleep.inputs.contains("up to 60 extra minutes"), "\(sleep.inputs)")
     }
 
     // MARK: Codex r2
@@ -181,7 +181,17 @@ struct ScoreGuideTests {
                              : ["7 days", "67 and up is high", "34 to 66 moderate", "under 34 low"]
         for phrase in bands { #expect(recovery.contains(phrase), "Recovery: \(phrase) in \(recovery)") }
         let measured = isGerman ? "Es zählt nur gemessener Schlaf" : "Only measured sleep counts"
-        #expect(readiness.contains(measured) && recovery.contains(measured) && card.contains(measured), "\(measured)")
+        #expect(recovery.contains(measured))
+        let sectionRule = isGerman
+            ? "Fehlen Schlafmessungen oder gibt es nur eine Schätzung aus der Zeit im Bett, ist deine Erholung der Ausgangswert für die Tagesform."
+            : "If sleep data is missing or estimated from time in bed, readiness starts from recovery."
+        let cardRule = isGerman ? "Wurde dein Schlaf nur geschätzt oder fehlen Schlafdaten, ist deine Erholung der Ausgangswert für die Tagesform."
+            : "If sleep wasn’t measured, readiness starts from recovery, even when there’s an estimate based on time in bed."
+        for (text, rule) in [(readiness, sectionRule), (card, cardRule)] {
+            let start = try #require(text.range(of: rule))
+            let deduction = try #require(text.range(of: isGerman ? "bis zu 10 Punkte" : "up to 10 points"))
+            #expect(start.upperBound <= deduction.lowerBound)
+        }
     }
 
     /// r2 #3: `sleep_estimated` decodes when present, false when absent, and survives the day cache.

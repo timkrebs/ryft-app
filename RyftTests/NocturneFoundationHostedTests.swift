@@ -460,13 +460,13 @@ struct NocturneFoundationHostedTests {
     @Test("C §2.9: the glyph beside the sentence by default, above it from AX1, where the sentence takes the card's width",
           arguments: [false, true])
     func noticeGlyphAtAX(_ ax: Bool) async throws {
-        let notice = InlineMessage(message: "Notifications are being rolled out", systemImage: "bell",
-                                   caption: "We'll let you know here when notifications reach your account.", announces: false)
+        let notice = InlineMessage(message: "We’re rolling out notifications gradually", systemImage: "bell",
+                                   caption: "You’ll see a message here when notifications are available.", announces: false)
         try await host(notice.padding(.top, 20), typeSize: ax ? .accessibility1 : .large,
                        category: ax ? .accessibilityMedium : .large) { w in
             try await w.settle()
-            let sentence = try node(w, "Notifications are being rolled out")
-            let caption = try node(w, "We'll let you know here when notifications reach your account.")
+            let sentence = try node(w, "We’re rolling out notifications gradually")
+            let caption = try node(w, "You’ll see a message here when notifications are available.")
             let inset = 20 + InlineMessageSpec.horizontalPadding
             if ax {
                 #expect(abs(sentence.frame.minX - inset) < 1, "from the card's inset, under the glyph: \(sentence.frame)")

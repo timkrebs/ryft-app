@@ -70,10 +70,10 @@ extension CoachBriefPresentation {
         let shifts: [String] = brief.train.shift.compactMap { shift in
             switch shift {
             case .loadAboveUsual:
-                String(localized: "coach.shift.loadAbove", defaultValue: "Your range is lower because your load is above your usual.",
+                String(localized: "coach.shift.loadAbove", defaultValue: "Your target range is lower because your training load is higher than usual.",
                        bundle: bundle, locale: locale, comment: "Coach Why sheet, Training: the range moved down for the load.")
             case .loadBelowUsual:
-                String(localized: "coach.shift.loadBelow", defaultValue: "Your range is higher because your load is below your usual.",
+                String(localized: "coach.shift.loadBelow", defaultValue: "Your target range is higher because your training load is lower than usual.",
                        bundle: bundle, locale: locale, comment: "Coach Why sheet, Training: the range moved up for the load.")
             case .fuelLow:
                 String(localized: "coach.shift.fuelLow", defaultValue: "Your range is lower because you've eaten under your plan.",
@@ -92,8 +92,8 @@ extension CoachBriefPresentation {
     private var recoverySection: CoachWhyContent.Section {
         var lines: [String] = []
         if Self.confidenceKind(brief.confidence.recovery) == .missing {
-            lines.append(String(localized: "coach.why.missing.recovery", defaultValue: "No recovery yet today.", bundle: bundle, locale: locale,
-                                comment: "Coach Why sheet, Recovery: there is no recovery today yet."))
+            lines.append(String(localized: "coach.why.missing.recovery", defaultValue: "Your recovery score isn’t available yet today.",
+                                bundle: bundle, locale: locale, comment: "Coach Why sheet, Recovery: there is no recovery today yet."))
             if let checkIn = brief.levers.first(where: { $0.code == .checkIn }).flatMap(leverSentence) {
                 lines.append(checkIn)
             }
@@ -330,9 +330,9 @@ extension CoachBriefPresentation {
             let top = Self.loadScaleTop(value: reason.value, usual: reason.usual)
             ruler = reasonRuler(range: 0...top, zone: RulerScale.zone(lo: reason.usual, hi: reason.usual), needle: reason.value)
             direction = reason.code == .loadAboveUsual
-                ? String(localized: "coach.reason.above", defaultValue: "Above your usual.", bundle: bundle, locale: locale,
+                ? String(localized: "coach.reason.above", defaultValue: "Higher than usual.", bundle: bundle, locale: locale,
                          comment: "VoiceOver, coach Why sheet: the load is above the usual (from the served code).")
-                : String(localized: "coach.reason.below", defaultValue: "Below your usual.", bundle: bundle, locale: locale,
+                : String(localized: "coach.reason.below", defaultValue: "Lower than usual.", bundle: bundle, locale: locale,
                          comment: "VoiceOver, coach Why sheet: the load is below the usual (from the served code).")
         case .fuelLow, .underfueledYesterday:
             title = reason.code == .fuelLow

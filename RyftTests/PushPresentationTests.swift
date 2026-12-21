@@ -15,11 +15,12 @@ struct PushCategoryPlaceholderTests {
             #expect(!text.isEmpty, "\(category.identifier)")
             #expect(text.rangeOfCharacter(from: .decimalDigits) == nil, "\(category.identifier): \(text)")
             #expect(category.actions.isEmpty && !category.options.contains(.hiddenPreviewsShowTitle))
+            #expect(!category.options.contains(.hiddenPreviewsShowSubtitle))
+            let key = category.identifier == PushRecipient.generic ? "PUSH_OTHER_ACCOUNT_BODY" : "HIDDEN_PREVIEW_\(category.identifier)"
+            let expected = try #require(PushStringsTests.hiddenPreviews[key] ?? PushStringsTests.redacted[key])
+            #expect(text == (Bundle.main.preferredLocalizations.first == "de" ? expected.de : expected.en), "\(key)")
+            #expect(PushCategories.placeholder(category.identifier) == text)
         }
-        #expect(PushCategories.placeholder("BEDTIME") == "Bedtime reminder", "its own key; the Sleep toggle keeps the plain one")
-        #expect(PushCategories.placeholder("JOURNAL_REMINDER") == "Journal reminder")
-        #expect(PushCategories.placeholder("SYNC_STALE") == "Your data may be behind")
-        #expect(PushCategories.placeholder("WAKE") == "Wake-up time")
         #expect(PushCategories.placeholder("UNKNOWN") == nil)
     }
 
@@ -189,24 +190,30 @@ struct PushPresentationTests {
         var ryft: [String: Any] = ["category": category, "day": "2026-12-15", "url": "https://ryftlab.de/day/2026-12-15"]
         ryft["account"] = account
         content.userInfo = ["aps": ["category": category, "alert": ["loc-key": locKey, "loc-args": ["14.2"]]], "ryft": ryft]
-        content.title = "Activity scored"
-        content.body = "Strain 14.2."
+        content.title = "Your activity summary"
+        content.body = "Your strain was 14.2. See the details in RYFT."
         content.subtitle = "Run"
         content.categoryIdentifier = category
         content.threadIdentifier = "2026-12-15"
         return content
     }
 
+    private func scoreAttachment() throws -> UNNotificationAttachment {
+        let info: [String: Any] = ["aps": ["category": "MORNING_SCORE", "alert": ["title-loc-args": ["82%"]]]]
+        return try #require(NotificationRing.attachment(for: info))
+    }
+
     private func showsNoValue(_ content: UNNotificationContent, sourceLocation: SourceLocation = #_sourceLocation) {
         let text = content.title + content.subtitle + content.body
         #expect(text.rangeOfCharacter(from: .decimalDigits) == nil, "\(text)", sourceLocation: sourceLocation)
-        #expect(!text.contains("Strain") && !text.contains("Belastung"), "\(text)", sourceLocation: sourceLocation)
+        #expect(!text.lowercased().contains("strain") && !text.lowercased().contains("belastung"), "\(text)", sourceLocation: sourceLocation)
+        #expect(content.title == "RYFT" && content.subtitle.isEmpty, sourceLocation: sourceLocation)
         #expect(content.attachments.isEmpty, sourceLocation: sourceLocation)
     }
 
     private func isGeneric(_ content: UNNotificationContent) -> Bool {
         let body = PushStringsTests.redacted["PUSH_OTHER_ACCOUNT_BODY"]
-        // Its category's hidden-preview text is the generic one too: not "Activity scored".
+        // Its category's hidden-preview text is the generic one too.
         return content.title == "RYFT" && [body?.en, body?.de].contains(content.body)
             && content.categoryIdentifier == PushRecipient.generic
             && PushRecipient.placeholder(content.categoryIdentifier) == content.body
@@ -215,9 +222,13 @@ struct PushPresentationTests {
     @Test("Demo data on: the account's own health push shows its hidden-preview text, never its value (EN, DE)")
     func demoShowsTheHiddenPreviewText() throws {
         let mine = UUID().uuidString
+        let ring = try scoreAttachment()
+        defer { try? FileManager.default.removeItem(at: ring.url) }
         for (category, locKey) in [("ACTIVITY_SCORED", "ACTIVITY_SCORED_BODY"), ("SESSION_SCORED", "SESSION_SCORED_BODY"),
-                                   ("MORNING_SCORE", "MORNING_SCORE_BODY_BALANCED")] {
+                                   ("MORNING_SCORE", "MORNING_SCORE_BODY_BALANCED"), ("PR", "PR_BODY_MAX_WEIGHT")] {
             let original = strainAlert(category: category, account: mine, locKey: locKey)
+            original.attachments = [ring]
+            if category == "PR" { original.title = "New personal record · Squat" }
             let (treatment, shown) = PushRecipient.content(for: original, sharedAccount: .account(mine), isDemo: true)
             #expect(treatment == .kindOnly)
             showsNoValue(shown)
@@ -234,7 +245,8 @@ struct PushPresentationTests {
         // Demo data off: the account's own shows as sent.
         let (treatment, shown) = PushRecipient.content(for: strainAlert(account: mine), sharedAccount: .account(mine),
                                                        isDemo: false)
-        #expect(treatment == .asSent && shown.body == "Strain 14.2.")
+        #expect(treatment == .asSent && shown.body == "Your strain was 14.2. See the details in RYFT.")
+        #expect(shown.title == "Your activity summary")
     }
 
     @Test("Settings keeps the extension's Demo flag in the App Group, from launch and on every switch")
@@ -263,6 +275,9 @@ struct PushPresentationTests {
     @Test("The extension's timeout: the fallback is the generic text, never another account's Strain (EN, DE)")
     func extensionTimeoutShowsTheGenericText() throws {
         let other = strainAlert(account: UUID().uuidString)
+        let ring = try scoreAttachment()
+        defer { try? FileManager.default.removeItem(at: ring.url) }
+        other.attachments = [ring]
         var delivered: [UNNotificationContent] = []
         let delivery = PushRecipient.Delivery(original: other) { delivered.append($0) }
         // Time runs out before the extension decided.
@@ -313,34 +328,35 @@ struct PushPresentationTests {
             let content = UNMutableNotificationContent()
             content.userInfo = info
             content.categoryIdentifier = "MORNING_SCORE"
-            content.body = "No night data yet, so no Recovery for now."
+            content.body = "We need last night’s sleep data before we can show your recovery score."
             for demo in [false, true] {
                 let (_, shown) = PushRecipient.content(for: content, sharedAccount: .account(mine), isDemo: demo)
                 #expect(shown.categoryIdentifier == PushRecipient.morningNoNight)
                 #expect(PushRecipient.appCategory(shown.categoryIdentifier) == "MORNING_SCORE")
             }
             let (_, demoShown) = PushRecipient.content(for: content, sharedAccount: .account(mine), isDemo: true)
-            #expect(["Your day is in", "Dein Tag ist da"].contains(demoShown.body))
+            #expect(["Your daily overview", "Dein Tagesüberblick"].contains(demoShown.body))
+            showsNoValue(demoShown)
         }
         let scored: [AnyHashable: Any] = ["aps": ["alert": ["title-loc-key": "MORNING_SCORE_TITLE"]]]
         #expect(PushRecipient.lockScreenCategory("MORNING_SCORE", userInfo: scored) == "MORNING_SCORE")
 
         let registered = try #require(PushCategories.all.first { $0.identifier == PushRecipient.morningNoNight })
-        #expect(["Your day is in", "Dein Tag ist da"].contains(registered.hiddenPreviewsBodyPlaceholder))
+        #expect(["Your daily overview", "Dein Tagesüberblick"].contains(registered.hiddenPreviewsBodyPlaceholder))
         let entry = try #require(try PushStringsTests.catalogEntries()["HIDDEN_PREVIEW_MORNING_NO_NIGHT"])
-        #expect(entry.en == "Your day is in" && entry.de == "Dein Tag ist da")
+        #expect(entry.en == "Your daily overview" && entry.de == "Dein Tagesüberblick")
         // No hidden-preview text promises a score where the no-night push is the one shown.
         #expect(!(entry.en + entry.de).localizedCaseInsensitiveContains("score"))
     }
 
     @Test func redactionClearsScoreSubtitleAndAttachmentAndPreservesRouting() throws {
         let content = UNMutableNotificationContent()
-        let info: [String: Any] = ["aps": ["category": "MORNING_SCORE", "alert": ["title-loc-args": ["82"]]],
+        let info: [String: Any] = ["aps": ["category": "MORNING_SCORE", "alert": ["title-loc-args": ["82%"]]],
                                    "ryft": ["account": "acct-b", "day": "2026-11-21"]]
         let ring = try #require(NotificationRing.attachment(for: info))
         defer { try? FileManager.default.removeItem(at: ring.url) }
         content.attachments = [ring]
-        content.title = "Recovery 82"
+        content.title = "Your recovery is 82%"
         content.subtitle = "Day 21"
         content.body = "Score 78"
         content.userInfo = info

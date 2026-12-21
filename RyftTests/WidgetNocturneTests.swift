@@ -361,15 +361,36 @@ struct WidgetNocturneTests {
         #expect(ReadinessWidgetLook.line(shown, age: age, redacted: true) == .slot(.locked))
     }
 
+    @Test(arguments: ["en_GB", "de_DE"])
+    func widgetFormats(language: String) throws {
+        let url = Self.root.appendingPathComponent("RyftWidgets/Localizable.xcstrings")
+        let catalog = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let entries = try #require(catalog["strings"] as? [String: [String: Any]])
+        let german = language == "de_DE"
+        let locale = Locale(identifier: language)
+        func format(_ key: String, _ arguments: CVarArg...) throws -> String {
+            let entry = try #require(entries[key])
+            let translations = try #require(entry["localizations"] as? [String: [String: [String: String]]])
+            let translated = try #require(translations["de"]?["stringUnit"]?["value"])
+            return String(format: german ? translated : key, locale: locale, arguments: arguments)
+        }
+        let count = try format("Baselines · %lld\u{00A0}of\u{00A0}%lld", Int64(3), Int64(7))
+        #expect(count == (german ? "Basiswerte · 3 von 7" : "Baselines · 3\u{00A0}of\u{00A0}7"))
+        let score = try format("Last readiness score %lld.", Int64(64))
+        #expect(score == (german ? "Letzte Tagesform 64." : "Last readiness score 64."))
+        let bedtime = try format("Bed by %@", "22:40")
+        #expect(bedtime == (german ? "Bis 22:40 ins Bett" : "Bed by 22:40"))
+    }
+
     @Test("VoiceOver's sentences: one stop between parts, none doubled after a full stop or an ellipsis")
     func sentences() {
-        #expect(WidgetSpeech.sentences(["Waiting for last night", "Last readiness 64.", "As of yesterday"])
-            == "Waiting for last night. Last readiness 64. As of yesterday")
-        #expect(WidgetSpeech.sentences(["Scoring your night…", "Last readiness 64.", nil, "Bed by 10:41 PM"])
-            == "Scoring your night… Last readiness 64. Bed by 10:41 PM")
+        #expect(WidgetSpeech.sentences(["Waiting for sleep data", "Last readiness score 64.", "As of yesterday"])
+            == "Waiting for sleep data. Last readiness score 64. As of yesterday")
+        #expect(WidgetSpeech.sentences(["Analysing your sleep…", "Last readiness score 64.", nil, "Bed by 10:41 PM"])
+            == "Analysing your sleep… Last readiness score 64. Bed by 10:41 PM")
         #expect(WidgetSpeech.sentences([nil, "Recovery 71 percent"]) == "Recovery 71 percent")
         #expect(WidgetSpeech.sentences(["", "Open RYFT to see your readiness.", nil]) == "Open RYFT to see your readiness.")
-        #expect(!WidgetSpeech.sentences(["Last readiness 64.", "As of Monday"]).contains(".."))
+        #expect(!WidgetSpeech.sentences(["Last readiness score 64.", "As of Monday"]).contains(".."))
     }
 
     // MARK: "as of" ageing

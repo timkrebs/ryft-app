@@ -49,7 +49,7 @@ struct DirectionLiveAgeTests {
         guard case .reading(let after, let copy)? = entry(model).page else { Issue.record("The last good age disappeared"); return }
 
         #expect(after == before)
-        #expect(copy.stale?.hasPrefix("Couldn't refresh. Last updated") == true)
+        #expect(copy.stale?.hasPrefix("Couldn’t update. Last updated") == true)
         await model.load()
         #expect(api.count("age") == 2)
     }

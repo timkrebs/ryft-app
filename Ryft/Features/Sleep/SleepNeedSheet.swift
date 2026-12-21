@@ -119,7 +119,7 @@ struct SleepNeedSheet: View {
                                           systemImage: "info.circle", announces: false, readsAsOne: true)
                                 .accessibilityIdentifier("sleepNeed.noBreakdown")
                         }
-                        Text("Your baseline is yours to set. The top-ups follow yesterday's strain and your sleep debt; a nap lowers the next night's need.")
+                        Text("You can set your own baseline. Daily strain and sleep debt increase your sleep need for the following night. A nap reduces it.")
                             .font(.ryft(.callout))
                             .foregroundStyle(Theme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)

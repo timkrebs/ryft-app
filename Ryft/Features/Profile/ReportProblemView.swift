@@ -190,7 +190,7 @@ struct ReportProblemView: View {
             refusal(String(localized: "RYFT couldn't take this report. Copy your message and try again later."),
                     systemImage: "exclamationmark.circle", caption: model.resultDetails)
         case .saveFailed?:
-            refusal(String(localized: "Couldn't save your report. Copy it and try again later."), systemImage: "exclamationmark.circle")
+            refusal(String(localized: "Couldn’t save your report. Copy it and try again later."), systemImage: "exclamationmark.circle")
         case .signedOut?:
             refusal(String(localized: "You're signed out, so this report can't be sent. Your message is kept."),
                     systemImage: "person.crop.circle.badge.exclamationmark")

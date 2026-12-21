@@ -9,7 +9,8 @@ struct DirectionNoDeviceFlowTests {
     @Test("Morning Today saves all three answers and reopening retains them")
     func morningCheckIn() async throws {
         let store = DirectionScenarioStore(options: .init(scenario: .noDevice, start: .app))
-        let root = DirectionRoot(store: store)
+        let locale = Locale(identifier: "en_GB")
+        let root = DirectionRoot(store: store).environment(\.locale, locale)
         try await HostedWindow.run(width: 393, height: 852, root) { window in
             try await tap("noDevice.banner", in: window)
             try await tap("checkIn.sleep.2", in: window)
@@ -20,11 +21,12 @@ struct DirectionNoDeviceFlowTests {
             try await window.wait("Save returns to the checked-in frame") {
                 store.scenario == .noDeviceCheckedIn && window.presentedView == nil
             }
-            let range = DirectionDetailFormat.text("estimate_range", 61, 75)
-            try await window.wait("the checked-in Readiness card announces 68 and the range 61–75") {
+            let range = DirectionDetailFormat.text("estimate_range", locale: locale, 61, 75)
+            try await window.wait("the recovery estimate announces 68 and the range 61–75") {
                 guard let card = window.nodes().first(where: { $0.identifier == "direction.noDevice.readiness" }) else { return false }
                 let announced = [card.label, card.value ?? ""].joined(separator: " ")
-                return announced.contains(68.formatted()) && announced.contains(range)
+                return announced.contains("Recovery") && announced.contains("Estimate")
+                    && announced.contains("68") && announced.contains(range)
             }
             try await tap("noDevice.readiness", in: window)
             try await window.wait("all three selected answers survived closing the cover") {

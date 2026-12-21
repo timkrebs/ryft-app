@@ -57,7 +57,7 @@ struct SleepPendingNightTests {
         let board = SleepBoard(sleep: nil, score: try placeholderDay().score, scoring: .scoring, locale: enUS)
         #expect(board.look == .pending && board.isOutline)
         #expect(board.clock == nil && board.numeralLabel == nil && board.ruler.value == nil)
-        #expect(board.caption == "Your night is being scored." && board.spokenCaption == board.caption)
+        #expect(board.caption == "RYFT is analysing your sleep." && board.spokenCaption == board.caption)
     }
 
     /// A day with a score and no night still says so; loading and a failed load come before pending.
@@ -84,7 +84,7 @@ struct SleepPendingNightTests {
     @Test func withoutARawNightTheModelSaysItIsBeingScored() throws {
         let vm = try model(raw: nil)
         #expect(vm.board.look == .pending && vm.board.clock == nil)
-        #expect(vm.stepAnnouncement.hasSuffix(", not scored yet. Your night is being scored."), "\(vm.stepAnnouncement)")
+        #expect(vm.stepAnnouncement.hasSuffix(", not scored yet. RYFT is analysing your sleep."), "\(vm.stepAnnouncement)")
     }
 
     /// Apple Health's night is last night's: an older one (woken yesterday) isn't shown as this night's.
@@ -112,7 +112,7 @@ struct SleepPendingNightTests {
                     #expect(numeral.label == "\(Fmt.spokenDuration(minutes: 437)) asleep")
                     #expect(nodes.contains { $0.label == "Last night, from Apple Health, not scored yet" })
                 } else {
-                    #expect(nodes.contains { $0.label == "Your night is being scored." })
+                    #expect(nodes.contains { $0.label == "RYFT is analysing your sleep." })
                 }
             }
         }

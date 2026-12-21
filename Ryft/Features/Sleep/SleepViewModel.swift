@@ -524,7 +524,7 @@ struct SleepBoard: Equatable {
     /// says it.
     let numeralLabel: String?
     /// "Asleep · 94 % of your need", "Asleep", "Loading this night", "No sleep recorded for this night.", "From Apple
-    /// Health · not scored yet", "Your night is being scored."
+    /// Health · not scored yet", "RYFT is analysing your sleep."
     let caption: String
     /// The caption's VoiceOver text ("94 percent of your need"); `nil` hides it where the numeral says it.
     let spokenCaption: String?
@@ -585,7 +585,7 @@ struct SleepBoard: Equatable {
                     caption = String(localized: "From Apple Health · not scored yet")
                     spokenCaption = String(localized: "Last night, from Apple Health, not scored yet")
                 } else {
-                    let scoring = String(localized: "Your night is being scored.")
+                    let scoring = String(localized: "RYFT is analysing your sleep.")
                     numeralLabel = nil
                     caption = scoring
                     spokenCaption = scoring

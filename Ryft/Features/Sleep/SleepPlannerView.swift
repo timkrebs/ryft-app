@@ -331,7 +331,7 @@ extension TonightView {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Tonight").ryftLabelStyle()
                     .accessibilityAddTraits(.isHeader)
-                Text("Tell RYFT when you want to wake up. It tells you when to go to bed, with what today's strain and your sleep debt add.")
+                Text("Choose when you want to wake up. RYFT suggests a bedtime based on today’s strain and your sleep debt.")
                     .font(.ryft(.callout))
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -350,7 +350,7 @@ extension TonightView {
                     .ryftType(.utilityCaps)
                     .foregroundStyle(Theme.Ryft.muted)
                     .accessibilityAddTraits(.isHeader)
-                Text("Tell RYFT when you want to wake up. It tells you when to go to bed, with what today's strain and your sleep debt add.")
+                Text("Choose when you want to wake up. RYFT suggests a bedtime based on today’s strain and your sleep debt.")
                     .ryftType(.bodySmall)
                     .foregroundStyle(Theme.Ryft.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -608,7 +608,7 @@ private struct SleepScheduleContent: View {
     private var reminder: some View {
         GroupedCard(Text("Bedtime reminder")) {
             GroupedRow.toggle(Text("Remind me to wind down"),
-                              detail: Text("A notification \(draft.windDownMin)\u{00A0}min before tonight's bedtime. It moves with your day."),
+                              detail: Text("RYFT reminds you \(draft.windDownMin)\u{00A0}min before bedtime. The reminder adjusts as your bedtime changes."),
                               identifier: "schedule.reminder",
                               isOn: Binding(get: { draft.reminderOn }, set: { on in
                                   Task {
@@ -631,7 +631,7 @@ private struct SleepScheduleContent: View {
             GroupedRow.toggle(Text("Wake me at my wake time"),
                               detail: Text(planner.alarmsRing
                                            ? "A real alarm: it rings in Silent mode and Focus, with Stop and Snooze."
-                                           : "A notification at your wake time. It won't ring like an alarm on this iOS version."),
+                                           : "You’ll get a notification at your wake-up time. On this version of iOS, it won’t ring like an alarm."),
                               identifier: "schedule.alarm",
                               isOn: Binding(get: { draft.alarmOn }, set: { on in
                                   Task {

@@ -489,7 +489,7 @@ struct TrainHistoryTests {
         let view = NavigationStack { TrainHistoryView() }.environment(rig.library)
         try await HostedWindow.run(width: Self.width, height: 844, view) { w in
             try await w.wait("the failure") { ids(w).contains("history.failure.retry") }
-            #expect(w.node("Your workouts couldn't be loaded.") != nil)
+            #expect(w.node("Couldn’t load your workouts.") != nil)
             #expect(!ids(w).contains("history.empty") && !ids(w).contains("history.loading"), "never \"No workouts logged yet\"")
             rig.source.fails = false
             try #require(w.nodes().first { $0.identifier == "history.failure.retry" }).activate()

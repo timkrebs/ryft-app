@@ -53,7 +53,7 @@ struct CoachBriefWhyPresentationTests {
         let load = jonas.sections[0].reasons[0]
         #expect(load.value == "810")
         #expect(load.captions == ["Your usual 600"])
-        #expect(load.accessibilityLabel == "Load this week. 810. Your usual 600. Above your usual.")
+        #expect(load.accessibilityLabel == "Load this week. 810. Your usual 600. Higher than usual.")
         let recovery = jonas.sections[1].reasons[0]
         #expect(recovery.value == "52" && recovery.unit == "of 100")
         #expect(recovery.captions == ["Estimated from your morning check-in."])
@@ -73,7 +73,7 @@ struct CoachBriefWhyPresentationTests {
 
     @Test func trainingLinesAreTheServedShiftsInOrder() throws {
         let lines = try section(.training, of: .jonas).lines
-        #expect(lines == ["Your range is lower because your load is above your usual.",
+        #expect(lines == ["Your target range is lower because your training load is higher than usual.",
                           "Your range is lower because you've eaten under your plan."])
         #expect(try section(.training, of: .guardrail).lines
             == ["Your range is lower because you've eaten under your plan.", "Your range is capped at the lighter one."])
@@ -90,7 +90,7 @@ struct CoachBriefWhyPresentationTests {
 
     @Test func noRecoveryYetSaysSoAndOffersTheCheckInLever() throws {
         let recovery = try section(.recovery, of: .nullRecovery)
-        #expect(recovery.lines == ["No recovery yet today.", "Do your morning check-in."])
+        #expect(recovery.lines == ["Your recovery score isn’t available yet today.", "Do your morning check-in."])
         #expect(recovery.reasons.isEmpty)
         #expect(recovery.confidence.kind == .missing)
     }

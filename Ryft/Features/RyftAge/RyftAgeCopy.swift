@@ -101,7 +101,7 @@ struct RyftAgeCopy {
 
     func lastUpdated(_ date: Date) -> String {
         let time = date.formatted(.dateTime.hour().minute().locale(locale))
-        return String(localized: "Couldn't refresh. Last updated \(time).", bundle: bundle, locale: locale)
+        return String(localized: "Couldn't refresh. Last updated %@.", defaultValue: "Couldn’t update. Last updated \(time).", bundle: bundle, locale: locale)
     }
 
     func floor(inSentence: Bool = true) -> String {

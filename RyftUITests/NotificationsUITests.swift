@@ -13,7 +13,8 @@ final class NotificationsUITests: XCTestCase {
         let app = launchDemo(extra: ["-RyftScreen", "notifications", "-flags.overrides", flags])
         let notice = app.descendants(matching: .any)["notifications.rollingOut"]
         XCTAssertTrue(notice.waitForExistence(timeout: 15), "the rollout notice")
-        XCTAssertTrue(app.staticTexts["Morning score"].exists, "what will come, as a list")
+        XCTAssertTrue(app.staticTexts["Morning summary"].exists, "what will come, as a list")
+        XCTAssertTrue(app.staticTexts["Workout summary"].exists)
         XCTAssertEqual(app.switches.count, 0, "no switch while nothing can be sent")
         XCTAssertFalse(app.descendants(matching: .any)["notifications.denied"].exists)
     }

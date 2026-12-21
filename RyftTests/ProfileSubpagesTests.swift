@@ -230,7 +230,7 @@ struct ProfileSubpagesHostedTests {
             switch result {
             case .rateLimited: #expect(w.node("You've reached today's limit of 10 reports.") != nil)
             case .signedOut: #expect(w.node("You're signed out, so this report can't be sent.") != nil)
-            default: #expect(w.node("RYFT couldn't take this report") != nil || w.node("Couldn't save your report") != nil)
+            default: #expect(w.node("RYFT couldn't take this report") != nil || w.node("Couldn’t save your report") != nil)
             }
             #expect(!has(w, id: "report.sent") && !has(w, id: "report.queued"))
         }
@@ -267,9 +267,9 @@ struct ProfileSubpagesHostedTests {
     func notificationsAllowed() async throws {
         let reference = try await switchTraits()
         try await host(SubpageShotScreen.notifications(.authorized)) { w in
-            try await w.wait("the switches") { w.node("Morning score") != nil }
+            try await w.wait("the switches") { w.node("Morning summary") != nil }
             try await w.settle()
-            let morning = try node(w, "Morning score", exactly: false)
+            let morning = try node(w, "Morning summary", exactly: false)
             let quiet = try node(w, "Pause at night", exactly: false)
             #expect(isSwitch(morning, reference) && isSwitch(quiet, reference), "\(morning.traits.rawValue) \(quiet.traits.rawValue)")
             for title in ["Notify me about", "Quiet hours"] {
@@ -277,7 +277,7 @@ struct ProfileSubpagesHostedTests {
                 #expect(header.traits.contains(.header), "\(title) is a header")
             }
             #expect(w.node("Allow notifications", exactly: true) == nil && w.node("Open Settings", exactly: true) == nil)
-            #expect(w.node("Notifications are off in iOS Settings") == nil && w.node("Notifications are being rolled out") == nil)
+            #expect(w.node("Notifications are turned off in iOS Settings") == nil && w.node("We’re rolling out notifications gradually") == nil)
         }
     }
 
@@ -288,7 +288,7 @@ struct ProfileSubpagesHostedTests {
             try await w.settle()
             let allow = try node(w, id: "notifications.allow")
             #expect(allow.traits.contains(.button))
-            #expect(w.node("RYFT hasn't asked to send notifications yet.") != nil)
+            #expect(w.node("RYFT hasn’t asked for notification permission yet.") != nil)
             #expect(w.node("Open Settings", exactly: true) == nil)
         }
     }
@@ -297,12 +297,12 @@ struct ProfileSubpagesHostedTests {
     func notificationsDenied() async throws {
         let reference = try await switchTraits()
         try await host(SubpageShotScreen.notifications(.denied)) { w in
-            try await w.wait("the notice") { w.node("Notifications are off in iOS Settings") != nil }
+            try await w.wait("the notice") { w.node("Notifications are turned off in iOS Settings") != nil }
             try await w.settle()
             let open = try node(w, id: "notifications.openSettings")
             #expect(open.label == "Open Settings")
             #expect(w.node("Allow notifications", exactly: true) == nil)
-            let morning = try node(w, "Morning score", exactly: false)
+            let morning = try node(w, "Morning summary", exactly: false)
             #expect(isSwitch(morning, reference) && morning.isEnabled, "the choices stay live while off in iOS")
         }
     }
@@ -310,14 +310,14 @@ struct ProfileSubpagesHostedTests {
     @Test("Rolling out: the notice and the categories as text, no switch, no pinned action")
     func notificationsRollingOut() async throws {
         try await host(SubpageShotScreen.notifications(.authorized, rolledOut: false)) { w in
-            try await w.wait("the notice") { w.node("Notifications are being rolled out") != nil }
+            try await w.wait("the notice") { w.node("We’re rolling out notifications gradually") != nil }
             try await w.settle()
-            let morning = try node(w, "Morning score")
+            let morning = try node(w, "Morning summary")
             #expect(morning.traits.contains(.staticText) && !morning.traits.contains(.button), "\(morning.traits.rawValue)")
             let switches = w.nodes().filter { $0.traits.contains(.toggleButton) }
             #expect(switches.isEmpty, "no switch: \(switches.map(\.label))")
             #expect(w.node("Allow notifications", exactly: true) == nil && w.node("Open Settings", exactly: true) == nil)
-            #expect(w.node("Notifications are off in iOS Settings") == nil)
+            #expect(w.node("Notifications are turned off in iOS Settings") == nil)
         }
     }
 
@@ -370,7 +370,7 @@ struct ProfileSubpagesHostedTests {
             }
             let dialog = try #require(alert)
             #expect(dialog.title == "Delete “Late screen meeting”?")
-            #expect(dialog.message == "This removes the habit from your Journal.")
+            #expect(dialog.message == "This removes the habit from your journal.")
             #expect(dialog.actions.contains { $0.title == "Delete" && $0.style == .destructive })
             dialog.dismiss(animated: false)
         }
@@ -646,7 +646,7 @@ struct ProfileSubpagesHostedTests {
         ((view as? UIDatePicker).map { [$0] } ?? []) + view.subviews.flatMap(datePickers)
     }
 
-    private static let notificationSwitches = ["Morning score", "Workout scored", "Records", "No new data", "Pause at night"]
+    private static let notificationSwitches = ["Morning summary", "Workout summary", "Records", "No new data", "Pause at night"]
 
     @Test("S4: while a change is on its way every switch and both time chips are disabled; then they're live again")
     func notificationsDisabledInFlight() async throws {

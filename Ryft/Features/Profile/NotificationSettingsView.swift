@@ -68,14 +68,14 @@ private struct NotificationSettingsScreen: View {
         case .allowed, nil:
             EmptyView()
         case .notAsked:
-            InlineMessage(message: String(localized: "RYFT hasn't asked to send notifications yet."), systemImage: "bell",
-                          caption: model.remindersEnabled ? String(localized: "Nothing below reaches you until you allow it.") : nil,
+            InlineMessage(message: String(localized: "RYFT hasn’t asked for notification permission yet."), systemImage: "bell",
+                          caption: model.remindersEnabled ? String(localized: "Allow notifications to receive the updates you choose below.") : nil,
                           announces: false, readsAsOne: true)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("notifications.notAsked")
         case .denied:
-            InlineMessage(message: String(localized: "Notifications are off in iOS Settings"), systemImage: "bell.slash",
-                          caption: String(localized: "Your choices below are kept for when you turn notifications back on."),
+            InlineMessage(message: String(localized: "Notifications are turned off in iOS Settings"), systemImage: "bell.slash",
+                          caption: String(localized: "We’ll keep your choices even if you turn notifications off."),
                           announces: model.remindersEnabled && model.announcesDenial, readsAsOne: true)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("notifications.denied")
@@ -110,8 +110,8 @@ private struct NotificationSettingsScreen: View {
     private var rollout: some View {
         VStack(alignment: .leading, spacing: GroupedListSpec.groupSpacing) {
             if model.remindersEnabled { permission }
-            InlineMessage(message: String(localized: "Notifications are being rolled out"), systemImage: "bell",
-                          caption: String(localized: "We'll let you know here when notifications reach your account."),
+            InlineMessage(message: String(localized: "We’re rolling out notifications gradually"), systemImage: "bell",
+                          caption: String(localized: "You’ll see a message here when notifications are available."),
                           announces: false, readsAsOne: true)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("notifications.rollingOut")
@@ -151,7 +151,8 @@ private struct NotificationSettingsScreen: View {
         case .refreshOff:
             InlineMessage(message: String(localized: "Background App Refresh is off for RYFT"),
                           systemImage: "arrow.triangle.2.circlepath",
-                          caption: String(localized: "RYFT may not sync while it's closed. Turn it on in iOS Settings, or open RYFT to sync."),
+                          caption: String(localized:
+                              "RYFT may not sync while it’s closed. Turn on Background App Refresh in iOS Settings or open RYFT to sync."),
                           action: (String(localized: "Open Settings"), {
                               if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                           }), actionIdentifier: "notifications.background.openSettings", actionLinkHint: GroupedRow.outsideLinkHint,
@@ -159,7 +160,7 @@ private struct NotificationSettingsScreen: View {
         case .restricted:
             InlineMessage(message: String(localized: "Background App Refresh is restricted on this iPhone"),
                           systemImage: "arrow.triangle.2.circlepath",
-                          caption: String(localized: "Screen Time or a device profile limits it, so RYFT may not sync while it's closed. Open RYFT to sync."),
+                          caption: String(localized: "Screen Time or a device profile limits Background App Refresh. Open RYFT to sync your data."),
                           announces: false, readsAsOne: false)
         case .lowPower:
             InlineMessage(message: String(localized: "Low Power Mode is on"), systemImage: "battery.25percent",
@@ -187,7 +188,7 @@ private struct NotificationSettingsScreen: View {
                                         identifier: "notifications.journalReminder.noHabits", choosesHabits: true)
                 } else if let end = model.journalQuietHoursEnd {
                     let time = end.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale))
-                    JournalReminderNote(message: Text("Quiet hours end at \(time), so it arrives then."), systemImage: "moon",
+                    JournalReminderNote(message: Text("We’ll remind you at \(time), when quiet hours end."), systemImage: "moon",
                                         identifier: "notifications.journalReminder.quiet")
                 }
             }
@@ -223,9 +224,9 @@ private struct NotificationSettingsScreen: View {
 
     private var quietHours: some View {
         GroupedCard(Text("Quiet hours"),
-                    footer: Text("Times are local. Equal times turn quiet hours off; a start later than the end spans midnight.")) {
+                    footer: Text("Times are local. Choose the same start and end time to turn quiet hours off. A later start than end means quiet hours run overnight.")) {
             GroupedRow.toggle(Text("Pause at night"),
-                              detail: Text("Nothing arrives in this window; the morning score waits until it ends."),
+                              detail: Text("Quiet hours don’t affect bedtime or wake-up alerts. Your morning summary may arrive afterwards."),
                               identifier: "notifications.quietHours",
                               isOn: change(Self.quietKey, get: { model.quietHoursOn }, set: { await model.setQuietHours(on: $0) }))
                 .disabled(inFlight)
@@ -290,7 +291,7 @@ private struct JournalReminderNote: View {
                     .ryftLink()
                     .accessibilityRemoveTraits(.isButton)
                     .accessibilityAddTraits(.isLink)
-                    .accessibilityHint(Text("Opens the Journal page in Profile"))
+                    .accessibilityHint(Text("Opens Journal in Profile"))
                     .accessibilityIdentifier("notifications.journalReminder.chooseHabits")
             }
         }

@@ -58,11 +58,11 @@ struct DirectionLiveNotifications: View {
     var body: some View {
         let gate = DirectionNotificationsGate(
             header: .init(route: .notifications, back: back, busy: operation.isAsking, sheet: !firstRun, dismissible: false),
-            title: Text("Hear from RYFT when it matters"),
-            note: Text("An example. What your lock screen shows follows your iOS setting for previews. Change what RYFT sends in Profile → Notifications."),
+            title: Text("Would you like notifications?"),
+            note: Text("Here’s how notifications can look. Your iOS preview settings control what appears on the Lock Screen. Choose what RYFT sends in Profile → Notifications."),
             continueTitle: firstRun ? Text("turn_on_notifications", tableName: "Direction") : DirectionGateCopy.continueTitle,
             notNowTitle: firstRun ? Text("not_now", tableName: "Direction") : DirectionGateCopy.notNowTitle,
-            permissionHint: Text("iOS asks next"),
+            permissionHint: Text("iOS will ask for permission next"),
             busy: operation.isAsking, allow: {
                 Task { if isCurrent() { await operation.allow(in: env, firstRun: firstRun) } }
             }, notNow: {

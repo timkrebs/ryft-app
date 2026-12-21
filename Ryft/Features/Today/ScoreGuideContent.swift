@@ -99,7 +99,7 @@ struct ScoreGuideContent: Equatable {
         let strainAdjustment = Self.readinessStrainAdjustment(w)
         comparisonTitle = w("Readiness and Recovery")
         comparison = [
-            w("Readiness is today's overall score: 60% Recovery and 40% last night's sleep performance. Only measured sleep counts: when sleep is missing or estimated from time in bed, Readiness starts from Recovery alone."),
+            w("Your readiness combines recovery (60%) and last night’s sleep performance (40%). If sleep wasn’t measured, readiness starts from recovery, even when there’s an estimate based on time in bed."),
             strainAdjustment,
             w("Recovery compares last night's HRV and resting heart rate with your usual levels, and also weighs your breathing rate and the sleep performance of a measured night."),
         ]
@@ -109,13 +109,13 @@ struct ScoreGuideContent: Equatable {
             Section(id: .readiness,
                     measures: w("Your overall score for the day."),
                     scale: w("1 to 100. Higher is better."),
-                    inputs: w("Readiness blends Recovery (60%) and sleep performance (40%). Only measured sleep counts: when sleep is missing or estimated from time in bed, Readiness starts from Recovery alone.")
+                    inputs: w("Your readiness is based on recovery (60%) and sleep performance (40%). If sleep data is missing or estimated from time in bed, readiness starts from recovery.")
                         + " " + strainAdjustment,
                     notes: readinessFromRecovery
                         ? [w("The night's sleep was only estimated from time in bed, so this Readiness starts from Recovery alone.")] : [],
                     values: readiness.map { [Value(title: dayTitle, text: $0.formatted())] } ?? []),
             Section(id: .recovery,
-                    measures: w("How your body is doing overnight against your own usual levels."),
+                    measures: w("See how your overnight readings compare with your usual range."),
                     scale: w("1 to 100. Higher is better: 67 and up is high, 34 to 66 moderate, under 34 low. RYFT needs 7 days to learn your baseline; until then Recovery is still calibrating."),
                     // swiftlint:disable:next line_length
                     inputs: w("HRV above your usual level, a resting heart rate below your usual level and better sleep performance raise it; a higher breathing rate lowers it. Only measured sleep counts: a night estimated from time in bed leaves sleep out. Recovery needs at least one of HRV, resting heart rate or breathing rate: sleep alone gives no Recovery."),
@@ -135,7 +135,7 @@ struct ScoreGuideContent: Equatable {
                     scale: w("Sleep performance is the time you slept as a share of your need, from 0 to 100%."),
                     // The need's served terms (`sleep_need_*_min`): base + strain + debt − nap; the strain term is
                     // 3 minutes per point of the day's Strain, at most 60 (`internal/scoring`).
-                    inputs: w("Your need starts from your baseline. Each point of a day's Strain adds 3 minutes to the following night's need, at most 60. Sleep debt adds to it; a nap lowers it."),
+                    inputs: w("RYFT starts with your baseline. Each point of strain adds 3 minutes to the sleep you need that night, up to 60 extra minutes. Sleep debt increases your need and naps reduce it."),
                     values: [
                         Self.duration(w("Slept"), sleptMinutes, detail: estimatedSleep, w),
                         Self.duration(w("Need"), score?.sleepNeedMin, w),

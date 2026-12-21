@@ -25,6 +25,52 @@ enum Berlin {
 
 private func quiet(_ from: String, _ to: String) -> QuietHours { QuietHours(from: from, to: to) }
 
+@Suite("Local reminder wording in the built app")
+struct ReminderWordingTests {
+    @Test(arguments: ["en", "de"])
+    func reminders(_ language: String) throws {
+        let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
+        let bundle = try #require(Bundle(path: path))
+        let german = language == "de"
+        let locale = Locale(identifier: german ? "de_DE" : "en_GB")
+        func text(_ key: String) -> String {
+            // The English source of a literal is the key itself.
+            bundle.localizedString(forKey: key, value: german ? "MISSING" : key, table: nil)
+        }
+
+        #expect(text("JOURNAL_REMINDER_TITLE") == (german ? "Wie war dein Tag gestern?" : "How did yesterday go?"))
+        #expect(text("JOURNAL_REMINDER_BODY") == (german
+            ? "Nimm dir einen Moment für dein Journal. Mit der Zeit erkennst du vielleicht ein Muster."
+            : "Take a moment to fill in your journal. Over time, you may start to spot patterns."))
+        #expect(text("SYNC_STALE_LOCAL_1_TITLE") == (german ? "Der letzte Sync ist eine Weile her" : "It’s been a while since your last sync"))
+        #expect(text("SYNC_STALE_LOCAL_1_BODY") == (german
+            ? "Öffne RYFT, um deine Daten zu aktualisieren. Lass die App danach im Hintergrund laufen."
+            : "Open RYFT to update your data. Leave it running in the background so it can keep syncing."))
+        #expect(text("SYNC_STALE_LOCAL_2_TITLE") == (german ? "Möchtest du deine Daten aktualisieren?" : "Ready to catch up on your data?"))
+        #expect(text("SYNC_STALE_LOCAL_2_BODY") == (german
+            ? "Dein letzter Sync ist etwa drei Tage her. Öffne RYFT, um deine Daten zu aktualisieren."
+            : "It’s been about three days since your last sync. Open RYFT to update your data."))
+
+        #expect(text("Time to wake up") == (german ? "Zeit zum Aufstehen" : "Time to wake up"))
+        #expect(text("This is the wake-up time you set in RYFT.") == (german
+            ? "Du hast diese Aufstehzeit in RYFT gewählt." : "This is the wake-up time you set in RYFT."))
+        #expect(text("Wind down") == (german ? "Abschalten" : "Wind down"))
+        #expect(text("BEDTIME_WIND_DOWN_TITLE") == (german ? "Zeit zum Abschalten" : "Time to wind down"))
+
+        let time = Fmt.time(Berlin.at(2026, 11, 22, 22, 40), locale: locale, timeZone: Berlin.calendar.timeZone)
+        let full = text("Head to bed by %@ to give yourself time for %@ of sleep.")
+        let peak = String(format: full, locale: locale, time, Fmt.duration(minutes: 480))
+        #expect(peak == (german ? "Wenn du um 22:40 ins Bett gehst, bleibt Zeit für 8h 00m Schlaf."
+                               : "Head to bed by 22:40 to give yourself time for 8h 00m of sleep."))
+
+        let partial = text("Going to bed by %@ gives you time for %lld\u{00A0}%% of the sleep you need. That’s %@.")
+        let perform = String(format: partial, locale: locale, time, Int64(85), Fmt.duration(minutes: 408))
+        #expect(perform == (german
+            ? "Wenn du um 22:40 ins Bett gehst, bleibt Zeit für 85\u{00A0}% deines Schlafbedarfs. Das sind 6h 48m."
+            : "Going to bed by 22:40 gives you time for 85\u{00A0}% of the sleep you need. That’s 6h 48m."))
+    }
+}
+
 @Suite("Quiet hours on local reminders")
 struct QuietWindowTests {
     @Test("Inside from `from` up to, not including, `to`; equal times are none; across midnight both sides")
@@ -189,6 +235,7 @@ struct SyncStalePlanTests {
         #expect(list.map(\.fire) == [Berlin.wall(2026, 11, 23, 10), Berlin.wall(2026, 11, 25, 14)])
         #expect(list.allSatisfy { $0.category == "SYNC_STALE" && $0.kind == .syncStale && $0.route == nil })
         #expect(list.map(\.title) == [ReminderCopy.syncStaleTitle, ReminderCopy.syncStaleLaterTitle])
+        #expect(list.map(\.body) == [ReminderCopy.syncStaleBody, ReminderCopy.syncStaleLaterBody])
         // 10:00 + 20 h is 06:00: held to 09:00. 01:00 + 20 h is 21:00: inside. 02:00 + 20 h is 22:00: tomorrow's 09:00.
         #expect(reminders(wish(lastSync: Berlin.at(2026, 11, 22, 10), now: sync)).first?.fire == Berlin.wall(2026, 11, 23, 9))
         #expect(reminders(wish(lastSync: Berlin.at(2026, 11, 22, 1), now: sync)).first?.fire == Berlin.wall(2026, 11, 22, 21))
@@ -256,7 +303,7 @@ struct SyncStalePlanTests {
 @Suite("A local reminder on iOS and back")
 struct LocalReminderTests {
     private let journal = LocalReminder(id: "journal.2026-11-21", kind: .journal, fire: Berlin.wall(2026, 11, 22, 9),
-                                        title: "How was yesterday?", body: "A few taps.", category: "JOURNAL_REMINDER",
+                                        title: ReminderCopy.journalTitle, body: ReminderCopy.journalBody, category: "JOURNAL_REMINDER",
                                         route: "https://ryftlab.de/journal/2026-11-21", day: "2026-11-21", account: "acct-a")
 
     @Test("The request carries the server alerts' userInfo, the category as its thread, and a one-shot floating trigger")
@@ -296,8 +343,8 @@ struct LocalReminderTests {
     @Test("A bedtime request as the planner builds it: its wake day and the account it was planned for")
     func bedtime() throws {
         let content = UNMutableNotificationContent()
-        content.title = "Wind down"
-        content.body = "In bed by 22:40."
+        content.title = "Time to wind down"
+        content.body = "Head to bed by 22:40 to give yourself time for 8h 00m of sleep."
         content.categoryIdentifier = PushCategories.bedtime
         let request = UNNotificationRequest(identifier: "bedtime.2026-11-23", content: content,
                                             trigger: UNCalendarNotificationTrigger(dateMatching: Berlin.wall(2026, 11, 22, 22, 10),

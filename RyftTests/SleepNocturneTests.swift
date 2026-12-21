@@ -156,6 +156,30 @@ struct SleepHypnogramTests {
 struct SleepSummaryCopyTests {
     private let today = date("2026-11-15")
 
+    @Test(arguments: ["en", "de"])
+    func bedtimeConsistencyWords(_ language: String) throws {
+        let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
+        let bundle = try #require(Bundle(path: path))
+        let german = language == "de"
+        let locale = Locale(identifier: german ? "de_DE" : "en_GB")
+        func hint(_ key: String, minutes: Int64) -> String {
+            let format = bundle.localizedString(forKey: key, value: german ? "MISSING" : key, table: nil)
+            return String(format: format, locale: locale, minutes)
+        }
+        let regular = "Your bedtime is very consistent. It varies by about %lld\u{00A0}min."
+        let fair = hint("Your bedtime is fairly consistent. It varies by about %lld\u{00A0}min.", minutes: 41)
+        let irregular = hint("Your bedtime varies by about %lld\u{00A0}min. A steadier routine may help you recover.", minutes: 67)
+        #expect(hint(regular, minutes: 1) == (german ? "Deine Schlafenszeit ist sehr regelmäßig. Sie schwankt um etwa 1 Minute."
+            : "Your bedtime is very consistent. It varies by about 1\u{00A0}minute."))
+        #expect(hint(regular, minutes: 14) == (german ? "Deine Schlafenszeit ist sehr regelmäßig. Sie schwankt um etwa 14 Minuten."
+            : "Your bedtime is very consistent. It varies by about 14\u{00A0}minutes."))
+        #expect(fair == (german ? "Deine Schlafenszeit ist recht regelmäßig. Sie schwankt um etwa 41 Minuten."
+            : "Your bedtime is fairly consistent. It varies by about 41\u{00A0}min."))
+        #expect(irregular == (german
+            ? "Deine Schlafenszeit schwankt um etwa 67 Minuten. Ein gleichmäßigerer Rhythmus kann dir helfen, dich zu erholen."
+            : "Your bedtime varies by about 67\u{00A0}min. A steadier routine may help you recover."))
+    }
+
     private func subtitle(_ mode: SleepMode, _ night: String) -> String {
         SleepHeaderContent.subtitle(mode: mode, night: date(night), today: today, locale: enUS)
     }

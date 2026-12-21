@@ -124,6 +124,18 @@ struct DirectionSyncLineTests {
         #expect(DirectionSyncLine.updating(lastSynced: nil).text(locale: Locale(identifier: "en"), timeZone: berlin) == "Updating…")
     }
 
+    @Test(arguments: ["en_GB", "de_DE"])
+    func lastSyncIsNamedDuringAnUpdateAndAfterFailure(language: String) throws {
+        let locale = Locale(identifier: language)
+        let german = language == "de_DE"
+        let utc = try #require(TimeZone(secondsFromGMT: 0))
+        let date = Date(timeIntervalSince1970: 7 * 3600 + 12 * 60)
+        let updating = DirectionSyncLine.updating(lastSynced: date).text(locale: locale, timeZone: utc)
+        let failed = DirectionSyncLine.error(lastSynced: date).text(locale: locale, timeZone: utc)
+        #expect(updating == (german ? "Aktualisierung läuft · Letzter Sync 07:12" : "Updating · Last synced 07:12"))
+        #expect(failed == (german ? "Nicht aktualisiert · Stand 07:12" : "Couldn’t update · Last updated 07:12"))
+    }
+
     // MARK: One indicator (owner, 2026-12-15)
 
     @Test func updatingThenCatchingUpThenIdleChangeInsideOneBanner() {
@@ -191,7 +203,7 @@ struct DirectionSyncLineTests {
         #expect(DirectionCatchUpBanner.progressFraction(.catchingUp(syncedTo: nil, fraction: .infinity)) == nil)
         #expect(copy(.offline(lastSynced: date)) == (german ? "Offline · Daten von 19:10" : "Offline · data from 19:10"))
         #expect(copy(.offline(lastSynced: nil)) == "Offline")
-        #expect(copy(.error(lastSynced: date)) == (german ? "Nicht aktualisiert · tippe zum Wiederholen" : "Couldn’t update · tap to try again"))
+        #expect(copy(.error(lastSynced: date)) == (german ? "Nicht aktualisiert · Erneut versuchen" : "Couldn’t update · Tap to retry"))
     }
 
     @Test(arguments: ["en_GB", "de_DE"])
@@ -237,7 +249,7 @@ struct DirectionSyncLineTests {
             try await window.wait("the error button") { window.nodes().contains { $0.identifier == DirectionCatchUpBanner.identifier } }
             let banner = try #require(window.nodes().first { $0.identifier == DirectionCatchUpBanner.identifier })
             #expect(banner.traits.contains(.button))
-            #expect(banner.label == "Couldn’t update · tap to try again")
+            #expect(banner.label == "Couldn’t update · Tap to retry")
             #expect(window.node("Try again", exactly: true) == nil)
             #expect(banner.frame.height >= 44 && banner.frame.width >= 44)
             try #require(banner.activate())
@@ -404,7 +416,7 @@ struct DirectionSyncLineTests {
             #expect(state == .stale(.scoresPending))
             let line = try #require(derive(state))
             let label = try spoken(line, at: clock.now())
-            #expect(label == "Scores are taking longer than usual", "\(elapsed) seconds after upload")
+            #expect(label == "Your scores are taking longer than usual", "\(elapsed) seconds after upload")
             #expect(line.kind != .synced)
             #expect(!label.hasPrefix("Synced"))
         }
@@ -500,7 +512,7 @@ struct DirectionSyncLineTests {
         let line = try #require(announcement)
         #expect(line == pending.line)
         let label = try spoken(line, at: clock.now())
-        #expect(label == "Scores are taking longer than usual")
+        #expect(label == "Your scores are taking longer than usual")
     }
 
     @Test(arguments: ["en_GB", "de_DE"], [SyncIndicatorState.StaleReason.scoresPending, .old])
@@ -508,7 +520,7 @@ struct DirectionSyncLineTests {
         let utc = try #require(TimeZone(secondsFromGMT: 0))
         let german = language == "de_DE"
         let expected = reason == .scoresPending
-            ? (german ? "Deine Werte brauchen länger als sonst" : "Scores are taking longer than usual")
+            ? (german ? "Die Berechnung dauert länger als sonst" : "Your scores are taking longer than usual")
             : (german ? "Zuletzt synchronisiert 19:10" : "Last synced 19:10")
         let fixture = DirectionDeviceFixtures.device
         let content = DirectionUnwiredContent(day: fixture.day, calendar: DirectionDetailFormat.utcCalendar, staleSince: nil, requestID: nil)

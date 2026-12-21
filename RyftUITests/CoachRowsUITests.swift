@@ -53,7 +53,7 @@ final class CoachRowsUITests: XCTestCase {
         let row = element("coach.row.\(slice)", in: app)
         XCTAssertTrue(row.waitForExistence(timeout: wait), "the \(slice) row")
         app.reveal(row)
-        XCTAssertTrue(row.label.hasPrefix("Today's brief"), row.label)
+        XCTAssertTrue(row.label.hasPrefix("Your daily brief"), row.label)
         row.tap()
 
         let sheet = element("coach.why.sheet", in: app)

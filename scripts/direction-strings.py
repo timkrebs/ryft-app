@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs/work/2026-12-12-direction-ui"
 CATALOG = ROOT / "Ryft/Direction/Resources/Direction.xcstrings"
 FORMATS = Path(__file__).with_name("direction-strings-formats.json")
+OVERRIDES = Path(__file__).with_name("direction-strings-overrides.json")
 # Export keys with no remaining Swift consumer after the view data migration.
 DROPPED = {
     "activity_search_sample",
@@ -23,7 +24,6 @@ DROPPED = {
 # Reviewed German replacements. D-L18 uses source length until a frame fit is verified.
 GERMAN = {
     "couldn_t_load_this_page": "Seite nicht geladen",
-    "recovery_is_ready": "Erholung bereit",
     "none": "Keine",
     "continue_with_google": "Mit Google anmelden",
     "outdoor_ride": "Outdoor-Rad",
@@ -35,6 +35,57 @@ GERMAN = {
 # D-L58 checks these against their rendered boxes instead of the export's character counts.
 FRAME_FIT_VERIFIED = {"by_continuing_you_agree_to_the_terms_and_the", "max_heart_rate_188_bpm_sleep_need_7h_45m"}
 # Not applied yet: row 20 (`english`) waits for its use in Figma and row 14 for a German device (D-L18).
+
+
+def unique_fields(pairs):
+    # json.loads would otherwise silently keep only the last occurrence.
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate override field {key!r}")
+        result[key] = value
+    return result
+
+
+def apply_overrides(source, formats, text):
+    for key, changes in json.loads(text, object_pairs_hook=unique_fields).items():
+        if key not in source or key in DROPPED:
+            raise ValueError(f"Unknown Figma override key {key!r}")
+        if key in GERMAN or key in formats:
+            raise ValueError(f"{key}: override conflicts with GERMAN or a format")
+        if changes.keys() != {"de", "en"}:
+            raise ValueError(f"{key}: expected before values for both de and en")
+        for lang, change in changes.items():
+            if source[key][lang] != change.get("before"):
+                raise ValueError(f"{key}: stale {lang} override")
+            if "after" in change:
+                if change["after"] == change["before"]:
+                    raise ValueError(f"{key}: redundant {lang} override")
+                source[key][lang] = change["after"]
+
+
+def test_overrides():
+    from unittest import TestCase
+
+    change = {"de": {"before": "alt"}, "en": {"before": "old", "after": "new"}}
+    field = json.dumps({"sample": change})[1:-1]
+    for text, error in [
+        (json.dumps({"unknown": change}), "Unknown"),
+        ("{" + field + "," + field + "}", "Duplicate"),
+        (json.dumps({"none": change}), "conflicts"),
+        (json.dumps({"formatted": change}), "conflicts"),
+        (json.dumps({"sample": {"en": change["en"]}}), "both de and en"),
+        (json.dumps({"sample": {**change, "de": {}}}), "stale de"),
+        (json.dumps({"sample": {**change, "en": {"before": "older", "after": "new"}}}), "stale en"),
+        (json.dumps({"sample": {**change, "de": {"before": "älter"}}}), "stale de"),
+        (json.dumps({"sample": {**change, "de": {"before": "alt", "after": "alt"}}}), "redundant de"),
+    ]:
+        source = {key: {"en": "old", "de": "alt"} for key in ("sample", "none", "formatted")}
+        with TestCase().assertRaisesRegex(ValueError, error):
+            apply_overrides(source, {"formatted": {}}, text)
+    source = {"sample": {"en": "old", "de": "alt"}}
+    apply_overrides(source, {}, json.dumps({"sample": change}))
+    TestCase().assertEqual(source["sample"], {"en": "new", "de": "alt"})
 
 
 def unit(value):
@@ -72,8 +123,11 @@ def main():
     duplicates = source.keys() & extra.keys()
     if duplicates:
         raise ValueError(f"Prototype keys duplicate the Figma export: {', '.join(sorted(duplicates))}")
-    source.update(extra)
     formats = json.loads(FORMATS.read_text())
+    if args.check:
+        test_overrides()
+    apply_overrides(source, formats, OVERRIDES.read_text())
+    source.update(extra)
     for key, spec in formats.items():
         if spec["sample"] != source[key]:
             raise ValueError(f"Review the format for the changed sample {key!r}")
@@ -87,8 +141,6 @@ def main():
             formats[key]["de"] = replacement
         else:
             source[key]["de"] = replacement
-    # The approved beta sentence can wrap in Today's briefing banner.
-    source["recovery_is_high_great_day_for_a_workout"]["de"] = "Erholung ist hoch. Guter Tag für ein Training."
     if unknown := DROPPED - source.keys():
         raise ValueError(f"Dropped keys missing from the sources: {', '.join(sorted(unknown))}")
     entries = {}

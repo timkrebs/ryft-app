@@ -731,6 +731,41 @@ private final class AddHold {
 @MainActor
 @Suite("Reminders: bedtime's wind-down through the scheduler")
 struct ReminderBedtimeTests {
+    @Test("Replanning after an update and a language switch replaces the same request only once per change")
+    func updatedWording() async throws {
+        let rig = ReminderRig(at: Berlin.at(2026, 11, 22, 14))
+        var schedule = SleepSchedule.default
+        schedule.reminderOn = true
+        let plan = SleepPlan(wake: Berlin.at(2026, 11, 23, 6, 40), needMin: 480, inBedMin: 480, efficiency: 100,
+                             bedtime100: Berlin.at(2026, 11, 22, 22, 40), bedtime85: Berlin.at(2026, 11, 22, 23, 52),
+                             bedtime70: Berlin.at(2026, 11, 23, 1, 4),
+                             basis: SleepPlanBasis(base: 480, strainTopup: 0, debtTopup: 0, napCredit: 0, efficiency: 100))
+        let previous = bedtimeReminder(DayFormat.string(from: plan.wake), fire: Berlin.wall(2026, 11, 22, 22, 10))
+        try await rig.seed([previous], owner: accountA.uuidString)
+        for language in ["en", "de"] {
+            let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
+            let bundle = try #require(Bundle(path: path))
+            let german = language == "de"
+            let locale = Locale(identifier: german ? "de_DE" : "en_GB")
+            let adds = rig.notifier.adds
+            for _ in 0..<2 {
+                let requests = BedtimePlanner.reminders(schedule: schedule, plan: plan, now: rig.clock.now(),
+                                                        calendar: rig.calendar, bundle: bundle, locale: locale, timeZone: rig.calendar.timeZone)
+                let tonight = try #require(requests.first)
+                let next = try #require(LocalReminder.bedtime(tonight, account: accountA.uuidString))
+                #expect(next.id == previous.id && next.fire == previous.fire)
+                await rig.offerBedtime([next])
+                #expect(rig.notifier.adds == adds + 1)
+                #expect(rig.ids(.bedtime) == [previous.id])
+                let pending = try #require(rig.reminder(previous.id))
+                #expect(pending == next)
+                #expect(pending.title == (german ? "Zeit zum Abschalten" : "Time to wind down"))
+                #expect(pending.body == (german ? "Wenn du um 22:40 ins Bett gehst, bleibt Zeit für 8h 00m Schlaf."
+                    : "Head to bed by 22:40 to give yourself time for 8h 00m of sleep."))
+            }
+        }
+    }
+
     @Test("A bedtime that moves is offered again without reading iOS: only the first pass of the process enumerates")
     func noEnumeration() async throws {
         let api = MockPlatformAPI()

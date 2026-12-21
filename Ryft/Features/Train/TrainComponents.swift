@@ -69,8 +69,7 @@ extension PRKind {
         }
     }
 
-    /// The record in the same words as its push (`PR_BODY_*` in Localizable.xcstrings):
-    /// "Estimated one-rep max 102.5 kg.", "8 reps in one set, your most yet."
+    /// VoiceOver reads the same record sentence as its push (`PR_BODY_*` in Localizable.xcstrings).
     func sentence(_ value: Double) -> String {
         let key: String
         let argument: String

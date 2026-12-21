@@ -59,7 +59,7 @@ struct WelcomeView: View {
             Spacer(minLength: WelcomeSpec.minSpacer)
             VStack(alignment: .leading, spacing: WelcomeSpec.lineSpacing) {
                 ValueLine(tint: Theme.metricSleep, title: "Sleep",
-                          text: "Stages, need and debt, every night.")
+                          text: "See your sleep stages, sleep need and sleep debt for each night.")
                 ValueLine(tint: Theme.recovery, title: "Recovery",
                           text: "HRV and resting heart rate against your own baseline.")
                 ValueLine(tint: Theme.metricStrain, title: "Strain",

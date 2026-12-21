@@ -464,12 +464,11 @@ struct BedtimeAndWakeTests {
         #expect(SleepSchedule.Goal.getBy.bedtime(in: p) == p.bedtime70)
     }
 
-    /// T5.8 S4: "In bed by 10:15 PM for 85 % of your need: …" never wraps between the number and its "%".
+    /// T5.8 S4: The wind-down reminder never wraps between the number and its "%".
     @Test("A reminder for part of the need holds the percentage to its sign with a no-break space")
     func reminderPercentKeepsItsSign() throws {
-        let (_, clock) = makeState()
         let cal = berlin
-        clock.set(at(2026, 10, 24, 12, calendar: cal))
+        let clock = TestClock(now: at(2026, 10, 24, 12, calendar: cal))
         var s = SleepSchedule.default
         s.reminderOn = true
         s.windDownMin = 30
@@ -477,8 +476,10 @@ struct BedtimeAndWakeTests {
         // The planner schedules what `reminders` builds (PR 6 C: its `scheduleReminders` is private).
         let requests = BedtimePlanner.reminders(schedule: s, plan: plan(wake: at(2026, 10, 25, 8, calendar: cal)),
                                                 now: clock.now(), calendar: cal)
-        let body = try #require(requests.first?.content.body)
-        #expect(body.contains("85\u{00A0}% of your need"), "\(body)")
+        let content = try #require(requests.first?.content)
+        let german = Bundle.main.preferredLocalizations.first == "de"
+        #expect(content.title == (german ? "Zeit zum Abschalten" : "Time to wind down"))
+        #expect(content.body.contains(german ? "85\u{00A0}% deines Schlafbedarfs." : "85\u{00A0}% of the sleep you need."), "\(content.body)")
     }
 
     @Test func remindersWindDownBeforeEachNightLocalTimeAcrossTheClockChange() async throws {

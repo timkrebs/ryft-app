@@ -26,9 +26,9 @@ extension DirectionLiveProfile {
             Task { if isCurrent(owner) { await notifications.retry() } }
         } : nil
         let note: String? = if notifications.mode == .rollingOut {
-            String(localized: LocalizedStringResource("Notifications are being rolled out", locale: locale))
+            String(localized: LocalizedStringResource("We’re rolling out notifications gradually", locale: locale))
         } else if notifications.pagePermission == .denied {
-            String(localized: "Notifications are off in iOS Settings", locale: locale)
+            String(localized: "Notifications are turned off in iOS Settings", locale: locale)
         } else {
             nil
         }

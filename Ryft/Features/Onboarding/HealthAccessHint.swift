@@ -52,7 +52,7 @@ struct HealthAccessHint: View {
                         env.analytics.track(.healthAccessRequested)
                         await HealthBootstrap.requestAccess(in: env, using: env.health)
                     }
-                    .accessibilityHint(Text("iOS asks next"))
+                    .accessibilityHint(Text("iOS will ask for permission next"))
                     .accessibilityIdentifier("health.connect")
                 }
             }
@@ -113,7 +113,7 @@ struct HealthAccessHint: View {
                     env.analytics.track(.healthAccessRequested)
                     await HealthBootstrap.requestAccess(in: env, using: env.health)
                 }
-                .accessibilityHint(Text("iOS asks next"))
+                .accessibilityHint(Text("iOS will ask for permission next"))
                 .accessibilityIdentifier("health.connect")
             }
         }

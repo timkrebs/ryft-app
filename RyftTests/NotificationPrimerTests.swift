@@ -212,6 +212,27 @@ struct NotificationPrimerTests {
         #expect(model.isDue(.notifications), "read before the count needs it")
     }
 
+    @Test(arguments: ["en", "de"])
+    func laterPrimerWording(_ language: String) throws {
+        let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
+        let bundle = try #require(Bundle(path: path))
+        let german = language == "de"
+        func text(_ key: String) -> String {
+            bundle.localizedString(forKey: key, value: german ? "MISSING" : key, table: nil)
+        }
+
+        #expect(text("Would you like notifications?") == (german ? "Möchtest du Mitteilungen erhalten?" : "Would you like notifications?"))
+        #expect(text("iOS will ask for permission next") == (german ? "Gleich fragt iOS nach deiner Erlaubnis" : "iOS will ask for permission next"))
+        let title = text("Your morning scores are ready")
+        let message = text("See how well you recovered overnight in RYFT.")
+        #expect(title == (german ? "Deine Morgenwerte sind da" : "Your morning scores are ready"))
+        #expect(message == (german ? "In RYFT siehst du, wie gut du dich über Nacht erholt hast." : "See how well you recovered overnight in RYFT."))
+        if Bundle.main.preferredLocalizations.first == language {
+            #expect(NotificationPrimerExample.title == title)
+            #expect(NotificationPrimerExample.message == message)
+        }
+    }
+
     @Test func theMorningExampleContainsNoNumbers() {
         let hasDigit = { (text: String) in text.contains { $0.isNumber } }
         #expect(!hasDigit(NotificationPrimerExample.title))

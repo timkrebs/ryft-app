@@ -137,7 +137,7 @@ struct JournalSettingsRulesTests {
     @Test("An unreadable 2xx never says nothing changed: RYFT stored it")
     func anUnreadableAnswerMayHaveSaved() {
         let failure = JournalSettingsFailure(APIError.http(200, "", requestID: "01a1-200"))
-        #expect(failure.message == "RYFT didn't answer, so this may not have saved. Try again in a moment.")
+        #expect(failure.message == "RYFT didn’t respond. Your change may not have been saved. Try again in a moment.")
         #expect(!failure.message.localizedCaseInsensitiveContains("nothing changed") && failure.kind.rereads)
         #expect(failure.details == "HTTP 200 · Request ID 01a1-200")
     }
@@ -263,13 +263,13 @@ struct NotificationSavesTests {
         api.failNext = APIError.transport(URLError(.timedOut))
         await model.setQuietHours(on: true)
         #expect(!model.quietHoursOn)
-        #expect(model.failure?.message == "RYFT didn't answer, so this may not have saved. Try again in a moment.")
+        #expect(model.failure?.message == "RYFT didn’t respond. Your change may not have been saved. Try again in a moment.")
         #expect(model.failure?.quietHours == true && model.failure?.details == nil)
 
         let offline = NotificationSettingsFailure(APIError.transport(URLError(.notConnectedToInternet)))
         #expect(offline.message == "You're offline, so this wasn't saved. Try again when you're back online.")
         // Judged by what left the phone (`SettingsWriteFailure`, C3 review item 2): a timeout was sent and may have saved.
         #expect(NotificationSettingsFailure(APIError.transport(URLError(.timedOut))).message
-                == "RYFT didn't answer, so this may not have saved. Try again in a moment.")
+                == "RYFT didn’t respond. Your change may not have been saved. Try again in a moment.")
     }
 }

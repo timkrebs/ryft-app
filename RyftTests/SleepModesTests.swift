@@ -401,7 +401,7 @@ struct SleepBedtimeBoardTests {
         #expect(failed.failure?.details == "HTTP 503 · Request ID r-plan" && failed.failure?.action == .retry)
         let offline = SleepBedtimeBoard(plan: nil, wake: wake, goal: .peak, isOnline: false)
         #expect(offline.look == .offline && offline.failure == nil)
-        #expect(offline.message == "Tonight's bedtime needs a connection. It appears once you're online.")
+        #expect(offline.message == "You’ll see tonight’s bedtime when you’re back online.")
         // A failure from before the connection went: offline.
         #expect(SleepBedtimeBoard(plan: nil, wake: wake, goal: .peak, failure: failure, isOnline: false).look == .offline)
         // A cached plan offline still shows, with its time.

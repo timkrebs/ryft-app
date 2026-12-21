@@ -936,7 +936,8 @@ final class BedtimePlanner {
     /// Tonight's reminder from the plan; the following nights from tonight's time in bed at each night's wake (refined
     /// when the app plans those nights); none that would fire before `now`, none with the reminder off. Pure.
     static func reminders(schedule: SleepSchedule, plan: SleepPlan, now: Date,
-                          calendar: Calendar = .current) -> [UNNotificationRequest] {
+                          calendar: Calendar = .current, bundle: Bundle = .main, locale: Locale = .autoupdatingCurrent,
+                          timeZone: TimeZone = .autoupdatingCurrent) -> [UNNotificationRequest] {
         guard schedule.reminderOn else { return [] }
         let share = Double(schedule.goal.rawValue) / 100
         let sleepMin = Int((Double(plan.needMin) * share).rounded(Rounding.rule))
@@ -950,10 +951,14 @@ final class BedtimePlanner {
             let fire = bed.addingTimeInterval(-Double(schedule.windDownMin) * 60)
             guard fire > now else { continue }
             let content = UNMutableNotificationContent()
-            content.title = String(localized: "Wind down")
+            content.title = String(localized: "BEDTIME_WIND_DOWN_TITLE", defaultValue: "Time to wind down",
+                                   bundle: bundle, locale: locale,
+                                   comment: "Title of the local wind-down notification. The heading in Bedtime & wake is separate.")
+            let time = Fmt.time(bed, locale: locale, timeZone: timeZone), sleep = Fmt.duration(minutes: sleepMin)
             content.body = schedule.goal == .peak
-                ? String(localized: "In bed by \(Fmt.time(bed)) for your full \(Fmt.duration(minutes: sleepMin)).")
-                : String(localized: "In bed by \(Fmt.time(bed)) for \(schedule.goal.rawValue)\u{00A0}% of your need: \(Fmt.duration(minutes: sleepMin)).",
+                ? String(localized: "Head to bed by \(time) to give yourself time for \(sleep) of sleep.", bundle: bundle, locale: locale)
+                : String(localized: "Going to bed by \(time) gives you time for \(schedule.goal.rawValue)\u{00A0}% of the sleep you need. That’s \(sleep).",
+                         bundle: bundle, locale: locale,
                          comment: "The wind-down reminder: the bedtime, the share of the sleep need it gives, that sleep. The % sign is literal.")
             content.sound = .default
             content.categoryIdentifier = PushCategories.bedtime
@@ -1050,7 +1055,7 @@ enum TonightProblem: Equatable {
 
     var message: String {
         switch self {
-        case .offline: return String(localized: "Tonight's bedtime needs a connection. It appears once you're online.")
+        case .offline: return String(localized: "You’ll see tonight’s bedtime when you’re back online.")
         case .otherTimeZone: return String(localized: "Tonight's plan is for another time zone than this iPhone's.")
         case .failed(let failure): return failure.message
         }
@@ -1459,8 +1464,8 @@ final class SystemWakeAlarms: WakeAlarms {
         let parts = hhmm.split(separator: ":").compactMap { Int($0) }
         guard parts.count == 2 else { return nil }
         let content = UNMutableNotificationContent()
-        content.title = String(localized: "Time to get up")
-        content.body = String(localized: "Your wake time from Bedtime & wake.")
+        content.title = String(localized: "Time to wake up")
+        content.body = String(localized: "This is the wake-up time you set in RYFT.")
         content.sound = .default
         content.interruptionLevel = .timeSensitive
         content.categoryIdentifier = PushCategories.wake
@@ -1551,11 +1556,11 @@ enum AlarmKitWake {
             let alert: AlarmPresentation.Alert
             if #available(iOS 26.1, *) {
                 // The system draws Stop itself from 26.1 on.
-                alert = AlarmPresentation.Alert(title: LocalizedStringResource("Time to get up"),
+                alert = AlarmPresentation.Alert(title: LocalizedStringResource("Time to wake up"),
                                                 secondaryButton: snoozeButton, secondaryButtonBehavior: .countdown)
             } else {
                 alert = AlarmPresentation.Alert(
-                    title: LocalizedStringResource("Time to get up"),
+                    title: LocalizedStringResource("Time to wake up"),
                     stopButton: AlarmButton(text: LocalizedStringResource("Stop"), textColor: .white, systemImageName: "stop.circle"),
                     secondaryButton: snoozeButton, secondaryButtonBehavior: .countdown)
             }

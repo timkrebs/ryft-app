@@ -92,13 +92,13 @@ struct DirectionNoDeviceToday: View {
                 }
                 .padding(.leading, -DirectionTodayMetrics.scoreOutset)
                 .frame(minHeight: Metrics.scoreSlot, alignment: .topLeading)
-                DirectionRulerGauge("readiness", value: data.rangeLabel(locale: locale), fraction: data.needle,
+                DirectionRulerGauge("readiness_estimate", value: data.rangeLabel(locale: locale), fraction: data.needle,
                                     band: data.checkedBand, tint: DirectionColor.recovery)
                     .padding(.bottom, DirectionSpacing.cardPadding)
             } else {
                 DirectionDetailState(data.readinessEstimate, tint: DirectionColor.recovery, style: .titleSheet)
                     .frame(minHeight: Metrics.bandTitleSlot, alignment: .topLeading)
-                DirectionRulerGauge("readiness", value: data.readinessEstimate, fraction: 0,
+                DirectionRulerGauge("readiness_estimate", value: data.readinessEstimate, fraction: 0,
                                     band: data.morningBand, tint: DirectionColor.recovery, indicator: .fill)
                 ZStack {
                     Text("moderate", tableName: "Direction")

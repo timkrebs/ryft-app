@@ -1,0 +1,1251 @@
+{
+  "a_good_day_for_a_hard_session": {
+    "de": {
+      "before": "Guter Tag für eine harte Einheit.",
+      "after": "Wenn du magst, trainiere heute etwas intensiver."
+    },
+    "en": {
+      "before": "A good day for a hard session.",
+      "after": "If you feel up to it, try a harder workout today."
+    }
+  },
+  "a_morning_summary_and_a_wind_down_reminder_n": {
+    "de": {
+      "before": "Morgens dein Überblick, abends eine Erinnerung. Sonst nichts.",
+      "after": "Zum Beispiel ein Überblick am Morgen oder eine Erinnerung am Abend."
+    },
+    "en": {
+      "before": "A morning summary and a wind-down reminder. Nothing else.",
+      "after": "You can get a morning summary or a reminder to wind down."
+    }
+  },
+  "a_readiness_estimate_from_three_questions": {
+    "de": {
+      "before": "Eine Schätzung aus drei Fragen.",
+      "after": "Drei Fragen zu deiner Erholung."
+    },
+    "en": {
+      "before": "A readiness estimate from three questions.",
+      "after": "Three questions to estimate your recovery."
+    }
+  },
+  "a_watch_or_ring_adds": {
+    "de": {
+      "before": "Eine Uhr oder ein Ring ergänzt",
+      "after": "Mit Uhr oder Ring siehst du mehr"
+    },
+    "en": {
+      "before": "A watch or ring adds",
+      "after": "With a watch or ring"
+    }
+  },
+  "about_you_consent_estimates": {
+    "de": {
+      "before": "Die Angaben helfen, dein RYFT Age und deinen Energieverbrauch in Ruhe zu schätzen.",
+      "after": "Damit schätzt RYFT dein RYFT Age und deinen Energieverbrauch in Ruhe."
+    },
+    "en": {
+      "before": "They help estimate your RYFT Age and your energy use at rest.",
+      "after": "RYFT uses these details to estimate your RYFT Age and how much energy you burn at rest."
+    }
+  },
+  "add_it_by_hand_it_takes_two_taps": {
+    "de": {
+      "before": "Trag ihn von Hand ein.",
+      "after": "Du kannst deine Zeiten eintragen."
+    },
+    "en": {
+      "before": "Add it by hand. It takes two taps.",
+      "after": "You can add your sleep times."
+    }
+  },
+  "adjusts_as_ryft_learns_your_nights": {
+    "de": {
+      "before": "Passt sich deinen Nächten an",
+      "after": "Passt sich deinem Schlaf an"
+    },
+    "en": {
+      "before": "Adjusts as RYFT learns your nights",
+      "after": "Adapts to your sleep patterns"
+    }
+  },
+  "after_a_workout_is_saved": {
+    "de": {
+      "before": "Nach dem Speichern eines Workouts",
+      "after": "Nach der Auswertung deines Trainings"
+    },
+    "en": {
+      "before": "After a workout is saved",
+      "after": "When your workout summary is ready"
+    }
+  },
+  "after_your_first_night_with_a_device_hrv_res": {
+    "de": {
+      "before": "Nach deiner ersten Nacht mit Gerät erscheinen HRV, Ruhepuls und Schlaf.",
+      "after": "Nach der ersten Nacht mit deinem Gerät siehst du HRV, Ruhepuls und Schlafdaten."
+    },
+    "en": {
+      "before": "After your first night with a device, HRV, resting heart rate and sleep show up.",
+      "after": "After your first night wearing your device, you’ll see your HRV, resting heart rate and sleep data."
+    }
+  },
+  "ai_log": {
+    "de": {
+      "before": "KI-Log",
+      "after": "KI-Eintrag"
+    },
+    "en": {
+      "before": "AI log",
+      "after": "Log with AI"
+    }
+  },
+  "all_synced": {
+    "de": {
+      "before": "Alles synchron",
+      "after": "Alles synchronisiert"
+    },
+    "en": {
+      "before": "All synced"
+    }
+  },
+  "arrives_on_garmin_schedule": {
+    "de": {
+      "before": "Daten kommen im Rhythmus von Garmin an.",
+      "after": "Wann neue Daten ankommen, hängt von Garmin ab."
+    },
+    "en": {
+      "before": "Data arrives on Garmin’s schedule.",
+      "after": "Garmin determines when new data arrives."
+    }
+  },
+  "asks_the_platform_to_rescore_your_history": {
+    "de": {
+      "before": "Lässt deinen Verlauf neu berechnen",
+      "after": "Berechnet deine bisherigen Werte neu"
+    },
+    "en": {
+      "before": "Asks the platform to rescore your history",
+      "after": "Recalculates your past scores"
+    }
+  },
+  "both_are_two_taps_away_in_profile": {
+    "de": {
+      "before": "Beides mit zwei Tipps im Profil.",
+      "after": "Beides findest du in deinem Profil."
+    },
+    "en": {
+      "before": "Both are two taps away in Profile.",
+      "after": "You’ll find both in Profile."
+    }
+  },
+  "building_your_baseline": {
+    "de": {
+      "before": "Deine Basis entsteht",
+      "after": "Deine Basiswerte entstehen"
+    },
+    "en": {
+      "before": "Building your baseline",
+      "after": "Learning your baseline"
+    }
+  },
+  "cards_type_and_colour_reworked": {
+    "de": {
+      "before": "Karten, Schrift und Farben überarbeitet.",
+      "after": "Neue Karten, Schriften und Farben."
+    },
+    "en": {
+      "before": "Cards, type and colour reworked.",
+      "after": "Updated cards, typography and colours."
+    }
+  },
+  "choose_the_one_you_wear_most": {
+    "de": {
+      "before": "Wähle das Gerät, das du am meisten trägst. Weitere kannst du später hinzufügen.",
+      "after": "Wähle das Gerät, das du am häufigsten trägst. Weitere kannst du später hinzufügen."
+    },
+    "en": {
+      "before": "Choose the one you wear most. You can add more later.",
+      "after": "Pick the device you wear most often. You can add others later."
+    }
+  },
+  "coach_note_weekly_review_and_ask": {
+    "de": {
+      "before": "Coach-Notiz, Wochenrückblick und Fragen.",
+      "after": "Vorschau auf Coach-Notizen und Wochenrückblicke."
+    },
+    "en": {
+      "before": "Coach note, weekly review and Ask.",
+      "after": "Preview of coach notes and weekly reviews."
+    }
+  },
+  "connect_cancelled_note": {
+    "de": {
+      "before": "Die Anmeldung wurde abgebrochen oder hat zu lange gedauert. Es wurde nichts geteilt.",
+      "after": "Die Anmeldung wurde abgebrochen oder hat zu lange gedauert. Es wurden keine Daten geteilt."
+    },
+    "en": {
+      "before": "The sign-in was cancelled or took too long. Nothing was shared.",
+      "after": "Sign-in was cancelled or timed out. No data was shared."
+    }
+  },
+  "connect_garmin_deletes": {
+    "de": {
+      "before": "RYFT löscht dann, was Garmin gesendet hat.",
+      "after": "RYFT löscht dabei die von Garmin übertragenen Daten."
+    },
+    "en": {
+      "before": "RYFT then deletes what Garmin sent.",
+      "after": "RYFT will delete the data it received from Garmin."
+    }
+  },
+  "connect_garmin_lead": {
+    "de": {
+      "before": "Schlaf und nächtliche HRV kommen ab heute direkt von Garmin Connect.",
+      "after": "Nach dem Verbinden erhält RYFT deine Schlafdaten und deine nächtliche HRV direkt von Garmin Connect."
+    },
+    "en": {
+      "before": "Sleep and overnight HRV arrive straight from Garmin Connect, from today on.",
+      "after": "Once connected, RYFT gets your sleep data and overnight HRV directly from Garmin Connect."
+    }
+  },
+  "connect_suunto_deletes": {
+    "de": {
+      "before": "RYFT löscht dann, was Suunto gesendet hat.",
+      "after": "RYFT löscht dabei die von Suunto übertragenen Daten."
+    },
+    "en": {
+      "before": "RYFT then deletes what Suunto sent.",
+      "after": "RYFT will delete the data it received from Suunto."
+    }
+  },
+  "connect_suunto_lead": {
+    "de": {
+      "before": "Deine Daten kommen ab heute direkt von Suunto.",
+      "after": "Nach dem Verbinden erhält RYFT deine Daten direkt von Suunto."
+    },
+    "en": {
+      "before": "Your data arrives straight from Suunto, from today on.",
+      "after": "Once connected, RYFT gets your data directly from Suunto."
+    }
+  },
+  "connections_full_note": {
+    "de": {
+      "before": "Wir geben nach und nach mehr Plätze frei. Bis dahin liest RYFT deine Garmin-Daten über Apple Health.",
+      "after": "Wir geben nach und nach weitere Plätze frei. Bis dahin kann RYFT deine Garmin-Daten über Apple Health lesen."
+    },
+    "en": {
+      "before": "We open more places step by step. Until then RYFT reads your Garmin data through Apple Health.",
+      "after": "We’re opening up more spots over time. Until then, RYFT can read your Garmin data through Apple Health."
+    }
+  },
+  "describe_a_meal_or_workout": {
+    "de": {
+      "before": "Mahlzeit oder Workout beschreiben…",
+      "after": "Beschreibe eine Mahlzeit oder ein Training …"
+    },
+    "en": {
+      "before": "Describe a meal or workout…"
+    }
+  },
+  "direct_sleep_hrv_workouts": {
+    "de": {
+      "before": "Direkt · Schlaf, HRV, Workouts",
+      "after": "Direkt · Schlaf, HRV, Training"
+    },
+    "en": {
+      "before": "Direct · sleep, HRV, workouts"
+    }
+  },
+  "drag_the_handles_or_tap_a_time_to_type_it": {
+    "de": {
+      "before": "Zieh an den Griffen oder tippe eine Zeit an.",
+      "after": "Zieh an den Griffen oder tippe auf eine Uhrzeit, um sie einzugeben."
+    },
+    "en": {
+      "before": "Drag the handles or tap a time to type it.",
+      "after": "Drag the handles or tap a time to enter it."
+    }
+  },
+  "every_number_is_calculated_on_the_platform_f": {
+    "de": {
+      "before": "Jede Zahl wird auf der Plattform aus deinen Daten berechnet.",
+      "after": "RYFT berechnet deine Werte aus deinen Daten auf den RYFT-Servern."
+    },
+    "en": {
+      "before": "Every number is calculated on the platform from your own data.",
+      "after": "RYFT calculates your scores on its servers using your data."
+    }
+  },
+  "everything_you_see_today_stays_free_plus_add": {
+    "de": {
+      "before": "Alles, was du heute siehst, bleibt gratis. Plus ergänzt Worte und Wochenplan.",
+      "after": "So könnte RYFT Plus aussehen."
+    },
+    "en": {
+      "before": "Everything you see today stays free. Plus adds the words and the week ahead.",
+      "after": "Here’s a preview of what RYFT Plus could look like."
+    }
+  },
+  "food_quality_against_your_targets": {
+    "de": {
+      "before": "Lebensmittelqualität und deine Ziele",
+      "after": "Wie gut deine Ernährung zu deinen Zielen passt"
+    },
+    "en": {
+      "before": "Food quality against your targets",
+      "after": "How your food choices fit your goals"
+    }
+  },
+  "for_measured_recovery_and_sleep_stages": {
+    "de": {
+      "before": "Für gemessene Erholung und Schlafphasen",
+      "after": "Für Erholungswerte und Schlafphasen"
+    },
+    "en": {
+      "before": "For measured recovery and sleep stages",
+      "after": "For recovery scores and sleep stages"
+    }
+  },
+  "from_logged_workouts": {
+    "de": {
+      "before": "Aus deinen Workouts",
+      "after": "Aus deinen Trainings"
+    },
+    "en": {
+      "before": "From logged workouts"
+    }
+  },
+  "from_your_check_in_last_night_and_recent_tra": {
+    "de": {
+      "before": "Aus Check-in, letzter Nacht und Training.",
+      "after": "Geschätzt anhand deines Check-ins und deiner Schlafzeiten."
+    },
+    "en": {
+      "before": "From your check-in, last night and recent training.",
+      "after": "Estimated from your check-in and sleep times."
+    }
+  },
+  "from_your_recent_sleep_and_training_check_in": {
+    "de": {
+      "before": "Aus Schlaf und Training. Check-in für eine Zahl.",
+      "after": "Die Spanne ist eine erste Schätzung. Mit dem Check-in erhältst du einen einzelnen Wert."
+    },
+    "en": {
+      "before": "From your recent sleep and training. Check in for a number.",
+      "after": "This range is an initial estimate. Check in for a single score."
+    }
+  },
+  "garmin_connected_lead": {
+    "de": {
+      "before": "Neue Nächte und Workouts kommen jetzt direkt von Garmin Connect. Erlaube als Nächstes Apple Health für deinen Verlauf.",
+      "after": "Neue Schlaf- und Trainingsdaten kommen direkt von Garmin Connect. Gib RYFT Zugriff auf Apple Health, um frühere Daten zu sehen."
+    },
+    "en": {
+      "before": "New nights and workouts now arrive straight from Garmin Connect. Next, allow Apple Health for your history.",
+      "after": "New sleep and workout data now comes directly from Garmin Connect. Allow access to Apple Health to see your history."
+    }
+  },
+  "garmin_connections_full": {
+    "de": {
+      "before": "Garmin-Verbindungen sind gerade voll",
+      "after": "Aktuell ist kein Platz für eine weitere Garmin-Verbindung frei"
+    },
+    "en": {
+      "before": "Garmin connections are full right now",
+      "after": "No Garmin connections are available right now"
+    }
+  },
+  "heavy_breathing_short_sentences_only": {
+    "de": {
+      "before": "Schwere Atmung. Nur kurze Sätze.",
+      "after": "Du atmest schwer und kannst nur kurze Sätze sprechen."
+    },
+    "en": {
+      "before": "Heavy breathing. Short sentences only.",
+      "after": "You’re breathing hard and can only speak in short sentences."
+    }
+  },
+  "here_is_what_ryft_found_on_your_iphone": {
+    "de": {
+      "before": "Das hat RYFT auf deinem iPhone gefunden.",
+      "after": "Diese Daten hat RYFT auf deinem iPhone gefunden."
+    },
+    "en": {
+      "before": "Here is what RYFT found on your iPhone.",
+      "after": "Here’s what RYFT found on your iPhone."
+    }
+  },
+  "history_from_apple_health": {
+    "de": {
+      "before": "Dein Verlauf kommt weiterhin aus Apple Health.",
+      "after": "Mit deiner Erlaubnis kann RYFT frühere Daten aus Apple Health lesen."
+    },
+    "en": {
+      "before": "Your history still comes from Apple Health.",
+      "after": "With your permission, RYFT can read past data from Apple Health."
+    }
+  },
+  "how_hard_was_it": {
+    "de": {
+      "before": "Wie hart war es?",
+      "after": "Wie anstrengend war es?"
+    },
+    "en": {
+      "before": "How hard was it?",
+      "after": "How hard did it feel?"
+    }
+  },
+  "how_your_body_compares_with_your_age": {
+    "de": {
+      "before": "Dein Körper im Vergleich zum Alter",
+      "after": "Wie dein RYFT Age im Vergleich zu deinem Alter ausfällt"
+    },
+    "en": {
+      "before": "How your body compares with your age",
+      "after": "How your RYFT Age compares with your actual age"
+    }
+  },
+  "include_the_request_id_when_you_write_to_us": {
+    "de": {
+      "before": "Gib die Request-ID an, wenn du uns schreibst.",
+      "after": "Wenn du uns schreibst, gib bitte die Request-ID an."
+    },
+    "en": {
+      "before": "Include the request ID when you write to us.",
+      "after": "Please include the request ID when you contact us."
+    }
+  },
+  "know_what_your_body_is_ready_for": {
+    "de": {
+      "before": "Wofür dein Körper\nheute bereit ist.",
+      "after": "Wofür bist du\nheute bereit?"
+    },
+    "en": {
+      "before": "Know what your body\nis ready for.",
+      "after": "What are you\nready for today?"
+    }
+  },
+  "load_and_freshness_per_muscle": {
+    "de": {
+      "before": "Belastung und Frische je Muskel.",
+      "after": "Belastung und Erholung deiner Muskeln."
+    },
+    "en": {
+      "before": "Load and freshness per muscle.",
+      "after": "See each muscle’s load and freshness."
+    }
+  },
+  "log_a_meal_from_a_photo": {
+    "de": {
+      "before": "Mahlzeit per Foto loggen.",
+      "after": "Mahlzeit mit einem Foto erfassen."
+    },
+    "en": {
+      "before": "Log a meal from a photo.",
+      "after": "Log a meal with a photo."
+    }
+  },
+  "log_a_workout_a_meal_or_a_note": {
+    "de": {
+      "before": "Workout, Mahlzeit oder Notiz loggen",
+      "after": "Training, Mahlzeit oder Notiz hinzufügen"
+    },
+    "en": {
+      "before": "Log a workout, a meal or a note",
+      "after": "Add a workout, meal or note"
+    }
+  },
+  "log_a_workout_meal_or_note_from_any_tab": {
+    "de": {
+      "before": "Workout, Mahlzeit oder Notiz aus jedem Tab.",
+      "after": "In jedem Tab kannst du ein Training, eine Mahlzeit oder eine Notiz hinzufügen."
+    },
+    "en": {
+      "before": "Log a workout, meal or note from any tab.",
+      "after": "Add a workout, meal or note from any tab."
+    }
+  },
+  "log_meal": {
+    "de": {
+      "before": "Loggen",
+      "after": "Eintragen"
+    },
+    "en": {
+      "before": "Log meal"
+    }
+  },
+  "log_meals_and_follow_your_targets": {
+    "de": {
+      "before": "Mahlzeiten loggen und Ziele verfolgen.",
+      "after": "Mahlzeiten eintragen und Ziele im Blick behalten."
+    },
+    "en": {
+      "before": "Log meals and follow your targets.",
+      "after": "Log meals and track your progress."
+    }
+  },
+  "log_workouts_and_meals_in_seconds_ryft_sets_": {
+    "de": {
+      "before": "Logge Workouts und Mahlzeiten in Sekunden. RYFT setzt sie ins Verhältnis zu deiner Erholung und deinen Zielen.",
+      "after": "Trag dein Training und deine Mahlzeiten ein. Sieh, wie sie zu deiner Erholung und deinen Zielen passen."
+    },
+    "en": {
+      "before": "Log workouts and meals in seconds. RYFT sets them against your recovery and your targets.",
+      "after": "Log workouts and meals to see how they fit with your recovery and goals."
+    }
+  },
+  "log_workouts_and_track_your_strength": {
+    "de": {
+      "before": "Workouts loggen und Kraft verfolgen.",
+      "after": "Training festhalten und Kraftentwicklung verfolgen."
+    },
+    "en": {
+      "before": "Log workouts and track your strength.",
+      "after": "Log workouts and see how your strength changes."
+    }
+  },
+  "log_your_first_meal_to_see_today_s_balance": {
+    "de": {
+      "before": "Logge eine Mahlzeit für die Bilanz.",
+      "after": "Trag deine erste Mahlzeit ein, um die Tagesbilanz zu sehen."
+    },
+    "en": {
+      "before": "Log your first meal to see today’s balance."
+    }
+  },
+  "morning_briefing": {
+    "de": {
+      "before": "Morgen-Briefing",
+      "after": "Dein Tagesüberblick"
+    },
+    "en": {
+      "before": "Morning briefing",
+      "after": "Daily brief"
+    }
+  },
+  "morning_summary": {
+    "de": {
+      "before": "Morgen-Überblick",
+      "after": "Morgenübersicht"
+    },
+    "en": {
+      "before": "Morning summary"
+    }
+  },
+  "move_to_the_next_exercise_after_a_set": {
+    "de": {
+      "before": "Nach jedem Satz zur nächsten Übung",
+      "after": "Nach jedem Satz zur nächsten Übung wechseln"
+    },
+    "en": {
+      "before": "Move to the next exercise after a set",
+      "after": "Move to the next exercise after each set"
+    }
+  },
+  "needed_to_calculate_your_scores": {
+    "de": {
+      "before": "Nötig für deine Scores.",
+      "after": "Damit berechnet RYFT deine Werte."
+    },
+    "en": {
+      "before": "Needed to calculate your scores.",
+      "after": "RYFT uses this to calculate your scores."
+    }
+  },
+  "needs_a_device": {
+    "de": {
+      "before": "Braucht ein Gerät",
+      "after": "Gerät erforderlich"
+    },
+    "en": {
+      "before": "Needs a device",
+      "after": "Requires a device"
+    }
+  },
+  "needs_your_resting_heart_rate_a_device_measu": {
+    "de": {
+      "before": "Braucht deinen Ruhepuls. Ein Gerät misst ihn, oder du trägst ihn in Apple Health ein.",
+      "after": "RYFT braucht dafür deinen Ruhepuls. Du kannst ihn mit einem Gerät messen oder in Apple Health eintragen."
+    },
+    "en": {
+      "before": "Needs your resting heart rate. A device measures it, or you can enter it in Apple Health.",
+      "after": "RYFT needs your resting heart rate. Use a device to measure it or enter it in Apple Health."
+    }
+  },
+  "nothing_recorded_for_last_night": {
+    "de": {
+      "before": "Keine Nacht aufgezeichnet",
+      "after": "Keine Schlafdaten für letzte Nacht"
+    },
+    "en": {
+      "before": "Nothing recorded for last night",
+      "after": "No sleep data last night"
+    }
+  },
+  "nothing_was_created_please_try_again": {
+    "de": {
+      "before": "Es wurde nichts angelegt. Bitte erneut versuchen.",
+      "after": "Es wurde kein Konto erstellt. Versuch es noch einmal."
+    },
+    "en": {
+      "before": "Nothing was created. Please try again.",
+      "after": "No account was created. Please try again."
+    }
+  },
+  "only_what_your_scores_need": {
+    "de": {
+      "before": "Nur was deine Scores brauchen",
+      "after": "Nur was RYFT für deine Werte braucht"
+    },
+    "en": {
+      "before": "Only what your scores need",
+      "after": "Only the data needed for your scores"
+    }
+  },
+  "permanent_asks_you_to_confirm": {
+    "de": {
+      "before": "Endgültig. Du musst bestätigen.",
+      "after": "Du bestätigst die endgültige Löschung im nächsten Schritt."
+    },
+    "en": {
+      "before": "Permanent. Asks you to confirm.",
+      "after": "You’ll be asked to confirm permanent deletion."
+    }
+  },
+  "please_sign_in_again": {
+    "de": {
+      "before": "Bitte neu anmelden",
+      "after": "Melde dich erneut an"
+    },
+    "en": {
+      "before": "Please sign in again",
+      "after": "Sign in again"
+    }
+  },
+  "proposals_you_accept_or_decline": {
+    "de": {
+      "before": "Vorschläge, die du annimmst oder ablehnst.",
+      "after": "Du entscheidest, welche Vorschläge du annimmst."
+    },
+    "en": {
+      "before": "Proposals you accept or decline.",
+      "after": "You choose which suggestions to accept."
+    }
+  },
+  "questions_about_your_own_numbers": {
+    "de": {
+      "before": "Fragen zu deinen eigenen Zahlen.",
+      "after": "Fragen zu deinen Werten."
+    },
+    "en": {
+      "before": "Questions about your own numbers.",
+      "after": "Questions about your scores."
+    }
+  },
+  "quick_add": {
+    "de": {
+      "before": "Schnell-Log",
+      "after": "Schnell hinzufügen"
+    },
+    "en": {
+      "before": "Quick Add"
+    }
+  },
+  "readiness": {
+    "de": {
+      "before": "Bereitschaft",
+      "after": "Erholung"
+    },
+    "en": {
+      "before": "Readiness",
+      "after": "Recovery"
+    }
+  },
+  "readiness_estimate": {
+    "de": {
+      "before": "Bereitschaft",
+      "after": "Geschätzte Erholung"
+    },
+    "en": {
+      "before": "Readiness estimate",
+      "after": "Estimated recovery"
+    }
+  },
+  "recalculate_scores": {
+    "de": {
+      "before": "Scores neu berechnen",
+      "after": "Werte neu berechnen"
+    },
+    "en": {
+      "before": "Recalculate scores"
+    }
+  },
+  "recovery_is_high": {
+    "de": {
+      "before": "Erholung ist hoch",
+      "after": "Du bist gut erholt"
+    },
+    "en": {
+      "before": "Recovery is high",
+      "after": "Your recovery is high"
+    }
+  },
+  "recovery_is_high_great_day_for_a_workout": {
+    "de": {
+      "before": "Erholung ist hoch. Guter Tag fürs Training.",
+      "after": "Du bist gut erholt. Wie wäre es mit einem Training?"
+    },
+    "en": {
+      "before": "Recovery is high. Great day for a workout.",
+      "after": "Your recovery is high. Up for a workout?"
+    }
+  },
+  "recovery_is_ready": {
+    "de": {
+      "before": "Erholung ist da",
+      "after": "Dein Erholungswert ist da"
+    },
+    "en": {
+      "before": "Recovery is ready",
+      "after": "Your recovery score is ready"
+    }
+  },
+  "recovery_measured_from_hrv": {
+    "de": {
+      "before": "Erholung aus gemessener HRV",
+      "after": "Erholung anhand deiner HRV"
+    },
+    "en": {
+      "before": "Recovery measured from HRV",
+      "after": "Recovery based on your HRV"
+    }
+  },
+  "recovery_sleep_and_strain_in_one_calm_view_e": {
+    "de": {
+      "before": "Erholung, Schlaf und Belastung in einer ruhigen Ansicht. Jeden Morgen sagt dir RYFT, wofür der Tag gut ist.",
+      "after": "Erholung, Schlaf und Belastung auf einen Blick. Wie viel möchtest du dir heute vornehmen?"
+    },
+    "en": {
+      "before": "Recovery, sleep and strain in one calm view. Every morning RYFT tells you what today is good for.",
+      "after": "See your recovery, sleep and strain at a glance and decide how much to take on today."
+    }
+  },
+  "request_a_feature": {
+    "de": {
+      "before": "Funktion wünschen",
+      "after": "Funktion vorschlagen"
+    },
+    "en": {
+      "before": "Request a feature",
+      "after": "Suggest a feature"
+    }
+  },
+  "ryft_needs_your_permission_to_process_health": {
+    "de": {
+      "before": "RYFT braucht deine Erlaubnis für Gesundheitsdaten. Vorher wird nichts synchronisiert.",
+      "after": "RYFT synchronisiert deine Gesundheitsdaten erst, wenn du der Verarbeitung zugestimmt hast."
+    },
+    "en": {
+      "before": "RYFT needs your permission to process health data. Nothing syncs before you agree.",
+      "after": "RYFT needs your consent to process your health data before syncing begins."
+    }
+  },
+  "ryft_reads_your_data_to_build_your_scores_on": {
+    "de": {
+      "before": "RYFT liest deine Daten für deine Scores. Wähle gleich „Alle aktivieren“.",
+      "after": "Du entscheidest gleich, welche Daten RYFT für deine Werte aus Apple Health lesen darf."
+    },
+    "en": {
+      "before": "RYFT reads your data to build your scores. On the next screen, choose Turn On All.",
+      "after": "Next, choose which Apple Health data RYFT can read to calculate your scores."
+    }
+  },
+  "ryft_shapes_your_daily_recommendation_around": {
+    "de": {
+      "before": "RYFT richtet deine Tagesempfehlung danach aus.",
+      "after": "RYFT passt deine tägliche Empfehlung an dein Ziel an."
+    },
+    "en": {
+      "before": "RYFT shapes your daily recommendation around it.",
+      "after": "RYFT uses your goal to tailor your daily recommendation."
+    }
+  },
+  "ryft_works_without_a_device": {
+    "de": {
+      "before": "RYFT geht auch ohne Gerät",
+      "after": "RYFT funktioniert auch ohne Gerät"
+    },
+    "en": {
+      "before": "RYFT works without a device",
+      "after": "You can use RYFT without a device"
+    }
+  },
+  "scores_calibrated_to_your_own_baseline": {
+    "de": {
+      "before": "Scores, kalibriert auf deine eigene Basis.",
+      "after": "Deine Werte sind auf dich abgestimmt."
+    },
+    "en": {
+      "before": "Scores calibrated to your own baseline.",
+      "after": "Your scores now reflect your personal baseline."
+    }
+  },
+  "screen_before_bed": {
+    "de": {
+      "before": "Bildschirm vor dem Schlafen",
+      "after": "Bildschirmzeit vor dem Schlafengehen"
+    },
+    "en": {
+      "before": "Screen before bed",
+      "after": "Screen time before bed"
+    }
+  },
+  "secure_sheet_note": {
+    "de": {
+      "before": "Garmin zeigt diese Seite in einem sicheren Browser-Fenster. Schließen ändert nichts.",
+      "after": "Du meldest dich in einem sicheren Browserfenster bei Garmin an. Wenn du es schließt, ändert sich nichts."
+    },
+    "en": {
+      "before": "Garmin shows this page in a secure browser sheet. Closing it changes nothing.",
+      "after": "Sign in to Garmin in a secure browser window. Closing it won’t change anything."
+    }
+  },
+  "see_how_long_and_how_well_you_slept_and_when": {
+    "de": {
+      "before": "Sieh, wie lange und wie gut du geschlafen hast und wann du für deinen Morgen ins Bett solltest.",
+      "after": "Sieh, wie lange und wie gut du geschlafen hast. Plane deine nächste Nacht passend zu deiner Aufstehzeit."
+    },
+    "en": {
+      "before": "See how long and how well you slept, and when to go to bed for the morning you want.",
+      "after": "See how long and how well you slept. Plan tonight’s bedtime around when you want to wake up."
+    }
+  },
+  "set_when_you_want_to_go_to_bed_and_when_you_get_up": {
+    "de": {
+      "before": "Lege auf einem Zifferblatt fest, wann du ins Bett gehst und wann du aufstehst.",
+      "after": "Stell auf dem Zifferblatt ein, wann du ins Bett gehen und aufstehen möchtest."
+    },
+    "en": {
+      "before": "Set when you want to go to bed and when you get up, on a single dial.",
+      "after": "Set your bedtime and wake-up time on the same dial."
+    }
+  },
+  "showing_your_last_sync_ryft_retries_on_its_o": {
+    "de": {
+      "before": "Letzter Stand. RYFT versucht es erneut.",
+      "after": "Letzter Stand. RYFT versucht es automatisch erneut."
+    },
+    "en": {
+      "before": "Showing your last sync. RYFT retries on its own.",
+      "after": "Showing your last synced data. RYFT will try again."
+    }
+  },
+  "showing_your_last_sync_tap_to_try_again": {
+    "de": {
+      "before": "Letzter Stand. Tippen zum Wiederholen.",
+      "after": "Letzter Stand. Tippe hier für einen neuen Versuch."
+    },
+    "en": {
+      "before": "Showing your last sync. Tap to try again.",
+      "after": "Showing your last synced data. Tap to retry."
+    }
+  },
+  "sign_in_at_garmin_note": {
+    "de": {
+      "before": "Du meldest dich bei Garmin an und wählst, was du teilst. RYFT sieht dein Passwort nie.",
+      "after": "Melde dich bei Garmin an und wähle, was du teilen möchtest. RYFT sieht dein Passwort nie."
+    },
+    "en": {
+      "before": "You sign in at Garmin and choose what to share. RYFT never sees your password.",
+      "after": "Sign in to Garmin and choose what to share. RYFT never sees your password."
+    }
+  },
+  "sign_in_didn_t_complete": {
+    "de": {
+      "before": "Anmeldung nicht abgeschlossen"
+    },
+    "en": {
+      "before": "Sign-in didn’t complete",
+      "after": "Sign-in incomplete"
+    }
+  },
+  "skipping_a_day_is_fine": {
+    "de": {
+      "before": "Einen Tag auszulassen ist in Ordnung.",
+      "after": "Es ist okay, mal einen Tag auszulassen."
+    },
+    "en": {
+      "before": "Skipping a day is fine.",
+      "after": "It’s okay to skip a day."
+    }
+  },
+  "sleep_debt": {
+    "de": {
+      "before": "Schlafschuld",
+      "after": "Schlafdefizit"
+    },
+    "en": {
+      "before": "Sleep debt"
+    }
+  },
+  "sleep_heart_rate_hrv_and_workouts": {
+    "de": {
+      "before": "Schlaf, Herzfrequenz, HRV und Workouts.",
+      "after": "Schlaf, Herzfrequenz, HRV und Training."
+    },
+    "en": {
+      "before": "Sleep, heart rate, HRV and workouts."
+    }
+  },
+  "sleep_heart_rate_workouts": {
+    "de": {
+      "before": "Schlaf, Herzfrequenz und Workouts.",
+      "after": "Schlaf, Herzfrequenz und Training."
+    },
+    "en": {
+      "before": "Sleep, heart rate and workouts."
+    }
+  },
+  "sleep_heart_rate_workouts_and_activity_from_": {
+    "de": {
+      "before": "Schlaf, Herzfrequenz, Workouts und Aktivität aus Apple Health und verbundenen Geräten, erst nach deiner Einwilligung.",
+      "after": "Erst nach deiner Einwilligung verarbeitet RYFT Daten zu Schlaf, Herzfrequenz, Training und Aktivität aus Apple Health und von verbundenen Geräten."
+    },
+    "en": {
+      "before": "Sleep, heart rate, workouts and activity from Apple Health and connected devices, and only after you consent.",
+      "after": "Only with your consent will RYFT process sleep, heart rate, workout and activity data from Apple Health and connected devices."
+    }
+  },
+  "something_went_wrong_on_our_side_your_data_i": {
+    "de": {
+      "before": "Bei uns ist etwas schiefgelaufen. Deine Daten sind sicher.",
+      "after": "Bei RYFT ist etwas schiefgegangen. Versuch es später noch einmal."
+    },
+    "en": {
+      "before": "Something went wrong on our side. Your data is safe.",
+      "after": "Something went wrong on our end. Please try again later."
+    }
+  },
+  "stages_and_a_sleep_score_need_a_device": {
+    "de": {
+      "before": "Phasen und Schlaf-Score brauchen ein Gerät.",
+      "after": "Für Schlafphasen und den Schlaf-Score brauchst du ein Gerät."
+    },
+    "en": {
+      "before": "Stages and a sleep score need a device.",
+      "after": "You’ll need a device to see your sleep stages and sleep score."
+    }
+  },
+  "start_a_workout_or_add_one_you_did_earlier": {
+    "de": {
+      "before": "Starte ein Workout oder trag eins nach.",
+      "after": "Starte ein Training oder trag ein früheres ein."
+    },
+    "en": {
+      "before": "Start a workout or add one you did earlier.",
+      "after": "Start a workout or log one you’ve already done."
+    }
+  },
+  "start_workout": {
+    "de": {
+      "before": "Workout starten",
+      "after": "Training starten"
+    },
+    "en": {
+      "before": "Start workout"
+    }
+  },
+  "start_workout_tile": {
+    "de": {
+      "before": "Workout",
+      "after": "Training"
+    },
+    "en": {
+      "before": "Start workout"
+    }
+  },
+  "strength_workouts": {
+    "de": {
+      "before": "Kraft-Workouts",
+      "after": "Krafttraining"
+    },
+    "en": {
+      "before": "Strength workouts"
+    }
+  },
+  "suggested_from_your_sleep_need_drag_the_hand": {
+    "de": {
+      "before": "Vorschlag aus deinem Schlafbedarf. Zieh an den Griffen, um ihn zu ändern.",
+      "after": "Die Zeiten richten sich nach deinem Schlafbedarf. Zieh an den Griffen, um sie anzupassen."
+    },
+    "en": {
+      "before": "Suggested from your sleep need. Drag the handles to change them.",
+      "after": "These times are based on your sleep need. Drag the handles to adjust them."
+    }
+  },
+  "sync_now": {
+    "de": {
+      "before": "Sync jetzt",
+      "after": "Jetzt synchronisieren"
+    },
+    "en": {
+      "before": "Sync now"
+    }
+  },
+  "takes_a_moment_keep_open": {
+    "de": {
+      "before": "Das dauert einen Moment. Lass RYFT geöffnet.",
+      "after": "Lass RYFT bitte noch einen Moment geöffnet."
+    },
+    "en": {
+      "before": "This takes a moment. Keep RYFT open.",
+      "after": "Please keep RYFT open a little longer."
+    }
+  },
+  "the_week_ahead": {
+    "de": {
+      "before": "Die Woche voraus",
+      "after": "Deine nächste Woche"
+    },
+    "en": {
+      "before": "The week ahead",
+      "after": "Your week ahead"
+    }
+  },
+  "these_are_ready_from_day_one_add_a_device_la": {
+    "de": {
+      "before": "Das geht vom ersten Tag an. Ein Gerät fügst du später im Profil hinzu.",
+      "after": "Damit kannst du gleich loslegen. Ein Gerät kannst du später im Profil hinzufügen."
+    },
+    "en": {
+      "before": "These are ready from day one. Add a device later in Profile.",
+      "after": "You can get started right away and add a device later in Profile."
+    }
+  },
+  "to_calculate_your_scores_and_show_them_to_yo": {
+    "de": {
+      "before": "Für deine Scores und ihre Anzeige. RYFT verkauft deine Daten nicht und nutzt sie nie für Werbung.",
+      "after": "RYFT berechnet deine Werte und zeigt sie dir an. RYFT verkauft deine Daten nicht und nutzt sie nie für Werbung."
+    },
+    "en": {
+      "before": "To calculate your scores and show them to you. RYFT does not sell your data or use it for advertising.",
+      "after": "RYFT uses your data to calculate and display your scores. RYFT never sells your data or uses it for advertising."
+    }
+  },
+  "train_and_eat_for_the_day_you_have": {
+    "de": {
+      "before": "Trainiere und iss\npassend zum Tag.",
+      "after": "Training und Essen,\ndie zu dir passen."
+    },
+    "en": {
+      "before": "Train and eat for\nthe day you have.",
+      "after": "Fit training and meals\ninto your day."
+    }
+  },
+  "try_again": {
+    "de": {
+      "before": "Nochmal",
+      "after": "Erneut versuchen"
+    },
+    "en": {
+      "before": "Try again"
+    }
+  },
+  "try_another_word_or_log_it_as_other": {
+    "de": {
+      "before": "Anderes Wort, oder als Sonstiges loggen.",
+      "after": "Versuch einen anderen Suchbegriff oder wähle „Sonstiges“."
+    },
+    "en": {
+      "before": "Try another word, or log it as Other.",
+      "after": "Try a different search or log it as Other."
+    }
+  },
+  "two_or_three_sentences_on_your_day_written_b": {
+    "de": {
+      "before": "Zwei, drei Sätze zum Tag. Von KI geschrieben.",
+      "after": "Eine KI fasst deinen Tag in zwei bis drei Sätzen zusammen."
+    },
+    "en": {
+      "before": "Two or three sentences on your day. Written by AI.",
+      "after": "An AI-generated summary of your day in two or three sentences."
+    }
+  },
+  "understand_your_nights": {
+    "de": {
+      "before": "Verstehe\ndeine Nächte.",
+      "after": "Wie war\ndeine Nacht?"
+    },
+    "en": {
+      "before": "Understand\nyour nights.",
+      "after": "How did\nyou sleep?"
+    }
+  },
+  "use_this_after_changing_your_birth_year_or_m": {
+    "de": {
+      "before": "Nutze das nach Änderung von Geburtsjahr oder Maximalpuls.",
+      "after": "Berechne deine Werte neu, wenn du dein Geburtsjahr oder deinen Maximalpuls änderst."
+    },
+    "en": {
+      "before": "Use this after changing your birth year or max heart rate.",
+      "after": "Recalculate your scores after changing your birth year or maximum heart rate."
+    }
+  },
+  "wear_your_device_to_bed": {
+    "de": {
+      "before": "Trag dein Gerät im Bett.",
+      "after": "Trag dein Gerät beim Schlafen."
+    },
+    "en": {
+      "before": "Wear your device to bed.",
+      "after": "Wear your device while you sleep."
+    }
+  },
+  "what_changed_and_why": {
+    "de": {
+      "before": "Was sich geändert hat und warum."
+    },
+    "en": {
+      "before": "What changed, and why.",
+      "after": "What changed and why."
+    }
+  },
+  "what_do_you_wear": {
+    "de": {
+      "before": "Was trägst du?",
+      "after": "Welches Gerät trägst du?"
+    },
+    "en": {
+      "before": "What do you wear?",
+      "after": "Which device do you wear?"
+    }
+  },
+  "when_your_scores_are_ready": {
+    "de": {
+      "before": "Wenn deine Scores bereit sind",
+      "after": "Sobald dein Tagesüberblick da ist"
+    },
+    "en": {
+      "before": "When your scores are ready",
+      "after": "When your daily overview is ready"
+    }
+  },
+  "wind_down_reminder": {
+    "de": {
+      "before": "Abschalt-Erinnerung",
+      "after": "Ans Abschalten erinnern"
+    },
+    "en": {
+      "before": "Wind-down reminder"
+    }
+  },
+  "workout_summary": {
+    "de": {
+      "before": "Workout-Zusammenfassung",
+      "after": "Trainingsübersicht"
+    },
+    "en": {
+      "before": "Workout summary"
+    }
+  },
+  "you_decide_what_syncs": {
+    "de": {
+      "before": "Du entscheidest, was synchronisiert",
+      "after": "Du entscheidest, was RYFT synchronisiert"
+    },
+    "en": {
+      "before": "You decide what syncs",
+      "after": "You choose what syncs"
+    }
+  },
+  "your_answers_give_today_a_number_instead_of_": {
+    "de": {
+      "before": "Mit deinen Antworten wird aus der Spanne eine Zahl.",
+      "after": "Deine Antworten helfen RYFT, deine Erholung einzuschätzen."
+    },
+    "en": {
+      "before": "Your answers give today a number instead of a range.",
+      "after": "Your answers help RYFT estimate your recovery."
+    }
+  },
+  "your_baseline_is_forming": {
+    "de": {
+      "before": "Deine Basis entsteht.",
+      "after": "RYFT lernt, was für dich typisch ist."
+    },
+    "en": {
+      "before": "Your baseline is forming.",
+      "after": "RYFT is learning what’s typical for you."
+    }
+  },
+  "your_coach_on_top_of_your_data": {
+    "de": {
+      "before": "Dein Coach,\nauf Basis deiner Daten",
+      "after": "Coaching, das zu\ndeinen Werten passt"
+    },
+    "en": {
+      "before": "Your coach, on top\nof your data",
+      "after": "Coaching based\non your data"
+    }
+  },
+  "your_device_has_not_synced_last_night_yet": {
+    "de": {
+      "before": "Die Nacht ist noch nicht synchronisiert.",
+      "after": "Die Schlafdaten der letzten Nacht sind noch nicht synchronisiert."
+    },
+    "en": {
+      "before": "Your device has not synced last night yet.",
+      "after": "Last night’s sleep data hasn’t synced yet."
+    }
+  },
+  "your_estimate_uses_it_until_tomorrow_morning": {
+    "de": {
+      "before": "Deine Schätzung nutzt ihn bis morgen früh.",
+      "after": "Dein Check-in fließt bis morgen früh in die Schätzung ein."
+    },
+    "en": {
+      "before": "Your estimate uses it until tomorrow morning.",
+      "after": "Your estimate uses this check-in until tomorrow morning."
+    }
+  },
+  "your_first_recovery_and_sleep_scores": {
+    "de": {
+      "before": "Deine ersten Scores für Erholung und Schlaf.",
+      "after": "Du siehst deine ersten Werte für Erholung und Schlaf."
+    },
+    "en": {
+      "before": "Your first recovery and sleep scores.",
+      "after": "See your first recovery and sleep scores."
+    }
+  },
+  "your_measurements_appear_here": {
+    "de": {
+      "before": "Hier erscheinen deine Messwerte",
+      "after": "Hier siehst du deine Messwerte"
+    },
+    "en": {
+      "before": "Your measurements appear here",
+      "after": "Your readings will appear here"
+    }
+  },
+  "your_session_has_ended_nothing_was_lost": {
+    "de": {
+      "before": "Sitzung beendet. Nichts ging verloren.",
+      "after": "Deine Sitzung ist abgelaufen. Melde dich erneut an."
+    },
+    "en": {
+      "before": "Your session has ended. Nothing was lost.",
+      "after": "Your session has expired. Please sign in again."
+    }
+  },
+  "your_trend_appears_after_your_first_workout": {
+    "de": {
+      "before": "Dein Trend erscheint nach dem ersten Workout.",
+      "after": "Nach deinem ersten Training siehst du hier deinen Trend."
+    },
+    "en": {
+      "before": "Your trend appears after your first workout.",
+      "after": "You’ll see your trend here after your first workout."
+    }
+  }
+}

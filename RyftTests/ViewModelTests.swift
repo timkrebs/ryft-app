@@ -682,7 +682,7 @@ struct TodayNightAndScoringTests {
         #expect(hint.action { _ in false } == garminStore.map(WatchSyncHint.Action.store))
         #expect(hint.systemImage == "moon.zzz")
         #expect(hint.text(now: f.now)
-                == String(localized: "Your night hasn't reached Apple Health yet. Open \("Garmin Connect") to sync it."))
+                == String(localized: "Last night’s sleep data isn’t in Apple Health yet. Open \("Garmin Connect") to sync."))
         let time = at(23, 24, daysAgo: 1).formatted(.dateTime.weekday(.abbreviated).hour().minute())
         #expect(hint.caption() == String(localized: "Last data from \("Garmin Connect"): \(time)"))
         #expect(hint.storeTitle == String(localized: "\("Garmin Connect") in the App Store"))
@@ -729,7 +729,7 @@ struct TodayNightAndScoringTests {
         let hint = try #require(TodayStates.watchHint(f))
         #expect(hint.action { _ in true } == nil)
         #expect(hint.text(now: f.now) == String(
-            localized: "Your night hasn't reached Apple Health yet. Keep your Apple Watch near your iPhone so it syncs."))
+            localized: "Last night’s sleep data isn’t in Apple Health yet. Keep your Apple Watch near your iPhone to sync."))
         // A watch worn this morning: its heart rate is the evidence.
         #expect(TodayStates.nightGap(facts { $0.freshness = [watch(at(9, 0)), connect(at(20, 0, daysAgo: 1))] }) == nil)
     }
@@ -738,7 +738,7 @@ struct TodayNightAndScoringTests {
         let diary = SourceFreshness(source: "Sleep Diary", bundleID: "com.example.sleep", newest: at(23, 0, daysAgo: 1))
         let hint = try #require(TodayStates.watchHint(facts { $0.freshness = [diary] }))
         #expect(hint.isNight && hint.source == "Sleep Diary" && hint.action { _ in true } == nil)
-        #expect(hint.text(now: at(9, 12)) == String(localized: "Your night hasn't reached Apple Health yet."))
+        #expect(hint.text(now: at(9, 12)) == String(localized: "Last night’s sleep data isn’t in Apple Health yet."))
     }
 
     @Test func notWhenTheNightIsScoredOrBeingScoredOrNoOneCanAct() {
@@ -872,7 +872,7 @@ struct TodayNightAndScoringTests {
         // Slow: no promise, no breathing.
         let slow = content(facts { $0.status = status(.pending, now: $0.now); $0.scoringSince = $0.now.addingTimeInterval(-120) })
         #expect(slow.pendingTitle == String(localized: "Still scoring your night"))
-        #expect(slow.pendingDetail == String(localized: "Your data is safe. RYFT will keep trying.") && slow.pendingIsStatic)
+        #expect(slow.pendingDetail == String(localized: "Your data is saved. RYFT will try again.") && slow.pendingIsStatic)
         // Last night's source by its display name.
         let night = content(facts {
             $0.status = status(.pending, now: $0.now)
@@ -1462,7 +1462,7 @@ struct TodayPresentationTests {
         let content = done.content
         #expect(content.hero == .score && content.presentation.row == .firstImport)
         #expect(!content.showsTiles && content.readiness == nil && content.orbit.scoredValues?.isEmpty == true)
-        let text = String(localized: "Your scores appear after the first synced night.")
+        let text = String(localized: "You’ll see your scores once your first night’s sleep data has synced.")
         #expect(content.gaugeNote?.text == text && content.gaugeSpokenNote == text)
     }
 
@@ -1471,7 +1471,7 @@ struct TodayPresentationTests {
         let score = DailyScore(day: key, recovery: 60, strain: 3, baselineDays: 30, computedAt: now, scoringState: .scored)
         let content = model(today: score, history: history(), status: .scored).content
         #expect(content.hero == .score && content.presentation.row == .scored && content.readiness == nil)
-        let text = String(localized: "Readiness is unavailable from the data received.")
+        let text = String(localized: "Not enough data to calculate your readiness yet.")
         #expect(content.gaugeNote?.text == text && content.gaugeSpokenNote == text)
     }
 
@@ -1494,7 +1494,7 @@ struct TodayPresentationTests {
         #expect(content.showsTiles && !content.tilesDimmed && content.presentation.tiles.source?.day == key)
         #expect(content.sleepText == Fmt.clock(minutes: 427))
         #expect(content.gaugeNote == .noReadiness)
-        #expect(content.gaugeSpokenNote == String(localized: "Readiness is unavailable from the data received."))
+        #expect(content.gaugeSpokenNote == String(localized: "Not enough data to calculate your readiness yet."))
 
         state.syncStatus = TodayScenario.status(now: now, .pending)
         #expect(vm.hero.isPending && vm.tilesDimmed, "the platform is scoring the night again")

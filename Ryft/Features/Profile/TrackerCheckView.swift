@@ -410,7 +410,7 @@ private struct TrackerCheckBlock: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("check.silent")
                 if storeURL != nil {
-                    Text("If it still shows nothing after it has synced, the Apple Health permission is the usual cause.")
+                    Text("Still missing data after syncing? Check what RYFT can read in Apple Health.")
                         .font(.ryft(.caption))
                         .foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)

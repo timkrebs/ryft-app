@@ -44,13 +44,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT writes a link to your drink stickers, so a tap logs the drink."
+            "value" : "RYFT writes a link to your drink sticker so you can log the drink with a tap."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT schreibt einen Link auf deine Getränke-Sticker, damit ein Tippen das Getränk einträgt."
+            "value" : "RYFT schreibt einen Link auf deinen Getränkeaufkleber. Danach kannst du das Getränk mit einem Tippen eintragen."
           }
         }
       }
@@ -79,13 +79,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT uses the camera to scan a food barcode or take a photo of your meal, only when you choose to."
+            "value" : "RYFT only uses the camera when you choose to scan a food barcode or take a photo of your meal."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT nutzt die Kamera, um einen Barcode zu scannen oder ein Foto deiner Mahlzeit aufzunehmen, nur wenn du das auswählst."
+            "value" : "RYFT nutzt die Kamera nur, wenn du einen Lebensmittelbarcode scannst oder deine Mahlzeit fotografierst."
           }
         }
       }

@@ -99,7 +99,7 @@ struct SleepBedtimeBoard: Equatable {
         self.failure = look == .failed ? failure : nil
         switch look {
         case .failed: message = failure?.message
-        case .offline: message = String(localized: "Tonight's bedtime needs a connection. It appears once you're online.")
+        case .offline: message = String(localized: "You’ll see tonight’s bedtime when you’re back online.")
         case .planned, .planning: message = nil
         }
         let loading = String(localized: "Loading…")
@@ -282,7 +282,7 @@ struct SleepBedtimeSection: View {
     /// No Bedtime & wake yet: what it does, and the way in, over the bedtimes for the wake time asked.
     private var invitation: some View {
         VStack(spacing: SleepModesLayout.tileGap) {
-            Text("Tell RYFT when you want to wake up. It tells you when to go to bed, with what today's strain and your sleep debt add.")
+            Text("Choose when you want to wake up. RYFT suggests a bedtime based on today’s strain and your sleep debt.")
                 .font(.ryft(.callout))
                 .foregroundStyle(Theme.textSecondary)
                 .multilineTextAlignment(.center)

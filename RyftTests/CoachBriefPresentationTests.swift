@@ -129,15 +129,15 @@ struct CoachBriefPresentationTests {
     @Test func jonasLine() throws {
         // recovery_medium is skipped because a load and a fuel sentence exist; two sentences at most.
         let p = try Support.presentation(.jonas)
-        #expect(p.lineSentences == ["Your load is above your usual.", "You've eaten under your plan for 3 days."])
-        #expect(p.line == "Your load is above your usual. You've eaten under your plan for 3 days.")
+        #expect(p.lineSentences == ["Your training load is higher than usual.", "You've eaten under your plan for 3 days."])
+        #expect(p.line == "Your training load is higher than usual. You've eaten under your plan for 3 days.")
     }
 
     @Test("the line per fixture, by the order of §3.5", arguments: [
         (MockCoach.Scenario.calibrating, "Your baseline is still building."),
         (.paused, "Your training range is paused until you change your status."),
         (.guardrail, "Your fuel has been under your plan since Sat 16 Jan."),
-        (.nullRecovery, "There is no recovery yet today."),
+        (.nullRecovery, "Your recovery score isn’t available yet today."),
         (.noFoodLog, "Recovery is high. Your load is as usual."),
         (.notSetUp, "Recovery is moderate. A steady day."),
         (.stale, "Recovery is high. Your load is as usual."),
@@ -170,7 +170,7 @@ struct CoachBriefPresentationTests {
 
     @Test func theHeaderIsSaidAsStanceThenLine() throws {
         let p = try Support.presentation(.jonas)
-        #expect(p.headerAccessibilityLabel == "Ease. Your load is above your usual. You've eaten under your plan for 3 days.")
+        #expect(p.headerAccessibilityLabel == "Ease. Your training load is higher than usual. You've eaten under your plan for 3 days.")
         #expect(p.card.headerAccessibilityHint == "Opens how today was decided")
     }
 
@@ -240,7 +240,7 @@ struct CoachBriefPresentationTests {
     @Test("no target means no range sentence, only the reason", arguments: [
         (MockCoach.Scenario.calibrating, "No range while your baseline builds"),
         (.paused, "No range while your status is set"),
-        (.nullRecovery, "No range without a recovery yet"),
+        (.nullRecovery, "Your target range needs a recovery score"),
     ])
     func noRange(scenario: MockCoach.Scenario, caption: String) throws {
         // Even with a strain so far on hand, there is nothing to compare it with.
@@ -598,9 +598,9 @@ struct CoachBriefPresentationTests {
 
     @Test func aFreshBriefIsTodays() throws {
         let p = try Support.presentation(.mara)
-        #expect(p.kicker == "Today's brief")
+        #expect(p.kicker == "Your daily brief")
         #expect(p.why.staleLine == nil)
-        #expect(Support.plain(p.coachRow(.fitness).kicker) == "Today's brief · Build")
+        #expect(Support.plain(p.coachRow(.fitness).kicker) == "Your daily brief · Build")
         #expect(!p.headerAccessibilityLabel.contains("From"))
     }
 
@@ -835,19 +835,19 @@ struct CoachBriefPresentationTests {
 
     @Test func coachRowsSpeakTheSpecsSentences() throws {
         let jonas = try Support.presentation(.jonas)
-        #expect(Support.plain(jonas.coachRow(.fitness).kicker) == "Today's brief · Ease")
+        #expect(Support.plain(jonas.coachRow(.fitness).kicker) == "Your daily brief · Ease")
         #expect(jonas.coachRow(.fitness).value == "6.7–10.7")
         // Steps 3–5 §5: the strain so far in words too (the rows draw no needle).
         #expect(jonas.coachRow(.fitness).accessibilityLabel
-            == "Today's brief, Ease. Strain range 6.7 to 10.7 of 21. 2.4 so far, below the range.")
+            == "Your daily brief, Ease. Strain range 6.7 to 10.7 of 21. 2.4 so far, below the range.")
         #expect(jonas.coachRow(.nutrition).value == "2,900")
         #expect(jonas.coachRow(.nutrition).tag == "Deficit halved today")
         #expect(jonas.coachRow(.nutrition).accessibilityLabel.hasPrefix(
-            "Today's brief, Ease. Fuel plan 2,900 kilocalories. Protein 182 grams, carbohydrate 398 grams, fat 64 grams."))
+            "Your daily brief, Ease. Fuel plan 2,900 kilocalories. Protein 182 grams, carbohydrate 398 grams, fat 64 grams."))
         #expect(jonas.coachRow(.sleep).value == "21:15–21:45")
         #expect(jonas.coachRow(.sleep).captions.map(Support.plain) == ["Need 8:15 · wake 06:30"])
         #expect(jonas.coachRow(.sleep).accessibilityLabel
-            == "Today's brief, Ease. Sleep window 21:15 to 21:45. Need 8 hours 15 minutes, wake at 06:30.")
+            == "Your daily brief, Ease. Sleep window 21:15 to 21:45. Need 8 hours 15 minutes, wake at 06:30.")
         #expect(jonas.coachRow(.sleep).accessibilityHint == "Opens how today was decided")
     }
 

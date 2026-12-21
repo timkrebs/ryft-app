@@ -42,13 +42,13 @@ enum TrainHistoryRows {
 
     /// A failed read with nothing cached, the iPhone offline.
     static var offlineFailureText: String {
-        String(localized: "Your workouts couldn't be loaded. Try again when you're online.",
+        String(localized: "Couldn’t load your workouts. Try again when you’re back online.",
                comment: "History: the platform couldn't be reached and nothing is cached (as the session detail's message).")
     }
 
     /// A failed read with nothing cached while online (RYFT answered with an error, or not in time).
     static var onlineFailureText: String {
-        String(localized: "Your workouts couldn't be loaded. Try again.",
+        String(localized: "Couldn’t load your workouts. Try again.",
                comment: "History: the read failed online and nothing is cached. Try again and Details are under it.")
     }
 
