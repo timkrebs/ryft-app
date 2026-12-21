@@ -3349,6 +3349,11 @@ final class TrackerSelectionStore {
         return Self.normalized(picked, catalog: env.trackerCatalog)
     }
 
+    /// Direction's bundled Wear choices survive catalog omissions. Only saved choices belong in a checkpoint.
+    var directionTrackerIDs: [String] {
+        env.isDemo ? trackers : stored?.trackers ?? []
+    }
+
     /// The sources Today's night hint may weigh (design.md §6.2, §9.3): with `devices.setup` on and a choice made,
     /// a source the catalog matches to a tracker that wasn't chosen goes; everything else stays, the iPhone's own
     /// records and sources no tracker claims included (an Apple Watch without a device model is still a candidate,

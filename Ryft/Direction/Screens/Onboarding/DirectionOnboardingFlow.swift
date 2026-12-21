@@ -184,8 +184,8 @@ enum DirectionOnboardingCopy {
     static func wearableTimeline(locale: Locale) -> [DirectionTimelineStep] {
         [
             .init(title: localized("tonight", locale: locale), detail: "wear_your_device_to_bed"),
-            .init(title: localized("tomorrow", locale: locale), detail: "your_first_recovery_and_sleep_scores"),
-            .init(title: localized("after_nights", locale: locale, calibrationNights), detail: "scores_calibrated_to_your_own_baseline"),
+            .init(title: localized("tomorrow", locale: locale), detail: "onboarding_all_set_data"),
+            .init(title: localized("after_nights", locale: locale, calibrationNights), detail: "onboarding_all_set_calibration"),
         ]
     }
 

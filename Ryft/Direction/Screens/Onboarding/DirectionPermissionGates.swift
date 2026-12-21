@@ -75,14 +75,20 @@ struct DirectionHealthGate: View {
     let header: DirectionGateHeader
     let busy: Bool
     let connect: () -> Void
+    let notNow: () -> Void
 
     var body: some View {
         DirectionOnboardingFrame(route: .appleHealth, back: header.back, backDisabled: busy,
                                  showsProgress: !header.isSheet, headingID: "direction.gate.heading") {
             DirectionOnboardingHealth()
         } actions: {
-            DirectionGateButton(title: Text("continue", tableName: "Direction"), busy: busy, action: connect)
-                .accessibilityIdentifier("health.continue")
+            VStack(spacing: DirectionOnboardingMetrics.smallGap) {
+                DirectionGateButton(title: Text("continue", tableName: "Direction"), busy: busy, action: connect)
+                    .accessibilityIdentifier("health.continue")
+                DirectionQuietButton("not_now", action: notNow)
+                    .disabled(busy)
+                    .accessibilityIdentifier("health.notNow")
+            }
         }
     }
 }
