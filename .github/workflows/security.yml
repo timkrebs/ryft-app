@@ -67,7 +67,7 @@ jobs:
         run: |
           xcodebuild -resolvePackageDependencies -scheme Ryft \
             -derivedDataPath build/codeql/DerivedData -clonedSourcePackagesDirPath build/codeql/SourcePackages
-      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: swift
           build-mode: manual
@@ -93,7 +93,7 @@ jobs:
             -derivedDataPath build/codeql/DerivedData -clonedSourcePackagesDirPath build/codeql/SourcePackages \
             -disableAutomaticPackageResolution -IDEPackageSupportDisableManifestSandbox=YES \
             CODE_SIGNING_ALLOWED=NO
-      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       - name: Clean up
         # The Mac keeps its workspace between jobs (ios.yml shares it): drop this job's traced build, several GB.
         # The CodeQL database lives under $RUNNER_TEMP, which the runner empties after the job.
