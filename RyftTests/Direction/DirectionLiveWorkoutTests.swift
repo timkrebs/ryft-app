@@ -90,11 +90,11 @@ struct DirectionLiveWorkoutTests {
         rig.store.save()
         let locale = Locale(identifier: "de_DE")
         let adapter = rig.adapter(controller, locale: locale)
-        let expected = storedTitle == "Oberkörper A" ? storedTitle : DirectionWorkoutFormat.text("workout_title", locale: locale)
+        // Pinned, not looked up: the copy revision (2026-12-21) set the German default title to "Training".
+        let expected = storedTitle == "Oberkörper A" ? storedTitle : "Training"
         if storedTitle == "Training" {
             // The stored German default and the German display title now coincide. Switching languages distinguishes them.
-            let english = Locale(identifier: "en_GB")
-            #expect(rig.adapter(controller, locale: english).data.title == DirectionWorkoutFormat.text("workout_title", locale: english))
+            #expect(rig.adapter(controller, locale: Locale(identifier: "en_GB")).data.title == "Workout")
         }
         let page = DirectionWorkout(data: adapter.data).environment(\.locale, locale)
         try await HostedWindow.run(width: 393, height: 852, page) { window in
@@ -117,6 +117,8 @@ struct DirectionLiveWorkoutTests {
         let locale = Locale(identifier: "de_DE")
         let adapter = rig.adapter(controller, locale: locale)
         #expect(adapter.data.title == day.name)
+        // In English a default-named session would read "Workout"; a plan called "Training" keeps its name.
+        #expect(rig.adapter(controller, locale: Locale(identifier: "en_GB")).data.title == day.name)
         let summary = FinishSummary(sessionID: controller.id, completed: controller.session.wire)
         #expect(adapter.summary(summary, effort: nil, health: nil)?.title == day.name)
 
