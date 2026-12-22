@@ -2,7 +2,7 @@
 name: ios-architect
 description: Designs and reviews structural changes in the RYFT iOS app — sync engine, persistence, environment seams, state machines, concurrency, navigation. Writes design notes and ADRs before code; reviews PRs for architectural fit. Use before any change to Sync/, Persistence/, Environment/, StateMachines/ or actor isolation.
 tools: Read, Grep, Glob, Bash, Write
-model: opus
+model: claude-opus-5-5
 permissionMode: default
 skills:
   - ryft-app-conventions

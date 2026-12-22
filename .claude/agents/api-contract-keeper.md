@@ -2,7 +2,7 @@
 name: api-contract-keeper
 description: Keeps the app in lockstep with the platform contract — reads ../plattform/docs/API.md (changelog first), mirrors new or changed shapes in Networking/Models.swift and PlatformAPI, regenerates fixtures, writes decode tests, and files docs/API_REQUESTS.md for gaps. Use whenever the platform's API.md changed or a ticket needs data the app doesn't decode yet.
 tools: Read, Grep, Glob, Bash, Edit, Write
-model: sonnet
+model: claude-opus-5-5
 skills:
   - ryft-app-conventions
 color: cyan

@@ -2,7 +2,7 @@
 name: test-engineer
 description: Writes and maintains RYFT's tests — Swift Testing/XCTest unit tests for view models, sync, networking and persistence, fixture decode tests, UI tests in demo mode, test plans and the coverage floor. Turns acceptance criteria into failing tests first when asked (TDD). Use for every ticket with behaviour changes and for flaky or missing tests.
 tools: Read, Grep, Glob, Bash, Edit, Write
-model: sonnet
+model: claude-opus-5-5
 skills:
   - ryft-app-conventions
 color: green

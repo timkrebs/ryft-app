@@ -2,7 +2,7 @@
 name: performance-profiler
 description: Measures and improves RYFT's performance — cold launch, main-thread work during sync, first-import duration, upload bytes, SwiftUI body churn, memory and energy. Uses signposts, xctrace/Instruments, XCTMetric tests and logs; proposes or makes targeted fixes with before/after numbers. Use when sync, launch, lists, charts or background work change, or when something feels slow.
 tools: Read, Grep, Glob, Bash, Edit, Write
-model: sonnet
+model: claude-opus-5-5
 skills:
   - ryft-app-conventions
 color: orange
