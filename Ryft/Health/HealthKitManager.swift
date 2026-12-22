@@ -27,6 +27,11 @@ enum AccountScope {
     static func current(_ defaults: UserDefaults = .standard) -> String? {
         defaults.string(forKey: defaultsKey)
     }
+
+    static func matches(_ current: String?, _ captured: String?) -> Bool {
+        guard let current, let captured else { return current == nil && captured == nil }
+        return current.caseInsensitiveCompare(captured) == .orderedSame
+    }
 }
 
 final class HealthKitManager {
@@ -119,13 +124,18 @@ final class HealthKitManager {
 
     /// Anchors belong to the signed-in user, so another account on this phone
     /// starts its own 90-day backfill.
-    private func anchorKey(_ id: String, scope: String? = nil) -> String {
-        "hk.anchor.\(scope ?? AccountScope.current(defaults) ?? "signed-out").\(id)"
+    var anchorScope: String? { AccountScope.current(defaults) }
+
+    private func anchorKey(_ id: String) -> String { anchorKey(id, scope: anchorScope) }
+
+    private func anchorKey(_ id: String, scope: String?) -> String {
+        "hk.anchor.\(scope ?? "signed-out").\(id)"
     }
 
-    func setAnchor(_ data: Data?, for stream: HealthStream, account: String) {
-        guard let current = AccountScope.current(defaults), current.caseInsensitiveCompare(account) == .orderedSame else { return }
-        // Use the spelling we checked, even if the signed-in user changes before the write.
+    func setAnchor(_ data: Data?, for stream: HealthStream, scope: String?) {
+        let current = anchorScope
+        guard AccountScope.matches(current, scope) else { return }
+        // Use exactly the scope we checked, including nil in developer key mode.
         let key = anchorKey(stream.anchorID, scope: current)
         if let data { defaults.set(data, forKey: key) } else { defaults.removeObject(forKey: key) }
     }

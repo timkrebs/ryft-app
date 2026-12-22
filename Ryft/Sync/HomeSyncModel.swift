@@ -115,7 +115,8 @@ final class HomeSyncModel {
 
     /// The scene became active (or bootstrap made the account eligible after it did, `checkedSince`: when its onboarding
     /// check began, whose status read this one may reuse). More than 5 minutes since the last sync, or none: the quiet
-    /// `auto_foreground` sync. A recent upload gets one status read and a home run if scoring is still pending.
+    /// `auto_foreground` sync. After the Health prompt, retry sooner until sleep or quantities arrive.
+    /// A recent upload gets one status read and a home run if scoring is still pending.
     func enterForeground(eligible: Bool = true, checkedSince: Date? = nil) async {
         await coordinator.enterForeground()
         guard eligible, app.hasDataSource, !app.isDemo else { return }
@@ -143,8 +144,12 @@ final class HomeSyncModel {
         guard !Task.isCancelled, binding.isCurrent(in: app.env) else { return .skipped }
         healthAccess = access
         guard app.env.connectivity.isOnline else { return .offline }
+        let age = lastSync.map { now.timeIntervalSince($0) }
+        if access == .asked, upload.healthStarved, age.map({ $0 > Self.starvedFloor }) ?? true {
+            return .foregroundDue
+        }
         let alreadyRead = app.syncStatusAskedAt.map { $0 >= started } ?? false
-        let recent = lastSync.map { now.timeIntervalSince($0) <= SyncIndicatorState.foregroundInterval } ?? false
+        let recent = age.map { $0 <= SyncIndicatorState.foregroundInterval } ?? false
         let previousWaitExpired = scoringWaitStartedAt.map {
             now.timeIntervalSince($0) >= SyncIndicatorState.scoringLimit
         } ?? false

@@ -5,10 +5,15 @@ import Testing
 @Suite("Home sync")
 @MainActor
 struct HomeSyncModelTests {
-    private func graph(clock: TestClock, steps: FakeSteps) -> (HomeSyncModel, AppState, AnalyticsRig) {
+    private func graph(clock: TestClock, steps: FakeSteps, hasSleep: Bool = false) -> (HomeSyncModel, AppState, AnalyticsRig) {
         let analytics = AnalyticsRig()
         analytics.optIn()
         let env = AppEnvironment.test(clock: clock)
+        if hasSleep, let account = env.auth.accountID {
+            var state = SyncEngineState()
+            state.streams["sleep", default: .init()].records = 1
+            state.save(account: account, defaults: env.defaults)
+        }
         env.analytics = analytics.analytics
         let app = AppState(env: env)
         let coordinator = SyncCoordinator(steps: steps, clock: clock)
@@ -69,7 +74,7 @@ struct HomeSyncModelTests {
         let clock = TestClock()
         let steps = FakeSteps(clock: clock)
         steps.touched = []
-        let (model, app, analytics) = graph(clock: clock, steps: steps)
+        let (model, app, analytics) = graph(clock: clock, steps: steps, hasSleep: true)
         app.env.settings.lastSync = clock.now().addingTimeInterval(-299)
 
         await model.enterForeground()

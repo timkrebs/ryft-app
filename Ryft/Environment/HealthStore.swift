@@ -221,6 +221,8 @@ protocol HealthStore: AnyObject {
     var pageSize: Int { get set }
     /// Some stream has a committed anchor for this account (not its first sync).
     var hasAnchors: Bool { get }
+    /// Capture at run start so a late upload can't change another user's anchors. Developer key mode uses nil.
+    var anchorScope: String? { get }
     func requestAuthorization() async throws
     func accessStatus() async -> HealthAccess
     /// The newest weigh-in in kilograms, when the account shares weigh-ins. Reading never requests authorization.
@@ -237,8 +239,10 @@ protocol HealthStore: AnyObject {
     /// The recent window (`since` up to now) page by page, for the first score; its anchors
     /// are never committed (`after`: the previous recent page's).
     func recentPage(_ stream: HealthStream, since: Date, after anchor: Data?, limit: Int) async throws -> HealthPage
-    func commit(_ page: HealthPage, for stream: HealthStream, account: String)
-    func dropAnchor(for stream: HealthStream, account: String)
+    /// Advance only while the run's anchor scope is still current.
+    func commit(_ page: HealthPage, for stream: HealthStream, scope: String?)
+    /// Forget a blind anchor only in the scope that started the migration.
+    func dropAnchor(for stream: HealthStream, scope: String?)
     func migrateLegacyAnchors()
     func resetAnchors()
     /// Last night's sleep as Apple Health has it (`RawNight.from`); `nil` without any.
@@ -347,13 +351,13 @@ extension HealthKitManager: HealthStore {
         }
     }
 
-    func commit(_ page: HealthPage, for stream: HealthStream, account: String) {
+    func commit(_ page: HealthPage, for stream: HealthStream, scope: String?) {
         guard let data = page.anchor, Self.unarchive(data) != nil else { return }
-        setAnchor(data, for: stream, account: account)
+        setAnchor(data, for: stream, scope: scope)
     }
 
-    func dropAnchor(for stream: HealthStream, account: String) {
-        setAnchor(nil, for: stream, account: account)
+    func dropAnchor(for stream: HealthStream, scope: String?) {
+        setAnchor(nil, for: stream, scope: scope)
     }
 
     func lastNight(before now: Date) async throws -> RawNight? {
@@ -592,6 +596,7 @@ final class MockHealthStore: HealthStore, @unchecked Sendable {
         get { locked { _scope } }
         set { locked { _scope = newValue } }
     }
+    var anchorScope: String? { scope }
     var unreadable: Set<HealthStream> {
         get { locked { _unreadable } }
         set { locked { _unreadable = newValue } }
@@ -717,7 +722,8 @@ final class MockHealthStore: HealthStore, @unchecked Sendable {
         return try locked {
             try read(limit, onMain: onMain)
             let index = anchor.flatMap(Self.index).map { $0 + 1 } ?? 0
-            let queue = _recent[stream] ?? []
+            // Without read access the recent window is as empty as the anchored read.
+            let queue = _unreadable.contains(stream) ? [] : _recent[stream] ?? []
             guard index < queue.count else { return HealthPage(delta: HealthDelta(), anchor: nil, more: false) }
             _recentReads += 1
             return HealthPage(delta: queue[index], anchor: Self.anchor(index), more: index + 1 < queue.count)
@@ -725,14 +731,14 @@ final class MockHealthStore: HealthStore, @unchecked Sendable {
     }
 
     func commit(_ page: HealthPage, for stream: HealthStream) {
-        commit(page, for: stream, account: scope ?? "")
+        commit(page, for: stream, scope: scope)
     }
 
-    func commit(_ page: HealthPage, for stream: HealthStream, account: String) {
-        guard locked({ matches(account) }) else { return }
+    func commit(_ page: HealthPage, for stream: HealthStream, scope: String?) {
+        guard AccountScope.matches(anchorScope, scope) else { return }
         onCommit?(stream)
         locked {
-            guard matches(account) else { return }
+            guard AccountScope.matches(_scope, scope) else { return }
             _committed.append(stream)
             if !page.deleted.isEmpty { _deletions[stream] = nil }
             let current = position[bucket]?[stream] ?? 0
@@ -740,16 +746,12 @@ final class MockHealthStore: HealthStore, @unchecked Sendable {
         }
     }
 
-    func dropAnchor(for stream: HealthStream, account: String) {
+    func dropAnchor(for stream: HealthStream, scope: String?) {
         locked {
-            guard matches(account) else { return }
+            guard AccountScope.matches(_scope, scope) else { return }
             position[bucket]?[stream] = nil
             _dropped.append(stream)
         }
-    }
-
-    private func matches(_ account: String) -> Bool {
-        _scope == nil || _scope?.caseInsensitiveCompare(account) == .orderedSame
     }
 
     func migrateLegacyAnchors() {}

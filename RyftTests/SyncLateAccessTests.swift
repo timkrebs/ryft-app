@@ -75,7 +75,8 @@ struct SyncLateAccessTests {
     }
 
     @Test func stoppingDuringLateHistoryLeavesABacklog() async throws {
-        let health = MockHealthStore(streams: [hr])
+        // The drained sleep stream averages zero bytes, less than the first heart-rate page alone.
+        let health = MockHealthStore(streams: [.sleep, hr])
         let sync = SyncService.ungated(env: .test(api: api, health: health, clock: clock))
         _ = try await sync.upload()
         try #require(sync.engineState.backfillDone)
@@ -85,6 +86,7 @@ struct SyncLateAccessTests {
         api.beforeSync = { [weak sync] in await sync?.stopAfterCurrentPage() }
         _ = try await sync.upload()
         try #require(sync.hasBacklog && api.syncRequests.count == 1)
+        #expect(sync.engineState.streams["sleep"]?.backfilled == true)
         #expect(sync.engineState.streams[hr.anchorID]?.backfilled == false)
         #expect(sync.engineState.backlogBytes > 0)
         #expect((sync.backlogBytes ?? 0) > 0)
@@ -137,9 +139,9 @@ struct SyncLateAccessTests {
         let account = try #require(env.auth.accountID)
         env.defaults.set(oldState, forKey: SyncEngineState.keyPrefix + account)
         let end = try await health.nextPage(.sleep, after: nil, limit: 1)
-        health.commit(end, for: .sleep, account: account)
+        health.commit(end, for: .sleep, scope: health.anchorScope)
         let sent = try await health.nextPage(hr, after: nil, limit: 2)
-        health.commit(sent, for: hr, account: account)
+        health.commit(sent, for: hr, scope: health.anchorScope)
         let before = health.pageReads
         let sync = SyncService.ungated(env: env)
 
@@ -151,7 +153,7 @@ struct SyncLateAccessTests {
         #expect(sync.engineState.recentDone && sync.engineState.blindAnchorsDropped)
         #expect(health.recentReads == 0 && api.syncRequests.isEmpty)
 
-        health.commit(end, for: .sleep, account: account)
+        health.commit(end, for: .sleep, scope: health.anchorScope)
         _ = try await sync.upload()
         #expect(health.dropped == [.sleep])
         #expect(health.hasAnchor(for: .sleep))
@@ -168,6 +170,86 @@ struct SyncLateAccessTests {
             #expect(api.syncRequests.map(\.samples.count) == [2])
             #expect(health.hasAnchor(for: hr))
         }
+    }
+
+    @Test func aFailedFirstPageLeavesNoAnchorOrRecord() async throws {
+        let health = MockHealthStore(streams: [.sleep], pages: [.sleep: [night]])
+        let env = AppEnvironment.test(api: api, health: health, clock: clock)
+        let sync = SyncService.ungated(env: env)
+        api.failNext = APIError.http(500, "")
+        await #expect(throws: APIError.self) { _ = try await sync.upload() }
+        let saved = SyncEngineState.load(account: env.auth.accountID, defaults: env.defaults)
+        #expect(saved.streams["sleep"]?.hasReturned != true)
+        #expect(!health.hasAnchor(for: .sleep))
+
+        _ = try await sync.upload()
+        #expect(api.syncRequests.flatMap(\.sleep).count == 1)
+        #expect(health.hasAnchor(for: .sleep))
+        #expect(sync.engineState.streams["sleep"]?.hasReturned == true)
+    }
+
+    @Test func aRunThatLostItsAccountDoesNotSpendTheMigration() async throws {
+        let health = MockHealthStore(streams: [.sleep], pages: [.sleep: [night]])
+        let env = AppEnvironment.test(api: api, health: health, clock: clock)
+        let account = try #require(env.auth.accountID)
+        let sync = SyncService.ungated(env: env)
+        health.scope = account
+        let end = try await health.nextPage(.sleep, after: nil, limit: 1)
+        health.commit(end, for: .sleep)
+        health.scope = "other"
+        health.commit(end, for: .sleep)
+        health.scope = account
+        // The scope changes after the service captures it, before the engine tries to drop the anchor.
+        sync.gate = {
+            health.scope = "other"
+            return nil
+        }
+        await #expect(throws: CancellationError.self) { _ = try await sync.upload() }
+        #expect(health.dropped.isEmpty && health.hasAnchor(for: .sleep))
+        #expect(!SyncEngineState.load(account: account, defaults: env.defaults).blindAnchorsDropped)
+
+        health.scope = account
+        try #require(health.hasAnchor(for: .sleep))
+        sync.gate = { nil }
+        _ = try await sync.upload()
+        #expect(health.dropped == [.sleep] && sync.engineState.blindAnchorsDropped)
+        #expect(api.syncRequests.flatMap(\.sleep).count == 1)
+    }
+
+    @Test func heldAndDeclinedRunsLeaveTheMigrationPending() async throws {
+        let health = MockHealthStore(streams: [.sleep])
+        health.commit(HealthPage(delta: HealthDelta(), anchor: nil, more: false), for: .sleep)
+        let env = AppEnvironment.test(api: api, health: health, clock: clock)
+        let sync = SyncService(env: env)
+        _ = try await sync.upload()
+        env.settings.healthIntroDeclined = true
+        sync.gate = { nil }
+        _ = try await sync.upload()
+        #expect(health.hasAnchor(for: .sleep) && health.dropped.isEmpty)
+        #expect(health.limits.isEmpty && api.syncRequests.isEmpty)
+        #expect(!SyncEngineState.load(account: env.auth.accountID, defaults: env.defaults).blindAnchorsDropped)
+    }
+
+    @Test func onlyACompletedPassCanReportMissingHealthData() async throws {
+        let watch = workout(from: "com.garmin.connect.mobile")
+        let health = MockHealthStore(streams: [.sleep, .workouts], pages: [.workouts: [HealthDelta(workouts: [watch])]])
+        let env = AppEnvironment.test(api: api, health: health, clock: clock)
+        let sync = SyncService.ungated(env: env)
+        _ = try await sync.upload()
+        #expect(sync.lastRunFoundNoHealthData)
+        sync.accountChanged()
+        #expect(!sync.lastRunFoundNoHealthData)
+
+        _ = try await sync.upload()
+        #expect(sync.lastRunFoundNoHealthData)
+        env.settings.healthIntroDeclined = true
+        _ = try await sync.upload()
+        #expect(!sync.lastRunFoundNoHealthData)
+
+        env.settings.healthIntroDeclined = false
+        health.pages[.sleep] = [night]
+        _ = try await sync.upload()
+        #expect(!sync.lastRunFoundNoHealthData && !sync.healthStarved)
     }
 
     @Test func oneAccountsEmptyStreamsDontMakeTheNextSkip() async throws {
@@ -237,6 +319,13 @@ extension SyncLateAccessTests {
         #expect(steps.count("upload") == 0)
     }
 
+    @Test func theRetryStartsWithUploadOnlyAfterThirtySeconds() async throws {
+        let (_, atFloor) = try await foreground(after: .seconds(30))
+        #expect(atFloor.count("upload") == 0)
+        let (_, due) = try await foreground(after: .seconds(31))
+        #expect(due.events.first == "upload")
+    }
+
     @Test func notWhenDeclined() async throws {
         let (_, steps) = try await foreground(after: .seconds(60), declined: true)
         #expect(steps.count("upload") == 0)
@@ -273,13 +362,39 @@ extension AnchorScopeTests {
         let data = try NSKeyedArchiver.archivedData(withRootObject: HKQueryAnchor(fromValue: 42), requiringSecureCoding: true)
         let page = HealthPage(delta: HealthDelta(), anchor: data, more: false)
 
-        store.commit(page, for: stream, account: a)
+        store.commit(page, for: stream, scope: a)
+        store.commit(page, for: stream, scope: nil)
         #expect(store.anchor(for: stream.anchorID) == nil)
-        store.commit(page, for: stream, account: b.uppercased())
+        store.commit(page, for: stream, scope: b.uppercased())
         try #require(store.anchor(for: stream.anchorID) != nil)
-        store.dropAnchor(for: stream, account: a)
+        store.dropAnchor(for: stream, scope: a)
+        store.dropAnchor(for: stream, scope: nil)
         #expect(store.anchor(for: stream.anchorID) != nil)
-        store.dropAnchor(for: stream, account: b.uppercased())
+        store.dropAnchor(for: stream, scope: b.uppercased())
         #expect(store.anchor(for: stream.anchorID) == nil)
+    }
+
+    @Test func theDeveloperKeyModeStillCommits() throws {
+        let storage = UserDefaults.standard
+        let store = HealthKitManager.shared
+        let stream = HealthStream.quantity(.vo2max)
+        let key = "hk.anchor.signed-out.\(stream.anchorID)"
+        let previous = AccountScope.current(storage)
+        let saved = storage.object(forKey: key)
+        defer {
+            storage.set(saved, forKey: key)
+            storage.set(previous, forKey: AccountScope.defaultsKey)
+        }
+        storage.removeObject(forKey: AccountScope.defaultsKey)
+        storage.removeObject(forKey: key)
+        try #require(store.anchorScope == nil)
+        let data = try NSKeyedArchiver.archivedData(withRootObject: HKQueryAnchor(fromValue: 42), requiringSecureCoding: true)
+        let page = HealthPage(delta: HealthDelta(), anchor: data, more: false)
+        store.commit(page, for: stream, scope: nil)
+        #expect(storage.data(forKey: key) == data)
+        store.dropAnchor(for: stream, scope: "previous")
+        #expect(store.anchor(for: stream.anchorID) != nil)
+        store.dropAnchor(for: stream, scope: nil)
+        #expect(storage.data(forKey: key) == nil)
     }
 }
