@@ -15,6 +15,8 @@ final class HomeSyncModel {
     private var clockRevision = 0
     @ObservationIgnored private var foregroundBinding: AccountBinding?
     @ObservationIgnored private var foregroundCheck: Task<Void, Never>?
+    @ObservationIgnored private var starvedRetries = 0
+    @ObservationIgnored private var lastStarvedRetry: Date?
 
     private struct Run {
         let spinner: Task<(Task<SyncCoordinator.Outcome, Never>?, Bool), Never>
@@ -115,7 +117,7 @@ final class HomeSyncModel {
 
     /// The scene became active (or bootstrap made the account eligible after it did, `checkedSince`: when its onboarding
     /// check began, whose status read this one may reuse). More than 5 minutes since the last sync, or none: the quiet
-    /// `auto_foreground` sync. After the Health prompt, retry sooner until sleep or quantities arrive.
+    /// `auto_foreground` sync. After the Health prompt, retry sooner while sleep or vitals are missing.
     /// A recent upload gets one status read and a home run if scoring is still pending.
     func enterForeground(eligible: Bool = true, checkedSince: Date? = nil) async {
         await coordinator.enterForeground()
@@ -124,6 +126,7 @@ final class HomeSyncModel {
         guard active == nil else { return }
         let binding = AccountBinding(app.env)
         if checkedSince != nil, foregroundBinding == binding { return }
+        if foregroundBinding != binding { resetStarvedRetries() }
         foregroundBinding = binding
         let generation = generation
         let check = Task {
@@ -139,13 +142,26 @@ final class HomeSyncModel {
         if generation == self.generation { foregroundCheck = nil }
     }
 
+    private func resetStarvedRetries() {
+        starvedRetries = 0
+        lastStarvedRetry = nil
+    }
+
     private func checkForeground(binding: AccountBinding, started: Date) async -> SyncLog.Result {
         let access = await app.env.health.accessStatus()
         guard !Task.isCancelled, binding.isCurrent(in: app.env) else { return .skipped }
         healthAccess = access
+        let awaiting = upload.awaitsFirstHealthData
+        if !awaiting { resetStarvedRetries() }
         guard app.env.connectivity.isOnline else { return .offline }
-        let age = lastSync.map { now.timeIntervalSince($0) }
-        if access == .asked, upload.healthStarved, age.map({ $0 > Self.starvedFloor }) ?? true {
+        let retrying = access == .asked && awaiting
+        // A gate can hold the upload without moving lastSync, even past the normal interval.
+        let latest = [lastSync, retrying ? lastStarvedRetry : nil].compactMap { $0 }.max()
+        let age = latest.map { now.timeIntervalSince($0) }
+        let floor = Self.starvedFloor * pow(2, Double(starvedRetries))
+        if retrying, floor < SyncIndicatorState.foregroundInterval, age.map({ $0 > floor }) ?? true {
+            starvedRetries += 1
+            lastStarvedRetry = now
             return .foregroundDue
         }
         let alreadyRead = app.syncStatusAskedAt.map { $0 >= started } ?? false
@@ -164,6 +180,7 @@ final class HomeSyncModel {
             return pending ? .foregroundPendingRerun : .foregroundRecent
         }
         if lastSync.map({ now.timeIntervalSince($0) > SyncIndicatorState.foregroundInterval }) ?? true {
+            if retrying { lastStarvedRetry = now }
             return .foregroundDue
         }
         return .foregroundRecent
@@ -251,10 +268,15 @@ final class HomeSyncModel {
             guard generation == self.generation, binding.isCurrent(in: app.env) else { return AnalyticsSyncStatus.failed }
             let status: AnalyticsSyncStatus
             if let outcome {
-                if outcome.cancelled || outcome.error != nil { status = .failed }
-                else if outcome.waitingForUnlock { status = .deferred }
-                else if outcome.scoringTimedOut { status = .partial }
-                else { status = .success }
+                if outcome.cancelled || outcome.error != nil {
+                    status = .failed
+                } else if outcome.waitingForUnlock {
+                    status = .deferred
+                } else if outcome.scoringTimedOut {
+                    status = .partial
+                } else {
+                    status = .success
+                }
             } else {
                 status = .skipped
             }
@@ -280,6 +302,7 @@ final class HomeSyncModel {
         foregroundCheck?.cancel()
         foregroundCheck = nil
         foregroundBinding = nil
+        resetStarvedRetries()
         healthAccess = .unknown
         Task { await coordinator.cancelStaleFollowUp() }
     }

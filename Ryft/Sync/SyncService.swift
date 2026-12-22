@@ -210,18 +210,18 @@ final class SyncService {
         await engine.requestStop()
     }
 
-    /// Workouts alone don't show that the account can read sleep or quantities.
-    var healthStarved: Bool {
-        !env.isDemo && !settings.healthIntroDeclined && engineState.firstHealthDataMissing(in: health.streams)
+    var awaitsFirstHealthData: Bool {
+        !env.isDemo && !settings.healthIntroDeclined && engineState.awaitsSleepOrVitals(in: health.streams)
     }
 
     /// What's left of the backfill, estimated (`BGProcessingTask` wants power above 10 MB);
     /// `nil` when nothing is left, signed out or in demo mode.
     var backlogBytes: Int? {
         // Declined Apple Health: no backfill to schedule (`run()` would skip it).
-        guard auth.isSignedIn, !env.isDemo, !settings.healthIntroDeclined,
-              hasBacklog || !engineState.backfillDone else { return nil }
+        guard auth.isSignedIn, !env.isDemo, !settings.healthIntroDeclined else { return nil }
+        // An interrupted late import can outlive the run that set hasBacklog.
         if engineState.backlogBytes > 0 { return engineState.backlogBytes }
+        guard hasBacklog || !engineState.backfillDone else { return nil }
         // Not measured yet (the first-score window just went up, or an older state): the
         // streams not yet backfilled, estimated.
         let remaining = health.streams.map(\.anchorID).filter { engineState.streams[$0]?.backfilled != true }
@@ -608,7 +608,10 @@ struct SyncEngineState: Codable, Equatable, Sendable {
         var sent: Int { max(records, recentRecords) }
 
         /// Even a record screened out before upload proves that HealthKit returned data.
-        var hasReturned: Bool { records > 0 || recentRecords > 0 || invalid > 0 }
+        var hasAnchoredRecords: Bool { records > 0 || invalid > 0 }
+
+        /// A recent window shows access but says nothing about an anchored read.
+        var hasReturned: Bool { hasAnchoredRecords || recentRecords > 0 }
 
         init() {}
 
@@ -633,7 +636,7 @@ struct SyncEngineState: Codable, Equatable, Sendable {
     var stream: String?
     var recentDone = false
     var backfillDone = false
-    var blindAnchorsDropped = false
+    var blindAnchorsChecked: Set<String> = []
     /// Per `HealthStream.anchorID`.
     var streams: [String: StreamProgress] = [:]
     /// Over the wire (gzipped when it was); `StreamProgress.bytes` counts the JSON.
@@ -663,7 +666,7 @@ struct SyncEngineState: Codable, Equatable, Sendable {
         stream = try c.decodeIfPresent(String.self, forKey: .stream)
         recentDone = try c.decodeIfPresent(Bool.self, forKey: .recentDone) ?? false
         backfillDone = try c.decodeIfPresent(Bool.self, forKey: .backfillDone) ?? false
-        blindAnchorsDropped = try c.decodeIfPresent(Bool.self, forKey: .blindAnchorsDropped) ?? false
+        blindAnchorsChecked = try c.decodeIfPresent(Set<String>.self, forKey: .blindAnchorsChecked) ?? []
         streams = try c.decodeIfPresent([String: StreamProgress].self, forKey: .streams) ?? [:]
         bytesUploaded = try c.decodeIfPresent(Int.self, forKey: .bytesUploaded) ?? 0
         backlogBytes = try c.decodeIfPresent(Int.self, forKey: .backlogBytes) ?? 0
@@ -684,14 +687,23 @@ struct SyncEngineState: Codable, Equatable, Sendable {
         active.allSatisfy { $0 == .workouts || !(streams[$0.anchorID]?.hasReturned ?? false) }
     }
 
+    func awaitsSleepOrVitals(in active: [HealthStream]) -> Bool {
+        if active.contains(.sleep), streams[HealthStream.sleep.anchorID]?.hasReturned != true { return true }
+        return !active.contains { stream in
+            guard case .quantity = stream else { return false }
+            return streams[stream.anchorID]?.hasReturned == true
+        }
+    }
+
     /// Before a stream's backfill measured it, a 90-day stream is assumed this big (an
     /// Apple Watch's heart rate alone is ~25 MB of JSON): enough to wait for power.
     static let unmeasuredStreamBytes = 10_000_000
 
     /// The backfill still to go: each stream not yet drained, at the average size of the
-    /// drained ones (or `unmeasuredStreamBytes` before any is).
+    /// drained ones that measured something (or `unmeasuredStreamBytes` before any did: a
+    /// stream that read empty says nothing about the size of the others).
     static func backlogEstimate(_ streams: [String: StreamProgress], remaining: [String]) -> Int {
-        let done = streams.values.filter(\.backfilled)
+        let done = streams.values.filter { $0.backfilled && $0.bytes > 0 }
         let average = done.isEmpty ? unmeasuredStreamBytes : done.map(\.bytes).reduce(0, +) / done.count
         let estimate = remaining.reduce(0) { total, id in total + max(0, average - (streams[id]?.bytes ?? 0)) }
         // A partial stream can already exceed the average. Reserve zero for a drained backlog.
@@ -872,14 +884,16 @@ actor SyncEngine {
         touched = []
         wipesAtStart = SyncEngineState.wipes(defaults)
         state = SyncEngineState.load(account: account, defaults: defaults)
-        if !state.blindAnchorsDropped {
-            for stream in health.streams where !(state.streams[stream.anchorID]?.hasReturned ?? false) {
+        // Streams such as body mass may first be enabled long after the upgrade.
+        let unchecked = health.streams.filter { !state.blindAnchorsChecked.contains($0.anchorID) }
+        if !unchecked.isEmpty {
+            for stream in unchecked where state.streams[stream.anchorID]?.hasAnchoredRecords != true {
                 health.dropAnchor(for: stream, scope: context.anchorScope)
                 state.streams[stream.anchorID]?.backfilled = false
             }
             // A scope change can make the drops no-ops. Leave this account's migration for its next run.
             guard AccountScope.matches(health.anchorScope, context.anchorScope) else { throw CancellationError() }
-            state.blindAnchorsDropped = true
+            state.blindAnchorsChecked.formUnion(unchecked.map(\.anchorID))
             persist()
         }
         scoring = nil
@@ -1036,7 +1050,7 @@ actor SyncEngine {
             // One page ahead, never more: it reads (and maps) while this one uploads.
             async let ahead = Self.read(health, mode, nextStream, after: next?.after, limit: nextLimit,
                                         declined: readDeclined)
-            let firstRecords = !(state.streams[stream.anchorID]?.hasReturned ?? false)
+            let firstRecords = state.streams[stream.anchorID]?.hasAnchoredRecords != true
             let foreign = Self.withoutOwnWorkouts(page.delta)
             let screened = Self.screened(foreign, stream: stream)
             guard try await upload(screened.delta, stream: stream, context: context, report: report) else {

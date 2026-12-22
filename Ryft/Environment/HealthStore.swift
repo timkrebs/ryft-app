@@ -590,7 +590,11 @@ final class MockHealthStore: HealthStore, @unchecked Sendable {
     func allowsBodyMassUpload(for account: String) -> Bool { account == bodyMassSharingAccount }
     func latestBodyMassKg() async -> Double? { isAvailable ? bodyMassKg : nil }
     var pageSize = 20_000
-    let streams: [HealthStream]
+    private var _streams: [HealthStream]
+    var streams: [HealthStream] {
+        get { locked { _streams } }
+        set { locked { _streams = newValue } }
+    }
     /// With no scope, all accounts share the same anchors.
     var scope: String? {
         get { locked { _scope } }
@@ -664,7 +668,7 @@ final class MockHealthStore: HealthStore, @unchecked Sendable {
 
     init(streams: [HealthStream] = [.quantity(.heartRate), .sleep, .workouts],
          pages: [HealthStream: [HealthDelta]] = [:], recent: [HealthStream: [HealthDelta]] = [:]) {
-        self.streams = streams
+        _streams = streams
         _pages = pages
         _recent = recent
     }
@@ -872,7 +876,7 @@ final class MockHealthStore: HealthStore, @unchecked Sendable {
     }
 
     private static func anchor(_ index: Int) -> Data { Data("\(index)".utf8) }
-    private static func index(_ anchor: Data) -> Int? { Int(String(decoding: anchor, as: UTF8.self)) }
+    private static func index(_ anchor: Data) -> Int? { String(bytes: anchor, encoding: .utf8).flatMap { Int($0) } }
 }
 
 /// Check sync's reads, off the main actor the way `SyncEngine` runs page reads (design.md §4.1). Only the user

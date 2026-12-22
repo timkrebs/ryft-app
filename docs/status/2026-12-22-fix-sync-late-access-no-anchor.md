@@ -2,10 +2,12 @@
 
 PR: (draft, to be opened)
 
-- Done. Empty reads before a stream first returns data no longer skip its history. A one-time migration clears
-  affected anchors per account. After the Health prompt, returning to the app more than 30 seconds after a sync
-  triggers another attempt if sleep and vitals are still missing. Verification so far is Simulator-only for all
-  changes. The tests use a mock because the Simulator cannot reproduce HealthKit's behaviour without read access.
+- Done. Empty anchored reads before a stream first returns records no longer skip its history. Each account checks
+  each stream once, including streams enabled later, and clears anchors with no evidence from anchored reads.
+  Interrupted late imports stay scheduled across relaunches. After the Health prompt, returning to the app retries
+  when sleep alone is missing or no vitals have arrived. The wait doubles from 30 seconds up to five minutes.
+  Verification so far is Simulator-only. The tests use a mock because the Simulator cannot reproduce HealthKit's
+  behaviour without read access.
 - Open.
   - Device cases 1 and 2 on the owner's iPhone.
   - HS6b covers how Profile and Today show a late import.
