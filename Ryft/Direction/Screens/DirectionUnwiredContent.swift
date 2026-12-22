@@ -69,9 +69,8 @@ struct DirectionUnwiredTab: View {
                     if let screen = DirectionLoadingScreen(rawValue: tab.rawValue) { actions.retry(screen) }
                 }
                 if !connected { DirectionUnwiredNotice(comingSoon: tab == .fuel && state.comingSoon.contains(.fuel)) }
-                if tab == .health, age?.visibility != .hidden,
-                   age?.visibility == .available || state.comingSoon.contains(.ryftAge) {
-                    DirectionSettingsRow("ryft_age", accessory: .chevron { open(.ryftAge) }, comingSoon: age?.visibility != .available)
+                if tab == .health, age?.visibility == .available {
+                    DirectionSettingsRow("ryft_age", accessory: .chevron { open(.ryftAge) })
                         .accessibilityIdentifier("direction.health.trends")
                 }
             }
@@ -166,8 +165,6 @@ struct DirectionUnwiredRoute: View {
         DirectionDetailPage(title, back: back) {
             DirectionUnwiredNotice(comingSoon: comingSoon)
             if route == .profile {
-                if state.comingSoon.contains(.plus) { DirectionSettingsRow("ryft_plus", accessory: .chevron {}, comingSoon: true) }
-                if state.comingSoon.contains(.garmin) { DirectionSettingsRow("live_garmin", accessory: .chevron {}, comingSoon: true) }
                 #if DEBUG
                 if let developerFlags = actions.developerFlags {
                     DirectionSecondaryButton("profile_feature_flags", action: developerFlags)

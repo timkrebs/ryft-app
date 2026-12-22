@@ -19,7 +19,7 @@ enum DirectionColorToken: String, CaseIterable {
         case .strain: 0xFF6334 // Strain, "loaded"
         case .muted: 0x6C6C73 // secondary text (4.66:1 on cloud, 5.21:1 on pure)
         case .hairline: 0xE4E4E8 // dividers, field outlines, skeleton blocks on the ground
-        case .inactive: 0xC9C9CF // unbound in Figma: inactive bars, chevrons, unselected marks
+        case .inactive: 0xC9C9CF // unbound in Figma: inactive bars, tracks, unselected marks, disabled arrows
         }
     }
 
@@ -37,6 +37,10 @@ enum DirectionColor {
     static let muted = DirectionColorToken.muted.color
     static let hairline = DirectionColorToken.hairline.color
     static let inactive = DirectionColorToken.inactive.color
+    /// A chevron that leads somewhere (D13 A16): Muted, so it holds 3:1 on pure and cloud (5.21:1, 4.66:1). Inactive
+    /// (1.6:1) stays for tracks, bars and arrows that are meant to read as disabled.
+    static let chevronToken = DirectionColorToken.muted
+    static let chevron = chevronToken.color
 
     // The disabled Journal action is Volt and Carbon at 40% over Cloud (248:3428, 248:3509).
     static let journalSaveDisabledFill = color(hex: 0xE5F5A8)

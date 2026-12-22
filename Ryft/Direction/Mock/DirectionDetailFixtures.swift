@@ -30,7 +30,7 @@ struct DirectionSleepFixture {
 
     func data(_ device: DirectionDeviceFixtures) -> DirectionSleepDetailData {
         let recovery = DirectionRecoveryFixture()
-        return DirectionSleepDetailData(day: device.day, night: device.night, stages: stages, efficiency: efficiency,
+        return DirectionSleepDetailData(day: device.day, night: device.night, stages: stages, inBedMinutes: 452, efficiency: efficiency,
                                         efficiencyChange: efficiencyChange, hrv: device.hrv, hrvDelta: device.delta,
                                         respiratoryRate: recovery.respiratoryRate,
                                         debtMinutes: debtMinutes, debtChange: debtChange, comparisonDays: device.comparisonDays)

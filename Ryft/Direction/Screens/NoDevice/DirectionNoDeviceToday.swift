@@ -130,7 +130,7 @@ struct DirectionNoDeviceToday: View {
                             .padding(.top, typeSize.isAccessibilitySize ? 0 : Metrics.sleepSummaryInset)
                     }
                     Spacer(minLength: 0)
-                    DirectionIconView(.right, size: DirectionSurfaceMetrics.smallIcon).foregroundStyle(DirectionColor.inactive).accessibilityHidden(true)
+                    DirectionIconView(.right, size: DirectionSurfaceMetrics.smallIcon).foregroundStyle(DirectionColor.chevron).accessibilityHidden(true)
                 }.padding(.leading, Metrics.sleepValueOutset).frame(minHeight: Metrics.sleepSummarySlot, alignment: .topLeading)
                 Text("stages_and_a_sleep_score_need_a_device", tableName: "Direction").directionText(.caption).foregroundStyle(DirectionColor.muted)
             } else {

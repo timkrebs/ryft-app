@@ -33,6 +33,8 @@ extension DirectionProfilePage {
     }
 
     @ViewBuilder var scores: some View {
+        let showsNutrition = !comingSoon.contains(.nutrition) && profile.resources?.nutritionEnabled != false
+        let showsAge = !comingSoon.contains(.ryftAge)
         group {
             iconRow("recovery", icon: .sun, detail: "hrv_resting_heart_rate_and_sleep", tint: DirectionColor.recovery,
                     accessory: .chevron { scorePage = .recovery })
@@ -45,17 +47,16 @@ extension DirectionProfilePage {
             iconRow("strain", icon: .flame, detail: "time_in_heart_rate_zones", tint: DirectionColor.strain,
                     accessory: .chevron { scorePage = .strain })
                 .accessibilityIdentifier("direction.profile.score.strain")
-                .directionProfileDivider(leading: iconDivider)
-            let nutritionComingSoon = profile.resources?.nutritionEnabled == false
-            iconRow("nutrition_score", icon: .fork, detail: "food_quality_against_your_targets", comingSoon: nutritionComingSoon,
-                    accessory: nutritionComingSoon ? .chevron {} : readoutAccessory)
-                .accessibilityIdentifier("direction.profile.nutritionScore")
-                .directionProfileDivider(leading: iconDivider)
-            // Live, RYFT Age opens its explanation as the scores above do; Coming soon stays inert.
-            let ageComingSoon = profile.resources != nil && comingSoon.contains(.ryftAge)
-            iconRow("ryft_age", icon: .user, detail: "how_your_body_compares_with_your_age", comingSoon: ageComingSoon,
-                    accessory: ageComingSoon ? .chevron {} : resourceAccessory(.age))
-                .accessibilityIdentifier("direction.profile.score.age")
+                .directionProfileDivider(after: showsNutrition || showsAge, leading: iconDivider)
+            if showsNutrition {
+                iconRow("nutrition_score", icon: .fork, detail: "food_quality_against_your_targets", accessory: .readout)
+                    .accessibilityIdentifier("direction.profile.nutritionScore")
+                    .directionProfileDivider(after: showsAge, leading: iconDivider)
+            }
+            if showsAge {
+                iconRow("ryft_age", icon: .user, detail: "how_your_body_compares_with_your_age", accessory: resourceAccessory(.age))
+                    .accessibilityIdentifier("direction.profile.score.age")
+            }
         }
         wrappingNote("every_number_is_calculated_on_the_platform_f")
     }
@@ -139,12 +140,8 @@ extension DirectionProfilePage {
         return DirectionDetailFormat.releaseDate(day, locale: locale, includesDay: true)
     }
 
-    private var readoutAccessory: DirectionSettingsRow.DirectionAccessory {
-        profile.resources == nil ? .chevron {} : .readout
-    }
-
     func resourceAccessory(_ destination: DirectionProfilePresentation) -> DirectionSettingsRow.DirectionAccessory {
-        .chevron { if profile.resources != nil { presentation = destination } }
+        profile.resources == nil ? .readout : .chevron { presentation = destination }
     }
 
     private func paragraph(_ title: LocalizedStringKey, _ copy: LocalizedStringKey) -> some View {

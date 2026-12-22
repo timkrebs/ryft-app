@@ -14,14 +14,16 @@ struct DirectionFuel: View {
 
     var body: some View {
         VStack(spacing: DirectionSpacing.cardGap) {
-            balance
-                .directionRoute(.nutritionScore, id: "direction.fuel.balance", comingSoon: !isComingSoon && comingSoon.contains(.nutrition))
-                .disabled(isComingSoon)
-            meals
-            shortcuts
             if isComingSoon {
-                DirectionComingSoonTag().accessibilityIdentifier("direction.fuel.comingSoon")
+                DirectionEmptyState(title: Text("coming_soon", tableName: "Direction"),
+                    message: Text("log_meals_and_follow_your_targets", tableName: "Direction"), icon: .bowl, layout: .error)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("direction.fuel.comingSoon")
+            } else {
+                balance.directionRoute(.nutritionScore, id: "direction.fuel.balance", comingSoon: comingSoon.contains(.nutrition))
+                meals
             }
+            shortcuts
         }
     }
 
