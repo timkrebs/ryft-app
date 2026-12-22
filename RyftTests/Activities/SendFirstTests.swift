@@ -98,6 +98,9 @@ struct SendFirstTests {
     @Test func behindTheConsentGateItIsNotOffered() throws {
         let g = SendFirstGraph()
         g.env.uploader.gate = { _ in .gate(.consentRequired) }
+        // A run is waiting, so it is the gate that says no (with nothing to send it isn't offered either: D1).
+        try #require(g.saveRun() != nil)
+        #expect(g.profile.unconfirmedActivities == 1)
         #expect(g.profile.sendFirst == .unavailable)
         g.env.uploader.gate = { _ in .policyUnknown }
         #expect(g.profile.sendFirst == .unavailable)

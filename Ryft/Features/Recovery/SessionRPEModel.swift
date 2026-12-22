@@ -13,10 +13,17 @@ final class SessionRPEModel {
     private let day: String?
     let workoutID: UUID
     private var unavailable = false
-    @ObservationIgnored private var ratingAcknowledgedAt: Date?
-    private(set) var rating: Double?
+    private let box: SessionRPEOutbox
+    private var baseline: Double?
+    var rating: Double? {
+        guard ownsWorkout else { return nil }
+        if let change = box.changes[workoutID] { return change.value }
+        if let receipt = box.receipts[workoutID] { return receipt.value }
+        return baseline
+    }
     private(set) var hasHeartRate: Bool
-    private(set) var saving = false
+    private var edit: UUID?
+    var saving: Bool { edit != nil }
     private(set) var error: RecoveryWriteError?
 
     init(env: AppEnvironment, workoutID: UUID, workout: Workout? = nil, repository: Repository? = nil,
@@ -28,12 +35,14 @@ final class SessionRPEModel {
         self.day = day
         accountGeneration = repository?.accountGeneration
         self.apiStatus = apiStatus ?? .shared
-        rating = workout?.sessionRpe
+        box = SessionRPEOutbox.shared(in: env)
+        baseline = workout?.sessionRpe
         hasHeartRate = workout?.avgHr != nil
     }
 
     private var ownsWorkout: Bool {
-        owner.isCurrent(in: env) && !env.auth.isLeaving && !env.auth.isDeletingAccount && repository?.accountGeneration == accountGeneration
+        owner.isCurrent(in: env) && !env.auth.isLeaving && !env.auth.isDeletingAccount
+            && env.auth.owedWipe == nil && box.epoch == env.persistence.epoch.current && repository?.accountGeneration == accountGeneration
     }
 
     var isVisible: Bool { !unavailable && ownsWorkout && env.recoveryCheckinEnabled }
@@ -44,45 +53,119 @@ final class SessionRPEModel {
         guard workout.id == workoutID, ownsWorkout else { return }
         hasHeartRate = workout.avgHr != nil
         // A cache row can still be from before the acknowledged rating reached it.
-        if let ratingAcknowledgedAt {
-            guard let readAt, readAt > ratingAcknowledgedAt else { return }
+        if let receipt = box.receipts[workoutID] {
+            guard let readAt, readAt > receipt.at else { return }
+            if receipt.value != workout.sessionRpe { box.receipts[workoutID] = .init(at: readAt, value: workout.sessionRpe) }
         }
-        if rating != workout.sessionRpe { rating = workout.sessionRpe }
+        if baseline != workout.sessionRpe { baseline = workout.sessionRpe }
+    }
+
+    static func pendingCount(in env: AppEnvironment) -> Int {
+        SessionRPEOutbox.verifiedCount(in: env) ?? 1
+    }
+
+    static func replay(in env: AppEnvironment, repository: Repository? = nil) async {
+        guard !env.isDemo, env.auth.isSignedIn, env.connectivity.isOnline else { return }
+        let owner = AccountBinding(env)
+        let box = SessionRPEOutbox.shared(in: env)
+        if box.changes.values.contains(where: { env.recoveryGate($0.kind) == .policyUnknown }) {
+            try? await env.consent.revalidate()
+        }
+        for change in box.changes.values {
+            guard owner.isCurrent(in: env), box.epoch == env.persistence.epoch.current,
+                  !Task.isCancelled, !env.auth.isLeaving, !env.auth.isDeletingAccount else { return }
+            guard box.changes[change.workout]?.revision == change.revision else { continue }
+            let editor = SessionRPEModel(env: env, workoutID: change.workout, repository: repository, day: change.day)
+            await editor.flush()
+        }
     }
 
     func save(_ value: Int) async {
-        guard (1...10).contains(value), rating != Double(value) else { return }
+        guard (1...10).contains(value) else { return }
         await write(Double(value))
     }
 
     func clear() async {
-        guard rating != nil else { return }
         await write(nil)
     }
 
     private func write(_ value: Double?) async {
-        guard isVisible, !saving else { return }
+        guard isVisible else { return }
+        let revision = UUID()
+        edit = revision
+        defer { if edit == revision { edit = nil } }
         error = nil
-        guard online else {
-            error = Self.offlineError()
+        let previous = box.changes[workoutID]?.revision
+        if rating == value {
+            if previous != nil { await flush() }
             return
         }
-
-        let api = env.api
-        saving = true
-        defer { saving = false }
-        let write: UploadWrite = value == nil ? .erasure : .data
-        let grant = env.confirmedConsent()
-        // Ask for the policy when it is unknown. A grant that changed while waiting needs another tap.
-        if !env.isDemo, env.recoveryGate(write) == .policyUnknown {
+        let kind: UploadWrite = value == nil ? .erasure : .data
+        let grant = value == nil ? nil : env.confirmedConsent()
+        let withdrawal = env.consent.withdrawalRevision
+        if !env.isDemo, online, env.recoveryGate(kind) == .policyUnknown {
             try? await env.consent.revalidate()
         }
-        let allowed = { @MainActor @Sendable in
-            guard !Task.isCancelled, self.isVisible else { return false }
-            return self.env.isDemo || (self.env.recoveryGate(write) == nil && (write == .erasure || self.env.confirmedConsent() == grant))
+        guard isVisible, !Task.isCancelled, edit == revision, box.changes[workoutID]?.revision == previous else { return }
+        if !env.isDemo {
+            if let gate = env.recoveryGate(kind), !(gate == .policyUnknown && (grant != nil || value == nil)) {
+                error = message(for: Held(gate: gate))
+                return
+            }
+            guard value == nil || (grant == env.confirmedConsent() && withdrawal == env.consent.withdrawalRevision) else {
+                error = message(for: Held(gate: .gate(.consentRequired)))
+                return
+            }
         }
         do {
-            if !env.isDemo, let gate = env.recoveryGate(write) { throw Held(gate: gate) }
+            try box.stage(.init(revision: revision, workout: workoutID, value: value, day: day, grant: grant, withdrawal: withdrawal), in: env)
+        } catch {
+            self.error = .notStored
+            return
+        }
+        await flush()
+    }
+
+    /// Serialize sends per workout, including edits made from another editor during a replay.
+    private func flush() async {
+        guard box.sending.insert(workoutID).inserted else { return }
+        defer { box.sending.remove(workoutID) }
+        while ownsWorkout, online, !Task.isCancelled, let change = box.changes[workoutID] {
+            guard change.value == nil || isVisible else { return }
+            if !env.isDemo {
+                if let gate = env.recoveryGate(change.kind) {
+                    if gate == .gate(.consentRequired) {
+                        if saving || env.confirmedConsent() != nil { box.consentClosed(in: env) }
+                        error = message(for: Held(gate: gate))
+                    }
+                    return
+                }
+                if change.value != nil, change.grant != env.confirmedConsent() || change.withdrawal != env.consent.withdrawalRevision {
+                    try? box.finish(change, in: env)
+                    error = message(for: Held(gate: .gate(.consentRequired)))
+                    return
+                }
+            }
+            if env.isDemo {
+                await send(change)
+            } else {
+                try? await env.auth.withBoundAccount(owner) { await self.send(change) }
+            }
+            guard let latest = box.changes[workoutID], latest.revision != change.revision else { return }
+        }
+    }
+
+    private func send(_ change: SessionRPEOutbox.Change) async {
+        let api = env.api
+        let value = change.value
+        let allowed = { @MainActor @Sendable in
+            guard !Task.isCancelled, self.ownsWorkout, value == nil || self.isVisible,
+                  self.box.changes[self.workoutID]?.revision == change.revision else { return false }
+            if self.env.isDemo { return true }
+            guard self.env.recoveryGate(change.kind) == nil else { return false }
+            return value == nil || (self.env.confirmedConsent() == change.grant && self.env.consent.withdrawalRevision == change.withdrawal)
+        }
+        do {
             let answer: Workout? = try await SettingsWrite.answer(in: env, whileAllowed: allowed) {
                 guard self.online else { throw SettingsWrite.NoAnswer() }
                 // Recheck at dispatch too, including a 401 refresh or App Attest retry.
@@ -97,28 +180,29 @@ final class SessionRPEModel {
                 }
             }
             guard allowed() else { throw CancellationError() }
-            ratingAcknowledgedAt = env.clock.now()
-            rating = answer?.sessionRpe
-            repository?.storeWorkoutRating(id: workoutID, value: rating, load: answer?.sessionRpeLoad, day: day)
+            guard answer?.sessionRpe == value, answer == nil || answer?.id == workoutID else { throw SettingsWrite.NoAnswer() }
+            do { try box.finish(change, in: env) } catch {
+                self.error = .notStored
+                return
+            }
+            box.receipts[workoutID] = .init(at: env.clock.now(), value: value)
+            repository?.storeWorkoutRating(id: workoutID, value: value, load: answer?.sessionRpeLoad, day: change.day)
             if value != nil, isVisible { env.analytics.track(.featureUsed(.sessionRpeSaved)) }
         } catch {
             guard ownsWorkout else { return }
-            if error.isCancellation {
-                // The gate closed during the write. Keep the editor open with the gate’s message.
-                if isVisible, !env.isDemo {
-                    if let gate = env.recoveryGate(write) {
-                        self.error = message(for: Held(gate: gate))
-                    } else if write == .data, env.confirmedConsent() != grant {
-                        self.error = RecoveryWriteError(message: String(localized: "RYFT couldn't save this change. Try again."), details: nil)
-                    }
-                }
-                return
-            }
-            if (error as? APIError)?.status == 404 {
-                unavailable = true
+            if let current = box.changes[workoutID], current.revision != change.revision { return }
+            if let gate = env.recoveryGate(change.kind), gate == .gate(.consentRequired) {
+                box.consentClosed(in: env)
+                self.error = message(for: Held(gate: gate))
             } else if let gate = error.gate {
+                if gate == .consentRequired { box.consentClosed(in: env) }
                 if !(api is APIClient) { apiStatus.observe([gate], enforced: true) }
-            } else {
+            } else if (error as? APIError)?.status == 404 {
+                unavailable = true
+            } else if (error as? APIError)?.isFieldError == true {
+                try? box.finish(change, in: env)
+                self.error = message(for: error)
+            } else if !error.isCancellation, online, !(error is SettingsWrite.NoAnswer), (error as? APIError)?.status != nil {
                 self.error = message(for: error)
             }
         }
@@ -146,22 +230,6 @@ final class SessionRPEModel {
             return .field(error, fallback: String(localized: "Choose a rating from 1 to 10 and try again.",
                                                   comment: "Workout effort: the server rejected a rating."))
         }
-        let underlying: Error
-        if case .transport(let cause)? = error as? APIError { underlying = cause } else { underlying = error }
-        if !online || (underlying as? URLError)?.code == .notConnectedToInternet
-            || (underlying as? URLError)?.code == .networkConnectionLost {
-            return Self.offlineError()
-        }
-        if error is SettingsWrite.NoAnswer {
-            return RecoveryWriteError(message: String(localized: "RYFT didn't answer in time. Try again.",
-                                                       comment: "The workout effort write did not receive an answer."),
-                                      details: nil)
-        }
         return RecoveryWriteError(message: error.localizedDescription, details: error.diagnosticDetails)
-    }
-
-    private static func offlineError() -> RecoveryWriteError {
-        RecoveryWriteError(message: String(localized: "You're offline, so this wasn't saved. Try again when you're back online."),
-                           details: nil)
     }
 }

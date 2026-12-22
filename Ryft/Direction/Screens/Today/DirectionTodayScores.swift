@@ -57,7 +57,6 @@ struct DirectionTodayScores: View {
             .padding(.top, recovery ? 0 : DirectionTodayMetrics.titleTop)
             .frame(minHeight: DirectionTodayMetrics.scoreTitleSlot, alignment: .top)
             score
-                .directionScoreReveal(recovery ? .recovery : .strain, measured: recovery ? data.recovery != nil : data.strain != nil)
                 .padding(.leading, -DirectionTodayMetrics.scoreOutset)
                 .frame(minHeight: DirectionTodayMetrics.scoreSlot, alignment: .topLeading)
             if recovery {
@@ -85,7 +84,7 @@ struct DirectionTodayScores: View {
                     .padding(.top, DirectionTodayMetrics.footerGap)
                 }
             } else {
-                optimalRange.directionScoreReveal(.strain, measured: data.strain != nil && data.strainTarget != nil)
+                optimalRange
                     .padding(.top, DirectionTodayMetrics.rangeTop)
             }
         }
@@ -188,6 +187,7 @@ struct DirectionTodayScores: View {
         .overlay {
             RoundedRectangle(cornerRadius: DirectionControlMetrics.setRadius, style: .circular)
                 .strokeBorder(DirectionTodayMetrics.rangeOutline, lineWidth: DirectionTodayMetrics.rangeStroke)
+                .directionScoreReveal(.strain, measured: data.strain != nil && data.strainTarget != nil)
         }
         .overlay(alignment: .topLeading) {
             if data.strainTarget != nil, prototype {

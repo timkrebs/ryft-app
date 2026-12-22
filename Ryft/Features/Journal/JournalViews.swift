@@ -204,6 +204,8 @@ struct JournalSheetContent {
     var failedDetails: String?
     /// Answers given offline wait on this iPhone (`JournalStore.keepsOfflineAnswers`): what the Offline pill says.
     var keepsOfflineAnswers = false
+    var canStartLocalEntry = false
+    var startedLocally = false
 
     /// Save is offered for a day whose rows are shown and can change, until it is saved: not while it saves (busy), not for a
     /// read-only day, not without a habit, not while the day isn't on this phone (an empty form would answer "no" to all).
@@ -233,10 +235,11 @@ extension JournalSheetContent {
     init(_ model: JournalSheetModel, readState: ResourceState? = nil) {
         let phase = model.phase
         self.init(title: model.title, days: model.stripDays, selected: model.day, phase: phase,
-                  groups: model.groups, editable: model.editable, readOnlyReason: model.readOnlyReason, isSaving: model.isSaving,
+                  groups: model.groups, editable: model.editable && !model.conflict, readOnlyReason: model.readOnlyReason, isSaving: model.isSaving,
                   saved: model.saved, error: model.error, errorDetails: model.errorDetails, isOnline: model.isOnline,
                   failedDetails: phase == .failed ? JournalSheetModel.readDetails(readState) : nil,
-                  keepsOfflineAnswers: model.keepsOfflineAnswers)
+                  keepsOfflineAnswers: model.keepsOfflineAnswers, canStartLocalEntry: model.canStartLocalEntry,
+                  startedLocally: model.startedLocally)
     }
 }
 
@@ -253,6 +256,7 @@ struct JournalSheetActions {
     var retry: () async -> Void = {}
     /// Profile → Journal's page (no habits chosen).
     var chooseHabits: () -> Void = {}
+    var startLocalEntry: () -> Void = {}
 }
 
 /// The journal sheet: yesterday by default, the strip steps back 14 days. Loads the day on open, and again when the iPhone is back
@@ -268,6 +272,9 @@ struct JournalSheet: View {
     var body: some View {
         NavigationStack {
             JournalSheetBody(content: content, actions: actions)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    JournalReviewLink(store: model.store, onClose: model.reviewClosed)
+                }
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(isPresented: $choosesHabits) { JournalSettingsView(store: model.store) }
         }
@@ -323,7 +330,7 @@ struct JournalSheet: View {
                                    save: { await save() },
                                    close: { close() },
                                    retry: { await model.retry() },
-                                   chooseHabits: { choosesHabits = true })
+                                   chooseHabits: { choosesHabits = true }, startLocalEntry: model.startLocalEntry)
     }
 
     /// Saved, or found on another account or side than it opened on (nothing sent): the sheet closes, the latter without a
@@ -343,12 +350,13 @@ struct JournalSheet: View {
 /// saved), the day strip, then the notices and the groups. A group per category, a switch per habit; a habit that's on opens
 /// its sub-row (Count, a stepper; Time, a chip) without a hairline of its own.
 ///
-/// States: offline, a one-line pill over the groups (saving needs the network, `JournalStore`, so it says so and never that
-/// the answers will be sent later); a read-only day, a lock notice and the rows at 55 %, untappable; no habits, the sentence and
+/// Offline, the pill explains whether confirmed answers can wait on this phone. A read-only day shows a lock
+/// notice and the rows at 55 %, untappable. No habits shows the sentence and
 /// a pill to Profile → Journal; a day not on this phone, outline cards while it loads, a line with Try again when offline or
 /// when the read failed; a failed save, the message with Try again and Details on top; saving, the busy Save.
 struct JournalSheetBody: View {
     let content: JournalSheetContent
+    @Environment(\.locale) private var locale
     var actions = JournalSheetActions()
 
     static var noHabitsMessage: String {
@@ -418,7 +426,12 @@ struct JournalSheetBody: View {
 
     @ViewBuilder private var notices: some View {
         let showsRows = content.phase == .ready || content.phase == .noHabits
-        if content.showsOfflinePill {
+        if content.startedLocally {
+            Text(verbatim: JournalSheetModel.localNotice(locale))
+                .font(.ryft(.callout))
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if content.showsOfflinePill {
             JournalOfflinePill(keepsAnswers: content.keepsOfflineAnswers)
                 .accessibilityIdentifier("journal.offlinePill")
         }
@@ -453,6 +466,10 @@ struct JournalSheetBody: View {
         case .offline:
             InlineMessage(message: Self.offlineMessage, systemImage: "wifi.slash", retry: actions.retry,
                           identifier: "journal.offline")
+            if content.canStartLocalEntry {
+                PillButton(Text(verbatim: JournalSheetModel.startTitle(locale)), style: .secondary, action: actions.startLocalEntry)
+                    .accessibilityIdentifier("journal.startLocal")
+            }
         case .failed:
             // Online (offline is the line above): not a network glyph.
             InlineMessage(message: Self.failedMessage, systemImage: "exclamationmark.circle", details: content.failedDetails,

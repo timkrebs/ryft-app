@@ -36,7 +36,9 @@ struct DirectionSetupInterlude: View {
 struct DirectionReadingData: View {
     let offline: Bool
     @Environment(\.locale) private var locale
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var loadingMotion = DirectionLoadingMotion()
+    // Onboarding runs before DirectionAppShell supplies its power policy.
+    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     var body: some View {
         GeometryReader { viewport in
@@ -70,6 +72,7 @@ struct DirectionReadingData: View {
 
     private var indicator: some View {
         let arc = Circle().inset(by: 2.5)
+        let reduceMotion = loadingMotion.paused || lowPower
         return TimelineView(.animation(paused: reduceMotion)) { tick in
             let turn = reduceMotion ? 0 : tick.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1)
             arc.stroke(DirectionColor.hairline, lineWidth: 5)
@@ -78,6 +81,9 @@ struct DirectionReadingData: View {
                         .stroke(DirectionColor.carbon, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                         .rotationEffect(.degrees(turn * 360 - 90))
                 }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+            lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         }
         .frame(width: 48, height: 48)
         .accessibilityHidden(true)

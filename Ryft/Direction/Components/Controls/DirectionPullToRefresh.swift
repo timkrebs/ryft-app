@@ -11,8 +11,15 @@ enum DirectionRefreshSource: Equatable {
 /// The live adapter calls `started` only when it admits the refresh.
 typealias DirectionRefreshAction = @MainActor (DirectionRefreshTarget, DirectionRefreshSource, @MainActor () -> Void) async -> Void
 
+/// One instance per scroll view. Only the wordmark stroke observes the changing fraction.
+@MainActor
+@Observable
+final class DirectionPullProgress {
+    var fraction: CGFloat = 0
+}
+
 extension EnvironmentValues {
-    @Entry var directionPullProgress: CGFloat = 0
+    @Entry var directionPullProgress: DirectionPullProgress?
     @Entry var directionRefresh: DirectionRefreshAction?
     /// The pull that owns this page's system spinner: set by `directionPullToRefresh` for the scroll's content, and by a
     /// page whose banner sits beside its scroll view. The banner hides its routine "Updating" only on that page.
@@ -64,12 +71,13 @@ struct DirectionPullToRefresh: ViewModifier {
     @Environment(\.directionQuietMotion) private var quiet
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dragging = false
-    @State private var progress: CGFloat = 0
+    @State private var progress = DirectionPullProgress()
     @State private var haptic = 0
     let target: DirectionRefreshTarget?
 
     func body(content: Content) -> some View {
         if let refresh, let target {
+            let showsStroke = !quiet && !reduceMotion && (target == .today || target == .health || target == .train)
             content
                 .environment(\.directionPullTarget, target)
                 .environment(\.directionRefreshNow, DirectionRefreshNow {
@@ -77,18 +85,18 @@ struct DirectionPullToRefresh: ViewModifier {
                     Task { await request(refresh, target: target, source: .accessibility) }
                 })
                 .scrollBounceBehavior(.always, axes: .vertical)
-                .environment(\.directionPullProgress, quiet || reduceMotion ? 0 : progress)
+                .environment(\.directionPullProgress, showsStroke ? progress : nil)
                 .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                    guard target == .today || target == .health || target == .train else { return 0 }
+                    guard showsStroke else { return 0 }
                     return Self.fraction(offset: geometry.contentOffset.y, top: geometry.contentInsets.top)
                 } action: { _, fraction in
-                    if dragging && !quiet && !reduceMotion { progress = fraction }
+                    if dragging { progress.fraction = fraction }
                 }
                 .onScrollPhaseChange { _, phase in
                     gate.update(phase)
                     dragging = phase == .interacting
-                    if !dragging, progress > 0 {
-                        withAnimation(reduceMotion ? nil : DirectionMotion.banner) { progress = 0 }
+                    if !dragging, progress.fraction > 0 {
+                        withAnimation(reduceMotion ? nil : DirectionMotion.banner) { progress.fraction = 0 }
                     }
                 }
                 .refreshable { await request(refresh, target: target, source: .pull) }

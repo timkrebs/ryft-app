@@ -11,26 +11,26 @@ extension DirectionLiveProfile {
     }
 
     private func birthYear(_ editor: BodySettingsEditor, _ isCurrent: @escaping () -> Bool) -> DirectionProfileEdit {
-        let year = editor.birthYear.map(String.init)
+        let year = shownYear.map(String.init)
         return DirectionProfileEdit(id: "birthYear", title: Text("Birth year"), value: year ?? notSet,
                                     field: .choices {
                                         editor.birthYears.map { .init(id: String($0), title: Text(verbatim: String($0))) }
-                                    }, draft: year ?? "") { text in
+                                    }, draft: year ?? "", allowUnchanged: outbox.value(.year) != nil) { text in
             guard isCurrent(), let year = Int(text) else { return nil }
-            let saved = await saveForAccount { await editor.setBirthYear(year) }
+            let saved = await saveForAccount(.year(year)) { await editor.setBirthYear(year) }
             return saved || !isCurrent() ? nil : editor.birthYearError ?? SettingsWriteFailure.refused.saveMessage
         }
     }
 
     private func sex(_ editor: BodySettingsEditor, _ isCurrent: @escaping () -> Bool) -> DirectionProfileEdit {
-        let sex = editor.sex
+        let sex = outbox.value(.sex)?.patch?.sex ?? editor.sex
         var edit = DirectionProfileEdit(id: "sex", title: Text("Sex"), value: sex.map { String(localized: $0.word, locale: locale) } ?? notSet,
                                     busy: editor.isSavingSex,
                                     field: .choices { Sex.allCases.map { .init(id: $0.rawValue, title: Text($0.title)) } },
-                                    draft: sex?.rawValue ?? "", allowUnchanged: editor.holdsSex,
-                                    reset: sex == nil ? nil : Text("Remove")) { text in
+                                    draft: sex?.rawValue ?? "", allowUnchanged: editor.holdsSex || outbox.value(.sex) != nil,
+                                    reset: sex == nil && outbox.value(.sex) == nil ? nil : Text("Remove")) { text in
             guard isCurrent() else { return nil }
-            let saved = await saveForAccount { await editor.setSex(Sex(rawValue: text)) }
+            let saved = await saveForAccount(.sex(Sex(rawValue: text))) { await editor.setSex(Sex(rawValue: text)) }
             return bodyResult(saved: saved, holds: editor.holdsSex, editor, isCurrent)
         }
         edit.authorization = bodyAuthorization(isCurrent)
@@ -38,20 +38,21 @@ extension DirectionLiveProfile {
     }
 
     private func weight(_ editor: BodySettingsEditor, _ isCurrent: @escaping () -> Bool) -> DirectionProfileEdit {
-        let weight = editor.weightKg.map { BodyWeight.number($0, locale: locale) }
+        let weight = shownWeight.map { BodyWeight.number($0, locale: locale) }
         let value = weight.map { String(localized: "\($0) kg", locale: locale) } ?? notSet
         var edit = DirectionProfileEdit(id: "weight", title: Text("Weight"), value: value, busy: editor.isSavingWeight,
                                     field: .number(.decimalPad), draft: weight ?? "",
-                                    allowUnchanged: editor.weightSource == .healthkit || editor.holdsWeight,
-                                    reset: editor.weightSource == .manual ? Text("Remove") : nil) { text in
+                                    allowUnchanged: editor.weightSource == .healthkit || editor.holdsWeight || outbox.value(.weight) != nil,
+                                    reset: editor.weightSource == .manual || outbox.value(.weight) != nil ? Text("Remove") : nil) { text in
             guard isCurrent() else { return nil }
             let kg = BodyWeight.parse(text, locale: locale)
             guard kg != nil || text.isEmpty else { return BodyWeight.rangeMessage }
             // A weight that waits on this phone isn't the account's: saving it again tries to send it (review 3, finding 1).
-            guard kg != editor.weightKg || editor.holdsWeight || (kg != nil && editor.weightSource == .healthkit) else { return nil }
+            guard kg == nil || kg.map(BodyWeight.isValid) == true else { return BodyWeight.rangeMessage }
+            guard outbox.value(.weight) != nil || kg != editor.weightKg || editor.holdsWeight || (kg != nil && editor.weightSource == .healthkit) else { return nil }
             let owner = AccountBinding(env)
-            let saved = await saveForAccount { await editor.setWeight(kg) }
-            if saved, editor.savedWeight, isCurrent() {
+            let saved = await saveForAccount(.weight(kg)) { await editor.setWeight(kg) }
+            if saved, outbox.value(.weight) == nil, editor.savedWeight, isCurrent() {
                 Task {
                     guard isCurrent(), env.isDemo || env.consent.coversBodyDetails(of: state.user) else { return }
                     if owner.demo {
@@ -79,19 +80,21 @@ extension DirectionLiveProfile {
     }
 
     private func maxHeartRate(_ editor: BodySettingsEditor, _ isCurrent: @escaping () -> Bool) -> DirectionProfileEdit {
-        let value = state.user.map { String($0.maxHr) }
+        let patch = outbox.value(.heart)?.patch
+        let value = state.user.map { String(patch?.maxHr ?? $0.maxHr) }
+        let shown = patch?.maxHrManual == false ? editor.usesMaxHREstimateTitle : value.map { "\($0) bpm" } ?? notSet
         let detail = state.user?.maxHrSource == .estimated
             ? DirectionUnwiredNotice.localized("estimated_from_your_age", locale: locale) : editor.maxHRSourceText
-        return DirectionProfileEdit(id: "maxHR", title: Text("Max heart rate"), value: value == nil ? notSet : editor.maxHRText,
-                                    detail: detail, busy: editor.isWriting(.maxHR), draft: value ?? "",
-                                    allowUnchanged: !editor.canUseMaxHREstimate,
-                                    reset: editor.canUseMaxHREstimate ? Text(verbatim: editor.usesMaxHREstimateTitle) : nil) { text in
+        return DirectionProfileEdit(id: "maxHR", title: Text("Max heart rate"), value: shown,
+                                    detail: outbox.note([.heart], locale: locale) ?? detail, busy: editor.isWriting(.maxHR), draft: patch?.maxHrManual == false ? "" : value ?? "",
+                                    allowUnchanged: !editor.canUseMaxHREstimate || patch != nil,
+                                    reset: editor.canUseMaxHREstimate || patch != nil ? Text(verbatim: editor.usesMaxHREstimateTitle) : nil) { text in
             guard isCurrent() else { return nil }
             let saved: Bool
             if text.isEmpty {
-                saved = await saveForAccount { await editor.useMaxHREstimate() }
+                saved = await saveForAccount(.heart(nil)) { await editor.useMaxHREstimate() }
             } else if let bpm = Int(text), BodySettingsEditor.maxHRRange.contains(bpm) {
-                saved = await saveForAccount { await editor.setMaxHR(bpm) }
+                saved = await saveForAccount(.heart(bpm)) { await editor.setMaxHR(bpm) }
             } else {
                 return String(localized: "RYFT takes a maximum heart rate between 100 and 230\u{00A0}bpm.", locale: locale)
             }
@@ -100,22 +103,24 @@ extension DirectionLiveProfile {
     }
 
     private func sleepNeed(_ editor: BodySettingsEditor, _ isCurrent: @escaping () -> Bool) -> DirectionProfileEdit {
-        let minutes = state.user?.sleepBaseMin
+        let patch = outbox.value(.sleep)?.patch
+        let minutes = patch?.sleepBaseMin ?? state.user?.sleepBaseMin
+        let shown = patch?.sleepBaseManual == false ? editor.usesLearnedTitle : minutes.map { Fmt.duration(minutes: $0) } ?? notSet
         let detail = if editor.sleepBaseSource == .learned || editor.sleepBaseSource == .default {
             DirectionUnwiredNotice.localized("adjusts_as_ryft_learns_your_nights", locale: locale)
         } else { editor.sleepBaseSourceText }
         return DirectionProfileEdit(id: "sleepNeed", title: Text("sleep_need", tableName: "Direction"),
-                                    value: minutes == nil ? notSet : editor.sleepBaseText,
-                                    detail: detail, inputTitle: Text("Minutes"), busy: editor.isWriting(.sleepBase),
-                                    field: .number(.numberPad), draft: String(minutes ?? BodySettingsEditor.defaultSleepBase),
-                                    allowUnchanged: !editor.canUseLearnedBase,
-                                    reset: editor.canUseLearnedBase ? Text(verbatim: editor.usesLearnedTitle) : nil) { text in
+                                    value: shown,
+                                    detail: outbox.note([.sleep], locale: locale) ?? detail, inputTitle: Text("Minutes"), busy: editor.isWriting(.sleepBase),
+                                    field: .number(.numberPad), draft: patch?.sleepBaseManual == false ? "" : String(minutes ?? BodySettingsEditor.defaultSleepBase),
+                                    allowUnchanged: !editor.canUseLearnedBase || patch != nil,
+                                    reset: editor.canUseLearnedBase || patch != nil ? Text(verbatim: editor.usesLearnedTitle) : nil) { text in
             guard isCurrent() else { return nil }
             let saved: Bool
             if text.isEmpty {
-                saved = await saveForAccount { await editor.useLearnedSleepBase() }
+                saved = await saveForAccount(.sleep(nil)) { await editor.useLearnedSleepBase() }
             } else if let value = Int(text), BodySettingsEditor.sleepBaseRange.contains(value) {
-                saved = await saveForAccount { await editor.setSleepBase(value) }
+                saved = await saveForAccount(.sleep(value)) { await editor.setSleepBase(value) }
             } else {
                 return String(localized: "RYFT takes a baseline between 4 and 12\u{00A0}hours.", locale: locale)
             }
@@ -133,10 +138,25 @@ extension DirectionLiveProfile {
         }
     }
 
-    private func saveForAccount(_ save: () async -> Bool) async -> Bool {
+    private func saveForAccount(_ change: ProfileChange, _ save: () async -> Bool) async -> Bool {
         let owner = AccountBinding(env)
         if owner.demo { return await save() }
-        return (try? await env.auth.withBoundAccount(owner, operation: save)) == true
+        let editor = model.bodySettings
+        guard !editor.isBusy else { return false }
+        let held = (change.field == .weight && editor.holdsWeight) || (change.field == .sex && editor.holdsSex)
+        if !held, outbox.shouldQueue(change.field) { return outbox.enqueue(change) }
+        let before = state.user
+        let withdrawal = env.consent.withdrawalRevision
+        if (try? await env.auth.withBoundAccount(owner, operation: save)) == true { return true }
+        guard !held, isCurrent(owner), !Task.isCancelled, let before, withdrawal == env.consent.withdrawalRevision else { return false }
+        // The shared editor exposes only its displayed failure. Never persist a refusal or a held consent draft.
+        let message: String? = switch change.field {
+        case .year: editor.birthYearError
+        case .sex, .weight: editor.bodyDetailsMessage
+        default: editor.error
+        }
+        guard message == SettingsWriteFailure.offline.saveMessage || message == SettingsWriteFailure.noAnswer.saveMessage else { return false }
+        return outbox.enqueue(change, begun: before)
     }
 
     private var notSet: String { String(localized: "Not set", locale: locale) }

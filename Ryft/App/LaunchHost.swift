@@ -34,6 +34,7 @@ struct LaunchHost<Root: View>: View {
         scaledRoot
             .environment(\.directionLaunchCovered, model.coversRoot)
             .environment(\.directionScorePlayback, model.scorePlayback)
+            .environment(\.directionScoreHandoff, model.phase == .handingOff && model.sequence.variant == .reveal && model.ending == .finished)
             .environment(\.launchContentReady, model.readyAction)
             .environment(\.directionWelcomePlayback, model.welcomePlayback)
             .environment(\.launchCoversRoot, model.coversRoot)

@@ -12,6 +12,19 @@ import UIKit
 @MainActor
 @Suite("Direction tokens")
 struct DirectionTokenTests {
+    @Test func controlAndPresentationMotion() throws {
+        #expect(DirectionMotion.quick == Animation.easeOut(duration: 0.25))
+        #expect(DirectionMotion.select == Animation.easeInOut(duration: 0.15))
+        #expect(DirectionMotion.presentation == Animation.easeOut(duration: 0.28))
+        #expect(DirectionMotion.overlay == Animation.easeOut(duration: 0.20))
+        #expect(DirectionMotion.workoutSlide == Animation.easeOut(duration: 0.30))
+        #expect(DirectionMotion.overlay != DirectionMotion.stateSwap)
+        for control in ["DirectionToggleStyle", "DirectionSegmentedSwitch"] {
+            let code = try DirectionSources.file("Ryft/Direction/Components/Controls/\(control).swift").bare
+            #expect(code.contains("DirectionMotion.select"), "\(control)")
+        }
+    }
+
     // MARK: colour
 
     /// handover §1 and the unbound grey; the order is `DirectionColorToken`'s (binding: the specimen strip and the compare script).

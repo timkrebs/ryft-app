@@ -193,7 +193,7 @@ struct JournalNocturneTests {
         #expect(model.errorDetails?.contains("req-journal-1") == true, "\(model.errorDetails ?? "nil")")
         env.connectivityMonitor.update(false)
         await model.save()
-        #expect(model.error == JournalStore.JournalError.offline.errorDescription && model.errorDetails == nil)
+        #expect(model.saved && model.error == nil && model.errorDetails == nil && store.pending(model.day) != nil)
         #expect(api.count("putJournal") == 1, "offline, nothing was sent")
     }
 
@@ -285,7 +285,7 @@ struct JournalNocturneTests {
             try await w.settle()
             let nodes = w.nodes()
             let pill = try #require(nodes.first { $0.identifier == "journal.offlinePill" })
-            #expect(pill.label == "Offline. You can save once you're back online.")
+            #expect(pill.label == "Offline. Your answers are saved on this phone.")
             let firstGroup = try #require(nodes.first { $0.label == "Substances" })
             #expect(pill.frame.maxY <= firstGroup.frame.minY, "over the groups: \(pill.frame) \(firstGroup.frame)")
             #expect(!nodes.contains { $0.label.localizedCaseInsensitiveContains("sync") || $0.label.contains("sent") },
@@ -304,10 +304,10 @@ struct JournalNocturneTests {
         }
     }
 
-    @Test("The pill's words are the store's outbox state: no outbox yet, so Save works once back online; kept answers say so")
+    @Test("The pill's words are the store's outbox state: kept answers say so")
     func offlinePillFollowsTheOutbox() async throws {
         let offline = MockJournalStates.content(.offline)
-        #expect(!offline.keepsOfflineAnswers, "the store keeps no answers offline yet (writes need the network)")
+        #expect(offline.keepsOfflineAnswers)
         #expect(JournalOfflinePill.message(keepsAnswers: false) == "Offline. You can save once you're back online.")
         #expect(JournalOfflinePill.message(keepsAnswers: true) == "Offline. Your answers are saved on this phone.")
         var kept = offline
@@ -325,13 +325,16 @@ struct JournalNocturneTests {
         let state = AppState(env: .test(clock: TestClock(now: .now), online: false))
         state.env.persistence.saveDocument(MockJournal.behaviors, key: JournalStore.behaviorsKey, at: .now)
         let store = JournalStore(env: state.env)
+        let gate = state.env.recoveryGate
         let view = JournalSheet(model: JournalSheetModel(store: store)).previewEnvironment(state).environment(\.locale, Self.english)
+        state.env.recoveryGate = gate
         try await HostedWindow.run(width: Self.width, height: 844, view) { w in
             try await w.settle()
             var nodes = w.nodes()
             #expect(nodes.contains { $0.label == "This day's answers appear once you're online." }, "\(nodes.map(\.label))")
             let retry = try #require(nodes.first { $0.identifier == "journal.offline.retry" })
             #expect(retry.label == "Try again" && retry.frame.height >= 44)
+            #expect(nodes.contains { $0.identifier == "journal.startLocal" && $0.isEnabled })
             #expect(!nodes.contains { $0.identifier == "journal.loading" }, "no outlines")
             #expect(!nodes.contains { $0.identifier == "journal.offlinePill" }, "the line says it; no second notice")
             #expect(nodes.first { $0.identifier == "journal.save" }?.isEnabled == false)

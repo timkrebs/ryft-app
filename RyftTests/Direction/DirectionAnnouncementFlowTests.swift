@@ -68,19 +68,24 @@ struct DirectionAnnouncementFlowTests {
         let launch = DirectionLaunchSequence()
         let options = DirectionLaunchOptions(scenario: sheet == .whatsNew ? .whatsNew : .device, start: .app)
         let store = DirectionScenarioStore(options: options)
+        let playback = DirectionScorePlayback()
         let root = DirectionRoot(store: store, showsQuickAdd: sheet == .quickAdd,
                                  launch: launch, launchClock: clock.clock)
+            .environment(\.directionScorePlayback, playback)
         try await HostedWindow.run(width: 393, height: 852, root) { window in
             try await window.wait("launch appeared") { clock.registrations == 1 }
             #expect(window.host.presentedViewController == nil)
             clock.advance(by: DirectionLaunchPhase.holdEnd)
             try await window.wait("handoff started") { launch.phase == .handoff(1) }
             #expect(window.host.presentedViewController == nil)
+            #expect(!playback.claimed)
             clock.advance(by: DirectionLaunchPhase.end - DirectionLaunchPhase.holdEnd)
             let id = sheet == .whatsNew ? "direction.whatsNew.continue" : "direction.quick.activity"
             try await window.wait("requested sheet appeared after launch") {
                 launch.phase == .finished && window.presentedNodes()?.contains { $0.identifier == id } == true
             }
+            #expect(playback.claimed, "A sheet cannot defer the score entrance until dismissal")
+            #expect(!playback.claim(visible: true, hasScore: true, quiet: false))
         }
     }
 

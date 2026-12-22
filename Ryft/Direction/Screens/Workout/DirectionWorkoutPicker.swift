@@ -41,9 +41,10 @@ struct DirectionWorkoutPicker: View {
             if catalog.showsLoading {
                 loading
             } else {
+                let groups = catalog.pickerResults(query, replacing: replacing?.catalogID)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        results
+                        results(groups)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -51,14 +52,14 @@ struct DirectionWorkoutPicker: View {
                 .scrollDismissesKeyboard(.interactively)
                 if replacing?.canChangePlan == true { planToggle }
                 if replacing == nil {
-                    customRow
+                    customRow(noMatches: groups.isEmpty)
                     if addFailed {
                         Text("workout_add_failed", tableName: "Direction")
                             .directionText(.caption)
                             .foregroundStyle(DirectionColor.muted)
                             .accessibilityIdentifier("direction.workout.addFailed")
                     }
-                    if !matches.isEmpty || !selected.isEmpty { addButton }
+                    if !groups.isEmpty || !selected.isEmpty { addButton }
                 }
             }
         }
@@ -85,8 +86,6 @@ struct DirectionWorkoutPicker: View {
         .directionEffect(.glass, in: Capsule())
     }
 
-    private var matches: [DirectionWorkoutChoice] { catalog.matching(query, excluding: replacing?.catalogID) }
-
     private var planToggle: some View {
         DirectionCard {
             HStack(spacing: 12) {
@@ -103,8 +102,8 @@ struct DirectionWorkoutPicker: View {
         }
     }
 
-    @ViewBuilder private var results: some View {
-        if matches.isEmpty {
+    @ViewBuilder private func results(_ groups: DirectionWorkoutCatalog.PickerResults) -> some View {
+        if groups.isEmpty {
             VStack(spacing: 8) {
                 DirectionIconView(.search, size: 22)
                     .foregroundStyle(DirectionColor.muted)
@@ -120,26 +119,16 @@ struct DirectionWorkoutPicker: View {
             .padding(.horizontal, 20)
             .frame(maxWidth: .infinity, minHeight: 146)
         } else {
-            let priority = replacing != nil || query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? featured : []
-            if !priority.isEmpty {
-                group(replacing == nil ? "workout_recent" : "workout_similar", rows: priority)
+            if !groups.featured.isEmpty {
+                group(replacing == nil ? "workout_recent" : "workout_similar", rows: groups.featured)
             }
-            let rest = matches.filter { row in !priority.contains(where: { $0.id == row.id }) }
-            if !rest.isEmpty { group("workout_all_exercises", rows: rest) }
+            if !groups.remaining.isEmpty { group("workout_all_exercises", rows: groups.remaining) }
         }
     }
 
     private var emptyMessage: LocalizedStringKey {
         if catalog.rows.isEmpty, catalog.offline || catalog.refreshFailed { return "workout_catalog_unavailable" }
         return replacing == nil ? "workout_catalog_empty" : "workout_catalog_no_results"
-    }
-
-    private var featured: [DirectionWorkoutChoice] {
-        if replacing != nil {
-            return matches.compactMap { row in row.similarRank.map { ($0, row) } }
-                .sorted { $0.0 < $1.0 }.prefix(3).map(\.1)
-        }
-        return Array(matches.filter(\.recent).prefix(3))
     }
 
     private func group(_ title: LocalizedStringKey, rows: [DirectionWorkoutChoice]) -> some View {
@@ -184,8 +173,8 @@ struct DirectionWorkoutPicker: View {
         .accessibilityIdentifier("direction.workout.exercise.\(row.id.uuidString)")
     }
 
-    private var customRow: some View {
-        let name = matches.isEmpty ? query.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+    private func customRow(noMatches: Bool) -> some View {
+        let name = noMatches ? query.trimmingCharacters(in: .whitespacesAndNewlines) : ""
         return Button(action: custom) {
             DirectionWorkoutRow(icon: .plus, title: Text("workout_custom", tableName: "Direction"),
                                 detail: name.isEmpty ? nil : Text(String(name)), trailing: .right, height: name.isEmpty ? 62 : 57)

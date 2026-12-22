@@ -38211,6 +38211,262 @@
         }
       }
     },
+    "logOut.loss.activities" : {
+      "comment" : "Log out, the list of unsent data: activities and nights saved on this iPhone. 1: how many.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld activity or night"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld activities or nights"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Aktivität oder Nacht"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Aktivitäten oder Nächte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "logOut.loss.checkins" : {
+      "comment" : "Log out, the list of unsent data: morning check-ins waiting to be sent. 1: how many.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld check-in"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld check-ins"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Check-in"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Check-ins"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "logOut.loss.edits" : {
+      "comment" : "Log out, the list of unsent data: journal days, profile changes and how hard a workout felt, kept here for later. 1: how many.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld change to your journal, profile or workout ratings"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld changes to your journal, profile or workout ratings"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Änderung an Journal, Profil oder Trainingsbewertungen"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Änderungen an Journal, Profil oder Trainingsbewertungen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "logOut.loss.intro" : {
+      "comment" : "Log out with several kinds of unsent data: the line above the list.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This hasn't reached RYFT yet:"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist noch nicht bei RYFT angekommen:"
+          }
+        }
+      }
+    },
+    "logOut.loss.intro.offline" : {
+      "comment" : "Log out offline with several kinds of unsent data: the line above the list (Send first isn't offered).",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This hasn't reached RYFT yet, and you're offline:"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist noch nicht bei RYFT angekommen und du bist offline:"
+          }
+        }
+      }
+    },
+    "logOut.loss.openWorkout" : {
+      "comment" : "Log out, the list of unsent data: the strength workout being logged right now. 1: how many (almost always 1).",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld workout in progress"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld workouts in progress"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld laufendes Training"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld laufende Trainings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "logOut.loss.outro" : {
+      "comment" : "Log out with several kinds of unsent data: the line under the list.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logging out deletes all of it from this iPhone."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Abmelden wird das alles von diesem iPhone gelöscht."
+          }
+        }
+      }
+    },
+    "logOut.loss.workouts" : {
+      "comment" : "Log out, the list of unsent data: finished strength workouts not at RYFT yet. 1: how many.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld workout"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld workouts"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Training"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Trainings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Low" : {
       "comment" : "Label for the \"Low\" band.",
       "isCommentAutoGenerated" : true,

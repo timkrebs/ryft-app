@@ -25,7 +25,7 @@ struct DirectionLiveGate: View {
                         .id(step)
                         .transition(.directionOnboarding(back: model.firstRunReturnPath.count > 1, reduceMotion: reduceMotion))
                 }
-                .animation(Theme.Motion.respecting(reduceMotion, Theme.Motion.quick), value: model.flowStep)
+                .animation(reduceMotion ? nil : DirectionMotion.quick, value: model.flowStep)
             }
         case .step(let step, let model, _):
             if model.ownsCurrentAccount {

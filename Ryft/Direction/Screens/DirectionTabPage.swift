@@ -18,7 +18,6 @@ extension View {
 struct DirectionTabPage<Content: View>: View {
     private let status: DirectionSyncStatus?
     private let tab: DirectionTab
-    @Environment(\.directionPullProgress) private var pull
     @Environment(\.directionSyncHeader) private var syncHeader
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
@@ -54,12 +53,7 @@ struct DirectionTabPage<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 DirectionWordmarkView()
-                    .overlay(alignment: .bottomLeading) {
-                        Capsule().fill(DirectionColor.recovery)
-                            .frame(height: 2)
-                            .scaleEffect(x: pull, anchor: .leading)
-                            .offset(y: 5)
-                    }
+                    .overlay(alignment: .bottomLeading) { DirectionPullStroke().offset(y: 5) }
                     .accessibilityHidden(true)
                 Spacer()
                 DirectionProfileAvatar()
@@ -81,6 +75,16 @@ struct DirectionTabPage<Content: View>: View {
         }
         .padding(.leading, DirectionTodayMetrics.titleInset)
         .frame(minHeight: DirectionTodayMetrics.headerHeight, alignment: .topLeading)
+    }
+}
+
+struct DirectionPullStroke: View {
+    @Environment(\.directionPullProgress) private var pull
+
+    var body: some View {
+        Capsule().fill(DirectionColor.recovery)
+            .frame(height: 2)
+            .scaleEffect(x: pull?.fraction ?? 0, anchor: .leading)
     }
 }
 

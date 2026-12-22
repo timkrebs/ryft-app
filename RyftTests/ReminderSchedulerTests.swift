@@ -516,6 +516,8 @@ struct ReminderJournalTests {
     /// A rig at `hour` today whose journal is live with habits on.
     private func liveRig(at hour: Int) async -> ReminderRig {
         let rig = ReminderRig(at: at(hour), calendar: local)
+        // This rig constructs AppEnvironment directly, without ScreenModels to supply confirmed consent.
+        rig.env.recoveryGate = { _ in nil }
         rig.scheduler.connect(journal: rig.journal)
         await rig.journal.load()
         #expect(rig.journal.isLive && !rig.journal.enabledBehaviors.isEmpty)
@@ -548,6 +550,23 @@ struct ReminderJournalTests {
         rig.scheduler.reschedule(.appActive)
         await rig.afterDebounce()
         #expect(rig.ids(.journal).isEmpty)
+    }
+
+    @Test("Starting a local entry leaves yesterday's reminder scheduled until explicit Save")
+    func startingLocalEntryKeepsReminder() async throws {
+        let rig = await liveRig(at: 8)
+        rig.env.connectivityMonitor.update(false)
+        let date = day(-1)
+        let reminder = "journal.\(date)"
+        await rig.scheduler.rescheduleNow()
+        let editor = JournalSheetModel(store: rig.journal, day: date)
+        try #require(editor.canStartLocalEntry)
+        editor.startLocalEntry()
+        editor.set(MockJournal.sauna, on: true)
+        await rig.scheduler.rescheduleNow()
+        #expect(rig.ids(.journal).contains(reminder) && rig.journal.cachedDay(date) == nil)
+        #expect(await editor.save())
+        #expect(!rig.ids(.journal).contains(reminder) && rig.api.count("putJournal") == 0)
     }
 
     @Test("Saving yesterday takes its reminder off iOS in the same turn, before any pass")

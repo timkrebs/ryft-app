@@ -80,12 +80,11 @@ struct DirectionSkeletonCards: View {
     let height: CGFloat
     let screen: DirectionLoadingScreen
     @Environment(\.directionOpen) private var open
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var loadingMotion = DirectionLoadingMotion()
     @Environment(\.directionLoading) private var loading
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .largeTitle) private var todayScoreHeight = DirectionTodayMetrics.scoreHeight
-    @State private var shimmer = false
-    private var animates: Bool { !reduceMotion && loading.animatesPlaceholders }
+    private var animates: Bool { loading.animatesPlaceholders && !loadingMotion.paused }
     private var todayScorePair: Bool { screen == .today && cards.count == 2 }
     private var stacked: Bool { todayScorePair && typeSize.isAccessibilitySize }
     private var cardHeight: CGFloat { todayScorePair ? max(height, todayScoreHeight) : height }
@@ -116,8 +115,8 @@ struct DirectionSkeletonCards: View {
                     .frame(width: width, height: cardHeight)
                     let paint = marks.overlay {
                         if animates {
-                            LinearGradient(colors: [.clear, DirectionColor.hairline, .clear], startPoint: .leading, endPoint: .trailing)
-                                .offset(x: shimmer ? width : -width).mask(marks)
+                            DirectionSkeletonSweep(width: width, repeats: loading.repeatsShimmer)
+                                .mask(marks)
                         }
                     }
                     .background(card.ground ? DirectionColor.hairline : DirectionColor.pure)
@@ -140,14 +139,25 @@ struct DirectionSkeletonCards: View {
             }
         }
         .frame(height: stacked ? 2 * cardHeight + DirectionSpacing.cardGap : cardHeight)
-        .task(id: animates) {
-            shimmer = false
-            if animates {
+    }
+}
+
+/// Removing the overlay ends its repeating animation. A newly visible card starts at the leading edge.
+private struct DirectionSkeletonSweep: View {
+    let width: CGFloat
+    let repeats: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shimmer = false
+
+    var body: some View {
+        LinearGradient(colors: [.clear, DirectionColor.hairline, .clear], startPoint: .leading, endPoint: .trailing)
+            .offset(x: shimmer ? width : -width)
+            .onAppear {
                 let sweep = Animation.linear(duration: DirectionStateMetrics.shimmerSeconds)
-                let shimmerAnimation = loading.repeatsShimmer ? sweep.repeatForever(autoreverses: false) : sweep
-                withAnimation(reduceMotion ? nil : shimmerAnimation) { shimmer = true }
+                let animation = repeats ? sweep.repeatForever(autoreverses: false) : sweep
+                withAnimation(reduceMotion ? nil : animation) { shimmer = true }
             }
-        }
+            .onDisappear { shimmer = false }
     }
 }
 

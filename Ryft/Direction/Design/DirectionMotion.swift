@@ -3,8 +3,12 @@ import SwiftUI
 /// Motion tokens from screens.md §0.5.
 enum DirectionMotion {
     static let select = Animation.easeInOut(duration: 0.15)
+    static let presentation = Animation.easeOut(duration: 0.28)
+    static let overlay = Animation.easeOut(duration: 0.20)
+    static let workoutSlide = Animation.easeOut(duration: 0.30)
     static let stateSwap = Animation.easeInOut(duration: 0.2)
-    static let banner = Animation.easeOut(duration: 0.25)
+    static let quick = Animation.easeOut(duration: 0.25)
+    static let banner = quick
     static let collapse = Animation.easeInOut(duration: 0.25)
 
     /// The banner appearing or leaving, and the cards below it moving: `banner`, or nothing under Reduce Motion
@@ -64,5 +68,22 @@ extension DirectionMotion {
             let end = rings + morph - Double(2 - index) * stagger
             return step(end - wipe, end, time)
         }
+    }
+}
+
+/// Short, user-initiated transitions can also run outside the tab shell (the workout cover).
+struct DirectionInteractionMotion: DynamicProperty {
+    @Environment(\.directionQuietMotion) private var quiet
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    var reduceMotion: Bool { shouldReduce(lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled) }
+
+    func shouldReduce(lowPower: Bool) -> Bool {
+        Self.shouldReduce(quiet: quiet, reduced: reduced, voiceOver: voiceOver, lowPower: lowPower)
+    }
+
+    static func shouldReduce(quiet: Bool, reduced: Bool, voiceOver: Bool, lowPower: Bool) -> Bool {
+        quiet || reduced || voiceOver || lowPower
     }
 }

@@ -36,6 +36,8 @@ struct DirectionJournal: View {
     let count: (UUID, Int) -> Void
     let time: (UUID, Date) -> Void
     let retry: (() -> Void)?
+    let startLocal: (title: String, action: () -> Void)?
+    let draftNotice: String?
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
@@ -44,7 +46,8 @@ struct DirectionJournal: View {
     init(title: String, date: String, rows: [DirectionJournalRow], notice: String?, canSave: Bool, working: Bool,
          close: @escaping () -> Void, showDays: @escaping () -> Void, choose: (() -> Void)?,
          save: @escaping () -> Void, change: @escaping (UUID, Bool) -> Void,
-         count: @escaping (UUID, Int) -> Void, time: @escaping (UUID, Date) -> Void, retry: (() -> Void)?) {
+         count: @escaping (UUID, Int) -> Void, time: @escaping (UUID, Date) -> Void, retry: (() -> Void)?,
+         startLocal: (title: String, action: () -> Void)? = nil, draftNotice: String? = nil) {
         self.title = title
         self.date = date
         self.rows = rows
@@ -59,6 +62,8 @@ struct DirectionJournal: View {
         self.count = count
         self.time = time
         self.retry = retry
+        self.startLocal = startLocal
+        self.draftNotice = draftNotice
     }
 
     var body: some View {
@@ -78,6 +83,12 @@ struct DirectionJournal: View {
                     .padding(.horizontal, DirectionSpacing.titlePadding).padding(.top, 9)
                     .frame(minHeight: 102, alignment: .topLeading)
                     dateChip.padding(.horizontal, DirectionSpacing.cardPadding)
+                    if let draftNotice {
+                        Text(String(draftNotice)).directionText(.caption)
+                            .foregroundStyle(DirectionColor.muted)
+                            .padding(.horizontal, DirectionSpacing.titlePadding)
+                            .padding(.bottom, DirectionSpacing.controlPadding)
+                    }
                     if !rows.isEmpty {
                         DirectionCard {
                             VStack(spacing: 0) {
@@ -105,6 +116,15 @@ struct DirectionJournal: View {
                             if let retry {
                                 DirectionQuietButton("try_again", action: retry)
                                     .accessibilityIdentifier("direction.journal.retry")
+                            }
+                            if let startLocal {
+                                Button(action: startLocal.action) {
+                                    Text(String(startLocal.title)).directionText(.bodyMMedium)
+                                        .frame(minHeight: DirectionHeight.hitArea)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("direction.journal.startLocal")
                             }
                         }.padding(.horizontal, DirectionSpacing.titlePadding)
                             .padding(.top, choose == nil ? 0 : -3)

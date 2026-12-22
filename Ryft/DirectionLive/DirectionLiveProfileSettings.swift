@@ -99,15 +99,16 @@ extension DirectionLiveProfile {
     }
 
     func timeZone(_ owner: AccountBinding) -> DirectionProfileEdit {
-        let draft = model.timezone ?? ""
+        let draft = accountSettings.zone ?? ""
         return DirectionProfileEdit(
-            id: "timeZone", title: Text("Time zone"), value: model.timezone, detail: model.timezoneDetail,
+            id: "timeZone", title: Text("Time zone"), value: accountSettings.zone,
+            detail: outbox.note([.zone], locale: locale) ?? model.timezoneDetail,
             busy: accountSettings.isSaving,
             field: .choices {
                 var zones = Set(TimeZone.knownTimeZoneIdentifiers)
                 if !draft.isEmpty { zones.insert(draft) }
                 return zones.sorted().map { .init(id: $0, title: Text(verbatim: $0)) }
-            }, draft: draft
+            }, draft: draft, allowUnchanged: outbox.value(.zone) != nil
         ) { zone in
             guard isCurrent(owner) else { return nil }
             return await accountSettings.setTimeZone(zone, for: owner)?.saveMessage

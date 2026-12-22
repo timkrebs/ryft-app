@@ -3,21 +3,25 @@ import SwiftUI
 extension EnvironmentValues {
     @Entry var directionLaunchCovered = false
     @Entry var directionScorePlayback: DirectionScorePlayback?
-    @Entry var directionScoresVisible = false
+    /// The natural full-motion fade can start drawing accents while the cover still owns interaction.
+    /// A fixture with its own cover has no launch host.
+    @Entry var directionScoreHandoff: Bool?
+    @Entry var directionScoresReleased = false
     @Entry var directionQuietMotion = false
     @Entry var directionPageVisible = true
     @Entry fileprivate var scorePhase = DirectionScorePhase.still
 }
 
-/// Owned by the launch model. No data or account identity survives a shell replacement.
+/// Owned by the launch model. The first release consumes the opportunity even on another tab,
+/// under a sheet, or before readings arrive. No data or account identity survives a shell replacement.
 @MainActor
 final class DirectionScorePlayback {
     private(set) var claimed = false
 
     func claim(visible: Bool, hasScore: Bool, quiet: Bool) -> Bool {
-        guard visible, hasScore, !claimed else { return false }
+        guard !claimed else { return false }
         claimed = true
-        return !quiet
+        return visible && hasScore && !quiet
     }
 }
 
@@ -25,25 +29,29 @@ private enum DirectionScorePhase { case waiting, reveal, still }
 
 struct DirectionScoreEntrance: ViewModifier {
     @Environment(\.directionScorePlayback) private var playback
-    @Environment(\.directionScoresVisible) private var visible
+    @Environment(\.directionScoresReleased) private var released
+    @Environment(\.directionScoreHandoff) private var handoff
+    @Environment(\.directionPageVisible) private var visible
     @Environment(\.directionQuietMotion) private var quiet
     @Environment(\.directionDetailBackdrop) private var backdrop
     @Environment(\.scenePhase) private var scene
-    @State private var phase = DirectionScorePhase.waiting
+    @State private var phase = DirectionScorePhase.still
     let hasScore: Bool
 
     func body(content: Content) -> some View {
-        let ready = !backdrop && visible && scene == .active && hasScore
-        let alreadyPlayed = phase == .waiting && playback?.claimed == true
+        let eligible = !backdrop && visible && scene == .active && !quiet
         content
-            .environment(\.scorePhase, playback == nil || quiet || backdrop || alreadyPlayed ? .still : phase)
-            .onChange(of: ready, initial: true) { _, ready in
-                guard let playback, phase == .waiting else { return }
-                if playback.claimed {
-                    phase = .still
-                } else if ready {
-                    phase = playback.claim(visible: visible, hasScore: hasScore, quiet: quiet) ? .reveal : .still
+            .environment(\.scorePhase, eligible ? phase : .still)
+            .onChange(of: released, initial: true) { _, released in
+                guard !backdrop, let playback else { return }
+                if !released {
+                    phase = playback.claimed ? .still : .waiting
+                    return
                 }
+                // A page mounted after handoff, including a replacement shell, starts complete.
+                let play = playback.claim(visible: eligible && phase == .waiting, hasScore: hasScore,
+                                          quiet: quiet || handoff == false)
+                phase = play ? .reveal : .still
             }
     }
 }
@@ -51,7 +59,21 @@ struct DirectionScoreEntrance: ViewModifier {
 enum DirectionScoreSlot: Int {
     case recovery, strain, sleep
     var delay: Double { Double(rawValue) * 0.045 }
-    static let duration = 0.65
+}
+
+/// Clip only the plot ink. Its original layout and every reading stay at their final positions.
+private struct DirectionPlotClip: Shape {
+    var progress: CGFloat
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        var ink = rect.insetBy(dx: -12, dy: -12)
+        ink.size.width *= progress
+        return Path(ink)
+    }
 }
 
 private struct DirectionScoreReveal: ViewModifier {
@@ -63,15 +85,14 @@ private struct DirectionScoreReveal: ViewModifier {
 
     func body(content: Content) -> some View {
         let waiting = measured && phase == .waiting && !reduceMotion
-        // Reveal ink in place. Never tween a reading or move a marker through fictitious values.
-        content
-            .opacity(waiting ? 0 : 1)
-            .offset(y: waiting && !plot ? 5 : 0)
-            .mask {
-                Rectangle().padding(-12).scaleEffect(x: waiting && plot ? 0 : 1, anchor: .leading)
+        Group {
+            if plot {
+                content.clipShape(DirectionPlotClip(progress: waiting ? 0 : 1))
+            } else {
+                content.opacity(waiting ? 0 : 1)
             }
-            .animation(reduceMotion ? nil : (phase == .reveal ? .easeOut(duration: DirectionScoreSlot.duration).delay(slot.delay) : nil),
-                       value: phase)
+        }
+        .animation(reduceMotion ? nil : (phase == .reveal ? DirectionGaugeMotion.reveal.delay(slot.delay) : nil), value: phase)
     }
 }
 

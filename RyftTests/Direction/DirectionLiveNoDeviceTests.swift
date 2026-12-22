@@ -392,6 +392,41 @@ struct DirectionLiveNoDeviceTests {
         }
     }
 
+    @Test func offlineRelaunchShowsWaitingAndKeepsSleepLocal() async throws {
+        let flags: [FeatureFlag: Bool] = [.designDirection: true, .recoveryCheckin: true, .activitiesManual: true]
+        let before = DirectionProfileTestRig(flags: flags)
+        before.clock.set(try berlin(9))
+        try setBerlinAccount(before.state, api: before.api)
+        before.env.recoveryGate = { _ in nil }
+        before.env.connectivityMonitor.update(false)
+        let adapter = trackerAdapter(before)
+        let sleep = adapter.makeSleep(day: before.clock.now())
+        sleep.bed = try berlin(1)
+        sleep.wake = try berlin(6)
+        try #require(DirectionLiveAddSleep.save(sleep, quality: .good, isCurrent: { true }))
+        let store = adapter.checkIn
+        let body = RecoveryCheckinPut(bedtime: sleep.bed, wakeTime: sleep.wake, tzOffsetSec: 3600,
+                                      perceivedSleepQuality: 6, perceivedFreshness: 8, soreness: false)
+        try #require(try await store.save(date: store.today, body: body, as: store.owner) == .waiting)
+
+        let after = DirectionProfileTestRig(flags: flags, relaunching: before)
+        try setBerlinAccount(after.state, api: after.api)
+        after.env.connectivityMonitor.update(false)
+        after.env.recoveryGate = { _ in nil }
+        let live = trackerAdapter(after)
+        let today = after.screens.today
+        let read = try #require(live.statusReadID(owner: AccountBinding(after.env), hasTracker: false,
+                                                 today: today, day: store.today, online: false))
+        await live.loadStatus(read, hasTracker: false, today: today, online: false)
+        let readings = try #require(live.readings(day: after.clock.now(), calendar: after.state.pickerDayBoundary.phoneCalendar))
+        #expect(readings.checkIn == .waiting)
+        #expect(live.checkIn.pendingAnswer(for: store.today) == body)
+        let night = try #require(after.env.activities.manualSleep(onDay: sleep.targetDay))
+        #expect(night.localOnly && !night.needsUpload && night.bed == sleep.bed && night.wake == sleep.wake)
+        #expect(after.api.count("recoveryStatus") == 0 && after.api.count("putRecoveryCheckin") == 0)
+        #expect(after.api.count("putManualSleep") == 0)
+    }
+
     @Test func trackerStatusTaskRestartsForAnotherAccountOnTheSameNoNightDay() async throws {
         let rig = DirectionProfileTestRig(flags: [.designDirection: true, .recoveryCheckin: true])
         rig.clock.set(Date(timeIntervalSince1970: 1_797_076_800))
@@ -404,8 +439,9 @@ struct DirectionLiveNoDeviceTests {
         #expect(adapter.noNightToday(today, day: day) == nil)
 
         setTrackerDay(rig, day: day, noNight: true)
-        #expect(adapter.statusReadID(owner: owner, hasTracker: true, today: today, day: day, online: false) == nil)
+        let offline = try #require(adapter.statusReadID(owner: owner, hasTracker: true, today: today, day: day, online: false))
         let first = try #require(adapter.statusReadID(owner: owner, hasTracker: true, today: today, day: day, online: true))
+        #expect(first != offline)
         let hold = RequestHold()
         let api = rig.api
         api.recoveryStatusOverride = noNightStatus(day: day, needsCheckIn: true)

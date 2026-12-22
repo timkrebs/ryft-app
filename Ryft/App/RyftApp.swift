@@ -312,6 +312,7 @@ struct RyftApp: App {
                 // A restore that ended signed out: a start asked for during it doesn't wait for a sign-in.
                 .onChange(of: auth.state) { _, now in
                     if now == .signedOut { WorkoutLauncher.discardPending() }
+                    if now == .signedIn { screens.schedulePendingEdits() }
                 }
                 // A gate the platform reported (a 403 with a code, or X-RYFT-Gate): what's missing now.
                 .onChange(of: APIStatus.shared.gates) { _, _ in
@@ -378,6 +379,7 @@ struct RyftApp: App {
                 }
                 .onChange(of: connectivity.isOnline) { _, online in
                     guard online else { return }
+                    screens.schedulePendingEdits()
                     Task { await coordinator.run(.reconnect) }
                     Task { await screens.recoveryCheckin.load() }
                     Task { await screens.hydration.sync() }
@@ -401,6 +403,7 @@ struct RyftApp: App {
             if phase == .active {
                 // Writes paused at a background completion go on: iOS doesn't suspend the app in the foreground.
                 state.repository.resumeWrites()
+                screens.schedulePendingEdits()
                 (env.flags as? FlagStore)?.applyPending()
                 Task { await screens.hydration.sync() }
                 screens.hydrationHealth?.retryPending()
@@ -531,6 +534,7 @@ struct RyftApp: App {
         // This also creates the platform user and sets its timezone before anything syncs.
         let checkedSince = env.clock.now()
         await screens.onboarding.check()
+        if !Task.isCancelled { screens.schedulePendingEdits() }
         // Behind an enforced invite gate nothing but onboarding answers; this reruns once
         // it's passed (`BootstrapKey.inviteBlocked`). A warning blocks nothing.
         guard !APIStatus.shared.inviteBlocked else { return }

@@ -8,8 +8,12 @@ import Testing
 struct DirectionMotionATests {
     @Test func firstVisibleMeasurementsOnly() {
         let playback = DirectionScorePlayback()
-        #expect(!playback.claim(visible: false, hasScore: true, quiet: false))
-        #expect(!playback.claim(visible: true, hasScore: false, quiet: false))
+        for (visible, hasScore) in [(false, true), (true, false)] {
+            let missed = DirectionScorePlayback()
+            #expect(!missed.claim(visible: visible, hasScore: hasScore, quiet: false))
+            #expect(missed.claimed)
+            #expect(!missed.claim(visible: true, hasScore: true, quiet: false))
+        }
         #expect(playback.claim(visible: true, hasScore: true, quiet: false))
         #expect(!playback.claim(visible: true, hasScore: true, quiet: false))
         let quiet = DirectionScorePlayback()
@@ -18,11 +22,14 @@ struct DirectionMotionATests {
         #expect(DirectionScoreSlot.recovery.delay == 0)
         #expect(DirectionScoreSlot.strain.delay == 0.045)
         #expect(DirectionScoreSlot.sleep.delay == 0.09)
-        #expect((0.6...0.75).contains(DirectionScoreSlot.sleep.delay + DirectionScoreSlot.duration))
+        #expect(DirectionGaugeMotion.reveal == Animation.easeOut(duration: 0.4))
+        #expect(DirectionScoreSlot.sleep.delay + 0.4 < DirectionMotion.Reveal.exit * DirectionMotion.Reveal.timeScale)
     }
 
     @Observable fileprivate final class Cover {
         var up = true
+        var handoff = false
+        var scene = ScenePhase.active
     }
 
     @Test func mountedTodayWaitsForCover() async throws {
@@ -34,8 +41,11 @@ struct DirectionMotionATests {
             try await window.wait("covered Today") { window.nodes().contains { $0.identifier == "direction.today.recovery" } }
             try await window.settle()
             #expect(!playback.claimed)
+            cover.handoff = true
+            try await window.wait("scores start during the handoff") { playback.claimed }
+            #expect(cover.up)
             cover.up = false
-            try await window.wait("cover releases scores") { playback.claimed }
+            cover.handoff = false
             for tab in ["health", "today"] {
                 let button = try #require(window.nodes().first { $0.identifier == "direction.tab." + tab })
                 #expect(button.activate())
@@ -50,8 +60,85 @@ struct DirectionMotionATests {
         let cover: Cover
         var body: some View {
             DirectionRoot(store: store)
-                .environment(\.scenePhase, .active)
+                .environment(\.scenePhase, cover.scene)
+                .environment(\.directionScoreHandoff, cover.handoff)
                 .environment(\.directionLaunchCovered, cover.up)
+        }
+    }
+
+    @Test func inactiveReleasePaintsTheReadingWithoutWaitingForActivation() async throws {
+        let store = DirectionScenarioStore(options: .init(start: .app), comingSoon: [])
+        let playback = DirectionScorePlayback()
+        let cover = Cover()
+        cover.scene = .inactive
+        let root = WithCover(store: store, cover: cover).environment(\.directionScorePlayback, playback)
+        try await HostedWindow.run(width: 393, height: 852, root) { window in
+            try await window.wait("mounted Today") { window.nodes().contains { $0.identifier == "direction.today.recovery" } }
+            cover.up = false
+            try await window.wait("alert consumes the release") { playback.claimed }
+            let tile = try #require(window.nodes().first { $0.identifier == "direction.today.recovery" })
+            let top = tile.frame.minY + DirectionTodayMetrics.scoreTop + DirectionTodayMetrics.scoreTitleSlot
+            let digits = CGRect(x: tile.frame.minX + DirectionSpacing.controlPadding, y: top + 5, width: 65, height: 45)
+            let ink = try #require(WindowPixels(window).box(in: digits) { $0.r > 0.95 && $0.g > 0.95 && $0.b > 0.95 })
+            #expect(ink.width > 20 && ink.height > 15)
+            cover.scene = .active
+            try await window.settle()
+            #expect(!playback.claim(visible: true, hasScore: true, quiet: false))
+        }
+    }
+
+    @Test func sampledGlassFollowsScrollAndRetainsItsPage() async throws {
+        let geometry = DirectionShellGeometry()
+        let origin = CGPoint(x: 10, y: 80)
+        let page = DirectionColor.recovery.frame(height: 40)
+        let sample = DirectionPageSample(geometry: geometry, tab: .today, origin: origin, content: page)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(DirectionColor.pure)
+            .ignoresSafeArea()
+        try await HostedWindow.run(width: 300, height: 300, deviceInsets: .zero, sample) { window in
+            for y in [160, 100, 160] {
+                geometry.pages[.today] = CGRect(x: 10, y: CGFloat(y), width: 100, height: 40)
+                try await window.settle()
+                let ink = try #require(WindowPixels(window).box(in: CGRect(x: 0, y: 0, width: 200, height: 160)) {
+                    $0.g > $0.r + 0.25 && $0.g > $0.b
+                })
+                #expect(abs(ink.minY - (CGFloat(y) - origin.y)) < 1)
+                #expect(abs(ink.width - 100) < 1)
+            }
+        }
+    }
+
+    private struct ScoreLinks: View {
+        @Namespace private var namespace
+        let record: (DirectionRoute, Bool) -> Void
+
+        var body: some View {
+            VStack {
+                ForEach([DirectionRoute.recoveryDetail, .sleepDetail, .trainLoad, .effort, .addSleep]) { route in
+                    DirectionScoreSource(route: route) { activate in
+                        Button(route.rawValue, action: activate).accessibilityIdentifier(route.rawValue)
+                    }
+                }
+            }
+            .environment(\.directionScoreZoom, DirectionScoreZoom(namespace: namespace) { record($0, true) })
+            .environment(\.directionOpen) { record($0, false) }
+        }
+    }
+
+    @Test func fixtureZoomMatchesLiveTrainLoadOnly() async throws {
+        var zoomed: [DirectionRoute] = []
+        var opened: [DirectionRoute] = []
+        let links = ScoreLinks { route, matched in
+            if matched { zoomed.append(route) } else { opened.append(route) }
+        }
+        try await HostedWindow.run(width: 393, height: 852, links) { window in
+            try await window.wait("score buttons") { window.nodes().contains { $0.identifier == DirectionRoute.trainLoad.rawValue } }
+            for route in [DirectionRoute.recoveryDetail, .sleepDetail, .trainLoad, .effort, .addSleep] {
+                let button = try #require(window.nodes().first { $0.identifier == route.rawValue })
+                try #require(button.activate())
+            }
+            #expect(zoomed == [.trainLoad])
+            #expect(opened == [.recoveryDetail, .sleepDetail, .effort, .addSleep])
         }
     }
 

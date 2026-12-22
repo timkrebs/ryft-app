@@ -13,6 +13,7 @@ struct DirectionAppShell: View {
     @Binding var sheet: DirectionShellSheet?
     var launchFinished = true
     @Environment(\.directionLaunchCovered) private var covered
+    @Environment(\.directionScoreHandoff) private var handoff
     @Environment(\.directionScorePlayback) private var scorePlayback
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
@@ -56,7 +57,7 @@ struct DirectionAppShell: View {
                           selection: selection, profile: profile, train: train, workoutStart: workoutStart, runningWorkout: runningWorkout)
             .id(state.generation)
             .environment(\.directionScorePlayback, scorePlayback ?? previewPlayback)
-            .environment(\.directionScoresVisible, launchFinished && !covered)
+            .environment(\.directionScoresReleased, handoff == true || (launchFinished && !covered))
             .environment(\.directionQuietMotion, reduceMotion || voiceOver || lowPower)
             .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
                 lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
@@ -81,7 +82,6 @@ private struct DirectionTabShell: View {
     private var loading: DirectionLoading { state.loading }
     @Binding private var sheet: DirectionShellSheet?
     @Namespace private var scores
-    @Environment(\.directionScoresVisible) private var released
     @Environment(\.directionQuietMotion) private var quiet
     @State private var scoreOrigin: DirectionRoute?
     @State private var shakeRearm = 0
@@ -102,8 +102,7 @@ private struct DirectionTabShell: View {
     @State private var cover: DirectionRoute?
     @State private var loggingOut = false
     @State private var pendingCover: DirectionRoute?
-    @State private var detailBounds: [DirectionTab: [DirectionRoute: CGRect]] = [:]
-    @State private var pageBounds: [DirectionTab: CGRect] = [:]
+    @State private var geometry = DirectionShellGeometry()
     @State private var healthMetric = DirectionFocusMetric.hrv
     @State private var barHeight = DirectionHeight.tabBar
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -143,7 +142,7 @@ private struct DirectionTabShell: View {
                         stack(tab, bottomInset: device.safeAreaInsets.bottom)
                             // The stacks stay mounted behind Fuel, which has no read status of its own.
                             .environment(\.directionShowsReadStatus, active != .fuel)
-                            .onPreferenceChange(DirectionDetailBounds.self) { detailBounds[tab] = $0 }
+                            .onPreferenceChange(DirectionDetailBounds.self) { geometry.details[tab] = $0 }
                             .contentMargins(.bottom, barHeight + DirectionTodayMetrics.tabBottom + DirectionSpacing.cardGap + pillInset,
                                             for: .scrollContent)
                             .scrollDisabled(active != tab)
@@ -172,7 +171,7 @@ private struct DirectionTabShell: View {
                             // Its own NavigationStack: its pages' fixed footers (Open Health) end above the pill too, not
                             // only the scroll content (second review, owner round 2).
                             DirectionProfile(profile: liveProfile, onClose: {
-                                withAnimation(reduceMotion ? nil : .easeOut(duration: DirectionProfileMetrics.closeDuration)) {
+                                withAnimation(reduceMotion ? nil : DirectionMotion.presentation) {
                                     profile?.wrappedValue = false
                                 }
                             })
@@ -225,7 +224,6 @@ private struct DirectionTabShell: View {
                 }
             }
             .fullScreenCover(item: nativeCover, onDismiss: {
-                if scoreOrigin == .effort { scoreOrigin = nil }
                 shakeRearm += 1
                 if loggingOut { actions.logOut() }
                 let choose = afterActivityPicker
@@ -267,7 +265,6 @@ private struct DirectionTabShell: View {
                         cover = nil
                     }
                     .directionPresented()
-                    .directionScoreDestination(scoreOrigin == route, route: route, in: scores)
             }
             .sheet(item: presentedSheet, onDismiss: sheetDismissed) { item in
                 Group {
@@ -317,7 +314,7 @@ private struct DirectionTabShell: View {
 
     private func presentCover(_ route: DirectionRoute?, replacing dismissed: DirectionRoute? = nil) {
         if let page = route ?? dismissed, usesEntryOverlay(page) {
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) { cover = route }
+            withAnimation(reduceMotion ? nil : DirectionMotion.presentation) { cover = route }
         } else {
             withTransaction(\.disablesAnimations, reduceMotion) { cover = route }
         }
@@ -481,9 +478,8 @@ private struct DirectionTabShell: View {
         let zoom = DirectionScoreZoom(namespace: scores) { open($0, from: .today, fromScore: true) }
         return pageContent(tab, isVisible: isVisible)
             .environment(\.directionPageVisible, isVisible)
-            .environment(\.directionScoresVisible, tab == .today && isVisible && released)
             .environment(\.directionScoreZoom, tab == .today ? zoom : nil)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("DirectionShell")) } action: { pageBounds[tab] = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("DirectionShell")) } action: { geometry.pages[tab] = $0 }
             .directionTabScroll(refresh: refresh)
             .task(id: busy ? loading.run : nil) {
                 guard busy else { return }
@@ -569,7 +565,7 @@ private struct DirectionTabShell: View {
     }
 
     private func setWorkoutStart(_ shown: Bool) {
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.20)) { workoutStartPresentation = shown ? UUID() : nil }
+        withAnimation(reduceMotion ? nil : DirectionMotion.overlay) { workoutStartPresentation = shown ? UUID() : nil }
     }
 
     private func leaveActivityPicker(_ action: (() -> Void)? = nil) {
@@ -696,27 +692,36 @@ private struct DirectionTabShell: View {
     // In the Today frame the last card paints above the dock, including its shadow and Quick Add.
     // A taller page scrolls behind the controls. The cutout affects paint only.
     @ViewBuilder private var focusCardCutout: some View {
-        if case .screens = content, !state.screen.usesNoDeviceFrames, state.screen != .busy, active == .today,
-           let todayBounds = pageBounds[.today], !todayBounds.isEmpty {
-            GeometryReader { surface in
-                let dock = surface.frame(in: .named("DirectionShell"))
-                if todayBounds.height <= dock.minY + DirectionTodayMetrics.headerLift + DirectionTodayMetrics.focusDockOverlap {
-                    let bottom = min(todayBounds.maxY, todayBounds.height - DirectionTodayMetrics.headerLift) - dock.minY
-                    let inset = DirectionSpacing.cardPadding
-                    let rect = CGRect(x: todayBounds.minX + inset - dock.minX, y: bottom - DirectionTodayMetrics.focusHeight,
-                                      width: todayBounds.width - 2 * inset, height: DirectionTodayMetrics.focusHeight)
-                    let card = Path(roundedRect: rect, cornerRadius: DirectionRadius.card)
-                    if let edge = detailBounds[.today]?.values.map(\.minX).min() {
-                        // Clip horizontally at the moving destination, including the shadow above the dock.
-                        let visible = CGRect(x: rect.minX, y: rect.minY, width: max(0, edge - dock.minX - rect.minX), height: rect.height)
-                        card.intersection(Path(visible)).fill(DirectionColor.pure)
-                    } else {
-                        card.fill(DirectionColor.pure)
+        if case .screens = content, !state.screen.usesNoDeviceFrames, state.screen != .busy, active == .today {
+            DirectionFocusCutout(geometry: geometry)
+        }
+    }
+
+    private struct DirectionFocusCutout: View {
+        let geometry: DirectionShellGeometry
+
+        var body: some View {
+            if let todayBounds = geometry.pages[.today], !todayBounds.isEmpty {
+                GeometryReader { surface in
+                    let dock = surface.frame(in: .named("DirectionShell"))
+                    if todayBounds.height <= dock.minY + DirectionTodayMetrics.headerLift + DirectionTodayMetrics.focusDockOverlap {
+                        let bottom = min(todayBounds.maxY, todayBounds.height - DirectionTodayMetrics.headerLift) - dock.minY
+                        let inset = DirectionSpacing.cardPadding
+                        let rect = CGRect(x: todayBounds.minX + inset - dock.minX, y: bottom - DirectionTodayMetrics.focusHeight,
+                                          width: todayBounds.width - 2 * inset, height: DirectionTodayMetrics.focusHeight)
+                        let card = Path(roundedRect: rect, cornerRadius: DirectionRadius.card)
+                        if let edge = geometry.details[.today]?.values.map(\.minX).min() {
+                            // Clip horizontally at the moving destination, including the shadow above the dock.
+                            let visible = CGRect(x: rect.minX, y: rect.minY, width: max(0, edge - dock.minX - rect.minX), height: rect.height)
+                            card.intersection(Path(visible)).fill(DirectionColor.pure)
+                        } else {
+                            card.fill(DirectionColor.pure)
+                        }
                     }
                 }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
         }
     }
 
@@ -746,29 +751,12 @@ private struct DirectionTabShell: View {
     private func backdrop(width: CGFloat, origin: CGPoint) -> some View {
         DirectionColor.cloud.overlay(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
-                if let bounds = pageBounds[active] {
-                    // The copy lays out like the page, banner included: the same pull hides its "Updating".
-                    pageContent(active)
-                        .environment(\.directionPullTarget, Self.refreshTarget(active))
+                DirectionPageSample(geometry: geometry, tab: active, origin: origin, content: pageContent(active))
+                    .environment(\.directionPullTarget, Self.refreshTarget(active))
+                    .environment(\.directionDetailBackdrop, true)
+                DirectionDetailSamples(geometry: geometry, tab: active, origin: origin, width: width) { route in
+                    statePage(route, visible: false)
                         .environment(\.directionDetailBackdrop, true)
-                        .frame(width: bounds.width)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .offset(x: bounds.minX - origin.x, y: bounds.minY - origin.y)
-                }
-                // During a swipe, each destination covers only its visible part of the sampled surface.
-                ForEach(DirectionRoute.allCases) { route in
-                    if let bounds = detailBounds[active]?[route] {
-                        DirectionColor.cloud
-                            .frame(width: width)
-                            .overlay(alignment: .topLeading) {
-                                statePage(route, visible: false)
-                                    .environment(\.directionDetailBackdrop, true)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .offset(y: bounds.minY - origin.y)
-                            }
-                            .clipped()
-                            .offset(x: bounds.minX - origin.x)
-                    }
                 }
             }
         }
@@ -777,6 +765,57 @@ private struct DirectionTabShell: View {
         .accessibilityElement(children: .ignore)
         .accessibilityHidden(true)
         .allowsHitTesting(false)
+    }
+}
+
+/// Geometry changes on every scroll tick. The tab shell writes these values but never reads them.
+@MainActor
+@Observable
+final class DirectionShellGeometry {
+    var pages: [DirectionTab: CGRect] = [:]
+    var details: [DirectionTab: [DirectionRoute: CGRect]] = [:]
+}
+
+/// Retain the page value across scroll ticks. Only the sampled position under the glass changes.
+struct DirectionPageSample<Content: View>: View {
+    let geometry: DirectionShellGeometry
+    let tab: DirectionTab
+    let origin: CGPoint
+    let content: Content
+
+    var body: some View {
+        if let bounds = geometry.pages[tab] {
+            content
+                .frame(width: bounds.width)
+                .fixedSize(horizontal: false, vertical: true)
+                .offset(x: bounds.minX - origin.x, y: bounds.minY - origin.y)
+        }
+    }
+}
+
+/// During a swipe, each destination covers only its visible part of the sampled surface.
+private struct DirectionDetailSamples<Content: View>: View {
+    let geometry: DirectionShellGeometry
+    let tab: DirectionTab
+    let origin: CGPoint
+    let width: CGFloat
+    @ViewBuilder let content: (DirectionRoute) -> Content
+
+    var body: some View {
+        let details = geometry.details[tab]
+        ForEach(DirectionRoute.allCases) { route in
+            if let bounds = details?[route] {
+                DirectionColor.cloud
+                    .frame(width: width)
+                    .overlay(alignment: .topLeading) {
+                        content(route)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .offset(y: bounds.minY - origin.y)
+                    }
+                    .clipped()
+                    .offset(x: bounds.minX - origin.x)
+            }
+        }
     }
 }
 

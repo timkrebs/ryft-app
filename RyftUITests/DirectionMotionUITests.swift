@@ -25,6 +25,38 @@ final class DirectionMotionUITests: XCTestCase {
         XCTAssertTrue(back.wait(for: \.isHittable, toEqual: true, timeout: 5))
     }
 
+    func testDemoTabsAndTrainScroll() throws {
+        continueAfterFailure = false
+        let app = launchDemo(extra: ["-RyftDirection", "1", "-RyftFrameLog", "YES", "-RyftFlags", "train.enabled",
+                                     "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"])
+        let recovery = app.scrollViews.buttons["direction.today.recovery"].firstMatch
+        XCTAssertTrue(recovery.waitForExistence(timeout: 20))
+        for name in ["train", "health", "today"] {
+            let tab = app.buttons["direction.tab." + name].firstMatch
+            XCTAssertTrue(tab.waitForExistence(timeout: 10))
+            tab.tap()
+            XCTAssertTrue(tab.wait(for: \.isSelected, toEqual: true, timeout: 10))
+            if name == "train" {
+                let load = app.scrollViews.buttons["direction.train.strain"].firstMatch
+                XCTAssertTrue(load.waitForExistence(timeout: 10))
+                let start = load.frame.minY
+                app.swipeUp(velocity: .fast)
+                XCTAssertLessThan(load.frame.minY, start - 100)
+                app.swipeDown(velocity: .fast)
+                XCTAssertEqual(load.frame.minY, start, accuracy: 3)
+            }
+        }
+        // A real tap must reach the card again after the hidden stacks have scrolled.
+        let card = app.scrollViews.buttons["direction.today.recovery"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        let frame = card.frame
+        let center = CGPoint(x: frame.midX, y: frame.midY)
+        XCTAssertTrue(app.frame.contains(center))
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: center.x, dy: center.y)).tap()
+        let back = app.scrollViews.buttons["Back"].firstMatch
+        XCTAssertTrue(back.wait(for: \.isHittable, toEqual: true, timeout: 10))
+    }
+
     func testChartAcceptsTapAndScrub() throws {
         continueAfterFailure = false
         let app = launchDemo(extra: ["-RyftDirection", "1", "-RyftTab", "insights",

@@ -80,7 +80,7 @@ struct DirectionLiveJournalPage: View {
     @State private var page: Page = .entry
     @State private var choosingDay = false
     @Environment(\.directionFinishEntry) private var finish
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var motion = DirectionInteractionMotion()
     @Environment(\.locale) private var locale
 
     init(adapter: DirectionLiveJournal, model: JournalSheetModel? = nil, isCurrentAccount: @escaping () -> Bool) {
@@ -133,7 +133,11 @@ struct DirectionLiveJournalPage: View {
                          close: closeDraft, showDays: { setDayChooser(open: true) },
                          choose: model.phase == .offline ? nil : { show(.settings) }, save: { save() },
                          change: { if current { model.set($0, on: $1) } }, count: { if current { model.set($0, count: $1) } },
-                         time: { if current { model.set($0, time: DirectionLiveJournal.timeValue($1)) } }, retry: retry)
+                         time: { if current { model.set($0, time: DirectionLiveJournal.timeValue($1)) } }, retry: retry,
+                         startLocal: localAction, draftNotice: model.startedLocally ? JournalSheetModel.localNotice(locale) : nil)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                JournalReviewLink(store: model.store, onClose: model.reviewClosed)
+            }
             .task(id: model.isOnline) {
                 guard current else { return }
                 model.connectionChanged(online: model.isOnline)
@@ -157,34 +161,48 @@ struct DirectionLiveJournalPage: View {
 
     private func setDayChooser(open: Bool) {
         guard current else { return }
-        withAnimation(reduceMotion ? nil : .easeOut(duration: open ? 0.30 : 0.20)) { choosingDay = open }
+        let reduceMotion = motion.reduceMotion
+        withAnimation(reduceMotion ? nil : (open ? DirectionMotion.presentation : DirectionMotion.overlay)) { choosingDay = open }
+    }
+
+    private var localAction: (title: String, action: () -> Void)? {
+        guard current, model.canStartLocalEntry else { return nil }
+        return (JournalSheetModel.startTitle(locale), { if current { model.startLocalEntry() } })
     }
 
     private var offline: Bool { !model.isOnline }
-    private var canSave: Bool { model.editable && model.phase == .ready && !model.isSaving && !offline }
+    private var canSave: Bool { model.editable && !model.conflict && model.phase == .ready && !model.isSaving
+        && (!offline || model.keepsOfflineAnswers) }
 
     private var retry: (() -> Void)? {
         switch model.phase {
         case .failed, .offline: return { Task { if current { await model.retry() } } }
-        case .ready where model.error != nil && canSave: return { save(duration: 0.20) }
+        case .ready where model.error != nil && canSave: return { save(animation: DirectionMotion.overlay) }
         default: return nil
         }
     }
 
-    private func save(duration: Double = 0.28) {
+    private func save(animation: Animation = DirectionMotion.presentation) {
         Task {
-            if current, canSave, await model.save(), current { show(.effects, duration: duration) }
+            if current, canSave, await model.save(), current { show(.effects, animation: animation) }
         }
     }
 
     private var notice: String? {
+        if model.conflict { return model.conflictMessage(locale) }
         if let reason = model.readOnlyReason { return reason }
+        if model.startedLocally, model.error == nil { return nil }
+        if model.phase == .ready, offline, model.keepsOfflineAnswers, model.error == nil {
+            return locale.language.languageCode?.identifier == "de"
+                ? "Offline. Gespeicherte Antworten werden synchronisiert, sobald du wieder online bist."
+                : "Offline. Saved answers will sync when you’re back online."
+        }
         let key: String? = switch model.phase {
         case .offline: "journal_day_offline"
         case .failed: "couldn_t_load_this_page"
         case .loading: "live_loading"
         case .noHabits: "journal_no_habits"
-        case .ready: offline ? "journal_save_offline" : model.error == nil ? nil : "journal_save_failed"
+        case .ready: model.error != nil ? "journal_save_failed" : offline ? "journal_save_offline" : nil
         }
         return key.map { DirectionUnwiredNotice.localized($0, locale: locale) }
     }
@@ -221,9 +239,10 @@ struct DirectionLiveJournalPage: View {
         return .init(id: impact.id, name: impact.name, subtitle: subtitle, delta: delta, locked: locked)
     }
 
-    private func show(_ destination: Page, duration: Double = 0.28) {
+    private func show(_ destination: Page, animation: Animation = DirectionMotion.presentation) {
         guard current else { return }
-        withAnimation(reduceMotion ? nil : .easeOut(duration: duration)) { page = destination }
+        let reduceMotion = motion.reduceMotion
+        withAnimation(reduceMotion ? nil : animation) { page = destination }
     }
 
     private func closeDraft() {
@@ -244,7 +263,10 @@ struct DirectionLiveJournalSettings: View {
     private var notifications: NotificationSettingsViewModel { adapter.notifications }
 
     var body: some View {
-        if current { DirectionJournalSettings(input: input, close: close) }
+        if current {
+            DirectionJournalSettings(input: input, close: close)
+                .safeAreaInset(edge: .top, spacing: 0) { JournalReviewLink(store: store) }
+        }
     }
 
     private var input: DirectionJournalSettingsInput {
@@ -268,7 +290,7 @@ struct DirectionLiveJournalSettings: View {
         let limit = store.behaviors.count { $0.isCustom } >= AddBehaviorSheet.maxOwn ? AddBehaviorSheet.maxOwn : nil
         return .init(habits: habits, kinds: kinds, categories: categories, defaultCategory: BehaviorCategory.lifestyle.rawValue,
                      reminderOn: reminder, reminderTime: time, limit: limit,
-                     notice: failure, isValid: AddBehaviorSheet.isValid(name:), add: add, delete: delete, load: {
+                     notice: failure ?? store.habitNotice(locale), isValid: AddBehaviorSheet.isValid(name:), add: add, delete: delete, load: {
             if current { await store.load() }
         })
     }

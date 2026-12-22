@@ -34,6 +34,28 @@ struct DirectionPullToRefreshTests {
         #expect(await pull.value)
     }
 
+    @Test func pullStrokeTracksOneReferenceAndClears() async throws {
+        let progress = DirectionPullProgress()
+        let stroke = DirectionPullStroke()
+            .environment(\.directionPullProgress, progress)
+            .frame(width: 100)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(DirectionColor.pure)
+            .ignoresSafeArea()
+        try await HostedWindow.run(width: 300, height: 300, stroke) { window in
+            @MainActor func painted(_ x: CGFloat) throws -> Bool {
+                let rgb = try #require(window.pixel(at: CGPoint(x: x, y: 150)))
+                return rgb.g > rgb.r + 0.25 && rgb.g > rgb.b
+            }
+            for (fraction, leading, trailing) in [(0.0, false, false), (0.5, true, false), (1.0, true, true), (0.0, false, false)] {
+                progress.fraction = fraction
+                try await window.settle()
+                #expect(try painted(125) == leading)
+                #expect(try painted(175) == trailing)
+            }
+        }
+    }
+
     @Test func todayInstallsTheSystemRefreshControl() async throws {
         try await HostedWindow.run(width: 393, height: 852, Page()) { window in
             try await window.wait("Today scroll view") { window.pageScrollView() != nil }

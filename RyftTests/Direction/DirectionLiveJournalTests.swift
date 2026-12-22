@@ -92,6 +92,7 @@ struct DirectionLiveJournalTests {
 
     @Test func controlsKeepTheSameEntriesAsTheFlagOffModel() async throws {
         let rig = DirectionProfileTestRig(flags: [.designDirection: true])
+        rig.env.recoveryGate = { _ in nil }
         let adapter = DirectionLiveJournal(store: rig.screens.journal, notifications: rig.screens.profileNotifications)
         await adapter.store.load()
         let live = adapter.makeModel()
@@ -124,13 +125,14 @@ struct DirectionLiveJournalTests {
 
     @Test func offlineJournalKeepsTheDraftAndDoesNotSendOnReconnectOrAccountSwitch() async throws {
         let rig = DirectionProfileTestRig(flags: [.designDirection: true])
+        rig.env.recoveryGate = { _ in nil }
         let adapter = DirectionLiveJournal(store: rig.screens.journal, notifications: rig.screens.profileNotifications)
         let a = AccountBinding(rig.env)
         let model = adapter.makeModel()
         await model.load()
         let count = try #require(model.groups.flatMap(\.rows).first { $0.id == MockJournal.drinks })
         let increase = String(localized: "journal_more", table: "Direction", locale: rig.locale)
-        let offline = String(localized: "journal_save_offline", table: "Direction", locale: rig.locale)
+        let offline = "Offline. Saved answers will sync when you’re back online."
         let original = (count.on ? count.count : 0).formatted()
         let edited = (count.on ? count.count + 1 : 1).formatted()
         let page = rig.hosting(DirectionLiveJournalPage(adapter: adapter, isCurrentAccount: { adapter.isCurrent(a) }).directionPresented())
@@ -141,15 +143,15 @@ struct DirectionLiveJournalTests {
             }
             try await window.wait("the journal count is loaded") { showsCount(original) }
             rig.env.connectivityMonitor.update(false)
-            try await window.wait("the journal shows that saving needs a connection") { window.node(offline, exactly: true) != nil }
+            try await window.wait("the journal explains offline saving") { window.node(offline, exactly: true) != nil }
             try #require(window.node(increase, exactly: true)?.activate() == true)
             try await window.wait("the edited count is shown") { showsCount(edited) }
             if let scroll = window.pageScrollView() {
                 let bottom = scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom
                 scroll.setContentOffset(CGPoint(x: 0, y: max(0, bottom)), animated: false)
             }
-            try await window.wait("Save is disabled") {
-                node("save", in: window)?.isEnabled == false
+            try await window.wait("Save is available") {
+                node("save", in: window)?.isEnabled == true
             }
             #expect(rig.api.count("putJournal") == 0)
 
@@ -180,6 +182,7 @@ struct DirectionLiveJournalTests {
 
     @Test func anUnloadedOfflineDayShowsRetryWithoutHabitsOrSave() async throws {
         let rig = DirectionProfileTestRig(flags: [.designDirection: true])
+        rig.env.recoveryGate = { _ in nil }
         let adapter = DirectionLiveJournal(store: rig.screens.journal, notifications: rig.screens.profileNotifications)
         adapter.store.seedForPreview(behaviors: MockJournal.behaviors)
         rig.env.connectivityMonitor.update(false)
@@ -189,12 +192,18 @@ struct DirectionLiveJournalTests {
             #expect(window.node("This day’s journal entries aren’t on this iPhone yet.", exactly: true) != nil)
             #expect(node("save", in: window)?.isEnabled == false && node("choose", in: window) == nil)
             #expect(!window.nodes().contains { $0.label == MockJournal.behaviors.first?.name })
+            let start = try #require(node("startLocal", in: window))
+            #expect(start.label == "Start local entry")
+            try #require(start.activate())
+            try await window.wait("local editor") { model.startedLocally && node("save", in: window)?.isEnabled == true }
+            #expect(adapter.store.cachedDay(model.day) == nil && rig.api.count("putJournal") == 0)
         }
     }
 
     @Test(arguments: [false, true])
     func saveErrorWhileOnlineShowsRetryAndResendsTheSameDraft(transportOffline: Bool) async throws {
         let rig = DirectionProfileTestRig(flags: [.designDirection: true])
+        rig.env.recoveryGate = { _ in nil }
         let adapter = DirectionLiveJournal(store: rig.screens.journal, notifications: rig.screens.profileNotifications)
         let model = adapter.makeModel()
         await model.load()
@@ -205,6 +214,13 @@ struct DirectionLiveJournalTests {
         rig.api.faults["putJournal"] = .init(transportOffline ? .offline : .status(422, retryAfter: nil), times: 1)
         try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, page(adapter, model: model, rig: rig)) { window in
             try #require(node("save", in: window)?.activate() == true)
+            if transportOffline {
+                try await window.wait("saved locally") { model.saved && adapter.store.pending(day) != nil }
+                #expect(rig.api.count("putJournal") == 1)
+                await adapter.store.flush()
+                #expect(rig.api.journalPuts[day] == draft)
+                return
+            }
             let notice = DirectionUnwiredNotice.localized("journal_save_failed", locale: rig.locale)
             try await window.wait("save failed") { model.error != nil }
             #expect(model.isOnline && !model.errorIsOffline)
@@ -224,6 +240,7 @@ struct DirectionLiveJournalTests {
 
     @Test func refusedJournalSaveKeepsTheAnswersForAnExplicitRetry() async throws {
         let rig = DirectionProfileTestRig(flags: [.designDirection: true])
+        rig.env.recoveryGate = { _ in nil }
         let adapter = DirectionLiveJournal(store: rig.screens.journal, notifications: rig.screens.profileNotifications)
         let model = adapter.makeModel()
         await model.load()
@@ -239,16 +256,17 @@ struct DirectionLiveJournalTests {
         #expect(rig.api.count("putJournal") == 2 && rig.api.journalPuts[model.day] == draft)
     }
 
-    @Test func flagOffJournalKeepsItsExistingOfflineBehavior() async throws {
+    @Test func flagOffJournalAlsoStagesConfirmedDays() async throws {
         let rig = DirectionProfileTestRig(flags: [.designDirection: false])
+        rig.env.recoveryGate = { _ in nil }
         let store = rig.screens.journal
         let model = JournalSheetModel(store: store)
         await model.load()
         let row = try #require(model.groups.flatMap(\.rows).first)
         model.set(row.id, on: !row.on)
         rig.env.connectivityMonitor.update(false)
-        #expect(!(await model.save()))
-        #expect(!model.keepsOfflineAnswers && model.isDirty && model.error != nil)
+        #expect(await model.save())
+        #expect(model.keepsOfflineAnswers && !model.isDirty && store.pending(model.day) != nil)
         #expect(rig.api.count("putJournal") == 0)
     }
 

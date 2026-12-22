@@ -95,6 +95,49 @@ final class JournalSheetModel {
     private(set) var pendingDiscard: Discard?
     /// Every change of a row counts here: a read that answers after one doesn't rebuild over it.
     private var edits = 0
+    private var baseline: JournalDay?
+    private var draftID: UUID?
+
+    private(set) var startedLocally = false
+
+    var canStartLocalEntry: Bool {
+        isCurrent && phase == .offline && !isSaving && store.canStartLocalEntry(day)
+    }
+
+    func startLocalEntry() {
+        guard canStartLocalEntry else { return }
+        do {
+            try store.startLocalEntry(day)
+            edits += 1
+            clearError()
+            rebuild()
+        } catch {
+            self.error = JournalStore.JournalError.offline.localizedDescription
+        }
+    }
+
+    static func startTitle(_ locale: Locale) -> String {
+        locale.language.languageCode?.identifier == "de" ? "Lokalen Eintrag beginnen" : "Start local entry"
+    }
+
+    static func localNotice(_ locale: Locale) -> String {
+        locale.language.languageCode?.identifier == "de"
+            ? "Lokaler Entwurf. Aus bedeutet Nein. Vor dem Synchronisieren prüft RYFT, ob bereits Antworten vorliegen."
+            : "Local draft. Off means no. RYFT will check for existing answers before syncing."
+    }
+
+    var conflict: Bool {
+        if startedLocally { return store.draft(day)?.id != draftID || store.pending(day) != nil }
+        return store.pending(day)?.conflict == true || (isDirty && baseline.map { base in
+            store.cachedDay(day).map { !$0.matchesAnswers(base) } ?? true
+        } == true)
+    }
+
+    func conflictMessage(_ locale: Locale) -> String {
+        locale.language.languageCode?.identifier == "de"
+            ? "Dieser Tag konnte nicht synchronisiert werden. Deine Antworten bleiben auf diesem iPhone."
+            : "This day couldn’t sync. Your answers are still on this iPhone."
+    }
     /// The shown error is "You're offline…": it goes once the iPhone is back online.
     private(set) var errorIsOffline = false
 
@@ -137,7 +180,8 @@ final class JournalSheetModel {
     var keepsOfflineAnswers: Bool { store.keepsOfflineAnswers }
 
     var readOnlyReason: String? {
-        editable ? nil : String(localized: "This day can't be changed any more.",
+        if conflict { return conflictMessage(.autoupdatingCurrent) }
+        return editable ? nil : String(localized: "This day can't be changed any more.",
                                 comment: "Journal sheet: the selected day is too far back to answer or change (lock glyph).")
     }
 
@@ -180,6 +224,8 @@ final class JournalSheetModel {
 
     /// "Discard": drops the answers and does what waited. True when the sheet should close.
     func discard(_ pending: Discard) async -> Bool {
+        guard staysOnItsSide() else { return true }
+        store.discardDraft(day, id: draftID)
         pendingDiscard = nil
         switch pending {
         case .close:
@@ -211,6 +257,14 @@ final class JournalSheetModel {
         await loadDay(userInitiated: userInitiated)
     }
 
+    /// Applying a decision replaces the shown day only when the editor has no newer work.
+    func reviewClosed() {
+        guard staysOnItsSide(), !isSaving, !isDirty else { return }
+        saved = false
+        clearError()
+        rebuild()
+    }
+
     /// Back from Profile → Journal: the habits chosen there at once, then the day from the platform.
     func habitsChanged() async {
         guard staysOnItsSide() else { return }
@@ -227,7 +281,7 @@ final class JournalSheetModel {
     /// and an answer given while it was on its way stays: the rows aren't rebuilt over it. Neither are they when the account
     /// or side changed meanwhile: the read (or none) isn't this sheet's to show, and the sheet closes.
     private func loadDay(userInitiated: Bool = false) async {
-        guard staysOnItsSide() else { return }
+        guard staysOnItsSide(), !startedLocally else { return }
         let asked = day
         let editsBefore = edits
         isLoading = true
@@ -237,7 +291,7 @@ final class JournalSheetModel {
         isLoading = false
         guard staysOnItsSide() else { return }
         loadFailed = found == nil
-        if edits == editsBefore { rebuild() }
+        if edits == editsBefore && !isDirty { rebuild() }
     }
 
     /// `isCurrent`; when not, the sheet asks to close (`leftItsSide`).
@@ -257,14 +311,19 @@ final class JournalSheetModel {
     /// in first-seen order, rows in the platform's order; values from the day.
     private func rebuild() {
         let journal = store.cachedDay(day)
-        hasDay = journal != nil
-        isDirty = false
-        editable = journal?.editable ?? Self.isEditable(day, yesterday: store.yesterday)
-        let answered = Set(journal?.entries.map(\.behaviorId) ?? [])
+        let draft = store.draft(day)
+        startedLocally = draft?.startedLocally == true
+        hasDay = journal != nil || startedLocally
+        baseline = draft?.base ?? journal
+        draftID = draft?.id
+        isDirty = draft != nil
+        editable = (startedLocally || (journal?.editable ?? true)) && Self.isEditable(day, yesterday: store.yesterday)
+        let entries = draft?.entries ?? journal?.entries ?? []
+        let answered = Set(entries.map(\.behaviorId))
         let shown = store.behaviors.filter { $0.enabled || answered.contains($0.id) }
         var out: [Group] = []
         for b in shown {
-            let e = journal?.entries.first { $0.behaviorId == b.id }
+            let e = entries.first { $0.behaviorId == b.id }
             let row = Row(behavior: b, on: e?.valueBool ?? false, count: e?.valueNum ?? 1,
                           time: e?.valueTime ?? Self.defaultTime)
             if let i = out.firstIndex(where: { $0.category == b.category }) {
@@ -289,19 +348,24 @@ final class JournalSheetModel {
 
     /// Nothing changes on a read-only day or while a save is out (the sheet doesn't take taps then either).
     private func update(_ id: UUID, _ change: (inout Row) -> Void) {
-        guard editable, !isSaving else { return }
+        guard staysOnItsSide(), hasDay, editable, !isSaving, !conflict else { return }
         for g in groups.indices {
             if let r = groups[g].rows.firstIndex(where: { $0.id == id }) { change(&groups[g].rows[r]) }
         }
         edits += 1
         isDirty = true
         saved = false
+        if let baseline {
+            let draft = JournalOutbox.Draft(id: UUID(), base: baseline, entries: put.entries, startedLocally: startedLocally ? true : nil)
+            draftID = draft.id
+            store.keepDraft(draft)
+        }
     }
 
     /// Every row shown, in order.
     var put: JournalPut { JournalPut(entries: groups.flatMap(\.rows).map(\.entry)) }
 
-    /// Sends the day's rows. Only a day that is on this iPhone (an unread one would answer "no" to everything), once at a time;
+    /// Sends only a fetched day or a local entry the user explicitly started, once at a time;
     /// if the selected day changed while it was out, its outcome isn't shown on the new day. True when the day it was asked
     /// for is saved and still selected: the sheet closes.
     @discardableResult
@@ -309,6 +373,7 @@ final class JournalSheetModel {
         guard editable, hasDay, !isSaving else { return false }
         // The rows are another account's (or side's) answers: never sent as this one's.
         guard staysOnItsSide() else { return false }
+        guard !conflict else { return false }
         let asked = day
         let entries = put.entries
         isSaving = true
@@ -318,6 +383,7 @@ final class JournalSheetModel {
             try await saver(asked, entries)
             // Answered after the account or side changed: nothing is rebuilt from the other side's journal.
             guard staysOnItsSide(), asked == day else { return false }
+            store.discardDraft(day, id: draftID)
             saved = true
             rebuild()
             store.analytics.track(.featureUsed(.journalSaved))

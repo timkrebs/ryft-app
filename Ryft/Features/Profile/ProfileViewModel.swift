@@ -54,6 +54,10 @@ final class ProfileViewModel {
         // A Check with RYFT that brought no word is the side's: Demo data switched either way, a sign-out or another account
         // forgets it with the other account-state forgetters (security review round 4).
         state.forgetsAccountState { [weak self] in self?.forgetConsentCheck() }
+        // What a log-out would delete that this model can see by itself (D1): the activities and nights, and Train's
+        // workouts. The app adds the check-in's outbox and the edits kept for later (`ScreenModels`).
+        logOutGuard.add(.activities(state.env))
+        if let train { logOutGuard.add(contentsOf: LogOutSource.workouts(train.sync)) }
     }
 
     private var env: AppEnvironment { state.env }
@@ -167,9 +171,40 @@ final class ProfileViewModel {
     /// pill is held then too; the model doesn't count on its view ("Log out anyway" in a dialog shown before the hold).
     func logOut() async {
         guard !withdrawingConsent, !loggingOut else { return }
+        let shown = logOutLoss
+        guard shown.unreadable.isEmpty else { return }
+        _ = await finishLogOut(discarding: shown, owner: logOutOwner)
+    }
+
+    @ObservationIgnored weak var logOutPush: PushRegistrar?
+
+    /// Send first permits an empty snapshot only. Explicit discard permits exactly the warning
+    /// the user accepted, or less. Check again after push unregister while the session is intact.
+    private func finishLogOut(discarding shown: LogOutLoss, owner: AccountBinding) async
+        -> (outcome: SendFirstOutcome, more: LogOutLoss?) {
+        guard owner.account != nil, owner.isCurrent(in: env) else { return (.accountChanged, nil) }
+        guard !withdrawingConsent, !loggingOut, !auth.isLeaving, !auth.isDeletingAccount else { return (.held, nil) }
         loggingOut = true
         defer { loggingOut = false }
-        await auth.signOut()
+        var more: LogOutLoss?
+        let left = await auth.signOut(reason: .user) {
+            guard owner.isCurrent(in: self.env), !self.withdrawingConsent, !self.auth.isDeletingAccount else { return false }
+            let latest = self.logOutLoss
+            guard !latest.exceeds(shown) else {
+                more = latest
+                return false
+            }
+            return true
+        }
+        if left { return (.loggedOut, nil) }
+        guard owner.isCurrent(in: env) else { return (.accountChanged, nil) }
+        // Unregister already ran. Restore through the normal permission and account gates.
+        Task { [weak self] in
+            guard let self, owner.isCurrent(in: env), !auth.isLeaving, !auth.isDeletingAccount else { return }
+            await logOutPush?.refresh()
+        }
+        if let more { return (.unsent(more.total), more) }
+        return (.held, nil)
     }
 
     /// From Log out until the session is gone. The sign-out first deletes the push registration while the session still
@@ -190,25 +225,42 @@ final class ProfileViewModel {
     /// Log out's decision: Sign-in methods first (true) or the usual confirmation (`AuthService.signOutNeedsSignInMethod`).
     func logOutNeedsSignInMethod() async -> Bool { await auth.signOutNeedsSignInMethod(directionEntry: state.env.flags.designDirectionLatched) }
 
-    /// Activities and nights on this iPhone the platform hasn't confirmed, recordings not saved: what logging out
-    /// would delete. Above 0, the confirmation lists them and offers "Send first" (design.md §8.4).
+    /// Activities and nights on this iPhone the platform hasn't confirmed, recordings not saved: one kind of what
+    /// logging out would delete (`logOutLoss` has them all). Above 0, the confirmation lists them and offers "Send first"
+    /// (design.md §8.4).
     var unconfirmedActivities: Int { env.activities.unconfirmedCount(ofAccount: auth.accountID) }
+
+    /// Every queue a log-out would empty, and "Send first" for all of them (D1). This model adds the activities and
+    /// Train's workouts; the app adds the rest (`LogOutGuard.add`).
+    let logOutGuard = LogOutGuard()
+
+    /// What logging the signed-in account out now would delete from this iPhone: counted fresh at every ask, for that
+    /// account only, never another's and never demo data's.
+    var logOutLoss: LogOutLoss { logOutGuard.loss(of: auth.accountID) }
+
+    /// Whose log-out a confirmation asks about, taken when it opens (`logOut(discarding:confirmedFor:)`).
+    var logOutOwner: AccountBinding { AccountBinding(env) }
 
     /// Whether "Send first" can do anything now.
     enum SendFirst: Equatable {
         case available
         /// Offline: the confirmation says so instead of offering it.
         case offline
-        /// Nothing can go up now: demo data's client is in use, uploads aren't available yet, or the upload gate
-        /// holds (consent, the invite, or the policy in force not known yet). The confirmation doesn't offer it.
+        /// Nothing can go up now: demo data's client is in use, uploads aren't available yet, the upload gate holds
+        /// (consent, the invite, or the policy in force not known yet), or nothing listed is something a queue can send
+        /// (a workout in progress). The confirmation doesn't offer it.
         case unavailable
     }
 
-    var sendFirst: SendFirst {
-        if env.isDemo || !env.api.publishesActivities { return .unavailable }
-        // Offline is said first: it's true whatever else holds the queue.
+    var sendFirst: SendFirst { sendFirst(for: logOutLoss) }
+
+    /// The same for what a confirmation lists (`ProfilePrompts.lossAtLogOut`): no queue is read, so the dialog can ask
+    /// on every render.
+    func sendFirst(for loss: LogOutLoss) -> SendFirst {
+        if env.isDemo { return .unavailable }
+        // Offline is said first: it's true whatever else holds the queues.
         if !env.connectivity.isOnline { return .offline }
-        return env.uploader.gate(.data) == nil ? .available : .unavailable
+        return logOutGuard.canSend(anyOf: loss) ? .available : .unavailable
     }
 
     /// What "Send first" came to.
@@ -224,21 +276,42 @@ final class ProfileViewModel {
         case held
     }
 
-    /// "Send first", then log out once nothing is left (design.md §8.4): the queue goes up, waited for 10 s at most
-    /// (it goes on after that). Only the account that tapped it is logged out: if its session ended meanwhile, or
-    /// another account signed in, nothing more happens. Nor while a consent withdrawal is on its way, begun before or
-    /// during the wait (`held`): the log-out would end it unsent.
+    /// "Send first", then log out once nothing is left (design.md §8.4, D1): every queue with something goes up at
+    /// once, waited for 10 s at most (they go on after that). Only the account that tapped it is logged out: if its
+    /// session ended meanwhile, or another account signed in, nothing more happens. Nor while a consent withdrawal is on
+    /// its way, begun before or during the wait (`held`): the log-out would end it unsent.
+    ///
+    /// Nothing is logged out over data still here. After the wait every kind is counted again, so what the limit cut
+    /// short, what a gate held, what nothing can send (a workout in progress) and what was saved during the wait all
+    /// come back as `unsent`, and the confirmation asks again with them.
     func sendFirstThenLogOut() async -> SendFirstOutcome {
-        let account = auth.accountID, changes = auth.accountChanges
+        // The session that tapped it: the account, no change of it in between, and Demo data as it was. The Demo data
+        // switch during the wait changes what the queues count and where they send, so it ends this too.
+        let owner = AccountBinding(env)
         guard !withdrawingConsent else { return .held }
-        guard account != nil, sendFirst == .available else { return .unsent(unconfirmedActivities) }
-        await env.uploader.flush(upTo: ActivityUploader.sendFirstLimit)
-        guard auth.accountID == account, auth.accountChanges == changes else { return .accountChanged }
+        guard let account = owner.account, sendFirst == .available else { return .unsent(logOutLoss.total) }
+        await logOutGuard.send(of: account, upTo: ActivityUploader.sendFirstLimit)
+        guard owner.isCurrent(in: env) else { return .accountChanged }
         guard !withdrawingConsent else { return .held }
-        let left = unconfirmedActivities
+        let left = logOutLoss.total
         guard left == 0 else { return .unsent(left) }
-        await logOut()
-        return .loggedOut
+        return await finishLogOut(discarding: LogOutLoss(), owner: owner).outcome
+    }
+
+    /// "Log out" and "Log out anyway" (D1): the confirmation is a word on what it listed, for the account it listed it
+    /// for, and on nothing else.
+    /// - Another session by now (the asking account's ended, maybe someone else's began; the Demo data switch): nothing
+    ///   happens. That account's data was never listed.
+    /// - More on this iPhone than it listed (saved or queued since it opened): nobody is logged out, and what's here now
+    ///   comes back for the confirmation to ask again.
+    ///
+    /// Nil once the log-out ran, and when it didn't and there is nothing new to ask (another session, a withdrawal on
+    /// its way, a log-out already running).
+    func logOut(discarding shown: LogOutLoss, confirmedFor confirmation: AccountBinding?) async -> LogOutLoss? {
+        guard let confirmation, confirmation.isCurrent(in: env), !withdrawingConsent, !loggingOut else { return nil }
+        let now = logOutLoss
+        guard !now.exceeds(shown) else { return now }
+        return await finishLogOut(discarding: shown, owner: confirmation).more
     }
     /// The confirmation belongs to the account that opened it, even if its action starts after an account switch.
     func deleteAccount(confirmedFor confirmation: AccountBinding) async {

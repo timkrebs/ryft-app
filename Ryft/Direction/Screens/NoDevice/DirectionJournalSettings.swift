@@ -63,7 +63,7 @@ struct DirectionJournalSettings: View {
     private enum Overlay: Equatable { case add, delete(UUID, String), reminder }
     let input: DirectionJournalSettingsInput
     let close: () -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var motion = DirectionInteractionMotion()
     @State private var overlay: Overlay?
     @State private var name = ""
     @State private var kind = ""
@@ -235,7 +235,8 @@ struct DirectionJournalSettings: View {
     private func show(_ next: Overlay?) {
         guard !saving else { return }
         failure = nil
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.20)) { overlay = next }
+        let reduceMotion = motion.reduceMotion
+        withAnimation(reduceMotion ? nil : DirectionMotion.overlay) { overlay = next }
     }
 
     private func run(_ action: () async -> String?) async {

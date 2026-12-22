@@ -137,7 +137,7 @@ struct DirectionLiveWorkout: View {
     }
 
     private func closeEffort() {
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) { showsEffort = false }
+        withAnimation(reduceMotion ? nil : DirectionMotion.presentation) { showsEffort = false }
     }
 
     private func catalog(_ model: DirectionWorkoutAdapter) -> DirectionWorkoutCatalog {
@@ -177,7 +177,7 @@ struct DirectionLiveWorkout: View {
         if effort?.isVisible == true, effort?.workoutID == effortWorkoutID {
             actions.effort = {
                 guard isCurrent else { return }
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) { showsEffort = true }
+                withAnimation(reduceMotion ? nil : DirectionMotion.presentation) { showsEffort = true }
             }
         }
         actions.health = { on in

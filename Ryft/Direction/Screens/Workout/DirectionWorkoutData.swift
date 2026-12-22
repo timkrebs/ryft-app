@@ -251,6 +251,27 @@ struct DirectionWorkoutCatalog {
             $0.id != id && (term.isEmpty || $0.title.localizedStandardContains(term) || $0.detail.localizedStandardContains(term))
         }
     }
+
+    struct PickerResults {
+        let featured: [DirectionWorkoutChoice]
+        let remaining: [DirectionWorkoutChoice]
+        var isEmpty: Bool { featured.isEmpty && remaining.isEmpty }
+    }
+
+    func pickerResults(_ query: String, replacing id: UUID?) -> PickerResults {
+        let matches = matching(query, excluding: id)
+        let featured: [DirectionWorkoutChoice]
+        if id != nil {
+            featured = matches.compactMap { row in row.similarRank.map { ($0, row) } }
+                .sorted { $0.0 < $1.0 }.prefix(3).map(\.1)
+        } else if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            featured = Array(matches.lazy.filter(\.recent).prefix(3))
+        } else {
+            featured = []
+        }
+        let remaining = featured.isEmpty ? matches : matches.filter { row in !featured.contains { $0.id == row.id } }
+        return PickerResults(featured: featured, remaining: remaining)
+    }
 }
 
 struct DirectionWorkoutMuscle: Identifiable {

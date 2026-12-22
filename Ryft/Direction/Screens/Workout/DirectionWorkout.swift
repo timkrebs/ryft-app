@@ -60,9 +60,9 @@ struct DirectionWorkout: View {
                         }
                     }
                 }
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.28), value: summary != nil)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.28), value: data.rest != nil)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.20), value: data.timed?.paused)
+                .animation(reduceMotion ? nil : DirectionMotion.presentation, value: summary != nil)
+                .animation(reduceMotion ? nil : DirectionMotion.presentation, value: data.rest != nil)
+                .animation(reduceMotion ? nil : DirectionMotion.overlay, value: data.timed?.paused)
             }
         }
         .directionCoverSurface()
@@ -118,7 +118,7 @@ struct DirectionWorkout: View {
                         .background(DirectionColor.cloud)
                 }
             }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.28), value: data.focus != nil)
+            .animation(reduceMotion ? nil : DirectionMotion.presentation, value: data.focus != nil)
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: DirectionSurfaceMetrics.syncBannerDuration), value: confirmation?.id)
     }
@@ -186,7 +186,7 @@ struct DirectionWorkout: View {
             .onGeometryChange(for: CardLayout.self) { CardLayout(id: exercise.id, frame: $0.frame(in: .global)) } action: { layout in
                 guard reveal == layout.id else { return }
                 reveal = nil
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) { proxy.scrollTo(Self.cardAnchor, anchor: .top) }
+                withAnimation(reduceMotion ? nil : DirectionMotion.presentation) { proxy.scrollTo(Self.cardAnchor, anchor: .top) }
             }
             .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { drag in
                 guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
@@ -516,8 +516,8 @@ struct DirectionWorkout: View {
             actions.picker()
         }
         let finishesPopulated = (item == .finish && !data.allDone || sheet == .finish) && data.canFinish
-        let duration = moving ? 0.30 : finishesPopulated ? 0.28 : 0.20
-        withAnimation(reduceMotion ? nil : .easeOut(duration: duration)) { sheet = item }
+        let animation = moving ? DirectionMotion.workoutSlide : finishesPopulated ? DirectionMotion.presentation : DirectionMotion.overlay
+        withAnimation(reduceMotion ? nil : animation) { sheet = item }
     }
 }
 
