@@ -30,7 +30,9 @@ is `../ROADMAP.md`; the user pastes one milestone per session.
   - `Ryft/Direction/` is views on plain inputs and action closures, with no app types; only `Ryft/DirectionLive/` maps
     `AppState` and the models to them, and actions to the existing write paths. No second network stack, and no
     account state in Direction.
-  - Outside the beta scope an area stays visible and says **"Coming soon"**. Figma's numbers are sample data: show what
+  - Outside the beta scope only the Fuel tab (an honest empty state with its tiles) and the Plus page stay visible and
+    say **"Coming soon"**; any other row that would only say "Coming soon" is hidden, never the way to a real setting
+    (D13, 2026-12-21). Figma's numbers are sample data: show what
     the API serves, keep an honest state where it doesn't, and file the gap in `docs/API_REQUESTS.md`.
   - Icon buttons are 44 pt, chips and text links get a 44 pt hit area, and text contrast is at least 4.5:1.
 - Analytics: events only through `Analytics.track` with token-only `AnalyticsEvent`s; nothing is
