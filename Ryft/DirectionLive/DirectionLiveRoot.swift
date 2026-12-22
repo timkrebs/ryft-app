@@ -100,9 +100,9 @@ private struct DirectionLiveShell: View {
         let reads = DirectionLiveMeasurements(state: state, day: inputs.content.day, calendar: inputs.content.calendar, locale: locale)
         let hasTracker = inputs.hasDataSource
         let workout = hasTracker && env.recoveryCheckinEnabled ? reads.workout : nil
-        let effortRead = workout.map {
+        let effortReads = hasTracker && env.recoveryCheckinEnabled ? (state.repository.day(reads.key)?.workouts ?? []).map {
             DirectionLiveEffort.WorkoutRead(workout: $0, fetchedAt: state.repository.detailFetchedAt(reads.key))
-        }
+        } : []
         let rawLine = DirectionLiveSyncLine.current(state: state, screens: screens, online: connectivity.isOnline,
                                                     working: followsScoring, refreshing: refresh.isRunning)
         // The one banner's state: the routine line merged with a real catch-up (owner, 2026-12-15); a refresh the user
@@ -139,7 +139,7 @@ private struct DirectionLiveShell: View {
             }
         })
         let trainAdapter = DirectionLiveTrain(reads: reads, strain: screens.strain, library: train.library)
-        let picker = trainPages(trainAdapter, opensEffort: measurements.effort != nil)
+        let picker = trainPages(trainAdapter)
         let trainLoad = trainAdapter.isCurrent && state.selectedTab == .strain ? TrainLoadID(read: trainAdapter.id, retry: trainRetry) : nil
         let pending: Set<DirectionLoadingScreen> = picker.status == .loading ? [.train, .trainLoad] : []
         let loading = DirectionLoading(run: 0, pending: pending, animatesPlaceholders: !pending.isEmpty, repeatsShimmer: true)
@@ -241,8 +241,8 @@ private struct DirectionLiveShell: View {
                 guard healthReadKey(reads, hasTracker: hasTracker) != nil else { return }
                 await loadHealth()
             }
-            .onChange(of: effortRead, initial: true) { _, read in
-                effort.seed(read?.workout, from: reads, fetchedAt: read?.fetchedAt)
+            .onChange(of: effortReads, initial: true) { _, workouts in
+                for read in workouts { effort.seed(read.workout, from: reads, fetchedAt: read.fetchedAt) }
             }
             .task(id: inputs.retryAt) { await followBackoff(until: inputs.retryAt) }
             .onChange(of: train.live != nil) { _, presenting in
@@ -308,11 +308,11 @@ private struct DirectionLiveShell: View {
         }.data
     }
 
-    private func trainPages(_ adapter: DirectionLiveTrain, opensEffort: Bool) -> DirectionTrainInput {
+    private func trainPages(_ adapter: DirectionLiveTrain) -> DirectionTrainInput {
         let resume: (() -> Void)? = if train.active != nil {
             { if adapter.isCurrent { train.resume() } }
         } else { nil }
-        return adapter.pages(readState: trainReads, opensEffort: opensEffort, catalog: { query, filter, log in
+        return adapter.pages(readState: trainReads, effort: effort, catalog: { query, filter, log in
             guard adapter.isCurrent else { return nil }
             let canLog = screens.myDay.isEnabled && screens.myDay.canAdd(on: adapter.reads.day)
             let canStart = !log && env.flags.isOn(.trainEnabled)

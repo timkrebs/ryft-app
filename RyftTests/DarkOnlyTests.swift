@@ -1,18 +1,15 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Ryft
 
-/// NOCTURNE_STYLE §1, plan.md criterion 3: the app is dark in every context, whatever the system setting, and has no
-/// appearance setting. The root's `.preferredColorScheme(.dark)` covers SwiftUI; the Info.plist key covers the rest.
-@Suite("Dark only")
+@Suite("Legacy appearance")
 struct DarkOnlyTests {
     private func defaults() -> UserDefaults { UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard }
 
-    /// `UIUserInterfaceStyle` keeps alerts, share sheets and UIKit's chrome dark outside SwiftUI's hierarchy.
-    /// Reads the built app's Info.plist (the test host).
-    @Test func infoPlistForcesDark() {
-        #expect(Bundle.main.infoDictionary?["UIUserInterfaceStyle"] as? String == "Dark",
-                "Ryft/Info.plist: UIUserInterfaceStyle must be Dark")
+    @Test func infoPlistForcesLightAndLegacyRootForcesDark() {
+        #expect(Bundle.main.infoDictionary?["UIUserInterfaceStyle"] as? String == "Light")
+        #expect(RyftDesign.colorScheme(false) == ColorScheme.dark)
     }
 
     /// An earlier version stored `appearance` (dark, light or system). Nothing reads it any more: Settings loads as usual

@@ -120,6 +120,7 @@ private struct DirectionProfileContent: View {
                         }
                     }
                     .padding(.horizontal, DirectionSpacing.cardPadding)
+                    .directionEscape(close)
                 }
                 .scrollIndicators(.hidden)
                 .scrollPosition($position)
@@ -127,6 +128,7 @@ private struct DirectionProfileContent: View {
             }
         }
         .directionCoverSurface()
+        .directionEscape(close)
     }
 
     private var more: some View {
@@ -134,11 +136,13 @@ private struct DirectionProfileContent: View {
             DirectionCoverHeader("profile", showsSync: true, close: close)
             ScrollView {
                 continuation.padding(.horizontal, DirectionSpacing.cardPadding)
+                    .directionEscape(close)
             }
             .scrollIndicators(.hidden)
             .directionPullToRefresh(.profile)
         }
         .directionCoverSurface()
+        .directionEscape(close)
     }
 
     private func close() {
@@ -322,7 +326,7 @@ private struct DirectionProfileContent: View {
             default: accessory = .readout
             }
         } else {
-            accessory = .chevron {}
+            accessory = .readout
         }
         return DirectionSettingsRow(item.label, icon: item.icon, subtitle: item.route == .devices ? data.lastSync : nil,
                                     value: value, formattedValue: formatted ?? appleHealthStatus(item), stateDot: stateDot,

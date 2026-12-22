@@ -271,7 +271,7 @@ enum DirectionLoadingMetrics {
                 .init(29, 62, 120, 120, 12), .init(73, 105, 28, 22, 6), .init(49, 163, 69, 8, 4),
             ]),
         ])),
-        .init(gap: 18, height: 32, content: .edit("cardio")),
+        .init(gap: 18, height: 32, content: .section("cardio")),
         .init(gap: 0, height: 76, content: .cards([
             // Active time
             .init(14, 178, 24, marks: [
@@ -296,7 +296,7 @@ enum DirectionLoadingMetrics {
                 .init(40, 49, 24, 8, 4), .init(150, 49, 24, 8, 4),
             ]),
         ])),
-        .init(gap: 18, height: 32, content: .edit("strength")),
+        .init(gap: 18, height: 32, content: .section("strength")),
         .init(gap: 0, height: 76, content: .cards([
             // Total sets
             .init(14, 178, 24, marks: [

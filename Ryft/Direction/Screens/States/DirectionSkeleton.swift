@@ -42,12 +42,9 @@ struct DirectionSkeleton: View {
             Text(key, tableName: "Direction").directionText(.labelMedium).foregroundStyle(DirectionColor.muted)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, DirectionTodayMetrics.titleInset)
                 .accessibilityAddTraits(.isHeader)
-        case let .edit(key):
-            HStack(alignment: .firstTextBaseline) {
-                Text(key, tableName: "Direction").directionText(.titleSection).accessibilityAddTraits(.isHeader)
-                Spacer()
-                Text("edit", tableName: "Direction").directionText(.labelMedium).foregroundStyle(DirectionColor.muted)
-            }.padding(.horizontal, DirectionTodayMetrics.titleInset)
+        case let .section(key):
+            Text(key, tableName: "Direction").directionText(.titleSection).accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, DirectionTodayMetrics.titleInset)
         case .ageNote:
             Text("an_estimate_from_your_data_not_a_medical_ass", tableName: "Direction").directionText(.caption)
                 .foregroundStyle(DirectionColor.muted).multilineTextAlignment(.center).padding(.horizontal, DirectionSpacing.titlePadding)
@@ -69,7 +66,6 @@ struct DirectionSkeleton: View {
             HStack {
                 Text("all_muscles", tableName: "Direction").directionText(.cardTitle)
                 Spacer()
-                DirectionIconView(.sort).accessibilityHidden(true)
             }.padding(.horizontal, DirectionTodayMetrics.titleInset)
         }
     }

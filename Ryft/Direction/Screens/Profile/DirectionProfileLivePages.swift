@@ -52,14 +52,15 @@ struct DirectionProfileSchedule {
     let wake: DirectionProfileEdit
     let reminder: DirectionProfileReminder?
     let alarm: DirectionProfileEdit?
-    let perDayEditor: (() -> AnyView)?
+    let hasPerDayWake: Bool
+    let scheduleEditor: () -> AnyView
     let setWake: (Int) -> Void
     let sleepForDialAdjustment: (Duration) async throws -> Void
     let note: String?
     let turnOff: DirectionProfileScheduleExit?
 }
 
-/// Bedtime & wake while it is Coming soon: only the switches the user can still turn off.
+/// Keep opt-outs reachable while the planner is disabled.
 struct DirectionProfilePausedSchedule {
     let reminder: DirectionProfileReminder?
     let alarm: DirectionProfileEdit?
@@ -138,9 +139,10 @@ extension DirectionProfilePage {
         case .bedtime:
             if let schedule = live.schedule {
                 liveBedtime(schedule)
+            } else if let paused = live.pausedSchedule {
+                pausedBedtime(paused)
             } else {
-                DirectionUnwiredNotice(comingSoon: true)
-                if let paused = live.pausedSchedule { pausedBedtime(paused) }
+                note("live_not_available")
             }
         case .units:
             units
@@ -161,7 +163,7 @@ extension DirectionProfilePage {
         case .training:
             liveTraining(live.training)
         case .journal, .appIcon:
-            DirectionUnwiredNotice(comingSoon: false)
+            EmptyView() // The journal and icon picker use their own pages.
         }
     }
 
@@ -279,11 +281,8 @@ extension DirectionProfilePage {
                     if let reminder = notifications.windDown { windDownRow(reminder) }
                 }
             }
-            group("activity") {
-                if let workout { categoryRow(workout, saving: notifications.saving).directionProfileDivider() }
-                DirectionSettingsRow("new_data", subtitle: DirectionDetailFormat.text("when_your_device_has_synced", locale: locale),
-                                     accessory: .chevron {}, comingSoon: true)
-                    .accessibilityIdentifier("direction.profile.notification.newData")
+            if let workout {
+                group("activity") { categoryRow(workout, saving: notifications.saving) }
             }
             note("sounds_and_banners_are_managed_in_ios_settin")
             if !other.isEmpty {
@@ -331,8 +330,8 @@ extension DirectionProfilePage {
         VStack(alignment: .leading, spacing: metrics.dialGap) {
             if let bedtime = schedule.bedtime, let wake = Int(schedule.wake.draft) {
                 DirectionCard {
-                    if schedule.perDayEditor != nil {
-                        Button { showsPerDaySchedule = true } label: {
+                    if schedule.hasPerDayWake {
+                        Button { showsScheduleEditor = true } label: {
                             DirectionSleepDial(bedtime: .constant(bedtime), wake: .constant(wake), inBed: true, isEditable: false)
                                 .frame(maxWidth: .infinity).padding(.vertical, metrics.dialInset)
                                 .contentShape(Rectangle())
@@ -350,18 +349,16 @@ extension DirectionProfilePage {
             }
             group {
                 let hasTrailingRow = schedule.reminder != nil || schedule.alarm != nil
-                if let bedtime = schedule.bedtimeEdit {
-                    if schedule.perDayEditor != nil {
-                        DirectionSettingsRow("bedtime", formattedValue: bedtime.value, accessory: .chevron { showsPerDaySchedule = true })
-                            .directionProfileDivider()
-                    } else {
-                        liveEditorRow(bedtime).directionProfileDivider()
-                    }
+                if let bedtime = schedule.bedtimeEdit, !schedule.hasPerDayWake {
+                    liveEditorRow(bedtime).directionProfileDivider()
                 } else {
-                    DirectionSettingsRow("bedtime", formattedValue: "—", accessory: .readout).directionProfileDivider()
+                    DirectionSettingsRow("bedtime", formattedValue: schedule.bedtimeEdit?.value ?? "—",
+                                         accessory: .chevron { showsScheduleEditor = true })
+                        .accessibilityIdentifier("direction.profile.bedtime")
+                        .directionProfileDivider()
                 }
-                if schedule.perDayEditor != nil {
-                    DirectionSettingsRow("wake", formattedValue: schedule.wake.value, accessory: .chevron { showsPerDaySchedule = true })
+                if schedule.hasPerDayWake {
+                    DirectionSettingsRow("wake", formattedValue: schedule.wake.value, accessory: .chevron { showsScheduleEditor = true })
                         .accessibilityIdentifier("direction.profile.wake")
                         .directionProfileDivider(after: hasTrailingRow)
                 } else {
@@ -372,7 +369,9 @@ extension DirectionProfilePage {
                 }
                 if let alarm = schedule.alarm { liveEditorRow(alarm) }
             }
-            wrappingNote("suggested_from_your_sleep_need_drag_the_hand")
+            if schedule.bedtime != nil, Int(schedule.wake.draft) != nil, !schedule.hasPerDayWake {
+                wrappingNote("suggested_from_your_sleep_need_drag_the_hand")
+            }
             profileError(schedule.note)
             profileError(windDownFailure)
             if let turnOff = schedule.turnOff {
@@ -389,7 +388,7 @@ extension DirectionProfilePage {
                 }
             }
         }
-        .sheet(isPresented: $showsPerDaySchedule) { schedule.perDayEditor?().directionPresented() }
+        .sheet(isPresented: $showsScheduleEditor) { schedule.scheduleEditor().directionPresented() }
     }
 
     private func pausedBedtime(_ paused: DirectionProfilePausedSchedule) -> some View {

@@ -65,6 +65,7 @@ struct DirectionSelectActivity: View {
                         }
                     }
                     .padding(.bottom, metrics.searchHeight + metrics.searchBottom)
+                    .directionEscape(closePicker)
                 }
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.interactively)
@@ -74,6 +75,7 @@ struct DirectionSelectActivity: View {
                 .coordinateSpace(name: "activity-cover")
                 .ignoresSafeArea(.container, edges: .bottom)
                 .directionCoverSurface()
+                .directionEscape(closePicker)
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: DirectionRoute.self) { _ in
                     if let effort {
@@ -119,6 +121,7 @@ struct DirectionSelectActivity: View {
                     }
                 }
             }.padding(.horizontal, DirectionSpacing.controlPadding)
+                .directionEscape(closePicker)
         }.scrollIndicators(.hidden).padding(.top, metrics.filterTop)
     }
 

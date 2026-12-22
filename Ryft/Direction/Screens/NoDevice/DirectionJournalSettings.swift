@@ -82,9 +82,11 @@ struct DirectionJournalSettings: View {
                 }
             ScrollView {
                 settings.padding(.horizontal, DirectionSpacing.cardPadding)
+                    .directionEscape(close)
             }.scrollIndicators(.hidden)
         }
         .directionCoverSurface()
+        .directionEscape(close)
         .accessibilityHidden(overlay != nil)
         .overlay(alignment: .bottom) {
             if let overlay {

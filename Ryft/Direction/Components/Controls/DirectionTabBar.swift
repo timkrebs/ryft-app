@@ -49,6 +49,8 @@ struct DirectionTabBar<Backdrop: View>: View {
             }
             .padding(.horizontal, DirectionControlMetrics.tabInsetX)
             .padding(.vertical, DirectionControlMetrics.tabInsetY)
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(.isTabBar)
             .directionGlass(backdrop: backdrop, in: RoundedRectangle(cornerRadius: DirectionHeight.tabBar / 2, style: .circular), shadowUnderFill: true)
 
             Button(action: quickAdd) {
@@ -65,6 +67,10 @@ struct DirectionTabBar<Backdrop: View>: View {
             .anchorPreference(key: DirectionQuickAddAnchor.self, value: .bounds) { $0 }
             .accessibilityIdentifier("direction.quick-add")
             .accessibilityLabel(Text("quick_add", tableName: "Direction"))
+            .accessibilityShowsLargeContentViewer {
+                DirectionIconView(.plus)
+                Text("quick_add", tableName: "Direction")
+            }
         }
         .foregroundStyle(DirectionColor.carbon)
     }
@@ -75,6 +81,10 @@ struct DirectionTabBar<Backdrop: View>: View {
                 tabItem(tab)
                     .accessibilityIdentifier("direction.tab.\(tab.rawValue)")
                     .accessibilityAddTraits(active == tab ? .isSelected : [])
+                    .accessibilityShowsLargeContentViewer {
+                        tab.icon
+                        tab.label
+                    }
             }
         }
     }

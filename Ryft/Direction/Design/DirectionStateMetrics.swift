@@ -29,7 +29,7 @@ struct DirectionSkeletonCard {
 
 struct DirectionSkeletonRow {
     enum Content {
-        case cards([DirectionSkeletonCard]), heading(LocalizedStringKey), edit(LocalizedStringKey)
+        case cards([DirectionSkeletonCard]), heading(LocalizedStringKey), section(LocalizedStringKey)
         case ageNote, segments, muscleTitle, pager([DirectionSkeletonCard])
     }
     let gap: CGFloat
