@@ -2,9 +2,10 @@
 
 User-visible changes to the RYFT iOS app. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/) (see `docs/RELEASING.md`).
+[Semantic Versioning](https://semver.org/) (see `docs/CI.md` → Versions and build numbers).
 
-Add a line under **Unreleased** in the PR that makes the change. `make release` moves
+The PR that makes a user-visible change adds a fragment, `changelog.d/<branch-slug>.md` (`### Added`, `### Changed`,
+`### Fixed` or `### Security` headings and `- ` lines), instead of editing this file. `make release` moves
 these lines under the new version (`docs/CI.md` → Versions and build numbers). They become the GitHub Release notes and the App
 Store "What's New".
 
