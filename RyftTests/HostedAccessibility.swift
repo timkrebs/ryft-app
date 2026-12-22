@@ -71,6 +71,26 @@ final class HostedWindow {
         @discardableResult
         func activate() -> Bool { object.accessibilityActivate() }
 
+        /// VoiceOver starts at the focused element and lets its containers handle an unconsumed escape.
+        func escape() -> Bool {
+            var current: NSObject? = object
+            var seen = Set<ObjectIdentifier>()
+            while let element = current, seen.insert(ObjectIdentifier(element)).inserted {
+                if element.accessibilityPerformEscape() { return true }
+                // SwiftUI's nodes aren't `UIAccessibilityElement`s but answer `accessibilityContainer`; views end in
+                // their superview, as UIKit's own walk does.
+                let selector = NSSelectorFromString("accessibilityContainer")
+                if let container = (element as? UIAccessibilityElement)?.accessibilityContainer as? NSObject {
+                    current = container
+                } else if element.responds(to: selector), let container = element.perform(selector)?.takeUnretainedValue() as? NSObject {
+                    current = container
+                } else {
+                    current = (element as? UIView)?.superview
+                }
+            }
+            return false
+        }
+
         var isAdjustable: Bool { traits.contains(.adjustable) }
         /// SwiftUI's `.accessibilityAddTraits(.isModal)`: the rest of the screen is hidden from VoiceOver while it is there.
         var isModal: Bool { object.accessibilityViewIsModal }

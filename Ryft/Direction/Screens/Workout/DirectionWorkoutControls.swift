@@ -174,7 +174,7 @@ struct DirectionWorkoutSetCard: View {
             Group {
                 if failed {
                     DirectionIconView(.info, size: 18)
-                } else if set.checked || set.current {
+                } else if set.checked {
                     DirectionIconView(.check, size: 18)
                 } else {
                     Color.clear.frame(width: 18, height: 18)

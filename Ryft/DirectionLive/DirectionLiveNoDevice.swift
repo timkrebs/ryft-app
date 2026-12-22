@@ -206,7 +206,7 @@ struct DirectionLiveCheckIn: View {
     }
 
     var body: some View {
-        content.onChange(of: isCurrent(), initial: true) { _, eligible in
+        content.onChange(of: model != nil && isCurrent(), initial: true) { _, eligible in
             guard !eligible, !dismissed else { return }
             dismissed = true
             finish(false)
@@ -235,7 +235,7 @@ struct DirectionLiveCheckIn: View {
                                     }))
             .disabled(model.isWorking)
         } else {
-            DirectionDetailPage("morning_check_in") { DirectionUnwiredNotice(comingSoon: false) }
+            Color.clear
         }
     }
 
