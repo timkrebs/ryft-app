@@ -22,6 +22,10 @@ enum DirectionDebugOnlyRules {
         "Ryft/Direction/Launch/",
         "Ryft/Direction/Screens/Onboarding/DirectionOnboardingChoices.swift",
         "Ryft/Direction/Screens/Onboarding/DirectionOnboardingPreviews.swift",
+        // The unreviewed movement pilot must never ship with the static exercise target.
+        "Ryft/Direction/Screens/Workout/DirectionCurlArtwork.swift",
+        "Ryft/Direction/Screens/Workout/DirectionCurlPlayback.swift",
+        "Ryft/Direction/Screens/Workout/DirectionExerciseGuide.swift",
     ]
 
     /// Whether `path` lies under a listed folder or is a listed file.

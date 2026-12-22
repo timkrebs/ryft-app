@@ -19,6 +19,7 @@ enum DirectionFocusMetric: String, CaseIterable {
 
 struct DirectionHealth: View {
     @Environment(\.locale) private var locale
+    @Environment(\.directionDetailBackdrop) private var backdrop
     private let health: DirectionHealthData
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .headline) private var heartValueWidth = DirectionHealthMetrics.heartValueWidth
@@ -94,7 +95,8 @@ struct DirectionHealth: View {
         let value = reading.value
         let unit = [reading.unit, hrv ? health.hrvMetric : nil].compactMap { $0 }.joined(separator: " ")
         let delta = reading.changeLabel
-        let samples = hrv ? health.hrvTrend : health.heartRateTrend
+        let samples = (hrv ? health.hrvTrend : health.heartRateTrend).map { $0?.isFinite == true ? $0 : nil }
+        let series = backdrop ? nil : DirectionTrendSeries(days: health.trendDays, values: samples)
         let hasSamples = samples.contains { $0 != nil }
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: DirectionSurfaceMetrics.iconGap) {
@@ -127,15 +129,22 @@ struct DirectionHealth: View {
                             DirectionTrend(title, dailySamples: samples, tint: DirectionColor.recovery)
                         }
                     }
+                        .accessibilityHidden(true)
+                        .overlay {
+                            if let series {
+                                DirectionTrendInspection(series: series, metric: metric, unit: reading.unit ?? "",
+                                                         variant: hrv ? health.hrvMetric : nil)
+                                    .id(series)
+                            }
+                        }
                         .padding(.top, hrv ? -DirectionTodayMetrics.scoreOutset : -DirectionControlMetrics.tickGap)
                         .offset(y: typeSize.isAccessibilitySize ? 0 : -DirectionHealthMetrics.heartPlotLift)
-                        .accessibilityHidden(true)
                 }
             }
             .padding(.leading, DirectionSurfaceMetrics.smallIcon + DirectionSurfaceMetrics.iconGap)
         }
         .padding(.top, hrv ? DirectionSurfaceMetrics.metricTop : DirectionSpacing.cardGap)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: series == nil ? .combine : .contain)
     }
 
     private var timeline: some View {

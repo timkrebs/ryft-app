@@ -12,6 +12,12 @@ struct DirectionAppShell: View {
     let state: DirectionShellState
     @Binding var sheet: DirectionShellSheet?
     var launchFinished = true
+    @Environment(\.directionLaunchCovered) private var covered
+    @Environment(\.directionScorePlayback) private var scorePlayback
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @State private var previewPlayback = DirectionScorePlayback()
+    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     var actions = DirectionShellActions()
     var selection: Binding<DirectionTab>?
     var profile: Binding<Bool>?
@@ -49,6 +55,12 @@ struct DirectionAppShell: View {
         DirectionTabShell(content: content, state: state, sheet: $sheet, launchFinished: launchFinished, actions: actions,
                           selection: selection, profile: profile, train: train, workoutStart: workoutStart, runningWorkout: runningWorkout)
             .id(state.generation)
+            .environment(\.directionScorePlayback, scorePlayback ?? previewPlayback)
+            .environment(\.directionScoresVisible, launchFinished && !covered)
+            .environment(\.directionQuietMotion, reduceMotion || voiceOver || lowPower)
+            .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+                lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+            }
     }
 }
 
@@ -68,6 +80,10 @@ private struct DirectionTabShell: View {
     private var showsTabBar: Bool { !profileShown && paths[active]?.last?.profilePage == nil }
     private var loading: DirectionLoading { state.loading }
     @Binding private var sheet: DirectionShellSheet?
+    @Namespace private var scores
+    @Environment(\.directionScoresVisible) private var released
+    @Environment(\.directionQuietMotion) private var quiet
+    @State private var scoreOrigin: DirectionRoute?
     @State private var shakeRearm = 0
     @State private var localSelection = DirectionTab.today
     @State private var startsWorkoutOnDismiss = false
@@ -209,6 +225,7 @@ private struct DirectionTabShell: View {
                 }
             }
             .fullScreenCover(item: nativeCover, onDismiss: {
+                if scoreOrigin == .effort { scoreOrigin = nil }
                 shakeRearm += 1
                 if loggingOut { actions.logOut() }
                 let choose = afterActivityPicker
@@ -250,6 +267,7 @@ private struct DirectionTabShell: View {
                         cover = nil
                     }
                     .directionPresented()
+                    .directionScoreDestination(scoreOrigin == route, route: route, in: scores)
             }
             .sheet(item: presentedSheet, onDismiss: sheetDismissed) { item in
                 Group {
@@ -393,17 +411,23 @@ private struct DirectionTabShell: View {
                         .padding(.bottom, route.profilePage == nil ? 0 : max(bottomInset, profilePillClearance))
                         .background { DirectionBackSwipe().allowsHitTesting(false) }
                         .toolbar(.hidden, for: .navigationBar)
+                        .directionScoreDestination(tab == .today && scoreOrigin == route, route: route, in: scores)
                 }
         }
-        .environment(\.directionOpen) { route in
-            guard active == tab, sheet == nil, cover == nil, pendingCover == nil else { return }
-            if route == .profile, let profile {
-                profile.wrappedValue = true
-            } else if route.isCover {
-                presentCover(route)
-            } else {
-                withTransaction(\.disablesAnimations, reduceMotion) { paths[tab, default: []].append(route) }
-            }
+        .environment(\.directionOpen) { open($0, from: tab) }
+    }
+
+    private func open(_ route: DirectionRoute, from tab: DirectionTab, fromScore: Bool = false) {
+        guard active == tab, sheet == nil, cover == nil, pendingCover == nil else { return }
+        if tab == .today, paths[tab, default: []].isEmpty {
+            scoreOrigin = !quiet && fromScore ? route : nil
+        }
+        if route == .profile, let profile {
+            profile.wrappedValue = true
+        } else if route.isCover {
+            presentCover(route)
+        } else {
+            withTransaction(\.disablesAnimations, reduceMotion) { paths[tab, default: []].append(route) }
         }
     }
 
@@ -454,7 +478,11 @@ private struct DirectionTabShell: View {
         let refresh = Self.refreshTarget(tab)
         let isVisible = tab == active && paths[tab, default: []].isEmpty && !profileShown
             && cover == nil && pendingCover == nil && presentedSheet.wrappedValue == nil
+        let zoom = DirectionScoreZoom(namespace: scores) { open($0, from: .today, fromScore: true) }
         return pageContent(tab, isVisible: isVisible)
+            .environment(\.directionPageVisible, isVisible)
+            .environment(\.directionScoresVisible, tab == .today && isVisible && released)
+            .environment(\.directionScoreZoom, tab == .today ? zoom : nil)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("DirectionShell")) } action: { pageBounds[tab] = $0 }
             .directionTabScroll(refresh: refresh)
             .task(id: busy ? loading.run : nil) {

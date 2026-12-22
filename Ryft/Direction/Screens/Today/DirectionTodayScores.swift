@@ -57,6 +57,7 @@ struct DirectionTodayScores: View {
             .padding(.top, recovery ? 0 : DirectionTodayMetrics.titleTop)
             .frame(minHeight: DirectionTodayMetrics.scoreTitleSlot, alignment: .top)
             score
+                .directionScoreReveal(recovery ? .recovery : .strain, measured: recovery ? data.recovery != nil : data.strain != nil)
                 .padding(.leading, -DirectionTodayMetrics.scoreOutset)
                 .frame(minHeight: DirectionTodayMetrics.scoreSlot, alignment: .topLeading)
             if recovery {
@@ -67,7 +68,7 @@ struct DirectionTodayScores: View {
                     }
                     .frame(minHeight: DirectionTodayMetrics.barSize.height, alignment: .topLeading)
                 } else if !data.hrvBars.isEmpty {
-                    hrvPlot.accessibilityHidden(true)
+                    hrvPlot.directionScoreReveal(.recovery, measured: data.recovery != nil, plot: true).accessibilityHidden(true)
                 }
                 if data.recovery != nil || data.hrv != nil {
                     HStack(alignment: .firstTextBaseline, spacing: DirectionTodayMetrics.footerGap) {
@@ -84,7 +85,8 @@ struct DirectionTodayScores: View {
                     .padding(.top, DirectionTodayMetrics.footerGap)
                 }
             } else {
-                optimalRange.padding(.top, DirectionTodayMetrics.rangeTop)
+                optimalRange.directionScoreReveal(.strain, measured: data.strain != nil && data.strainTarget != nil)
+                    .padding(.top, DirectionTodayMetrics.rangeTop)
             }
         }
         .padding(.horizontal, DirectionSpacing.controlPadding)

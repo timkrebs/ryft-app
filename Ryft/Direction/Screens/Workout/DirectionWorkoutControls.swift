@@ -23,6 +23,11 @@ struct DirectionWorkoutSetCard: View {
         DirectionCard {
             VStack(alignment: .leading, spacing: 0) {
                 header
+                if let target = exercise.target {
+                    DirectionExerciseTargetRow(target: target, title: exercise.title)
+                        .id(exercise.catalogID)
+                        .padding(.top, 6)
+                }
                 columns
                     .padding(.top, 14)
                     .padding(.bottom, 7)

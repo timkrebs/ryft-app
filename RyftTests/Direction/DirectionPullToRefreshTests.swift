@@ -42,7 +42,7 @@ struct DirectionPullToRefreshTests {
         }
     }
 
-    @Test func oneHapticAndOneRefreshPerPullEvenBeforeAdmission() async throws {
+    @Test func oneHapticPerAdmittedPullAndNoneBeforeAdmission() async throws {
         let recorder = Recorder()
         defer { recorder.hold.release() }
         try await HostedWindow.run(width: 393, height: 852, Page(recorder: recorder)) { window in
@@ -50,19 +50,25 @@ struct DirectionPullToRefreshTests {
             let control = try #require(window.pageScrollView()?.refreshControl)
             control.sendActions(for: .valueChanged)
             try await window.wait("first pull") { recorder.hold.waiting == 1 }
-            #expect(recorder.haptics == [1])
+            #expect(recorder.haptics.isEmpty)
             #expect(recorder.sources == [.pull])
 
             control.sendActions(for: .valueChanged)
             try await window.settle()
             #expect(recorder.sources == [.pull])
-            #expect(recorder.haptics == [1])
+            #expect(recorder.haptics.isEmpty)
 
             recorder.hold.release()
             try await window.wait("first refresh finishes") { recorder.finished == 1 && !control.isRefreshing }
+            #expect(recorder.haptics == [1])
             control.sendActions(for: .valueChanged)
             try await window.wait("second pull") { recorder.finished == 2 }
             #expect(recorder.sources == [.pull, .pull])
+            #expect(recorder.haptics == [1, 2])
+            recorder.admit = false
+            try await window.wait("second refresh ends") { !control.isRefreshing }
+            control.sendActions(for: .valueChanged)
+            try await window.wait("rejected pull") { recorder.finished == 3 }
             #expect(recorder.haptics == [1, 2])
         }
     }
@@ -110,6 +116,7 @@ struct DirectionPullToRefreshTests {
         var line: DirectionSyncLine?
         var haptics: [Int] = []
         var sources: [DirectionRefreshSource] = []
+        var admit = true
         var finished = 0
     }
 
@@ -128,7 +135,7 @@ struct DirectionPullToRefreshTests {
                 #expect(target == .today)
                 recorder.sources.append(source)
                 await recorder.hold.wait()
-                started()
+                if recorder.admit { started() }
                 recorder.finished += 1
             })
             .environment(\.locale, Locale(identifier: "en"))

@@ -52,10 +52,11 @@ struct DirectionWorkoutExercise: Identifiable {
     let sets: [DirectionWorkoutSet]
     let canReplace: Bool
     let canChangePlan: Bool
+    let target: DirectionExerciseTarget?
 
-    // swiftlint:disable:next unneeded_synthesized_initializer
     init(id: UUID, catalogID: UUID, title: String, position: Int, notes: String, restSeconds: Int, showsWeight: Bool,
-         lastWeight: Double?, lastReps: Int?, sets: [DirectionWorkoutSet], canReplace: Bool, canChangePlan: Bool) {
+         lastWeight: Double?, lastReps: Int?, sets: [DirectionWorkoutSet], canReplace: Bool, canChangePlan: Bool,
+         target: DirectionExerciseTarget? = nil) {
         self.id = id
         self.catalogID = catalogID
         self.title = title
@@ -68,6 +69,7 @@ struct DirectionWorkoutExercise: Identifiable {
         self.sets = sets
         self.canReplace = canReplace
         self.canChangePlan = canChangePlan
+        self.target = target
     }
 }
 

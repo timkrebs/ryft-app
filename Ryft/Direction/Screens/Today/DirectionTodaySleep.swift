@@ -71,6 +71,7 @@ struct DirectionTodaySleep: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
             measurements
+                .directionScoreReveal(.sleep, measured: !detail && night.score != nil)
                 .padding(.leading, -DirectionTodayMetrics.scoreOutset)
                 .frame(minHeight: DirectionTodayMetrics.sleepScoreSlot, alignment: .topLeading)
             if detail {
@@ -79,7 +80,7 @@ struct DirectionTodaySleep: View {
             } else if night.stages.isEmpty {
                 emptyChart
             } else {
-                stages
+                stages.directionScoreReveal(.sleep, measured: night.score != nil, plot: true)
             }
         }
     }

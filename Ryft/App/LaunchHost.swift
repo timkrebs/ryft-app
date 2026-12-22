@@ -32,9 +32,8 @@ struct LaunchHost<Root: View>: View {
 
     var body: some View {
         scaledRoot
-            #if DEBUG
             .environment(\.directionLaunchCovered, model.coversRoot)
-            #endif
+            .environment(\.directionScorePlayback, model.scorePlayback)
             .environment(\.launchContentReady, model.readyAction)
             .environment(\.directionWelcomePlayback, model.welcomePlayback)
             .environment(\.launchCoversRoot, model.coversRoot)

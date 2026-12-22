@@ -290,7 +290,13 @@ struct DirectionStringTableTests {
         #expect(catalog["sourceLanguage"] as? String == "en")
         let keys = Set(try Self.catalogStrings().keys)
         let expected = try Self.expectedKeys()
-        #expect(keys.count == 1015, "the catalog holds \(keys.count) keys")
+        let guide: Set<String> = [
+            "guide_open", "guide_close", "guide_side", "guide_image", "guide_scrub", "guide_start", "guide_lift", "guide_top",
+            "guide_lower", "guide_play", "guide_pause", "guide_replay", "guide_speed", "guide_reset", "guide_reduced", "guide_note",
+        ]
+        #expect(guide.isSubset(of: keys))
+        #expect(keys.subtracting(guide).count == 1015)
+        #expect(keys.count == 1031, "the catalog holds \(keys.count) keys")
         #expect(keys.subtracting(expected).sorted().isEmpty, "unexpected catalog keys: \(keys.subtracting(expected).sorted())")
         #expect(expected.subtracting(keys).sorted().isEmpty, "keys missing from the catalog: \(expected.subtracting(keys).sorted())")
     }
