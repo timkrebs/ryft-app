@@ -219,12 +219,10 @@ final class SyncService {
     var backlogBytes: Int? {
         // Declined Apple Health: no backfill to schedule (`run()` would skip it).
         guard auth.isSignedIn, !env.isDemo, !settings.healthIntroDeclined else { return nil }
-        // An interrupted late import can outlive the run that set hasBacklog.
-        if engineState.backlogBytes > 0 { return engineState.backlogBytes }
-        guard hasBacklog || !engineState.backfillDone else { return nil }
-        // Not measured yet (the first-score window just went up, or an older state): the
-        // streams not yet backfilled, estimated.
+        // Cancellation can leave a late import checkpointed without a backlog estimate.
         let remaining = health.streams.map(\.anchorID).filter { engineState.streams[$0]?.backfilled != true }
+        guard hasBacklog || !engineState.backfillDone || !remaining.isEmpty else { return nil }
+        if engineState.backlogBytes > 0 { return engineState.backlogBytes }
         return SyncEngineState.backlogEstimate(engineState.streams, remaining: remaining)
     }
 
@@ -836,6 +834,8 @@ actor SyncEngine {
     private let defaults: UserDefaults
     private var state = SyncEngineState()
     private var account = ""
+    /// Only drain streams whose anchors were checked by the start of this run.
+    private var streams: [HealthStream] = []
     private var touched = Set<String>()
     private var scoring: SyncScoring?
     /// Measured on the last page of each stream.
@@ -885,7 +885,8 @@ actor SyncEngine {
         wipesAtStart = SyncEngineState.wipes(defaults)
         state = SyncEngineState.load(account: account, defaults: defaults)
         // Streams such as body mass may first be enabled long after the upgrade.
-        let unchecked = health.streams.filter { !state.blindAnchorsChecked.contains($0.anchorID) }
+        streams = health.streams
+        let unchecked = streams.filter { !state.blindAnchorsChecked.contains($0.anchorID) }
         if !unchecked.isEmpty {
             for stream in unchecked where state.streams[stream.anchorID]?.hasAnchoredRecords != true {
                 health.dropAnchor(for: stream, scope: context.anchorScope)
@@ -930,7 +931,7 @@ actor SyncEngine {
             state.backfillDone = true
             state.backlogBytes = 0
             state.phase = .idle
-            result.firstHealthDataMissing = state.firstHealthDataMissing(in: health.streams)
+            result.firstHealthDataMissing = state.firstHealthDataMissing(in: streams)
             await finished(context, report)
             return finish(result)
         } catch let error where ProtectedData.isLocked(error) {
@@ -974,7 +975,7 @@ actor SyncEngine {
     private func stopped(_ result: Result, _ context: Context, _ report: @Sendable (Event) async -> Void) async -> Result {
         var r = result
         r.backlog = true
-        let remaining = health.streams.map(\.anchorID).filter { state.streams[$0]?.backfilled != true }
+        let remaining = streams.map(\.anchorID).filter { state.streams[$0]?.backfilled != true }
         if !state.backfillDone || !remaining.isEmpty {
             state.backlogBytes = SyncEngineState.backlogEstimate(state.streams, remaining: remaining)
         }
@@ -1027,7 +1028,6 @@ actor SyncEngine {
     /// Every stream, page by page, reading one page ahead while the current one uploads.
     private func drain(_ mode: Mode, _ context: Context, _ report: @escaping @Sendable (Event) async -> Void) async throws {
         let readDeclined: @Sendable () async throws -> Bool = { [declined] in try await declined(nil) }
-        let streams = health.streams
         guard !streams.isEmpty else { return }
         if case .recent = mode { drainingRecent = true } else { drainingRecent = false }
         var cursor = Cursor(index: 0, after: nil)

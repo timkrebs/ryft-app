@@ -74,6 +74,46 @@ struct SyncLateAccessTests {
         }
     }
 
+    @Test func aCompletedPassLeavesNothingToSchedule() async throws {
+        let health = MockHealthStore(streams: [.sleep, .workouts, hr, .quantity(.bodyMass)], pages: [.sleep: [night], hr: [readings]])
+        health.unreadable = [.sleep, .quantity(.bodyMass)]
+        let env = AppEnvironment.test(api: api, health: health, clock: clock)
+        let sync = SyncService.ungated(env: env)
+
+        _ = try await sync.upload()
+        #expect(health.streams.allSatisfy { sync.engineState.streams[$0.anchorID]?.backfilled == true })
+        #expect(sync.backlogBytes == nil)
+        #expect(SyncService.ungated(env: env).backlogBytes == nil)
+    }
+
+    @Test func aCancelledLateImportStaysEligible() async throws {
+        let pages = (1...3).map { _ in
+            clock.advance(by: .seconds(86_400))
+            return night
+        }
+        let health = MockHealthStore(streams: [.sleep], pages: [.sleep: pages])
+        health.unreadable = [.sleep]
+        let env = AppEnvironment.test(api: api, health: health, clock: clock)
+        let sync = SyncService.ungated(env: env)
+        _ = try await sync.upload()
+        try #require(sync.engineState.backfillDone && sync.backlogBytes == nil)
+
+        health.unreadable = []
+        // The mock accepts the in-flight second page. Cancellation leaves the third for the next run.
+        api.beforeSync = { [weak api] in
+            if api?.count("sync") == 2 { withUnsafeCurrentTask { $0?.cancel() } }
+        }
+        await #expect(throws: CancellationError.self) { _ = try await sync.upload() }
+        api.beforeSync = nil
+        let relaunched = SyncService.ungated(env: env)
+        try #require(api.syncRequests.count == 2 && relaunched.engineState.streams["sleep"]?.backfilled == false)
+        #expect(relaunched.engineState.backlogBytes == 0)
+        #expect(relaunched.backlogBytes != nil)
+        _ = try await relaunched.upload()
+        #expect(api.syncRequests.flatMap(\.sleep).map(\.start) == pages.flatMap(\.sleep).map(\.start))
+        #expect(relaunched.backlogBytes == nil)
+    }
+
     @Test func stoppingDuringLateHistoryLeavesABacklog() async throws {
         let health = MockHealthStore(streams: [.sleep, hr])
         let env = AppEnvironment.test(api: api, health: health, clock: clock)
@@ -195,6 +235,30 @@ struct SyncLateAccessTests {
         #expect(health.dropped == [.sleep, hr])
         #expect(sync.engineState.blindAnchorsChecked == ["sleep", hr.anchorID])
         #expect(api.syncRequests.flatMap(\.samples).count == 2)
+    }
+
+    @Test func aStreamEnabledDuringARunWaitsForItsCheck() async throws {
+        let pages = readings.samples.map { HealthDelta(samples: [$0]) }
+        let health = MockHealthStore(streams: [.sleep], pages: [hr: Array(pages.prefix(1))], recent: [.sleep: [night]])
+        health.unreadable = [hr]
+        let end = try await health.nextPage(hr, after: nil, limit: 1)
+        health.commit(end, for: hr)
+        health.pages[hr] = pages
+        health.unreadable = []
+        let before = health.anchoredReads
+        let sync = SyncService.ungated(env: .test(api: api, health: health, clock: clock))
+        // Force a recent window despite the seeded anchor. Its upload enables heart rate before the anchored drain.
+        sync.resendRecent()
+        api.beforeSync = { [hr] in health.streams = [.sleep, hr] }
+        _ = try await sync.upload()
+        api.beforeSync = nil
+        try #require(health.streams.contains(hr) && sync.engineState.backfillDone)
+        #expect(health.anchoredReads == before + 1)
+        #expect(api.syncRequests.flatMap(\.samples).isEmpty)
+
+        _ = try await sync.upload()
+        #expect(health.dropped == [.sleep, hr])
+        #expect(api.syncRequests.flatMap(\.samples).map(\.start) == readings.samples.map(\.start))
     }
 
     private func recentOnlySync(_ health: MockHealthStore) throws -> SyncService {
@@ -390,6 +454,20 @@ extension SyncLateAccessTests {
         clock.advance(by: delay)
         await model.enterForeground()
         return (model, steps)
+    }
+
+    @Test func theFirstForegroundSyncLeavesTheThirtySeconds() async throws {
+        let health = MockHealthStore(streams: [.sleep])
+        let env = AppEnvironment.test(api: api, health: health, clock: clock)
+        let (model, steps) = home(env, sync: SyncService.ungated(env: env))
+        try #require(model.lastSync == nil)
+        await model.enterForeground()
+        try #require(health.anchoredReads == 1 && model.lastSync == clock.now())
+
+        clock.advance(by: .seconds(31))
+        await model.enterForeground()
+        #expect(steps.count("upload") == 2)
+        #expect(health.anchoredReads == 2)
     }
 
     @Test func aStarvedAccountSyncsAgainOnTheNextForegroundEntry() async throws {

@@ -159,7 +159,7 @@ final class HomeSyncModel {
         let latest = [lastSync, retrying ? lastStarvedRetry : nil].compactMap { $0 }.max()
         let age = latest.map { now.timeIntervalSince($0) }
         let floor = Self.starvedFloor * pow(2, Double(starvedRetries))
-        if retrying, floor < SyncIndicatorState.foregroundInterval, age.map({ $0 > floor }) ?? true {
+        if retrying, floor < SyncIndicatorState.foregroundInterval, let age, age > floor {
             starvedRetries += 1
             lastStarvedRetry = now
             return .foregroundDue
