@@ -50,7 +50,7 @@ final class DirectionLiveTrainCaptureUITests: XCTestCase {
         try run.tap(run.close)
 
         try run.tap(run.button("direction.load.back"))
-        let activity = run.button("direction.train.activity")
+        let activity = run.app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "direction.train.activity.workout.")).firstMatch
         for _ in 0 ..< 4 where !activity.isHittable { run.app.swipeDown() }
         try run.tap(activity)
         try run.capture("133-1415", at: run.element("direction.effort.scale"))

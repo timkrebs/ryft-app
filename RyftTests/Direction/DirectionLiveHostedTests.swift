@@ -54,15 +54,14 @@ struct DirectionLiveHostedTests {
             try await window.wait("Fuel shows its beta status") {
                 Self.selected(.fuel, in: window) && Self.node("direction.fuel.comingSoon", in: window) != nil
             }
-            #expect(Self.node("direction.fuel.comingSoon", in: window)?.label == (flag == nil ? "Demnächst" : "Coming soon"))
-            let balance = try #require(Self.node("direction.fuel.balance", in: window))
-            let missing = DirectionUnwiredNotice.localized("live_not_available", locale: locale)
-            #expect(balance.label.contains(missing))
-            let containsNumber = balance.label.contains(where: \.isNumber)
-            #expect(!containsNumber)
-            #expect(!balance.isEnabled)
-            #expect(balance.frame.width >= 44 && balance.frame.height >= 44)
-            for key in ["breakfast", "lunch", "dinner", "scan", "search", "add_food"] {
+            let empty = try #require(Self.node("direction.fuel.comingSoon", in: window))
+            #expect(empty.label.contains(DirectionComingSoonTag.title(locale: locale)))
+            #expect(empty.label.contains(DirectionUnwiredNotice.localized("log_meals_and_follow_your_targets", locale: locale)))
+            #expect(Self.node("direction.fuel.balance", in: window) == nil)
+            for key in ["breakfast", "lunch", "dinner"] {
+                #expect(window.node(DirectionUnwiredNotice.localized(key, locale: locale), exactly: true) == nil)
+            }
+            for key in ["scan", "search", "add_food"] {
                 let name = DirectionUnwiredNotice.localized(key, locale: locale)
                 let control = try #require(window.node(name, exactly: true))
                 #expect(!control.isEnabled)
@@ -145,17 +144,13 @@ struct DirectionLiveHostedTests {
             #expect(window.nodes(in: window.presentedView).contains { $0.label.split(whereSeparator: \.isWhitespace) == titleWords })
             let soon = try #require(plusControl("comingSoon", in: window))
             #expect(soon.label == (flag == nil ? "Demnächst" : "Coming soon"))
-            for id in ["terms", "privacyPolicy", "continue", "restore"] {
+            for id in ["yearly", "monthly", "continue", "restore"] { #expect(plusControl(id, in: window) == nil) }
+            let renewal = DirectionUnwiredNotice.localized("renews_until_cancelled", locale: locale)
+            #expect(!window.nodes(in: window.presentedView).contains { $0.label.contains(renewal) })
+            for id in ["terms", "privacyPolicy"] {
                 let control = try #require(plusControl(id, in: window))
                 #expect(control.frame.width >= 44 && control.frame.height >= 44)
-                if id == "terms" || id == "privacyPolicy" {
-                    #expect(control.isEnabled && control.traits.contains(.link))
-                } else {
-                    #expect(!control.isEnabled)
-                    _ = control.activate()
-                    let dismissed = await eventually(timeout: .milliseconds(500)) { plusControl("comingSoon", in: window) == nil }
-                    #expect(!dismissed, "\(id) leaves the Plus cover presented")
-                }
+                #expect(control.isEnabled && control.traits.contains(.link))
             }
             let close = DirectionUnwiredNotice.localized("close", locale: locale)
             let closeButton = try #require(window.nodes(in: window.presentedView).first { $0.label == close })
@@ -168,21 +163,19 @@ struct DirectionLiveHostedTests {
         }
     }
 
-    @Test func changingAccountsDiscardsTheOpenPlusCoverAndPlanSelection() async throws {
+    @Test func changingAccountsDiscardsTheOpenPlusCover() async throws {
         let rig = Rig(extraFlags: [.plusEnabled: false])
         try await rig.withWindow(DirectionLiveTabs().directionPresented()) { window in
             rig.state.openProfile()
             try await openComingSoonPlus(in: window)
-            try #require(plusControl("monthly", in: window)?.activate() == true)
-            try await window.wait("the monthly plan is selected locally") { plusControl("monthly", in: window)?.isSelected == true }
             let next = Session.preview(id: UUID())
             rig.client.emit(.signedIn, next)
             try await window.wait("the previous account's Plus cover was dismissed") {
-                rig.auth.accountID == next.user.id.uuidString && plusControl("yearly", in: window) == nil
+                rig.auth.accountID == next.user.id.uuidString && plusControl("comingSoon", in: window) == nil
             }
             rig.state.openProfile()
             try await openComingSoonPlus(in: window)
-            #expect(plusControl("yearly", in: window)?.isSelected == true)
+            #expect(plusControl("yearly", in: window) == nil)
             #expect(rig.api.calls.filter(Self.fuelOrPlusCall).isEmpty)
         }
     }
@@ -309,18 +302,15 @@ struct DirectionLiveHostedTests {
         }
     }
 
-    /// The owner's path on 19 Dec: Quick Add → Add activity. With `activities.manual` off (the beta) the row says Coming soon
-    /// and a tap leaves Quick Add as it is, instead of opening a picker that only says logging is unavailable.
     @Test(arguments: [false, true])
-    func quickAddActivityIsComingSoonUntilManualLoggingIsOn(manual: Bool) async throws {
+    func quickAddShowsActivityOnlyWhenManualLoggingIsOn(manual: Bool) async throws {
         let rig = Rig(extraFlags: [.trainEnabled: true, .todayMyDay: true, .activitiesManual: manual])
         let unavailable = String(localized: "train_activity_unavailable", table: "Direction")
         try await rig.withWindow(DirectionLiveTabs().directionPresented()) { window in
             try await tapLive("direction.quick-add", in: window)
             try await window.wait("Quick Add shows its tiles") { Self.liveNode("direction.quick.start", in: window) != nil }
-            let comingSoon = Self.liveNode("direction.quick.activity.comingSoon", in: window)
+            Self.expectNoComingSoon(in: window)
             if manual {
-                #expect(comingSoon == nil)
                 try await tapLive("direction.quick.activity", in: window)
                 // Strength tells the modes apart: logging opens the sheet, starting would open a workout.
                 try await tapLive("direction.activity.strength", in: window)
@@ -329,12 +319,7 @@ struct DirectionLiveHostedTests {
                 }
                 #expect(rig.train.live == nil)
             } else {
-                let row = try #require(comingSoon, "Add activity is a Coming soon row")
-                #expect(row.label.contains(String(localized: "coming_soon", table: "Direction")))
-                #expect(!row.traits.contains(.button) && Self.liveNode("direction.quick.activity", in: window) == nil)
-                row.activate()
-                try await window.settle()
-                #expect(Self.liveNode("direction.quick.activity.comingSoon", in: window) != nil, "Quick Add stays open")
+                #expect(Self.liveNode("direction.quick.activity", in: window) == nil)
             }
             #expect(!Self.hasLiveText(unavailable, in: window) && !window.nodes().contains { $0.label.contains(unavailable) })
         }
@@ -361,9 +346,9 @@ struct DirectionLiveHostedTests {
             #expect(window.host.presentedViewController == nil, "No picker after the flag went off: \(String(describing: shown))")
             #expect(!Self.hasLiveText(unavailable, in: window))
             try await tapLive("direction.quick-add", in: window)
-            try await window.wait("the next Quick Add says Coming soon") {
-                Self.liveNode("direction.quick.activity.comingSoon", in: window) != nil
-            }
+            try await window.wait("Quick Add reopened") { Self.liveNode("direction.quick.start", in: window) != nil }
+            #expect(Self.liveNode("direction.quick.activity", in: window) == nil)
+            Self.expectNoComingSoon(in: window)
         }
     }
 
@@ -384,6 +369,11 @@ struct DirectionLiveHostedTests {
                     && nodes.contains { $0.label == title && $0.traits.contains(.header) }
                     && nodes.contains { $0.identifier == "direction.sleep.localOnly" }
                     && !nodes.contains { $0.identifier == "direction.quick-add" }
+            }
+            let save = try #require(Self.node("direction.sleep.save", in: window))
+            try #require(save.escape())
+            try await window.wait("Escape returns to the tabs without saving") {
+                Self.node("direction.sleep.save", in: window) == nil && Self.node("direction.quick-add", in: window) != nil
             }
         }
     }
@@ -896,11 +886,9 @@ struct DirectionLiveHostedTests {
             try await tapGate("consent.agree", in: window)
             try await tapGate("onboarding.setup.continue", in: window)
             let strength = try await gateControl("onboarding.goal.build_strength", in: window)
-            let event = try await gateControl("onboarding.goal.prepare_for_an_event", in: window)
-            #expect(!event.isEnabled && api.mePatches.isEmpty)
-            for id in ["get_fitter", "sleep_and_recover_better"] {
-                let choice = try await gateControl("onboarding.goal." + id, in: window)
-                #expect(!choice.isEnabled)
+            #expect(api.mePatches.isEmpty)
+            for id in ["get_fitter", "sleep_and_recover_better", "prepare_for_an_event"] {
+                #expect(Self.node("onboarding.goal." + id, in: window) == nil)
             }
             try await window.wait("Server confirms consent before saving the goal") { model.uploadGate(for: .healthKit) == nil }
             try #require(strength.activate())
@@ -1632,37 +1620,22 @@ struct DirectionLiveHostedTests {
         model.devices.set(["apple_watch", "oura"])
         let api = WearConnections(answer: .notServed)
         let german = language == "de"
-        let heading = switch (provider, german) {
-        case ("garmin", true): "Garmin direkt verbinden"
-        case ("garmin", false): "Connect Garmin directly"
-        case (_, true): "Suunto direkt verbinden"
-        default: "Connect Suunto directly"
-        }
-        let buttonLabel = switch (provider, german) {
-        case ("garmin", true): "Weiter zu Garmin Connect"
-        case ("garmin", false): "Continue to Garmin Connect"
-        case (_, true): "Weiter zu Suunto"
-        default: "Continue to Suunto"
-        }
+        let heading = provider == "garmin" ? "Garmin" : "Suunto"
         let view = wearView(rig, api: api).environment(\.locale, Locale(identifier: language))
 
         try await withKeyWindow(rig, view) { window in
             let row = try await gateControl("wear.tile.\(provider)", in: window)
-            #expect(row.value == (german ? "Direktverbindung möglich" : "Direct connection available"))
+            #expect((row.value ?? "").isEmpty)
             try await tapGate("wear.tile.\(provider)", in: window)
             try await window.wait("The selected provider card owns the Wear screen") {
                 window.window.isKeyWindow && model.devices.selection?.trackers == [provider]
                     && Self.node("direction.gate.heading", in: window)?.label == heading
             }
-            let status = try await gateControl("wear.connect.comingSoon", in: window)
-            #expect(status.label == (german ? "Demnächst" : "Coming soon"))
-            #expect(!status.traits.contains(.button))
+            Self.expectNoComingSoon(in: window)
             let appleHealth = try await gateControl("wear.connect.continue", in: window)
-            #expect(appleHealth.label == (german ? "Stattdessen Apple Health nutzen" : "Use Apple Health instead"))
-            let button = try await gateControl("wear.connect.\(provider)", in: window)
-            #expect(button.label == buttonLabel && button.traits.contains([.button, .notEnabled]))
-            #expect(button.frame.height >= 44 && button.frame.width >= 44)
-            _ = button.activate()
+            #expect(appleHealth.label == (german ? "Weiter mit Apple Health" : "Continue with Apple Health"))
+            #expect(appleHealth.isEnabled && appleHealth.traits.contains(.button))
+            #expect(Self.node("wear.connect.\(provider)", in: window) == nil)
             #expect(api.calls.isEmpty)
             try await tapGate("wear.connect.continue", in: window)
             try await window.wait("Wear is complete for this account") { model.firstRunScreen == .health }
@@ -1680,7 +1653,7 @@ struct DirectionLiveHostedTests {
         let view = wearView(rig, api: api).environment(\.locale, Locale(identifier: "en"))
         try await withKeyWindow(rig, view) { window in
             try await tapGate("wear.tile.suunto", in: window)
-            _ = try await gateControl("wear.connect.comingSoon", in: window)
+            _ = try await gateControl("wear.connect.continue", in: window)
             #expect(api.calls.isEmpty, "Garmin's flag cannot enable discovery from the Suunto card")
             if let scroll = window.pageScrollView() { scroll.contentOffset.y = -scroll.adjustedContentInset.top }
             try await tapGate("firstRun.back", in: window)
@@ -1688,26 +1661,25 @@ struct DirectionLiveHostedTests {
             try await tapGate("wear.tile.garmin", in: window)
             try await window.wait("Garmin discovery finished on this card") {
                 api.calls == [.discover] && !model.directionWearConnections.loading
-                    && Self.node("direction.gate.heading", in: window)?.label == "Connect Garmin directly"
+                    && Self.node("direction.gate.heading", in: window)?.label == (answer == .both ? "Connect Garmin directly" : "Garmin")
             }
             if answer == .both {
                 let button = try await gateControl("wear.connect.garmin", in: window)
                 #expect(button.isEnabled && button.label == "Continue to Garmin Connect")
-                #expect(Self.node("wear.connect.comingSoon", in: window) == nil)
+                Self.expectNoComingSoon(in: window)
                 try await tapGate("wear.connect.garmin", in: window)
                 try await window.wait("The server refused the start") {
                     api.calls.contains(.start("garmin")) && model.directionWearConnections.activeProvider == nil
                 }
                 #expect(api.calls == [.discover, .start("garmin")])
             }
-            _ = try await gateControl("wear.connect.comingSoon", in: window)
-            let disabled = try await gateControl("wear.connect.garmin", in: window)
-            #expect(!disabled.isEnabled)
+            _ = try await gateControl("wear.connect.continue", in: window)
+            try await window.wait("The unavailable action is removed") { Self.node("wear.connect.garmin", in: window) == nil }
             if answer == .notServed || answer == .both {
                 if let scroll = window.pageScrollView() { scroll.contentOffset.y = -scroll.adjustedContentInset.top }
                 try await tapGate("firstRun.back", in: window)
                 try await tapGate("wear.tile.garmin", in: window)
-                _ = try await gateControl("wear.connect.comingSoon", in: window)
+                _ = try await gateControl("wear.connect.continue", in: window)
             }
             try await tapGate("wear.connect.continue", in: window)
             _ = try await gateControl("health.continue", in: window)
@@ -1724,7 +1696,7 @@ struct DirectionLiveHostedTests {
             .environment(\.locale, Locale(identifier: "en"))
         try await withKeyWindow(rig, view) { window in
             try await tapGate("wear.tile.suunto", in: window)
-            _ = try await gateControl("wear.connect.comingSoon", in: window)
+            _ = try await gateControl("wear.connect.continue", in: window)
             try #require(model.devices.selection?.trackers == ["suunto"])
 
             let next = Session.preview(id: UUID())
@@ -1738,11 +1710,11 @@ struct DirectionLiveHostedTests {
             model.finishAboutYou()
             _ = try await gateControl("wear.tile.garmin", in: window)
             #expect(model.devices.selection == nil && model.directionWearConnections.account == nil)
-            #expect(Self.node("wear.connect.comingSoon", in: window) == nil)
+            Self.expectNoComingSoon(in: window)
             try await tapGate("wear.tile.garmin", in: window)
             try await window.wait("Account B sees its Garmin card") {
                 model.devices.selection?.trackers == ["garmin"]
-                    && Self.node("direction.gate.heading", in: window)?.label == "Connect Garmin directly"
+                    && Self.node("direction.gate.heading", in: window)?.label == "Garmin"
             }
         }
     }
@@ -1756,7 +1728,7 @@ struct DirectionLiveHostedTests {
             try await tapGate("wear.tile.garmin", in: window)
             try await window.wait("Garmin discovery finished") { api.calls == [.discover] && !model.loading }
             try await tapGate("wear.connect.garmin", in: window)
-            _ = try await gateControl("wear.connect.comingSoon", in: window)
+            try await window.wait("The refused provider is hidden") { Self.node("wear.connect.garmin", in: window) == nil }
             #expect(api.calls == [.discover, .start("garmin")])
             if let scroll = window.pageScrollView() { scroll.contentOffset.y = -scroll.adjustedContentInset.top }
             try await tapGate("firstRun.back", in: window)
@@ -1809,7 +1781,7 @@ struct DirectionLiveHostedTests {
                 let button = try await gateControl("wear.connect.\(choice.rawValue)", in: window)
                 #expect(!button.isEnabled)
             } else {
-                _ = try await gateControl("wear.connect.comingSoon", in: window)
+                try await window.wait("The disabled provider is hidden") { Self.node("wear.connect.\(choice.rawValue)", in: window) == nil }
             }
         }
     }
@@ -1851,12 +1823,10 @@ struct DirectionLiveHostedTests {
         let ids = ["apple_watch", "garmin", "suunto", "oura", "polar", "other", "no-device"]
         let labels = ["Apple Watch", "Garmin", "Suunto", "Oura", "Polar", german ? "Andere über Apple Health" : "Other via Apple Health",
                       german ? "Ich habe kein Gerät" : "I don't have a device"]
-        let detail = german ? "Direktverbindung möglich" : "Direct connection available"
 
         try await withKeyWindow(rig, wearView(rig, api: api).environment(\.locale, Locale(identifier: language))) { window in
-            try await window.wait("The Wear window is key and shows both provider subtitles") {
-                window.window.isKeyWindow && Self.node("wear.tile.garmin", in: window)?.value == detail
-                    && Self.node("wear.tile.suunto", in: window)?.value == detail
+            try await window.wait("Wear shows the provider choices") {
+                window.window.isKeyWindow && Self.node("wear.tile.suunto", in: window) != nil
             }
 
             var previousRowY: CGFloat = 0
@@ -1864,7 +1834,7 @@ struct DirectionLiveHostedTests {
                 let row = try await gateControl("wear.tile.\(id)", in: window)
                 try #require(window.window.isKeyWindow && window.host.presentedViewController == nil)
                 #expect(row.label == label && row.traits.contains(.button) && !row.isSelected)
-                #expect((row.value ?? "") == (id == "garmin" || id == "suunto" ? detail : ""))
+                #expect((row.value ?? "").isEmpty)
                 #expect(row.frame.width >= 44 && row.frame.height >= 44)
                 let scroll = try #require(window.pageScrollView())
                 let rowY = row.frame.minY + scroll.contentOffset.y
@@ -2024,8 +1994,7 @@ struct DirectionLiveHostedTests {
             #expect(window.node(german ? "Weitere Ziele folgen bald." : "More goals are coming soon.", exactly: true) == nil)
             let choices = window.nodes().compactMap(\.identifier).filter { $0.hasPrefix("onboarding.goal.") }
             #expect(Set(choices) == Set([
-                "onboarding.goal.get_fitter", "onboarding.goal.build_strength", "onboarding.goal.prepare_for_an_event",
-                "onboarding.goal.sleep_and_recover_better", "onboarding.goal.stay_healthy",
+                "onboarding.goal.build_strength", "onboarding.goal.stay_healthy",
                 "onboarding.goal.continue", "onboarding.goal.later",
             ]))
             try await tapGate("onboarding.goal.later", in: window)
@@ -2059,7 +2028,8 @@ struct DirectionLiveHostedTests {
             try await tapGate("wear.tile.no-device", in: window)
             _ = try await gateControl("wear.noDevice.continue", in: window)
             #expect(window.node(lead, exactly: true) != nil)
-            #expect(window.node(german ? "Morgen-Check-in" : "Morning check-in") != nil)
+            let morning = window.node(german ? "Morgen-Check-in" : "Morning check-in")
+            #expect((morning != nil) == rig.env.recoveryCheckinEnabled)
             #expect(window.node(german ? "Du kannst später im Profil ein Gerät hinzufügen." : "You can add a device later in Profile.",
                                 exactly: true) == nil)
 
@@ -2233,8 +2203,7 @@ struct DirectionLiveHostedTests {
                 historyWording.contains { label.localizedCaseInsensitiveContains($0) }
             }
             #expect(!historyLabels.isEmpty && historyLabels.allSatisfy { $0.contains(history) })
-            let status = try await gateControl("wear.connect.comingSoon", in: window)
-            #expect(status.label == (german ? "Demnächst" : "Coming soon"))
+            Self.expectNoComingSoon(in: window)
             let alternate = try await gateControl("wear.connect.continue", in: window)
             #expect(alternate.label == (german ? "Stattdessen Apple Health nutzen" : "Use Apple Health instead"))
             #expect(alternate.isEnabled && alternate.traits.contains(.button))
@@ -2472,7 +2441,6 @@ struct DirectionLiveHostedTests {
                 try await window.wait("Agree is enabled for the reference capture") { Self.node("consent.agree", in: window)?.isEnabled == true }
             }
             try await window.wait("The live onboarding page is ready") {
-                if page == .wear { return Self.liveNode(page.readyID, in: window)?.value == "Direct connection available" }
                 return Self.liveNode(page.readyID, in: window) != nil
             }
             try await window.waitForTransitions()
@@ -2554,7 +2522,7 @@ struct DirectionLiveHostedTests {
             case .aboutYou: "aboutYou.year"
             case .aboutYouConsent: "aboutYou.consent.allow"
             case .wear: "wear.tile.garmin"
-            case .direct: "wear.connect.comingSoon"
+            case .direct: "wear.connect.continue"
             case .noDevice: "direction.onboarding.no-device"
             case .appleHealth: "health.continue"
             case .connected: "onboarding.connected.continue"
@@ -2635,7 +2603,7 @@ struct DirectionLiveHostedTests {
             let hint = try #require(model.accountHint)
             gate = .accountHint(hint, model, emailSignIn: false, owner: owner)
         case .direct:
-            return AnyView(DirectionDirectTrackerGate(choice: .garmin, headingID: "direction.gate.heading", proceed: {}, back: {}))
+            return AnyView(DirectionDirectTrackerGate(choice: .garmin, signIn: {}, headingID: "direction.gate.heading", proceed: {}, back: {}))
         case .welcome, .welcomeSleep, .welcomeStrain, .account:
             return AnyView(EmptyView())
         }
@@ -2703,6 +2671,15 @@ struct DirectionLiveHostedTests {
 
     private static func liveNode(_ id: String, in window: HostedWindow) -> HostedWindow.Node? {
         (window.presentedNodes() ?? window.nodes()).first { $0.identifier == id }
+    }
+
+    private static func expectNoComingSoon(in window: HostedWindow, sourceLocation: SourceLocation = #_sourceLocation) {
+        // The front screen only: under a sheet the tab shell may show the Fuel tab, which keeps "Coming soon" (D13).
+        let nodes = window.presentedNodes() ?? window.nodes()
+        for text in ["Coming soon", "Demnächst"] {
+            #expect(!nodes.contains { $0.label.localizedCaseInsensitiveContains(text) || $0.value?.localizedCaseInsensitiveContains(text) == true },
+                    sourceLocation: sourceLocation)
+        }
     }
 
     private static func hasLiveText(_ text: String, onRow row: String? = nil, in window: HostedWindow) -> Bool {
