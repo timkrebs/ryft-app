@@ -17,4 +17,25 @@ Reviewed at `603bc6f6`: Codex adversarial review (branch diff), code-reviewer, s
 | 11 | security-privacy, note | A type refused in iOS and granted later now brings up to 90 days of history | Intended. For the owner: check that the privacy text says so |
 | 12 | security-privacy, note | The scope check and the write in `setAnchor` are not atomic | Accepted: at worst a stale anchor under the old account's own key |
 
-Second read (fix only): see the PR.
+## Second read (Codex, `603bc6f6..7f6e3459`, the fix only)
+
+| # | Finding | Decision |
+|---|---|---|
+| 13 | high: a stream that becomes active between the check at the start of a run and the drain is read from an unchecked anchor | Fixed in `1d8d0669`: the engine takes `health.streams` once per run. Test `aStreamEnabledDuringARunWaitsForItsCheck` |
+| 14 | high: the first foreground sync after a sign-in counted as a retry, so the next one came after 60 s, not 30 s | Fixed: the retry needs a previous attempt. Test `theFirstForegroundSyncLeavesTheThirtySeconds` |
+| 15 | medium: a late import cancelled when background time ran out persisted no estimate and was not eligible for a processing task | Fixed: `backlogBytes` follows the checkpointed progress. Tests `aCancelledLateImportStaysEligible`, `aCompletedPassLeavesNothingToSchedule` |
+
+These three fixes were not read a third time by a reviewer. Each has a test that fails on the sources of `7f6e3459`
+(lines 111, 256–261, 469–470 of `SyncLateAccessTests.swift`).
+
+## Tests that fail without the change
+
+On `main`'s behaviour (commit `89e846bd`, seams only): `lateAccessBringsTheHistory` (46, 47),
+`anEmptyStreamKeepsNoAnchor` (57), `ownWorkoutsAloneCommitNoAnchor` (101),
+`caughtInstallsLoseOnlyTheBlindAnchorsOnce` (147–158), `aStarvedAccountSyncsAgainOnTheNextForegroundEntry` (232),
+`stoppingDuringLateHistoryLeavesABacklog` (88–90). Line numbers are those of the file at that commit.
+Without the scope guard: `anotherAccountsCommitAndDropChangeNothing`.
+With each review fix undone: `aStreamEnabledLaterIsCheckedThen`, `recentUploadsDontProtectABlindAnchor`,
+`aRecentWindowAloneDoesNotCommitAnEmptyRead`, `onlyMeasuredStreamsSetTheAverage`,
+`stoppingDuringLateHistoryLeavesABacklog`, `missingSleepAloneRetriesAfterOneMinute`, `retriesBackOffToFiveMinutes`,
+`aHeldRetryUsesItsStartTime`.

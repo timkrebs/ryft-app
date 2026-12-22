@@ -1,6 +1,7 @@
 ## 2026-12-22 · HS6a · Apple Health access after the first sync
 
-PR: (draft, to be opened)
+PR: draft, branch `fix/sync-late-access-no-anchor`. Plan, design and review:
+`docs/work/2026-12-22-sync-late-access/`.
 
 - Done. Empty anchored reads before a stream first returns records no longer skip its history. Each account checks
   each stream once, including streams enabled later, and clears anchors with no evidence from anchored reads.
