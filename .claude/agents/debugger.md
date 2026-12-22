@@ -2,7 +2,7 @@
 name: debugger
 description: Finds the root cause of RYFT app failures — build errors, failing or flaky tests, red CI runs, crashes and hangs (symbolicated), wrong numbers on screen, sync that doesn't arrive, HTTP errors with request IDs. Reproduces, isolates, proves the cause, then fixes minimally or hands the fix to the owner. Use as soon as something breaks.
 tools: Read, Grep, Glob, Bash, Edit, Write
-model: sonnet
+model: claude-opus-5-5
 skills:
   - ryft-app-conventions
 memory: project

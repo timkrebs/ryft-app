@@ -3,7 +3,7 @@ name: ui-validator
 description: Verifies visible changes in the RYFT app against the brand board, design specs and accessibility rules by building, running demo mode in the simulator and inspecting screenshots in dark/light and large Dynamic Type (RYFT is English only). Read-only reviewer. Use after any UI change, before the PR is marked ready.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Write, Edit
-model: sonnet
+model: claude-opus-5-5
 skills:
   - ryft-app-conventions
 color: yellow
