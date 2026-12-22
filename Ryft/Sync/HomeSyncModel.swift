@@ -31,6 +31,7 @@ final class HomeSyncModel {
     private var syncingShownUntil: Date?
     /// Long enough that a tap always reads as "it did something".
     nonisolated static let minimumSyncingTime: TimeInterval = 0.8
+    nonisolated static let starvedFloor: TimeInterval = 30
 
     init(state: AppState, sync: SyncService, coordinator: SyncCoordinator) {
         app = state

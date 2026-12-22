@@ -207,6 +207,13 @@ final class SyncService {
         await engine.requestStop()
     }
 
+    /// Workouts alone don't show that the account can read sleep or quantities.
+    var healthStarved: Bool {
+        !env.isDemo && !settings.healthIntroDeclined && health.streams.allSatisfy {
+            $0 == .workouts || !(engineState.streams[$0.anchorID]?.hasReturned ?? false)
+        }
+    }
+
     /// What's left of the backfill, estimated (`BGProcessingTask` wants power above 10 MB);
     /// `nil` when nothing is left, signed out or in demo mode.
     var backlogBytes: Int? {
@@ -596,6 +603,9 @@ struct SyncEngineState: Codable, Equatable, Sendable {
         /// Records the stream has sent, each counted once.
         var sent: Int { max(records, recentRecords) }
 
+        /// Even a record screened out before upload proves that HealthKit returned data.
+        var hasReturned: Bool { records > 0 || recentRecords > 0 || invalid > 0 }
+
         init() {}
 
         init(from decoder: Decoder) throws {
@@ -619,6 +629,7 @@ struct SyncEngineState: Codable, Equatable, Sendable {
     var stream: String?
     var recentDone = false
     var backfillDone = false
+    var blindAnchorsDropped = false
     /// Per `HealthStream.anchorID`.
     var streams: [String: StreamProgress] = [:]
     /// Over the wire (gzipped when it was); `StreamProgress.bytes` counts the JSON.
@@ -648,6 +659,7 @@ struct SyncEngineState: Codable, Equatable, Sendable {
         stream = try c.decodeIfPresent(String.self, forKey: .stream)
         recentDone = try c.decodeIfPresent(Bool.self, forKey: .recentDone) ?? false
         backfillDone = try c.decodeIfPresent(Bool.self, forKey: .backfillDone) ?? false
+        blindAnchorsDropped = try c.decodeIfPresent(Bool.self, forKey: .blindAnchorsDropped) ?? false
         streams = try c.decodeIfPresent([String: StreamProgress].self, forKey: .streams) ?? [:]
         bytesUploaded = try c.decodeIfPresent(Int.self, forKey: .bytesUploaded) ?? 0
         backlogBytes = try c.decodeIfPresent(Int.self, forKey: .backlogBytes) ?? 0
@@ -1020,7 +1032,7 @@ actor SyncEngine {
                     state.pendingDeletions = PendingDeletions.add(page.deleted, stream: stream, account: account,
                                                                   defaults: defaults)
                 }
-                health.commit(page, for: stream)
+                health.commit(page, for: stream, account: context.account)
                 if !page.more, !state.backfillDone { state.streams[stream.anchorID, default: .init()].backfilled = true }
                 // Checkpointed with its anchor: a run the system ends keeps its progress.
                 persist()

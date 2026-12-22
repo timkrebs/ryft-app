@@ -119,8 +119,15 @@ final class HealthKitManager {
 
     /// Anchors belong to the signed-in user, so another account on this phone
     /// starts its own 90-day backfill.
-    private func anchorKey(_ id: String) -> String {
-        "hk.anchor.\(AccountScope.current(defaults) ?? "signed-out").\(id)"
+    private func anchorKey(_ id: String, scope: String? = nil) -> String {
+        "hk.anchor.\(scope ?? AccountScope.current(defaults) ?? "signed-out").\(id)"
+    }
+
+    func setAnchor(_ data: Data?, for stream: HealthStream, account: String) {
+        guard let current = AccountScope.current(defaults), current.caseInsensitiveCompare(account) == .orderedSame else { return }
+        // Use the spelling we checked, even if the signed-in user changes before the write.
+        let key = anchorKey(stream.anchorID, scope: current)
+        if let data { defaults.set(data, forKey: key) } else { defaults.removeObject(forKey: key) }
     }
 
     private var anchorIDs: [String] { quantities.map(\.type.rawValue) + ["sleep", "workouts"] }
