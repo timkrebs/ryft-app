@@ -87,7 +87,7 @@ struct SyncSeamTests {
         await sync.syncNow()
 
         #expect(api.syncRequests.map(\.samples.count) == [3, 2]) // the empty sleep page isn't sent
-        #expect(health.committed == [.quantity(.heartRate), .quantity(.heartRate), .sleep, .workouts])
+        #expect(health.committed == [.quantity(.heartRate), .quantity(.heartRate)])
         #expect(sync.lastError == nil)
         #expect(sync.lastDaysTouched == ["2026-10-19"])
         #expect(env.settings.lastSync == env.clock.now())
@@ -207,7 +207,7 @@ struct SyncEngineTests {
 
         #expect(!sync.hasBacklog)
         #expect(api.syncRequests.map(\.samples.count) == [2, 1, 5, 5, 2])
-        #expect(health.committed == [.quantity(.heartRate), .quantity(.heartRate), .sleep, .workouts])
+        #expect(health.committed == [.quantity(.heartRate), .quantity(.heartRate), .sleep])
         #expect(sync.engineState.backfillDone && sync.engineState.phase == .idle)
         #expect(sync.engineState.streams["heart_rate"]?.backfilled == true)
     }
@@ -227,7 +227,12 @@ struct SyncEngineTests {
         let health = MockHealthStore(pages: [.quantity(.heartRate): [samples(1)]], recent: [.sleep: [samples(4)]])
         health.commit(HealthPage(delta: HealthDelta(), anchor: nil, more: false), for: .workouts) // synced before
         let api = MockPlatformAPI()
-        let sync = SyncService.ungated(env: .test(api: api, health: health))
+        let env = AppEnvironment.test(api: api, health: health)
+        let account = try #require(env.auth.accountID)
+        var state = SyncEngineState()
+        state.streams["workouts", default: .init()].records = 1
+        state.save(account: account, defaults: env.defaults)
+        let sync = SyncService.ungated(env: env)
 
         _ = try await sync.upload()
 

@@ -112,12 +112,14 @@ struct DirectionJournal: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.bottom, DirectionSpacing.controlPadding)
+                .directionEscape(close)
             }
             .scrollIndicators(.hidden)
             .clipped()
             footer
         }
         .directionCoverSurface()
+        .directionEscape(close)
         .disabled(working)
     }
 
@@ -319,8 +321,10 @@ struct DirectionJournalEffects: View {
                             .foregroundStyle(DirectionColor.muted).padding(.horizontal, DirectionSpacing.cardPadding)
                     }
                 }.padding(.horizontal, DirectionSpacing.cardPadding)
+                    .directionEscape(close)
             }.scrollIndicators(.hidden)
         }.directionCoverSurface()
+        .directionEscape(close)
     }
 
     private var prompt: String {

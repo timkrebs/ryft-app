@@ -11,9 +11,10 @@ struct DirectionLoadingPage: View {
         case .selectActivity, .muscleGroups, .profile:
             ScrollView {
                 VStack(spacing: DirectionStateMetrics.coverContentGap) {
-                    DirectionCoverHeader(screen.title, more: screen == .muscleGroups, close: close)
+                    DirectionCoverHeader(screen.title, close: close)
                     skeleton.padding(.horizontal, DirectionSpacing.cardPadding)
                 }
+                .directionEscape(close)
             }
             .overlay(alignment: .bottom) {
                 if screen == .selectActivity {
@@ -22,8 +23,9 @@ struct DirectionLoadingPage: View {
                 }
             }
             .scrollIndicators(.hidden).ignoresSafeArea(.container, edges: .bottom).directionCoverSurface()
+            .directionEscape(close)
         case .trainLoad:
-            DirectionDetailPage("train", section: "training_load", calendarBack: true, trailing: .more) {
+            DirectionDetailPage("train", section: "training_load") {
                 skeleton
             }
         default:

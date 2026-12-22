@@ -59,6 +59,8 @@ final class SyncService {
     /// Status and request ID of `lastError`, for the inline message's Details.
     private(set) var lastErrorDetails: String?
     private(set) var lastUploaded = 0
+    /// Only a completed pass can say that the account has yet to return sleep or quantities.
+    private(set) var lastRunFoundNoHealthData = false
     /// Days the last sync queued for rescoring (`days_touched`).
     private(set) var lastDaysTouched: [String] = []
     /// The engine's persisted state (phase, per-stream progress, last error).
@@ -176,6 +178,7 @@ final class SyncService {
     /// `SyncEngineState.wipe`).
     func accountChanged() {
         inFlight?.cancel()
+        lastRunFoundNoHealthData = false
         engineState = SyncEngineState.load(account: auth.accountID, defaults: env.defaults)
         hasBacklog = false
         pausedFor = nil
@@ -207,16 +210,19 @@ final class SyncService {
         await engine.requestStop()
     }
 
+    var awaitsFirstHealthData: Bool {
+        !env.isDemo && !settings.healthIntroDeclined && engineState.awaitsSleepOrVitals(in: health.streams)
+    }
+
     /// What's left of the backfill, estimated (`BGProcessingTask` wants power above 10 MB);
     /// `nil` when nothing is left, signed out or in demo mode.
     var backlogBytes: Int? {
         // Declined Apple Health: no backfill to schedule (`run()` would skip it).
-        guard auth.isSignedIn, !env.isDemo, !settings.healthIntroDeclined,
-              hasBacklog || !engineState.backfillDone else { return nil }
-        if engineState.backlogBytes > 0 { return engineState.backlogBytes }
-        // Not measured yet (the first-score window just went up, or an older state): the
-        // streams not yet backfilled, estimated.
+        guard auth.isSignedIn, !env.isDemo, !settings.healthIntroDeclined else { return nil }
+        // Cancellation can leave a late import checkpointed without a backlog estimate.
         let remaining = health.streams.map(\.anchorID).filter { engineState.streams[$0]?.backfilled != true }
+        guard hasBacklog || !engineState.backfillDone || !remaining.isEmpty else { return nil }
+        if engineState.backlogBytes > 0 { return engineState.backlogBytes }
         return SyncEngineState.backlogEstimate(engineState.streams, remaining: remaining)
     }
 
@@ -240,6 +246,7 @@ final class SyncService {
     private func run() async throws -> [String] {
         if let binding = ReadScheduler.requiredBinding, !binding.isCurrent(in: env) { throw CancellationError() }
         // Only this run's outcome counts: an early return (offline, gated) leaves no backlog, and touched nothing.
+        lastRunFoundNoHealthData = false
         hasBacklog = false
         lastDaysTouched = []
         lastScoring = nil
@@ -251,6 +258,7 @@ final class SyncService {
             throw APIError.signedOut
         }
         let owner = AccountBinding(env)
+        let anchorScope = health.anchorScope
         guard settings.isConfigured else {
             lastError = APIError.notConfigured.localizedDescription
             throw APIError.notConfigured
@@ -315,7 +323,7 @@ final class SyncService {
             activity = nil
             isPostingPage = false
         }
-        let context = SyncEngine.Context(account: account, deviceID: settings.deviceId,
+        let context = SyncEngine.Context(account: account, anchorScope: anchorScope, deviceID: settings.deviceId,
                                          deviceName: UIDevice.current.name, appVersion: AppInfo.version,
                                          osVersion: AppInfo.osVersion, now: env.clock.now(),
                                          gzip: env.flags.isOn(.syncGzip))
@@ -347,6 +355,7 @@ final class SyncService {
             }
             // The previous account's run: its days aren't the next account's (as on the error and cancel paths).
             guard owner.isCurrent(in: env) else { throw CancellationError() }
+            lastRunFoundNoHealthData = result.firstHealthDataMissing
             lastDaysTouched = result.touched
             hasBacklog = result.backlog
             lastScoring = result.scoring
@@ -596,6 +605,12 @@ struct SyncEngineState: Codable, Equatable, Sendable {
         /// Records the stream has sent, each counted once.
         var sent: Int { max(records, recentRecords) }
 
+        /// Even a record screened out before upload proves that HealthKit returned data.
+        var hasAnchoredRecords: Bool { records > 0 || invalid > 0 }
+
+        /// A recent window shows access but says nothing about an anchored read.
+        var hasReturned: Bool { hasAnchoredRecords || recentRecords > 0 }
+
         init() {}
 
         init(from decoder: Decoder) throws {
@@ -619,6 +634,7 @@ struct SyncEngineState: Codable, Equatable, Sendable {
     var stream: String?
     var recentDone = false
     var backfillDone = false
+    var blindAnchorsChecked: Set<String> = []
     /// Per `HealthStream.anchorID`.
     var streams: [String: StreamProgress] = [:]
     /// Over the wire (gzipped when it was); `StreamProgress.bytes` counts the JSON.
@@ -648,6 +664,7 @@ struct SyncEngineState: Codable, Equatable, Sendable {
         stream = try c.decodeIfPresent(String.self, forKey: .stream)
         recentDone = try c.decodeIfPresent(Bool.self, forKey: .recentDone) ?? false
         backfillDone = try c.decodeIfPresent(Bool.self, forKey: .backfillDone) ?? false
+        blindAnchorsChecked = try c.decodeIfPresent(Set<String>.self, forKey: .blindAnchorsChecked) ?? []
         streams = try c.decodeIfPresent([String: StreamProgress].self, forKey: .streams) ?? [:]
         bytesUploaded = try c.decodeIfPresent(Int.self, forKey: .bytesUploaded) ?? 0
         backlogBytes = try c.decodeIfPresent(Int.self, forKey: .backlogBytes) ?? 0
@@ -664,16 +681,31 @@ struct SyncEngineState: Codable, Equatable, Sendable {
     /// The days any stream has sent records for.
     var coveredDays: Set<String> { streams.values.reduce(into: Set<String>()) { $0.formUnion($1.days) } }
 
+    func firstHealthDataMissing(in active: [HealthStream]) -> Bool {
+        active.allSatisfy { $0 == .workouts || !(streams[$0.anchorID]?.hasReturned ?? false) }
+    }
+
+    func awaitsSleepOrVitals(in active: [HealthStream]) -> Bool {
+        if active.contains(.sleep), streams[HealthStream.sleep.anchorID]?.hasReturned != true { return true }
+        return !active.contains { stream in
+            guard case .quantity = stream else { return false }
+            return streams[stream.anchorID]?.hasReturned == true
+        }
+    }
+
     /// Before a stream's backfill measured it, a 90-day stream is assumed this big (an
     /// Apple Watch's heart rate alone is ~25 MB of JSON): enough to wait for power.
     static let unmeasuredStreamBytes = 10_000_000
 
     /// The backfill still to go: each stream not yet drained, at the average size of the
-    /// drained ones (or `unmeasuredStreamBytes` before any is).
+    /// drained ones that measured something (or `unmeasuredStreamBytes` before any did: a
+    /// stream that read empty says nothing about the size of the others).
     static func backlogEstimate(_ streams: [String: StreamProgress], remaining: [String]) -> Int {
-        let done = streams.values.filter(\.backfilled)
+        let done = streams.values.filter { $0.backfilled && $0.bytes > 0 }
         let average = done.isEmpty ? unmeasuredStreamBytes : done.map(\.bytes).reduce(0, +) / done.count
-        return remaining.reduce(0) { total, id in total + max(0, average - (streams[id]?.bytes ?? 0)) }
+        let estimate = remaining.reduce(0) { total, id in total + max(0, average - (streams[id]?.bytes ?? 0)) }
+        // A partial stream can already exceed the average. Reserve zero for a drained backlog.
+        return remaining.isEmpty ? 0 : max(1, estimate)
     }
 
     static let keyPrefix = "sync.engine."
@@ -745,6 +777,7 @@ enum PendingDeletions {
 actor SyncEngine {
     struct Context: Sendable {
         let account: String
+        var anchorScope: String?
         let deviceID: UUID
         let deviceName: String?
         let appVersion: String
@@ -774,6 +807,7 @@ actor SyncEngine {
     struct Result: Sendable {
         var touched: [String] = []
         var uploaded = 0
+        var firstHealthDataMissing = false
         /// Stopped after the first score's window; the backfill follows.
         var backlog = false
         /// Held at a gate: the platform refused the page, or the gate closed between pages. The page's anchor isn't
@@ -800,6 +834,8 @@ actor SyncEngine {
     private let defaults: UserDefaults
     private var state = SyncEngineState()
     private var account = ""
+    /// Only drain streams whose anchors were checked by the start of this run.
+    private var streams: [HealthStream] = []
     private var touched = Set<String>()
     private var scoring: SyncScoring?
     /// Measured on the last page of each stream.
@@ -845,9 +881,22 @@ actor SyncEngine {
         self.gate = gate
         self.declined = declined
         account = context.account
+        touched = []
         wipesAtStart = SyncEngineState.wipes(defaults)
         state = SyncEngineState.load(account: account, defaults: defaults)
-        touched = []
+        // Streams such as body mass may first be enabled long after the upgrade.
+        streams = health.streams
+        let unchecked = streams.filter { !state.blindAnchorsChecked.contains($0.anchorID) }
+        if !unchecked.isEmpty {
+            for stream in unchecked where state.streams[stream.anchorID]?.hasAnchoredRecords != true {
+                health.dropAnchor(for: stream, scope: context.anchorScope)
+                state.streams[stream.anchorID]?.backfilled = false
+            }
+            // A scope change can make the drops no-ops. Leave this account's migration for its next run.
+            guard AccountScope.matches(health.anchorScope, context.anchorScope) else { throw CancellationError() }
+            state.blindAnchorsChecked.formUnion(unchecked.map(\.anchorID))
+            persist()
+        }
         scoring = nil
         gzipRefused = false
         maxRecords = health.pageSize
@@ -882,6 +931,7 @@ actor SyncEngine {
             state.backfillDone = true
             state.backlogBytes = 0
             state.phase = .idle
+            result.firstHealthDataMissing = state.firstHealthDataMissing(in: streams)
             await finished(context, report)
             return finish(result)
         } catch let error where ProtectedData.isLocked(error) {
@@ -925,8 +975,8 @@ actor SyncEngine {
     private func stopped(_ result: Result, _ context: Context, _ report: @Sendable (Event) async -> Void) async -> Result {
         var r = result
         r.backlog = true
-        if !state.backfillDone {
-            let remaining = health.streams.map(\.anchorID).filter { state.streams[$0]?.backfilled != true }
+        let remaining = streams.map(\.anchorID).filter { state.streams[$0]?.backfilled != true }
+        if !state.backfillDone || !remaining.isEmpty {
             state.backlogBytes = SyncEngineState.backlogEstimate(state.streams, remaining: remaining)
         }
         state.phase = .idle
@@ -978,7 +1028,6 @@ actor SyncEngine {
     /// Every stream, page by page, reading one page ahead while the current one uploads.
     private func drain(_ mode: Mode, _ context: Context, _ report: @escaping @Sendable (Event) async -> Void) async throws {
         let readDeclined: @Sendable () async throws -> Bool = { [declined] in try await declined(nil) }
-        let streams = health.streams
         guard !streams.isEmpty else { return }
         if case .recent = mode { drainingRecent = true } else { drainingRecent = false }
         var cursor = Cursor(index: 0, after: nil)
@@ -1001,8 +1050,9 @@ actor SyncEngine {
             // One page ahead, never more: it reads (and maps) while this one uploads.
             async let ahead = Self.read(health, mode, nextStream, after: next?.after, limit: nextLimit,
                                         declined: readDeclined)
-            // Without what the platform would refuse the whole page for: the anchor moves past it with the rest.
-            let screened = Self.screened(Self.withoutOwnWorkouts(page.delta), stream: stream)
+            let firstRecords = state.streams[stream.anchorID]?.hasAnchoredRecords != true
+            let foreign = Self.withoutOwnWorkouts(page.delta)
+            let screened = Self.screened(foreign, stream: stream)
             guard try await upload(screened.delta, stream: stream, context: context, report: report) else {
                 // 413: drop what was read ahead and read this page again, smaller.
                 _ = try? await ahead
@@ -1020,8 +1070,13 @@ actor SyncEngine {
                     state.pendingDeletions = PendingDeletions.add(page.deleted, stream: stream, account: account,
                                                                   defaults: defaults)
                 }
-                health.commit(page, for: stream)
-                if !page.more, !state.backfillDone { state.streams[stream.anchorID, default: .init()].backfilled = true }
+                // Without read access HealthKit returns no error, only our own workouts or nothing and
+                // an anchor at the end of the store. Keeping it would skip history when access arrives.
+                let blind = firstRecords && foreign.isEmpty && page.deleted.isEmpty
+                if !blind { health.commit(page, for: stream, scope: context.anchorScope) }
+                if !page.more || firstRecords {
+                    state.streams[stream.anchorID, default: .init()].backfilled = !page.more
+                }
                 // Checkpointed with its anchor: a run the system ends keeps its progress.
                 persist()
             }
@@ -1043,7 +1098,7 @@ actor SyncEngine {
 
     /// Strength workouts RYFT itself wrote to Apple Health stay on the phone: the platform
     /// already attaches the session's load to a matching workout (or makes one), so sending ours
-    /// would only list it twice. Their anchor still moves on.
+    /// would only list it twice. Our own workouts alone don't prove read access.
     static func withoutOwnWorkouts(_ delta: HealthDelta, own: String? = ownBundleID) -> HealthDelta {
         guard let own, delta.workouts.contains(where: { $0.sourceBundleId == own }) else { return delta }
         var d = delta

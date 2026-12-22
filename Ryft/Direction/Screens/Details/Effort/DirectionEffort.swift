@@ -46,11 +46,13 @@ struct DirectionEffort: View {
                     }
                 }
                 .frame(minHeight: proxy.size.height, alignment: .top)
+                .directionEscape(finish)
             }
             .scrollIndicators(.hidden)
             .directionPullToRefresh(.effort)
         }
         .directionCoverSurface()
+        .directionEscape(finish)
         .task(id: submitted) {
             guard let input, let submitted else { return }
             let saved = await input.save(submitted)

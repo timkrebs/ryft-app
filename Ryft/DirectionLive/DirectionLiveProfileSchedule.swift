@@ -12,7 +12,6 @@ extension DirectionLiveProfile {
             planner.bedtime.map { PlannedBedtime(bedtime: $0, wake: plan.wake, calendar: planner.calendar) }
         }
         let bedtime = planned?.minute
-        let perDay = hasPerDayWake
         let wakeEdit = DirectionProfileEdit(id: "wake", title: Text("wake", tableName: "Direction"),
                                             value: schedule.map { _ in DirectionDetailFormat.clock(minutes: wake) } ?? "—",
                                             field: .time, draft: String(wake), allowUnchanged: schedule == nil) { raw in
@@ -26,11 +25,11 @@ extension DirectionLiveProfile {
                 return nil
             }
         }
-        let perDayEditor: (() -> AnyView)? = perDay ? { [page = SleepScheduleView(planner: planner)] in
-            AnyView(page.presentedRoot())
-        } : nil
+        // A plan supplies the interval for editing bedtime. Until then, open the real schedule setup.
+        let scheduleEditor = { [planner] in AnyView(SleepScheduleView(planner: planner).presentedRoot()) }
         return DirectionProfileSchedule(bedtime: bedtime, bedtimeEdit: bedtimeEdit, wake: wakeEdit, reminder: reminder(owner),
-                                        alarm: alarmOptOut(owner), perDayEditor: perDayEditor,
+                                        alarm: alarmOptOut(owner), hasPerDayWake: hasPerDayWake,
+                                        scheduleEditor: scheduleEditor,
                                         setWake: { minute in
                                             // A delayed dial commit must not replace a newer wake edit or restore a disabled schedule.
                                             guard planner.schedule?.wake == schedule?.wake else { return }
@@ -94,7 +93,7 @@ extension DirectionLiveProfile {
         }
     }
 
-    /// Bedtime & wake with `sleep.planner` off or unknown: the page says Coming soon, and offers only turning off the
+    /// Bedtime & wake with `sleep.planner` off or unknown: the page offers only turning off the
     /// reminder and the alarm the account set up (the planner keeps the choices and has taken them off iOS meanwhile).
     func pausedSchedule(_ owner: AccountBinding) -> DirectionProfilePausedSchedule? {
         guard !planner.isEnabled, let schedule = planner.schedule, schedule.reminderOn || schedule.alarmOn else { return nil }

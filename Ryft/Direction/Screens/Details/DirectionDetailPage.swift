@@ -34,7 +34,6 @@ struct DirectionDetailPage<Content: View>: View {
     private let statusTint: Color?
     private let date: String?
     private let section: LocalizedStringKey?
-    private let calendarBack: Bool
     private let trailing: DirectionIcon?
     private let trailingAction: (() -> Void)?
     private let content: Content
@@ -45,14 +44,13 @@ struct DirectionDetailPage<Content: View>: View {
     @Environment(\.dismiss) private var dismiss
 
     init(_ title: LocalizedStringKey, date: String? = nil, statusTint: Color? = nil, section: LocalizedStringKey? = nil,
-         calendarBack: Bool = false, trailing: DirectionIcon? = nil, back: (() -> Void)? = nil,
+         trailing: DirectionIcon? = nil, back: (() -> Void)? = nil,
          refresh: DirectionRefreshTarget? = nil, trailingAction: (() -> Void)? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
         self.back = back
         self.statusTint = statusTint
         self.date = date
         self.section = section
-        self.calendarBack = calendarBack
         self.trailing = trailing
         self.trailingAction = trailingAction
         self.content = content()
@@ -97,14 +95,14 @@ struct DirectionDetailPage<Content: View>: View {
             ZStack {
                 if section != nil { Text(title, tableName: "Direction").directionText(.button) }
                 HStack {
-                    DirectionCircleButton(calendarBack ? .calendar : .left, label: calendarBack ? "calendar" : "back", backdrop: DirectionColor.cloud) {
+                    DirectionCircleButton(.left, label: "back", backdrop: DirectionColor.cloud) {
                         withTransaction(\.disablesAnimations, reduceMotion) { if let back { back() } else { dismiss() } }
                     }
-                    .accessibilityIdentifier("direction.load.back", isEnabled: calendarBack)
+                    .accessibilityIdentifier("direction.load.back", isEnabled: route == .trainLoad)
                     Spacer()
-                    if let trailing {
+                    if let trailing, let trailingAction {
                         let label: LocalizedStringKey = .init(trailing.rawValue)
-                        DirectionCircleButton(trailing, label: label, backdrop: DirectionColor.cloud, action: trailingAction ?? {})
+                        DirectionCircleButton(trailing, label: label, backdrop: DirectionColor.cloud, action: trailingAction)
                     }
                 }
             }

@@ -135,7 +135,7 @@ extension DirectionShot.Screen {
         case .trainLoad: ["tab.train", "train.strain"]
         case .muscleGroups: ["tab.train", "train.strain", "load.muscular"]
         case .selectActivity: ["quick-add", "quick.start"]
-        case .effort: ["tab.train", "train.activity"]
+        case .effort: ["tab.train", "train.activity.strength"]
         case .nutritionScore: ["tab.fuel", "fuel.balance"]
         case .nutritionQuality: ["tab.fuel", "fuel.balance", "nutrition.score"]
         case .ryftAge: ["tab.health", "health.trends"]

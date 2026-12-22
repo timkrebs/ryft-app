@@ -38,29 +38,32 @@ struct DirectionLiveTrain {
         (0..<(Self.week * 2)).reversed().map { DayFormat.shift(reads.day, days: -$0, calendar: reads.calendar) }
     }
 
-    func pages(readState: DirectionLiveTrainReads, opensEffort: Bool = false,
+    func pages(readState: DirectionLiveTrainReads, effort: DirectionLiveEffort? = nil,
                catalog: ((String, String?, Bool) -> DirectionActivityData?)? = nil, choose: @escaping (String, Bool) -> Void = { _, _ in },
                resume: (() -> Void)? = nil, retry: @escaping () -> Void = {}) -> DirectionTrainInput {
         let current = isCurrent
         let detail = current ? state.repository.day(reads.key) : nil
-        let scores = days.map { current ? state.score(for: $0) : nil }
-        let fitnessScores = days.map { current ? state.newestScore(for: $0) : nil }
+        let keys = days.map { DayFormat.string(from: $0, calendar: reads.calendar) }
+        let scores = readState.scores(owner: AccountBinding(env), keys: keys) { current ? state.repository.newestScore($0) : nil }
         let cached = current ? library.cachedSessions(now: env.clock.now(), showLocalCompletion: true) : []
         let sessions = TrainLibrary.merged(local: cached, remote: detail?.strain?.sessions ?? []).filter { $0.status == .completed }
-        let activities = current ? activities(detail: detail, sessions: sessions) : []
-        let steps = detail?.strain?.steps ?? scores.last.flatMap { $0?.steps }
+        let activities = current ? activities(detail: detail, sessions: sessions, effort: effort) : []
+        let today = scores.last.flatMap { $0 }
+        // Steps only from the shown score: an older detail written after a corrected range keeps the corrected score but
+        // its own stale `strain.steps` (ReadModelWrite.apply), so the strain's figure could bring back removed steps.
+        let steps = today?.steps
         let result = readState.result(for: id)
         let activitiesUnavailable = result?.hasActivityReadFailure == true || (result == nil && strain.showsMyDayList)
-        let data = trainData(steps: steps, scores: scores, fitnessScores: fitnessScores, activities: activities,
+        let data = trainData(steps: steps, scores: scores, activities: activities,
                              activitiesUnavailable: activitiesUnavailable)
-        let hasActivityData = !activities.isEmpty || !sessions.isEmpty || fitnessScores.contains {
+        let hasActivityData = !activities.isEmpty || !sessions.isEmpty || scores.contains {
             $0?.activeMin != nil || $0?.volumeKg != nil || $0?.activeKcal != nil
         }
         let status = status(detail: detail, data: data, hasActivityData: hasActivityData, result: result)
         let muscles = Self.muscles(detail?.muscles ?? [], day: reads.day)
-        let load = loadData(scores: fitnessScores, sessions: sessions, historyKnown: result?.sessionsAnswered == true, muscles: muscles)
+        let load = loadData(scores: scores, sessions: sessions, historyKnown: result?.sessionsAnswered == true, muscles: muscles)
         return DirectionTrainInput(day: reads.day, calendar: reads.calendar, data: data, status: status, load: load,
-                                   muscles: muscles, opensEffort: isCurrent && opensEffort, catalog: catalog, choose: choose, resume: resume, retry: retry)
+                                   muscles: muscles, catalog: catalog, choose: choose, resume: resume, retry: retry)
     }
 
     private func status(detail: DayDetail?, data: DirectionTrainData, hasActivityData: Bool,
@@ -82,7 +85,10 @@ struct DirectionLiveTrain {
         async let sessionsOK = loadSessions(userInitiated: userInitiated)
         async let history: Void = loadHistory(userInitiated: userInitiated)
         let (detail, activities, sessions, _) = await (detailOK, activitiesOK, sessionsOK, history)
-        guard isCurrent, !Task.isCancelled else { return }
+        guard isCurrent, !Task.isCancelled else {
+            readState.end(request)
+            return
+        }
         readState.finish(request, result: .init(hasActivityReadFailure: !detail || !activities, sessionsAnswered: sessions))
     }
 
@@ -124,7 +130,7 @@ struct DirectionLiveTrain {
         return isCurrent && (read?.fresh == true || read?.fetchedAt != nil)
     }
 
-    private func activities(detail: DayDetail?, sessions: [SessionSummary]) -> [DirectionTrainActivity] {
+    private func activities(detail: DayDetail?, sessions: [SessionSummary], effort: DirectionLiveEffort?) -> [DirectionTrainActivity] {
         var input = strain.dayInput(on: reads.day, calendar: reads.calendar)
         let daySessions = sessions.filter { reads.calendar.isDate($0.startedAt, inSameDayAs: reads.day) }
         input.localSessions = TrainLibrary.merged(local: input.localSessions, remote: daySessions)
@@ -140,7 +146,13 @@ struct DirectionLiveTrain {
         })
         return items.map { item in
             let minutes: Int? = if case .session(let id) = item.kind { durations[id] } else { StrainFormat.minutes(item.duration) }
-            return activity(item, minutes: minutes)
+            var row = activity(item, minutes: minutes)
+            if case .workout(let id) = item.kind,
+               let workout = detail?.workouts.first(where: { $0.id == id }),
+               let input = effort?.input(for: workout, from: reads) {
+                row.destination = .effort(input)
+            }
+            return row
         }
     }
 
@@ -162,9 +174,9 @@ struct DirectionLiveTrain {
         return DirectionTrainActivity(id: item.id, title: title, detail: detail, icon: icon, strength: strength)
     }
 
-    private func trainData(steps: Int?, scores: [DailyScore?], fitnessScores: [DailyScore?],
+    private func trainData(steps: Int?, scores: [DailyScore?],
                            activities: [DirectionTrainActivity], activitiesUnavailable: Bool) -> DirectionTrainData {
-        let minutes = fitnessScores.suffix(Self.week).map { $0?.activeMin }
+        let minutes = scores.suffix(Self.week).map { $0?.activeMin }
         let total = Self.sum(minutes.compactMap { $0 })
         let daily = scores.map { $0?.strain }
         let recent = Array(daily.suffix(Self.week))
@@ -297,9 +309,33 @@ final class DirectionLiveTrainReads {
     private var request: Request?
     private var settled: Result?
 
+    // Bridge only an in-flight refresh of this window. Once it ends, even an older correction is authoritative.
+    private var loading = false
+    @ObservationIgnored private var displayedOwner: AccountBinding?
+    @ObservationIgnored private var displayed: [String: DailyScore] = [:]
+
+    func scores(owner: AccountBinding, keys: [String], read: (String) -> DailyScore?) -> [DailyScore?] {
+        if displayedOwner != owner {
+            displayed = [:]
+            displayedOwner = owner
+        }
+        let refreshing = loading && request?.key == keys.last
+        let scores = keys.map { key -> DailyScore? in
+            guard let candidate = read(key) else { return nil }
+            guard refreshing, candidate.standing != .unscored, let previous = displayed[key],
+                  let prior = previous.computedAt, let date = candidate.computedAt, date < prior else { return candidate }
+            return previous
+        }
+        var next: [String: DailyScore] = [:]
+        for (key, score) in zip(keys, scores) { next[key] = score }
+        displayed = next
+        return scores
+    }
+
     func begin(_ key: String) -> Request {
         let next = Request(key: key, revision: (request?.revision ?? 0) + 1)
         if request?.key != key { settled = nil }
+        loading = true
         request = next
         return next
     }
@@ -307,6 +343,13 @@ final class DirectionLiveTrainReads {
     func finish(_ request: Request, result: Result) {
         guard request == self.request else { return }
         settled = result
+        end(request)
+    }
+
+    func end(_ request: Request) {
+        guard request == self.request else { return }
+        loading = false
+        displayed.removeAll()
     }
 
     func result(for key: String) -> Result? {

@@ -60,8 +60,9 @@ struct DirectionWorkout: View {
                         }
                     }
                 }
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.28), value: summary != nil)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.28), value: data.rest != nil)
+                .animation(DirectionMotion.workoutChange(reduceMotion: reduceMotion), value: summary != nil)
+                .animation(DirectionMotion.workoutChange(reduceMotion: reduceMotion), value: data.rest != nil)
+                .animation(DirectionMotion.workoutChange(reduceMotion: reduceMotion), value: data.checked)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.20), value: data.timed?.paused)
             }
         }
@@ -515,9 +516,8 @@ struct DirectionWorkout: View {
             }
             actions.picker()
         }
-        let finishesPopulated = (item == .finish && !data.allDone || sheet == .finish) && data.canFinish
-        let duration = moving ? 0.30 : finishesPopulated ? 0.28 : 0.20
-        withAnimation(reduceMotion ? nil : .easeOut(duration: duration)) { sheet = item }
+        let slide: Animation? = reduceMotion ? nil : .easeOut(duration: 0.30)
+        withAnimation(moving ? slide : DirectionMotion.workoutChange(reduceMotion: reduceMotion)) { sheet = item }
     }
 }
 
