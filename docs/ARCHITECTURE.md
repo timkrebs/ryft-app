@@ -535,7 +535,17 @@ nothing springs.
 - `HealthIllustration` is a 2 s loop on the Health permission screen. With Reduce
   Motion on it is a still image.
 
-**Launch sequence** (ADR 0017; `docs/work/2026-11-16-nocturne/launch-design.md`). The 5.2 s brand moment on a cold
+**Direction launch.** `LaunchHost` keeps the root mounted under the process overlay while Direction is selected
+or the design choice is pending. The [full-motion reveal](work/2026-12-22-ryft-mark/plan.md) takes 2.96 s
+from the first visible frame, independent of startup latency and readiness. The cache target stays at 1.5 s
+from process start. Reduce Motion, VoiceOver and Low Power Mode retain the fade-only path and its 1.8 s
+process-relative deadline. `launchCoversRoot` stays true through the fade. Production measurements include
+the actual time before the overlay appears. Explicit Debug playback emits no content or removal samples.
+The reveal uses dark ink over the same light `LaunchCloud` surface as iOS. The launch model owns one
+Welcome playback claim. After removal, the active Welcome stage loops from its fully visible pills using
+elapsed time on one continuous clock. Navigation, inactivity or a reduced setting ends playback.
+
+**Legacy launch sequence** (ADR 0017, `docs/work/2026-11-16-nocturne/launch-design.md`). The 5.2 s brand moment on a cold
 start: the rings draw the board's reading, the dots move into the orbit mark, "RYFT" and the tagline arrive. It is the
 one exception to the 250 ms rule and never gates startup.
 - **Where it lives.** `LaunchHost(model:) { RootView() }` is the `WindowGroup`'s view; `LaunchOverlay` sits in its

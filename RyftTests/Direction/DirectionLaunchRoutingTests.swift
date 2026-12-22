@@ -3,13 +3,13 @@ import Testing
 
 @MainActor
 struct DirectionLaunchRoutingTests {
-    @Test func launchRoutesUseTheLatchedDesignAndKeepTheBarrierClosed() throws {
+    @Test func launchRoutesUseTheLatchedDesignAndSharedSplashDelays() throws {
         let source = try DirectionSources.read("Ryft/App/RyftApp.swift")
         let root = try #require(try DirectionSources.slice(in: source, startingAt: #"\bstruct AppRootContent\b"#))
         let code = root.bare.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         #expect(code.contains("direction: Bool = false"))
-        #expect(code.contains("if !PlatformConfig.isComplete { if direction { DirectionMisconfiguredBuild(missing: PlatformConfig.missing) } "
-                + "else { MisconfiguredBuildView() } } else if settings.demoMode"))
+        #expect(code.contains("direction && presentationPolicy.presentsSomething"))
+        #expect(code.contains("launchInterrupt(.presentation)"))
         #expect(code.contains("case .restoring: if direction { directionSplash(firstRun: false) } "
                 + "else { SplashView().transition(.opacity) } case .signedOut:"))
         #expect(code.contains("case .signedIn where waitsForDirectionAccount || onboarding.holdsFirstRun: "
@@ -18,7 +18,18 @@ struct DirectionLaunchRoutingTests {
         #expect(helper.bare.contains("DirectionSplash(delay: SplashSpec.captionDelay(firstRun: firstRun), "
                 + "fade: Theme.Motion.quick, sleep: env.clock.sleep(for:))"))
         #expect(helper.bare.contains(".transition(.opacity)") && !helper.bare.contains("LaunchSignpost"))
-        #expect(code.contains("signedOut() .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)"))
+    }
+
+    @Test func onlyTheProcessHostOwnsTheReveal() throws {
+        let fixtures = try DirectionSources.file("Ryft/Direction/Root/DirectionRoot.swift")
+        #expect(!fixtures.bare.contains("launch: .process"))
+        let scene = try DirectionSources.file("Ryft/App/LaunchSequenceModel.swift")
+        let purpose = try #require(try DirectionSources.slice(in: scene.text, startingAt: #"var carriesPurpose\b"#))
+        for source in ["!urlContexts.isEmpty", "!userActivities.isEmpty", "notificationResponse != nil", "shortcutItem != nil"] {
+            #expect(purpose.bare.contains(source))
+        }
+        let delegate = try DirectionSources.file("Ryft/Features/Train/TrainCoordinator.swift")
+        #expect(delegate.bare.contains("if connectionOptions.carriesPurpose { LaunchInterruptions.post(.purposeLaunch) }"))
     }
 
     @Test func onlyTheFixtureOverlayAnimatesTheSharedTile() throws {
@@ -26,7 +37,7 @@ struct DirectionLaunchRoutingTests {
         #expect(live.bare.contains("AppRootContent(usesProfileSheet: false, direction: true"))
         #expect(!live.bare.contains("DirectionLaunchOverlay"))
         let app = try DirectionSources.file("Ryft/App/RyftApp.swift")
-        // The kill switch (X): the launch sequence sees Direction only once the design is resolved for this launch.
+        // Keep the latched design and its resolution separate. A pending launch may still land on legacy.
         #expect(app.bare.contains("designDirection: designResolved && state.env.flags.designDirectionLatched"))
         for path in ["Root/DirectionLaunchOverlay", "Screens/DirectionSplash", "Screens/DirectionMisconfiguredBuild"] {
             let file = try DirectionSources.file("Ryft/Direction/\(path).swift")

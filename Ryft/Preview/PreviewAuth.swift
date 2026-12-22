@@ -5,6 +5,7 @@ import Auth
 
 final class MockAuthClient: AuthClientProtocol, @unchecked Sendable {
     private let lock = NSLock()
+    private let sendsInitialSession: Bool
     private var stored: Session?
     private var continuations: [AsyncStream<(event: AuthChangeEvent, session: Session?)>.Continuation] = []
 
@@ -41,7 +42,8 @@ final class MockAuthClient: AuthClientProtocol, @unchecked Sendable {
     private(set) var openedLinks: [URL] = []
     private(set) var googleLinkRequests: [Bool] = []
 
-    init(session: Session? = nil, signInSession: Session = .preview()) {
+    init(session: Session? = nil, signInSession: Session = .preview(), sendsInitialSession: Bool = true) {
+        self.sendsInitialSession = sendsInitialSession
         stored = session
         self.signInSession = signInSession
     }
@@ -52,7 +54,7 @@ final class MockAuthClient: AuthClientProtocol, @unchecked Sendable {
         let (stream, continuation) = AsyncStream<(event: AuthChangeEvent, session: Session?)>.makeStream()
         locked {
             continuations.append(continuation)
-            continuation.yield((.initialSession, stored))
+            if sendsInitialSession { continuation.yield((.initialSession, stored)) }
         }
         return stream
     }

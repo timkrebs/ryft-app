@@ -335,15 +335,15 @@ struct DirectionStringTableTests {
     }
 
     @Test(arguments: ["en_GB", "de_DE"])
-    func welcomePageBreaks(language: String) {
+    func welcomeCopy(language: String) {
         let locale = Locale(identifier: language)
-        let headings = DirectionWelcomePage.allCases.map { DirectionUnwiredNotice.localized($0.heading, locale: locale) }
-        #expect(headings == (language == "de_DE"
-            ? ["Wofür bist du\nheute bereit?", "Wie war\ndeine Nacht?", "Training und Essen,\ndie zu dir passen."]
-            : ["What are you\nready for today?", "How did\nyou sleep?", "Fit training and meals\ninto your day."]))
-        for page in DirectionWelcomePage.allCases {
-            let subtitle = DirectionUnwiredNotice.localized(page.subtitle, locale: locale)
-            #expect(!subtitle.contains("\n") && subtitle != page.subtitle)
+        let route = DirectionOnboardingRoute.welcome
+        let heading = DirectionUnwiredNotice.localized(route.heading, locale: locale)
+        #expect(heading == (language == "de_DE" ? "Wofür bist du\nheute bereit?" : "What are you\nready for today?"))
+        let subtitle = DirectionUnwiredNotice.localized(route.subtitle, locale: locale)
+        #expect(!subtitle.contains("\n") && subtitle != route.subtitle)
+        for key in ["recovery", "sleep", "strain"] {
+            #expect(DirectionUnwiredNotice.localized(key, locale: locale) != key)
         }
     }
 

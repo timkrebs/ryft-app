@@ -51,7 +51,9 @@ struct RyftApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        let initialized = Date()
         LaunchSignpost.begin()
+        let processStart = LaunchOrigin.current(initialized: initialized)
         // Read once: the coordinator and the launch sequence's decision both use it.
         let launchedInBackground = UIApplication.shared.applicationState == .background
         let state = AppState(env: .live)
@@ -170,11 +172,12 @@ struct RyftApp: App {
         #endif
         let designResolved = state.env.flags.designDirectionResolved
         let launch = LaunchSequenceModel(
-            decision: LaunchPolicy.decide(.current(launchedInBackground: launchedInBackground,
-                                                   workoutActive: workoutActive, designRyft: state.env.flags.designRyftLatched,
-                                                   designDirection: designResolved && state.env.flags.designDirectionLatched,
-                                                   designDirectionResolved: designResolved)),
-            clock: AppEnvironment.live.clock, holdForTapTest: holdForTapTest)
+            context: .current(launchedInBackground: launchedInBackground,
+                              workoutActive: workoutActive, designRyft: state.env.flags.designRyftLatched,
+                              designDirection: designResolved && state.env.flags.designDirectionLatched,
+                              designDirectionResolved: designResolved),
+            clock: AppEnvironment.live.clock, holdForTapTest: holdForTapTest,
+            processStart: processStart, report: { $0.emit() })
         _launch = State(initialValue: launch)
         LaunchInterruptions.post = { [launch] in launch.send(.interrupted($0)) }
         // "Open in" never interrupts a workout: the file waits (ui.md E7).
@@ -711,16 +714,24 @@ struct AppRootContent<SignedOut: View, Tabs: View, Gate: View>: View {
     @Environment(TrainCoordinator.self) private var train
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @Environment(\.launchContentReady) private var launchContentReady
+    @Environment(\.launchInterrupt) private var launchInterrupt
+
     let usesProfileSheet: Bool
     let direction: Bool
+    private let configured: Bool
+    private let firstScreen: LaunchSignpost.FirstScreen
     @ViewBuilder let signedOut: () -> SignedOut
     @ViewBuilder let tabs: () -> Tabs
     @ViewBuilder let gate: (AppRootGate) -> Gate
 
-    init(usesProfileSheet: Bool, direction: Bool = false, @ViewBuilder gate: @escaping (AppRootGate) -> Gate,
+    init(usesProfileSheet: Bool, direction: Bool = false, configured: Bool = PlatformConfig.isComplete,
+         firstScreen: LaunchSignpost.FirstScreen? = nil, @ViewBuilder gate: @escaping (AppRootGate) -> Gate,
          @ViewBuilder signedOut: @escaping () -> SignedOut, @ViewBuilder tabs: @escaping () -> Tabs) {
         self.usesProfileSheet = usesProfileSheet
         self.direction = direction
+        self.configured = configured
+        self.firstScreen = firstScreen ?? LaunchSignpost.firstScreen
         self.gate = gate
         self.signedOut = signedOut
         self.tabs = tabs
@@ -741,6 +752,16 @@ struct AppRootContent<SignedOut: View, Tabs: View, Gate: View>: View {
     }
     private var profileSheetUp: Bool { usesProfileSheet && state.showsProfile }
 
+    private func screenAppeared() {
+        firstScreen.screenAppeared(ready: launchContentReady)
+    }
+
+    private func tabsAppeared() {
+        // The tab shell opens the startup barrier even when Today reports its own local frame separately.
+        let waitsForToday = direction && state.selectedTab == .today && !state.showsProfile
+        firstScreen.screenAppeared(ready: waitsForToday ? nil : launchContentReady)
+    }
+
     private func directionSplash(firstRun: Bool) -> some View {
         DirectionSplash(delay: SplashSpec.captionDelay(firstRun: firstRun), fade: Theme.Motion.quick, sleep: env.clock.sleep(for:))
             .transition(.opacity)
@@ -748,14 +769,21 @@ struct AppRootContent<SignedOut: View, Tabs: View, Gate: View>: View {
 
     var body: some View {
         ZStack {
-            if !PlatformConfig.isComplete {
-                if direction {
-                    DirectionMisconfiguredBuild(missing: PlatformConfig.missing)
-                } else {
-                    MisconfiguredBuildView()
+            if !configured {
+                Group {
+                    if direction {
+                        DirectionMisconfiguredBuild(missing: PlatformConfig.missing)
+                    } else {
+                        MisconfiguredBuildView()
+                    }
+                }
+                .onAppear {
+                    // This screen stays, but a broken build must never release the startup tasks.
+                    guard let ready = launchContentReady, ready.isPending else { return }
+                    NextFrame.after { ready.signal() }
                 }
             } else if settings.demoMode {
-                tabContent.transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
+                tabContent.transition(.opacity).onAppear(perform: tabsAppeared)
             } else {
                 // Nothing personal is built before there is a session. Every screen but the
                 // splash opens the launch barrier.
@@ -768,7 +796,7 @@ struct AppRootContent<SignedOut: View, Tabs: View, Gate: View>: View {
                     }
                 case .signedOut:
                     signedOut()
-                        .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
+                        .transition(.opacity).onAppear(perform: screenAppeared)
                 // The account's first run waits for the platform's answer: no flash of the tabs.
                 case .signedIn where waitsForDirectionAccount || onboarding.holdsFirstRun:
                     if direction {
@@ -779,11 +807,11 @@ struct AppRootContent<SignedOut: View, Tabs: View, Gate: View>: View {
                 case .signedIn where milestone != nil:
                     if let milestone {
                         gate(.directionMilestone(milestone, onboarding)).id(milestone)
-                            .transition(stepTransition).onAppear(perform: LaunchSignpost.screenAppeared)
+                            .transition(stepTransition).onAppear(perform: screenAppeared)
                     }
                 case .signedIn where onboarding.flowStep != nil:
                     gate(.flow(onboarding)).transition(stepTransition)
-                        .onAppear(perform: LaunchSignpost.screenAppeared)
+                        .onAppear(perform: screenAppeared)
                 // The first run's usage analytics question, on its own, before Apple Health (decision B).
                 case .signedIn where onboarding.firstRunScreen == .analytics:
                     let account = AccountBinding(env)
@@ -791,32 +819,35 @@ struct AppRootContent<SignedOut: View, Tabs: View, Gate: View>: View {
                         guard onboarding.showsAnalyticsStep else { return }
                         onboarding.answerAnalytics(share, for: account)
                     })
-                        .transition(stepTransition).onAppear(perform: LaunchSignpost.screenAppeared)
+                        .transition(stepTransition).onAppear(perform: screenAppeared)
                 case .signedIn where onboarding.firstRunScreen == .crashReports:
                     let account = AccountBinding(env)
                     gate(.crashReports(onboarding.progress(for: .crashReports), onboarding.firstRunBackAction(from: .crashReports)) { answer in
                         guard onboarding.showsCrashReportsStep else { return }
                         onboarding.answerCrashReports(answer, for: account)
                     })
-                    .transition(stepTransition).onAppear(perform: LaunchSignpost.screenAppeared)
+                    .transition(stepTransition).onAppear(perform: screenAppeared)
                 case .signedIn where onboarding.firstRunScreen == .health || (!onboarding.isFirstRun && needsHealthIntro):
                     gate(.health(onboarding.progress(for: .health), onboarding.firstRunBackAction(from: .health)) {
                         onboarding.healthIntroAnswered($0)
                     })
-                        .transition(stepTransition).onAppear(perform: LaunchSignpost.screenAppeared)
+                        .transition(stepTransition).onAppear(perform: screenAppeared)
                 case .signedIn where onboarding.firstRunScreen == .notifications:
                     gate(.notifications(screens.push, onboarding.progress(for: .notifications),
                                         onboarding.firstRunBackAction(from: .notifications)))
-                        .transition(stepTransition).onAppear(perform: LaunchSignpost.screenAppeared)
+                        .transition(stepTransition).onAppear(perform: screenAppeared)
                 // After the permission primers, once: the chosen trackers' setup (`devices.setup`).
                 case .signedIn where onboarding.firstRunScreen == .trackerSetup:
                     gate(.trackerSetup(onboarding, onboarding.progress(for: .trackerSetup),
                                        onboarding.firstRunBackAction(from: .trackerSetup)))
                         .transition(stepTransition)
-                        .onAppear(perform: LaunchSignpost.screenAppeared)
-                case .signedIn: tabContent.transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
+                        .onAppear(perform: screenAppeared)
+                case .signedIn: tabContent.transition(.opacity).onAppear(perform: tabsAppeared)
                 }
             }
+        }
+        .onChange(of: direction && presentationPolicy.presentsSomething, initial: true) { _, presents in
+            if presents { launchInterrupt(.presentation) }
         }
         .animation(rootFade, value: settings.demoMode ? .signedIn : auth.state)
         .animation(rootFade, value: needsHealthIntro)
@@ -1390,8 +1421,7 @@ private struct DebugSyncDetails: View {
 @MainActor
 enum LaunchSignpost {
     private static var state: OSSignpostIntervalState?
-    private static var presented = false
-    private static var waiting: [CheckedContinuation<Void, Never>] = []
+    static let firstScreen = FirstScreen()
 
     static func begin() {
         state = Signposts.launch.beginInterval("launch", id: Signposts.launch.makeSignpostID())
@@ -1399,34 +1429,43 @@ enum LaunchSignpost {
 
     /// Today appeared: its first frame has been committed by the next display refresh,
     /// which ends the interval (only the first time).
-    static func todayAppeared(cached: Bool) {
-        guard state != nil else { return }
+    static func todayAppeared(cached: Bool, ready: LaunchReadyAction? = nil) {
+        guard state != nil || ready?.isPending == true else { return }
         NextFrame.after {
+            ready?.signal()
             guard let state else { return }
             Signposts.launch.endInterval("launch", state, "\(cached ? "cached data" : "no data")")
             Self.state = nil
         }
     }
 
-    /// The tabs, welcome or onboarding appeared: after their first frame, what waits in
-    /// `afterFirstFrame()` runs.
-    static func screenAppeared() {
-        guard !presented else { return }
-        NextFrame.after {
-            // Once: `presented` is set here. Under a playing launch sequence too, which proves startup doesn't wait.
-            if !presented { Signposts.launch.emitEvent("first-screen") }
-            presented = true
-            let resumed = waiting
-            waiting = []
-            resumed.forEach { $0.resume() }
-        }
+    static func afterFirstFrame() async {
+        await firstScreen.afterFirstFrame()
     }
 
-    /// Returns once the first screen is on screen (right away after that). Launched into
-    /// the background, that's when the scene first comes to the foreground.
-    static func afterFirstFrame() async {
-        guard !presented else { return }
-        await withCheckedContinuation { waiting.append($0) }
+    @MainActor
+    final class FirstScreen {
+        private(set) var presented = false
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+
+        /// Tabs, Welcome and onboarding release startup work even when covered by the launch sequence.
+        func screenAppeared(ready: LaunchReadyAction?) {
+            guard !presented || ready?.isPending == true else { return }
+            NextFrame.after { [self] in
+                ready?.signal()
+                guard !presented else { return }
+                Signposts.launch.emitEvent("first-screen")
+                presented = true
+                let resumed = waiting
+                waiting = []
+                resumed.forEach { $0.resume() }
+            }
+        }
+
+        func afterFirstFrame() async {
+            guard !presented else { return }
+            await withCheckedContinuation { waiting.append($0) }
+        }
     }
 }
 

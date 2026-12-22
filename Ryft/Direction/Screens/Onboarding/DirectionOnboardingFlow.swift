@@ -62,17 +62,15 @@ enum DirectionWearable: String, CaseIterable {
 struct DirectionOnboardingFlow: Equatable {
     var run: Int
     var path: [DirectionOnboardingRoute]
-    var welcomePage: DirectionWelcomePage
     var processHealth: Bool
     var anonymousUsage: Bool
     var goal: DirectionProfileGoal
     var wearable: DirectionWearable?
 
-    init(run: Int = 0, path: [DirectionOnboardingRoute] = [], welcomePage: DirectionWelcomePage = .recovery, processHealth: Bool = true,
+    init(run: Int = 0, path: [DirectionOnboardingRoute] = [], processHealth: Bool = true,
          anonymousUsage: Bool = false, goal: DirectionProfileGoal = .event, wearable: DirectionWearable? = nil) {
         self.run = run
         self.path = path
-        self.welcomePage = welcomePage
         self.processHealth = processHealth
         self.anonymousUsage = anonymousUsage
         self.goal = goal

@@ -1,7 +1,6 @@
 // The Direction text styles (handover §2, figma/type.md): every `Direction/*` style of the Figma file, set in the
 // system face (the owner's decision, Direction F1). Each style scales with Dynamic Type relative to the
-// `Font.TextStyle` whose default size is nearest to its own. The wordmark (Unbounded Bold 17) is a vector
-// (`DirectionWordmark`), not a style.
+// `Font.TextStyle` whose default size is nearest to its own. The wordmark uses the DirectionWordmark vector.
 import SwiftUI
 import UIKit
 

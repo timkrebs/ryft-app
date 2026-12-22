@@ -12,14 +12,15 @@ import UserNotifications
 @MainActor
 @Observable
 final class LaunchSequenceModel {
+    @ObservationIgnored let welcomePlayback = DirectionWelcomePlayback()
     private(set) var sequence: LaunchSequence
     /// `sequence.phase(at: clock.now())`, refreshed on each event and at each `nextChange`. Nothing else sets it.
     private(set) var phase: LaunchSequence.Phase
     /// `sequence.ending(at:)`, refreshed with `phase`: nil while armed or playing.
     private(set) var ending: LaunchSequence.Ending?
 
-    /// Armed or playing: the root is hidden from VoiceOver, takes no taps, and counts as unseen (`launchCoversRoot`).
-    var coversRoot: Bool { phase == .armed || phase == .playing }
+    /// Armed, playing and throughout the reveal fade: the root is hidden from VoiceOver, takes no taps, and counts as unseen (`launchCoversRoot`).
+    var coversRoot: Bool { sequence.covers(phase) }
     /// The overlay is in the hierarchy.
     var isOnScreen: Bool { coversRoot || phase == .handingOff }
     /// The overlay's timeline runs.
@@ -83,26 +84,85 @@ final class LaunchSequenceModel {
     @ObservationIgnored private var intervalOpen = false
     @ObservationIgnored private var interval: OSSignpostIntervalState?
 
+    @ObservationIgnored private var report: ((LaunchMeasurement) -> Void)?
+    @ObservationIgnored private var removedAt: Date?
+    @ObservationIgnored private var reportDeadline: Date?
+
+    // Stable environment values for the process. A skipped reveal can still be waiting for its content sample.
+    @ObservationIgnored private(set) lazy var readyAction = LaunchReadyAction(isPending: { [weak self] in
+        self?.needsReadiness == true
+    }) { [weak self] in self?.send(.contentReady) }
+    @ObservationIgnored private(set) lazy var interruptAction = LaunchInterruptAction { [weak self] in self?.send(.interrupted($0)) }
+
+    private var needsReadiness: Bool {
+        sequence.contentReadyAt == nil && ((sequence.isReveal && isOnScreen) || report != nil)
+    }
+
+    convenience init(context: LaunchContext, clock: AppClock, signposts: Bool = true, holdForTapTest: Bool = false,
+                     processStart: Date, arguments: [String]? = nil,
+                     report: @escaping (LaunchMeasurement) -> Void) {
+        let decision = LaunchPolicy.decide(context)
+        #if DEBUG
+        // Explicit playback previews the reveal even after a slow debugger launch. Never publish preview timings.
+        let args = arguments ?? ProcessInfo.processInfo.arguments
+        if case .play(let variant) = decision, variant.isReveal, context.override == .play,
+           zip(args, args.dropFirst()).contains(where: { $0 == "-\(LaunchContext.overrideKey)" && $1 == "play" }) {
+            self.init(decision: decision, clock: clock, signposts: false, processStart: variant == .reveal ? processStart : nil)
+            if variant == .revealReduced {
+                sequence.previewsFromFirstFrame = true
+                refresh(at: clock.now())
+            }
+            return
+        }
+        #endif
+        self.init(decision: decision, clock: clock, signposts: signposts, holdForTapTest: holdForTapTest,
+                  processStart: processStart, report: context.usesReveal && !context.launchedInBackground ? report : nil)
+    }
+
     init(decision: LaunchDecision, clock: AppClock, signposts: Bool = true, holdForTapTest: Bool = false,
-         marks: ((Mark) -> Void)? = nil) {
+         processStart: Date? = nil, report: ((LaunchMeasurement) -> Void)? = nil, marks: ((Mark) -> Void)? = nil) {
         self.clock = clock
         self.signposts = signposts
         self.marks = marks
+        // A process launched into the background (HealthKit delivery, BG task) measures nothing, now or once it is foregrounded.
+        self.report = decision == .skip(.backgroundLaunch) ? nil : report
         let now = clock.now()
-        let sequence = LaunchSequence(decision: decision, createdAt: now, holdForTapTest: holdForTapTest)
+        let sequence = LaunchSequence(decision: decision, createdAt: now, holdForTapTest: holdForTapTest, processStart: processStart)
         self.sequence = sequence
         phase = sequence.phase(at: now)
         ending = sequence.ending(at: now)
         mark(.decision(decision.signpostName))
         Self.log.debug("launch: \(decision.signpostName, privacy: .public)")
+        refresh(at: now)
     }
 
     func send(_ event: LaunchSequence.Event) {
         let now = clock.now()
+        if event == .contentReady {
+            // A delayed deadline task may still be queued when the first screen finally appears.
+            if let reportDeadline, now >= reportDeadline { refresh(at: now) }
+            guard needsReadiness else { return }
+        }
         let waitedForFirstFrame = sequence.firstFrameAt == nil
         sequence.send(event, at: now)
         if waitedForFirstFrame, sequence.firstFrameAt != nil { mark(.firstFrame) }
-        refresh(at: now)
+        refresh(at: now, background: event == .scene(.background))
+    }
+
+    /// Skips have no removal value. Waiting for the other sample never keeps the cover in the hierarchy.
+    private func measure(at now: Date, background: Bool) {
+        guard let report else { return }
+        if !isOnScreen, reportDeadline == nil {
+            if phase == .done { removedAt = now }
+            reportDeadline = now.addingTimeInterval(10)
+        }
+        guard background || (reportDeadline.map { now >= $0 || sequence.contentReadyAt != nil } ?? false) else { return }
+        self.report = nil
+        reportDeadline = nil
+        func milliseconds(_ date: Date?) -> Int {
+            date.map { Int(($0.timeIntervalSince(sequence.processStart) * 1000).rounded()) } ?? -1
+        }
+        report(LaunchMeasurement(content: milliseconds(sequence.contentReadyAt), removal: milliseconds(removedAt)))
     }
 
     /// Whether VoiceOver should move to the root now that it was uncovered (`LaunchHost` posts `ScreenChanged`): not
@@ -110,7 +170,7 @@ final class LaunchSequenceModel {
     var movesFocusToRoot: Bool { !coversRoot && ending?.movesFocusToRoot == true }
 
     /// Takes the phase at `now`, marks the transitions, and waits for the next deadline (only one wait at a time).
-    private func refresh(at now: Date) {
+    private func refresh(at now: Date, background: Bool = false) {
         let new = sequence.phase(at: now)
         let newEnding = sequence.ending(at: now)
         if newEnding != ending { ending = newEnding }
@@ -119,9 +179,10 @@ final class LaunchSequenceModel {
             phase = new
             transition(from: old, to: new)
         }
+        measure(at: now, background: background)
         deadline?.cancel()
         deadline = nil
-        guard let next = sequence.nextChange(after: now) else { return }
+        guard let next = sequence.nextChange(after: now) ?? reportDeadline else { return }
         deadline = Task { [weak self, clock] in
             // Measured here, not when scheduled: a clock that moved on meanwhile ends the wait at once.
             let wait = next.timeIntervalSince(clock.now())
@@ -199,8 +260,28 @@ struct LaunchInterruptAction: Sendable {
     @MainActor func callAsFunction(_ reason: LaunchInterruption) { action(reason) }
 }
 
+@MainActor
+final class LaunchReadyAction {
+    private let pending: () -> Bool
+    private let deliver: () -> Void
+
+    init(isPending: @escaping () -> Bool, signal: @escaping () -> Void) {
+        pending = isPending
+        deliver = signal
+    }
+
+    var isPending: Bool { pending() }
+
+    func signal() {
+        // Another screen may have supplied the sample between onAppear and the next display refresh.
+        if isPending { deliver() }
+    }
+}
+
 extension EnvironmentValues {
-    /// The launch sequence covers the root (armed or playing): it takes no taps and is hidden from VoiceOver, and anything
+    @Entry var launchContentReady: LaunchReadyAction?
+
+    /// The launch sequence covers the root until its hand-off: it takes no taps and is hidden from VoiceOver, and anything
     /// that plays once when first seen treats it like the background and plays at the hand-off (ADR 0017, 7).
     @Entry var launchCoversRoot = false
     /// The launch still reveals the root: `launchCoversRoot`, and while the mark flies into Today's header until the

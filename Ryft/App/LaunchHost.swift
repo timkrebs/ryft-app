@@ -12,18 +12,42 @@ struct LaunchHost<Root: View>: View {
 
     @Environment(\.scenePhase) private var scenePhase
 
+    private var rootAnimation: Animation? {
+        model.phase == .handingOff ? .easeOut(duration: model.sequence.handOffDuration) : nil
+    }
+
+    /// The variant never changes. Keep the same subtree and animate just the transform as the cover fades.
+    @ViewBuilder private var scaledRoot: some View {
+        if model.sequence.variant == .reveal {
+            let scale = model.sequence.rootScale(for: model.phase)
+            root()
+                .animation(rootAnimation) { content in content.scaleEffect(scale, anchor: .center) }
+                .background {
+                    if model.isOnScreen { Color(.launchCloud).ignoresSafeArea() }
+                }
+        } else {
+            root()
+        }
+    }
+
     var body: some View {
-        root()
+        scaledRoot
+            #if DEBUG
+            .environment(\.directionLaunchCovered, model.coversRoot)
+            #endif
+            .environment(\.launchContentReady, model.readyAction)
+            .environment(\.directionWelcomePlayback, model.welcomePlayback)
             .environment(\.launchCoversRoot, model.coversRoot)
             .environment(\.launchRevealsRoot, model.revealsRoot)
             .environment(\.launchHidesHandOffTargets, model.hidesHandOffTargets)
             // Today's header reports its lock-up only while the launch is on screen; after it, nothing (CR3).
             .environment(\.launchHandOffRegistrar,
                          model.isOnScreen ? LaunchHandOffRegistrar { [model] in model.register($0, $1) } : LaunchHandOffRegistrar())
-            .environment(\.launchInterrupt, LaunchInterruptAction { [model] in model.send(.interrupted($0)) })
+            .environment(\.launchInterrupt, model.interruptAction)
+            .allowsHitTesting(!model.coversRoot)
             .accessibilityHidden(model.coversRoot)
-            .overlay {
-                if model.isOnScreen { LaunchOverlay(model: model) }
+            .overlayPreferenceValue(DirectionWelcomeWordmarkKey.self) { overWelcome in
+                if model.isOnScreen { LaunchOverlay(model: model, overWelcome: overWelcome) }
             }
             // A re-created scene sends an `.active` the terminal sequence ignores: nothing plays twice.
             .onChange(of: scenePhase, initial: true) { _, phase in model.send(.scene(phase)) }
@@ -38,6 +62,7 @@ struct LaunchHost<Root: View>: View {
 
 /// The process-latched choice under LaunchHost. A Debug capture selects a fixture only inside the Direction branch.
 struct AppLaunchRoot: View {
+    @Environment(\.launchContentReady) private var launchContentReady
     private let flags: any FeatureFlagProvider
 
     init(flags: any FeatureFlagProvider) {
@@ -53,7 +78,7 @@ struct AppLaunchRoot: View {
             #if DEBUG
             if DirectionSwitch.requestsFixtures(ProcessInfo.processInfo.arguments) {
                 DirectionRoot()
-                    .onAppear(perform: LaunchSignpost.screenAppeared)
+                    .onAppear { LaunchSignpost.firstScreen.screenAppeared(ready: launchContentReady) }
             } else {
                 DirectionLiveRoot()
             }
@@ -79,6 +104,7 @@ extension EnvironmentValues {
 /// "Loading RYFT": its default action and "Skip" end it at once.
 struct LaunchOverlay: View {
     let model: LaunchSequenceModel
+    var overWelcome = false
     @Environment(\.self) private var environment
     /// Tests: one moment of the sequence instead of the timeline's (nil in the app).
     @Environment(\.launchOverlayMoment) private var pinnedMoment
@@ -107,6 +133,18 @@ struct LaunchOverlay: View {
         if model.phase == .armed {
             // Match the system launch screen pixel for pixel with the same LaunchCloud asset.
             Color(.launchCloud)
+        } else if model.sequence.isReveal {
+            TimelineView(.animation(paused: !model.isAnimating)) { context in
+                let date = pinnedMoment ?? context.date
+                let sequence = model.sequence
+                let frame = sequence.revealFrame(at: date)
+                let exit = sequence.moveTime(at: date)
+                let overSplash = sequence.contentReadyAt.map { $0 > (sequence.handOffStart ?? date) } ?? true
+                Canvas { graphics, size in
+                    frame.draw(&graphics, size: size, cloud: Color(.launchCloud), exit: exit, overSplash: overWelcome || overSplash)
+                }
+            }
+            .onAppear { model.send(.firstFrame) }
         } else {
             let palette = LaunchFrame.Palette.resolved(in: environment)
             TimelineView(.animation(paused: !model.isAnimating)) { context in
@@ -196,5 +234,13 @@ private struct LaunchHostPreview: View {
 
 #Preview("Launch · Reduce Motion plays") {
     LaunchHostPreview(variant: .reduced)
+}
+
+#Preview("Direction · Reveal") {
+    LaunchHostPreview(variant: .reveal).preferredColorScheme(.light)
+}
+
+#Preview("Direction · Reduced reveal") {
+    LaunchHostPreview(variant: .revealReduced).preferredColorScheme(.light)
 }
 #endif

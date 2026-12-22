@@ -52,7 +52,7 @@ struct DirectionTabPage<Content: View>: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                DirectionWordmark().frame(width: DirectionWordmark.size.width, height: DirectionWordmark.size.height).accessibilityHidden(true)
+                DirectionWordmarkView().accessibilityHidden(true)
                 Spacer()
                 DirectionProfileAvatar()
             }

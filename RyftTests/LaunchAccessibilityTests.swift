@@ -23,7 +23,7 @@ struct LaunchAccessibilityTests {
     // MARK: the overlay
 
     @Test("The overlay is one modal element, \"Loading RYFT\", with a Skip action", arguments: [
-        LaunchSequence.Variant.full, .reduced,
+        LaunchSequence.Variant.full, .reduced, .reveal, .revealReduced,
     ])
     private func theOverlayIsOneElement(_ variant: LaunchSequence.Variant) async throws {
         let model = playingModel(variant)

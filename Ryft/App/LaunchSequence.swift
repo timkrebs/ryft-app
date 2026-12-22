@@ -11,7 +11,7 @@ import UIKit
 enum LaunchSkip: String, Sendable {
     /// The Ryft light system omits the animated mark (ADR 0031 §5).
     case designRyft
-    /// Direction uses its own launch treatment (ADR 0032); skip while the choice is still pending too.
+    /// Historical signpost value. Direction and a pending choice now use the reveal.
     case designDirection
     /// A HealthKit delivery, a background task, a silent push: nobody is looking.
     case backgroundLaunch
@@ -66,6 +66,7 @@ struct LaunchContext: Equatable, Sendable {
     var designRyft: Bool
     var designDirection: Bool
     var designDirectionResolved: Bool
+    var usesReveal: Bool { designDirection || !designDirectionResolved }
     /// `ProcessInfo.arguments.count > 1`: no launch from the Home Screen, the App Store or TestFlight carries one.
     var hasLaunchArguments: Bool
     var override: Override?
@@ -132,9 +133,8 @@ enum LaunchPolicy {
         if context.override == .skip { return .skip(.harness) }
         // 2. Nobody is looking; `play` never overrides it.
         if context.launchedInBackground { return .skip(.backgroundLaunch) }
-        // A pending choice can still open Direction. `play` never overrides either design's launch treatment.
-        if !context.designDirectionResolved || context.designDirection { return .skip(.designDirection) }
-        if context.designRyft { return .skip(.designRyft) }
+        let reveal = context.usesReveal
+        if !reveal && context.designRyft { return .skip(.designRyft) }
         // 3. UI tests, screenshot runs, `-RyftScreen`: any argument, unless `play` asks for it.
         if context.hasLaunchArguments, context.override != .play { return .skip(.harness) }
         // 4. An open workout comes first; `play` never overrides it either.
@@ -144,9 +144,10 @@ enum LaunchPolicy {
             return .skip(.recentlyUsed)
         }
         // 5. The static frame and a cross-fade.
-        if context.reduceMotion || context.lowPower || context.voiceOver { return .play(.reduced) }
+        let reduced = context.reduceMotion || context.lowPower || context.voiceOver
+        if reveal { return .play(reduced ? .revealReduced : .reveal) }
         // 6. Demo mode included.
-        return .play(.full)
+        return .play(reduced ? .reduced : .full)
     }
 }
 
@@ -158,6 +159,9 @@ struct LaunchSequence: Equatable, Sendable {
         case full
         /// Reduce Motion, Low Power Mode, VoiceOver: the last frame (L11), faded in, held, cross-faded out.
         case reduced
+        case reveal, revealReduced
+
+        var isReveal: Bool { self == .reveal || self == .revealReduced }
     }
 
     enum Phase: String, CaseIterable, Sendable {
@@ -166,7 +170,7 @@ struct LaunchSequence: Equatable, Sendable {
         /// From the first `.active`: the overlay covers the root and takes every tap; the timeline runs from the first
         /// frame it draws (`startedAt`).
         case playing
-        /// The overlay fades out; the root is visible to VoiceOver and takes taps.
+        /// The overlay fades out. The reveal stays modal until removal. Legacy hands off at the start of the fade.
         case handingOff
         /// Over; the overlay is gone.
         case done
@@ -182,6 +186,8 @@ struct LaunchSequence: Equatable, Sendable {
         /// The overlay put the timeline on screen (`LaunchOverlay`'s `onAppear`): t = 0 is now, not at the scene's
         /// `.active`, which can come 0.15 s earlier in Debug (review PR 3 row 18).
         case firstFrame
+        /// The first committed frame of the lasting root, even when it has no cached data.
+        case contentReady
     }
 
     enum Ending: Equatable, Sendable {
@@ -243,10 +249,12 @@ struct LaunchSequence: Equatable, Sendable {
 
     let decision: LaunchDecision
     let createdAt: Date
+    let processStart: Date
+    private(set) var contentReadyAt: Date?
     private let tapTestWindow: TimeInterval?
     /// The first `.active`: `playing` starts here.
     private(set) var activatedAt: Date?
-    /// The overlay's first frame, if it came within `firstFrameWindow` of `activatedAt`.
+    /// The first frame. Only the legacy variants synthesize a start after `firstFrameWindow`.
     private(set) var firstFrameAt: Date?
     /// An event's hand-off (tap, system UI, interruption): when it started, and its fade.
     private(set) var handOffAt: Date?
@@ -261,9 +269,10 @@ struct LaunchSequence: Equatable, Sendable {
     /// so from the hand-off on it is fixed and `movesMark` is decided once.
     private(set) var hasMarkTarget = false
 
-    init(decision: LaunchDecision, createdAt: Date, holdForTapTest: Bool = false) {
+    init(decision: LaunchDecision, createdAt: Date, holdForTapTest: Bool = false, processStart: Date? = nil) {
         self.decision = decision
         self.createdAt = createdAt
+        self.processStart = processStart ?? createdAt
         tapTestWindow = holdForTapTest ? 60 : nil
     }
 
@@ -273,6 +282,19 @@ struct LaunchSequence: Equatable, Sendable {
     }
 
     var timing: Timing {
+        if variant == .reveal {
+            return Timing(duration: Reveal.minimum * Reveal.timeScale, handOff: Reveal.exit * Reveal.timeScale,
+                          quickHandOff: Timing.full.quickHandOff, fadeIn: 0)
+        }
+        if variant == .revealReduced {
+            let total = Reveal.reducedMinimum + Reveal.reducedFade
+            if let firstFrameAt, firstFrameAt > budgetStart.addingTimeInterval(Reveal.reducedLimit - total) {
+                let fade = min(Reveal.reducedFade, removalDeadline.timeIntervalSince(firstFrameAt) / 3)
+                return Timing(duration: fade + min(fade, Reveal.shortHold), handOff: fade, quickHandOff: fade, fadeIn: fade)
+            }
+            return Timing(duration: Reveal.reducedMinimum, handOff: Reveal.reducedFade,
+                          quickHandOff: Reveal.reducedFade, fadeIn: Reveal.reducedFade)
+        }
         var timing: Timing = variant == .reduced ? .reduced : .full
         if let tapTestWindow { timing.duration = tapTestWindow }
         return timing
@@ -281,12 +303,17 @@ struct LaunchSequence: Equatable, Sendable {
     /// The timeline's t = 0: the overlay's first frame, or the end of `firstFrameWindow` if none came by then; nil before
     /// the first `.active`. Until then every frame is t = 0, so the first one drawn fades in from nothing.
     var startedAt: Date? {
-        firstFrameAt ?? activatedAt.map { $0.addingTimeInterval(Timing.firstFrameWindow) }
+        if isReveal { return firstFrameAt }
+        return firstFrameAt ?? activatedAt.map { $0.addingTimeInterval(Timing.firstFrameWindow) }
     }
 
     // MARK: events
 
     mutating func send(_ event: Event, at date: Date) {
+        if event == .contentReady {
+            if contentReadyAt == nil { contentReadyAt = date }
+            return
+        }
         switch (phase(at: date), event) {
         case (.armed, .scene(.active)):
             if date.timeIntervalSince(createdAt) > (tapTestWindow ?? Timing.coldStartWindow) {
@@ -296,7 +323,7 @@ struct LaunchSequence: Equatable, Sendable {
             }
         case (.playing, .firstFrame):
             // The first one only, and only while the timeline still waits for it.
-            if firstFrameAt == nil, let activatedAt, date.timeIntervalSince(activatedAt) <= Timing.firstFrameWindow {
+            if firstFrameAt == nil, let activatedAt, isReveal || date.timeIntervalSince(activatedAt) <= Timing.firstFrameWindow {
                 firstFrameAt = max(date, activatedAt)
             }
         case (.armed, .scene(.background)):
@@ -312,13 +339,18 @@ struct LaunchSequence: Equatable, Sendable {
         case (.playing, .scene(.background)):
             recordedEnding = .backgrounded
             endedAt = date
-        case (.handingOff, .scene(.background)):
-            // The ending stays what started the hand-off.
-            if recordedEnding == nil { recordedEnding = .finished }
+        case (.handingOff, _):
+            // Only the reveal still owns taps and accessibility during the exit. Never restart its fade.
+            switch event {
+            case .scene(.background): recordedEnding = recordedEnding ?? .finished
+            case .tap where isReveal: recordedEnding = .tapped
+            case .scene(.inactive) where isReveal: recordedEnding = .systemUI
+            case .interrupted(let reason) where isReveal: recordedEnding = .interrupted(reason)
+            default: return
+            }
             endedAt = date
         default:
-            // Armed: a cold launch passes through `.inactive`; taps do nothing yet. Handing off: taps reach the root, and
-            // a first frame after a tap starts nothing. Done and skipped ignore everything.
+            // Armed: a cold launch passes through `.inactive`; taps do nothing yet. Done and skipped ignore everything.
             break
         }
     }
@@ -332,27 +364,75 @@ struct LaunchSequence: Equatable, Sendable {
 
     private mutating func handOff(at date: Date, ending: Ending) {
         handOffAt = date
+        if isReveal, firstFrameAt == nil { endedAt = date }
         handOffFade = timing.quickHandOff
         recordedEnding = ending
     }
 
     // MARK: time
 
+    private typealias Reveal = DirectionMotion.Reveal
+    var isReveal: Bool { variant?.isReveal == true }
+
+    #if DEBUG
+    var previewsFromFirstFrame = false
+    #endif
+
+    private var budgetStart: Date {
+        #if DEBUG
+        if previewsFromFirstFrame { return firstFrameAt ?? createdAt }
+        #endif
+        return processStart
+    }
+
+    private var removalDeadline: Date {
+        #if DEBUG
+        // Before the preview has a frame, its only deadline is the cold-start timeout.
+        if previewsFromFirstFrame, firstFrameAt == nil { return createdAt.addingTimeInterval(Timing.coldStartWindow) }
+        #endif
+        return budgetStart.addingTimeInterval(Reveal.reducedLimit)
+    }
+
+    /// A slow process start never consumes the animated reveal. Allow a finite wait for the
+    /// first frame after activation, even if the scene itself took time to become active.
+    private var frameDeadline: Date {
+        if variant == .reveal { return (activatedAt ?? createdAt).addingTimeInterval(Timing.coldStartWindow) }
+        #if DEBUG
+        if previewsFromFirstFrame { return removalDeadline }
+        #endif
+        return processStart.addingTimeInterval(Reveal.reducedLimit - Reveal.shortestLockup)
+    }
+
     /// When the fade into the root starts (an event's, or the timeline's end); nil before the start.
     var handOffStart: Date? {
         if let handOffAt { return handOffAt }
+        if isReveal {
+            guard let firstFrameAt else { return frameDeadline }
+            let start = firstFrameAt.addingTimeInterval(timing.duration)
+            // Readiness is still measured underneath. Only the reduced lockup waits for it.
+            if variant == .reveal { return start }
+            let latestExit = budgetStart.addingTimeInterval(max(Reveal.readinessTarget, Reveal.reducedLimit - timing.handOff))
+            guard let contentReadyAt else { return latestExit }
+            return min(latestExit, max(start, contentReadyAt))
+        }
         return startedAt.map { $0.addingTimeInterval(timing.duration) }
     }
 
     /// When the overlay is gone; nil before the start.
     var doneAt: Date? {
         if let endedAt { return endedAt }
-        return handOffStart.map { $0.addingTimeInterval(handOffDuration) }
+        guard let start = handOffStart else { return nil }
+        let end = start.addingTimeInterval(handOffDuration)
+        return variant == .revealReduced ? min(end, removalDeadline) : end
     }
 
     /// The hand-off's length: an event's quick fade, else 0.5 s when the mark moves (L25), else the variant's fade.
     var handOffDuration: TimeInterval {
-        handOffFade ?? (movesMark ? Timing.moveHandOff : timing.handOff)
+        if let handOffFade { return handOffFade }
+        if variant == .revealReduced, let start = handOffStart {
+            return min(timing.handOff, removalDeadline.timeIntervalSince(start))
+        }
+        return movesMark ? Timing.moveHandOff : timing.handOff
     }
 
     // MARK: the matched move (design.md §P4-7, launch-design.md §7.5)
@@ -403,6 +483,7 @@ struct LaunchSequence: Equatable, Sendable {
 
     func phase(at date: Date) -> Phase {
         guard case .play = decision, skippedBy == nil else { return .skipped }
+        if isReveal, firstFrameAt == nil, endedAt == nil, date >= frameDeadline { return .skipped }
         guard let activatedAt, date >= activatedAt, let handOffStart, let doneAt else { return .armed }
         if date >= doneAt { return .done }
         if date >= handOffStart { return .handingOff }
@@ -426,6 +507,20 @@ struct LaunchSequence: Equatable, Sendable {
         return LaunchFrame.Easing.easeOut(date.timeIntervalSince(handOffStart) / fade)
     }
 
+    /// All artwork, including the rings, fold, spread and glyph wipes, shares this one time conversion.
+    func revealFrame(at date: Date) -> DirectionRevealFrame {
+        let elapsed = firstFrameAt.map { max(0, date.timeIntervalSince($0)) } ?? 0
+        let plan = timing
+        let still = variant == .revealReduced
+        let rate = still ? Reveal.reducedFade / plan.fadeIn : Reveal.minimum / plan.duration
+        return DirectionRevealFrame(elapsed: elapsed * rate, reduced: still)
+    }
+
+    /// SwiftUI interpolates to the hand-off target once when the phase changes.
+    func rootScale(for phase: Phase) -> Double {
+        variant == .reveal && (phase == .armed || phase == .playing) ? 0.97 : 1
+    }
+
     /// The t `LaunchFrame` draws: the timeline's progress, or the last frame throughout in the reduced variant (L11).
     func frameProgress(at date: Date) -> Double {
         variant == .reduced ? 1 : progress(at: date)
@@ -434,14 +529,18 @@ struct LaunchSequence: Equatable, Sendable {
     /// The frame's own fade-in from the start (the reduced variant's 0.25 s); 1 when there is none.
     func contentOpacity(at date: Date) -> Double {
         guard let startedAt else { return 0 }
+        if isReveal { return revealFrame(at: date).entrance }
         guard timing.fadeIn > 0 else { return 1 }
         return LaunchFrame.Easing.easeOut(date.timeIntervalSince(startedAt) / timing.fadeIn)
     }
 
-    /// Armed or playing: the root is hidden from VoiceOver, takes no taps, and counts as unseen.
+    /// The root stays hidden from VoiceOver until its variant hands off.
     func covers(at date: Date) -> Bool {
-        let phase = phase(at: date)
-        return phase == .armed || phase == .playing
+        covers(phase(at: date))
+    }
+
+    func covers(_ phase: Phase) -> Bool {
+        phase == .armed || phase == .playing || (isReveal && phase == .handingOff)
     }
 
     /// nil while armed or playing.
@@ -451,7 +550,7 @@ struct LaunchSequence: Equatable, Sendable {
         case .skipped:
             if let skippedBy { return .skipped(skippedBy) }
             if case .skip(let reason) = decision { return .skipped(reason) }
-            return nil
+            return .skipped(.lateActivation)
         case .handingOff, .done: return recordedEnding ?? .finished
         }
     }
@@ -461,7 +560,8 @@ struct LaunchSequence: Equatable, Sendable {
         switch phase(at: date) {
         case .playing: return handOffStart
         case .handingOff: return doneAt
-        case .armed, .done, .skipped: return nil
+        case .armed: return isReveal ? frameDeadline : nil
+        case .done, .skipped: return nil
         }
     }
 }

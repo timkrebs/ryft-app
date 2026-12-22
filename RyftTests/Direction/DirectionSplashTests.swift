@@ -13,7 +13,7 @@ struct DirectionSplashTests {
     @Test(arguments: [false, true], ["en", "de"])
     func delayedCaptionKeepsOneCentredTile(firstRun: Bool, language: String) async throws {
         let clock = TestClock()
-        let decision = LaunchPolicy.decide(LaunchContext(designDirection: true))
+        let decision = LaunchPolicy.decide(LaunchContext(override: .skip, designDirection: true))
         let launch = LaunchSequenceModel(decision: decision, clock: clock, signposts: false)
         let root = LaunchHost(model: launch) {
             DirectionSplash(delay: SplashSpec.captionDelay(firstRun: firstRun), fade: Theme.Motion.quick, sleep: clock.sleep(for:))

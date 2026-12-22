@@ -46,8 +46,8 @@ struct DirectionNotificationLockScreen: View {
     private func sample(_ item: DirectionNotificationSample) -> some View {
         let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 10))
         return layout {
-            DirectionWordmark().fill(DirectionColor.carbon)
-                .frame(width: 25, height: 9.4)
+            DirectionWordmarkView(width: DirectionWordmarkView.notificationWidth)
+                .foregroundStyle(DirectionColor.carbon)
                 .frame(width: 36, height: 36)
                 .background(DirectionColor.volt, in: RoundedRectangle(cornerRadius: 10))
                 .accessibilityHidden(true)

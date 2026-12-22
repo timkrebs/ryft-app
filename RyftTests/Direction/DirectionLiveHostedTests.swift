@@ -566,7 +566,16 @@ struct DirectionLiveHostedTests {
     func directionWelcomeOffersAppleAndGoogleInEveryBuild(entry: AuthEntry) async throws {
         let rig = Rig(signedIn: false, authEntry: entry)
         try await rig.withWindow(DirectionLiveRoot()) { window in
-            try await tapGate("direction.welcome.getStarted", in: window)
+            // Welcome actions stay below the scrolling copy. Account controls still scroll with the page.
+            let id = "direction.welcome.getStarted"
+            try await window.wait("Welcome action below the scroll view") {
+                guard let scroll = window.pageScrollView(), let action = Self.node(id, in: window) else { return false }
+                return scroll.convert(scroll.bounds, to: nil).maxY <= action.frame.minY && window.window.bounds.contains(action.frame)
+            }
+            let start = try #require(Self.node(id, in: window))
+            #expect(start.isEnabled && start.traits.contains(.button))
+            #expect(start.frame.width >= 44 && start.frame.height >= 44)
+            try #require(start.activate())
             let google = try await gateControl("welcome.google", in: window)
             #expect(google.label == DirectionDetailFormat.text("continue_with_google"))
             #expect(google.frame.width >= 44 && google.frame.height >= 44)
@@ -2567,8 +2576,8 @@ struct DirectionLiveHostedTests {
 
     private func onboardingShot(_ page: OnboardingShot, rig: Rig) async throws -> AnyView {
         if page.signedOut {
-            let welcome: DirectionWelcomePage = page == .welcomeSleep ? .sleep : (page == .welcomeStrain ? .strain : .recovery)
-            return AnyView(DirectionLiveSignIn(initialPage: welcome, showsAccount: page == .account))
+            let still: DirectionWelcomeStill = page == .welcomeSleep ? .sleep : (page == .welcomeStrain ? .strain : .recovery)
+            return AnyView(DirectionLiveSignIn(showsAccount: page == .account).environment(\.directionWelcomeMoment, still.time))
         }
         let model = rig.screens.onboarding
         let now = rig.clock.now()
@@ -2759,7 +2768,7 @@ struct DirectionLiveHostedTests {
         init(signedIn: Bool = true, direction: Bool? = true, api: MockPlatformAPI = MockPlatformAPI(),
              authEntry: AuthEntry = .social, reachedTabs: Bool = true, extraFlags: [FeatureFlag: Bool] = [:],
              online: Bool = true, hydration: Bool = false, nutritionDiary: Bool = true, analyticsSink: AnalyticsSink = NoopAnalyticsSink(), demo: Bool = false,
-             now: Date = MockData.today, isolatedTrain: Bool = false, welcomeOpen: Bool = false) {
+             now: Date = MockData.today, isolatedTrain: Bool = false, welcomeOpen: Bool = false, sendsInitialSession: Bool = true) {
             self.api = api
             clock = TestClock(now: now)
             guard let defaults = UserDefaults(suiteName: "ryft.test.direction.live.\(UUID().uuidString)") else {
@@ -2768,7 +2777,7 @@ struct DirectionLiveHostedTests {
             let settings = Settings(defaults: defaults)
             settings.demoMode = false
             let store = TrainStore(inMemory: true)
-            client = MockAuthClient(session: signedIn ? .preview() : nil)
+            client = MockAuthClient(session: signedIn ? .preview() : nil, sendsInitialSession: sendsInitialSession)
             auth = AuthService(client: client, settings: settings, defaults: defaults, wipeLocalData: { store.wipe($0) },
                                now: { [clock] in clock.now() }, authEntry: authEntry, restoreClock: clock)
             var flags = extraFlags
