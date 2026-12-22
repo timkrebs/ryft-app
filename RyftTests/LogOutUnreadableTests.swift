@@ -33,12 +33,12 @@ struct LogOutUnreadableTests {
         let shown = profile.logOutLoss
         try #require(shown.isEmpty)
         let queue = Queue()
-        profile.logOutGuard.add(LogOutSource(kind: .workouts, count: { _ in queue.count }, send: { _ in
-            queue.count = 0
+        profile.logOutGuard.add(LogOutSource(kind: .workouts, count: { _ in queue.remaining }, send: { _ in
+            queue.remaining = 0
             env.persistence.saveDocumentData(Data([0xff]), key: RecoveryCheckinStore.pendingKey, at: env.clock.now())
         }))
         #expect(await profile.sendFirstThenLogOut() == .unsent(1))
-        #expect(queue.count == 0 && env.auth.isSignedIn)
+        #expect(queue.remaining == 0 && env.auth.isSignedIn)
         let result = await profile.logOut(discarding: shown, confirmedFor: owner)
         let warning = try #require(result)
         #expect(warning.unreadable == [.checkins] && env.auth.isSignedIn)
@@ -75,6 +75,6 @@ struct LogOutUnreadableTests {
     }
 
     @MainActor private final class Queue {
-        var count = 1
+        var remaining = 1
     }
 }
