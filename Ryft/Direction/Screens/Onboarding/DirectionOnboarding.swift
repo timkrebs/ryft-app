@@ -44,6 +44,7 @@ struct DirectionOnboardingPage: View {
     let signInFailed: Bool
     /// What finishing and moving on from a failed sign-in do (`actions` is the page's buttons).
     let handlers: DirectionOnboardingActions
+    @Environment(\.directionLaunchCovered) private var covered
     let metrics = DirectionOnboardingMetrics.self
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
@@ -76,7 +77,7 @@ struct DirectionOnboardingPage: View {
         } else {
             DirectionOnboardingFrame(route: route, back: back) {
                 if route == .welcome {
-                    DirectionOnboardingWelcome(page: $flow.welcomePage)
+                    DirectionOnboardingWelcome(visible: flow.path.isEmpty && !covered)
                 } else {
                     details
                 }
@@ -145,25 +146,28 @@ struct DirectionOnboardingFrame<Details: View, Actions: View>: View {
         GeometryReader { viewport in
             // Use room below the footer for extra copy while keeping the primary action in its original slot.
             let outset = min(actionBottomOutset, max(0, viewport.safeAreaInsets.bottom - metrics.rowGap))
-            ScrollView {
-                VStack(spacing: 0) {
-                    if route == .welcome {
-                        details()
-                    } else {
+            if route == .welcome {
+                VStack(spacing: metrics.rowGap) {
+                    ScrollView { details() }.scrollIndicators(.hidden)
+                    actions().padding(.horizontal, DirectionSpacing.controlPadding)
+                }
+            } else {
+                ScrollView {
+                    VStack(spacing: 0) {
                         header
                         intro
                         details().padding(.horizontal, DirectionSpacing.controlPadding)
+                        Spacer(minLength: metrics.rowGap)
+                        actions()
+                            .padding(.horizontal, DirectionSpacing.controlPadding)
+                            .padding(.bottom, actionBottomInset)
                     }
-                    Spacer(minLength: metrics.rowGap)
-                    actions()
-                        .padding(.horizontal, DirectionSpacing.controlPadding)
-                        .padding(.bottom, actionBottomInset)
+                    .frame(minHeight: viewport.size.height + outset)
                 }
-                .frame(minHeight: viewport.size.height + outset)
+                .scrollIndicators(.hidden)
+                .scrollDismissesKeyboard(.interactively)
+                .padding(.bottom, -outset)
             }
-            .scrollIndicators(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .padding(.bottom, -outset)
         }
         .padding(.top, route == .welcome ? 0 : -DirectionCoverMetrics.headerLift)
         .foregroundStyle(DirectionColor.carbon)

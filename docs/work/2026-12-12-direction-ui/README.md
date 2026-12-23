@@ -56,17 +56,21 @@ In **What’s new**, **Continue**, Close or tapping the dimmed area returns to T
 
 ### Onboarding and launch
 
-First launch opens Welcome. Swipe to see Recovery, Sleep and Train and Fuel. Both buttons open Account on each
-page. VoiceOver can adjust the page indicator. Reduce Motion cross-fades the pages. Sign in with Apple and
+First launch opens Welcome. Recovery, Sleep and Strain assemble into a dial around the RYFT wordmark.
+Once the launch cover clears, the dial holds for 1.5 seconds after assembly, then unwinds into the
+opening pills. The 9.5-second loop continues while Welcome stays active. Both buttons open Account immediately.
+Returning to Welcome, Reduce Motion, VoiceOver and Low Power Mode show the finished dial. Sign in with Apple and
 Continue with Google advance the preview to Consent using sample data.
 
 At **What do you wear?**, **Continue** follows Garmin and Apple Health. **I don’t have a device** goes straight
 to Notifications. **Open Today** finishes either route. Later launches go to Today. **Start → Onboarding**,
 **Reset the prototype** or **Profile → Log out** brings back Welcome.
 
-On a cold start, the Volt tile fades in for 0.35 seconds, holds for 0.6 seconds and eases into Quick Add over
-0.5 seconds, even if Today is still loading. Over Welcome it fades out in place. Reduce Motion uses a cross-fade.
-Returning from the background or resetting leaves launch playback finished.
+To preview the cold start in Debug, pass `-RyftLaunchSequence play`. The process overlay shows the rings
+forming RYFT in dark ink on the light launch surface. The full sequence takes 2.96 seconds from its first
+visible frame, even after a slow start. Reduce Motion, VoiceOver and Low Power Mode use fades only.
+Returning from the background or resetting does not replay the logo. The explicit Debug preview emits no
+launch content or removal measurements.
 
 ### No device
 
@@ -156,16 +160,16 @@ to the previous set and five changed. [Full comparison and reasons](compare.md#s
 - Resume Workout can crash Direction. The shortcut guard needs to move before integration. [D-L10](decisions.md#lead-slice-0-2026-12-12)
 - The prototype uses its own Volt colour. [D-L12](decisions.md#lead-slice-0-2026-12-12)
 - Saved vector artwork supplies the wordmark, body figures and extra icons. [D-L14](decisions.md#lead-slice-0-2026-12-12)
-- The tile eases out as it appears and eases in and out as it hands off to Today. [D-L60](decisions.md#owner-follow-up--2026-12-13)
+- The earlier prototype used a tile handoff. The current [process reveal](../../adr/0017-launch-sequence-is-a-root-overlay-that-never-gates-startup.md#direction-amendment--2026-12-22) replaces it. [D-L60](decisions.md#owner-follow-up--2026-12-13)
 
-## Verified on the simulator only
+## Earlier simulator verification
 
-On the iPhone 15 Pro simulator with iOS 27.2, we captured the full 241-PNG set, including the English and German
+Before the looping Welcome update, the iPhone 15 Pro simulator with iOS 27.2 captured the full 241-PNG set, including the English and German
 Welcome pages and the launch stills. All three German Welcome pages fit. The scoped test run covered carousel
 accessibility, Profile navigation and the launch clock. The Debug build for iPhone succeeded.
 
 On your iPhone, check the system launch screen colour and the live launch movement, timing and Reduce Motion
-fade. Try the Welcome swipe, the back swipe and a real drag on the bedtime dial. Check the shake controls
+fade. Try both Welcome buttons during playback, the back swipe and a real drag on the bedtime dial. Check the shake controls
 and haptics, and confirm the Dark and Tinted Home Screen icons below. Run the privacy and return-to-RYFT checks
 from the installation section. [Gate and remaining checks](../../status/2026-12-12-direction-ui.md)
 
@@ -180,7 +184,8 @@ Debug and Release. The built app’s `CFBundleAlternateIcons` lists `AppIconDark
 Open **Profile → Units and display → Display → App icon**. Choose **Default**, **Dark** or **Tinted** and
 acknowledge iOS’s confirmation if it appears. Check the icon on the Home Screen, then reopen the picker to
 check the selected choice. iOS controls whether the row is available.
-[Original artwork and checksums](figma/app-icon/SHA256SUMS)
+[Current icon checksums](../../brand/ryft/AppIcon.appiconset/SHA256SUMS) ·
+[Direction wordmark](../../brand/ryft/RYFT-Ink.svg) · [Archived Figma checksums](figma/app-icon/SHA256SUMS)
 
 ## The integration items
 

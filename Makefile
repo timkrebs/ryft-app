@@ -30,7 +30,7 @@ ICON_SOURCES := scripts/icon-spec.swift Ryft/Design/Ryft/RyftPixelR.swift
 	mkdir -p .build
 	swiftc -parse-as-library -o $@ $^
 
-# The Direction branch ships the owner's opaque Figma exports (2026-12-13).
+# Install the approved PNGs from docs/brand/ryft/AppIcon.appiconset.
 icon:
 	sh scripts/direction-app-icons.sh
 

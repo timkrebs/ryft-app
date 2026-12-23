@@ -2,7 +2,12 @@
 #if DEBUG
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var directionLaunchCovered = false
+}
+
 struct DirectionRoot: View {
+    @Environment(\.directionLaunchCovered) private var covered
     private let launch: DirectionLaunchSequence
     private let launchClock: DirectionStateClock
     @State private var store: DirectionScenarioStore
@@ -10,11 +15,11 @@ struct DirectionRoot: View {
     @State private var sheet: DirectionShellSheet?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// A fixture launch from the app window owns the system icon client and the process-wide cold launch.
+    /// The app window owns the reveal. Its fixture starts with the prototype overlay already finished.
     init() {
         let store = DirectionScenarioStore(options: .parse(ProcessInfo.processInfo.arguments),
                                            profile: DirectionProfileStore(iconClient: DirectionSystemAppIcons()))
-        self.init(store: store, launch: .process)
+        self.init(store: store)
     }
 
     /// The argument vector includes the executable first. Previews and captures can open the quick sheet directly.
@@ -25,12 +30,12 @@ struct DirectionRoot: View {
 
     init(store: DirectionScenarioStore, showsQuickAdd: Bool = false,
          launch: DirectionLaunchSequence? = nil, launchClock: DirectionStateClock = .launch,
-         onboardingPath: [DirectionOnboardingRoute] = [], welcome: DirectionWelcomePage = .recovery) {
+         onboardingPath: [DirectionOnboardingRoute] = []) {
         self.launch = launch ?? DirectionLaunchSequence(still: .finished)
         self.launchClock = launchClock
         _sheet = State(initialValue: showsQuickAdd ? .quickAdd : nil)
         _store = State(initialValue: store)
-        _onboarding = State(initialValue: .init(path: store.scenario == .signInError ? [.account] : onboardingPath, welcomePage: welcome))
+        _onboarding = State(initialValue: .init(path: store.scenario == .signInError ? [.account] : onboardingPath))
     }
 
     var body: some View {
@@ -47,10 +52,12 @@ struct DirectionRoot: View {
             } else if store.start == .onboarding || store.scenario == .signInError {
                 DirectionOnboarding(data: DirectionOnboardingFixtures.data, flow: $onboarding, signInFailed: store.scenario == .signInError,
                                     actions: .init(finish: store.signInAgain))
+                    .environment(\.directionLaunchCovered, covered || launch.phase != .finished)
                     .environment(\.directionComingSoon, store.comingSoon)
                     .transition(.opacity)
             } else {
-                DirectionAppShell(content: store.content(), state: store.shellState, sheet: $sheet, launchFinished: launch.phase == .finished,
+                DirectionAppShell(content: store.content(), state: store.shellState, sheet: $sheet,
+                                  launchFinished: !covered && launch.phase == .finished,
                                   actions: store.shellActions())
                     .transition(.opacity)
             }

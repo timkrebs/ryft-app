@@ -1,164 +1,151 @@
 import SwiftUI
 
-extension DirectionWelcomePage {
-    var heading: String {
-        switch self {
-        case .recovery: "know_what_your_body_is_ready_for"
-        case .sleep: "understand_your_nights"
-        case .strain: "train_and_eat_for_the_day_you_have"
-        }
+/// Owned by the process launch model, outside both navigation stacks. A new scene, a sign-out or
+/// a recreated sign-in view can show the dial but cannot claim another run.
+@MainActor
+final class DirectionWelcomePlayback {
+    typealias Instant = ContinuousClock.Instant
+    let now: @MainActor () -> Instant
+    private(set) var claimed = false
+
+    init(now: @escaping @MainActor () -> Instant = { .now }) {
+        self.now = now
     }
 
-    var subtitle: String {
-        switch self {
-        case .recovery: "recovery_sleep_and_strain_in_one_calm_view_e"
-        case .sleep: "see_how_long_and_how_well_you_slept_and_when"
-        case .strain: "log_workouts_and_meals_in_seconds_ryft_sets_"
-        }
+    func claim(reduced: Bool) -> Bool {
+        guard !claimed else { return false }
+        claimed = true
+        return !reduced
     }
 
-    func positionLabel(locale: Locale) -> String {
-        let format = String(localized: "welcome_page_position", table: "Direction", locale: locale)
-        return String(format: format, locale: locale, Int64(rawValue + 1), Int64(Self.allCases.count))
+    static func reduced(reduceMotion: Bool, voiceOver: Bool, lowPower: Bool) -> Bool {
+        reduceMotion || voiceOver || lowPower
     }
 }
 
-struct DirectionWelcomeAutoAdvance: Equatable {
-    static let interval: Duration = .seconds(4)
-    let page: DirectionWelcomePage
-    let manualTurns: Int
+extension EnvironmentValues {
+    @Entry var directionWelcomePlayback: DirectionWelcomePlayback?
+    @Entry var directionWelcomeMoment: Double?
+}
 
-    static func next(page: DirectionWelcomePage) -> DirectionWelcomePage {
-        DirectionWelcomePage(rawValue: page.rawValue + 1) ?? .recovery
+/// Only the launch overlay above this destination needs to clear its logo before the header appears.
+struct DirectionWelcomeWordmarkKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+private struct DirectionWelcomeFilm: View {
+    let visible: Bool
+    @Environment(\.directionWelcomePlayback) private var playback
+    @Environment(\.directionWelcomeMoment) private var moment
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.scenePhase) private var scene
+    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+    @State private var start: ContinuousClock.Instant?
+    @State private var departure: Double?
+
+    private var reduced: Bool {
+        DirectionWelcomePlayback.reduced(reduceMotion: reduceMotion, voiceOver: voiceOver, lowPower: lowPower)
     }
 
-    static func enabled(reduceMotion: Bool, voiceOver: Bool) -> Bool {
-        !reduceMotion && !voiceOver
+    var body: some View {
+        let active = visible && scene == .active
+        ZStack {
+            if let moment {
+                stage(moment)
+            } else if let playback, let start, !reduced {
+                TimelineView(.animation(paused: reduceMotion || voiceOver || lowPower || !active)) { _ in
+                    stage(start.duration(to: playback.now()) / .seconds(1))
+                }
+            } else if !visible, !reduced, let departure {
+                stage(departure)
+            } else {
+                // A waiting launch must not flash the final tile before its first animated frame.
+                stage(!reduced && playback?.claimed == false ? 0 : DirectionWelcomeFrame.dial)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+            lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        }
+        .onChange(of: active, initial: true) { _, active in
+            guard active else {
+                // The outgoing page is still visible during the push. Freeze it without a running timeline.
+                if !visible, let start, let playback {
+                    departure = start.duration(to: playback.now()) / .seconds(1)
+                }
+                start = nil
+                return
+            }
+            departure = nil
+            guard moment == nil, let playback, playback.claim(reduced: reduced) else { return }
+            start = playback.now()
+        }
+        .onChange(of: reduced) { _, reduced in if reduced { start = nil; departure = nil } }
+        .onDisappear { start = nil }
+    }
+
+    private func stage(_ time: Double) -> some View {
+        DirectionWelcomeStage(frame: .init(time: time))
     }
 }
 
 struct DirectionOnboardingWelcome: View {
-    @Binding private var page: DirectionWelcomePage
-    @State private var manualTurns = 0
-    private let waitForAdvance: ((Duration) async throws -> Void)?
+    var visible = true
     private let metrics = DirectionOnboardingMetrics.self
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-    @Environment(\.locale) private var locale
-
-    init(page: Binding<DirectionWelcomePage>, waitForAdvance: ((Duration) async throws -> Void)? = nil) {
-        _page = page
-        self.waitForAdvance = waitForAdvance
-    }
-
-    private var scheduledAdvance: DirectionWelcomeAutoAdvance? {
-        guard waitForAdvance != nil, DirectionWelcomeAutoAdvance.enabled(reduceMotion: reduceMotion, voiceOver: voiceOver) else { return nil }
-        return DirectionWelcomeAutoAdvance(page: page, manualTurns: manualTurns)
-    }
-
-    private func turnPage(forward: Bool, wraps: Bool = false) {
-        manualTurns += 1
-        if forward, wraps {
-            page = DirectionWelcomeAutoAdvance.next(page: page)
-        } else {
-            let offset = forward ? 1 : -1
-            if let next = DirectionWelcomePage(rawValue: page.rawValue + offset) { page = next }
-        }
-    }
 
     var body: some View {
-        let advance = scheduledAdvance
         VStack(alignment: .leading, spacing: 0) {
-            DirectionWordmark()
-                .frame(width: DirectionWordmark.size.width, height: DirectionWordmark.size.height)
+            DirectionWordmarkView()
+                .preference(key: DirectionWelcomeWordmarkKey.self, value: true)
                 .padding(.leading, DirectionSpacing.titlePadding)
                 .frame(minHeight: metrics.wordmarkSlot, alignment: .topLeading)
                 .padding(.top, metrics.wordmarkTop).accessibilityHidden(true)
-            // Measure every page so the controls stay still in both languages and at larger type sizes.
-            ZStack(alignment: .topLeading) {
-                ForEach(DirectionWelcomePage.allCases, id: \.self) { page in
-                    let distance = Double(page.rawValue - self.page.rawValue)
-                    let offset = reduceMotion ? 0 : distance
-                    pageContent(page)
-                        .visualEffect { view, geometry in
-                            view.offset(x: geometry.size.width * offset)
-                        }
-                        .directionFade(reduceMotion && distance != 0 ? 0 : 1, duration: 0.22)
-                        .animation(reduceMotion ? nil : .linear(duration: 0.22), value: self.page)
-                        .accessibilityHidden(self.page != page)
-                }
-            }
-            .clipped()
-            .contentShape(Rectangle())
-            .simultaneousGesture(DragGesture().onEnded { drag in
-                guard abs(drag.translation.width) >= metrics.welcomeSwipeDistance,
-                      abs(drag.translation.width) > abs(drag.translation.height) else { return }
-                turnPage(forward: drag.translation.width < 0, wraps: true)
-            })
-            dots
-        }
-        .task(id: advance) {
-            guard let advance, let waitForAdvance else { return }
-            do {
-                try await waitForAdvance(DirectionWelcomeAutoAdvance.interval)
-                try Task.checkCancellation()
-                guard scheduledAdvance == advance else { return }
-                page = DirectionWelcomeAutoAdvance.next(page: advance.page)
-            } catch {
-                return
-            }
-        }
-    }
-
-    private func pageContent(_ page: DirectionWelcomePage) -> some View {
-        let longEnglishSubtitle = page != .recovery && locale.language.languageCode == .english
-        return VStack(alignment: .leading, spacing: 0) {
-            DirectionWelcomePicture(page: page).accessibilityHidden(true)
-                .padding(.horizontal, metrics.samplesInset)
-                .padding(.bottom, metrics.samplesBottom)
-            Text(LocalizedStringKey(page.heading), tableName: "Direction").directionText(.titleScreen)
+            DirectionWelcomeFilm(visible: visible).padding(.bottom, metrics.welcomeStageGap)
+            Text(LocalizedStringKey(DirectionOnboardingRoute.welcome.heading), tableName: "Direction").directionText(.titleScreen)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("direction.onboarding.welcome")
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: metrics.welcomeTitleSlot, alignment: .topLeading)
                 .padding(.horizontal, metrics.welcomeInset)
-            Text(LocalizedStringKey(page.subtitle), tableName: "Direction").directionText(.bodyLParagraph)
+            Text(LocalizedStringKey(DirectionOnboardingRoute.welcome.subtitle), tableName: "Direction").directionText(.bodyLParagraph)
                 .foregroundStyle(DirectionColor.muted)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(minHeight: metrics.welcomeSubtitleSlot, alignment: .topLeading)
-                .padding(.trailing, longEnglishSubtitle ? metrics.welcomeLongSubtitleInset : metrics.rowGap)
+                .padding(.trailing, metrics.rowGap)
                 .padding(.horizontal, metrics.welcomeInset)
         }.frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var dots: some View {
-        HStack(spacing: metrics.pageDot) {
-            ForEach(DirectionWelcomePage.allCases, id: \.self) { page in
-                let active = self.page == page
-                Capsule().fill(active ? DirectionColor.carbon : DirectionColor.inactive)
-                    .frame(width: active ? metrics.activeDot : metrics.pageDot, height: metrics.pageDot)
-            }
-        }
-        .frame(minWidth: DirectionHeight.hitArea, minHeight: DirectionHeight.hitArea, alignment: .leading)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(LocalizedStringKey(self.page.heading), tableName: "Direction"))
-        .accessibilityValue(Text(String(self.page.positionLabel(locale: locale))))
-        .accessibilityIdentifier("direction.welcome.pages")
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: turnPage(forward: true)
-            case .decrement: turnPage(forward: false)
-            @unknown default: break
-            }
-        }
-        .padding(.leading, metrics.welcomeInset)
     }
 }
 
 #if DEBUG
-#Preview("Welcome carousel") {
-    @Previewable @State var page = DirectionWelcomePage.recovery
-    DirectionOnboardingWelcome(page: $page).directionPresented()
+enum DirectionWelcomeStill: String, CaseIterable {
+    case pills, recovery, sleep, strain, assemble, dial, unlock, unwind, returned
+
+    var time: Double {
+        switch self {
+        case .pills: DirectionWelcomeFrame.pills
+        case .recovery: 2.2
+        case .sleep: 3.7
+        case .strain: 5.2
+        case .assemble: 6.26
+        case .dial: DirectionWelcomeFrame.dial
+        case .unlock: DirectionWelcomeFrame.unlock + 0.18
+        case .unwind: DirectionWelcomeFrame.unlock + DirectionWelcomeFrame.returnDuration / 2
+        case .returned: DirectionWelcomeFrame.unlock + DirectionWelcomeFrame.returnDuration + 0.1
+        }
+    }
 }
+
+@MainActor private func welcomePreview(_ still: DirectionWelcomeStill) -> some View {
+    DirectionRoot(arguments: ["RYFT", "-DirectionStart", "onboarding"])
+        .environment(\.directionWelcomeMoment, still.time)
+}
+
+#Preview("Welcome motion 1 · Pills") { welcomePreview(.pills) }
+#Preview("Welcome motion 2 · Recovery") { welcomePreview(.recovery) }
+#Preview("Welcome motion 3 · Sleep") { welcomePreview(.sleep) }
+#Preview("Welcome motion 4 · Strain") { welcomePreview(.strain) }
+#Preview("Welcome motion 5 · Assemble") { welcomePreview(.assemble) }
+#Preview("Welcome motion 6 · Dial") { welcomePreview(.dial) }
+#Preview("Welcome motion 7 · Unwind") { welcomePreview(.unwind) }
 #endif

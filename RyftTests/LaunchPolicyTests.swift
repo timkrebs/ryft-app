@@ -30,8 +30,6 @@ struct LaunchPolicyTests {
         Row("1 -RyftLaunchSequence skip", C(override: .skip), .skip(.harness)),
         Row("2 a background launch", C(launchedInBackground: true), .skip(.backgroundLaunch)),
         Row("2 a background launch with the Ryft look", C(launchedInBackground: true, designRyft: true), .skip(.backgroundLaunch)),
-        Row("Direction skips even a forced play", C(override: .play, designDirection: true), .skip(.designDirection)),
-        Row("A pending design choice skips even a forced play", C(override: .play, designDirectionResolved: false), .skip(.designDirection)),
         Row("Ryft skips even a forced play", C(override: .play, designRyft: true), .skip(.designRyft)),
         Row("Ryft skips the reduced sequence with Reduce Motion", C(reduceMotion: true, designRyft: true), .skip(.designRyft)),
         Row("Ryft skips the reduced sequence with VoiceOver", C(voiceOver: true, designRyft: true), .skip(.designRyft)),
@@ -101,6 +99,30 @@ struct LaunchPolicyTests {
         #expect(LaunchPolicy.decide(row.context) == row.decision)
     }
 
+    @Test("Direction and a pending choice keep every skip and its precedence", arguments: [true, false])
+    func directionRows(resolved: Bool) {
+        for row in Self.rows + Self.order {
+            var context = row.context
+            context.designDirection = resolved
+            context.designDirectionResolved = resolved
+            let expected: LaunchDecision
+            switch row.decision {
+            case .skip(.designRyft):
+                expected = .play(context.reduceMotion || context.voiceOver || context.lowPower ? .revealReduced : .reveal)
+            case .skip: expected = row.decision
+            case .play(let variant): expected = .play(variant == .full ? .reveal : .revealReduced)
+            }
+            for light in [false, true] {
+                context.designRyft = light
+                #expect(LaunchPolicy.decide(context) == expected, "\(row.name)")
+            }
+        }
+        for gap in Self.gaps {
+            let context = C(secondsSinceLastBackground: gap.seconds, designDirection: resolved, designDirectionResolved: resolved)
+            #expect(LaunchPolicy.decide(context) == (gap.decision == .play(.full) ? .play(.reveal) : gap.decision))
+        }
+    }
+
     // MARK: L9's boundary
 
     private struct Gap: CustomTestStringConvertible, Sendable {
@@ -143,6 +165,7 @@ struct LaunchPolicyTests {
     @Test func theDecisionNamesTheSignpostCarries() {
         let names: [(LaunchDecision, String)] = [
             (.play(.full), "play-full"), (.play(.reduced), "play-reduced"),
+            (.play(.reveal), "play-reveal"), (.play(.revealReduced), "play-revealReduced"),
             (.skip(.backgroundLaunch), "skip-backgroundLaunch"), (.skip(.harness), "skip-harness"),
             (.skip(.workoutActive), "skip-workoutActive"), (.skip(.recentlyUsed), "skip-recentlyUsed"),
             (.skip(.lateActivation), "skip-lateActivation"), (.skip(.backgrounded), "skip-backgrounded"),

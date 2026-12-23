@@ -7,11 +7,9 @@ struct DirectionLiveSignIn: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.launchCoversRoot) private var launchCoversRoot
     @State private var path: [DirectionOnboardingRoute] = []
-    @State private var page: DirectionWelcomePage
     @State private var legal: LegalPage?
 
-    init(initialPage: DirectionWelcomePage = .recovery, showsAccount: Bool = false) {
-        _page = State(initialValue: initialPage)
+    init(showsAccount: Bool = false) {
         _path = State(initialValue: showsAccount ? [.account] : [])
     }
 
@@ -19,7 +17,7 @@ struct DirectionLiveSignIn: View {
         let showsWelcome = path.isEmpty && !launchCoversRoot
         NavigationStack(path: $path) {
             DirectionOnboardingFrame(route: .welcome) {
-                DirectionOnboardingWelcome(page: $page, waitForAdvance: showsWelcome ? waitForWelcomePage : nil)
+                DirectionOnboardingWelcome(visible: showsWelcome)
             } actions: {
                 VStack(spacing: DirectionOnboardingMetrics.smallGap) {
                     DirectionPrimaryButton("get_started", action: openAccount)
@@ -36,11 +34,6 @@ struct DirectionLiveSignIn: View {
             }
         }
         .safariSheet($legal)
-    }
-
-    private func waitForWelcomePage(_ duration: Duration) async throws {
-        let clock = env.clock
-        try await clock.sleep(untilUptime: clock.uptime() + duration)
     }
 
     private func openAccount() {

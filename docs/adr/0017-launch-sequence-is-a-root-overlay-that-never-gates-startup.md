@@ -107,3 +107,48 @@
 - **Core Animation layers.** They cost no main thread per frame, but need a second geometry for §5's moving dots and
   cannot be sampled in a unit test.
 - **A per-test `-skipLaunchSequence` flag.** With no shared UI-test base, a forgotten flag swallows the first tap.
+
+## Direction amendment · 2026-12-22
+
+This amendment governs Direction and launches whose design choice is still pending. A resolved legacy launch keeps
+its existing policy. The process owns one overlay above the mounted root. The existing skips, interruptions and
+no-replay rule still apply. Both the armed fill and the reveal use the universal light
+`LaunchCloud` surface. The rings use carbon and muted ink. All four letters use carbon.
+When Welcome or a splash is underneath, the word fades out before the ground begins to fade.
+This keeps two marks from appearing together within the same exit duration.
+
+### Owner decision after the second iPhone review · 2026-12-22
+
+Every eligible full-motion Direction cold start plays for **2.96 s from the first visible frame**.
+The owner withdrew the former two-second ceiling for this variant. Launch latency never shortens
+the drawing. The existing five-second cold-start window bounds the wait for activation. Once active,
+the overlay allows up to five seconds for its first frame, then skips permanently if none arrives.
+
+| Time after first frame | Drawing |
+|---|---|
+| 0–600 ms | Rings converge. |
+| 600–1,600 ms | The R forms and spreads. Y, F and T unfold with 440 ms wipes starting 130 ms apart. |
+| 1,600–2,360 ms | The complete word holds for 760 ms. |
+| 2,360–2,960 ms | The overlay exits and the root scales from 0.97 to 1. |
+
+The drawing plays the original curves at half speed. A tap or interruption during playback
+still starts a quick exit of at most 250 ms. During exit it clears the overlay immediately.
+The cover owns taps and VoiceOver through removal. Focus returns to the root unless the
+interrupting UI owns it.
+
+**Readiness.** The root starts loading underneath. The first committed local Today frame, even empty
+or offline, or the first lasting destination on another route, reports readiness. A splash never
+signals readiness. The cached-content target remains 1.50 s from process start. Readiness neither
+shortens nor extends the full-motion sequence. If necessary the account check continues on the
+existing splash after removal. A busy main thread can delay actual presentation.
+
+**Reduced playback.** Reduce Motion, Low Power Mode and VoiceOver retain the static wordmark and
+no root scaling. The usual minimum before exit is 750 ms including the 200 ms fade in. Exit normally
+takes 200 ms. The reduced path still waits for readiness within its 1.80 s process-relative budget,
+shortens fades on late starts and skips if no frame arrives by 1.65 s.
+
+**Measurement.** Foreground Direction and pending launches report elapsed milliseconds to readiness and actual
+removal once, using `-1` for missing samples. The origin is the kernel start of this process. Prewarm, unavailable
+or implausible timestamps fall back to app initialization. Neither origin measures time before process creation.
+Explicit Debug `-RyftLaunchSequence play` previews an eligible reveal from its first frame with sequence signposts
+and both timing samples disabled. Release uses the regular measurement path even with that argument.

@@ -8,10 +8,9 @@ struct DirectionLaunchTile: View {
     var travel: Double = 0
 
     var body: some View {
-        let scale = ink / DirectionLaunchMetrics.wordmarkInkWidth
         ZStack {
             RoundedRectangle(cornerRadius: radius, style: .circular).fill(DirectionColor.volt)
-            DirectionWordmark().frame(width: DirectionWordmark.size.width * scale, height: DirectionWordmark.size.height * scale)
+            DirectionWordmarkView(width: ink)
                 .opacity(1 - travel)
             DirectionIconView(.plus, size: DirectionControlMetrics.quickAddIcon).opacity(travel)
         }

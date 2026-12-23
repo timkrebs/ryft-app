@@ -4,7 +4,7 @@ import Foundation
 import ImageIO
 import Testing
 
-// ADR 0031 §5's pixel R is superseded on this branch by the owner's follow-up of 2026-12-13.
+// The new artwork retains the appearance mapping from ADR 0031 §5.
 struct AppIconTests {
     struct Artwork: Sendable, CustomTestStringConvertible {
         let setName: String
@@ -14,13 +14,13 @@ struct AppIconTests {
         var testDescription: String { setName }
     }
 
-    static let tinted = Artwork(setName: "AppIconTinted", export: "tinted", preview: "DirectionIconTinted",
-                                digest: "61a7fe9860139cb894a900ab538ba8bb291ad78603408bd730c07d285f8a5a3b")
+    static let tinted = Artwork(setName: "AppIconTinted", export: "Tinted", preview: "DirectionIconTinted",
+                                digest: "93d2ca9b5f46f26ef117c4f28e8e3a4fc1e8262ab4b41850636c1d8e5766099e")
     static let artwork = [
-        Artwork(setName: "AppIcon", export: "default", preview: "DirectionIconDefault",
-                digest: "753b67f9063865457421a294b58b965520bf7340a9401c63a19791d6d582ad93"),
-        Artwork(setName: "AppIconDark", export: "dark", preview: "DirectionIconDark",
-                digest: "3cbb804224f992daf6fede029feace0fdf000fd13141d7167266a992ca9f10e8"),
+        Artwork(setName: "AppIcon", export: "Light", preview: "DirectionIconDefault",
+                digest: "544391ca1aaaf2105a4e1c09a80f5377d272869de0f341e5eb8f68c4ae98d611"),
+        Artwork(setName: "AppIconDark", export: "Dark", preview: "DirectionIconDark",
+                digest: "42e86fd29a9aeb4ded6550a6f35e0d870b5dfa0efaf664ea2b3f3b7a9af7e7b4"),
         tinted,
     ]
 
@@ -42,7 +42,7 @@ struct AppIconTests {
     }
 
     private static let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-    private static let exports = repo.appendingPathComponent("docs/work/2026-12-12-direction-ui/figma/app-icon")
+    private static let exports = repo.appendingPathComponent("docs/brand/ryft/AppIcon.appiconset")
     private static let previews = repo.appendingPathComponent("Ryft/Direction/Resources/DirectionAppIcons.xcassets")
 
     private func manifest(_ folder: URL) throws -> Manifest {
@@ -51,7 +51,7 @@ struct AppIconTests {
 
     private func verify(_ url: URL, matches artwork: Artwork) throws {
         let bytes = try Data(contentsOf: url)
-        let exported = try Data(contentsOf: Self.exports.appendingPathComponent("\(artwork.export)-1024.png"))
+        let exported = try Data(contentsOf: Self.exports.appendingPathComponent("AppIcon-\(artwork.export).png"))
         #expect(bytes == exported)
         #expect(SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined() == artwork.digest)
         let source = try #require(CGImageSourceCreateWithData(bytes as CFData, nil))

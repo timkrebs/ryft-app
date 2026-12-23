@@ -40,8 +40,7 @@ struct DirectionGatePage<Content: View>: View {
                                 .disabled(header.backDisabled)
                                 .accessibilityIdentifier("firstRun.back")
                         } else {
-                            DirectionWordmark()
-                                .frame(width: DirectionWordmark.size.width, height: DirectionWordmark.size.height)
+                            DirectionWordmarkView()
                                 .accessibilityHidden(true)
                         }
                         Spacer(minLength: 0)

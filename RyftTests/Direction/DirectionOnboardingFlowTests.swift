@@ -10,53 +10,24 @@ struct DirectionOnboardingFlowTests {
     @Test(arguments: ["en_GB", "de_DE"], [false, true])
     func welcomeCopyFitsNarrowScreen(language: String, ax3: Bool) async throws {
         let locale = Locale(identifier: language)
-        for page in DirectionWelcomePage.allCases {
-            let welcome = DirectionOnboardingWelcome(page: .constant(page))
-                .directionPresented().environment(\.locale, locale)
-            let heading = DirectionUnwiredNotice.localized(page.heading, locale: locale)
-            let subtitle = DirectionUnwiredNotice.localized(page.subtitle, locale: locale)
-            // Give the scroll content room to grow vertically at accessibility sizes.
-            try await HostedWindow.run(width: 375, height: 2400, typeSize: ax3 ? .accessibility3 : .large,
-                                       category: ax3 ? .accessibilityExtraLarge : .large, welcome) { window in
-                try await window.wait("Welcome copy for \(page)") { window.node(subtitle, exactly: true) != nil }
-                let title = try #require(window.nodes().first { $0.identifier == "direction.onboarding.welcome" })
-                let detail = try #require(window.node(subtitle, exactly: true))
-                let dots = try #require(window.nodes().first { $0.identifier == "direction.welcome.pages" })
-                #expect(title.label.split(whereSeparator: \.isWhitespace) == heading.split(whereSeparator: \.isWhitespace))
-                for frame in [title.frame, detail.frame] {
-                    #expect(!frame.isEmpty && frame.minX >= -0.5 && frame.maxX <= 375.5, "\(page) \(frame)")
-                }
-                #expect(title.frame.maxY <= detail.frame.minY + 1)
-                #expect(detail.frame.maxY <= dots.frame.minY + 1)
-                #expect(dots.frame.height >= 44 && dots.frame.width >= 44)
+        let page = DirectionOnboardingRoute.welcome
+        let welcome = DirectionOnboardingWelcome().directionPresented().environment(\.locale, locale)
+        let heading = DirectionUnwiredNotice.localized(page.heading, locale: locale)
+        let subtitle = DirectionUnwiredNotice.localized(page.subtitle, locale: locale)
+        try await HostedWindow.run(width: 375, height: 2400, typeSize: ax3 ? .accessibility3 : .large,
+                                   category: ax3 ? .accessibilityExtraLarge : .large, welcome) { window in
+            try await window.wait("Welcome copy") { window.node(subtitle, exactly: true) != nil }
+            let title = try #require(window.nodes().first { $0.identifier == "direction.onboarding.welcome" })
+            let detail = try #require(window.node(subtitle, exactly: true))
+            #expect(title.label.split(whereSeparator: \.isWhitespace) == heading.split(whereSeparator: \.isWhitespace))
+            for frame in [title.frame, detail.frame] {
+                #expect(!frame.isEmpty && frame.minX >= -0.5 && frame.maxX <= 375.5)
             }
+            #expect(title.frame.maxY <= detail.frame.minY + 1)
+            #expect(title.traits.contains(.header))
+            #expect(window.nodes().first?.identifier == "direction.onboarding.welcome")
+            #expect(!window.nodes().contains { $0.isAdjustable || $0.identifier == "direction.welcome.pages" })
         }
-    }
-
-    @Test("One adjustable page indicator stays in place and announces each bounded page")
-    func welcomePageIndicator() async throws {
-        let welcome = WelcomeHarness()
-        try await HostedWindow.run(width: 393, height: 852, welcome.directionPresented()) { window in
-            @MainActor func indicators() -> [HostedWindow.Node] { window.nodes().filter { $0.identifier == "direction.welcome.pages" } }
-            try await window.wait("Welcome dots") { indicators().count == 1 }
-            let initial = try #require(indicators().first).frame
-            #expect(initial.width >= 44 && initial.height >= 44)
-            for (forward, expected) in [(true, DirectionWelcomePage.sleep), (true, .strain), (true, .strain), (false, .sleep), (false, .recovery)] {
-                let dots = try #require(indicators().first)
-                #expect(dots.isAdjustable)
-                if forward { dots.increment() } else { dots.decrement() }
-                try await window.wait("Announced page") {
-                    let matches = indicators()
-                    return matches.count == 1 && matches.first?.value == expected.positionLabel(locale: .current)
-                }
-                #expect(indicators().first?.frame == initial)
-            }
-        }
-    }
-
-    private struct WelcomeHarness: View {
-        @State private var page = DirectionWelcomePage.recovery
-        var body: some View { DirectionOnboardingWelcome(page: $page) }
     }
 
     @Test("A cold root mounts loading Today and Quick Add before the launch finishes")

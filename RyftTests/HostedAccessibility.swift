@@ -265,12 +265,15 @@ final class HostedWindow {
     }
 
     /// Every named element on screen, in tree order; `root`: only those under a view of the window, such as a sheet's
-    /// (`presentedView`).
-    func nodes(in root: UIView? = nil) -> [Node] {
+    /// (`presentedView`). The walk also descends the view hierarchy, which VoiceOver does not do under a view with
+    /// `accessibilityElementsHidden` (SwiftUI sets it on the UIKit container of a hidden `NavigationStack`), so a hidden
+    /// root's elements are listed too. `exposedOnly` stops at such a view: what VoiceOver can reach.
+    func nodes(in root: UIView? = nil, exposedOnly: Bool = false) -> [Node] {
         var found: [Node] = []
         var seen = Set<ObjectIdentifier>()
         func walk(_ object: NSObject, depth: Int) {
             guard depth < 40, seen.insert(ObjectIdentifier(object)).inserted else { return }
+            if exposedOnly, let view = object as? UIView, view.accessibilityElementsHidden { return }
             if String(describing: type(of: object)) == "AccessibilityNode", let label = object.accessibilityLabel, !label.isEmpty {
                 found.append(Node(label: label, value: object.accessibilityValue, hint: object.accessibilityHint,
                                   frame: object.accessibilityFrame, traits: object.accessibilityTraits, object: object))

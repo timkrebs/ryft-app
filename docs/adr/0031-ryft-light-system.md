@@ -127,8 +127,11 @@ the screens, the icon is not behind `app.design_ryft`; it ships when its PR merg
 **Amended 2026-12-14 (owner follow-up of 2026-12-13, §2):** since 2026-12-13 the app icon is the RYFT wordmark from
 Figma `168:2327` (Default, `AppIcon`). Figma `168:2332` (Dark) and `168:2337` (Tinted) are the alternate icons
 `AppIconDark` and `AppIconTinted`. This replaces the pixel R app icon and supersedes the icon description above.
-`make icon` runs `scripts/direction-app-icons.sh`. It checks the three PNGs and three SVGs against
-`docs/work/2026-12-12-direction-ui/figma/app-icon/SHA256SUMS` and checks that each image is an opaque 1024 × 1024 PNG.
+The [original Figma exports](../work/2026-12-12-direction-ui/figma/app-icon/) remain archived.
+
+**Artwork update 2026-12-22.** `make icon` runs `scripts/direction-app-icons.sh`. It checks the three approved
+PNGs against `docs/brand/ryft/AppIcon.appiconset/SHA256SUMS` and checks that each is an opaque 1024 × 1024 PNG.
+Light supplies Default. Dark and Tinted supply the two alternates. The app keeps its existing manifests.
 It copies each choice's PNG into its Any and Dark slots and its picker preview, and puts the Tinted PNG in every
 Tinted slot. `RyftTests/AppIconTests.swift` checks the icon and preview manifests, their appearance mapping, and that
 the PNGs match the exports and pinned SHA-256 hashes. It also checks PNG format, dimensions, opacity and sRGB.

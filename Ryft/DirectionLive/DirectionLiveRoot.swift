@@ -35,6 +35,8 @@ struct DirectionLiveTabs: View {
 }
 
 private struct DirectionLiveShell: View {
+    @Environment(\.launchContentReady) private var launchContentReady
+    @Environment(\.launchInterrupt) private var launchInterrupt
     @Environment(\.appEnvironment) private var env
     @Environment(AppState.self) private var state
     @Environment(ScreenModels.self) private var screens
@@ -209,7 +211,13 @@ private struct DirectionLiveShell: View {
                         .padding(.horizontal, DirectionSpacing.cardPadding)
                 }
             }
-            .onAppear { DirectionAppIconPicker.system.refresh() }
+            .onAppear {
+                // Capture the synchronous local frame, including an honest loading or empty page.
+                if showsToday && !state.showsProfile {
+                    LaunchSignpost.todayAppeared(cached: day != nil, ready: launchContentReady)
+                }
+                DirectionAppIconPicker.system.refresh()
+            }
             .task(id: dayBoundary.scheduleRevision) { await dayBoundary.followWhileVisible() }
             .task(id: reads.canRead && state.hasDataSource && (hasTracker || state.selectedTab == .insights) ? reads.key : nil) {
                 guard reads.canRead, state.hasDataSource, hasTracker || state.selectedTab == .insights else { return }
@@ -249,6 +257,10 @@ private struct DirectionLiveShell: View {
                 if presenting { sheet = nil }
             }
         return appPresentations(content)
+            .onChange(of: sheet != nil || activity != nil || train.showsStart || (showsWhatsNew && profileInput.releaseNotes != nil),
+                      initial: true) { _, presenting in
+                if presenting { launchInterrupt(.presentation) }
+            }
             .coachBriefLoad(screens.coachBrief, state: state, active: hasTracker && showsToday)
     }
 

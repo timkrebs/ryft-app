@@ -13,9 +13,8 @@ struct DirectionSpecimen: View {
                 DirectionSpecimenColorStrip()
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 10) {
-                        DirectionWordmark()
-                            .fill(DirectionColor.carbon)
-                            .frame(width: DirectionWordmark.size.width, height: DirectionWordmark.size.height)
+                        DirectionWordmarkView()
+                            .foregroundStyle(DirectionColor.carbon)
                             .accessibilityLabel(Text(verbatim: "RYFT"))
                         Text(verbatim: "Specimen · System")
                             .directionText(.titleSection)

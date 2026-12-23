@@ -12,6 +12,7 @@ DOCS = ROOT / "docs/work/2026-12-12-direction-ui"
 ASSETS = DOCS / "figma/assets"
 OUTPUT = ROOT / "Ryft/Direction/Design/Generated"
 NUMBER = re.compile(r"[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?")
+TRANSLATE = re.compile(rf"\s*translate\s*\(\s*({NUMBER.pattern})(?:(?:\s*,\s*|\s+)({NUMBER.pattern}))?\s*\)\s*")
 SEPARATORS = re.compile(r"[ \t\r\n,]*")
 ARITY = dict(M=2, L=2, H=1, V=1, C=6, S=4, Q=4, A=7)
 HEADER = "// Regenerate with make direction-icons.\nimport SwiftUI\n\n"
@@ -71,8 +72,8 @@ def arc(start, end, rx, ry, angle, large, sweep):
     return commands
 
 
-def path_commands(data):
-    current = origin = 0j
+def path_commands(data, offset=0j):
+    current = origin = offset
     previous_control = None
     commands = []
     i, op = SEPARATORS.match(data).end(), ""
@@ -103,10 +104,10 @@ def path_commands(data):
                 args.append(float(token.group()))
                 i = token.end()
             i = SEPARATORS.match(data, i).end()
-        base = current if op.islower() else 0j
+        base = current if op.islower() else offset
 
-        def coord(offset):
-            return base + complex(args[offset], args[offset + 1])
+        def coord(index):
+            return base + complex(args[index], args[index + 1])
 
         if kind == "H":
             end = complex(base.real + args[0], current.imag)
@@ -216,12 +217,48 @@ def icons():
     return lines
 
 
+def wordmark_geometry(root):
+    x, y, w, h = map(float, root.attrib["viewBox"].split())
+    width, height = float(root.attrib["width"]), float(root.attrib["height"])
+    if min(w, h, width, height) <= 0 or not math.isclose(width * h, height * w):
+        raise ValueError("Wordmark dimensions must match the viewBox aspect")
+    commands = []
+    for el in root.iter():
+        if tag(el) in ("svg", "g") and "transform" not in el.attrib:
+            continue
+        if tag(el) != "path":
+            raise ValueError(f"Unsupported wordmark element or transform: {tag(el)}")
+        offset = -complex(x, y)
+        if "transform" in el.attrib:
+            match = TRANSLATE.fullmatch(el.attrib["transform"])
+            if not match:
+                raise ValueError(f"Unsupported wordmark transform: {el.attrib['transform']}")
+            offset += complex(float(match[1]), float(match[2] or 0))
+        commands.extend(path_commands(el.attrib["d"], offset))
+    return num(w), num(h), commands
+
+
 def wordmark():
-    root = svg("wordmark-ryft")
-    w, h = root.get("width"), root.get("height")
+    root = ET.parse(ROOT / "docs/brand/ryft/RYFT-Ink.svg").getroot()
+    w, h, commands = wordmark_geometry(root)
     return ["struct DirectionWordmark: Shape {", f"    static let size = CGSize(width: {w}, height: {h})", "",
             "    func path(in rect: CGRect) -> Path {", "        var path = Path()"] + indent(
-                [line for el in root for line in geometry(el)] + transform(w, h), 8) + ["    }", "}"]
+                commands + transform(w, h), 8) + ["    }", "}"]
+
+
+def check_wordmark():
+    sample = ('<svg width="80" height="40" viewBox="9 15 20 10"><g>'
+              '<path d="M9 15H11V18z"/><path transform="translate(12 17)" d="m0 0l1 2Q3 4 5 6z"/>'
+              '</g></svg>')
+    expected = path_commands("M0 0H2V3zM3 2L4 4Q6 6 8 8z")
+    if wordmark_geometry(ET.fromstring(sample)) != ("20", "10", expected):
+        raise ValueError("Incorrect wordmark viewBox offset or path translation")
+    for old, new in [("translate(12 17)", "scale(2)"), ("<g>", '<g transform="translate(1)">'), ('width="80"', 'width="81"')]:
+        try:
+            wordmark_geometry(ET.fromstring(sample.replace(old, new)))
+        except ValueError:
+            continue
+        raise ValueError(f"Accepted invalid wordmark attribute: {new}")
 
 
 def glyphs():
@@ -316,6 +353,7 @@ def main():
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     if args.check:
+        check_wordmark()
         for command in ("a", "A"):
             for flags in ("00", "01", "10", "11"):
                 prefix = f"M1 1{command}2 2 0 "

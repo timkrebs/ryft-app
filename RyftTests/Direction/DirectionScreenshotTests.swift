@@ -215,10 +215,11 @@ enum DirectionShotRenderer {
         switch screen {
         case .specimen: DirectionSpecimen().directionPresented()
         default:
+            let still: DirectionWelcomeStill = screen == .welcomeSleep ? .sleep : (screen == .welcomeStrain ? .strain : .recovery)
             DirectionRoot(store: store, showsQuickAdd: screen == .quickAdd,
                           launch: DirectionLaunchSequence(still: screen.launchPhase),
-                          onboardingPath: screen.onboardingRoute?.initialPath ?? [],
-                          welcome: screen == .welcomeSleep ? .sleep : (screen == .welcomeStrain ? .strain : .recovery))
+                          onboardingPath: screen.onboardingRoute?.initialPath ?? [])
+                .environment(\.directionWelcomeMoment, still.time)
                 .environment(\.directionProfileEntry, screen.profileEntry)
         }
     }
