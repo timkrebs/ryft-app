@@ -23,7 +23,7 @@ enum DirectionMetricState: CaseIterable {
 }
 
 struct DirectionMetricTile: View {
-    private let title: LocalizedStringKey
+    private let title: Text
     private let icon: DirectionIcon
     private let value: String
     private let unit: String
@@ -34,7 +34,13 @@ struct DirectionMetricTile: View {
 
     init(_ title: LocalizedStringKey, icon: DirectionIcon, value: String, unit: String, delta: String, state: DirectionMetricState?,
          stateLabel: LocalizedStringKey? = nil, numericValue: Double? = nil) {
-        self.title = title
+        self.init(text: Text(title, tableName: "Direction"), icon: icon, value: value, unit: unit, delta: delta, state: state,
+                  stateLabel: stateLabel, numericValue: numericValue)
+    }
+
+    init(text: Text, icon: DirectionIcon, value: String, unit: String, delta: String = "", state: DirectionMetricState? = nil,
+         stateLabel: LocalizedStringKey? = nil, numericValue: Double? = nil) {
+        title = text
         self.icon = icon
         self.value = value
         self.unit = unit
@@ -49,7 +55,7 @@ struct DirectionMetricTile: View {
             VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.metricLineGap) {
                 HStack(spacing: DirectionSurfaceMetrics.iconGap) {
                     DirectionIconView(icon, size: DirectionSurfaceMetrics.smallIcon).accessibilityHidden(true)
-                    Text(title, tableName: "Direction").directionText(.labelStrong)
+                    title.directionText(.labelStrong)
                 }
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .firstTextBaseline, spacing: 0) {

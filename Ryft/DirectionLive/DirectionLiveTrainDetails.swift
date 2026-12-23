@@ -8,9 +8,8 @@ extension DirectionTrainDetail.Metric {
 
 extension DirectionTrainDetail {
     mutating func apply(_ hero: StrainHero) {
-        score = hero.numeral
-        caption = hero.caption
-        spokenScore = hero.numeralLabel
+        strain = Metric(id: "strain", label: String(localized: "Strain"), value: hero.numeral ?? "—",
+                        unit: hero.numeral == nil ? hero.missingCaption : nil, spoken: hero.numeralLabel)
     }
 
     mutating func failure(_ text: String, details: String?, title: LocalizedStringKey = "Try again", retry: (() async -> Void)?) {
@@ -24,6 +23,16 @@ extension DirectionTrainDetail {
         var page = Self(prefix: "workout", title: board.title, subtitle: board.when(locale: locale),
                         spokenSubtitle: board.spokenWhen(locale: locale), source: board.sourceText, loading: board.isLoading,
                         metrics: board.stats(locale: locale).map(Metric.init))
+        page.section = Text("activity", tableName: "Direction")
+        page.trainingImpulse = page.metrics.first { $0.id == "trimp" }
+        page.metrics.removeAll { $0.id == "trimp" }
+        let workout = board.workout
+        if ["running", "walking"].contains(workout.activity),
+           let pace = ActivityFormat.pace(movingSec: workout.duration, distanceM: workout.distanceM, locale: locale) {
+            page.metrics.append(.init(id: "pace", label: String(localized: "Pace"), value: pace))
+        }
+        let order = ["duration", "distance", "pace", "energy", "averageHR", "maxHR"]
+        page.metrics.sort { (order.firstIndex(of: $0.id) ?? order.count) < (order.firstIndex(of: $1.id) ?? order.count) }
         var hero = board.hero
         hero.locale = locale
         page.apply(hero)
@@ -35,33 +44,62 @@ extension DirectionTrainDetail {
         }
         if let minutes = board.zones.minutes {
             let maximum = max(minutes.max() ?? 0, 1)
-            let lines = board.zones.rows.map {
-                Line(id: String($0.zone), label: $0.label, value: "\($0.value) \(UnitDuration.minutes.symbol)",
+            page.zones = board.zones.rows.reversed().map {
+                Line(id: String($0.zone), label: String($0.zone), value: "\($0.value) \(UnitDuration.minutes.symbol)",
                      spoken: $0.spoken, share: ($0.minutes ?? 0) / maximum)
             }
-            page.groups.append(.init(id: "zones", title: Text("Heart rate and zones"), lines: lines))
         } else if board.lacksZones {
             page.groups.append(.init(id: "zones", message: WorkoutBoard.noZonesSentence))
         }
         return page
     }
 
-    static func session(_ content: SessionDetailContent, open: @escaping (UUID) -> Void) -> Self {
+    static func session(_ content: SessionDetailContent, session: TrainSession? = nil, workout: Workout? = nil,
+                        locale: Locale = .autoupdatingCurrent, open: @escaping (UUID) -> Void) -> Self {
         var page = Self(prefix: "sessionDetail", title: content.title ?? String(localized: "Workout"),
-                        subtitle: content.subtitle, spokenSubtitle: content.spokenSubtitle,
-                        loading: content.state == .loading, metrics: content.tiles.map(Metric.init))
+                        section: Text("workout_title", tableName: "Direction"), subtitle: content.subtitle,
+                        spokenSubtitle: content.spokenSubtitle, loading: content.state == .loading)
+        guard content.state == .loaded || content.title != nil else { return page }
         page.apply(content.hero)
+        if let session {
+            if let end = session.endedAt {
+                let start = session.startedAt
+                let day = start.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().locale(locale))
+                page.subtitle = "\(day) · \(Fmt.time(start, locale: locale)) – \(Fmt.time(end, locale: locale))"
+                let minutes = StrainFormat.minutes(end.timeIntervalSince(start))
+                let duration = StrainFormat.duration(minutes: minutes)
+                page.metrics.append(.init(id: "duration", label: String(localized: "Duration"), value: duration.value, unit: duration.unit,
+                                          spoken: Fmt.spokenDuration(minutes: minutes, locale: locale)))
+            }
+            if let workout, session.workoutId == workout.id || workout.sessionId == session.id, let effort = workout.sessionRpe {
+                page.metrics.append(.init(id: "effort", label: DirectionWorkoutFormat.text("workout_effort", locale: locale),
+                                          value: effort.formatted(.number.servedPrecision(.fractionLength(0...1)).locale(locale)), unit: "/ 10"))
+            }
+            page.metrics.append(.init(id: "sets", label: DirectionWorkoutFormat.text("workout_total_sets", locale: locale),
+                                      value: DirectionWorkoutFormat.count(SessionDetailContent.completedWorkingSets(session), locale: locale)))
+        }
+        page.metrics += content.tiles.map(Metric.init)
+        let records = session?.prs ?? []
+        let best = Set(records.compactMap(\.setId))
+        let rows = records.enumerated().map { index, record in
+            let name = content.exercises.first { $0.exerciseID == record.exerciseId }?.name ?? record.kind.title
+            return Line(id: String(index), label: name, value: record.kind.format(record.value),
+                        spoken: "\(name), \(record.kind.sentence(record.value))")
+        }
+        if !rows.isEmpty { page.groups.append(.init(id: "records", title: Text("Personal records"), lines: rows)) }
+        for block in content.exercises {
+            let link = Link(id: "sessionDetail.exercise.\(block.exerciseID.uuidString).open", title: Text(verbatim: block.name)) { open(block.exerciseID) }
+            let lines = block.sets.map { set in
+                let isRecord = best.contains(set.id)
+                let spoken = [set.spokenPosition, set.spokenValue, isRecord ? String(localized: "Personal records") : nil]
+                return Line(id: set.id.uuidString, label: set.text, value: set.rpe ?? "", spoken: spoken.compactMap { $0 }.joined(separator: ", "),
+                            position: set.position, record: isRecord)
+            }
+            page.groups.append(.init(id: block.id.uuidString, count: DirectionWorkoutFormat.setCount(lines.count, locale: locale),
+                                     link: link, lines: lines))
+        }
         if let notes = content.notes, !notes.isEmpty {
             page.groups.append(.init(id: "notes", title: Text("Notes"), message: notes))
-        }
-        for block in content.exercises {
-            let link = Link(id: "sessionDetail.exercise.\(block.exerciseID.uuidString).open", title: Text(verbatim: block.name),
-                            icon: .dumbbell) { open(block.exerciseID) }
-            let lines = block.sets.map {
-                Line(id: $0.id.uuidString, label: "\($0.position)    \($0.text)", value: $0.rpe ?? "",
-                     spoken: "\($0.spokenPosition), \($0.spokenValue)")
-            }
-            page.groups.append(.init(id: block.id.uuidString, link: link, lines: lines))
         }
         return page
     }
@@ -78,7 +116,7 @@ struct DirectionLiveWorkoutDetail: View {
             .analyticsScreen(.workoutDetail)
             .task { await model.load() }
             .navigationDestination(item: $sessionID) { id in
-                DirectionLiveSessionDetail(model: SessionDetailViewModel(sessionID: id, library: adapter.library), adapter: adapter)
+                DirectionLiveSessionDetail(model: SessionDetailViewModel(sessionID: id, library: adapter.library), adapter: adapter, workout: model.workout)
             }
     }
 
@@ -111,6 +149,7 @@ struct DirectionLiveWorkoutDetail: View {
 struct DirectionLiveSessionDetail: View {
     @State var model: SessionDetailViewModel
     let adapter: DirectionLiveTrain
+    var workout: Workout?
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     @State private var exerciseID: UUID?
@@ -129,9 +168,10 @@ struct DirectionLiveSessionDetail: View {
 
     private var page: DirectionTrainDetail {
         let content = model.content(locale: locale)
-        var page = DirectionTrainDetail.session(content) { exerciseID = $0 }
+        var page = DirectionTrainDetail.session(content, session: model.session, workout: workout, locale: locale) { exerciseID = $0 }
         if content.state == .failed {
-            page.failure(model.failureText, details: model.failureDetails) { await model.load(userInitiated: true) }
+            page.notice = [model.failureText, model.failureDetails].compactMap { $0 }.joined(separator: "\n")
+            page.retry = { Task { await model.load(userInitiated: true) } }
         }
         return page
     }
@@ -198,7 +238,7 @@ struct DirectionLiveExerciseHistory: View {
 }
 
 #Preview("Train · Session") {
-    DirectionTrainDetail.session(SessionDetailPreview.scored) { _ in }.directionPresented()
+    DirectionTrainDetail.session(SessionDetailPreview.scored, session: MockTrain.completed) { _ in }.directionPresented()
 }
 
 #Preview("Train · Session · Loading") {

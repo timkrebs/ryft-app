@@ -76,11 +76,9 @@ extension DirectionTrainDetail {
         }
         page.subtitle = model.subtitle(locale: locale)
         page.spokenSubtitle = model.when(locale: locale)
-        page.score = model.durationNumeral
-        page.spokenScore = model.spokenDuration
-        page.caption = String(localized: "Duration · h:mm")
+        page.section = Text("activity", tableName: "Direction")
         page.source = model.item?.sources.map(\.title).joined(separator: " · ")
-        page.metrics = model.stats(locale: locale).filter { $0.id != "duration" }.map {
+        page.metrics = model.stats(locale: locale).sorted { $0.id == "duration" && $1.id != "duration" }.map {
             .init(id: $0.id, label: $0.title, value: $0.value, unit: $0.unit, spoken: $0.spoken)
         }
         page.syncMessage(model)
@@ -143,9 +141,8 @@ extension DirectionTrainDetail {
         case .notAtRYFT: note = String(localized: "Strain arrives once RYFT has this activity.")
         }
         let text = [note, model.isMerged ? model.mergeText : nil].compactMap { $0 }.joined(separator: "\n")
-        let title = StrainHero(strain: strain, namesStrain: true, locale: locale).numeralLabel
-        groups.append(.init(id: "strain", title: title.map { Text(verbatim: $0) } ?? Text("Strain"),
-                            message: text.isEmpty ? nil : text))
+        if let strain { apply(StrainHero(strain: strain, namesStrain: true, locale: locale)) }
+        if !text.isEmpty { groups.append(.init(id: "strain", message: text)) }
     }
 
     private static func splitLines(_ splits: [ActivitySplit], style: TrackProfile.PaceStyle, locale: Locale) -> [Line] {

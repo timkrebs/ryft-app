@@ -70,11 +70,11 @@ PR #276 · branch `feat/direction-activity-garmin`
 
 - Replaced all three legacy destinations from Train and History. The activity opens its merged workout, the workout opens its linked session when enabled, and a session opens exercise history in Direction. This supersedes the earlier N12/N13 visual exception. The original detail models still own their reads and writes.
 - Added layout and data checks and marked the old constructors as forbidden in the Direction route inventory. The workout scale commits a drag on release. The hosted test updated two separate ratings and verified each persisted against the selected workout.
-- On the iPhone 18 Pro simulator (iOS 27.3), 106 tests in 13 suites passed. The opt-in UI test followed a run from Train and an earlier one from History to the rating and back. Compared light captures of all three pages with Direction typography, cards and spacing, including larger text. These detail pages have no individual Figma frames. Project lint passed and the separate platform snapshot check matched 173 exercises.
+- On the iPhone 18 Pro simulator (iOS 27.3), 106 tests in 13 suites passed. The opt-in UI test followed a run from Train and an earlier one from History to the rating and back. Compared light captures of all three pages with Direction typography, cards and spacing, including larger text. The local frame index omits the detail frames. Compared the simulator captures with I10–I18 on the live RYFT · Direction · UX Studio 23.12 page (325:4614). Updated the metric grid, heart-rate curve and zones, source row, records, set layout and loading and error states. The app keeps additional recorded values such as TRIMP and only shows linked effort when available. Run and walk pace uses elapsed time and distance. Project lint passed and the separate platform snapshot check matched 173 exercises.
 
 ### Open
 
-- Simulator verification used mock data. VoiceOver gestures and a physical device pass remain unverified. The Xcode canvas could not be inspected directly.
+- Simulator verification used mock data. The detail pages retain the existing actions. The repeat-workout shortcut in the studio is outside this change. VoiceOver gestures and a physical device pass remain unverified. The Xcode canvas could not be inspected directly.
 
 ### Blocked on Apple, Supabase or the owner
 

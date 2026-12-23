@@ -11,8 +11,9 @@ struct DirectionTrainDetailTests {
         let board = WorkoutPreview.board()
         let page = DirectionTrainDetail.workout(board, locale: .current)
         #expect(page.curve?.points.map(\.value) == board.plot?.points.map(\.bpm))
-        #expect(page.metrics.map(\.id) == board.stats.map(\.id))
-        #expect(page.groups.first { $0.id == "zones" }?.lines.count == 5)
+        #expect(page.metrics.map(\.id) == ["duration", "distance", "pace", "energy", "averageHR", "maxHR"])
+        #expect(page.trainingImpulse?.value == board.stats.first { $0.id == "trimp" }?.value)
+        #expect(page.zones.map(\.label) == ["1", "2", "3", "4", "5"])
         let missing = DirectionTrainDetail.workout(WorkoutPreview.board(series: false, zones: false), locale: .current)
         #expect(missing.curve == nil && missing.groups.count == 2)
         let loading = DirectionTrainDetail.workout(WorkoutPreview.board(loading: true), locale: .current)
@@ -47,7 +48,15 @@ struct DirectionTrainDetailTests {
         let content = SessionDetailContent(summary: SessionSummary(completed), session: completed, loaded: true, locale: locale) { id in
             MockTrain.exercises.first { $0.id == id }
         }
-        let session = DirectionTrainDetail.session(content) { _ in }
+        var linked = WorkoutPreview.workout
+        linked.sessionRpe = 7.5
+        linked.sessionId = completed.id
+        let session = DirectionTrainDetail.session(content, session: completed, workout: linked, locale: locale) { _ in }
+        let effort = try #require(session.metrics.first { $0.id == "effort" })
+        #expect(effort.value == (accessibility ? "7,5" : "7.5"))
+        linked.sessionId = nil
+        let unrelated = DirectionTrainDetail.session(content, session: completed, workout: linked, locale: locale) { _ in }
+        #expect(!unrelated.metrics.contains { $0.id == "effort" })
         for page in [activity, workout, session] {
             let view = page.directionPresented().environment(\.locale, locale)
             try await HostedWindow.run(width: 393, height: 852, typeSize: accessibility ? .accessibility3 : .large,
