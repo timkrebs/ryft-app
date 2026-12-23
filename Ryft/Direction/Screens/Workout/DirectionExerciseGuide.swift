@@ -119,12 +119,12 @@ struct DirectionExerciseGuide: View {
 #Preview("Exercise guide · male") {
     DirectionExerciseGuide(title: "Kurzhantel-Curl", muscle: "Bizeps")
         .environment(\.directionAthlete, .male)
-        .environment(\.locale, Locale(identifier: "de")).preferredColorScheme(.light)
+        .environment(\.locale, Locale(identifier: "de")).environment(\.colorScheme, .light)
 }
 
 #Preview("Exercise guide · female") {
     DirectionExerciseGuide(title: "Kurzhantel-Curl", muscle: "Bizeps")
         .environment(\.directionAthlete, .female)
-        .environment(\.locale, Locale(identifier: "de")).preferredColorScheme(.light)
+        .environment(\.locale, Locale(identifier: "de")).environment(\.colorScheme, .light)
 }
 #endif

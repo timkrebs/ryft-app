@@ -95,5 +95,5 @@ struct DirectionExerciseTargetRow: View {
 
 #Preview("Exercise target") {
     DirectionExerciseTargetRow(target: .init(name: "Biceps", region: "biceps", slug: "dumbbell-curl", custom: false), title: "Dumbbell curl")
-        .preferredColorScheme(.light)
+        .environment(\.colorScheme, .light)
 }

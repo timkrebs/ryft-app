@@ -133,6 +133,6 @@ struct DirectionCurlArtwork: View {
 }
 
 #Preview("Curl") {
-    DirectionCurlArtwork(angle: -32).frame(height: 330).preferredColorScheme(.light)
+    DirectionCurlArtwork(angle: -32).frame(height: 330).environment(\.colorScheme, .light)
 }
 #endif

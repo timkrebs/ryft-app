@@ -118,5 +118,5 @@ struct DirectionStudioFigure: View {
             }
             .environment(\.directionAthlete, athlete)
         }
-    }.preferredColorScheme(.light)
+    }.environment(\.colorScheme, .light)
 }
