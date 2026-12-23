@@ -67,7 +67,9 @@ struct DirectionLiveProfile {
                                                      isCurrentAccount: isCurrent, close: close))
             }, pausedSchedule: pausedSchedule(owner))
         let devices = DirectionLiveDevices(state: state, model: model, locale: locale)
-        let deviceInput = devices.input(openHealth: openHealth, syncLine: syncLine)
+        // A direct connection starts under the gate every health upload passes (first run's Wear step asks the same one).
+        let deviceInput = devices.input(openHealth: openHealth, syncLine: syncLine,
+                                        directGate: { screens.onboarding.uploadGate(for: .healthKit) })
         var resources = resources(devices, owner: owner, rate: rate, contact: contact, workoutExport: workoutExport)
         resources.intro = { page, select in
             guard isCurrent() else { return AnyView(EmptyView()) }

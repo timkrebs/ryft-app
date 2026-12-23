@@ -321,6 +321,7 @@ final class HealthKitManager {
         case .crossTraining: return "crossfit"
         case .highIntensityIntervalTraining: return "hiit"
         case .yoga: return "yoga"
+        case .pilates: return "pilates"
         case .coreTraining: return "core"
         case .soccer: return "soccer"
         case .tennis: return "tennis"

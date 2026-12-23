@@ -89,7 +89,6 @@ struct DirectionTodayData {
     let measurementDayCaption: String?
     let recoverySource: String?
     let noNight: DirectionTodayNoNight?
-    let partial: Bool
     /// The HRV change in percent against the comparison period.
     let hrvDelta: Int?
     let comparisonDays: Int
@@ -103,7 +102,7 @@ struct DirectionTodayData {
     init(day: Date, briefingSubtitle: String = "", recovery: Int?, strain: Double?, strainTarget: ClosedRange<Double>?,
          hrv: Int?, hrvDelta: Int?, comparisonDays: Int, hrvBars: [CGFloat], night: DirectionNightData,
          recoveryBand: String? = nil, hrvMetric: String? = nil, calibration: String? = nil,
-         recoverySource: String? = nil, partial: Bool = false, measurementDayCaption: String? = nil, focus: DirectionTodayFocus? = nil,
+         recoverySource: String? = nil, measurementDayCaption: String? = nil, focus: DirectionTodayFocus? = nil,
          noNight: DirectionTodayNoNight? = nil) {
         self.day = day
         self.briefingSubtitle = briefingSubtitle
@@ -116,7 +115,6 @@ struct DirectionTodayData {
         self.measurementDayCaption = measurementDayCaption
         self.recoverySource = recoverySource
         self.noNight = noNight
-        self.partial = partial
         self.hrv = hrv
         self.hrvDelta = hrvDelta
         self.comparisonDays = comparisonDays

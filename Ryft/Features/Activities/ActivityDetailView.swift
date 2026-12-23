@@ -7,10 +7,11 @@ import SwiftUI
 /// spinner.
 struct ActivityDetailView: View {
     let route: ActivityRoute
+    var allowsTrain = true
     @Environment(AppState.self) private var state
 
     var body: some View {
-        ActivityDetailScreen(model: ActivityDetailViewModel(route: route, state: state))
+        ActivityDetailScreen(model: ActivityDetailViewModel(route: route, state: state), allowsTrain: allowsTrain)
             .analyticsScreen(.activityDetail)
     }
 }
@@ -18,6 +19,7 @@ struct ActivityDetailView: View {
 /// Layout only; the first model handed in is kept for the screen's lifetime.
 struct ActivityDetailScreen: View {
     @State var model: ActivityDetailViewModel
+    var allowsTrain = true
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
@@ -48,7 +50,7 @@ struct ActivityDetailScreen: View {
                             SplitsTable(splits: splits, paceStyle: model.activity?.sport.paceStyle ?? .pace)
                         }
                         notes
-                        if model.suggestsTrain { trainBlock }
+                        if allowsTrain && model.suggestsTrain { trainBlock }
                         if model.canDelete { actions }
                     }
                     .padding(.top, ActivitiesLayout.sectionSpacing)
@@ -365,7 +367,11 @@ struct ActivityDetailScreen: View {
 
     /// The merged tracker workout's heart rate and zones: an activity row with a chevron, opening PR 5's Workout detail.
     private func heartRateRow(_ w: Workout) -> some View {
-        Button { workout = w } label: {
+        Button {
+            var selected = w
+            if !allowsTrain { selected.sessionId = nil }
+            workout = selected
+        } label: {
             ActivityListRow(content: ActivityListRow.Content(
                 systemImage: "heart", title: String(localized: "Heart rate and zones"), meta: model.mergeSource, value: nil,
                 spoken: [String(localized: "Heart rate and zones"), model.mergeSource].compactMap { $0 }.joined(separator: ", "),

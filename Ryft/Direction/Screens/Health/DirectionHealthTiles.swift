@@ -21,8 +21,9 @@ struct DirectionHealthTiles: View {
             metric(.spo2, value: oxygen, number: health.oxygenPercent.map(Double.init)) {
                 if !health.oxygenBars.isEmpty { bars(.spo2, heights: health.oxygenBars, value: oxygen ?? "").accessibilityHidden(true) }
             }
-            if age?.visibility != .hidden {
-                trends.directionRoute(.ryftAge, id: "direction.health.trends", comingSoon: comingSoon.contains(.ryftAge))
+            if age == nil || age?.visibility == .comingSoon {
+                trends.directionRoute(.ryftAge, id: "direction.health.trends",
+                                      comingSoon: age?.visibility == .comingSoon || comingSoon.contains(.ryftAge))
             }
         }
     }

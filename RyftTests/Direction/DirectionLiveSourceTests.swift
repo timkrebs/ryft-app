@@ -72,7 +72,11 @@ struct DirectionLiveSourceTests {
             "DirectionLiveRoot.swift": ["showsAccount", "showsDeveloperFlags", "sheet", "clockTick", "effort", "trainReads", "trainRetry", "activity",
                                         "checkInHistory", "refresh", "syncPresentation", "followsScoring", "visibleDay", "closedWelcome",
                                         // Which tab is drawn while Fuel (Coming soon) has no app tab: presentation only.
-                                        "workoutExport", "fuelNavigationRevision", "pullHide"],
+                                        "workoutExport", "fuelNavigationRevision", "pullHide",
+                                        // A visibility preference from Today's load card, never its readings.
+                                        "todayTrainLoadMounted"],
+            // The preview's presentation only. The live recorder belongs to the host session.
+            "DirectionRecordingPage+Recorder.swift": ["previewRecording"],
             // `navigation`: a counter of the screen's own selections, for Replace's late answer (owner round 2).
             "DirectionLiveWorkout.swift": ["selected", "navigation", "refreshCatalog", "loadingCatalog", "showsEffort", "effort"],
             "DirectionLiveSignIn.swift": ["path", "page", "legal"],
@@ -82,6 +86,8 @@ struct DirectionLiveSourceTests {
             "DirectionLiveAge.swift": ["showsMethod"], // The method sheet's presentation only.
             "DirectionLiveProfileBody.swift": ["policy"], // The Safari sheet's presentation only.
             "DirectionLiveTrackers.swift": ["destination", "fixture"],
+            // `model`: Devices & sync's read of this account's direct connections; `setAccount` and the page's lifetime scope it.
+            "DirectionLiveDirectConnection.swift": ["model"],
             "DirectionLiveMilestone.swift": ["draftGoal"],
             // `dismissed`: whether the check-in overlay already finished, so it finishes once (presentation only).
             "DirectionLiveNoDevice.swift": ["model", "soreness", "quality", "issue", "dismissed"],
@@ -99,5 +105,16 @@ struct DirectionLiveSourceTests {
             #expect(properties.isSubset(of: allowed), "\(file.path) stores \(properties.subtracting(allowed))")
             #expect(try !DirectionSources.contains(#"\b\w*Fixtures\b|\bDirectionRoot\b|\bDirectionAppData\b"#, in: file.bare), "\(file.path)")
         }
+    }
+
+    @Test func recordingPresentationStateIsConfinedToTheDebugPreview() throws {
+        let file = try DirectionSources.file("Ryft/DirectionLive/DirectionRecordingPage+Recorder.swift")
+        let preview = try #require(try DirectionSources.slice(in: file.text, startingAt: #"#Preview\b"#))
+        let states = try DirectionSources.matches(#"@State\b"#, in: file.bare)
+        try #require(states.count == 1)
+        let offset = states[0].range.location
+        #expect(NSLocationInRange(offset, preview.range))
+        #expect(DirectionSources.debugLines(file.bare)[DirectionSources.line(ofOffset: offset, in: file.bare)])
+        #expect(preview.bare.contains("@Previewable @State var previewRecording: ActivityRouteRecorder?"))
     }
 }

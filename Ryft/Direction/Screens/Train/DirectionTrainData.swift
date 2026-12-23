@@ -7,7 +7,9 @@ struct DirectionTrainActivity: Identifiable {
     let icon: DirectionIcon
     let strength: Bool
 
-    // swiftlint:disable:next unneeded_synthesized_initializer
+    var completed = true
+    var canOpen = false
+
     init(id: String, title: String, detail: String, icon: DirectionIcon, strength: Bool) {
         self.id = id
         self.title = title
@@ -34,6 +36,7 @@ struct DirectionTrainData {
     let dailyStrain: [Double?]
     let dailyMinutes: [Int?]
     let live: Bool
+    var activitySection: (() -> AnyView)?
 
     init(steps: Int?, stepGoal: Int, stepPercent: Int?, activeMinutes: Int?, minuteGoal: Int, activePercent: Int?,
          activities: [DirectionTrainActivity], performance: Double?, performanceDelta: Int?, comparisonDays: Int,

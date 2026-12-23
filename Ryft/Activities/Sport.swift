@@ -136,6 +136,8 @@ extension Sport {
             return Spec("figure.highintensity.intervaltraining", .gym, .highIntensityIntervalTraining)
         case .yoga:
             return Spec("figure.yoga", .gym, .yoga)
+        case .pilates:
+            return Spec("figure.pilates", .gym, .pilates, location: .indoor)
         case .mobility:
             return Spec("figure.flexibility", .gym, .flexibility)
         case .climbing:
@@ -216,6 +218,8 @@ extension Sport {
                           comment: "Sport name: high-intensity interval training.")
         case .yoga:
             return String(localized: "sport.yoga", defaultValue: "Yoga", comment: "Sport name.")
+        case .pilates:
+            return String(localized: "sport.pilates", defaultValue: "Pilates", comment: "Sport name.")
         case .mobility:
             return String(localized: "sport.mobility", defaultValue: "Mobility",
                           comment: "Sport name: mobility and stretching.")

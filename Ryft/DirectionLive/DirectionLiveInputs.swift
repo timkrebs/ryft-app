@@ -39,16 +39,17 @@ struct DirectionLiveInputs {
     let busySeconds: Int
     let retryAt: Date?
     let todayPending: DirectionTodayPending?
+    let hasImportWork: Bool
 
     @MainActor
     init(state: AppState, screens: ScreenModels, online: Bool) {
         self.init(state: state, trackers: screens.devices.directionTrackerIDs, online: online,
-                  sync: screens.sync, importProgress: screens.today.importRow)
+                  sync: screens.sync, syncState: screens.homeSync.actualState, importProgress: screens.today.importRow)
     }
 
     @MainActor
     init(state: AppState, trackers: [String], online: Bool, dayBoundary: PickerDayBoundary? = nil,
-         sync: SyncService? = nil, importProgress: @autoclosure () -> ImportProgress? = nil) {
+         sync: SyncService? = nil, syncState: SyncIndicatorState? = nil, importProgress: @autoclosure () -> ImportProgress? = nil) {
         let now = state.env.clock.now()
         let ownsReadRecord = state.env.reads.ownsRecord
         let issue = ownsReadRecord ? state.refreshIssue : nil
@@ -79,7 +80,15 @@ struct DirectionLiveInputs {
         let staleSince = ownsReadRecord && (offline || issue != nil || backoff != nil || state.staleSince != nil)
             ? state.staleSince ?? lastUpdate : nil
         let auth = state.env.auth
-        let firstImport = sync?.engineState.backfillDone == false && state.hasDataSource
+        // The default engine snapshot also says backfillDone == false. Only live work or a
+        // persisted backlog can keep the import visible after a confirmed sync.
+        let hasImportWork = sync.map { service in
+            let engine = service.engineState
+            return !engine.backfillDone && (service.isSyncing || service.hasBacklog || engine.phase == .backfill || engine.backlogBytes > 0)
+        } ?? false
+        self.hasImportWork = hasImportWork
+        let settled = syncState == .upToDate || syncState == .stale(.old)
+        let firstImport = sync?.engineState.backfillDone == false && (!settled || hasImportWork) && state.hasDataSource
             && state.env.health.isAvailable && !state.env.settings.healthIntroDeclined
         let catchUp: DirectionCatchUpData?
         if ownsReadRecord, !state.env.isDemo, auth.isSignedIn, !auth.isLeaving, !auth.isDeletingAccount, case .tabs(let screen) = scenario {

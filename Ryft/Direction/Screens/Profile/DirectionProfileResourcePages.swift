@@ -35,20 +35,20 @@ extension DirectionProfilePage {
     @ViewBuilder var scores: some View {
         group {
             iconRow("recovery", icon: .sun, detail: "hrv_resting_heart_rate_and_sleep", tint: DirectionColor.recovery,
-                    accessory: .chevron { scorePage = .recovery })
+                    accessory: scoreAccessory(.recovery))
                 .accessibilityIdentifier("direction.profile.score.recovery")
                 .directionProfileDivider(leading: iconDivider)
             iconRow("sleep", icon: .moon, detail: "duration_stages_and_consistency", tint: DirectionColor.sleep,
-                    accessory: .chevron { scorePage = .sleep })
+                    accessory: scoreAccessory(.sleep))
                 .accessibilityIdentifier("direction.profile.score.sleep")
                 .directionProfileDivider(leading: iconDivider)
             iconRow("strain", icon: .flame, detail: "time_in_heart_rate_zones", tint: DirectionColor.strain,
-                    accessory: .chevron { scorePage = .strain })
+                    accessory: scoreAccessory(.strain))
                 .accessibilityIdentifier("direction.profile.score.strain")
                 .directionProfileDivider(leading: iconDivider)
             let nutritionComingSoon = profile.resources?.nutritionEnabled == false
             iconRow("nutrition_score", icon: .fork, detail: "food_quality_against_your_targets", comingSoon: nutritionComingSoon,
-                    accessory: nutritionComingSoon ? .chevron {} : readoutAccessory)
+                    accessory: nutritionComingSoon ? .chevron {} : .readout)
                 .accessibilityIdentifier("direction.profile.nutritionScore")
                 .directionProfileDivider(leading: iconDivider)
             // Live, RYFT Age opens its explanation as the scores above do; Coming soon stays inert.
@@ -71,7 +71,7 @@ extension DirectionProfilePage {
                 .accessibilityIdentifier("direction.profile.requestFeature")
                 .directionProfileDivider(leading: iconDivider)
             iconRow("contact_support", icon: .note, formattedValue: String(localized: "profile_support_email", table: "Direction", locale: locale),
-                    accessory: .chevron(resources?.contactSupport ?? {}))
+                    accessory: resources.map { .chevron($0.contactSupport) } ?? .readout)
                 .accessibilityIdentifier("direction.profile.contactSupport")
         }
         group("diagnostics") {
@@ -86,7 +86,7 @@ extension DirectionProfilePage {
                 .accessibilityIdentifier("direction.profile.requestID")
                 .directionProfileDivider()
             DirectionSettingsRow("share_sync_log", formattedValue: resources?.syncLogConfirmation,
-                                 accessory: .chevron(resources?.copySyncLog ?? {}))
+                                 accessory: syncLogAccessory)
                 .accessibilityIdentifier("direction.profile.shareSyncLog")
         }.padding(.top, metrics.detailSectionGap)
         note("include_the_request_id_when_you_write_to_us")
@@ -139,12 +139,19 @@ extension DirectionProfilePage {
         return DirectionDetailFormat.releaseDate(day, locale: locale, includesDay: true)
     }
 
-    private var readoutAccessory: DirectionSettingsRow.DirectionAccessory {
-        profile.resources == nil ? .chevron {} : .readout
+    private var syncLogAccessory: DirectionSettingsRow.DirectionAccessory {
+        guard let resources = profile.resources, resources.accountLoaded else { return .readout }
+        return .chevron(resources.copySyncLog)
+    }
+
+    private func scoreAccessory(_ page: DirectionIntroPage) -> DirectionSettingsRow.DirectionAccessory {
+        guard profile.resources?.intro != nil else { return .readout }
+        return .chevron { scorePage = page }
     }
 
     func resourceAccessory(_ destination: DirectionProfilePresentation) -> DirectionSettingsRow.DirectionAccessory {
-        .chevron { if profile.resources != nil { presentation = destination } }
+        guard profile.resources != nil else { return .readout }
+        return .chevron { presentation = destination }
     }
 
     private func paragraph(_ title: LocalizedStringKey, _ copy: LocalizedStringKey) -> some View {

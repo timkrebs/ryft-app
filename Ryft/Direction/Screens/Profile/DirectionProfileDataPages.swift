@@ -74,7 +74,10 @@ extension DirectionProfilePage {
         if let message = data.syncError { Text(String(message)).directionText(.label).padding(metrics.textInset) }
         if let details = data.syncDetails { Text(String(details)).directionText(.caption).padding(metrics.textInset) }
         group("sources") {
-            if comingSoon.contains(.garmin) || data.sources?.contains(where: { $0.name == "Garmin" }) != true {
+            if let direct = data.directConnection {
+                // Garmin's own account: its status, the one next step, and Refresh and Disconnect on demand.
+                direct(comingSoon.contains(.garmin)).directionProfileDivider(leading: iconDivider)
+            } else if comingSoon.contains(.garmin) || data.sources?.contains(where: { $0.name == "Garmin" }) != true {
                 iconRow("profile_garmin", icon: .watch, detail: "direct_sleep_hrv_workouts", tint: DirectionColor.recovery,
                         comingSoon: comingSoon.contains(.garmin), accessory: .chevron { showsTrackerPicker = true })
                     .disabled(data.addDevice == nil)

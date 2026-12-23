@@ -1,0 +1,84 @@
+import SwiftUI
+
+extension DirectionLiveTrain {
+    struct ActivityListState {
+        let showsToday: Bool
+        let unavailable: Bool
+        let loading: Bool
+    }
+
+    func activityBrowser(entries: [DirectionTrainEntry], list: ActivityListState,
+                         catalog: ((String, String?, Bool) -> DirectionActivityData?)?,
+                         choose: @escaping (String, Bool) -> Void, retry: @escaping () -> Void) -> DirectionTrainBrowser {
+        let source = DirectionTrainBrowserSource(
+            calendar: reads.calendar, historyDays: historyDays, isCurrent: { isCurrent },
+            online: { online && reads.state.hasDataSource }, includesActivities: { strain.showsMyDayList },
+            rows: { date in browserRows(activityEntries(on: date)) },
+            refresh: { day, manual in await readActivities(on: day, userInitiated: manual) },
+            history: Text("History"), activities: Text("Activities"), date: Text("Date"),
+            empty: Text("No workouts recorded on this day."), offline: Text("Offline")
+        )
+        return DirectionTrainBrowser(source: source, entries: browserRows(entries), showsToday: list.showsToday,
+                                     unavailable: list.unavailable, loading: list.loading, catalog: catalog, choose: choose, retry: retry)
+    }
+
+    private func browserRows(_ entries: [DirectionTrainEntry]) -> [DirectionTrainBrowserRow] {
+        entries.map { entry in
+            let link = entry.destination.map { target in
+                DirectionTrainBrowserLink { close in
+                    AnyView(TrainActivityDetail(adapter: self, target: target, close: close).environment(library))
+                }
+            }
+            return DirectionTrainBrowserRow(row: entry.row, destination: link)
+        }
+    }
+}
+
+private struct TrainActivityDetail: View {
+    let adapter: DirectionLiveTrain
+    let target: DirectionTrainDestination
+    let close: () -> Void
+
+    private func visibleWorkout(_ workout: Workout) -> Workout {
+        var visible = workout
+        if !adapter.showsSessions { visible.sessionId = nil }
+        return visible
+    }
+
+    var body: some View {
+        switch target {
+        case .workout(let workout):
+            WorkoutDetailView(workout: visibleWorkout(workout))
+                .id(adapter.showsSessions)
+        case .activity(let route) where adapter.strain.showsMyDayList:
+            ActivityDetailView(route: route, allowsTrain: adapter.showsSessions)
+        case .session(let id) where adapter.showsSessions:
+            SessionDetailView(sessionID: id)
+        default:
+            Color.clear.onAppear(perform: close)
+        }
+    }
+}
+
+extension DirectionLiveTrain {
+    /// History only asks for the visible day. Each read is independent, so a failed feed cannot hide the other.
+    func readActivities(on day: Date, userInitiated: Bool) async -> Bool {
+        guard isCurrent, historyDays.contains(day), !Task.isCancelled else { return false }
+        let repo = reads.state.repository
+        let key = DayFormat.string(from: day, calendar: reads.calendar)
+        let myDay = strain.showsMyDayList
+        if !online || !reads.state.hasDataSource {
+            return repo.day(key) != nil && (!myDay || repo.activitiesFetchedAt(day: key) != nil)
+        }
+        let detail = try? await repo.refreshDay(day, mode: userInitiated ? .latest : .ifStale, userInitiated: userInitiated)
+        guard isCurrent, !Task.isCancelled else { return false }
+        if myDay && strain.showsMyDayList {
+            do {
+                _ = try await repo.refreshActivities(key, mode: userInitiated ? .latest : .ifStale, userInitiated: userInitiated)
+            } catch {
+                return false
+            }
+        }
+        return isCurrent && !Task.isCancelled && detail?.score.day == key
+    }
+}

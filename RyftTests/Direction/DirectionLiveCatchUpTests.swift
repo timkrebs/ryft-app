@@ -31,6 +31,46 @@ struct DirectionLiveCatchUpTests {
         #expect(DirectionLiveInputs(state: state, trackers: [], online: true, sync: sync).content.catchUp == nil)
     }
 
+    @Test func confirmedSyncDropsIdleSnapshotButKeepsHistoricalWork() throws {
+        let state = stateWithSource()
+        let account = try #require(state.env.auth.accountID)
+        state.setSyncStatus(status(latest: ["sleep": newerRecord]), askedAt: shownAt)
+        func inputs(_ sync: SyncService) -> DirectionLiveInputs {
+            DirectionLiveInputs(state: state, trackers: [], online: true, sync: sync, syncState: .upToDate)
+        }
+        let idle = SyncService(env: state.env)
+        #expect(inputs(idle).content.catchUp == nil)
+        idle.advance(to: .reading)
+        #expect(inputs(idle).content.catchUp?.syncedTo == newerRecord)
+
+        var engine = SyncEngineState()
+        engine.recentDone = true
+        engine.phase = .backfill
+        engine.save(account: account, defaults: state.env.defaults)
+        let queued = inputs(SyncService(env: state.env))
+        let line = DirectionLiveSyncLine.merge(.synced(syncAttempt), catchUp: queued.content.catchUp, hasImportWork: queued.hasImportWork)
+        #expect(line == .catchingUp(syncedTo: newerRecord, fraction: nil))
+        engine.phase = .idle
+        engine.backlogBytes = 512
+        engine.save(account: account, defaults: state.env.defaults)
+        #expect(inputs(SyncService(env: state.env)).content.catchUp != nil)
+        let done = try completedImport(in: state)
+        #expect(inputs(done).content.catchUp == nil)
+    }
+
+    @Test(arguments: [DirectionTodayPending.scoring, .waitingForSleep])
+    func routineProgressDoesNotRepeatInTodayHeader(pending: DirectionTodayPending) async throws {
+        let tab = todayTab(todayData(), pending: pending)
+            .environment(\.directionSyncHeader, DirectionSyncHeader(line: .updating(lastSynced: nil)))
+        try await HostedWindow.run(width: 393, height: 852, tab) { window in
+            try await window.wait("one banner and the loading page") {
+                node(DirectionCatchUpBanner.identifier, in: window) != nil && node("direction.loading.today", in: window) != nil
+            }
+            #expect(window.node("Updating your scores", exactly: true) == nil)
+            #expect((window.node("Waiting for last night’s sleep data", exactly: true) != nil) == (pending == .waitingForSleep))
+        }
+    }
+
     @Test func finishedWorkHidesBanner() {
         #expect(banner(status: status(latest: ["sleep": newerRecord])) == nil)
     }

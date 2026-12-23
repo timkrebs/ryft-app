@@ -60,8 +60,7 @@ struct DirectionTabPage<Content: View>: View {
             }
             .padding(.trailing, DirectionTodayMetrics.avatarInset)
             Group {
-                // Score processing is specific to Today and can appear alongside the shell's sync banner.
-                if let status, status.isTodayPending || (syncHeader == nil && catchUp == nil) {
+                if let status, status.showsInHeader(sync: syncHeader, catchUp: catchUp) {
                     DirectionDetailState(status.text(locale: locale, timeZone: timeZone), tint: status.tint,
                                          style: .label, spacing: DirectionStateMetrics.statusGap)
                 } else {

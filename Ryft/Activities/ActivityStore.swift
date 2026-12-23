@@ -29,6 +29,7 @@ final class ActivityStore {
     @ObservationIgnored private let signedInAccount: @MainActor () -> String?
     @ObservationIgnored private let isDemo: @MainActor () -> Bool
     @ObservationIgnored private var demoStoreInstance: TrainStore?
+    @ObservationIgnored private var canFinishRecording: @MainActor () -> Bool = { true }
 
     /// `account` is asked on every call (the signed-in account's id, nil when signed out).
     init(store: Persistence, clock: AppClock, account: @escaping @MainActor () -> String?,
@@ -44,6 +45,10 @@ final class ActivityStore {
         self.init(store: env.persistence, clock: env.clock,
                   account: { [weak env] in env?.auth.accountID },
                   isDemo: { [weak env] in env?.isDemo ?? false })
+        canFinishRecording = { [weak env] in
+            guard let env else { return false }
+            return !env.auth.isLeaving && !env.auth.isDeletingAccount
+        }
     }
 
     /// Whose rows reads see and writes create: the signed-in account, demo data's own, or nobody.
@@ -127,6 +132,60 @@ final class ActivityStore {
                                 localRevision: 1, createdAt: now)
         context.insert(row)
         return wrote(row)
+    }
+
+    /// Finish once under the owner and UUID captured at Start. Only totals enter the ordinary
+    /// revision queue. GPS measures the activity, never grants permission to store a route.
+    @discardableResult
+    // swiftlint:disable:next function_parameter_count
+    func saveRecording(id: UUID, owner: String, sport: Sport, startedAt: Date, endedAt: Date,
+                       snapshot: TrackSnapshot, gps: Bool) -> LocalActivitySnapshot? {
+        let savedAt = now
+        let elapsed = endedAt.timeIntervalSince(startedAt)
+        guard !owner.isEmpty, !isDemo(), owner == account, canFinishRecording(), snapshot.state == .finished,
+              elapsed.isFinite, elapsed > 0, elapsed <= 86_400, endedAt <= savedAt,
+              snapshot.elapsedSec == elapsed, snapshot.movingSec > 0, snapshot.movingSec <= elapsed else { return nil }
+
+        // A timer (including Pilates) has no distance or elevation. Pace and speed are derived
+        // from moving time and measured metres, never from the last rolling estimate.
+        let measured = gps && sport.hasGPS
+        let metres = measured ? snapshot.distanceM : 0
+        let ascent = measured ? snapshot.ascentM : nil
+        let descent = measured ? snapshot.descentM : nil
+        guard metres.isFinite, metres >= 0,
+              metres == 0 || ((snapshot.movingSec / metres * 1_000).isFinite && (metres / snapshot.movingSec * 3.6).isFinite),
+              [ascent, descent].compactMap({ $0 }).allSatisfy({ $0.isFinite && $0 >= 0 }) else { return nil }
+        let distance = metres > 0 ? metres : nil
+
+        let persistence = store
+        let context = persistence.context
+        // SwiftData upserts a unique UUID even across owners. A failed lookup must never
+        // be treated as an empty result. A retry must not resurrect or revise a saved row.
+        var lookup = FetchDescriptor<LocalActivity>(predicate: #Predicate { $0.id == id })
+        lookup.fetchLimit = 1
+        guard let rows = try? context.fetch(lookup) else { return nil }
+        if let row = rows.first {
+            guard row.account == owner, row.parkedAt == nil, row.deletedAt == nil,
+                  row.origin == .recorded, row.phaseRaw == LocalActivity.savedPhase, row.localRevision > 0,
+                  row.sport == sport, row.start == startedAt, row.end == endedAt,
+                  row.movingSec == snapshot.movingSec, row.distanceM == distance, row.ascentM == ascent,
+                  row.descentM == descent else { return nil }
+            return row.snapshot
+        }
+
+        // As for manual sleep, isolate this insert before a possible rollback of the shared context.
+        if context.hasChanges, !persistence.save() { return nil }
+        let row = LocalActivity(id: id, account: owner, sport: sport, origin: .recorded,
+                                start: startedAt, end: endedAt, movingSec: snapshot.movingSec,
+                                distanceM: distance, ascentM: ascent, descentM: descent,
+                                localRevision: 1, createdAt: savedAt)
+        context.insert(row)
+        guard persistence.save() else {
+            if let train = persistence as? TrainStore { train.rollBack() } else { context.rollback() }
+            return nil
+        }
+        revision += 1
+        return row.snapshot
     }
 
     /// Edit: a manual activity takes every field; a recorded one only its effort, notes and a sport of the same

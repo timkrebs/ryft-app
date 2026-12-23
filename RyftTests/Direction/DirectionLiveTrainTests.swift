@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import SwiftUI
 import Testing
 @testable import Ryft
 
@@ -73,6 +74,193 @@ struct DirectionLiveTrainTests {
         let flags = try #require(rig.env.flags as? StaticFlags)
         flags.overrides[.todayMyDay] = false
         #expect(train.pages(readState: DirectionLiveTrainReads()).data.activities.isEmpty)
+    }
+
+    @Test func trainRoutesEachWorkoutByIdentityWithoutOpeningLatestEffort() throws {
+        let rig = DirectionProfileTestRig(flags: [.trainEnabled: true], ownTrain: true)
+        rig.clock.advance(by: .seconds(3_600))
+        let train = adapter(rig)
+        let day = train.reads.day
+        func workout(_ offset: TimeInterval, strain: Double?) -> Workout {
+            let start = day.addingTimeInterval(offset)
+            return Workout(id: UUID(), activity: "running", start: start, end: start.addingTimeInterval(600), avgHr: nil, maxHr: nil,
+                           energyKcal: nil, distanceM: nil, source: "Test", strain: strain)
+        }
+        let older = workout(60, strain: 4)
+        let latest = workout(1_200, strain: nil)
+        let active = workout(3_500, strain: nil)
+        rig.state.today = DayDetail(score: .empty(day: train.id), sleep: nil, workouts: [older, latest, active])
+        let page = train.pages(readState: DirectionLiveTrainReads(), opensEffort: true)
+        #expect(!page.opensEffort)
+        #expect(page.data.activitySection != nil)
+        let entries = train.activityEntries(on: day)
+        let scored = try #require(entries.first { $0.destination == .workout(older) })
+        let pending = try #require(entries.first { $0.destination == .workout(latest) })
+        let running = try #require(entries.first { $0.row.id == "workout." + active.id.uuidString })
+        #expect(scored.row.completed && scored.row.canOpen)
+        #expect(!pending.row.completed && pending.row.canOpen)
+        #expect(pending.row.detail.contains(String(localized: "Strain pending", locale: train.locale)))
+        #expect(!running.row.completed && !running.row.canOpen && running.destination == nil)
+    }
+
+    @Test func historyScopesLocalCompletionsToOneDayAndHonorsTrainGate() throws {
+        let rig = DirectionProfileTestRig(flags: [.trainEnabled: true], ownTrain: true)
+        rig.clock.advance(by: .seconds(3_600))
+        let train = adapter(rig)
+        let day = train.reads.day
+        let yesterday = DayFormat.shift(day, days: -1, calendar: train.reads.calendar)
+        let local = LocalSession(title: "Strength", startedAt: day)
+        local.owner = rig.env.isDemo ? TrainSyncService.demoOwner : rig.session.user.id.uuidString
+        local.endedAt = day.addingTimeInterval(600)
+        local.status = .completed
+        local.pendingCompletion = true
+        local.strain = 5
+        rig.store.insert(local)
+        let pending = try #require(train.activityEntries(on: day).first { $0.destination == .session(local.id) })
+        #expect(!pending.row.completed && pending.row.strength)
+        #expect(pending.row.detail.contains(String(localized: "Waiting to sync", locale: train.locale)))
+        #expect(!train.activityEntries(on: yesterday).contains { $0.destination == .session(local.id) })
+        local.pendingCompletion = false
+        let completed = try #require(train.activityEntries(on: day).first { $0.destination == .session(local.id) })
+        #expect(completed.row.completed)
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        flags.overrides[.trainEnabled] = false
+        #expect(!train.activityEntries(on: day).contains { $0.destination == .session(local.id) })
+    }
+
+    @Test func historyShowsOnlyTheSelectedDaysCachedWorkoutsAndRejectsFutureReads() async throws {
+        let rig = DirectionProfileTestRig(flags: [.trainEnabled: false, .todayMyDay: false], ownTrain: true)
+        let train = adapter(rig)
+        let calendar = train.reads.calendar
+        let yesterday = DayFormat.shift(train.reads.day, days: -1, calendar: calendar)
+        let key = DayFormat.string(from: yesterday, calendar: calendar)
+        let workout = Workout(id: UUID(), activity: "running", start: yesterday, end: yesterday.addingTimeInterval(600),
+                              avgHr: nil, maxHr: nil, energyKcal: nil, distanceM: nil, source: "Test", strain: 4, sessionId: UUID())
+        await rig.state.repository.store(detail: DayDetail(score: .empty(day: key), sleep: nil, workouts: [workout])).committed()
+        let cached = try #require(train.activityEntries(on: yesterday).first)
+        var gated = workout
+        gated.sessionId = nil
+        #expect(cached.destination == .workout(gated))
+        #expect(!train.activityEntries(on: train.reads.day).contains { $0.row.id == cached.row.id })
+        let tomorrow = DayFormat.shift(train.reads.day, days: 1, calendar: calendar)
+        #expect(await train.readActivities(on: tomorrow, userInitiated: true) == false)
+        #expect(train.activityEntries(on: tomorrow).isEmpty)
+    }
+
+    @Test func historyOpensManualDetailAndReturnsToTheSameList() async throws {
+        let rig = DirectionProfileTestRig(flags: [.designDirection: true, .todayMyDay: true, .activitiesManual: true], ownTrain: true)
+        rig.clock.advance(by: .seconds(3_600))
+        let train = adapter(rig)
+        let day = train.reads.day
+        let draft = ActivityDraft(sport: .yoga, start: day, end: day.addingTimeInterval(600), perceivedEffort: 4)
+        let saved = try #require(rig.env.activities.save(manual: draft))
+        let route = ActivityRoute(id: saved.id, day: day)
+        #expect(train.activityEntries(on: day).contains { $0.destination == .activity(route) })
+        let section = try #require(train.pages(readState: DirectionLiveTrainReads(), opensEffort: true).data.activitySection)
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, rig.hosting(section())) { window in
+            try await activate("direction.train.activityHistory", in: window)
+            try await window.wait("History is presented") { window.presentedNodes() != nil }
+            try await activate("direction.train.activity", in: window)
+            try await activate("activityDetail.back", in: window)
+            try await window.wait("Back restores the history list") {
+                window.presentedNodes()?.contains { $0.identifier == "direction.train.activity" } == true
+            }
+        }
+        try await rig.switchToB()
+        #expect(train.activityEntries(on: day).isEmpty)
+        #expect(await train.readActivities(on: day, userInitiated: true) == false)
+    }
+
+    @Test func trainQuickLogChoosesLoggingEvenForStrength() async throws {
+        let rig = DirectionProfileTestRig(flags: [.trainEnabled: true, .activitiesManual: true, .todayMyDay: true], ownTrain: true)
+        let train = adapter(rig)
+        var choices: [String] = []
+        let page = train.pages(readState: DirectionLiveTrainReads(), catalog: { query, filter, log in
+            guard log else { return nil }
+            return DirectionLiveTrain.catalog(recents: [.strength], query: query, filter: filter, locale: train.locale)
+        }, choose: { id, log in
+            #expect(log)
+            choices.append(id)
+        })
+        let section = try #require(page.data.activitySection)
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, rig.hosting(section())) { window in
+            try await activate("direction.train.addActivity", in: window)
+            try await activate("direction.activity.strength", in: window)
+            try await window.wait("Picker dismissed and selection delivered once") {
+                window.presentedNodes() == nil && choices == [Sport.strength.rawValue]
+            }
+            #expect(rig.train.live == nil)
+        }
+    }
+
+    @Test(arguments: [false, true], [false, true])
+    func emptyAndFailedTrainKeepActivityActionsAndStartPicker(failed: Bool, manual: Bool) async throws {
+        let rig = DirectionProfileTestRig(flags: [.trainEnabled: true, .activitiesManual: manual, .todayMyDay: true], ownTrain: true)
+        rig.env.settings.devAPIURLOverride = "https://tests.example.invalid"
+        let train = adapter(rig)
+        let reads = DirectionLiveTrainReads()
+        let request = reads.begin(train.id)
+        rig.state.today = DayDetail(score: .empty(day: train.id), sleep: nil, workouts: [])
+        reads.finish(request, result: .init(hasActivityReadFailure: failed, sessionsAnswered: true))
+        var starts: [String] = []
+        var retries = 0
+        let input = train.pages(readState: reads, catalog: { query, filter, log in
+            let sports = DirectionRecordingAccess.sports(log: log, manual: manual, strength: true, recording: true)
+            return DirectionLiveTrain.catalog(recents: [.running], query: query, filter: filter, locale: train.locale, sports: sports)
+        }, choose: { id, log in
+            #expect(!log)
+            starts.append(id)
+        }, retry: { retries += 1 })
+        let expected: DirectionTrainInput.Status = failed ? .failed : .empty
+        try #require(input.status == expected)
+        let shell = ActivityShell(input: input, manual: manual)
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, rig.hosting(shell)) { window in
+            try await window.wait("Train offers History") {
+                window.nodes().contains { $0.identifier == "direction.train.activityHistory" && $0.isEnabled }
+            }
+            let offersLog = window.nodes().contains { $0.identifier == "direction.train.addActivity" }
+            #expect(offersLog == manual)
+            let key = failed ? "try_again" : "start_workout"
+            let title = DirectionUnwiredNotice.localized(key, locale: train.locale)
+            let button = try #require(window.nodes().first { $0.traits.contains(.button) && $0.label.localizedCaseInsensitiveContains(title) })
+            try #require(button.activate())
+            if failed {
+                try await window.wait("Retry still works") { retries == 1 }
+                try await activate("direction.quick-add", in: window)
+                try await activate("direction.quick.start", in: window)
+            }
+            try await activate("direction.activity.running", in: window)
+            try await window.wait("Start is delivered after picker dismissal") {
+                starts == [Sport.running.rawValue] && window.presentedNodes() == nil
+            }
+            #expect(rig.train.live == nil)
+        }
+    }
+
+    private struct ActivityShell: View {
+        let input: DirectionTrainInput
+        let manual: Bool
+        @State private var sheet: DirectionShellSheet?
+
+        init(input: DirectionTrainInput, manual: Bool) {
+            self.input = input
+            self.manual = manual
+        }
+
+        var body: some View {
+            let read = DirectionUnwiredContent(day: input.day, calendar: input.calendar, staleSince: nil, requestID: nil)
+            let state = DirectionShellState(screen: .device, loading: .none, busySecondsRemaining: 0,
+                                            showsAnnouncement: false, showsWhatsNew: false, generation: 0, comingSoon: manual ? [] : [.activities])
+            DirectionAppShell(unwired: read, state: state, sheet: $sheet, selection: .constant(.train),
+                              profile: .constant(false), actions: DirectionShellActions(), train: input)
+                .directionPresented()
+        }
+    }
+
+    private func activate(_ id: String, in window: HostedWindow) async throws {
+        func node() -> HostedWindow.Node? { (window.presentedNodes() ?? window.nodes()).first { $0.identifier == id } }
+        try await window.wait(id) { node()?.isEnabled == true }
+        try #require(node()?.activate() == true)
     }
 
     @Test func loadingEndsInEmptyOnlyAfterTheAccountHasAnswered() {
@@ -188,6 +376,22 @@ struct DirectionLiveTrainTests {
         }
         #expect(DirectionLiveTrain.localized("train_weekly_default_goal", locale: locale, "150")
             == (language == "en" ? "Default goal 150 min/week" : "Standardziel 150 Min./Woche"))
+    }
+
+    @Test(arguments: ["en", "de"])
+    func activityHistoryCopyUsesAppLocalizations(language: String) {
+        let locale = Locale(identifier: language)
+        let labels = [
+            ("History", "Verlauf"),
+            ("Activities", "Aktivitäten"),
+            ("Date", "Datum"),
+            ("No workouts recorded on this day.", "An diesem Tag wurde kein Training aufgezeichnet."),
+            ("Offline", "Offline"),
+        ]
+        for (key, german) in labels {
+            let text = Bundle.main.localizedString(forKey: key, value: nil, table: "Localizable", localizations: [locale.language])
+            #expect(text == (language == "de" ? german : key))
+        }
     }
 
     @Test func profileTrainingWritesThroughTheExistingAccountScopedPreferences() async throws {

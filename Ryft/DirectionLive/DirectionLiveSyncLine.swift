@@ -8,7 +8,11 @@ enum DirectionLiveSyncLine {
         let home = screens.homeSync
         let phase = screens.sync.phase
         let isOnline = env.isDemo || online
-        let isWorking = working || home.runInFlight || (!env.isDemo && (screens.sync.isSyncing || phase == .awaitingScores || phase == .refreshing))
+        let actual = home.actualState
+        // The follow-up stream and phase can settle after the verified Today reload.
+        let following = working || (!env.isDemo && (phase == .awaitingScores || phase == .refreshing))
+        let isWorking = home.runInFlight || (!env.isDemo && screens.sync.isSyncing)
+            || (following && actual != .upToDate && actual != .stale(.scoresPending))
         // An unconfirmed upload stops holding "Updating" once the scoring limit passes.
         let unconfirmed = home.hasUnconfirmedUpload && !home.scoresTakingLonger
         let readFailed = (state.refreshInputs[.today]?.consecutiveFailures ?? 0) > 0
@@ -17,9 +21,9 @@ enum DirectionLiveSyncLine {
                    unconfirmedUpload: unconfirmed, readFailed: readFailed, refreshing: refreshing)
         }
         // A pull or failed Today read can precede the first status response. Only suppress idle freshness.
-        if !isOnline || refreshing || isWorking || unconfirmed || readFailed { return line(for: home.actualState) }
+        if !isOnline || refreshing || isWorking || unconfirmed || readFailed { return line(for: actual) }
         let todayReading = env.reads.inFlight.contains { $0.resource == .today }
-        guard let indicator = liveState(home.actualState, isDemo: env.isDemo, healthDeclined: env.settings.healthIntroDeclined,
+        guard let indicator = liveState(actual, isDemo: env.isDemo, healthDeclined: env.settings.healthIntroDeclined,
                                         statusRead: freshnessKnown(statusRead: state.syncStatus != nil || env.reads.hasFailedSyncStatusRead,
                                                                    todayReading: todayReading)) else { return nil }
         return line(for: indicator)
@@ -62,14 +66,16 @@ enum DirectionLiveSyncLine {
         return current
     }
 
-    /// Offline and errors win, then a real first import, then the routine sync or freshness banner.
-    static func merge(_ line: DirectionSyncLine?, catchUp: DirectionCatchUpData?) -> DirectionSyncLine? {
+    /// A snapshot alone cannot supersede completion. Recent days can be current while history still drains.
+    static func merge(_ line: DirectionSyncLine?, catchUp: DirectionCatchUpData?, hasImportWork: Bool = false) -> DirectionSyncLine? {
+        guard let catchUp else { return line }
         switch line?.kind {
-        case .offline, .error: return line
-        case .updating, .scoresPending, .stale, .synced, .upToDate, .catchingUp, nil:
-            guard let catchUp else { return line }
-            return .catchingUp(syncedTo: catchUp.syncedTo ?? line?.syncedTo, fraction: catchUp.fraction)
+        case .offline, .error, .scoresPending: return line
+        case .synced, .upToDate, .stale:
+            guard hasImportWork || line == .stale(lastSynced: nil) else { return line }
+        case .updating, .catchingUp, nil: break
         }
+        return .catchingUp(syncedTo: catchUp.syncedTo ?? line?.syncedTo, fraction: catchUp.fraction)
     }
 
     /// After connectivity, active work and failures, only a current day can report a completed sync.

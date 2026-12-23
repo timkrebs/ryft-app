@@ -2359,7 +2359,7 @@ struct DirectionLiveHostedTests {
             try await window.wait("the stale day retains its measurements, offline in the one banner") {
                 Self.node("direction.today.sleep", in: window) != nil && banners().first?.hasPrefix(offline) == true
             }
-            #expect(window.node(partial) != nil)
+            #expect(!window.nodes().contains { $0.label.contains(partial) })
             #expect(banners().count == 1, "\(banners())")
             // Round 4 (owner, 2026-12-15): Today shows today only, without a calibrating line (116:494).
             #expect(!window.nodes().contains { $0.label.contains(calibration) })

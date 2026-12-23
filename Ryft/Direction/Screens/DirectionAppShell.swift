@@ -65,6 +65,19 @@ struct DirectionAppShell: View {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var directionDetailExpanded: Binding<Bool>?
+}
+
+/// Report the navigation path once, independently of the destination's dock and sheet replicas.
+struct DirectionTodayTrainLoadMounted: PreferenceKey {
+    static let defaultValue = false
+
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
 private struct DirectionTabShell: View {
     let content: DirectionShellContent
     let state: DirectionShellState
@@ -88,6 +101,9 @@ private struct DirectionTabShell: View {
     @State private var localSelection = DirectionTab.today
     @State private var startsWorkoutOnDismiss = false
     @State private var logsActivity = false
+    // Keep the host callback that owns this Start intent. A changed grant while the picker
+    // is open must not turn a recording selection into a manual entry.
+    @State private var startPickerChoice: ((String, Bool) -> Void)?
     @State private var workoutStartPresentation: UUID?
     @State private var afterActivityPicker: (() -> Void)?
     private var active: DirectionTab {
@@ -99,6 +115,7 @@ private struct DirectionTabShell: View {
 
     private var profileShown: Bool { profile?.wrappedValue == true }
     @State private var paths: [DirectionTab: [DirectionRoute]] = [:]
+    @State private var expandedDetails: Set<DetailKey> = []
     @State private var cover: DirectionRoute?
     @State private var loggingOut = false
     @State private var pendingCover: DirectionRoute?
@@ -228,6 +245,7 @@ private struct DirectionTabShell: View {
                 if loggingOut { actions.logOut() }
                 let choose = afterActivityPicker
                 afterActivityPicker = nil
+                startPickerChoice = nil
                 logsActivity = false
                 workoutStartPresentation = nil
                 choose?()
@@ -294,6 +312,10 @@ private struct DirectionTabShell: View {
         .environment(\.directionLoading, loading)
         .environment(\.directionProfileInitials, content.profileInitials)
         .environment(\.directionComingSoon, state.comingSoon)
+        .preference(key: DirectionTodayTrainLoadMounted.self, value: train != nil && paths[.today]?.last == .trainLoad)
+        .onChange(of: mountedDetails) { _, mounted in
+            expandedDetails.formIntersection(mounted)
+        }
         .onChange(of: age?.visibility) { _, visibility in
             if let visibility, visibility != .available, paths[.health]?.contains(.ryftAge) == true {
                 resetPath(.health)
@@ -384,6 +406,38 @@ private struct DirectionTabShell: View {
         }
     }
 
+    /// Only the visible destination and its glass sample share a disclosure. A parallel
+    /// stack can show the same route independently. The shell's identity follows its owner.
+    private struct DetailKey: Hashable {
+        let tab: DirectionTab
+        let route: DirectionRoute
+        let day: Date
+    }
+
+    private func detailKey(_ route: DirectionRoute, in tab: DirectionTab) -> DetailKey? {
+        let day: Date?
+        switch (route, content) {
+        case (.sleepDetail, .screens(let screens)): day = screens.data.sleep.day
+        case (.trainLoad, .screens(let screens)): day = screens.data.today.day
+        case (.sleepDetail, .unwired(_, _, let measurements)), (.enteredSleep, .unwired(_, _, let measurements)):
+            day = measurements?.day?.sleep.day
+        case (.trainLoad, .unwired): day = train?.day
+        default: return nil
+        }
+        return day.map { DetailKey(tab: tab, route: route, day: $0) }
+    }
+
+    private var mountedDetails: Set<DetailKey> {
+        Set(paths.flatMap { tab, routes in routes.compactMap { detailKey($0, in: tab) } })
+    }
+
+    private func expansion(_ route: DirectionRoute, in tab: DirectionTab) -> Binding<Bool>? {
+        guard let key = detailKey(route, in: tab) else { return nil }
+        return Binding(get: { expandedDetails.contains(key) }, set: { open in
+            if open { expandedDetails.insert(key) } else { expandedDetails.remove(key) }
+        })
+    }
+
     private func stack(_ tab: DirectionTab, bottomInset: CGFloat) -> some View {
         let path = Binding(get: { paths[tab, default: []] }, set: { paths[tab] = $0 })
         return NavigationStack(path: path) {
@@ -402,6 +456,7 @@ private struct DirectionTabShell: View {
                         }
                     }
                         .environment(\.directionDetailRoute, route)
+                        .environment(\.directionDetailExpanded, expansion(route, in: tab))
                         .padding(.top, route.profilePage == nil ? -DirectionTodayMetrics.headerLift : 0)
                         // A profile page ends 8 pt above the running-workout pill, as the tab pages do: its fixed
                         // footers (Apple Health's Open Health) stay tappable (Codex review, owner round 2).
@@ -422,6 +477,7 @@ private struct DirectionTabShell: View {
         if route == .profile, let profile {
             profile.wrappedValue = true
         } else if route.isCover {
+            if route == .selectActivity { prepareActivityStart() }
             presentCover(route)
         } else {
             withTransaction(\.disablesAnimations, reduceMotion) { paths[tab, default: []].append(route) }
@@ -455,17 +511,25 @@ private struct DirectionTabShell: View {
             }
     }
 
+    private func prepareActivityStart() {
+        logsActivity = false
+        startPickerChoice = workoutStart == nil && train?.resume == nil ? train?.choose : nil
+    }
+
     private var quickStart: (() -> Void)? {
-        guard actions.startWorkout != nil || train?.resume != nil || workoutStart != nil else { return nil }
+        guard actions.startWorkout != nil || train?.resume != nil || workoutStart != nil || train?.catalog != nil else { return nil }
         return {
-            if train?.resume == nil, workoutStart != nil {
-                logsActivity = false
-                workoutStartPresentation = UUID()
-                pendingCover = .selectActivity
-            } else {
-                startsWorkoutOnDismiss = true
+            withTransaction(\.disablesAnimations, quiet || reduceMotion) {
+                if train?.resume != nil || (workoutStart == nil && actions.startWorkout != nil) {
+                    startsWorkoutOnDismiss = true
+                } else {
+                    // With recording available the host omits the strength overlay. Start at the sport picker.
+                    prepareActivityStart()
+                    workoutStartPresentation = workoutStart == nil ? nil : UUID()
+                    pendingCover = .selectActivity
+                }
+                sheet = nil
             }
-            sheet = nil
         }
     }
 
@@ -530,7 +594,7 @@ private struct DirectionTabShell: View {
             if input.status == .loading {
                 DirectionLoadingPage(screen: .trainLoad, status: .liveUpdating(syncedTo: nil), close: {})
             } else {
-                DirectionTrainLoad(data: input.load)
+                DirectionTrainLoad(data: input.load, day: input.day)
             }
         case .muscleGroups:
             DirectionMuscleGroups(data: input.muscles)
@@ -538,7 +602,9 @@ private struct DirectionTabShell: View {
             ZStack {
                 DirectionSelectActivity(catalog: { input.catalog?($0, $1, logsActivity) }, choose: { id in
                     let log = logsActivity
-                    if id == "strength", !log, input.resume == nil, workoutStart != nil {
+                    if !log, let startPickerChoice {
+                        leaveActivityPicker { startPickerChoice(id, false) }
+                    } else if id == "strength", !log, input.resume == nil, workoutStart != nil {
                         setWorkoutStart(true)
                     } else {
                         leaveActivityPicker { input.choose(id, log) }
@@ -579,14 +645,19 @@ private struct DirectionTabShell: View {
             switch input.status {
             case .loading:
                 DirectionSkeleton(screen: .train, status: updating)
-            case .empty:
-                DirectionEmptyTrain(data: input.data)
             case .loaded:
                 DirectionTrain(data: input.data, opensEffort: input.opensEffort)
-            case .failed:
-                DirectionEmptyState(title: Text("couldn_t_load_this_page", tableName: "Direction"),
-                                    message: Text("live_sync_error", tableName: "Direction"), icon: .info,
-                                    layout: .error, action: ("try_again", input.retry))
+            case .empty, .failed:
+                VStack(spacing: DirectionSpacing.cardGap) {
+                    if let section = input.data.activitySection { section() }
+                    if input.status == .empty {
+                        DirectionEmptyTrain(data: input.data)
+                    } else {
+                        DirectionEmptyState(title: Text("couldn_t_load_this_page", tableName: "Direction"),
+                                            message: Text("live_sync_error", tableName: "Direction"), icon: .info,
+                                            layout: .error, action: ("try_again", input.retry))
+                    }
+                }
             }
         }
     }
@@ -756,6 +827,7 @@ private struct DirectionTabShell: View {
                     .environment(\.directionDetailBackdrop, true)
                 DirectionDetailSamples(geometry: geometry, tab: active, origin: origin, width: width) { route in
                     statePage(route, visible: false)
+                        .environment(\.directionDetailExpanded, expansion(route, in: active))
                         .environment(\.directionDetailBackdrop, true)
                 }
             }

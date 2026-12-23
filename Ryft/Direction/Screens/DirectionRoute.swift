@@ -32,7 +32,7 @@ enum DirectionRoute: String, Hashable, Identifiable, CaseIterable {
         switch self {
         case .recoveryDetail: DirectionRecoveryDetail(data: data.recovery)
         case .sleepDetail: DirectionSleepDetail(data: data.sleep)
-        case .trainLoad: DirectionTrainLoad(data: data.load)
+        case .trainLoad: DirectionTrainLoad(data: data.load, day: data.today.day)
         case .ryftAge: DirectionRyftAge(data: data.age)
         case .nutritionScore: DirectionNutritionScore(data: data.nutrition)
         case .nutritionQuality: DirectionNutritionQuality(data: data.nutrition)

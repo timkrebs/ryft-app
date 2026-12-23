@@ -42,7 +42,7 @@ private struct DirectionProfileContent: View {
     @Environment(\.directionComingSoon) private var comingSoon
     @Environment(\.directionHostControls) private var hostControls
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var motion = DirectionInteractionMotion()
     @Environment(\.locale) private var locale
     private enum Destination: Hashable {
         case more
@@ -64,7 +64,15 @@ private struct DirectionProfileContent: View {
         self.profile = profile
         switch entry {
         case .top: _path = State(initialValue: [])
-        case let .path(routes): _path = State(initialValue: routes.map(Destination.page))
+        case let .path(routes):
+            var stack = routes.map(Destination.page)
+            // Direct entries into a live secondary section return through the same parent as a tap.
+            if profile.resources != nil, let first = routes.first {
+                let data = profile.data
+                let secondary = data.data + data.resources + data.legal
+                if secondary.contains(where: { $0.route == first }) { stack.insert(.more, at: 0) }
+            }
+            _path = State(initialValue: stack)
         }
     }
 
@@ -131,29 +139,33 @@ private struct DirectionProfileContent: View {
 
     private var more: some View {
         VStack(spacing: metrics.contentTop) {
-            DirectionCoverHeader("profile", showsSync: true, close: close)
+            DirectionCoverHeader("profile_more_sections", back: true, showsSync: true, close: showOverview)
             ScrollView {
                 continuation.padding(.horizontal, DirectionSpacing.cardPadding)
             }
             .scrollIndicators(.hidden)
             .directionPullToRefresh(.profile)
         }
+        // The pushed header is outside both the overview and this scroll view's refresh modifier.
+        .environment(\.directionPullTarget, .profile)
         .directionCoverSurface()
     }
 
     private func close() {
-        withTransaction(\.disablesAnimations, reduceMotion) { if let onClose { onClose() } else { dismiss() } }
+        withTransaction(\.disablesAnimations, motion.reduceMotion) { if let onClose { onClose() } else { dismiss() } }
     }
 
     private func push(_ route: DirectionProfileRoute) {
-        withTransaction(\.disablesAnimations, reduceMotion) { path.append(.page(route)) }
+        guard path.last != .page(route) else { return }
+        withTransaction(\.disablesAnimations, motion.reduceMotion) { path.append(.page(route)) }
     }
 
     private func showMore() {
+        guard path.isEmpty else { return }
         if profile.resources == nil {
             scroll(to: overviewHeight)
         } else {
-            withTransaction(\.disablesAnimations, reduceMotion) { path.append(.more) }
+            withTransaction(\.disablesAnimations, motion.reduceMotion) { path.append(.more) }
         }
     }
 
@@ -161,12 +173,14 @@ private struct DirectionProfileContent: View {
         if profile.resources == nil {
             scroll(to: 0)
         } else {
-            withTransaction(\.disablesAnimations, reduceMotion) { _ = path.popLast() }
+            guard path.last == .more else { return }
+            withTransaction(\.disablesAnimations, motion.reduceMotion) { _ = path.popLast() }
         }
     }
 
     private func scroll(to y: CGFloat) {
-        withAnimation(reduceMotion ? nil : .easeInOut) { position.scrollTo(y: y) }
+        let reduceMotion = motion.reduceMotion
+        withAnimation(reduceMotion ? nil : DirectionMotion.quick) { position.scrollTo(y: y) }
     }
 
     private var overview: some View {
@@ -174,21 +188,21 @@ private struct DirectionProfileContent: View {
             identity
             banner(comingSoon: comingSoon.contains(.plus)).padding(.top, DirectionSpacing.cardGap)
             section("you", items: data.you)
-            section("general", items: data.general, action: showMore)
-            Button(action: showMore) {
-                Color.clear.frame(height: metrics.moreHeight)
-                    .padding(.top, metrics.moreTop)
-                    .contentShape(Rectangle())
+            section("general", items: data.general)
+            DirectionCard {
+                DirectionSettingsRow("profile_more_sections", accessory: .chevron(showMore))
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("direction.profile.more")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("more", tableName: "Direction"))
-            .accessibilityIdentifier("direction.profile.more")
+            .padding(.vertical, metrics.moreTop)
         }
     }
 
     private var continuation: some View {
         VStack(spacing: 0) {
-            section("data", items: data.data, first: true, action: showOverview)
+            // Only the single-scroll fixture needs a shortcut back to the top.
+            section("data", items: data.data, first: true, action: profile.resources == nil ? showOverview : nil)
             section("resources", items: data.resources)
             section("legal", items: data.legal)
             DirectionSecondaryButton("log_out", action: profile.live?.logOut.run ?? logOut)
@@ -213,7 +227,9 @@ private struct DirectionProfileContent: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(String(data.name)).directionText(.headline)
                         .frame(minHeight: metrics.identityNameSlot, alignment: .topLeading)
-                    if let status = data.syncStatus { DirectionDetailState(status, tint: DirectionColor.recovery, style: .caption, textColor: DirectionColor.muted) }
+                    if let status = data.syncStatus {
+                        DirectionDetailState(status, tint: DirectionColor.recovery, style: .caption, textColor: DirectionColor.muted)
+                    }
                 }
                 .padding(.top, metrics.identityNameTop - DirectionSpacing.controlPadding)
             }
@@ -225,7 +241,7 @@ private struct DirectionProfileContent: View {
 
     private func banner(comingSoon: Bool) -> some View {
         Button {
-            withTransaction(\.disablesAnimations, reduceMotion) { plus = true }
+            withTransaction(\.disablesAnimations, motion.reduceMotion) { plus = true }
         } label: { bannerFace(comingSoon: comingSoon).contentShape(Rectangle()) }
         .buttonStyle(.plain)
         .accessibilityIdentifier("direction.profile.plus")
@@ -322,7 +338,7 @@ private struct DirectionProfileContent: View {
             default: accessory = .readout
             }
         } else {
-            accessory = .chevron {}
+            accessory = .readout
         }
         return DirectionSettingsRow(item.label, icon: item.icon, subtitle: item.route == .devices ? data.lastSync : nil,
                                     value: value, formattedValue: formatted ?? appleHealthStatus(item), stateDot: stateDot,

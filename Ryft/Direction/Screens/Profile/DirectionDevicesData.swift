@@ -34,5 +34,8 @@ struct DirectionDevicesData {
     let syncDetails: String?
     let sync: () async -> Void
     let addDevice: (() -> AnyView)?
+    /// The direct provider's rows for the Sources card, drawn by the adapter that owns the connection; the argument is
+    /// whether the area is Coming soon. Nil where no account can hold a connection: the page keeps its Coming soon row.
+    let directConnection: ((Bool) -> AnyView)?
     let openHealth: () -> Void
 }

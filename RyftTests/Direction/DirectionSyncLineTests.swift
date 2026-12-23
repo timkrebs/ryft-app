@@ -170,6 +170,34 @@ struct DirectionSyncLineTests {
         #expect(presentation.line == done && presentation.line?.banner == nil)
     }
 
+    @Test(arguments: [DirectionSyncLine.synced(bannerSyncDate), .upToDate])
+    func completionRetiresRepeatedProgressWithoutAnotherAnnouncement(done: DirectionSyncLine) {
+        let snapshot = DirectionCatchUpData(syncedTo: clock.now(), fraction: 0.75)
+        let merged = DirectionLiveSyncLine.merge(done, catchUp: snapshot)
+        #expect(merged == done)
+        var show = DirectionLiveSyncPresentation()
+        func input(_ line: DirectionSyncLine?) -> DirectionLiveSyncPresentation.Input {
+            .init(line: line, key: "2026-08-07", day: nil)
+        }
+        let progress = input(.catchingUp(syncedTo: nil, fraction: 0.5))
+        #expect(show.update(progress, at: clock.now()) == progress.line)
+        clock.advance(by: .milliseconds(500))
+        #expect(show.update(input(.catchingUp(syncedTo: clock.now(), fraction: 0.75)), at: clock.now()) == nil)
+        #expect(show.update(input(merged), at: clock.now()) == nil)
+        let deadline = show.nextChange
+        clock.advance(by: .milliseconds(50))
+        #expect(show.tick(at: clock.now()) == nil && show.nextChange == deadline)
+        clock.advance(by: .milliseconds(51))
+        #expect(show.tick(at: clock.now()) == nil)
+        #expect(show.line == done && show.nextChange == nil)
+        #expect(show.update(input(merged), at: clock.now()) == nil && show.nextChange == nil)
+    }
+
+    @Test func overdueScoresWinEvenDuringBackfill() {
+        let pending = DirectionSyncLine.scoresPending(lastSynced: clock.now())
+        #expect(DirectionLiveSyncLine.merge(pending, catchUp: .init(), hasImportWork: true) == pending)
+    }
+
     @Test func offlineAndErrorWinOverACatchUp() {
         let catchUp = DirectionCatchUpData(syncedTo: clock.now())
         let offline = DirectionSyncLine.offline(lastSynced: clock.now())
@@ -572,11 +600,14 @@ struct DirectionSyncLineTests {
         }
     }
 
-    @Test func idleShowsNoBanner() async throws {
+    @Test(arguments: [false, true])
+    func idleShowsNoBanner(staleSnapshot: Bool) async throws {
         let fixture = DirectionDeviceFixtures.device
-        let content = DirectionUnwiredContent(day: fixture.day, calendar: DirectionDetailFormat.utcCalendar, staleSince: nil, requestID: nil)
+        let content = DirectionUnwiredContent(day: fixture.day, calendar: DirectionDetailFormat.utcCalendar, staleSince: nil,
+                                             requestID: nil, catchUp: staleSnapshot ? .init(syncedTo: Self.bannerSyncDate) : nil)
         let today = DirectionToday(data: fixture.today, calendar: content.calendar,
-                                   readStatus: DirectionReadStatus(state: .device, data: content, seconds: 0) {}, showsEffort: false)
+                                   readStatus: DirectionReadStatus(state: .device, data: content, seconds: 0) {},
+                                   showsEffort: false, catchUp: content.catchUp)
             .directionTabScroll()
             .environment(\.directionSyncHeader, DirectionSyncHeader(line: .synced(Self.bannerSyncDate)))
             .presentedRoot()

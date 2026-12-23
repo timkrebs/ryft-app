@@ -94,7 +94,7 @@ struct DirectionLiveMeasurements {
             night: night,
             recoveryBand: current.presentation.tiles.calibrating || tiles.recoverySource != nil ? nil : band.map { localized($0.rawValue) },
             hrvMetric: Self.hrvName(score), calibration: calibration,
-            recoverySource: tiles.recoverySource, partial: score.energyPartialDay == true, focus: focus, noNight: noNight)
+            recoverySource: tiles.recoverySource, focus: focus, noNight: noNight)
         let prior = days.dropLast()
         let efficiencies = prior.map { nights[$0]?.efficiency.map(Double.init) }
         let debts = prior.map { state.repository.latestScore($0)?.sleepDebtMin.map(Double.init) }

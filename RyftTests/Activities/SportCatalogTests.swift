@@ -8,11 +8,11 @@ import UIKit
 @Suite("Sport catalogue")
 struct SportCatalogTests {
     @Test func everyRawValueIsTheAPIsAndUnique() {
-        #expect(Sport.allCases.count == 22)
+        #expect(Sport.allCases.count == 23)
         #expect(Set(Sport.allCases.map(\.rawValue)).count == Sport.allCases.count)
         #expect(Sport.allCases.map(\.rawValue) == [
             "running", "trail_running", "walking", "hiking", "cycling", "mountain_biking", "gravel", "indoor_running",
-            "indoor_cycling", "rowing", "swimming", "strength", "hiit", "yoga", "mobility", "climbing", "skiing",
+            "indoor_cycling", "rowing", "swimming", "strength", "hiit", "yoga", "pilates", "mobility", "climbing", "skiing",
             "ski_touring", "football", "tennis", "padel", "other",
         ])
     }
@@ -70,12 +70,46 @@ struct SportCatalogTests {
         #expect(Sport.mobility.healthKitActivity == .flexibility)
     }
 
+    @Test func pilatesIsIndoorAndTimeOnly() throws {
+        let sport = try APIClient.jsonDecoder.decode(Sport.self, from: Data(#""pilates""#.utf8))
+        #expect(sport == .pilates)
+        let encoded = try APIClient.jsonEncoder.encode(sport)
+        #expect(String(bytes: encoded, encoding: .utf8) == #""pilates""#)
+        #expect(sport.name == "Pilates")
+        #expect(sport.healthKitActivity == .pilates)
+        #expect(sport.healthKitLocation == .indoor)
+        #expect(!sport.hasGPS && !sport.usesPedometer && sport.distanceType == nil)
+        #expect(AddActivityModel.withoutDistance.contains(sport))
+        #expect(sport.trackProfile == TrackProfile(maxSpeed: nil, sigmaA: nil, autoPauseThreshold: nil,
+                                                  autoPauseDefault: false, elevation: .none, paceStyle: .pace))
+    }
+
+    @Test func pilatesUsesItsSyncNameWhileActivitiesRemainUnpublished() {
+        #expect(!APIClient.shared.publishesActivities)
+        #expect(HealthKitManager.activityName(.pilates) == "pilates")
+        for sport in [Sport.running, .hiking, .cycling] {
+            #expect(sport.hasGPS && sport.healthKitLocation == .outdoor)
+            #expect(HealthKitManager.activityName(sport.healthKitActivity) == sport.rawValue)
+        }
+    }
+
+    @MainActor
+    @Test func roadCyclingUsesTheExistingOutdoorSport() {
+        for query in ["Road cycling", "road bike", "Rennrad", "Rennradfahren"] {
+            #expect(SportPicker.matches(.cycling, query))
+            #expect(!SportPicker.matches(.indoorCycling, query))
+        }
+        #expect(Sport.cycling.rawValue == "cycling")
+        #expect(Sport.cycling.distanceType == .cycling)
+        #expect(Sport.cycling.paceStyle == .speed)
+    }
+
     @Test func familiesAndPaceStyles() {
         let families = Dictionary(grouping: Sport.allCases, by: \.family)
         #expect(families[.foot] == [.running, .trailRunning, .walking, .hiking, .indoorRunning])
         #expect(families[.cycle] == [.cycling, .mountainBiking, .gravel, .indoorCycling])
         #expect(families[.water] == [.rowing, .swimming])
-        #expect(families[.gym] == [.strength, .hiit, .yoga, .mobility, .climbing])
+        #expect(families[.gym] == [.strength, .hiit, .yoga, .pilates, .mobility, .climbing])
         #expect(families[.snow] == [.skiing, .skiTouring])
         #expect(families[.ball] == [.football, .tennis, .padel])
         #expect(families[.other] == [.other])
@@ -89,7 +123,7 @@ struct SportCatalogTests {
         #expect(Sport.skiing.distanceType?.identifier == .distanceDownhillSnowSports)
         #expect(Sport.swimming.distanceType?.identifier == .distanceSwimming)
         // No distance type is recorded for these (iOS 18's rowing distance isn't adopted).
-        for sport in [Sport.rowing, .strength, .hiit, .yoga, .mobility, .climbing, .football, .tennis, .padel, .other] {
+        for sport in [Sport.rowing, .strength, .hiit, .yoga, .pilates, .mobility, .climbing, .football, .tennis, .padel, .other] {
             #expect(sport.distanceType == nil)
         }
     }
@@ -112,7 +146,8 @@ struct SportCatalogTests {
         let cases: [(String, Sport?)] = [
             ("running", .running), ("walking", .walking), ("hiking", .hiking), ("cycling", .cycling),
             ("swimming", .swimming), ("rowing", .rowing), ("strength", .strength), ("functional_strength", .strength),
-            ("crossfit", .hiit), ("hiit", .hiit), ("yoga", .yoga), ("soccer", .football), ("tennis", .tennis),
+            ("crossfit", .hiit), ("hiit", .hiit), ("yoga", .yoga), ("pilates", .pilates),
+            ("soccer", .football), ("tennis", .tennis),
             ("skiing", .skiing), ("other", .other),
             // No sport: ActivityStyle names these itself.
             ("elliptical", nil), ("stairs", nil), ("cooldown", nil), ("core", nil), ("snowboarding", nil),
@@ -125,7 +160,7 @@ struct SportCatalogTests {
     @Test func everyHealthKitActivityNameIsCovered() {
         let types: [HKWorkoutActivityType] = [.running, .walking, .hiking, .cycling, .swimming, .rowing, .elliptical,
                                               .stairClimbing, .traditionalStrengthTraining, .functionalStrengthTraining,
-                                              .crossTraining, .highIntensityIntervalTraining, .yoga, .coreTraining,
+                                              .crossTraining, .highIntensityIntervalTraining, .yoga, .pilates, .coreTraining,
                                               .soccer, .tennis, .crossCountrySkiing, .downhillSkiing, .snowboarding,
                                               .cooldown, .golf]
         let withoutSport: Set = ["elliptical", "stairs", "core", "xc_skiing", "snowboarding", "cooldown"]

@@ -1,0 +1,164 @@
+import Foundation
+import Observation
+
+@MainActor
+protocol ActivityRouteSource: AnyObject {
+    func start(_ receive: @escaping @MainActor (ActivityLocationEvent) -> Void)
+    func stop()
+}
+
+enum ActivityLocationEvent {
+    case requesting, searching, denied, unavailable
+    case interrupted(Date)
+    case fix(LocationFix, receivedAt: Date)
+}
+
+/// A single recording started in the foreground. The owner resets it on discard or account change.
+/// Only the filtered route escapes the pipeline, and only for this in-memory session.
+@MainActor
+@Observable
+final class ActivityRouteRecorder {
+    enum LocationState: Equatable {
+        case off, requesting, searching, active, denied, unavailable, interrupted
+    }
+
+    private(set) var sport: Sport?
+    private(set) var startedAt: Date?
+    private(set) var paused = false
+    private(set) var locationState: LocationState = .off
+    private(set) var route: [[Coordinate]] = []
+
+    private let source: any ActivityRouteSource
+    private var pipeline: TrackPipeline?
+    private var frozen: TrackSnapshot?
+    @ObservationIgnored private var subscription: UUID?
+    @ObservationIgnored private var lastControl: Date?
+    @ObservationIgnored private var lastPoint: Date?
+
+    convenience init() {
+        self.init(source: ActivityCoreLocationSource())
+    }
+
+    init(source: any ActivityRouteSource) {
+        self.source = source
+    }
+
+    func start(_ sport: Sport, gps: Bool, at time: Date) {
+        guard self.sport == nil, time.timeIntervalSinceReferenceDate.isFinite else { return }
+        let tracks = gps && sport.hasGPS
+        // This UI exposes explicit pause/resume only. A timer never enables Motion or Location.
+        let configuration: TrackPipeline.Configuration = tracks
+            ? .gps(sport.trackProfile, autoPause: false, barometer: false)
+            : .indoor(sport.trackProfile, autoPause: false, pedometer: false)
+        self.sport = sport
+        startedAt = time
+        lastControl = time
+        pipeline = TrackPipeline(configuration: configuration)
+        pipeline?.start(at: time)
+        if tracks { listen(from: time) }
+    }
+
+    func pause(at time: Date) {
+        guard pipeline != nil, !paused, let time = controlTime(time) else { return }
+        stopListening()
+        pipeline?.pause(at: time)
+        paused = true
+        locationState = .off
+    }
+
+    func resume(at time: Date) {
+        guard paused, let configuration = pipeline?.configuration,
+              let saved = pipeline?.checkpoint, let time = controlTime(time) else { return }
+        // A paused phone can move arbitrarily far. Drop even the filter's old position and
+        // speed, retaining the pipeline's totals, splits and open pause.
+        pipeline = TrackPipeline(configuration: configuration, restoring: saved, interruptedAt: time)
+        pipeline?.resume(at: time)
+        paused = false
+        if configuration.distance == .gps { listen(from: time) }
+    }
+
+    func snapshot(at time: Date) -> TrackSnapshot? {
+        frozen ?? pipeline?.snapshot(at: max(time, lastControl ?? time))
+    }
+
+    func finish(at time: Date) {
+        guard pipeline != nil, let time = controlTime(time) else { return }
+        stopListening()
+        _ = pipeline?.finish(at: time)
+        frozen = pipeline?.snapshot(at: time)
+        pipeline = nil
+        paused = false
+        locationState = .off
+    }
+
+    func reset() {
+        stopListening()
+        pipeline = nil
+        frozen = nil
+        route = []
+        lastControl = nil
+        startedAt = nil
+        sport = nil
+        paused = false
+        locationState = .off
+    }
+
+    private func controlTime(_ time: Date) -> Date? {
+        guard let lastControl, time.timeIntervalSinceReferenceDate.isFinite else { return nil }
+        let bounded = max(lastControl, lastPoint ?? lastControl, time)
+        self.lastControl = bounded
+        return bounded
+    }
+
+    private func listen(from start: Date) {
+        let id = UUID()
+        subscription = id
+        locationState = .requesting
+        source.start { [weak self] event in
+            guard let self, self.subscription == id else { return }
+            self.receive(event, since: start)
+        }
+    }
+
+    private func stopListening() {
+        lastPoint = nil
+        guard subscription != nil else { return }
+        subscription = nil
+        source.stop()
+    }
+
+    private func receive(_ event: ActivityLocationEvent, since start: Date) {
+        switch event {
+        case .requesting: locationState = .requesting
+        case .searching: locationState = .searching
+        case .denied, .unavailable:
+            // Time continues without location. Stop the stream even if a fix is queued.
+            if let lastPoint { lastControl = max(lastControl ?? lastPoint, lastPoint) }
+            stopListening()
+            if case .denied = event { locationState = .denied } else { locationState = .unavailable }
+        case .interrupted(let time):
+            pause(at: time)
+            locationState = .interrupted
+        case .fix(let fix, let received):
+            guard fix.timestamp >= start, fix.timestamp <= received,
+                  received.timeIntervalSince(fix.timestamp) <= TrackPipeline.Tuning.standard.staleAfter,
+                  abs(fix.longitude) <= 180,
+                  let events = pipeline?.ingest(fix, receivedAt: received) else { return }
+            for event in events {
+                switch event {
+                case .gap, .reinitialised, .tooFast, .tooFastEnded:
+                    lastPoint = nil
+                case .route(let point):
+                    if lastPoint.map({ point.time.timeIntervalSince($0) > TrackPipeline.Tuning.standard.gapAfter }) ?? true {
+                        route.append([point.coordinate])
+                    } else {
+                        route[route.count - 1].append(point.coordinate)
+                    }
+                    lastPoint = point.time
+                    locationState = .active
+                default: break
+                }
+            }
+        }
+    }
+}

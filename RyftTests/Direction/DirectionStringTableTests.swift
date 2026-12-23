@@ -295,10 +295,25 @@ struct DirectionStringTableTests {
             "guide_lower", "guide_play", "guide_pause", "guide_replay", "guide_speed", "guide_reset", "guide_reduced", "guide_note",
         ]
         #expect(guide.isSubset(of: keys))
-        #expect(keys.subtracting(guide).count == 1015)
-        #expect(keys.count == 1031, "the catalog holds \(keys.count) keys")
+        #expect(!keys.contains("live_partial_day"))
+        #expect(keys.subtracting(guide).count == 1049)
+        #expect(keys.count == 1065, "the catalog holds \(keys.count) keys")
         #expect(keys.subtracting(expected).sorted().isEmpty, "unexpected catalog keys: \(keys.subtracting(expected).sorted())")
         #expect(expected.subtracting(keys).sorted().isEmpty, "keys missing from the catalog: \(expected.subtracting(keys).sorted())")
+    }
+
+    @Test(arguments: ["en_GB", "de_DE"])
+    func recordingPaceFormatsKeepOneDuration(language: String) {
+        let locale = Locale(identifier: language)
+        let german = language == "de_DE"
+        for (key, expected) in [
+            ("recording_per_km", german ? "5:07 pro Kilometer" : "5:07 per kilometre"),
+            ("recording_per_mile", german ? "5:07 pro Meile" : "5:07 per mile"),
+        ] {
+            let format = DirectionUnwiredNotice.localized(key, locale: locale)
+            #expect(Self.specifiers(of: [format]) == ["@"])
+            #expect(DirectionDetailFormat.text(key, locale: locale, "5:07") == expected)
+        }
     }
 
     @Test(arguments: ["en", "de"])

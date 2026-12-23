@@ -14,7 +14,9 @@ struct DirectionLiveDevices {
     func user() -> User? { active ? state.user : nil }
     var lastSyncAt: Date? { user() == nil ? nil : state.syncStatus?.lastSyncAt }
 
-    func input(openHealth: @escaping () -> Void, syncLine: DirectionSyncLine? = nil) -> DirectionDevicesData {
+    /// `directGate`: what a new direct connection waits for (consent, the invite). Without it the page offers none.
+    func input(openHealth: @escaping () -> Void, syncLine: DirectionSyncLine? = nil,
+               directGate: (() -> UploadGate?)? = nil) -> DirectionDevicesData {
         let env = state.env
         let owner = AccountBinding(env)
         let user = user()
@@ -63,6 +65,15 @@ struct DirectionLiveDevices {
         let addDevice: (() -> AnyView)? = active ? {
             AnyView(TrackerPickerSheet(model: model.devices, isCurrentAccount: { owner.isCurrent(in: env) }).presentedRoot())
         } : nil
+        // Garmin's own account, for the account that owns this render only.
+        var direct: ((Bool) -> AnyView)?
+        if active, !env.isDemo, let directGate {
+            direct = { comingSoon in
+                AnyView(DirectionLiveDirectConnection(comingSoon: comingSoon, isCurrent: {
+                    owner.isCurrent(in: env) && !env.auth.isLeaving && !env.auth.isDeletingAccount
+                }, shareGate: directGate))
+            }
+        }
         return DirectionDevicesData(
             sources: user.map { sources($0.sources) }, streams: streams, sourceStatus: note,
             lastSync: lastSyncAt.map { SyncDetailsModel.lastSyncWords($0, now: env.clock.now()) },
@@ -71,7 +82,7 @@ struct DirectionLiveDevices {
             canSync: active && model.canSync, syncError: syncError, syncDetails: syncDetails, sync: {
                 guard owner.isCurrent(in: env), env.reads.ownsRecord, !env.auth.isLeaving, !env.auth.isDeletingAccount, model.canSync else { return }
                 await model.syncNowFromProfile()
-            }, addDevice: addDevice, openHealth: openHealth)
+            }, addDevice: addDevice, directConnection: direct, openHealth: openHealth)
     }
 
     private func sources(_ reads: [UserSource]) -> [DirectionDeviceSource] {

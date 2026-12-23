@@ -115,9 +115,12 @@ enum DirectionSyncStatus {
         }
     }
 
-    var isTodayPending: Bool {
-        if case .todayPending = self { return true }
-        return false
+    func showsInHeader(sync: DirectionSyncHeader?, catchUp: DirectionCatchUpData?) -> Bool {
+        switch self {
+        case .todayPending(.waitingForSleep): return true
+        case .todayPending(.scoring): return sync?.line?.kind != .updating && sync?.hidesUpdatingOn != .today
+        default: return sync == nil && catchUp == nil
+        }
     }
 
     func text(locale: Locale, timeZone: TimeZone = .current) -> String {
