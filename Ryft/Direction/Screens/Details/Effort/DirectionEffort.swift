@@ -130,15 +130,19 @@ struct DirectionEffort: View {
 /// 133:1437. A single continuous hit area selects the nearest step, including the gaps.
 struct DirectionEffortScale: View {
     @Environment(\.locale) private var locale
-    private let value: Double?
+    private let committed: Double?
+    private let commitOnRelease: Bool
+    @GestureState private var dragged: Int?
+    private var value: Double? { dragged.map(Double.init) ?? committed }
     private let choose: (Int) -> Void
     private let clear: (() -> Void)?
     private let range: ClosedRange<Int>
     private let metrics = DirectionCoverMetrics.self
 
-    init(value: Double?, range: ClosedRange<Int>, clear: (() -> Void)? = nil, choose: @escaping (Int) -> Void) {
+    init(value: Double?, range: ClosedRange<Int>, clear: (() -> Void)? = nil, commitOnRelease: Bool = false, choose: @escaping (Int) -> Void) {
         self.clear = clear
-        self.value = value
+        committed = value
+        self.commitOnRelease = commitOnRelease
         self.range = range
         self.choose = choose
     }
@@ -168,8 +172,15 @@ struct DirectionEffortScale: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 .contentShape(Rectangle())
                 .onTapGesture { location in select(at: location.x, scale: scale, tapped: true) }
-                .simultaneousGesture(DragGesture().onChanged { drag in
+                .simultaneousGesture(DragGesture().updating($dragged) { drag, draft, _ in
+                    guard commitOnRelease, abs(drag.translation.width) > abs(drag.translation.height) else { return }
+                    draft = step(at: drag.location.x, scale: scale)
+                }.onChanged { drag in
+                    guard !commitOnRelease else { return }
                     guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
+                    select(at: drag.location.x, scale: scale)
+                }.onEnded { drag in
+                    guard commitOnRelease, abs(drag.translation.width) > abs(drag.translation.height) else { return }
                     select(at: drag.location.x, scale: scale)
                 })
             }.frame(height: max(metrics.selectedHeight, DirectionHeight.hitArea))
@@ -195,13 +206,17 @@ struct DirectionEffortScale: View {
             @unknown default: break
             }
         }
-        .accessibilityIdentifier("direction.effort.scale")
+        .accessibilityIdentifier(commitOnRelease ? "rpe.scale" : "direction.effort.scale")
+    }
+
+    private func step(at x: CGFloat, scale: CGFloat) -> Int? {
+        guard scale > 0 else { return nil }
+        let offset = (x / scale - metrics.stepWidth / 2) / metrics.stepPitch
+        return min(range.upperBound, max(range.lowerBound, range.lowerBound + Int(offset.rounded())))
     }
 
     private func select(at x: CGFloat, scale: CGFloat, tapped: Bool = false) {
-        guard scale > 0 else { return }
-        let offset = (x / scale - metrics.stepWidth / 2) / metrics.stepPitch
-        let step = min(range.upperBound, max(range.lowerBound, range.lowerBound + Int(offset.rounded())))
+        guard let step = step(at: x, scale: scale) else { return }
         if tapped, let clear, Double(step) == value { clear() } else { choose(step) }
     }
 }

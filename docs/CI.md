@@ -19,6 +19,7 @@ installed ones. Then install it, change `runs-on`, or update `.xcode-version`.
 | `weekly.yml` | manual dispatch on `main` after physical iPhone testing and explicit approval | the selected build goes to **External** after the environment review, with its commit range as What to Test or explicit `notes` |
 | `release.yml` | a push to `main` that changes `VERSION` (a merged `make release` PR) | tag `vX.Y.Z` on that commit, archive the triggering commit, upload, group **Internal**; see [Versions](#versions-and-build-numbers) |
 | `_testflight.yml` | called by nightly and release | the shared archive → upload → distribute job |
+| `security.yml` | every PR, every push to `main`, or manually; Sundays 03:00 UTC (CodeQL only) | Secret scan (gitleaks, pinned by checksum): on a PR the PR's new commits (`base..HEAD`); on `main` and a manual run the history of the checked-out commit (`--log-opts=HEAD`), never the other pushed branches, which their own PRs scan with their own `.gitleaks.toml`. CodeQL (Swift) on the schedule and manually |
 
 ## Runners
 Decided 2026-12-01: two macOS pools run side by side, for throughput. Pull requests go to **Avrea**

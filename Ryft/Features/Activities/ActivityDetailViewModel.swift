@@ -159,7 +159,7 @@ final class ActivityDetailViewModel {
         guard let a = activity else { return [] }
         var out: [Stat] = []
         if let d = a.distanceM, d > 0 {
-            let (value, unit) = Self.splitUnit(Fmt.distance(meters: d))
+            let (value, unit) = Self.splitUnit(Fmt.distance(meters: d, locale: locale))
             out.append(Stat(id: "distance", title: String(localized: "Distance"), value: value, unit: unit,
                             spoken: StrainFormat.spokenDistance(d, locale: locale)))
         }
@@ -229,6 +229,22 @@ final class ActivityDetailViewModel {
         if a.strainSource == .noSource { return .noHeartRate }
         // "Waiting for heart rate" only once the platform has it and is waiting.
         return serverCopy == nil ? .notAtRYFT : .waiting
+    }
+
+    /// What a merge took from each side (`MergedPart`), named by the tracker.
+    var mergeText: String {
+        let source = mergeSource ?? MyDayAssembler.appleHealth
+        switch mergedPart {
+        case .route:
+            return String(localized: "Merged from two sources: heart rate from \(source), route and distance from RYFT. RYFT counts this activity once.")
+        case .recording:
+            return String(
+                localized: "Merged from two sources: heart rate from \(source), everything else from RYFT's recording. RYFT counts this activity once.",
+                comment: "Activity detail: a merged indoor or pedometer recording; the tracker's name.")
+        case .entry:
+            return String(localized: "Merged from two sources: heart rate from \(source), the rest from what you added. RYFT counts this activity once.",
+                          comment: "Activity detail: a merged manual activity; the tracker's name.")
+        }
     }
 
     /// The tracker's name on a merged activity ("Garmin Connect").

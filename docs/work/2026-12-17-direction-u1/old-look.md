@@ -8,9 +8,6 @@ that isn't tier 1; "frame missing" keeps its current look (decision D3). The tra
 
 | kind | route | view type | N / frame | tier |
 | --- | --- | --- | --- | --- |
-| cover | DirectionTrain activity row: Activity | ActivityDetailView | N13 / frame: none | 2 |
-| cover | DirectionTrain activity row: Session | SessionDetailView | N12 / frame: none | 2 |
-| cover | DirectionTrain activity row: Workout | WorkoutDetailView | N13 / frame: none | 2 |
 | deepLink | AppRoute.hydrationTag | HydrationScanOverlay | frame: none | frame missing |
 | gate | Onboarding account switch: Add Apple or Google | SwiftUI Alert | frame: "Account switch" 240:3048 | 2/3 |
 | gate | Profile Log out: Uploads pending | SwiftUI confirmationDialog | frame: "Log out · Uploads pending" 240:3373 | 2/3 |
