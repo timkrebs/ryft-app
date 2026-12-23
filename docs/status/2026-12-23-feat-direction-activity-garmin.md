@@ -20,3 +20,40 @@ Branch `feat/direction-activity-garmin`
 ### Blocked on Apple, Supabase or the owner
 
 - None for publication of the approved package.
+
+## 2026-12-23 · #275 merged into activity recording, Garmin and navigation
+
+PR #276 · branch `feat/direction-activity-garmin`
+
+### Done
+
+- Merged `feat/direction-motion-a` at `fe6eb564` with a merge commit: #275 after its own merge with `main` at `2f776879` (#271, #272 HIG-A, #273 and the #274 squash). The base was `a4890d8e`. Thirteen files conflicted, all between this branch and HIG-A.
+- Train keeps this branch's rows: an activity, a session and a workout each open their own page, and a workout's effort is rated on its page. HIG-A had made each workout row open Direction's effort editor instead and had taken the old pages out of Train (its review, B2). That editor now opens from Today, for the day's latest workout, and from a row only in a list without the live activity section (the sample screens). The row arrow has HIG-A's colour.
+- Train's numbers are #275's: the score bridge for the window being refreshed is kept per account and ends when a read is cancelled, and steps come from the shown score only.
+- Training Load and Sleep have this branch's expandable sections inside HIG-A's pages: Back instead of the calendar control, no More button, no Stages card for a night without stages.
+- Rows that would only say "Coming soon" are hidden, as HIG-A did under D13: Health's trends tile (the Age card leads Health when Age is available), Nutrition score and RYFT Age under How RYFT scores, and Garmin under Devices & sync. Garmin's rows still read once with the rollout off, without a row of their own, so a connection the account holds appears with Refresh and Disconnect.
+- The gate's old-look inventory lists the three pages Train's rows open (`docs/work/2026-12-17-direction-u1/old-look.md`, under N12 and N13). The inventory test failed on this branch for them before the merge too; the branch had not run the full Unit plan.
+- Both catalogs were compared key by key against the base and both sides: 1,066 keys in the Direction catalog (16 guide keys, no `live_partial_day`), 3,451 in the app catalog.
+
+### Verification
+
+- Simulator only: the dedicated `RYFT PR275-276` on iOS 27.2 with the shared derived data. Nothing was installed on the phone.
+- `make lint` and `make style` passed. The strict build for testing had no warnings in our code.
+- The Unit plan ran once in full, serially, on the merge before the last fixes: 8,569 tests. It failed in the fourteen hosted layout tests of the old Nocturne path with the seventeen issues recorded for #275 (the same ten suites), and in the inventory test above. `PlusStoreTests` passed.
+- After the fixes, 520 tests in 32 suites passed: Train, Today's Training Load, detail navigation, the string table, Garmin's direct connection, the Profile suites and the offline outbox, the live hosted suite, HIG-A, Age, the disclosures, Coming soon, recording and the activity store, the sync line, catch-up and refresh, the source scans and the old-look inventory.
+- A read-only code review of the merge found no lost change. Its findings are fixed here: a Garmin row that appeared and vanished with every read while the rollout is off, two rewritten tests that proved less than before, and notes that no longer matched.
+- The opt-in Train capture ran in English and passed. Its captures show this branch's Today list with History, and HIG-A's Back on Training Load.
+- The two baseline result bundles could not be opened in this session (`xcresulttool` is not permitted), so the comparison is against the failures listed in #275's status.
+
+### Open
+
+- For the owner to confirm: in the live Train tab a workout row opens the workout's page, not Direction's effort editor. This follows the brief for this merge and the package approved on the phone. It sets aside HIG-A's B2 for these three pages, which are old-look screens inside Direction until N12 and N13 are built. HIG-A's route from a row to the editor is still in the code and has no live rows to serve; it goes or returns with that decision.
+- Not seen on the phone since the merge: Train's rows with the muted arrow, Devices & sync without a Garmin row while the rollout is off, Health without the trends tile, Back on Training Load with the expandable sections.
+- With the rollout off and no answer yet, a read that fails or can't run offline shows Garmin as "Not available" (with Try again when online), as this branch built it, so a held connection stays reachable. `main` shows no Garmin row there.
+- The opt-in Train capture no longer takes the Effort frame (133-1415). Opening the editor from Today's effort entry didn't work under XCUITest in two tries and wasn't looked into further.
+- The Manage row under Garmin draws its arrow in the colour HIG-A now keeps for disabled marks.
+- The simulator's data directory disappeared once during the runs, cause unknown. It was erased and used again.
+
+### Blocked on Apple, Supabase or the owner
+
+- None.

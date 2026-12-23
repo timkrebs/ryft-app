@@ -6,6 +6,6 @@
 
 ### Fixed
 
-- Train opens the selected workout’s effort editor when available. Other activities appear without a navigation arrow. Train reflects score corrections after refresh, and only completed sets show a check mark.
+- Train reflects score corrections after refresh, and only completed sets show a check mark.
 - Sleep stage percentages use recorded stage minutes and round to 100%. Time in bed uses the reported duration. Profile editors keep units visible and VoiceOver reads hours and minutes in full.
 - Feature requests have their own prompt in English and German. German day comparisons now use the same abbreviations throughout.
