@@ -1,12 +1,13 @@
 import SwiftUI
 
 extension DirectionAddActivity {
-    func row(_ key: LocalizedStringKey, value: String, sport: DirectionActivity? = nil, editable: Bool = false) -> some View {
+    func row(_ key: LocalizedStringKey, value: String, sport: DirectionActivity? = nil, editable: Bool = false,
+             previousTitle: String? = nil) -> some View {
         let title = HStack(spacing: DirectionSurfaceMetrics.tileGap) {
             if let sport { sport.tile(ink: DirectionColor.carbon) }
             Text(key, tableName: "Direction").directionText(.bodyLMedium)
         }
-        let detail = Text(String(value)).directionText(.bodyM).foregroundStyle(DirectionColor.muted)
+        let detail = rowDetail(value, sport: sport, previousTitle: previousTitle)
         return HStack(spacing: DirectionSurfaceMetrics.tileGap) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: DirectionSurfaceMetrics.tileGap) {
@@ -29,6 +30,17 @@ extension DirectionAddActivity {
         .padding(.vertical, DirectionActivityMetrics.rowInset)
         .frame(minHeight: DirectionHeight.hitArea)
         .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private func rowDetail(_ value: String, sport: DirectionActivity?, previousTitle: String?) -> some View {
+        let text = Text(String(previousTitle ?? value)).directionText(.bodyM).foregroundStyle(DirectionColor.muted)
+        if sport != nil {
+            let reduceMotion = motion.reduceMotion
+            text.contentTransition(.opacity)
+                .animation(reduceMotion ? nil : DirectionMotion.Week.titleCrossfade(reduceMotion: false), value: previousTitle != nil)
+        } else {
+            text
+        }
     }
 
     func times(_ form: DirectionActivityForm) -> some View {

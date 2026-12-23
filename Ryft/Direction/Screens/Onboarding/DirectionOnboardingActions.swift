@@ -79,12 +79,7 @@ extension DirectionOnboardingPage {
             }
         } else {
             VStack(spacing: 0) {
-                if route == .allSet {
-                    caption("ryft_is_not_a_medical_device_and_does_not_re", height: metrics.medicalSlot)
-                    DirectionPrimaryButton(route.primary) { handlers.finish() }
-                } else {
-                    DirectionPrimaryButton(route.primary) { forward() }
-                }
+                DirectionPrimaryButton(route.primary) { forward() }
                 if route == .consent {
                     DirectionQuietButton("read_the_privacy_policy") {}
                         .padding(.top, metrics.smallGap)

@@ -12,6 +12,10 @@ struct DirectionWorkoutPicker: View {
     let custom: () -> Void
     @FocusState private var searchFocused: Bool
     @Environment(\.locale) private var locale
+    private var motion = DirectionInteractionMotion()
+    // The parent also prunes selections on catalog refresh. Only a tap should animate Add.
+    @State private var addEnabledStep = false
+    @State private var addTitleStep = false
 
     init(catalog: DirectionWorkoutCatalog, replacing: DirectionWorkoutExercise?, query: Binding<String>, selected: Binding<[UUID]>,
          alsoChangePlan: Binding<Bool>, addFailed: Bool, replace: @escaping (UUID) -> Void, add: @escaping () -> Void, custom: @escaping () -> Void) {
@@ -150,22 +154,33 @@ struct DirectionWorkoutPicker: View {
         return Button {
             if replacing != nil {
                 replace(row.id)
-            } else if picked {
+                return
+            }
+            let wasEmpty = selected.isEmpty
+            if selected.contains(row.id) {
                 selected.removeAll { $0 == row.id }
             } else {
                 selected.append(row.id)
             }
+            // Zero and one share a title. Other taps change only the count in the label.
+            if wasEmpty || selected.isEmpty { addEnabledStep.toggle() } else { addTitleStep.toggle() }
         } label: {
             DirectionWorkoutRow(icon: .dumbbell, title: Text(String(row.title)), detail: row.detail.isEmpty ? nil : Text(String(row.detail)), height: 57)
                 .padding(.trailing, replacing == nil ? 46 : 0)
                 .overlay(alignment: .trailing) {
                     if replacing == nil {
-                        DirectionIconView(picked ? .check : .plus, size: 16)
-                            .foregroundStyle(picked ? DirectionColor.pure : DirectionColor.carbon)
-                            .frame(width: 28, height: 28)
-                            .background(picked ? DirectionColor.carbon : DirectionColor.cloud, in: Circle())
-                            .padding(.trailing, 16)
-                            .accessibilityHidden(true)
+                        ZStack {
+                            if picked {
+                                DirectionIconView(.check, size: 16).foregroundStyle(DirectionColor.pure)
+                            } else {
+                                DirectionIconView(.plus, size: 16).foregroundStyle(DirectionColor.carbon)
+                            }
+                        }
+                        .frame(width: 28, height: 28)
+                        .background(picked ? DirectionColor.carbon : DirectionColor.cloud, in: Circle())
+                        .directionSelectionStep(picked)
+                        .padding(.trailing, 16)
+                        .accessibilityHidden(true)
                     }
                 }
         }
@@ -184,9 +199,13 @@ struct DirectionWorkoutPicker: View {
     }
 
     private var addButton: some View {
-        DirectionActionButton(text: Text(String(DirectionWorkoutFormat.addTitle(selected.count, locale: locale))),
+        let reduceMotion = motion.reduceMotion
+        return DirectionActionButton(text: Text(String(DirectionWorkoutFormat.addTitle(selected.count, locale: locale))),
             fill: DirectionColor.volt, ink: DirectionColor.carbon, action: add)
             .disabled(selected.isEmpty)
+            .contentTransition(.opacity)
+            .animation(reduceMotion ? nil : DirectionMotion.Week.titleCrossfade(reduceMotion: false), value: addTitleStep)
+            .directionSelectionStep(addEnabledStep)
             .accessibilityIdentifier("direction.workout.confirmExercises")
     }
 

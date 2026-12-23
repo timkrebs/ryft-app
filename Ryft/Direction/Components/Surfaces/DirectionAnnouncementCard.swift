@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct DirectionAnnouncementCard: View {
+    @Environment(\.directionDetailBackdrop) private var backdrop
     private let title: LocalizedStringKey
     private let badge: LocalizedStringKey
     private let detail: LocalizedStringKey
@@ -66,10 +67,12 @@ struct DirectionAnnouncementCard: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier(openID)
+            .accessibilityHidden(backdrop)
 
             DirectionCircleButton(closeLabel: closeLabel, diameter: DirectionSurfaceMetrics.announcementClose,
                                   iconSize: DirectionSurfaceMetrics.smallIcon, fill: DirectionColor.cloud, action: close)
                 .accessibilityIdentifier(closeID)
+                .accessibilityHidden(backdrop)
                 .padding(.trailing, DirectionSpacing.cardPadding - outset)
                 .padding(.top, DirectionSurfaceMetrics.closeTopInset - outset)
         }

@@ -81,6 +81,12 @@ enum DirectionOnboardingMetrics {
     static let timelineBottom: CGFloat = 4
     static let timelineTitleSlot: CGFloat = 22
 
+    // Short completion pages keep the title, timeline and primary action at their normal text sizes.
+    static let compactCompletionHeight: CGFloat = 600
+    static let compactHero = DirectionHeight.hitArea + smallGap
+    static let compactTimelineRow = timelineRow - sampleGap
+    static let compactTimelineLine = timelineLineHeight - sampleGap
+
     static let sampleGap: CGFloat = 12
     static let pageDot: CGFloat = 6
 

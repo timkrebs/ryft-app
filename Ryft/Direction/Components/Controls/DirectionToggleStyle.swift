@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct DirectionToggleStyle: ToggleStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let showsLabel: Bool
 
     init(showsLabel: Bool = true) {
@@ -26,7 +25,7 @@ struct DirectionToggleStyle: ToggleStyle {
                             .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
                             .padding(.horizontal, DirectionControlMetrics.thumbInset)
                     }
-                    .animation(reduceMotion ? nil : DirectionMotion.select, value: configuration.isOn)
+                    .directionSelectionStep(configuration.isOn)
                     .accessibilityHidden(true)
             }
             .frame(minHeight: DirectionHeight.hitArea)

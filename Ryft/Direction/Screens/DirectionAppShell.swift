@@ -860,7 +860,7 @@ private struct DirectionTabShell: View {
         }
         .clipped()
         // Sample only the paint. The duplicate page has no routing environment.
-        .accessibilityElement(children: .ignore)
+        .accessibilityRepresentation { EmptyView() }
         .accessibilityHidden(true)
         .allowsHitTesting(false)
     }

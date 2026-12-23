@@ -296,10 +296,39 @@ struct DirectionStringTableTests {
         ]
         #expect(guide.isSubset(of: keys))
         #expect(!keys.contains("live_partial_day"))
-        #expect(keys.subtracting(guide).count == 1050)
-        #expect(keys.count == 1066, "the catalog holds \(keys.count) keys")
+        #expect(keys.subtracting(guide).count == 1177)
+        #expect(keys.count == 1193, "the catalog holds \(keys.count) keys")
         #expect(keys.subtracting(expected).sorted().isEmpty, "unexpected catalog keys: \(keys.subtracting(expected).sorted())")
         #expect(expected.subtracting(keys).sorted().isEmpty, "keys missing from the catalog: \(expected.subtracting(keys).sorted())")
+    }
+
+    @Test(arguments: ["en", "de"])
+    func activityConsentAndLocationWording(language: String) throws {
+        let catalog = try Self.catalogStrings()
+        let info = try Self.json("Ryft/Resources/InfoPlist.xcstrings")
+        let strings = try #require(info["strings"] as? [String: [String: Any]])
+        let purpose = try #require(strings["NSLocationWhenInUseUsageDescription"]?["localizations"] as? [String: [String: Any]])
+        let localized = try #require(purpose[language])
+        let german = language == "de"
+        let approved = [
+            "onboarding_activity_location_body": try #require(Self.allValues(localized).first),
+            "onboarding_activity_location_title": german ? "Aktivitäten mit GPS" : "Activities with GPS",
+            "recording_consent_gps": german
+                ? "Ich willige ausdrücklich ein, dass RYFT für diese Aktivität meinen genauen Standort verarbeitet, "
+                    + "auch bei gesperrtem iPhone und in anderen Apps. Pausieren oder Beenden stoppt die Ortung."
+                : "I expressly consent to RYFT processing my precise location for this activity, including while my "
+                    + "iPhone is locked or I’m using another app. Pausing or ending the activity stops tracking.",
+            "recording_consent_live": german
+                ? "Ich erlaube ausdrücklich, dass meine Trainingswerte auch auf dem Sperrbildschirm und verbundenen "
+                    + "Geräten sichtbar sind. Andere können sie sehen."
+                : "I expressly agree to show my workout metrics on the Lock Screen and connected devices. Others may "
+                    + "see them.",
+        ]
+        for (key, expected) in approved {
+            let translations = try #require(catalog[key]?["localizations"] as? [String: [String: Any]])
+            let translation = try #require(translations[language])
+            #expect(Self.allValues(translation) == [expected], "Unexpected copy for \(key) in \(language)")
+        }
     }
 
     @Test(arguments: ["en_GB", "de_DE"])

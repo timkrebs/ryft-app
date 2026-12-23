@@ -51,6 +51,7 @@ struct DirectionProfilePage: View {
     @State var draftDialWake: Int?
     @State var savingWindDown = false
     @State var windDownFailure: String?
+    @State var optionsShown = false
 
     init(_ route: DirectionProfileRoute, profile: DirectionProfileInput, push: @escaping (DirectionProfileRoute) -> Void = { _ in }) {
         self.route = route
@@ -106,6 +107,10 @@ struct DirectionProfilePage: View {
         .environment(\.directionPullTarget, refresh)
         .directionCoverSurface()
         .directionEscape(closePage)
+        // Consume the entrance even when goals are unavailable. Later replies and returning from a sheet stay still.
+        .onAppear {
+            if route == .goal || route == .appIcon { optionsShown = true }
+        }
         .sheet(item: $editor) { edit in
             if profile.live?.isCurrentAccount() != false {
                 DirectionProfileEditor(edit: edit).directionPresented()
@@ -219,9 +224,11 @@ struct DirectionProfilePage: View {
         VStack(alignment: .leading, spacing: 0) {
             goalIntro
             VStack(spacing: metrics.textInset) {
-                ForEach(DirectionProfileGoal.prototypeChoices, id: \.self) { goal in
+                let choices = DirectionProfileGoal.prototypeChoices
+                ForEach(Array(choices.enumerated()), id: \.element) { index, goal in
                     DirectionSelectRow(goal.title, kind: .radio, selected: settings.goal == goal) { profile.preferences.wrappedValue.goal = goal }
                         .accessibilityIdentifier("direction.profile.goal." + goal.rawValue)
+                        .directionStaggeredAppear(index: index, count: choices.count, active: optionsShown)
                 }
             }.padding(.horizontal, DirectionSpacing.controlPadding - DirectionSpacing.cardPadding)
         }
@@ -283,13 +290,15 @@ struct DirectionProfilePage: View {
 
     private var appIcon: some View {
         VStack(alignment: .leading, spacing: DirectionOnboardingMetrics.rowGap) {
-            ForEach(DirectionAppIconChoice.allCases, id: \.self) { choice in
+            let choices = DirectionAppIconChoice.allCases
+            ForEach(Array(choices.enumerated()), id: \.element) { index, choice in
                 DirectionSelectRow(.init(choice.titleKey), kind: .radio, selected: appIcons.active == choice,
                                    preview: Image(choice.previewName)) {
                     Task { await appIcons.selectIcon(choice) }
                 }
                 .disabled(appIcons.isChanging)
                 .accessibilityIdentifier("direction.profile.icon." + choice.rawValue)
+                .directionStaggeredAppear(index: index, count: choices.count, active: optionsShown)
             }
             Text("changes_the_icon_on_your_home_screen", tableName: "Direction").directionText(.labelParagraph)
                 .foregroundStyle(DirectionColor.muted)

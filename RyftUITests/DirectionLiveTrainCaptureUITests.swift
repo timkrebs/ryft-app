@@ -3,6 +3,24 @@ import XCTest
 /// Opt-in captures through the flag-on demo app's normal presentation paths.
 @MainActor
 final class DirectionLiveTrainCaptureUITests: XCTestCase {
+    func testTodayGlassLeavesOnlyThePageButtons() {
+        let app = launchDemo(extra: ["-RyftDirection", "1", "-RyftFlags", "train.enabled,today.my_day,activities.manual,recovery.checkin"])
+        let effort = app.scrollViews.buttons["direction.today.effort"]
+        XCTAssertTrue(effort.waitForExistence(timeout: 20))
+        let focus = NSPredicate(format: "identifier BEGINSWITH %@", "direction.today.focus.")
+        XCTAssertEqual(app.buttons.matching(focus).count, 1)
+        XCTAssertEqual(app.scrollViews.buttons.matching(focus).count, 1)
+        for id in ["direction.today.welcome", "direction.today.welcome.close", "direction.today.effort"] {
+            let onPage = app.scrollViews.buttons.matching(identifier: id).count
+            XCTAssertEqual(app.buttons.matching(identifier: id).count, onPage, id)
+            XCTAssertLessThanOrEqual(onPage, 1, id)
+        }
+        let dock = app.buttons["direction.quick-add"]
+        for _ in 0..<6 where dock.exists && effort.frame.maxY >= dock.frame.minY { app.swipeUp(velocity: .slow) }
+        effort.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["direction.effort.scale"].waitForExistence(timeout: 10))
+    }
+
     func testTodayBannerOpensMorningCheckIn() {
         let app = launchDemo(extra: ["-RyftDirection", "1", "-RyftTrackers", "iphone", "-RyftDemoWithoutWearable", "YES",
                                      "-RyftFlags", "train.enabled,today.my_day,activities.manual,recovery.checkin"])

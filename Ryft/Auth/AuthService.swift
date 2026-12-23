@@ -311,6 +311,8 @@ final class AuthService {
     /// Counts account changes (sign-in, sign-out, another account): work bound to an account checks it, so A, then
     /// B, then A again while it ran doesn't pass for "still A".
     @ObservationIgnored private(set) var accountChanges = 0
+    /// A cancelled provider sheet ends authorization to carry answers across the next sign-in.
+    @ObservationIgnored private(set) var signInCancellations = 0
     /// A call that isn't a sign-in is running (reset link, new password, deletion).
     private var otherWork = false
     /// Busy: buttons show a spinner.
@@ -521,7 +523,9 @@ final class AuthService {
         errorMessage = nil
         switch result {
         case .failure(let error):
-            if (error as? ASAuthorizationError)?.code != .canceled {
+            if (error as? ASAuthorizationError)?.code == .canceled {
+                if directionEntry { signInCancellations += 1 }
+            } else {
                 errorMessage = AuthMessage.text(for: error, during: directionEntry ? .socialSignIn : .signIn)
             }
         case .success(let authorization):
@@ -635,6 +639,7 @@ final class AuthService {
             return false
         } catch {
             Self.log.notice("google sign-in failed: \(Self.reasonCode(error), privacy: .public)")
+            if error.isCancellation, directionEntry, !linking, accountChanges == generation { signInCancellations += 1 }
             if !error.isCancellation, accountChanges == generation {
                 if linking {
                     linkError = AuthMessage.googleLinkText(for: error)

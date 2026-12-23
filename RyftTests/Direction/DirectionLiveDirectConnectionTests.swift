@@ -324,11 +324,15 @@ struct DirectionLiveDirectConnectionTests {
         let nodes = try #require(window.presentedNodes())
         let locale = Locale(identifier: language)
         for key in ["connect_garmin_directly", "connect_garmin_lead", "ryft_never_writes_to_your_garmin_account",
-                    "sleep_heart_rate_hrv_and_workouts", "connect_garmin_deletes", "history_from_apple_health"] {
+                    "connect_garmin_deletes", "history_from_apple_health"] {
             let text = DirectionUnwiredNotice.localized(key, locale: locale)
             let shown = nodes.contains { $0.label.contains(text) || $0.value?.contains(text) == true }
             #expect(shown, "Missing Garmin disclosure: \(key)")
         }
+        let offered = language == "de" ? "Schlaf und HRV" : "Sleep and HRV"
+        let extra = DirectionUnwiredNotice.localized("sleep_heart_rate_hrv_and_workouts", locale: locale)
+        #expect(nodes.contains { $0.label.contains(offered) || $0.value?.contains(offered) == true })
+        #expect(!nodes.contains { $0.label.contains(extra) || $0.value?.contains(extra) == true })
         let button = try #require(cardAction("authorize", in: window))
         #expect(button.isEnabled && button.frame.height >= 44)
     }

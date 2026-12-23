@@ -85,10 +85,10 @@ struct DirectionLiveSourceTests {
             "DirectionLiveAboutYou.swift": ["draft", "legal"],
             "DirectionLiveAge.swift": ["showsMethod"], // The method sheet's presentation only.
             "DirectionLiveProfileBody.swift": ["policy"], // The Safari sheet's presentation only.
-            "DirectionLiveTrackers.swift": ["destination", "fixture"],
+            "DirectionLiveTrackers.swift": ["destination", "fixture", "attempted"],
             // `model`: Devices & sync's read of this account's direct connections; `setAccount` and the page's lifetime scope it.
             "DirectionLiveDirectConnection.swift": ["model"],
-            "DirectionLiveMilestone.swift": ["draftGoal"],
+            "DirectionLiveMilestone.swift": ["draftGoal", "goalsShown"],
             // `dismissed`: whether the check-in overlay already finished, so it finishes once (presentation only).
             "DirectionLiveNoDevice.swift": ["model", "soreness", "quality", "issue", "dismissed"],
             "DirectionLiveJournal.swift": ["model", "page", "choosingDay", "pending", "failure"],

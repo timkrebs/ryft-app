@@ -22,6 +22,7 @@ enum DirectionDebugOnlyRules {
         "Ryft/Direction/Launch/",
         "Ryft/Direction/Screens/Onboarding/DirectionOnboardingChoices.swift",
         "Ryft/Direction/Screens/Onboarding/DirectionOnboardingPreviews.swift",
+        "Ryft/Direction/Screens/Onboarding/DirectionPreviewPreviews.swift",
         // The unreviewed movement pilot must never ship with the static exercise target.
         "Ryft/Direction/Screens/Workout/DirectionCurlArtwork.swift",
         "Ryft/Direction/Screens/Workout/DirectionCurlPlayback.swift",

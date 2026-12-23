@@ -28,6 +28,9 @@ final class ActivityRouteRecorder {
     private(set) var locationState: LocationState = .off
     private(set) var route: [[Coordinate]] = []
 
+    /// The host reads the settled snapshot synchronously. No fix or route enters the notification.
+    @ObservationIgnored var onRecordingChange: ((Date) -> Void)?
+
     private let source: any ActivityRouteSource
     private var pipeline: TrackPipeline?
     private var frozen: TrackSnapshot?
@@ -56,14 +59,20 @@ final class ActivityRouteRecorder {
         pipeline = TrackPipeline(configuration: configuration)
         pipeline?.start(at: time)
         if tracks { listen(from: time) }
+        onRecordingChange?(lastControl ?? time)
     }
 
     func pause(at time: Date) {
-        guard pipeline != nil, !paused, let time = controlTime(time) else { return }
+        if let change = pause(at: time, location: .off) { onRecordingChange?(change) }
+    }
+
+    private func pause(at time: Date, location: LocationState) -> Date? {
+        guard pipeline != nil, !paused, let time = controlTime(time) else { return nil }
         stopListening()
         pipeline?.pause(at: time)
         paused = true
-        locationState = .off
+        locationState = location
+        return time
     }
 
     func resume(at time: Date) {
@@ -75,6 +84,7 @@ final class ActivityRouteRecorder {
         pipeline?.resume(at: time)
         paused = false
         if configuration.distance == .gps { listen(from: time) }
+        onRecordingChange?(lastControl ?? time)
     }
 
     func snapshot(at time: Date) -> TrackSnapshot? {
@@ -89,9 +99,13 @@ final class ActivityRouteRecorder {
         pipeline = nil
         paused = false
         locationState = .off
+        onRecordingChange?(time)
     }
 
     func reset() {
+        guard sport != nil else { return }
+        // A live discard has no finish time. Never use a location sample as the end of the session.
+        let endedAt = frozen == nil ? Date.now : (lastControl ?? .now)
         stopListening()
         pipeline = nil
         frozen = nil
@@ -101,6 +115,7 @@ final class ActivityRouteRecorder {
         sport = nil
         paused = false
         locationState = .off
+        onRecordingChange?(endedAt)
     }
 
     private func controlTime(_ time: Date) -> Date? {
@@ -114,10 +129,16 @@ final class ActivityRouteRecorder {
         let id = UUID()
         subscription = id
         locationState = .requesting
+        // The source may synchronously request permission, deny access or interrupt.
+        // Start/resume publishes the resulting state once when source.start returns.
+        var starting = true
         source.start { [weak self] event in
             guard let self, self.subscription == id else { return }
-            self.receive(event, since: start)
+            if let change = self.receive(event, since: start), !starting {
+                self.onRecordingChange?(change)
+            }
         }
+        starting = false
     }
 
     private func stopListening() {
@@ -127,7 +148,8 @@ final class ActivityRouteRecorder {
         source.stop()
     }
 
-    private func receive(_ event: ActivityLocationEvent, since start: Date) {
+    private func receive(_ event: ActivityLocationEvent, since start: Date) -> Date? {
+        let previous = locationState
         switch event {
         case .requesting: locationState = .requesting
         case .searching: locationState = .searching
@@ -137,16 +159,17 @@ final class ActivityRouteRecorder {
             stopListening()
             if case .denied = event { locationState = .denied } else { locationState = .unavailable }
         case .interrupted(let time):
-            pause(at: time)
-            locationState = .interrupted
+            return pause(at: time, location: .interrupted)
         case .fix(let fix, let received):
             guard fix.timestamp >= start, fix.timestamp <= received,
                   received.timeIntervalSince(fix.timestamp) <= TrackPipeline.Tuning.standard.staleAfter,
                   abs(fix.longitude) <= 180,
-                  let events = pipeline?.ingest(fix, receivedAt: received) else { return }
+                  let events = pipeline?.ingest(fix, receivedAt: received), !events.isEmpty else { return nil }
             for event in events {
                 switch event {
-                case .gap, .reinitialised, .tooFast, .tooFastEnded:
+                case .rejected:
+                    return nil
+                case .gap, .reinitialised, .tooFast, .tooFastEnded, .autoPaused, .autoResumed:
                     lastPoint = nil
                 case .route(let point):
                     if lastPoint.map({ point.time.timeIntervalSince($0) > TrackPipeline.Tuning.standard.gapAfter }) ?? true {
@@ -159,6 +182,9 @@ final class ActivityRouteRecorder {
                 default: break
                 }
             }
+            // One update per accepted input, including phase changes without a route point.
+            return received
         }
+        return previous == locationState ? nil : .now
     }
 }

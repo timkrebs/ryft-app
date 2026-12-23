@@ -7,7 +7,9 @@ struct DirectionAddActivity: View {
     @Environment(\.locale) var locale
     @Environment(\.calendar) var calendar
     @Environment(\.dynamicTypeSize) var size
+    var motion = DirectionInteractionMotion()
     @State private var picksSport = false
+    @State private var sportChange: (id: String, previous: DirectionActivity)?
     @State private var failed = false
     @State private var finished = false
     @State private var validationRevision = 0
@@ -40,7 +42,12 @@ struct DirectionAddActivity: View {
                     }
                 }
                 .navigationDestination(isPresented: $picksSport) {
-                    if let picker = form.picker { DirectionSportPicker(selection: picker) }
+                    if let picker = form.picker {
+                        DirectionSportPicker(selection: picker) { id in
+                            if !motion.reduceMotion { sportChange = (id, form.sport) }
+                        }
+                        .onDisappear { sportChange = nil }
+                    }
                 }
                 .onChange(of: form.validation) { previous, current in
                     if let issue = current.first(where: { !previous.contains($0) }) {
@@ -120,7 +127,11 @@ struct DirectionAddActivity: View {
     private func sportRow(_ form: DirectionActivityForm) -> some View {
         let sport = form.sport
         let value = sport.formattedTitle ?? ""
-        let label = row("activity_sport", value: value, sport: sport, editable: form.picker != nil)
+        // The picker pops immediately. Crossfade the title when it has left, only if the draft accepted the tap.
+        // The button's accessibility value always comes straight from the draft.
+        let previous = sportChange.flatMap { $0.id == sport.id && !motion.reduceMotion ? $0.previous : nil }
+        let label = row("activity_sport", value: value, sport: previous ?? sport, editable: form.picker != nil,
+                        previousTitle: previous?.formattedTitle)
         return DirectionCard {
             if form.picker != nil {
                 Button {

@@ -71,6 +71,13 @@ final class DirectionLiveRecording: Identifiable {
     private let access: DirectionRecordingAccess
     private var store: ActivityStore?
     var preview: Bool { access.preview }
+    @ObservationIgnored private var liveActivity: OutdoorActivityCoordinator?
+    private(set) var canShowLiveActivity = false
+    var showsLiveActivity = false {
+        didSet {
+            if !showsLiveActivity { liveActivity?.disable() }
+        }
+    }
 
     init?(sport: Sport, access: DirectionRecordingAccess) {
         guard sport != .strength, access.isCurrent() else { return nil }
@@ -90,7 +97,19 @@ final class DirectionLiveRecording: Identifiable {
         #else
         store = env.activities
         #endif
-        if env.isLive && !AppLauncher.isUnitTestHost { location.session = self }
+        guard env.isLive, !AppLauncher.isUnitTestHost else { return }
+        location.session = self
+        guard let registry = OutdoorActivityRegistry.live(in: env) else { return }
+        liveActivity = OutdoorActivityCoordinator(recorder: recorder, clock: env.clock, registry: registry, permitted: { [weak self] in
+            guard let self else { return false }
+            return self.showsLiveActivity && self.canShowLiveActivity && self.isCurrent && !self.access.env.isDemo
+        }, availability: { [weak self] enabled in
+            self?.canShowLiveActivity = enabled
+            if !enabled { self?.showsLiveActivity = false }
+        })
+        recorder.onRecordingChange = { [weak self] date in
+            self?.liveActivity?.recordingChanged(at: date)
+        }
     }
 
     var isCurrent: Bool {
@@ -108,6 +127,11 @@ final class DirectionLiveRecording: Identifiable {
 
     func close() {
         store = nil
+        recorder.onRecordingChange = nil
+        liveActivity?.end()
+        liveActivity = nil
+        showsLiveActivity = false
+        canShowLiveActivity = false
         recorder.reset()
     }
 
@@ -157,7 +181,9 @@ struct DirectionRecordingHost: View {
         let current = presented === session && session.isCurrent
         ZStack {
             if current {
-                DirectionRecordingPage(recorder: session.recorder, sport: session.sport, save: { end, snapshot, gps in
+                DirectionRecordingPage(recorder: session.recorder, sport: session.sport,
+                                       showsLiveActivity: session.canShowLiveActivity ? Bindable(session).showsLiveActivity : nil,
+                                       save: { end, snapshot, gps in
                     guard presented === session else { return false }
                     return session.save(endedAt: end, snapshot: snapshot, gps: gps)
                 }, close: close)

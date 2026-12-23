@@ -6,6 +6,7 @@ struct DirectionRecordingInput {
     let title: (Locale) -> String
     let hasGPS: Bool
     let usesSpeed: Bool
+    var showsLiveActivity: Binding<Bool>?
     let startedAt: () -> Date?
     let paused: () -> Bool
     let reading: (Date) -> DirectionRecordingReading?

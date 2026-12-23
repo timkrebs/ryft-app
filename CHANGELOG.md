@@ -19,6 +19,7 @@ Store "What's New".
 - A discarded workout that already reached your account is deleted there too. This still happens if you discard it offline straight after updating, or if your session expires before the deletion goes through: it waits until you log in to the same account again.
 
 ### Added
+- In Direction, preview a first week before signing in, set up your profile one answer at a time and choose a data source or continue without a watch. Outdoor recordings can show a Live Activity when available.
 - Direction (behind `app.design_direction`): every Profile page shows your own values and works; RYFT Age shows the platform's estimate with its locked, limited and unavailable states; What's new opens once on Today after an update; Fuel and RYFT Plus are visible and say "Coming soon". Report a problem and Request a feature open the feedback form, and Share sync log copies the sync details. Also, in every design: a body or notification setting saved just before a newer read of your profile no longer overwrites it, and RYFT Age stays off when the server doesn't send its flag.
 - Once it reaches your account, meal photo logging learns from your corrections and marks a food you picked before as "Your usual". Turn learning off or delete what RYFT remembers in Profile → Privacy and data.
 - With Hydration enabled, write a drink link to a sticker during setup or from its editor. RYFT asks before overwriting a sticker that holds a different drink link or other content.

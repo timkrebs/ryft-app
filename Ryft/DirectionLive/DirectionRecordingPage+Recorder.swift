@@ -2,13 +2,15 @@ import SwiftUI
 
 /// The only boundary between the recording screen and the app's in-memory recorder.
 extension DirectionRecordingPage {
-    init(recorder: ActivityRouteRecorder, sport: Sport, save: @escaping (Date, TrackSnapshot, Bool) -> Bool, close: @escaping () -> Void) {
+    init(recorder: ActivityRouteRecorder, sport: Sport, showsLiveActivity: Binding<Bool>? = nil,
+         save: @escaping (Date, TrackSnapshot, Bool) -> Bool, close: @escaping () -> Void) {
         self.init(input: DirectionRecordingInput(
             title: { locale in
                 DirectionLiveTrain.activity(sport, locale: locale, changingSport: true).formattedTitle ?? sport.name
             },
             hasGPS: sport.hasGPS,
             usesSpeed: sport.paceStyle == .speed,
+            showsLiveActivity: showsLiveActivity,
             startedAt: { recorder.startedAt },
             paused: { recorder.paused },
             reading: { date in

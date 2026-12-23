@@ -30,7 +30,7 @@ struct DirectionDisclosure<Content: View>: View {
                 let reduceMotion = motion.reduceMotion
                 let opening = !expanded.wrappedValue
                 revealRequested = opening && scroll != nil
-                withAnimation(reduceMotion ? nil : DirectionMotion.collapse) { expanded.wrappedValue = opening }
+                withAnimation(reduceMotion ? nil : DirectionMotion.Week.followUp(reduceMotion: false)) { expanded.wrappedValue = opening }
             } label: {
                 DirectionCard {
                     HStack(spacing: DirectionSurfaceMetrics.iconGap) {
@@ -63,7 +63,7 @@ struct DirectionDisclosure<Content: View>: View {
                 revealRequested = false
                 // No anchor: move only enough to reveal the group, keeping the row in view.
                 let reduceMotion = motion.reduceMotion
-                withAnimation(reduceMotion ? nil : DirectionMotion.collapse) { scroll.scrollTo(identifier) }
+                withAnimation(reduceMotion ? nil : DirectionMotion.Week.followUp(reduceMotion: false)) { scroll.scrollTo(identifier) }
             }
         }
         .onDisappear { revealRequested = false }

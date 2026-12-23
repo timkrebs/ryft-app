@@ -72,6 +72,7 @@ struct DirectionDirectConnection {
         var canDisconnect = false
         /// Refresh and Disconnect can run now: online, and nothing else in flight.
         var manageEnabled = false
+        var readings: Set<DirectionWearReading> = [.sleep, .hrv]
         /// Why the last step didn't go through, or why the next one can't start.
         var failure: String?
     }
@@ -185,9 +186,11 @@ struct DirectionDirectConnectionRows: View {
     }
 
     private var dataCard: some View {
-        DirectionGatePage(title: Text("connect_garmin_directly", tableName: "Direction"),
-                          lead: Text("connect_garmin_lead", tableName: "Direction"), header: .init(isSheet: true)) {
-            DirectionOnboardingRows(items: DirectionOnboardingCopy.directDataRows(locale: locale, suunto: false))
+        let complete = summary.readings.isSuperset(of: [.sleep, .hrv])
+        return DirectionGatePage(title: Text("connect_garmin_directly", tableName: "Direction"),
+                                 lead: Text(complete ? "connect_garmin_lead" : "sign_in_at_garmin_note", tableName: "Direction"),
+                                 header: .init(isSheet: true)) {
+            DirectionOnboardingRows(items: DirectionOnboardingCopy.directDataRows(locale: locale, suunto: false, readings: summary.readings))
             DirectionGateButton(title: Text(copy.connect, tableName: "Direction")) {
                 guard reviewing, summary.primaryEnabled else { return }
                 approved = summary.primary
@@ -224,7 +227,7 @@ struct DirectionDirectConnectionRows: View {
     private var manageRow: some View {
         Button {
             let reduceMotion = motion.reduceMotion
-            withAnimation(reduceMotion ? nil : DirectionMotion.collapse) { managing.toggle() }
+            withAnimation(reduceMotion ? nil : DirectionMotion.Week.followUp(reduceMotion: false)) { managing.toggle() }
         } label: {
             HStack(spacing: DirectionSurfaceMetrics.valueChevronGap) {
                 Text("direct_manage", tableName: "Direction").directionText(.bodyLMedium)

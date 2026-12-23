@@ -1,11 +1,21 @@
 import SwiftUI
 
+/// Only the live link responds. Its reading and navigation keep their own timing.
+private struct DirectionFocusPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.88 : 1)
+            .directionSelectionStep(configuration.isPressed)
+    }
+}
+
 /// The scroll content of 116:494 and its state variants. The shell owns the scroll view so tabs keep their positions.
 struct DirectionToday: View {
     static let strainRoute: DirectionRoute = .trainLoad
 
     @Environment(\.locale) private var locale
     @Environment(\.directionOpen) private var open
+    @Environment(\.directionDetailBackdrop) private var backdrop
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var minimumTileHeight = DirectionTodayMetrics.scoreHeight
@@ -116,6 +126,7 @@ struct DirectionToday: View {
                     DirectionScoreSource(route: .effort) { activate in
                         DirectionSettingsRow("live_effort", accessory: .chevron { activate() })
                             .accessibilityIdentifier("direction.today.effort")
+                            .accessibilityHidden(backdrop)
                     }
                 }
             }
@@ -197,7 +208,8 @@ struct DirectionToday: View {
                 }
                 if let openFocus {
                     Button { openFocus(metric) } label: { focusRow(metric, reading: liveFocus?.reading).contentShape(Rectangle()) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(DirectionFocusPress())
+                        .accessibilityHidden(backdrop)
                         .accessibilityIdentifier("direction.today.focus." + metric.rawValue)
                 } else {
                     focusRow(metric, reading: liveFocus?.reading).accessibilityIdentifier("direction.today.focus." + metric.rawValue)

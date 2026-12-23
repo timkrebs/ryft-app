@@ -167,6 +167,7 @@ extension DirectionLiveDirectConnection {
         summary.manageEnabled = facts.online && idle
         summary.failure = failure
         if facts.enabled, facts.served, acceptsLink(row) {
+            summary.readings = DirectionLiveWearDirect.readings(row.offer?.provides ?? [])
             summary.primary = row.connection == nil ? .connect : .reconnect
             summary.primaryEnabled = facts.online && facts.gate == nil && idle
             if facts.online, summary.failure == nil { summary.failure = gateMessage(facts.gate) }
