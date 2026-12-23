@@ -67,7 +67,7 @@ struct DirectionRecordingPageTests {
             try await tap("timer", window)
             try await tap("finish", window)
             try await tap("discard", window, sheet: true)
-            func dialog() -> UIAlertController? {
+            @MainActor func dialog() -> UIAlertController? {
                 var top = window.window.rootViewController
                 while let next = top?.presentedViewController { top = next }
                 return top as? UIAlertController
