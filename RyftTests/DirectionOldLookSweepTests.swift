@@ -252,6 +252,8 @@ struct DirectionOldLookSweepTests {
         .direction(.gate, "DirectionOnboardingRoute.connected", "DirectionLiveMilestone"),
         .direction(.gate, "DirectionOnboardingRoute.notifications", "DirectionLiveNotifications"),
         .direction(.gate, "DirectionOnboardingRoute.allSet", "DirectionLiveMilestone"),
+        .direction(.push, "DirectionSignInRoute.companion", "CompanionChoice", debug: true, note: "Opt-in new user preview"),
+        .direction(.sheet, "Demo companion", "CompanionPanel", debug: true, note: "Demo or Preview only"),
         .direction(.push, "DirectionSignInRoute.preview", "DirectionPreviewView"),
         .direction(.push, "DirectionSignInRoute.account", "DirectionOnboardingFrame"),
         .direction(.gate, "DirectionPreviewStage.goal", "DirectionPreviewView"),
