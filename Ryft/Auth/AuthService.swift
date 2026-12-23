@@ -867,6 +867,12 @@ final class AuthService {
     /// Log out: drops the session, cached responses, HealthKit anchors and
     /// per-user defaults, so another account on this phone starts from scratch.
     func signOut(reason: SignOutReason = .user) async {
+        _ = await signOut(reason: reason, beforeWipe: { true })
+    }
+
+    /// Profile can veto a user logout after push unregister. Keep the final check synchronous with
+    /// the first irreversible step. Expiry and account deletion never depend on a UI confirmation.
+    func signOut(reason: SignOutReason, beforeWipe: @MainActor () -> Bool) async -> Bool {
         // Still authorised: let the app clean up remotely (the push registration).
         // An expired session can't; a deleted account took everything with it.
         // `isLeaving` from here until the session is gone (or this gives up), not only until the push deregistration
@@ -877,7 +883,7 @@ final class AuthService {
         if userLeaves {
             let generation = accountChanges
             await beforeSignOut?()
-            guard generation == accountChanges else { return }
+            guard generation == accountChanges, beforeWipe() else { return false }
         }
         PushRecipient.store(nil, in: recipientDefaults)
         // Leave `signedIn` first, so the SDK's own `.signedOut` event isn't read as an expiry.
@@ -899,6 +905,7 @@ final class AuthService {
         // The SDK drops the local session before calling /logout, so this also works offline.
         try? await client?.signOut()
         apply(nil, reason: reason)
+        return true
     }
 
     /// `isLeaving` turns true, then `onLeaveStart` runs, both before anything is awaited.

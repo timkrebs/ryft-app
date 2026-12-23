@@ -1,5 +1,17 @@
 import SwiftUI
 
+struct DirectionPressStyle: ButtonStyle {
+    @Environment(\.directionQuietMotion) private var quiet
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.88 : 1)
+            .scaleEffect(configuration.isPressed && !quiet && !reduceMotion ? 0.985 : 1)
+            .animation(reduceMotion ? nil : (quiet || configuration.isPressed ? nil : DirectionMotion.select), value: configuration.isPressed)
+    }
+}
+
 struct DirectionActionButton: View {
     let title: Text
     let fill: Color

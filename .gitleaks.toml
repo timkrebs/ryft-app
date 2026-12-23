@@ -1,8 +1,6 @@
-# gitleaks (secret scan on every PR, .github/workflows/security.yml).
-# Extends the default rules. The only allow-listed values are Supabase
-# *publishable* keys (sb_publishable_…), which are public by design (SECURITY.md →
-# What is public on purpose). This allowlist matches the secret itself, not the file,
-# so a service-role or sb_secret_ key in Config/Production.xcconfig is still reported.
+# Gitleaks scans each PR with the default rules (.github/workflows/security.yml).
+# The global exception covers only Supabase publishable keys, which are public
+# by design (SECURITY.md). Service-role and sb_secret_ keys remain in scope.
 [extend]
 useDefault = true
 
@@ -10,3 +8,18 @@ useDefault = true
 description = "Supabase publishable keys, meant to be committed"
 regexTarget = "secret"
 regexes = ['''^sb_publishable_[A-Za-z0-9_-]+$''']
+
+# The Studio generator and its figure tests use these four muscle labels as keys.
+# Both the exact secret value and the repository-relative path must match.
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Four Studio muscle labels in the generated paths and figure tests"
+condition = "AND"
+regexTarget = "secret"
+regexes = ['''^front/(Biceps|Triceps|Obliques|Calves)$''']
+paths = [
+  '''^Ryft/Direction/Screens/Details/MuscleGroups/DirectionStudioPaths\.swift$''',
+  '''^RyftTests/Direction/DirectionStudioFigureTests\.swift$''',
+]

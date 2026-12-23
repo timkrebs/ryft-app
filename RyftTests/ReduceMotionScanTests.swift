@@ -35,6 +35,8 @@ struct ReduceMotionScanTests {
     }
 
     nonisolated static let guarded: [Guarded] = [
+        Guarded(file: "Direction/Screens/Workout/DirectionWorkoutControls.swift", call: ".phaseAnimator(Phase.allCases",
+                reason: "DirectionSetConfirmation removes the animator when motion is reduced or sync fails. Only an unchecked-to-checked edge triggers it."),
         Guarded(file: "DirectionLive/DirectionLiveRoot.swift", call: "withAnimation(slides ? DirectionMotion.bannerChange(reduceMotion: reduceMotion) : nil",
                 reason: "DirectionMotion.bannerChange(reduceMotion:) is nil under Reduce Motion (DirectionSyncLineTests)."),
         Guarded(file: "DirectionLive/DirectionLiveRoot.swift", call: "withAnimation(DirectionMotion.bannerChange(reduceMotion: reduceMotion)",

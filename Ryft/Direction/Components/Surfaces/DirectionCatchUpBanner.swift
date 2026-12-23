@@ -10,6 +10,21 @@ struct DirectionCatchUpData: Equatable {
     }
 }
 
+/// Shell visibility and power policy, plus the system settings for loading views outside the tabs.
+struct DirectionLoadingMotion: DynamicProperty {
+    @Environment(\.directionPageVisible) private var visible
+    @Environment(\.directionDetailBackdrop) private var backdrop
+    @Environment(\.directionLaunchCovered) private var covered
+    @Environment(\.directionQuietMotion) private var quiet
+    @Environment(\.scenePhase) private var scene
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    var paused: Bool {
+        !visible || backdrop || covered || quiet || scene != .active || reduced || voiceOver
+    }
+}
+
 /// The one sync indicator below the page title.
 struct DirectionCatchUpBanner: View {
     static let identifier = "direction.sync.banner"
@@ -22,6 +37,7 @@ struct DirectionCatchUpBanner: View {
     @Environment(\.timeZone) private var timeZone
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var loadingMotion = DirectionLoadingMotion()
 
     init(line: DirectionSyncLine, label: String? = nil, retry: @escaping () -> Void = {}, now: @escaping () -> Date = { .now }) {
         self.line = line
@@ -98,7 +114,8 @@ struct DirectionCatchUpBanner: View {
     }
 
     private var spinner: some View {
-        TimelineView(.animation(paused: reduceMotion)) { context in
+        let reduceMotion = loadingMotion.paused
+        return TimelineView(.animation(paused: reduceMotion)) { context in
             let turn = DirectionSurfaceMetrics.bannerSpinnerTurn
             let elapsed = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: turn)
             Circle().strokeBorder(DirectionColor.hairline, lineWidth: DirectionStroke.icon)

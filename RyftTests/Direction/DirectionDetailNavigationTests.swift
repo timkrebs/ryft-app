@@ -12,6 +12,7 @@ struct DirectionDetailNavigationTests {
             let cases: [(tab: String, cards: [String], heading: String.LocalizationValue, back: String.LocalizationValue)] = [
                 ("today", ["today.briefing"], "recovery", "back"),
                 ("today", ["today.recovery"], "recovery", "back"),
+                ("today", ["today.strain"], "training_load", "back"),
                 ("today", ["today.sleep"], "sleep", "back"),
                 ("health", ["health.sleep"], "sleep", "back"),
                 ("health", ["health.trends"], "ryft_age", "back"),

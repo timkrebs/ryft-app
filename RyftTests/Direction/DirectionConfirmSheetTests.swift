@@ -25,6 +25,8 @@ struct DirectionConfirmSheetTests {
 
     @Test func journalKeepsFailedEditOnCancelAndSwipeThenDiscardsToRequestedDay() async throws {
         let rig = DirectionProfileTestRig(flags: [.designDirection: true])
+        // Exercise an online rejection. An unresolved recovery gate can prevent the PUT.
+        rig.env.recoveryGate = { _ in nil }
         let adapter = DirectionLiveJournal(store: rig.screens.journal, notifications: rig.screens.profileNotifications)
         let model = adapter.makeModel()
         await model.load()
@@ -33,8 +35,11 @@ struct DirectionConfirmSheetTests {
         let draft = model.put
         let day = model.day
         let previous = model.stripDays[1]
-        rig.api.faults["putJournal"] = .init(.status(422, retryAfter: nil), times: 1)
+        rig.api.faults["putJournal"] = .init(.status(422, retryAfter: nil), times: 2)
         try #require(!(await model.save()))
+        try #require(rig.api.count("putJournal") == 1)
+        #expect(model.error == JournalSheetModel.message(for: APIError.http(422, "")))
+        #expect(adapter.store.pending(day) == nil && adapter.store.draft(day)?.entries == draft.entries)
         var finishes: [Bool] = []
         let page = DirectionLiveJournalPage(adapter: adapter, model: model) { model.isCurrent }
             .environment(\.directionFinishEntry) { finishes.append($0) }
@@ -53,10 +58,19 @@ struct DirectionConfirmSheetTests {
             try await window.wait("Dismissed by swipe") { window.presentedView == nil }
             #expect(model.pendingDiscard == nil && model.day == day && model.isDirty && model.put == draft)
 
+            #expect(finishes.isEmpty && rig.api.count("putJournal") == 1)
+            try #require(!(await model.save()))
+            try #require(rig.api.count("putJournal") == 2)
+            #expect(model.error == JournalSheetModel.message(for: APIError.http(422, "")))
+            #expect(model.day == day && model.isDirty && model.put == draft && !model.saved)
+            #expect(adapter.store.pending(day) == nil && adapter.store.draft(day)?.entries == draft.entries)
+
             await model.requestSelect(previous)
             try await choose("Discard", in: window)
             #expect(model.day == previous && !model.isDirty && model.pendingDiscard == nil)
-            #expect(finishes.isEmpty && rig.api.count("putJournal") == 1)
+            #expect(finishes.isEmpty && rig.api.count("putJournal") == 2)
+            #expect(adapter.store.draft(day) == nil && adapter.store.pending(day) == nil)
+            #expect(rig.api.journalPuts[day] == nil)
         }
     }
 

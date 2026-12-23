@@ -222,7 +222,7 @@ struct JournalSheetSafetyTests {
     @Test("Back online, \"You're offline…\" goes; another error stays")
     func offlineErrorClearsOnReconnect() async {
         let f = fixture(online: false)
-        let model = JournalSheetModel(store: f.store)
+        let model = JournalSheetModel(store: f.store, saver: { _, _ in throw JournalStore.JournalError.offline })
         #expect(await model.save() == false)
         #expect(model.error == JournalStore.JournalError.offline.errorDescription)
         model.connectionChanged(online: false)

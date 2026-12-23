@@ -564,12 +564,25 @@ struct ProfileSubpagesHostedTests {
         let state = online ? AppState.preview() : AppState(env: .test(clock: TestClock(now: .now), online: false))
         if !online { state.user = MockData.user }
         let store = journalPreviewStore(state)
-        return (SubpageShotScreen.pushed(state) { JournalSettingsView(store: store) }, store, state.env.api as? MockPlatformAPI)
+        // The general preview helper installs another ScreenModels, replacing the test gate with
+        // unbootstrapped onboarding and adding a second reconnect listener against the same outbox.
+        // Host the same pushed page with one store and the fixture's account and connectivity.
+        let page = NavigationStack(path: .constant([1])) {
+            Color.clear.navigationDestination(for: Int.self) { _ in JournalSettingsView(store: store) }
+        }
+        .environment(\.appEnvironment, state.env)
+        .environment(state)
+        .environment(state.env.auth)
+        .environment(state.env.connectivityMonitor)
+        .toggleStyle(.ryft)
+        .environment(\.locale, Locale(identifier: "en_US"))
+        return (AnyView(page), store, state.env.api as? MockPlatformAPI)
     }
 
     @Test("S3: a delete that fails far down the page shows its notice under the habit's group, on screen; the habit stays")
     func journalFailureBelowTheFold() async throws {
         let (page, store, _) = journalPage(online: false)
+        store.env.recoveryGate = { _ in .gate(.consentRequired) }
         try await host(page) { w in
             try await w.wait("the habits") { w.node("Alcohol") != nil }
             try await w.settle()
@@ -609,23 +622,38 @@ struct ProfileSubpagesHostedTests {
         }
     }
 
-    @Test("S8: offline, a switch goes back and the offline notice shows under its group, not at the page's top")
+    @Test("Journal settings retain an offline switch across relaunch and replay it once")
     func journalOfflineSwitch() async throws {
-        let (page, store, _) = journalPage(online: false)
+        let (page, store, api) = journalPage(online: false)
         try await host(page, height: 1_400) { w in
             try await w.wait("the habits") { w.node("Alcohol") != nil }
             try await w.settle()
             let alcohol = try node(w, "Alcohol", exactly: false)
             #expect(alcohol.activate())
-            let sentence = "You're offline, so this wasn't saved. Try again when you're back online."
-            try await w.wait("the notice") { w.node(sentence, exactly: true) != nil }
+            try await w.wait("the queued switch") { store.behavior(MockJournal.alcohol)?.enabled == false }
+            try await w.wait("pending notice") { w.node("Habit changes saved on this iPhone. Sync pending.", exactly: true) != nil }
+            #expect(api?.count("patchBehaviors") == 0)
+            let reopened = JournalStore(env: store.env)
+            #expect(reopened.behavior(MockJournal.alcohol)?.enabled == false)
+            store.env.connectivityMonitor.update(true)
+            await reopened.flush()
+            #expect(api?.count("patchBehaviors") == 1 && !reopened.hasQueuedHabits)
+        }
+    }
+
+    @Test("An offline habit deletion queues only after confirmation")
+    func journalOfflineDelete() async throws {
+        let (page, store, api) = journalPage(online: false)
+        try await host(page, height: 1_400) { w in
+            try await w.wait("the trash") { w.node("Delete Late screen meeting", exactly: true) != nil }
             try await w.settle()
-            let after = try node(w, "Alcohol", exactly: false)
-            #expect(after.value == alcohol.value && store.behavior(MockJournal.alcohol)?.enabled == true, "back as it was")
-            let notice = try node(w, sentence), last = try node(w, "Last caffeine", exactly: false), sleep = try node(w, "Sleep")
-            // A list row's frame: the notice's row starts where the last habit's ends.
-            #expect(notice.frame.minY >= last.frame.maxY - 0.5 && notice.frame.maxY <= sleep.frame.minY + 0.5,
-                    "under Substances: \(notice.frame), \(last.frame), \(sleep.frame)")
+            #expect(!store.hasQueuedHabits)
+            try await deleteOwnHabit(w)
+            try await w.wait("offline deletion") { store.behavior(MockJournal.meeting) == nil }
+            #expect(store.hasQueuedHabits && api?.count("deleteBehavior") == 0)
+            store.env.connectivityMonitor.update(true)
+            await store.flush()
+            #expect(api?.count("deleteBehavior") == 1 && !store.hasQueuedHabits)
         }
     }
 
@@ -792,15 +820,18 @@ struct ProfileSubpagesHostedTests {
     func journalSheetOfflinePill(_ demo: Bool) async throws {
         let state = demo ? AppState.preview(online: false) : AppState(env: .test(clock: TestClock(now: .now), online: false))
         #expect(state.isDemo == demo && !state.env.connectivity.isOnline)
+        let gate = state.env.recoveryGate
         let sheet = AnyView(JournalSheet(model: JournalSheetModel(store: journalPreviewStore(state)))
             .previewEnvironment(state).environment(\.locale, Locale(identifier: "en_US")))
+        // The preview installs onboarding without running its launch check. Restore the fixture's confirmed gate.
+        state.env.recoveryGate = gate
         try await host(sheet, height: 1_400) { w in
             try await w.wait("the sheet") { w.node("Close", exactly: true) != nil }
             try await w.settle()
-            // PR 6 B's pill (`JournalOfflinePill`): saving needs the network, so it says so.
+            // The account can save a confirmed answer locally. Demo is always online.
             let pill = w.nodes().first { $0.identifier == "journal.offlinePill" }
             #expect((pill != nil) == !demo, "\(w.nodes().map(\.label))")
-            #expect(pill.map { $0.label == "Offline. You can save once you're back online." } ?? true, "\(pill?.label ?? "")")
+            #expect(pill.map { $0.label == "Offline. Your answers are saved on this phone." } ?? true, "\(pill?.label ?? "")")
         }
     }
 

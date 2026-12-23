@@ -63,7 +63,7 @@ struct DirectionWorkout: View {
                 .animation(DirectionMotion.workoutChange(reduceMotion: reduceMotion), value: summary != nil)
                 .animation(DirectionMotion.workoutChange(reduceMotion: reduceMotion), value: data.rest != nil)
                 .animation(DirectionMotion.workoutChange(reduceMotion: reduceMotion), value: data.checked)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.20), value: data.timed?.paused)
+                .animation(reduceMotion ? nil : DirectionMotion.overlay, value: data.timed?.paused)
             }
         }
         .directionCoverSurface()
@@ -119,7 +119,7 @@ struct DirectionWorkout: View {
                         .background(DirectionColor.cloud)
                 }
             }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.28), value: data.focus != nil)
+            .animation(reduceMotion ? nil : DirectionMotion.presentation, value: data.focus != nil)
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: DirectionSurfaceMetrics.syncBannerDuration), value: confirmation?.id)
     }
@@ -187,7 +187,7 @@ struct DirectionWorkout: View {
             .onGeometryChange(for: CardLayout.self) { CardLayout(id: exercise.id, frame: $0.frame(in: .global)) } action: { layout in
                 guard reveal == layout.id else { return }
                 reveal = nil
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) { proxy.scrollTo(Self.cardAnchor, anchor: .top) }
+                withAnimation(reduceMotion ? nil : DirectionMotion.presentation) { proxy.scrollTo(Self.cardAnchor, anchor: .top) }
             }
             .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { drag in
                 guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
@@ -516,7 +516,7 @@ struct DirectionWorkout: View {
             }
             actions.picker()
         }
-        let slide: Animation? = reduceMotion ? nil : .easeOut(duration: 0.30)
+        let slide: Animation? = reduceMotion ? nil : DirectionMotion.workoutSlide
         withAnimation(moving ? slide : DirectionMotion.workoutChange(reduceMotion: reduceMotion)) { sheet = item }
     }
 }

@@ -79,7 +79,7 @@ struct DirectionTodaySleep: View {
             } else if night.stages.isEmpty {
                 emptyChart
             } else {
-                stages
+                stages.directionScoreReveal(.sleep, measured: night.score != nil, plot: true)
             }
         }
     }

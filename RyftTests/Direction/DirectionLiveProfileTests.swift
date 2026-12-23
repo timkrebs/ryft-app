@@ -802,11 +802,19 @@ final class DirectionProfileTestRig {
     let state: AppState
     let screens: ScreenModels
     let train: TrainCoordinator
+    /// Train runs on the rig's own store instead of the process-wide preview store (`init`).
+    let ownTrain: Bool
 
     /// `relaunching`: the app started again after `previous`. The platform, the clock, the defaults and the store are
     /// `previous`'s; the environment, the state and the screens (everything held in memory) are new.
+    ///
+    /// `ownTrain`: Train's outbox and library on this rig's store. The preview store (`TrainPreview`) is one per test
+    /// process and keeps what another suite left in it; a workout in progress there is listed by every later rig's
+    /// log-out confirmation (D1), so tests of that confirmation ask for their own. A relaunch keeps the first rig's choice.
     init(flags: [FeatureFlag: Bool] = [:], analyticsSink: AnalyticsSink = NoopAnalyticsSink(), welcomeOpen: Bool = false,
-         provider: String = "apple", relaunching previous: DirectionProfileTestRig? = nil) {
+         provider: String = "apple", ownTrain: Bool = false, relaunching previous: DirectionProfileTestRig? = nil) {
+        let isolated = previous?.ownTrain ?? ownTrain
+        self.ownTrain = isolated
         session = .preview(id: MockData.user.id, email: "a@example.test", provider: provider)
         if let previous {
             api = previous.api
@@ -830,9 +838,14 @@ final class DirectionProfileTestRig {
         state = AppState(env: env)
         let sync = SyncService(env: env)
         let coordinator = SyncCoordinator(steps: LiveSyncSteps(state: state, sync: sync), clock: clock)
-        train = TrainCoordinator(sync: TrainPreview.sync, library: TrainPreview.library, liveActivities: false)
+        if isolated {
+            let outbox = TrainSyncService.preview(store: store)
+            train = TrainCoordinator(sync: outbox, library: TrainLibrary.preview(store: store, outbox: outbox), liveActivities: false)
+        } else {
+            train = TrainCoordinator(sync: TrainPreview.sync, library: TrainPreview.library, liveActivities: false)
+        }
         screens = ScreenModels(state: state, sync: sync, coordinator: coordinator, store: store,
-                               library: TrainPreview.library, apiStatus: status, train: train)
+                               library: train.library, apiStatus: status, train: train)
         state.bindAccountHooks(auth, apiStatus: status)
         if !welcomeOpen {
             env.settings.closeDirectionWelcome(account: "demo")

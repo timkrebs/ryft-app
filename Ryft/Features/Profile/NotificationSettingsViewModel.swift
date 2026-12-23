@@ -27,9 +27,12 @@ final class NotificationSettingsViewModel {
     private let retainsFailedEdits: Bool
 
     /// New server preferences supply the base while outstanding edits cover only the fields they change.
+    private var outbox: ProfileOutbox { ProfileOutbox.box(in: state) }
+
     var prefs: NotificationPrefs {
         guard observedFor.isCurrent(in: state.env) else { return state.user?.notifications ?? .allOn }
-        return pendingPatches.keys.sorted().reduce(confirmed) { prefs, number in
+        let local = outbox.pending.reduce(confirmed) { $1.notification?.overlay(on: $0) ?? $0 }
+        return pendingPatches.keys.sorted().reduce(local) { prefs, number in
             pendingPatches[number]?.overlay(on: prefs) ?? prefs
         }
     }
@@ -314,6 +317,17 @@ final class NotificationSettingsViewModel {
 
     private func save(_ patch: NotificationPatch) async {
         adoptUserPrefs()
+        if let edit = ProfileChange(patch), outbox.shouldQueue(edit.field) {
+            if outbox.enqueue(edit) {
+                // A suspended older turn must not re-enqueue itself over this newer intent.
+                pendingPatches = pendingPatches.filter { ProfileChange($0.value)?.field != edit.field }
+                clearFailure(changing: patch)
+            } else {
+                let reason: SettingsWriteFailure = state.env.connectivity.isOnline ? .refused : .offline
+                recordFailure(NotificationSettingsFailure(reason, quietHours: patch.quietHours != nil), patch: patch)
+            }
+            return
+        }
         // Offline nothing is sent: the change says so at once, instead of waiting for a network that isn't there.
         guard state.isDemo || state.env.connectivity.isOnline else {
             recordFailure(NotificationSettingsFailure(.offline, quietHours: patch.quietHours != nil), patch: patch)
@@ -344,7 +358,13 @@ final class NotificationSettingsViewModel {
     private func send(_ patch: NotificationPatch, mine: Int, binding: AccountBinding, api: PlatformAPI) async {
         // Its turn came after a sign-out, another account or the Demo data switch: never sent, to anyone.
         guard binding.isCurrent(in: state.env) else { return }
-        guard !Task.isCancelled else {
+        guard !Task.isCancelled, pendingPatches[mine] != nil else {
+            pendingPatches[mine] = nil
+            return
+        }
+        let userAtTap = state.user
+        let withdrawal = state.env.consent.withdrawalRevision
+        if let edit = ProfileChange(patch), outbox.shouldQueue(edit.field), outbox.enqueue(edit) {
             pendingPatches[mine] = nil
             return
         }
@@ -398,7 +418,10 @@ final class NotificationSettingsViewModel {
             // It may have saved (no answer, an unreadable answer), or RYFT had a problem (5xx), the latest save or not: the
             // cached user is marked, so the next refresh asks (as the editors do), even offline.
             if failed.kind.rereads { mayHaveSaved() }
-            pendingPatches[mine] = nil
+            guard pendingPatches.removeValue(forKey: mine) != nil else { return }
+            if !binding.demo, failed.kind == .offline || failed.kind == .noAnswer,
+               let userAtTap, withdrawal == state.env.consent.withdrawalRevision, let edit = ProfileChange(patch),
+               outbox.enqueue(edit, begun: userAtTap) { return }
             guard mine == saves else { return }
             recordFailure(failed, patch: patch)
             // A `422` for a category: the account may no longer be served it (`COACH_GUARDRAIL` after the flag went off while

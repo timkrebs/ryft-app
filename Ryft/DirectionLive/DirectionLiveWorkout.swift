@@ -6,6 +6,7 @@ struct DirectionLiveWorkout: View {
 
     private let controller: SessionController
     private let ownsAccount: (AppEnvironment) -> Bool
+    private let athlete: DirectionLiveAthlete
     @Environment(\.appEnvironment) private var env
     @Environment(\.locale) private var locale
     @Environment(AppState.self) private var state
@@ -23,6 +24,7 @@ struct DirectionLiveWorkout: View {
     init(controller: SessionController, owner: AccountBinding) {
         self.controller = controller
         ownsAccount = { owner.isCurrent(in: $0) }
+        athlete = DirectionLiveAthlete(owner: owner)
     }
 
     var body: some View {
@@ -39,6 +41,7 @@ struct DirectionLiveWorkout: View {
                         .transition(.opacity)
                 }
             }
+            .modifier(athlete)
             .modifier(KeepsScreenAwake())
             .analyticsScreen(.trainSession)
             .sensoryFeedback(.impact(weight: .medium), trigger: controller.setsChecked)
@@ -135,7 +138,7 @@ struct DirectionLiveWorkout: View {
     }
 
     private func closeEffort() {
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) { showsEffort = false }
+        withAnimation(reduceMotion ? nil : DirectionMotion.presentation) { showsEffort = false }
     }
 
     private func catalog(_ model: DirectionWorkoutAdapter) -> DirectionWorkoutCatalog {
@@ -175,7 +178,7 @@ struct DirectionLiveWorkout: View {
         if effort?.isVisible == true, effort?.workoutID == effortWorkoutID {
             actions.effort = {
                 guard isCurrent else { return }
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) { showsEffort = true }
+                withAnimation(reduceMotion ? nil : DirectionMotion.presentation) { showsEffort = true }
             }
         }
         actions.health = { on in
@@ -247,7 +250,13 @@ struct DirectionWorkoutAdapter {
                                         notes: exercise.notes, restSeconds: exercise.restSec,
                                         showsWeight: exercise.loadType == .weight || exercise.loadType == .bodyweight,
                                         lastWeight: last?.weightKg, lastReps: last?.reps, sets: sets, canReplace: controller.canReplace(exercise),
-                                        canChangePlan: controller.planChangeOption(for: exercise)?.isAvailable == true)
+                                        canChangePlan: controller.planChangeOption(for: exercise)?.isAvailable == true,
+                                        target: catalogEntry.flatMap { entry in
+                                            entry.primaryMuscles.first.map { muscle in
+                                                DirectionExerciseTarget(name: muscleName(muscle), region: muscle.rawValue,
+                                                                        slug: entry.slug, custom: entry.isCustom)
+                                            }
+                                        })
     }
 
     var syncState: DirectionWorkoutSync {
@@ -595,4 +604,31 @@ func directionWorkoutTitle(_ storedTitle: String, planDayID: UUID?, locale: Loca
         return DirectionWorkoutFormat.text("workout_title", locale: locale)
     }
     return storedTitle
+}
+
+/// The workout cover is presented outside the live tabs, so both roots read the same saved profile.
+struct DirectionLiveAthlete: ViewModifier {
+    private let resolve: (AppState) -> DirectionAthlete
+    @Environment(AppState.self) private var state
+
+    init(owner: AccountBinding) {
+        resolve = { Self.figure(state: $0, owner: owner) }
+    }
+
+    func body(content: Content) -> some View {
+        content.environment(\.directionAthlete, resolve(state))
+    }
+
+    static func figure(state: AppState, owner: AccountBinding) -> DirectionAthlete {
+        let env = state.env
+        guard owner.isCurrent(in: env), env.reads.ownsRecord,
+              !env.auth.isLeaving, !env.auth.isDeletingAccount,
+              let user = state.user,
+              owner.demo || (env.auth.isSignedIn && owner.account == user.id.uuidString) else { return .neutral }
+        switch user.sex {
+        case .female: return .female
+        case .male: return .male
+        case .unspecified, nil: return .neutral
+        }
+    }
 }

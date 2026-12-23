@@ -32,8 +32,9 @@ extension DirectionLiveProfile {
         } else {
             nil
         }
+        let fields = Set(NotificationCategory.allCases.map { ProfileChange.Field.category($0.rawValue) }).union([.quiet])
         return DirectionProfileNotifications(categories: categories, windDown: reminder(owner), saving: notifications.saving,
-                                             permission: notificationPermission(owner), note: note,
+                                             permission: notificationPermission(owner), note: outbox.note(fields, locale: locale) ?? note,
                                              failure: notifications.draftFailure?.message, retry: retry,
                                              load: { if isCurrent(owner) { await notifications.load() } })
     }

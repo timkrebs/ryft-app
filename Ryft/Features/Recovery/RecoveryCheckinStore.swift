@@ -23,6 +23,10 @@ final class RecoveryCheckinStore {
         /// outboxes written before #180 r3). A relaunch keeps a draft for a day being erased only when it matches.
         var erasure: String? = nil
 
+        // Legacy drafts are readable in their original session but cannot prove ownership at expiry.
+        var account: String? = nil
+        var withdrawalRevision: Int? = nil
+
         var origin: Origin { Origin(revision: basis, ours: [body] + (dispatched ?? [])) }
     }
 
@@ -56,6 +60,7 @@ final class RecoveryCheckinStore {
 
     static let statusKey = "recovery.status"
     static let pendingKey = "recovery.pending"
+    static let parkedPrefix = "recovery.parked."
     /// Where the days whose erasure `account` asked for on this iPhone and RYFT hasn't confirmed yet wait
     /// (`delete(date:scope:)`), oldest first: `env.defaults`, per account, outside the store the sign-out wipe empties,
     /// as the consent withdrawal's record (`ConsentState.withdrawalKey`). They outlive a sign-out and a session expiry and
@@ -226,6 +231,7 @@ final class RecoveryCheckinStore {
         let owner = self.owner
         guard env.isDemo || env.auth.isSignedIn else { throw CancellationError() }
         restore()
+        guard restored else { throw RecoveryWriteError.notStored }
         let previous = pending.first { $0.date == date }
         if scope == .draftOnlyHere, !isSending, let previous, previous.basis == nil, previous.dispatched?.isEmpty != false,
            !deletes.contains(date), cachedCheckinDate != date {
@@ -494,6 +500,11 @@ final class RecoveryCheckinStore {
         status = env.accountDocuments?.document(RecoveryStatus.self, key: Self.statusKey)
     }
 
+    func restoreOffline() {
+        restore()
+        discardHeldDrafts()
+    }
+
     private func restore() {
         guard !restored else { return }
         restoreCachedStatus()
@@ -508,13 +519,25 @@ final class RecoveryCheckinStore {
             persistDeletes()
         }
         guard let disk = env.accountDocuments else { return }
-        pending = disk.document([Pending].self, key: Self.pendingKey) ?? []
+        let account = env.auth.accountID
+        if let account, env.auth.isSignedIn, !env.auth.isLeaving, !env.auth.isDeletingAccount {
+            guard (disk as? TrainStore)?.resumeCheckins(for: account, now: now) != false else {
+                restored = false
+                return
+            }
+        }
+        let stored = disk.document([Pending].self, key: Self.pendingKey) ?? []
+        let revision = env.consent.withdrawalRevision
+        pending = stored.filter {
+            $0.account == nil || ($0.account == account && ($0.withdrawalRevision ?? 0) == revision)
+        }
+        let removedWithdrawn = stored.contains { $0.account == account && ($0.withdrawalRevision ?? 0) != revision }
         skippedDate = disk.document(String.self, key: Self.skippedKey)
         // A draft for a day being erased stays only when it was staged after that very erasure. Any other is one the
         // erasure took, on disk still because the app ended between the two writes (`delete`): it goes now, before
         // the erasure can be confirmed and its day replayed. A draft from before #180 r3 has no token and goes too.
         let erased = pending.filter { deletes.contains($0.date) && ($0.erasure == nil || $0.erasure != erasures[$0.date]) }
-        guard !erased.isEmpty else { return }
+        guard removedWithdrawn || !erased.isEmpty else { return }
         pending.removeAll { erased.contains($0) }
         persistPending()
     }
@@ -556,6 +579,7 @@ final class RecoveryCheckinStore {
         defer { if owns(owner) { loadTask = nil } }
         guard owns(owner), enabled, !Task.isCancelled else { return }
         restore()
+        guard restored else { return }
         // Expiry waits for a fresh account day (after the read below): this phone's date may not be the account's,
         // and offline nothing says which days RYFT still takes.
         guard online else { return }
@@ -624,6 +648,7 @@ final class RecoveryCheckinStore {
               interactive: Bool = false, whileAllowed: (@MainActor @Sendable () -> Bool)? = nil) async throws -> SaveResult {
         guard owns(owner), enabled, availability != .notLive, !isSending else { throw CancellationError() }
         restore()
+        guard restored else { throw RecoveryWriteError.notStored }
         if interactive, !(offersSheet && isEditableDay(date)) { throw RecoveryWriteError.dayChanged }
 
         isSending = true
@@ -650,7 +675,7 @@ final class RecoveryCheckinStore {
         // Staged after the day's open erasure, if any: a relaunch keeps it (`restore`).
         let entry = Pending(date: date, body: body, basis: origin.revision,
                             dispatched: Self.unconfirmed(origin.ours + (previous?.dispatched ?? [])),
-                            erasure: erasures[date])
+                            erasure: erasures[date], account: owner.binding.account, withdrawalRevision: env.consent.withdrawalRevision)
         guard stage(entry) else {
             unstage(date, restoring: previous)
             throw RecoveryWriteError.notStored
@@ -884,7 +909,8 @@ final class RecoveryCheckinStore {
     /// `entry` once a read confirmed RYFT holds its basis (or one of this phone's bodies) at `revision`: that is the
     /// basis now, and only this body's outcome is open.
     private static func confirmed(_ entry: Pending, revision: Date?) -> Pending {
-        Pending(date: entry.date, body: entry.body, basis: revision, dispatched: [entry.body], erasure: entry.erasure)
+        Pending(date: entry.date, body: entry.body, basis: revision, dispatched: [entry.body],
+                erasure: entry.erasure, account: entry.account, withdrawalRevision: entry.withdrawalRevision)
     }
 
     private static func matches(_ server: RecoveryCheckin, _ body: RecoveryCheckinPut) -> Bool {

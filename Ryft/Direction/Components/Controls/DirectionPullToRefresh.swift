@@ -11,7 +11,15 @@ enum DirectionRefreshSource: Equatable {
 /// The live adapter calls `started` only when it admits the refresh.
 typealias DirectionRefreshAction = @MainActor (DirectionRefreshTarget, DirectionRefreshSource, @MainActor () -> Void) async -> Void
 
+/// One instance per scroll view. Only the wordmark stroke observes the changing fraction.
+@MainActor
+@Observable
+final class DirectionPullProgress {
+    var fraction: CGFloat = 0
+}
+
 extension EnvironmentValues {
+    @Entry var directionPullProgress: DirectionPullProgress?
     @Entry var directionRefresh: DirectionRefreshAction?
     /// The pull that owns this page's system spinner: set by `directionPullToRefresh` for the scroll's content, and by a
     /// page whose banner sits beside its scroll view. The banner hides its routine "Updating" only on that page.
@@ -60,11 +68,16 @@ struct DirectionPullToRefresh: ViewModifier {
     #endif
     @State private var gate = DirectionPullGate()
     @State private var requesting = false
+    @Environment(\.directionQuietMotion) private var quiet
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dragging = false
+    @State private var progress = DirectionPullProgress()
     @State private var haptic = 0
     let target: DirectionRefreshTarget?
 
     func body(content: Content) -> some View {
         if let refresh, let target {
+            let showsStroke = !quiet && !reduceMotion && (target == .today || target == .health || target == .train)
             content
                 .environment(\.directionPullTarget, target)
                 .environment(\.directionRefreshNow, DirectionRefreshNow {
@@ -72,7 +85,20 @@ struct DirectionPullToRefresh: ViewModifier {
                     Task { await request(refresh, target: target, source: .accessibility) }
                 })
                 .scrollBounceBehavior(.always, axes: .vertical)
-                .onScrollPhaseChange { _, phase in gate.update(phase) }
+                .environment(\.directionPullProgress, showsStroke ? progress : nil)
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    guard showsStroke else { return 0 }
+                    return Self.fraction(offset: geometry.contentOffset.y, top: geometry.contentInsets.top)
+                } action: { _, fraction in
+                    if dragging { progress.fraction = fraction }
+                }
+                .onScrollPhaseChange { _, phase in
+                    gate.update(phase)
+                    dragging = phase == .interacting
+                    if !dragging, progress.fraction > 0 {
+                        withAnimation(reduceMotion ? nil : DirectionMotion.banner) { progress.fraction = 0 }
+                    }
+                }
                 .refreshable { await request(refresh, target: target, source: .pull) }
                 .sensoryFeedback(.impact(weight: .light), trigger: haptic)
         } else {
@@ -80,19 +106,28 @@ struct DirectionPullToRefresh: ViewModifier {
         }
     }
 
+    static func fraction(offset: CGFloat, top: CGFloat) -> CGFloat {
+        min(1, max(0, (-offset - top).rounded() / 76))
+    }
+
     private func request(_ refresh: DirectionRefreshAction, target: DirectionRefreshTarget, source: DirectionRefreshSource) async {
         guard !requesting else { return }
         requesting = true
         defer { requesting = false }
         if source == .pull {
+            await gate.waitForRelease()
+            guard !Task.isCancelled else { return }
+        }
+        var signalled = false
+        await refresh(target, source) {
+            // A repeated control event can cancel its waiter. Admission still belongs to the original pull.
+            guard source == .pull, !signalled, !quiet, !reduceMotion else { return }
+            signalled = true
             haptic += 1
             #if DEBUG
             hapticProbe?(haptic)
             #endif
-            await gate.waitForRelease()
-            guard !Task.isCancelled else { return }
         }
-        await refresh(target, source) {}
     }
 }
 

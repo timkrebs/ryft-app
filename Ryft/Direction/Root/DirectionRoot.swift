@@ -2,10 +2,6 @@
 #if DEBUG
 import SwiftUI
 
-extension EnvironmentValues {
-    @Entry var directionLaunchCovered = false
-}
-
 struct DirectionRoot: View {
     @Environment(\.directionLaunchCovered) private var covered
     private let launch: DirectionLaunchSequence

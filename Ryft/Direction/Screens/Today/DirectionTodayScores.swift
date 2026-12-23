@@ -67,7 +67,7 @@ struct DirectionTodayScores: View {
                     }
                     .frame(minHeight: DirectionTodayMetrics.barSize.height, alignment: .topLeading)
                 } else if !data.hrvBars.isEmpty {
-                    hrvPlot.accessibilityHidden(true)
+                    hrvPlot.directionScoreReveal(.recovery, measured: data.recovery != nil, plot: true).accessibilityHidden(true)
                 }
                 if data.recovery != nil || data.hrv != nil {
                     HStack(alignment: .firstTextBaseline, spacing: DirectionTodayMetrics.footerGap) {
@@ -84,7 +84,8 @@ struct DirectionTodayScores: View {
                     .padding(.top, DirectionTodayMetrics.footerGap)
                 }
             } else {
-                optimalRange.padding(.top, DirectionTodayMetrics.rangeTop)
+                optimalRange
+                    .padding(.top, DirectionTodayMetrics.rangeTop)
             }
         }
         .padding(.horizontal, DirectionSpacing.controlPadding)
@@ -186,6 +187,7 @@ struct DirectionTodayScores: View {
         .overlay {
             RoundedRectangle(cornerRadius: DirectionControlMetrics.setRadius, style: .circular)
                 .strokeBorder(DirectionTodayMetrics.rangeOutline, lineWidth: DirectionTodayMetrics.rangeStroke)
+                .directionScoreReveal(.strain, measured: data.strain != nil && data.strainTarget != nil)
         }
         .overlay(alignment: .topLeading) {
             if data.strainTarget != nil, prototype {

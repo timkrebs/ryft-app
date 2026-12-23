@@ -424,7 +424,8 @@ struct DirectionLiveHostedTests {
 
     @Test(arguments: [false, true])
     func logOutWarnsAboutAQueuedNightAndOffersSendFirstWhenOnline(online: Bool) async throws {
-        let rig = Rig(authEntry: .legacy, online: online)
+        // Its own Train store: a workout another suite left in the shared preview store would be listed too (D1).
+        let rig = Rig(authEntry: .legacy, online: online, isolatedTrain: true)
         rig.state.user = MockData.user
         rig.env.uploader.gate = { _ in nil }
         // Keep the mock write pending so an online retry can't clear the queue before the prompt.
@@ -2337,24 +2338,64 @@ struct DirectionLiveHostedTests {
         }
     }
 
+    private func selectEffortNine(in window: HostedWindow) async throws {
+        try await tapLive("direction.today.effort", in: window)
+        let scale = "direction.effort.scale"
+        try await window.wait("the saved half step") { Self.liveNode(scale, in: window)?.value?.contains("9.5") == true }
+        try #require(Self.liveNode(scale, in: window)).decrement()
+        try await window.wait("effort 9 is selected") { Self.liveNode(scale, in: window)?.value?.hasPrefix("9 ") == true }
+    }
+
     @Test func effortRetainsTheUnsentChoiceAndCanSaveAfterReconnect() async throws {
+        let rig = Rig(extraFlags: [.recoveryCheckin: true], online: false)
+        rig.env.recoveryGate = { _ in nil }
+        rig.env.consent.isProtectedDataAvailable = { true }
+        DirectionLiveMeasurementTests.seedDay(rig.state)
+        let reads = DirectionLiveMeasurementTests.reads(rig.state)
+        let workout = try #require(reads.workout)
+        // The hosted tabs omit RyftApp's scene and first-frame barrier. Forward the actual path
+        // change to the same shared replay hook without asking the editor to save a second time.
+        rig.env.connectivityMonitor.onChange { [weak screens = rig.screens] online in
+            guard online else { return }
+            Task { await screens?.flushPendingEdits() }
+        }
+        let tabs = DirectionLiveTabs().directionPresented().environment(\.locale, Locale(identifier: "en_US"))
+        try await rig.withWindow(tabs) { window in
+            try await selectEffortNine(in: window)
+            let calls = rig.api.calls
+            try await tapLive("direction.effort.save", in: window)
+            try await window.wait("saving locally closes the effort editor") { window.presentedView == nil }
+            #expect(SessionRPEOutbox.verifiedCount(in: rig.env) == 1)
+            #expect(rig.api.calls == calls)
+            #expect(rig.api.count("putWorkoutRPE") == 0)
+
+            try await tapLive("direction.today.effort", in: window)
+            try await window.wait("the queued rating survives reopening offline") {
+                Self.liveNode("direction.effort.scale", in: window)?.value?.hasPrefix("9 ") == true
+            }
+            #expect(Self.liveNode("direction.effort.error", in: window) == nil)
+            #expect(rig.api.calls == calls)
+            #expect(rig.api.count("putWorkoutRPE") == 0 && rig.api.count("deleteWorkoutRPE") == 0)
+
+            rig.env.connectivityMonitor.update(true)
+            try await window.wait("reconnect sends the queued rating without another tap") {
+                reads.workout?.id == workout.id && reads.workout?.sessionRpe == 9
+                    && SessionRPEOutbox.verifiedCount(in: rig.env) == 0
+            }
+            #expect(rig.api.count("putWorkoutRPE") == 1 && rig.api.count("deleteWorkoutRPE") == 0)
+            #expect(Self.liveNode("direction.effort.scale", in: window)?.value?.hasPrefix("9 ") == true)
+        }
+    }
+
+    @Test func effortRetainsTheChoiceAfterRateLimitingAndAllowsRetry() async throws {
         let rig = Rig(extraFlags: [.recoveryCheckin: true], online: false)
         rig.env.recoveryGate = { _ in nil }
         DirectionLiveMeasurementTests.seedDay(rig.state)
         let tabs = DirectionLiveTabs().directionPresented().environment(\.locale, Locale(identifier: "en_US"))
         try await rig.withWindow(tabs) { window in
-            try await tapLive("direction.today.effort", in: window)
+            try await selectEffortNine(in: window)
             let scale = "direction.effort.scale"
             let save = "direction.effort.save"
-            try await window.wait("the saved half step") { Self.liveNode(scale, in: window)?.value?.contains("9.5") == true }
-            try #require(Self.liveNode(scale, in: window)).decrement()
-            try await window.wait("effort 9 is selected") { Self.liveNode(scale, in: window)?.value?.hasPrefix("9 ") == true }
-            try await tapLive(save, in: window)
-            try await window.wait("the offline refusal stays in the editor") {
-                Self.liveNode("direction.effort.error", in: window)?.label.contains("offline") == true
-            }
-            #expect(rig.api.count("putWorkoutRPE") == 0)
-            #expect(Self.liveNode(scale, in: window)?.value?.hasPrefix("9 ") == true)
             rig.api.failNext = APIError.http(429, "", requestID: "busy-effort", retryAfter: 30)
             rig.env.connectivityMonitor.update(true)
             try await tapLive(save, in: window)

@@ -5,6 +5,7 @@ struct DirectionLiveNoDevice {
     struct StatusReadID: Equatable {
         let owner: RecoveryCheckinStore.Owner
         let day: String
+        let online: Bool
     }
 
     let state: AppState
@@ -138,15 +139,20 @@ struct DirectionLiveNoDevice {
     }
 
     func statusReadID(owner: AccountBinding, hasTracker: Bool, today: TodayViewModel, day: String, online: Bool) -> StatusReadID? {
-        guard owner.isCurrent(in: state.env), canRead, online else { return nil }
+        guard owner.isCurrent(in: state.env), canRead else { return nil }
         guard hasTracker ? trackerCheckInEnabled && isNoNight(today, day: day) : checkIn.enabled else { return nil }
-        return StatusReadID(owner: checkIn.owner, day: day)
+        return StatusReadID(owner: checkIn.owner, day: day, online: online)
     }
 
     func loadStatus(_ read: StatusReadID, hasTracker: Bool, today: TodayViewModel, online: Bool) async {
         guard !Task.isCancelled,
               statusReadID(owner: AccountBinding(state.env), hasTracker: hasTracker, today: today, day: read.day, online: online) == read else { return }
-        await checkIn.load()
+        // The offline pass restores the outbox even when connectivity was known before launch.
+        if read.online {
+            await checkIn.load()
+        } else {
+            checkIn.restoreOffline()
+        }
     }
 
     func makeSleep(day: Date) -> AddSleepModel {

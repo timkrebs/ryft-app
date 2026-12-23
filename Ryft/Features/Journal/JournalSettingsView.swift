@@ -18,19 +18,20 @@ enum JournalSettingsLayout {
 
 /// Profile → Journal in Nocturne (PR 6 C §4.8, the user's F1 and F22): which habits the Journal asks about, one group per
 /// category in the platform's order, a switch per habit (`PATCH /v1/behaviors`), and the header's plus for Add a habit
-/// (`POST`). The user's own habits have a trash button that asks first; swiping a row still deletes it. Built-ins can only
+/// (`POST`). The user's own habits have a trash button that asks first; swiping a row asks too. Built-ins can only
 /// be turned off.
 ///
 /// A `List` (swipe-to-delete needs one) drawn as the subpage grammar: the header as its first row, each group's rows on one
 /// `surface` card of radius 22 with inset hairlines (`JournalCardSegment`), no system separators or backgrounds. The values
 /// are the cached catalog (`JournalStore`), so the page reads the same offline; a change that can't be saved goes back and a
-/// notice under the habit's group says what happened (writes need the network, `JournalStore.JournalError.offline`). The
+/// notice under the habit's group says what happened. The
 /// page scrolls to the notice and VoiceOver announces it, wherever the habit was on the page.
 struct JournalSettingsView: View {
     let store: JournalStore
     /// The last change that failed, and the group its habit is in: the notice shows under that group.
     @State private var failure: GroupFailure?
     @State private var adding = false
+    @Environment(\.locale) private var locale
     /// Habits whose change or deletion is on its way: their switch is disabled meanwhile.
     @State private var pending: Set<UUID> = []
     /// The habit whose trash button asked to delete it: the confirmation is up.
@@ -96,6 +97,15 @@ struct JournalSettingsView: View {
                     .accessibilityIdentifier("journal.add")
             }
             .journalListRow(bottom: JournalSettingsLayout.headerToContent)
+            if !store.reviews.isEmpty {
+                JournalReviewLink(store: store).journalListRow(bottom: GroupedListSpec.titleGap)
+            }
+            if let message = store.habitNotice(locale) {
+                Text(verbatim: message)
+                    .font(.ryft(.caption))
+                    .foregroundStyle(Theme.textSecondary)
+                    .journalListRow(bottom: GroupedListSpec.titleGap)
+            }
             if store.behaviors.isEmpty {
                 emptyOrLoading
                     .journalListRow()
@@ -111,8 +121,8 @@ struct JournalSettingsView: View {
                         .journalListRow()
                         .swipeActions(edge: .trailing) {
                             if habit.isCustom {
-                                Button("Delete", role: .destructive) {
-                                    Task { await delete(habit) }
+                                Button("Delete") {
+                                    deleting = habit
                                 }
                             }
                         }
@@ -351,7 +361,7 @@ private struct HabitRow: View {
 
 /// Add a habit (PR 6 C §4.8, F1, F23): a sheet with its own header and Close; the name (1–60 characters), the answer kind and
 /// the category as select rows, and the pinned Add (its spinner while it goes). A failure shows above the groups and keeps
-/// what was typed; offline it says it wasn't saved (writes need the network).
+/// what was typed; a confirmed offline addition waits in the account outbox.
 ///
 /// - One habit per sheet: every Add sends the sheet's own ids (`POST` with the same id updates it, `200`), so a retry after
 ///   no answer can't add it twice.

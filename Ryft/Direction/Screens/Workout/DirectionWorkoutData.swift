@@ -52,10 +52,11 @@ struct DirectionWorkoutExercise: Identifiable {
     let sets: [DirectionWorkoutSet]
     let canReplace: Bool
     let canChangePlan: Bool
+    let target: DirectionExerciseTarget?
 
-    // swiftlint:disable:next unneeded_synthesized_initializer
     init(id: UUID, catalogID: UUID, title: String, position: Int, notes: String, restSeconds: Int, showsWeight: Bool,
-         lastWeight: Double?, lastReps: Int?, sets: [DirectionWorkoutSet], canReplace: Bool, canChangePlan: Bool) {
+         lastWeight: Double?, lastReps: Int?, sets: [DirectionWorkoutSet], canReplace: Bool, canChangePlan: Bool,
+         target: DirectionExerciseTarget? = nil) {
         self.id = id
         self.catalogID = catalogID
         self.title = title
@@ -68,6 +69,7 @@ struct DirectionWorkoutExercise: Identifiable {
         self.sets = sets
         self.canReplace = canReplace
         self.canChangePlan = canChangePlan
+        self.target = target
     }
 }
 
@@ -248,6 +250,27 @@ struct DirectionWorkoutCatalog {
         return rows.filter {
             $0.id != id && (term.isEmpty || $0.title.localizedStandardContains(term) || $0.detail.localizedStandardContains(term))
         }
+    }
+
+    struct PickerResults {
+        let featured: [DirectionWorkoutChoice]
+        let remaining: [DirectionWorkoutChoice]
+        var isEmpty: Bool { featured.isEmpty && remaining.isEmpty }
+    }
+
+    func pickerResults(_ query: String, replacing id: UUID?) -> PickerResults {
+        let matches = matching(query, excluding: id)
+        let featured: [DirectionWorkoutChoice]
+        if id != nil {
+            featured = matches.compactMap { row in row.similarRank.map { ($0, row) } }
+                .sorted { $0.0 < $1.0 }.prefix(3).map(\.1)
+        } else if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            featured = Array(matches.lazy.filter(\.recent).prefix(3))
+        } else {
+            featured = []
+        }
+        let remaining = featured.isEmpty ? matches : matches.filter { row in !featured.contains { $0.id == row.id } }
+        return PickerResults(featured: featured, remaining: remaining)
     }
 }
 

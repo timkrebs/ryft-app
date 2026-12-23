@@ -492,6 +492,10 @@ final class TrainStore {
         guard let kept = parkUnsentSessions(for: trainAccount, demoSessions: demoSessions,
                                             at: parkingWorkoutsAt ?? now, wipe: accountWipe) else { return false }
         guard markParked(kept) else { return false }
+        if let account, !account.isEmpty {
+            guard reconcileCheckins(for: account, now: now, parking: true),
+                  moveScopedOutboxes(for: account, now: now, parking: true) else { return false }
+        }
         let deleteKind = PendingTrainOp.Kind.delete.rawValue
         let demo: String? = TrainSyncService.demoOwner
         let unkeptOps = #Predicate<PendingTrainOp> {
@@ -526,7 +530,7 @@ final class TrainStore {
             batchDelete(CachedUser.self),
             batchDelete(CachedSleepRange.self),
             batchDelete(CachedWorkout.self),
-            batchDelete(CachedDocument.self),
+            wipeDocuments(parkingFor: account),
             wipeActivities(parking: account, at: now),
             // Last, and not a reason to skip it: with nothing pending it succeeds with nothing to do, so it can't
             // stand for the steps above.
@@ -557,6 +561,107 @@ final class TrainStore {
               (try? context.fetchCount(FetchDescriptor<CachedExercise>(predicate: #Predicate { $0.parkedFor != nil }))) == 0
         else { return }
         StoreReset.clearParkedWork(store: storeURL)
+    }
+
+    private static let parkedOutbox = "parked.outbox.v1."
+
+    // The feature stores use independent contexts. Read committed bytes after markParked's
+    // save and move the rows atomically. Only parked keys use fetchedAt as the expiry clock.
+    private func moveScopedOutboxes(for account: String, now: Date, parking: Bool) -> Bool {
+        let writer = ModelContext(container)
+        writer.autosaveEnabled = false
+        let cutoff = now.addingTimeInterval(-ActivityStore.parkingLimit)
+        do {
+            for prefix in ["journal.outbox.v1.", "profile.edits.v1.", "recovery.effort.v1."] {
+                let active = prefix + account
+                let parked = Self.parkedOutbox + active
+                let query = FetchDescriptor<CachedDocument>(predicate: #Predicate { $0.key == active || $0.key == parked })
+                let rows = try writer.fetch(query)
+                let live = rows.first { $0.key == active }
+                let held = rows.first { $0.key == parked }
+                // A new active queue is authoritative. Never overwrite it on a retry.
+                if let live, parking {
+                    if let held {
+                        held.data = live.data
+                        held.fetchedAt = now
+                        writer.delete(live)
+                    } else {
+                        live.key = parked
+                        live.fetchedAt = now
+                    }
+                } else if let held {
+                    if live != nil || held.fetchedAt < cutoff {
+                        writer.delete(held)
+                    } else if !parking {
+                        held.key = active
+                    }
+                }
+            }
+            if writer.hasChanges { try writer.save() }
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func wipeDocuments(parkingFor account: String?) -> Bool {
+        guard let account, !account.isEmpty else { return batchDelete(CachedDocument.self) }
+        let checkins = RecoveryCheckinStore.parkedPrefix + account
+        let journal = Self.parkedOutbox + "journal.outbox.v1." + account
+        let profile = Self.parkedOutbox + "profile.edits.v1." + account
+        let effort = Self.parkedOutbox + "recovery.effort.v1." + account
+        let purge = #Predicate<CachedDocument> {
+            $0.key != checkins && $0.key != journal && $0.key != profile && $0.key != effort
+        }
+        return batchDelete(CachedDocument.self, where: purge)
+    }
+
+    @discardableResult
+    func resumeCheckins(for account: String, now: Date) -> Bool {
+        reconcileCheckins(for: account, now: now, parking: false)
+    }
+
+    // Reconcile before changing either unique key. A late save can leave both rows. Keep
+    // disjoint days and use the newer snapshot for overlaps (active wins a timestamp tie).
+    private func reconcileCheckins(for account: String, now: Date, parking: Bool) -> Bool {
+        typealias Entry = RecoveryCheckinStore.Pending
+        let active = RecoveryCheckinStore.pendingKey
+        let parked = RecoveryCheckinStore.parkedPrefix + account
+        let query = FetchDescriptor<CachedDocument>(predicate: #Predicate { $0.key == active || $0.key == parked })
+        guard let rows = try? context.fetch(query) else { return false }
+        guard parking || rows.contains(where: { $0.key == parked }) else { return true }
+        guard !rows.isEmpty else { return true }
+        let cutoff = now.addingTimeInterval(-ActivityStore.parkingLimit)
+        var byDay: [String: Entry] = [:]
+        var newest: Date?
+        for row in rows.sorted(by: {
+            $0.fetchedAt == $1.fetchedAt ? $0.key == parked && $1.key == active : $0.fetchedAt < $1.fetchedAt
+        }) where row.key == active || row.fetchedAt >= cutoff {
+            guard let entries = WireCoding.decode([Entry].self, row.data) else { return false }
+            for entry in entries where entry.account == account {
+                byDay[entry.date] = entry
+                newest = row.fetchedAt
+            }
+        }
+        // Save unrelated changes first. A failed merge must leave both committed originals
+        // intact and block replay or replacement until the next successful read.
+        guard save() else { return false }
+        let target = parking ? parked : active
+        if let newest, let destination = rows.first(where: { $0.key == target }) ?? rows.first {
+            guard let data = WireCoding.encode(byDay.values.sorted { $0.date < $1.date }) else { return false }
+            let firstPark = rows.first { $0.key == parked && $0.fetchedAt >= cutoff }?.fetchedAt
+            destination.key = target
+            destination.data = data
+            destination.fetchedAt = parking ? (firstPark ?? now) : newest
+            for row in rows where row !== destination { context.delete(row) }
+        } else {
+            for row in rows { context.delete(row) }
+        }
+        guard save() else {
+            rollBack()
+            return false
+        }
+        return true
     }
 
     private func wipeActivities(parking account: String?, at now: Date) -> Bool {
@@ -673,7 +778,8 @@ final class TrainStore {
     /// claim, which queues them (`TrainSyncService.adopt`). When the save fails, every change here is taken back and the
     /// workouts stay parked; the marker that keeps `StoreReset` off them goes only after the save, once none is left.
     @discardableResult
-    func unpark(account: String) -> Int {
+    func unpark(account: String, now: Date = Date()) -> Int {
+        _ = moveScopedOutboxes(for: account, now: now, parking: false)
         let owner: String? = account
         let sessions = (try? context.fetch(FetchDescriptor<LocalSession>(predicate: #Predicate { $0.parkedFor == owner }))) ?? []
         let exercises = (try? context.fetch(FetchDescriptor<CachedExercise>(predicate: #Predicate { $0.parkedFor == owner })))
@@ -732,13 +838,27 @@ final class TrainStore {
     @discardableResult
     func deleteExpiredParked(now: Date = Date()) -> Bool {
         guard let sessions = fetched(LocalSession.self), let cached = fetched(CachedExercise.self) else { return false }
+        let cutoff = now.addingTimeInterval(-ActivityStore.parkingLimit)
+        // The outbox writers use independent contexts. Read committed keys so a cached
+        // parked row cannot cause a now-active document to be deleted.
+        let writer = ModelContext(container)
+        writer.autosaveEnabled = false
+        let stale = FetchDescriptor<CachedDocument>(predicate: #Predicate { $0.fetchedAt < cutoff })
+        do {
+            for row in try writer.fetch(stale) where row.key.hasPrefix(Self.parkedOutbox)
+                || row.key.hasPrefix(RecoveryCheckinStore.parkedPrefix) {
+                writer.delete(row)
+            }
+            if writer.hasChanges { try writer.save() }
+        } catch {
+            return false
+        }
         let parked = sessions.filter { $0.parkedFor != nil }
         guard !parked.isEmpty || cached.contains(where: { $0.parkedFor != nil }) else { return true }
         // What's pending first, so a refusal below rolls back only this: its deletes never ride along with a later save
         // (the live workout's) and fail it too.
         guard save() else { return false }
         for s in parked where s.parkedAt == nil { s.parkedAt = now }
-        let cutoff = now.addingTimeInterval(-ActivityStore.parkingLimit)
         let expired = parked.filter { ($0.parkedAt ?? now) < cutoff }
         let gone = Set(expired.map(\.id))
         let used = Set(sessions.filter { !gone.contains($0.id) }.flatMap { $0.exercises.map(\.exerciseId) })

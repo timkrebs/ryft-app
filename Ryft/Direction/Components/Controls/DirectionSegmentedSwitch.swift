@@ -57,7 +57,7 @@ struct DirectionSegmentedSwitch: View {
                 .accessibilityHidden(true)
             }
         }
-        .animation(reduceMotion ? nil : .default, value: selection)
+        .animation(reduceMotion ? nil : DirectionMotion.select, value: selection)
     }
 }
 

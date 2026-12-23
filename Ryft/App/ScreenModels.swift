@@ -211,7 +211,12 @@ final class ScreenModels {
         // to see the gate close, and a replay once consent is back can't come first. Hydration's queued data writes go in
         // the same step (its erasures stay). The brief's cached copy goes in the same step (one hook, so both: an
         // agreement again the same day can't show the old copy), and the status's memory.
-        state.env.consent.withdrawalRecorded = { [weak recoveryCheckin, weak hydration, weak coachBrief, weak athleteStatus] in
+        state.env.consent.withdrawalRecorded = { [weak recoveryCheckin, weak hydration, weak coachBrief, weak athleteStatus, weak journal, weak state] in
+            if let state {
+                SessionRPEOutbox.shared(in: state.env).consentClosed(in: state.env)
+                ProfileOutbox.discard(in: state)
+            }
+            journal?.consentClosed()
             recoveryCheckin?.consentClosed()
             hydration?.consentClosed()
             coachBrief?.consentWithdrawn()
@@ -310,6 +315,13 @@ final class ScreenModels {
         router.holdsProfile = { [onboarding, importer] in
             onboarding.sheetStep != nil || importer.flow != nil || importer.showsUnavailable
         }
+        // Log out's guard (D1) also counts and sends what this model holds besides the activities and workouts: the
+        // check-in's outbox, and the edits kept for later, as their owner counts and sends them (unknown keeps the
+        // warning up: `verifiedPendingEditCount`).
+        profile.logOutPush = push
+        profile.logOutGuard.add(.checkins(recoveryCheckin, env: state.env))
+        profile.logOutGuard.add(.edits(env: state.env, count: { [weak self] in self?.verifiedPendingEditCount },
+                                       send: { [weak self] in await self?.flushPendingEdits() }))
     }
 
     static func observeRollouts(in env: AppEnvironment, importUploader: TrainImportUploader, mealAPI: APIClient? = nil,
@@ -343,6 +355,37 @@ final class ScreenModels {
         }
     }
 
+    /// Legacy logout callers use zero to authorize an automatic sign-out. Unknown must keep the warning up.
+    var pendingEditCount: Int { verifiedPendingEditCount ?? 1 }
+
+    /// Only confirmed days and habit changes can replay. Drafts and unresolved conflicts still face deletion.
+    var verifiedPendingEditCount: Int? {
+        let env = state.env
+        guard !env.isDemo else { return 0 }
+        guard let account = env.auth.accountID, env.auth.owedWipe == nil, env.consent.isProtectedDataAvailable(),
+              env.persistence.isDurable || !env.consent.requiresDurableStore else { return nil }
+        return try? LogOutSource.committedEdits(of: account, in: env.persistence)
+    }
+
+    func flushPendingEdits() async {
+        let env = state.env
+        guard env.auth.isSignedIn, !env.isDemo, !env.auth.isLeaving, !env.auth.isDeletingAccount, env.auth.owedWipe == nil else { return }
+        ProfileOutbox.install(in: state)
+        async let days: Void = journal.flush()
+        async let effort: Void = SessionRPEModel.replay(in: env, repository: state.repository)
+        async let settings = ProfileOutbox.sendFirst(in: state)
+        _ = await (days, effort, settings)
+    }
+
+    func schedulePendingEdits() {
+        let owner = AccountBinding(state.env)
+        Task(priority: .utility) { [weak self] in
+            await LaunchSignpost.afterFirstFrame()
+            guard let self, owner.isCurrent(in: state.env) else { return }
+            await flushPendingEdits()
+        }
+    }
+
     /// A path's data gate changed (RootView forwards each). When it opens, that path's queue goes: the activity
     /// uploader, Train's outbox, and a sync whose last run was held. A sync that wasn't held isn't rerun: that would be
     /// an extra HealthKit pass at every launch. In the background there's no view: each run asks the gate (and the
@@ -350,7 +393,10 @@ final class ScreenModels {
     func gateChanged(_ path: UploadPath, to gate: UploadGate?) {
         // The check-in keeps nothing behind the consent gate (D8): closed for any reason (a refusal, a new policy), its
         // queued answers go now. A withdrawal took them already (`ConsentState.withdrawalRecorded`).
-        if path == .recovery, gate == .gate(.consentRequired) { recoveryCheckin.consentClosed() }
+        if path == .recovery, gate == .gate(.consentRequired) {
+            recoveryCheckin.consentClosed()
+            if state.user != nil { SessionRPEOutbox.shared(in: state.env).consentClosed(in: state.env) }
+        }
         guard gate == nil else { return }
         switch path {
         case .healthKit:
@@ -368,6 +414,7 @@ final class ScreenModels {
             let uploader = trainImport
             Task { await uploader.resume() }
         case .recovery:
+            schedulePendingEdits()
             // The check-in's outbox replays once the confirmed gate opens (never on the 204 alone).
             let recoveryCheckin = recoveryCheckin
             Task { await recoveryCheckin.load() }

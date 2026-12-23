@@ -439,6 +439,70 @@
       "en": "Event",
       "de": "Wettkampf"
     },
+    "guide_open": {
+      "en": "View movement",
+      "de": "Ausführung ansehen"
+    },
+    "guide_close": {
+      "en": "Close",
+      "de": "Schließen"
+    },
+    "guide_side": {
+      "en": "Side view",
+      "de": "Seitenansicht"
+    },
+    "guide_image": {
+      "en": "Side view of a forearm lifting and lowering a dumbbell.",
+      "de": "Seitenansicht eines Unterarms, der eine Hantel hebt und senkt."
+    },
+    "guide_scrub": {
+      "en": "Scrub movement",
+      "de": "Bewegung durchgehen"
+    },
+    "guide_start": {
+      "en": "Start",
+      "de": "Start"
+    },
+    "guide_lift": {
+      "en": "Lifting",
+      "de": "Heben"
+    },
+    "guide_top": {
+      "en": "Top",
+      "de": "Oben"
+    },
+    "guide_lower": {
+      "en": "Lowering",
+      "de": "Senken"
+    },
+    "guide_play": {
+      "en": "Play",
+      "de": "Abspielen"
+    },
+    "guide_pause": {
+      "en": "Pause",
+      "de": "Pause"
+    },
+    "guide_replay": {
+      "en": "Replay",
+      "de": "Wiederholen"
+    },
+    "guide_speed": {
+      "en": "Change playback speed",
+      "de": "Geschwindigkeit wechseln"
+    },
+    "guide_reset": {
+      "en": "First frame",
+      "de": "Startbild"
+    },
+    "guide_reduced": {
+      "en": "Reduce Motion is on. Use the slider to explore the movement.",
+      "de": "„Bewegung reduzieren“ ist aktiv. Mit dem Regler kannst du die Bewegung durchgehen."
+    },
+    "guide_note": {
+      "en": "Interaction study only. This illustration has not been reviewed for training. Close to return to your current set.",
+      "de": "Freie Bewegungsstudie für die Bedienung. Keine geprüfte Trainingsanleitung. Schließen führt zurück zum aktuellen Satz."
+    },
     "heart_rate_bpm": {
       "en": "%1$@ bpm",
       "de": "%1$@ bpm"

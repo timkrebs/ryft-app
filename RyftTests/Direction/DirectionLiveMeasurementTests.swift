@@ -409,6 +409,11 @@ struct DirectionLiveMeasurementTests {
         let health = try #require(reads.health)
         let expected: [Double?] = switchInMiddle ? [nil, nil, nil, 40, nil, 42, nil] : [nil, nil, nil, nil, 41, 42, nil]
         #expect(health.hrvTrend == expected)
+        let trend = try #require(DirectionTrendSeries(days: health.trendDays, values: health.hrvTrend))
+        #expect(trend.indices == (switchInMiddle ? [3, 5] : [4, 5]))
+        #expect(trend.days.calendar == reads.calendar)
+        #expect(trend.days.dates.map { DayFormat.string(from: $0, calendar: reads.calendar) }
+            == (-6...0).map { DayFormat.string(from: DayFormat.shift(reads.day, days: $0, calendar: reads.calendar), calendar: reads.calendar) })
         #expect(health.hrvMetric == "RMSSD")
         #expect(health.hrv == nil && health.hrvDelta == nil)
     }

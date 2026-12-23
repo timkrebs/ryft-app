@@ -15,13 +15,20 @@ final class ProfileAccountSettings {
         var failure: SettingsWriteFailure?
     }
 
-    init(state: AppState) { self.state = state }
+    init(state: AppState) {
+        self.state = state
+        ProfileOutbox.install(in: state)
+    }
+
+    private var outbox: ProfileOutbox { ProfileOutbox.box(in: state) }
+    private var shownGoal: UserPatch? { currentDraft?.patch ?? outbox.value(.goal)?.patch }
+    var zone: String? { env.isDemo ? nil : outbox.value(.zone)?.patch?.tz ?? state.user?.tz }
 
     private var env: AppEnvironment { state.env }
     private var currentDraft: GoalDraft? { goalDraft.flatMap { $0.owner.isCurrent(in: env) ? $0 : nil } }
-    var goal: UserGoal? { currentDraft?.patch.goal ?? state.user?.goal }
-    var goalDetail: String? { currentDraft?.patch.goalDetail ?? state.user?.goalDetail }
-    var isClearingGoalDetail: Bool { currentDraft?.patch.goalDetail == .some(nil) }
+    var goal: UserGoal? { shownGoal?.goal ?? state.user?.goal }
+    var goalDetail: String? { shownGoal?.goalDetail ?? state.user?.goalDetail }
+    var isClearingGoalDetail: Bool { shownGoal?.goalDetail == .some(nil) }
     var goalFailure: SettingsWriteFailure? { currentDraft?.failure }
     var isSaving: Bool { writingFor?.isCurrent(in: env) == true }
 
@@ -37,8 +44,12 @@ final class ProfileAccountSettings {
         } else {
             guard patch.goal != nil, state.user?.servesBodyFields == true, state.user?.servesGoalDetail != true else { return }
         }
-        guard !matches(patch) else {
+        guard outbox.shouldQueue(.goal) || !matches(patch) else {
             goalDraft = nil
+            return
+        }
+        if let edit = ProfileChange(patch), outbox.shouldQueue(.goal) {
+            goalDraft = outbox.enqueue(edit) ? nil : GoalDraft(owner: owner, patch: patch, failure: .refused)
             return
         }
         goalDraft = GoalDraft(owner: owner, patch: patch)
@@ -56,7 +67,7 @@ final class ProfileAccountSettings {
     }
 
     func setTimeZone(_ zone: String, for owner: AccountBinding) async -> SettingsWriteFailure? {
-        guard zone != state.user?.tz else { return nil }
+        guard outbox.shouldQueue(.zone) || zone != state.user?.tz else { return nil }
         guard !isSaving else { return .refused }
         writingFor = owner
         return await save(UserPatch(tz: zone), for: owner)
@@ -65,7 +76,10 @@ final class ProfileAccountSettings {
     private func save(_ patch: UserPatch, for owner: AccountBinding) async -> SettingsWriteFailure? {
         defer { if writingFor == owner { writingFor = nil } }
         guard owner.isCurrent(in: env), !env.auth.isLeaving, !env.auth.isDeletingAccount else { return .refused }
-        guard env.isDemo || env.connectivity.isOnline else { return .offline }
+        guard let edit = ProfileChange(patch) else { return .refused }
+        if outbox.shouldQueue(edit.field) { return outbox.enqueue(edit) ? nil : .refused }
+        let userAtTap = state.user
+        let withdrawal = env.consent.withdrawalRevision
         let start = env.clock.now()
         let change = state.repository.userChange()
         let source = state.source
@@ -87,6 +101,9 @@ final class ProfileAccountSettings {
         } catch {
             guard owner.isCurrent(in: env) else { return nil }
             let failure = SettingsWriteFailure(error)
+            if !owner.demo, failure == .offline || failure == .noAnswer,
+               let userAtTap, withdrawal == env.consent.withdrawalRevision,
+               outbox.enqueue(edit, begun: userAtTap) { return nil }
             if failure.rereads, await reconcile(patch, since: start, owner: owner) { return nil }
             return failure
         }

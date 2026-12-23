@@ -107,6 +107,122 @@ struct RecoveryCheckinStoreTests {
         #expect(rig.store.card == .done(checkin) && rig.diskPending == nil)
     }
 
+    @Test(arguments: ["journal.outbox.v1.", "profile.edits.v1.", "recovery.effort.v1."])
+    func activeEditsHaveNoDeadlineAndOnlyTheOwnerResumesParkedEdits(_ prefix: String) throws {
+        let file = try StoreOnDisk()
+        let now = Date()
+        let old = now.addingTimeInterval(-ActivityStore.parkingLimit - 1)
+        let key = prefix + "owner"
+        for name in [key, key + ".other", prefix + "other", "other.owner"] {
+            file.store.saveDocument("queued", key: name, at: old)
+        }
+        try #require(file.store.deleteExpiredParked(now: now))
+        file.relaunch()
+        #expect(file.store.document(String.self, key: key) == "queued")
+        try #require(file.store.wipe(parkingActivitiesOf: "owner", at: now))
+        file.relaunch()
+        file.store.unpark(account: "other", now: now)
+        #expect(try file.store.committedDocumentData(key: key) == nil)
+        #expect(try file.store.committedDocumentData(key: prefix + "other") == nil)
+        #expect(try file.store.committedDocumentData(key: key + ".other") == nil)
+        #expect(try file.store.committedDocumentData(key: "other.owner") == nil)
+        file.store.unpark(account: "owner", now: now.addingTimeInterval(60))
+        file.relaunch()
+        #expect(file.store.document(String.self, key: key) == "queued")
+        try #require(file.store.deleteExpiredParked(now: now.addingTimeInterval(ActivityStore.parkingLimit + 120)))
+        #expect(try file.store.committedDocumentData(key: key) != nil)
+    }
+
+    @Test(arguments: ["logout", "timeout", "cleanup"])
+    func parkedScopedQueuesExpireFromFirstWipeOnly(_ reason: String) throws {
+        let file = try StoreOnDisk()
+        let now = Date()
+        let later = now.addingTimeInterval(ActivityStore.parkingLimit + 1)
+        let keys = ["journal.outbox.v1.owner", "profile.edits.v1.owner", "recovery.effort.v1.owner"]
+        for key in keys { file.store.saveDocument("queued", key: key, at: now) }
+        try #require(file.store.wipe(parkingActivitiesOf: "owner", at: now))
+        try #require(file.store.wipe(parkingActivitiesOf: "owner", at: now.addingTimeInterval(60)))
+        file.relaunch()
+        switch reason {
+        case "logout": try #require(file.store.wipe(parkingActivitiesOf: nil, at: now))
+        case "cleanup": try #require(file.store.deleteExpiredParked(now: later))
+        default: break
+        }
+        file.relaunch()
+        file.store.unpark(account: "owner", now: reason == "timeout" ? later : now)
+        for key in keys { #expect(try file.store.committedDocumentData(key: key) == nil) }
+    }
+
+    @Test(arguments: [true, false])
+    func duplicateRowsSurviveFailedMergeAndKeepNewestAnswers(_ activeNewer: Bool) throws {
+        let file = try StoreOnDisk()
+        let disk = try #require(file.store)
+        let now = Date(timeIntervalSince1970: 1_795_737_600)
+        let earlier = now.addingTimeInterval(-60)
+        let parked = RecoveryCheckinStore.parkedPrefix + "owner"
+        let active = RecoveryCheckinStore.pendingKey
+        func draft(_ day: String, _ rating: Int) -> RecoveryCheckinStore.Pending {
+            .init(date: day, body: RecoveryRig.answer(now: now, rating: rating), account: "owner")
+        }
+        disk.saveDocument([draft("a", 3), draft("b", 4)], key: parked, at: activeNewer ? earlier : now)
+        disk.saveDocument([draft("b", 8), draft("c", 7)], key: active, at: activeNewer ? now : earlier)
+        try file.refuseDeletes(of: .cachedDocument)
+        #expect(!disk.resumeCheckins(for: "owner", now: now))
+        #expect(try disk.committedDocumentData(key: parked) != nil)
+        #expect(try disk.committedDocumentData(key: active) != nil)
+        try file.allowDeletes()
+        try #require(disk.wipe(parkingActivitiesOf: "owner", at: now))
+        try #require(disk.resumeCheckins(for: "owner", now: now))
+        let entries = try #require(disk.document([RecoveryCheckinStore.Pending].self, key: active))
+        #expect(entries.map(\.date) == ["a", "b", "c"])
+        #expect(entries.map(\.body.perceivedFreshness) == [3, activeNewer ? 8 : 4, 7])
+        #expect(try disk.committedDocumentData(key: parked) == nil)
+    }
+
+    @Test func expiryOnlyResumesForTheOwnerAndReplaysOnce() async throws {
+        let rig = RecoveryRig(online: false)
+        let disk = try #require(rig.env.persistence as? TrainStore)
+        let account = try #require(rig.env.auth.accountID)
+        try #require(try await rig.save() == .waiting)
+        try #require(disk.wipe(parkingActivitiesOf: account, at: rig.store.now))
+        disk.resumeCheckins(for: UUID().uuidString, now: rig.store.now)
+        #expect(rig.diskPending == nil)
+
+        let restored = RecoveryCheckinStore(env: rig.env, apiStatus: rig.apiStatus)
+        await restored.load()
+        #expect(restored.card == .waiting && restored.pendingAnswer(for: restored.today) == rig.answer)
+        rig.env.connectivityMonitor.update(true)
+        await restored.load()
+        await restored.load()
+        #expect(rig.api.count("putRecoveryCheckin") == 1 && rig.diskPending == nil)
+    }
+
+    @Test(arguments: ["logout", "timeout", "consent", "mismatch", "cleanup"])
+    func parkedDraftCannotOutliveItsAuthorization(_ reason: String) async throws {
+        let rig = RecoveryRig(online: false)
+        let disk = try #require(rig.env.persistence as? TrainStore)
+        let account = try #require(rig.env.auth.accountID)
+        let now = rig.store.now
+        try #require(try await rig.save() == .waiting)
+        let parking = reason == "mismatch" ? UUID().uuidString : account
+        try #require(disk.wipe(parkingActivitiesOf: parking, at: now))
+        let later = now.addingTimeInterval(ActivityStore.parkingLimit + 1)
+        switch reason {
+        case "logout": try #require(disk.wipe(parkingActivitiesOf: nil, at: now))
+        case "timeout":
+            try #require(disk.wipe(parkingActivitiesOf: account, at: now.addingTimeInterval(60)))
+            rig.clock.set(later)
+        case "consent": rig.env.recoveryGate = { _ in .gate(.consentRequired) }
+        case "cleanup": try #require(disk.deleteExpiredParked(now: later))
+        default: break
+        }
+        let restored = RecoveryCheckinStore(env: rig.env, apiStatus: rig.apiStatus)
+        await restored.load()
+        #expect(restored.pending.isEmpty && rig.diskPending == nil)
+        #expect(try disk.committedDocumentData(key: RecoveryCheckinStore.parkedPrefix + parking) == nil)
+        #expect(rig.api.count("putRecoveryCheckin") == 0)
+    }
+
     @Test func offlineSaveRetriesAndClearsThePersistedOutbox() async throws {
         let rig = RecoveryRig()
         await rig.store.load()

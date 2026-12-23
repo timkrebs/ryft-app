@@ -26,7 +26,8 @@ struct DirectionHealthData: Equatable {
     let sleepScore: Int?
     let sleepDuration: Duration?
     let oxygenPercent: Int?
-    /// Heights above the lowest point of each curve.
+    /// Raw readings when dated by the live adapter. Undated fixture curves are artwork only.
+    let trendDays: DirectionTrendDays?
     let hrvTrend: [Double?]
     let heartRateTrend: [Double?]
     /// Bar heights in the 30 pt plots.
@@ -36,7 +37,8 @@ struct DirectionHealthData: Equatable {
     // Explicit, since other files build it (ci-quality trap 12).
     init(hrv: Int?, hrvDelta: Int?, restingHeartRate: Int?, heartRateDelta: Int?, comparisonDays: Int, sleepScore: Int?, sleepDuration: Duration?,
          oxygenPercent: Int?, hrvMetric: String? = nil, hrvTrend: [Double?], heartRateTrend: [Double?],
-         sleepBars: [CGFloat], oxygenBars: [CGFloat]) {
+         sleepBars: [CGFloat], oxygenBars: [CGFloat], trendDays: DirectionTrendDays? = nil) {
+        self.trendDays = trendDays
         self.hrv = hrv
         self.hrvMetric = hrvMetric
         self.hrvDelta = hrvDelta

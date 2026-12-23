@@ -7,6 +7,8 @@ struct DirectionWorkoutSetCard: View {
     private let actions: DirectionWorkoutActions
     private let exerciseList: () -> Void
     private let more: () -> Void
+    private var motion = DirectionInteractionMotion()
+    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     @Environment(\.locale) private var locale
 
     init(exercise: DirectionWorkoutExercise, total: Int, sync: DirectionWorkoutSync, actions: DirectionWorkoutActions,
@@ -23,6 +25,11 @@ struct DirectionWorkoutSetCard: View {
         DirectionCard {
             VStack(alignment: .leading, spacing: 0) {
                 header
+                if let target = exercise.target {
+                    DirectionExerciseTargetRow(target: target, title: exercise.title)
+                        .id(exercise.catalogID)
+                        .padding(.top, 6)
+                }
                 columns
                     .padding(.top, 14)
                     .padding(.bottom, 7)
@@ -48,6 +55,9 @@ struct DirectionWorkoutSetCard: View {
             .padding(.horizontal, 18)
             .padding(.top, 14)
             .padding(.bottom, 2)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+            lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         }
     }
 
@@ -182,6 +192,7 @@ struct DirectionWorkoutSetCard: View {
             }
             .foregroundStyle(set.checked && !failed ? DirectionColor.pure : DirectionColor.carbon)
             .frame(width: 40, height: 40)
+            .modifier(DirectionSetConfirmation(checked: set.checked, sync: sync, reduceMotion: motion.shouldReduce(lowPower: lowPower)))
             .background(fill, in: Circle())
             .overlay {
                 if !set.checked && !set.current { Circle().strokeBorder(DirectionColor.hairline, lineWidth: 1.5) }
@@ -194,6 +205,41 @@ struct DirectionWorkoutSetCard: View {
         .accessibilityLabel(Text(set.checked ? "workout_uncheck" : "workout_check", tableName: "Direction"))
         .accessibilityAddTraits(set.checked ? .isSelected : [])
         .accessibilityIdentifier("direction.workout.checkSet")
+    }
+}
+
+/// Only the local completion edge triggers the check. Sync retries and mounting an
+/// already completed set do not replay it. The circle and its hit area stay fixed.
+struct DirectionSetConfirmation: ViewModifier {
+    private enum Phase: CaseIterable { case initial, emphasis, settled }
+
+    let checked: Bool
+    let sync: DirectionWorkoutSync
+    let reduceMotion: Bool
+    @State private var pulse = false
+
+    var enabled: Bool { !reduceMotion && sync != .failed }
+
+    func acknowledges(wasChecked: Bool) -> Bool {
+        enabled && !wasChecked && checked
+    }
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .phaseAnimator(Phase.allCases, trigger: pulse) { icon, phase in
+                    icon.scaleEffect(checked && phase == .emphasis ? 1.14 : 1)
+                } animation: { _ in
+                    DirectionMotion.select
+                }
+                .onChange(of: checked) { previous, _ in
+                    if acknowledges(wasChecked: previous) { pulse.toggle() }
+                }
+                .transition(.identity)
+        } else {
+            // Remove an in-flight animator immediately. Re-enabling mounts the static first phase.
+            content
+        }
     }
 }
 

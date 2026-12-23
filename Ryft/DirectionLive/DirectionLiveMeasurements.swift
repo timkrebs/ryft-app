@@ -178,6 +178,7 @@ struct DirectionLiveMeasurements {
         guard score != nil || nights[key] != nil || [hrv.values, resting, sleep, oxygen].contains(where: { $0.contains { $0 != nil } })
         else { return nil }
         let rest = score?.rhr
+        let dates = days.suffix(Self.historyDays).compactMap { DayFormat.date(from: $0, calendar: calendar) }
         return DirectionHealthData(hrv: Self.whole(hrv.values.last.flatMap { $0 }), hrvDelta: hrv.delta,
                                    restingHeartRate: Self.whole(rest), heartRateDelta: Self.delta(rest, baseline: Self.mean(resting.dropLast())),
                                    comparisonDays: Self.historyDays, sleepScore: score?.sleepPerformance,
@@ -186,7 +187,8 @@ struct DirectionLiveMeasurements {
                                    oxygenPercent: Self.whole(score?.spo2), hrvMetric: hrv.metric,
                                    hrvTrend: Array(hrv.values.suffix(Self.historyDays)), heartRateTrend: Array(resting.suffix(Self.historyDays)),
                                    sleepBars: Self.bars(sleep, height: DirectionInstrumentMetrics.barsSize.height),
-                                   oxygenBars: Self.bars(oxygen, height: DirectionInstrumentMetrics.barsSize.height))
+                                   oxygenBars: Self.bars(oxygen, height: DirectionInstrumentMetrics.barsSize.height),
+                                   trendDays: DirectionTrendDays(dates: dates, calendar: calendar))
     }
 
     static func focus(user: User?, health: DirectionHealthData?, locale: Locale) -> DirectionTodayFocus? {

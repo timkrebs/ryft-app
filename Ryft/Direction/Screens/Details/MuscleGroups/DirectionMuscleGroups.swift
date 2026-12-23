@@ -25,8 +25,8 @@ struct DirectionMuscleGroups: View {
                 DirectionSegmentedSwitch(data.live ? ["train_muscle_sets", "muscle_freshness"] : Self.segments, selection: $segment)
                     .padding(.horizontal, DirectionSpacing.controlPadding).padding(.top, metrics.filterTop)
                 HStack(spacing: metrics.bodyGap) {
-                    DirectionBodyFigure(.front, colors: bodyColors).accessibilityLabel(Text("body_front", tableName: "Direction"))
-                    DirectionBodyFigure(.back, colors: bodyColors).accessibilityLabel(Text("body_back", tableName: "Direction"))
+                    DirectionStudioFigure(.front, colors: bodyColors).accessibilityLabel(Text("body_front", tableName: "Direction"))
+                    DirectionStudioFigure(.back, colors: bodyColors).accessibilityLabel(Text("body_back", tableName: "Direction"))
                 }
                 .frame(maxWidth: 2 * metrics.bodyWidth + metrics.bodyGap, maxHeight: metrics.bodyHeight)
                 .padding(.horizontal, DirectionSpacing.controlPadding).padding(.top, metrics.bodyTop)
@@ -55,7 +55,12 @@ struct DirectionMuscleGroups: View {
     }
 
     private var bodyColors: [String: Color]? {
+        Self.overlayColors(data: data, chip: chip, segment: segment)
+    }
+
+    static func overlayColors(data: DirectionMuscleData, chip: Int, segment: Int) -> [String: Color]? {
         guard data.live else { return nil }
+        let rows = chip == 0 ? data.rows : data.rows.filter { $0.filter == chip }
         let peak = max(1, data.rows.map(\.sets).max() ?? 0)
         let colors = rows.flatMap { row in
             let tint = segment == 0 ? DirectionColor.strain.opacity(Double(row.sets) / Double(peak)) : row.tint

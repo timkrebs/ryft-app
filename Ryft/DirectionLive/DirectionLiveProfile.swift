@@ -9,6 +9,9 @@ struct DirectionLiveProfile {
     var openToday: (() -> Void)?
 
     var env: AppEnvironment { state.env }
+    var outbox: ProfileOutbox { ProfileOutbox.box(in: state) }
+    var shownYear: Int? { outbox.value(.year)?.patch?.birthYear ?? model.bodySettings.birthYear }
+    var shownWeight: Double? { outbox.value(.weight)?.patch?.weightKg ?? model.bodySettings.weightKg }
     var model: ProfileViewModel { screens.profile }
     var accountSettings: ProfileAccountSettings { screens.profileAccountSettings }
     var notifications: NotificationSettingsViewModel { screens.profileNotifications }
@@ -45,9 +48,10 @@ struct DirectionLiveProfile {
             && ((planner.isEnabled && notifications.windDown?.isOn == true) || notifications.categories.contains { $0.isOn?.wrappedValue == true })
         let pages = DirectionProfileLivePages(
             isCurrentAccount: { owner.isCurrent(in: env) },
-            body: body.aboutYou, baselines: body.baselines, bodyNote: model.bodySettings.bodyDetailsMessage ?? model.bodySettings.rescoreStatus,
+            body: body.aboutYou, baselines: body.baselines, bodyNote: outbox.note([.year, .sex, .weight, .heart, .sleep], locale: locale)
+                ?? model.bodySettings.bodyDetailsMessage ?? model.bodySettings.rescoreStatus,
             goals: goalOptions, goalSelection: goalID, goalSaving: accountSettings.isSaving,
-            goalFailure: accountSettings.goalFailure?.saveMessage, retryGoal: retryGoal(owner),
+            goalFailure: accountSettings.goalFailure?.saveMessage ?? outbox.note([.goal], locale: locale), retryGoal: retryGoal(owner),
             selectGoal: { chooseGoal($0, owner: owner) },
             timeZone: timeZone(owner),
             signInMethods: model.isSignedIn ? DirectionProfileAction(title: Text("Sign-in methods"), run: signInMethods) : nil,
@@ -80,7 +84,6 @@ struct DirectionLiveProfile {
     }
 
     private func data(_ devices: DirectionLiveDevices, sourceCount: Int, showsBedtime: Bool) -> DirectionProfileData {
-        let body = model.bodySettings
         let user = devices.user()
         let identity = user.map { _ in model.identity }
         var seen = Set<String>()
@@ -94,11 +97,12 @@ struct DirectionLiveProfile {
                    .init(.privacy, .shield, tint: DirectionColor.sleep)],
             resources: [.init(.whatsNew, .sparkle), .init(.scores, .info), .init(.help, .chat), .init(nil, .star, title: "rate_ryft")],
             legal: [.init(.legal, .doc), .init(nil, .doc, title: "terms"), .init(nil, .book, title: "licences")], features: DirectionFeature.ryftPlus,
-            birthYear: body.birthYear, weight: body.weightKg, heartRate: user?.maxHr, sleepNeed: user?.sleepBaseMin,
+            birthYear: shownYear, weight: shownWeight, heartRate: outbox.value(.heart)?.patch?.maxHr ?? user?.maxHr,
+            sleepNeed: outbox.value(.sleep)?.patch?.sleepBaseMin ?? user?.sleepBaseMin,
             reminder: NotificationSettingsViewModel.minutes(notifications.journalReminderTime, calendar: .current),
             windDownMinutes: planner.draft.windDownMin, syncTime: syncTime, sourceCount: Int64(sourceCount),
             name: identity?.title ?? "—", initials: identity?.initials ?? "—", syncSources: names.joined(separator: ", "),
-            email: user == nil ? nil : model.accountEmail, timeZone: user == nil ? nil : model.timezone,
+            email: user == nil ? nil : model.accountEmail, timeZone: user == nil ? nil : accountSettings.zone,
             signInProviders: model.isSignedIn ? signInProviders : nil)
     }
 

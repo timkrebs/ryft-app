@@ -53,9 +53,10 @@ extension View {
                                      enabled: Bool = true) -> some View {
         let plain = Binding(get: { enabled && prompts.showLogOutConfirm && prompts.unsentAtLogOut == 0 },
                             set: { prompts.showLogOutConfirm = $0 })
+        // Counted again at the tap, every kind (D1): something saved since the sheet opened is asked about first.
         let canLogOut = {
             guard isCurrent(), !model.withdrawingConsent else { return false }
-            prompts.unsentAtLogOut = model.unconfirmedActivities
+            prompts.lossAtLogOut = model.logOutLoss
             return prompts.unsentAtLogOut == 0
         }
         return self
@@ -69,8 +70,9 @@ extension View {
                 DirectionConfirmSheet(copy: .logOut, action: {
                     prompts.showLogOutConfirm = false
                     guard canLogOut() else { return }
-                    // A write can also finish between the tap and this main-actor task.
-                    Task { if canLogOut() { await model.logOut() } }
+                    // A write can also finish between the tap and this main-actor task. The log-out itself is the
+                    // confirmation's: for the account it opened for, and only over what it listed (D1).
+                    Task { if canLogOut() { await prompts.logOutAsConfirmed(model, isCurrent: isCurrent) } }
                 }, cancel: { prompts.showLogOutConfirm = false })
                     .directionPresented()
                     .presentedRoot()

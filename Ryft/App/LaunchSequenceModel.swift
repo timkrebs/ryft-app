@@ -12,6 +12,7 @@ import UserNotifications
 @MainActor
 @Observable
 final class LaunchSequenceModel {
+    @ObservationIgnored let scorePlayback = DirectionScorePlayback()
     @ObservationIgnored let welcomePlayback = DirectionWelcomePlayback()
     private(set) var sequence: LaunchSequence
     /// `sequence.phase(at: clock.now())`, refreshed on each event and at each `nextChange`. Nothing else sets it.

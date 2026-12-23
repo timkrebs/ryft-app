@@ -107,18 +107,22 @@ struct DirectionToday: View {
                             DirectionTodayScores(data: data, recovery: true, comparison: comparison, prototype: states != nil)
                         }
                     }
-                    .directionRoute(.recoveryDetail, id: "direction.today.recovery")
+                    .directionScoreRoute(.recoveryDetail, id: "direction.today.recovery")
                     DirectionTodayScores(data: data, recovery: false, prototype: states != nil)
-                        .directionRoute(Self.strainRoute, id: "direction.today.strain")
+                        .directionScoreRoute(Self.strainRoute, id: "direction.today.strain")
                 }
                 sleep
                 if states != nil || data.focus != nil { focus }
                 if showsEffort {
-                    DirectionSettingsRow("live_effort", accessory: .chevron { open(.effort) })
-                        .accessibilityIdentifier("direction.today.effort")
+                    DirectionScoreSource(route: .effort) { activate in
+                        DirectionSettingsRow("live_effort", accessory: .chevron { activate() })
+                            .accessibilityIdentifier("direction.today.effort")
+                    }
                 }
             }
             // A card already on Today is laid out with the page. Only changes while it is visible animate.
+            .modifier(DirectionScoreEntrance(hasScore: (noNight == nil && state != .calibrating && data.recovery != nil)
+                    || data.strain != nil || data.night.score != nil))
             .transaction(value: isVisible) { $0.animation = nil }
             .animation(reduceMotion ? nil : (isVisible ? welcomeAnimation : nil), value: showsWelcome)
         }
@@ -148,7 +152,7 @@ struct DirectionToday: View {
         } else {
             DirectionTodaySleep(night: data.night, dayCaption: data.measurementDayCaption, prototype: states != nil,
                                 noNight: data.noNight)
-                .directionRoute(DirectionTodaySleep.route(data.noNight, night: data.night), id: "direction.today.sleep")
+                .directionScoreRoute(DirectionTodaySleep.route(data.noNight, night: data.night), id: "direction.today.sleep")
         }
     }
 

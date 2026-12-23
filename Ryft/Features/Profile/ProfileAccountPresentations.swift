@@ -19,28 +19,18 @@ extension View {
             .confirmationDialog("Log out of RYFT?", isPresented: presented, titleVisibility: .visible) {
                 if prompts.unsentAtLogOut > 0 {
                     // Send first (10 s at most), then log out if nothing is left and it's still the same account;
-                    // otherwise ask again with what's left. Not offered when nothing can be sent now.
-                    if model.sendFirst == .available {
+                    // otherwise ask again with what's left. Not offered when nothing listed can be sent now.
+                    if model.sendFirst(for: prompts.lossAtLogOut) == .available {
                         Button {
-                            Task {
-                                guard isCurrent() else { return }
-                                prompts.sendsFirst = true
-                                let outcome = await model.sendFirstThenLogOut()
-                                prompts.sendsFirst = false
-                                // Asked again with what's left; never under a held Log out (D6: `.held`, or a withdrawal
-                                // that began as the wait ended).
-                                if case .unsent(let left) = outcome, isCurrent(), !model.withdrawingConsent {
-                                    prompts.unsentAtLogOut = left
-                                    prompts.showLogOutConfirm = true
-                                }
-                            }
+                            Task { await prompts.sendFirstThenLogOut(model, isCurrent: isCurrent) }
                         } label: {
                             Text("Send first", comment: "Log out: upload the activities and nights not at RYFT yet, then log out.")
                         }
                         .accessibilityIdentifier(ProfileRows.logOutSendFirst)
                     }
+                    // The discard of what the message lists (D1): with more here by now, it asks again instead.
                     Button(role: .destructive) {
-                        Task { if isCurrent() { await model.logOut() } }
+                        Task { await prompts.logOutAsConfirmed(model, isCurrent: isCurrent) }
                     } label: {
                         Text("Log out anyway", comment: """
                              Log out despite what it costs: the activities and nights not at RYFT yet (the log-out confirmation), \
@@ -49,20 +39,15 @@ extension View {
                     }
                     .accessibilityIdentifier(ProfileRows.logOutAnyway)
                 } else {
+                    // Nothing was unsent when this opened: something saved since is asked about first (D1).
                     Button("Log out", role: .destructive) {
-                        Task { if isCurrent() { await model.logOut() } }
+                        Task { await prompts.logOutAsConfirmed(model, isCurrent: isCurrent) }
                     }
                 }
             } message: {
-                if prompts.unsentAtLogOut > 0, model.sendFirst == .offline {
-                    Text("""
-                         \(prompts.unsentAtLogOut) activities or nights haven't reached RYFT yet, and you're offline. \
-                         Logging out deletes them from this iPhone.
-                         """,
-                         comment: "Log out offline with uploads pending (Send first isn't offered); the number of activities and nights.")
-                } else if prompts.unsentAtLogOut > 0 {
-                    Text("\(prompts.unsentAtLogOut) activities or nights haven't reached RYFT yet. Logging out deletes them from this iPhone.",
-                         comment: "Log out with uploads pending; the number of activities and nights.")
+                if prompts.unsentAtLogOut > 0 {
+                    // Every kind a log-out would delete, with its count (`LogOutLoss.message`): the catalog's words.
+                    Text(verbatim: prompts.lossAtLogOut.message(offline: model.sendFirst(for: prompts.lossAtLogOut) == .offline))
                 } else {
                     Text("Cached scores and Health sync progress are removed from this iPhone. Your account and data stay on the RYFT platform.")
                 }

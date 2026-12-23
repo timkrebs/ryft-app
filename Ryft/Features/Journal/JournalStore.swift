@@ -9,10 +9,7 @@ import Observation
 /// - **Offline-first reads:** the account's catalog, each day and the last impacts are kept in SwiftData
 ///   (`CachedDocument` "journal.*"). Demo data's journal lives in memory only: it never reads the account's documents and
 ///   never writes any (`AppEnvironment.accountDocuments`), so neither side shows the other's habits, answers or effects.
-/// - **Writes need the network**; offline they fail with `JournalError.offline`
-///   and the screens show the Offline pill. A habit's change waits as every settings write does (`SettingsWrite`: one
-///   attempt, an answer within 25 s or none, none at once when the network goes); after no answer or a `5xx` the list is
-///   asked again (`rereading`).
+/// - Confirmed offline saves are replayed separately from editor drafts (JournalOutbox).
 /// - **The account's**: every read and write is bound to the account and side it began on (`AccountBinding` and
 ///   `generation`); another account, a sign-out or the Demo data switch forgets what's shown (`accountChanged()`, run with
 ///   the other account-state forgetters), and an answer for the previous one is dropped, in memory and on disk. Back on
@@ -41,16 +38,27 @@ final class JournalStore {
     var analytics: Analytics { env.analytics }
 
     private(set) var availability: Availability = .unknown
-    private(set) var behaviors: [Behavior] = []
-    private(set) var days: [String: JournalDay] = [:]
+    private var catalog: [Behavior] = []
+    var behaviors: [Behavior] {
+        var list = catalog
+        for habit in local()?.habits ?? [] { habit.action.apply(to: &list) }
+        return list
+    }
+
+    var hasQueuedHabits: Bool { local()?.habits.isEmpty == false }
+    var hasHabitConflict: Bool { local()?.habits.contains(where: { $0.conflict }) == true }
+    private var serverDays: [String: JournalDay] = [:]
+    var days: [String: JournalDay] {
+        guard let saves = local()?.confirmed, !saves.isEmpty else { return serverDays }
+        return serverDays.merging(saves.mapValues(\.local)) { _, local in local }
+    }
     private(set) var impacts: BehaviorImpacts?
     private(set) var error: String?
 
     /// Writes to the catalog that completed (`PATCH`, `POST`, `DELETE /v1/behaviors`), never reset. A list asked for
     /// before the latest of them may be from before it: `load()` drops it (the page's opening `GET` can't undo a switch),
     /// and a `PATCH` answered after another write brings only its own switch (its list may still hold a habit deleted
-    /// meanwhile). A count, not a time: two writes in one tick of the clock still differ. Kept small on purpose: the
-    /// durable outbox (O6) takes these writes over.
+    /// meanwhile). Two writes in one tick of the clock still differ.
     private var completedWrites = 0
     #if DEBUG
     /// Tests only: runs once a catalog answer arrived (`"behaviors"`, `"patchBehaviors"`), before it's applied, so a test
@@ -59,6 +67,15 @@ final class JournalStore {
     #endif
     /// Bumped when the account's state is forgotten (`accountChanged()`): an answer asked for before it is dropped.
     private var generation = 0
+    @ObservationIgnored private var replayWatch: ObservationWatch?
+    private var outbox = JournalOutbox()
+    private var loadedFor: Owner?
+    private var writes: [String: Int] = [:]
+    private var flushing = false
+    private var again = false
+    private var sending: Set<String> = []
+    @ObservationIgnored private var retryTask: Task<Void, Never>?
+    private var delay = 5
     /// Days the cache was asked for and didn't hold: the reminder's every pass asks for the same ones, and each miss
     /// would be a SwiftData fetch on the main actor (review S4). Only this store writes the account's days, and a day it
     /// stores is in `days` first; the account's change forgets them.
@@ -75,22 +92,37 @@ final class JournalStore {
     static let impactKey = "journal.impact"
     static func dayKey(_ day: String) -> String { "journal.day.\(day)" }
 
-    init(env: AppEnvironment) {
+    /// The app supplies its onboarding gate. A standalone settings client has no onboarding
+    /// coordinator, so the recovery uploader's closed startup default cannot decide its PATCH.
+    private let settingsAllowed: @MainActor () -> Bool
+
+    init(env: AppEnvironment, settingsAllowed: @escaping @MainActor () -> Bool = { true }) {
         self.env = env
+        self.settingsAllowed = settingsAllowed
         if let disk = env.accountDocuments {
-            behaviors = disk.document([Behavior].self, key: Self.behaviorsKey) ?? []
+            catalog = disk.document([Behavior].self, key: Self.behaviorsKey) ?? []
             impacts = disk.document(BehaviorImpacts.self, key: Self.impactKey)
         } else {
             // Launched in demo data: the account's documents are read when it's back (`restore()`).
             restores = true
         }
-        if !behaviors.isEmpty { availability = .live }
+        if !catalog.isEmpty { availability = .live }
     }
 
     /// The app's journal: it forgets the account's state with the others (`AppState.forgetsAccountState`: a sign-out,
     /// another account, a wipe, the Demo data switch).
     convenience init(state: AppState) {
-        self.init(env: state.env)
+        self.init(env: state.env, settingsAllowed: { [env = state.env] in env.recoveryGate(.data) == nil })
+        replayWatch = ObservationWatch(read: { [weak self] in
+            _ = self?.owner
+            _ = self?.hold
+            _ = self?.isOnline
+            _ = self?.env.auth.isLeaving
+            _ = self?.env.auth.isDeletingAccount
+        }, changed: { [weak self] in
+            Task { await self?.flush() }
+        })
+        Task { [weak self] in await self?.flush() }
         state.forgetsAccountState { [weak self] in self?.accountChanged() }
     }
 
@@ -99,10 +131,17 @@ final class JournalStore {
     /// with its own `load()`.
     func accountChanged() {
         generation += 1
+        loadedFor = nil
+        outbox = JournalOutbox()
+        retryTask?.cancel()
+        retryTask = nil
+        delay = 5
+        sending = []
+        writes = [:]
         rereading?.cancel()
         rereading = nil
-        behaviors = []
-        days = [:]
+        catalog = []
+        serverDays = [:]
         notCached = []
         impacts = nil
         error = nil
@@ -116,17 +155,17 @@ final class JournalStore {
     private func restore() {
         guard restores, let disk = env.accountDocuments else { return }
         restores = false
-        behaviors = disk.document([Behavior].self, key: Self.behaviorsKey) ?? []
+        catalog = disk.document([Behavior].self, key: Self.behaviorsKey) ?? []
         impacts = disk.document(BehaviorImpacts.self, key: Self.impactKey)
-        if !behaviors.isEmpty { availability = .live }
+        if !catalog.isEmpty { availability = .live }
     }
 
     #if DEBUG
     /// Previews and tests: what a demo data graph's journal holds before its load answers (it lives in memory only, so
     /// nothing kept on disk shows there).
     func seedForPreview(behaviors list: [Behavior], days seeded: [JournalDay] = []) {
-        behaviors = list
-        for day in seeded { days[day.day] = day }
+        catalog = list
+        for day in seeded { serverDays[day.day] = day }
         if !list.isEmpty { availability = .live }
     }
     #endif
@@ -136,15 +175,88 @@ final class JournalStore {
     struct Owner: Equatable {
         fileprivate let binding: AccountBinding
         fileprivate let generation: Int
+        fileprivate let epoch: Int
     }
 
-    var owner: Owner { Owner(binding: AccountBinding(env), generation: generation) }
+    var owner: Owner { Owner(binding: AccountBinding(env), generation: generation, epoch: env.persistence.epoch.current) }
     func owns(_ owner: Owner) -> Bool { owner == self.owner }
 
     var isLive: Bool { availability == .live }
-    /// Whether answers given offline wait on this iPhone and go once it's back online (a durable outbox, O6). Not yet: a
-    /// write needs the network and fails offline (`JournalError.offline`). The journal sheet's Offline pill says which holds.
-    var keepsOfflineAnswers: Bool { false }
+    private var consentBlocked: Bool {
+        env.consent.refusals.contains(.consentRequired) || env.consent.withdrawnAt != nil
+            || env.consent.withdrawalUnresolvedSince != nil || env.consent.withdrawalInFlight
+    }
+
+    private var hold: UploadGate? {
+        guard !env.isDemo else { return nil }
+        if consentBlocked { return .gate(.consentRequired) }
+        // The same account-bound health data gate as the morning check-in.
+        return env.recoveryGate(.data)
+    }
+
+    private var activeAccount: Bool {
+        !env.isDemo && env.auth.accountID != nil && env.auth.isSignedIn && !env.auth.isLeaving
+            && !env.auth.isDeletingAccount && env.auth.owedWipe == nil
+    }
+
+    var keepsOfflineAnswers: Bool {
+        activeAccount && (hold == nil || hold == .policyUnknown)
+    }
+
+    private func local() -> JournalOutbox? {
+        guard keepsOfflineAnswers, let account = env.auth.accountID else { return nil }
+        if loadedFor != owner {
+            guard let box = try? JournalOutbox.access(env.persistence, account: account) else { return nil }
+            outbox = box
+            loadedFor = owner
+        }
+        return outbox
+    }
+
+    private func persist(_ change: @escaping (inout JournalOutbox) -> Void) throws {
+        guard keepsOfflineAnswers, let account = env.auth.accountID else { throw JournalError.offline }
+        outbox = try JournalOutbox.access(env.persistence, account: account, change: change)
+        loadedFor = owner
+    }
+
+    func consentClosed() {
+        guard let account = env.auth.accountID else { return }
+        JournalOutbox.clear(env.persistence, account: account)
+        accountChanged()
+    }
+
+    func draft(_ day: String) -> JournalOutbox.Draft? { local()?.drafts[day] }
+    func pending(_ day: String) -> JournalOutbox.Save? { local()?.confirmed[day] }
+
+    func canStartLocalEntry(_ day: String) -> Bool {
+        !isOnline && keepsOfflineAnswers && isLive && !catalog.isEmpty && !enabledBehaviors.isEmpty
+            && JournalSheetModel.isEditable(day, yesterday: yesterday) && cachedDay(day) == nil
+            && local() != nil && draft(day) == nil
+    }
+
+    /// The empty expectation stays inside the draft. Neither the cache nor reminder callbacks see it.
+    func startLocalEntry(_ day: String) throws {
+        guard canStartLocalEntry(day) else { throw JournalError.offline }
+        let empty = JournalDay(day: day, answered: false, answeredAt: nil, editable: true, entries: [])
+        let draft = JournalOutbox.Draft(id: UUID(), base: empty, entries: [], startedLocally: true)
+        try persist { box in
+            guard box.confirmed[day] == nil, box.drafts[day] == nil else { return }
+            box.drafts[day] = draft
+        }
+        guard self.draft(day)?.id == draft.id else { throw JournalError.offline }
+    }
+
+    func keepDraft(_ draft: JournalOutbox.Draft) {
+        try? persist { $0.drafts[draft.base.day] = draft }
+    }
+
+    func discardDraft(_ day: String, id: UUID?) {
+        guard let id, draft(day)?.id == id else { return }
+        try? persist { box in
+            if box.drafts[day]?.id == id { box.drafts[day] = nil }
+        }
+    }
+
     /// Whether a write can go and a day is asked for: demo data answers on the phone, with no network to lose (as
     /// Notifications, the editors and the planners). The journal sheet's Offline pill says it.
     var isOnline: Bool { env.isDemo || env.connectivity.isOnline }
@@ -159,10 +271,11 @@ final class JournalStore {
 
     /// A day as known now: in memory, else the SwiftData cache (no request).
     func cachedDay(_ day: String) -> JournalDay? {
-        if let known = days[day] { return known }
+        if let pending = pending(day) { return pending.local }
+        if let known = serverDays[day] { return known }
         guard !notCached.contains(day), let disk = env.accountDocuments else { return nil }
         let cached = disk.document(JournalDay.self, key: Self.dayKey(day))
-        if let cached { days[day] = cached } else { notCached.insert(day) }
+        if let cached { serverDays[day] = cached } else { notCached.insert(day) }
         return cached
     }
 
@@ -215,13 +328,16 @@ final class JournalStore {
     /// One day: the cache first, then the platform's. `userInitiated`: the user asked (Try again).
     @discardableResult
     func loadDay(_ day: String, userInitiated: Bool = false) async -> JournalDay? {
+        if let pending = pending(day) { return pending.local }
+        let revision = writes[day]
         if days[day] == nil, let cached = env.accountDocuments?.document(JournalDay.self, key: Self.dayKey(day)) {
-            days[day] = cached
+            serverDays[day] = cached
         }
         guard isLive, isOnline else { return days[day] }
         let api = env.api, owner = self.owner
         let answer = try? await read("day.\(day)", userInitiated: userInitiated, { try await api.journal(day: day) })
         guard owns(owner) else { return nil }
+        guard revision == writes[day], pending(day) == nil else { return cachedDay(day) }
         switch answer {
         case .some(.some(let fresh)): store(fresh, as: owner)
         case .some(.none): availability = .notLive
@@ -248,22 +364,347 @@ final class JournalStore {
 
     // MARK: writes
 
+    /// Bind token lookup (including refresh) to the session that confirmed the write.
+    private func bound<T: Sendable>(_ owner: Owner, _ operation: @MainActor () async throws -> T) async throws -> T {
+        guard owns(owner), keepsOfflineAnswers, hold == nil, isOnline else { throw CancellationError() }
+        return try await env.auth.withBoundAccount(owner.binding) {
+            try await APIClient.$singleAttempt.withValue(true) { try await operation() }
+        }
+    }
+
     /// `PUT /v1/journal/{day}` with every row the sheet showed. After saving
     /// yesterday, the impacts are refreshed in the background.
     /// The answer for an account that's gone ends like a cancelled save: nothing is kept, nothing is said.
     func save(day: String, entries: [JournalEntry]) async throws {
-        guard isOnline else { throw JournalError.offline }
         let api = env.api, owner = self.owner
-        let saved = try await api.putJournal(day: day, JournalPut(entries: entries))
-        guard owns(owner) else { throw CancellationError() }
+        let body = JournalPut(entries: entries)
+        if env.isDemo {
+            let saved = try await api.putJournal(day: day, body)
+            guard owns(owner) else { throw CancellationError() }
+            writes[day, default: 0] += 1
+            store(saved, as: owner)
+            if day == yesterday { Task { await loadImpacts() } }
+            return
+        }
+
+        guard keepsOfflineAnswers else { throw JournalError.offline }
+        let previous = pending(day)
+        let draft = self.draft(day)
+        let startedLocally = draft?.startedLocally == true
+        // A reconnect or a chooser read must never upgrade an unseen day's expectation to the
+        // server's current answers. Even a confirmation made online must go through replay.
+        if startedLocally {
+            guard previous == nil, draft?.base.answered == false, draft?.base.entries.isEmpty == true,
+                  draft?.base.answeredAt == nil, !entries.isEmpty else { throw JournalError.offline }
+        }
+        var baseline = startedLocally ? draft?.base : (previous?.base ?? cachedDay(day))
+        if baseline == nil, isOnline, hold == nil {
+            baseline = try await bound(owner) { try await api.journal(day: day) }
+            guard owns(owner), pending(day) == nil, hold == nil else { throw CancellationError() }
+        }
+        guard let base = baseline, base.day == day, base.editable, previous?.conflict != true,
+              JournalSheetModel.isEditable(day, yesterday: yesterday) else { throw JournalError.offline }
+        let local = JournalDay(day: day, answered: true, answeredAt: now, editable: true, entries: entries)
+        let item = JournalOutbox.Save(id: UUID(), base: base, local: local)
+        try persist { box in
+            guard box.confirmed[day]?.id == previous?.id, box.drafts[day]?.id == draft?.id else { return }
+            box.confirmed[day] = item
+            box.drafts[day] = nil
+        }
+        guard pending(day)?.id == item.id else { throw CancellationError() }
+        writes[day, default: 0] += 1
+        let dependencies = Set(entries.map(\.behaviorId))
+        let waiting = outbox.habits.contains { dependencies.contains($0.action.behaviorID) }
+        guard !startedLocally, isOnline, previous == nil, hold == nil, !waiting, sending.insert(day).inserted else {
+            onAnswered?(day)
+            if isOnline { Task { await flush() } }
+            return
+        }
+
+        defer {
+            if owns(owner) {
+                sending.remove(day)
+                if let newer = pending(day), newer.id != item.id { Task { await flush() } }
+            }
+        }
+        let saved: JournalDay
+        do {
+            saved = try await bound(owner) { try await api.putJournal(day: day, body) }
+        } catch {
+            guard owns(owner) else { throw CancellationError() }
+            if error.gate == .consentRequired { consentClosed(); throw error }
+            guard pending(day)?.id == item.id else { throw CancellationError() }
+            if error is URLError || error.isCancellation || Self.transport(error) || (error as? APIError)?.status == 408 {
+                onAnswered?(day)
+                retryLater()
+                return
+            }
+            // An explicit rejection leaves the editor's draft for a manual retry only.
+            try persist { box in
+                guard box.confirmed[day]?.id == item.id else { return }
+                box.confirmed[day] = nil
+                if box.drafts[day] == nil { box.drafts[day] = draft }
+            }
+            throw error
+        }
+        guard owns(owner), keepsOfflineAnswers, saved.day == day else { throw CancellationError() }
+        try acknowledge(saved, item: item, owner: owner)
+    }
+
+    private static func transport(_ error: Error) -> Bool {
+        if case .transport? = error as? APIError { return true }
+        return false
+    }
+
+    private func acknowledge(_ saved: JournalDay, item: JournalOutbox.Save, owner: Owner) throws {
+        let day = saved.day
+        guard pending(day)?.id == item.id else {
+            // An edit made during the PUT descends from it. Advance only its comparison baseline.
+            try persist { $0.confirmed[day]?.base = saved }
+            return
+        }
         store(saved, as: owner)
-        if day == yesterday { Task { await loadImpacts() } }
+        try persist { box in
+            if box.confirmed[day]?.id == item.id { box.confirmed[day] = nil }
+        }
+        delay = 5
+        writes[day, default: 0] += 1
+        if day == yesterday {
+            Task { [weak self] in
+                guard let self, self.owns(owner) else { return }
+                await self.loadImpacts()
+            }
+        }
+    }
+
+    private func retryLater(after minimum: Int = 0) {
+        guard retryTask == nil, isOnline else { return }
+        let wait = max(delay, minimum)
+        delay = min(delay * 2, 300)
+        retryTask = Task { [weak self, clock = env.clock] in
+            do { try await clock.sleep(for: .seconds(wait)) } catch { return }
+            guard let self, !Task.isCancelled else { return }
+            self.retryTask = nil
+            await self.flush()
+        }
+    }
+
+    /// Screen lifetime is irrelevant. Coalesce lifecycle triggers, including a newer save during a PUT.
+    func flush() async {
+        guard !flushing else { again = true; return }
+        flushing = true
+        defer { flushing = false }
+        repeat {
+            again = false
+            await replay()
+        } while again && !Task.isCancelled
+    }
+
+    private func replay() async {
+        let owner = self.owner
+        guard isOnline, let box = local(), !box.confirmed.isEmpty || !box.habits.isEmpty else { return }
+        if hold == .policyUnknown {
+            try? await env.consent.revalidate()
+            guard owns(owner) else { return }
+            if hold == .policyUnknown { retryLater(); return }
+        }
+        await replayHabits(box.habits, owner: owner)
+        for day in box.confirmed.keys.sorted() {
+            guard owns(owner), keepsOfflineAnswers, hold == nil, isOnline, !Task.isCancelled else { return }
+            guard !sending.contains(day), let item = pending(day), !item.conflict else { continue }
+            let dependencies = Set(item.local.entries.map(\.behaviorId))
+            if local()?.habits.contains(where: { dependencies.contains($0.action.behaviorID) }) == true { continue }
+            let api = env.api
+            do {
+                let fresh = try await bound(owner) { try await api.journal(day: day) }
+                guard owns(owner), hold == nil, pending(day)?.id == item.id, isOnline, !Task.isCancelled else { continue }
+                guard fresh.day == day, fresh.isKnownRevision else {
+                    try markConflict(day, id: item.id)
+                    continue
+                }
+                let saved: JournalDay
+                if fresh.matchesAnswers(item.local) {
+                    // A previous response may have been lost. Do not advance answered_at again.
+                    saved = fresh
+                } else {
+                    guard fresh.editable, JournalSheetModel.isEditable(day, yesterday: yesterday), fresh.matchesAnswers(item.base),
+                          fresh.answeredAt == item.base.answeredAt,
+                          !fresh.answered || fresh.answeredAt != nil else {
+                        try markConflict(day, id: item.id)
+                        continue
+                    }
+                    saved = try await bound(owner) {
+                        try await api.putJournal(day: day, JournalPut(entries: item.local.entries))
+                    }
+                }
+                guard owns(owner), keepsOfflineAnswers, hold == nil, saved.day == day else { return }
+                try acknowledge(saved, item: item, owner: owner)
+            } catch {
+                guard owns(owner) else { return }
+                if error.gate == .consentRequired { consentClosed(); return }
+                if let status = (error as? APIError)?.status, [400, 409, 412, 422].contains(status) {
+                    try? markConflict(day, id: item.id)
+                } else {
+                    if case .http(let code, _, _, _, let after)? = error as? APIError {
+                        if code >= 500 || code == 429 || code == 408 { retryLater(after: after ?? 0) }
+                    } else { retryLater() }
+                    return
+                }
+            }
+        }
+    }
+
+    private func markConflict(_ day: String, id: UUID) throws {
+        try persist { box in
+            if box.confirmed[day]?.id == id { box.confirmed[day]?.conflict = true }
+        }
+    }
+
+    // MARK: explicit review
+
+    struct Review: Identifiable {
+        let id: UUID
+        let owner: Owner
+        let day: String
+        let entries: [JournalEntry]
+        let expired: Bool
+        let isDraft: Bool
+    }
+
+    /// Keep expired saves and drafts discoverable even after the date leaves the editor strip.
+    var reviews: [Review] {
+        guard let box = local() else { return [] }
+        var result: [Review] = []
+        for (day, item) in box.confirmed {
+            let expired = !JournalSheetModel.isEditable(day, yesterday: yesterday)
+            if item.conflict || expired {
+                result.append(Review(id: item.id, owner: owner, day: day, entries: item.local.entries, expired: expired, isDraft: false))
+            }
+        }
+        for (day, draft) in box.drafts where !JournalSheetModel.isEditable(day, yesterday: yesterday) {
+            result.append(Review(id: draft.id, owner: owner, day: day, entries: draft.entries, expired: true, isDraft: true))
+        }
+        return result.sorted { $0.day == $1.day ? !$0.isDraft && $1.isDraft : $0.day > $1.day }
+    }
+
+    private func reviewing(_ item: Review) -> Bool {
+        owns(item.owner) && reviews.contains { $0.id == item.id && $0.expired == item.expired }
+    }
+
+    func compare(_ item: Review) async throws -> JournalDay {
+        guard reviewing(item), !item.isDraft else { throw CancellationError() }
+        let api = env.api
+        let remote = try await bound(item.owner) { try await api.journal(day: item.day) }
+        guard reviewing(item), hold == nil, !Task.isCancelled, remote.day == item.day, remote.isKnownRevision else {
+            throw CancellationError()
+        }
+        return remote
+    }
+
+    /// The confirmation belongs to one displayed pair. A newer remote revision requires another decision.
+    /// For a local choice, replay checks that revision once more immediately before the replacement PUT.
+    func resolve(_ item: Review, comparedWith displayed: JournalDay, useLocal: Bool) async throws {
+        let fresh = try await compare(item)
+        guard fresh == displayed, !sending.contains(item.day), !useLocal || (fresh.editable && !item.expired) else {
+            throw CancellationError()
+        }
+        var applied = false
+        try persist { box in
+            guard var save = box.confirmed[item.day], save.id == item.id, save.conflict || item.expired else { return }
+            save.base = fresh
+            save.conflict = false
+            box.confirmed[item.day] = useLocal ? save : nil
+            applied = true
+        }
+        guard applied else { throw CancellationError() }
+        writes[item.day, default: 0] += 1
+        store(fresh, as: item.owner)
+        if useLocal { await flush() }
+    }
+
+    /// Only an explicit confirmation can remove an expired draft. It never becomes a confirmed save.
+    func discardExpiredDraft(_ item: Review) throws {
+        guard item.expired, item.isDraft, reviewing(item) else { throw CancellationError() }
+        try persist { box in
+            if box.drafts[item.day]?.id == item.id { box.drafts[item.day] = nil }
+        }
+    }
+
+    /// Keep a projection over the server catalog. A catalog GET or an older PATCH cannot hide newer local edits.
+    private func enqueue(_ action: JournalOutbox.Habit.Action) throws {
+        try persist { box in
+            box.habits.append(.init(id: UUID(), action: action))
+        }
+        if isOnline { Task { await flush() } }
+    }
+
+    private func replayHabits(_ habits: [JournalOutbox.Habit], owner: Owner) async {
+        var blocked = Set<UUID>()
+        for habit in habits {
+            guard owns(owner), keepsOfflineAnswers, hold == nil, isOnline, !Task.isCancelled else { return }
+            let id = habit.action.behaviorID
+            if habit.conflict { blocked.insert(id) }
+            guard !blocked.contains(id) else { continue }
+            let api = env.api
+            do {
+                let list = try await bound(owner) { try await api.behaviors() }
+                guard owns(owner), keepsOfflineAnswers, hold == nil, isOnline, !Task.isCancelled else { return }
+                let current = list.first { $0.id == id }
+                var updated = list
+                switch habit.action {
+                case .create(let b):
+                    if let current {
+                        guard current.sameDefinition(as: b) else { throw JournalError.idTaken }
+                    } else {
+                        let input = BehaviorInput(id: id, name: b.nameEn, nameDe: b.nameDe, kind: b.kind, category: b.category)
+                        let created = try await bound(owner) { try await api.createBehavior(input) }
+                        guard created.id == id else { throw JournalError.idTaken }
+                        updated.append(created)
+                    }
+                case .enable(_, let on):
+                    guard let current else { throw JournalError.idTaken }
+                    if current.enabled != on { updated = try await bound(owner) { try await api.patchBehaviors(BehaviorsPatch([id: on])) } }
+                case .remove(let b):
+                    if let current {
+                        guard current.sameDefinition(as: b) else { throw JournalError.idTaken }
+                        try await bound(owner) { try await api.deleteBehavior(id: id) }
+                        updated.removeAll { $0.id == id }
+                    }
+                }
+                guard owns(owner), keepsOfflineAnswers, hold == nil else { return }
+                replace(updated, as: owner)
+                completedWrites += 1
+                try persist { $0.habits.removeAll { $0.id == habit.id } }
+            } catch {
+                guard owns(owner) else { return }
+                if error.gate == .consentRequired { consentClosed(); return }
+                if error as? JournalError == .idTaken || [400, 409, 422].contains((error as? APIError)?.status ?? 0) {
+                    blocked.insert(id)
+                    try? persist { box in
+                        if let index = box.habits.firstIndex(where: { $0.id == habit.id }) { box.habits[index].conflict = true }
+                    }
+                } else {
+                    if case .http(_, _, _, _, let after)? = error as? APIError { retryLater(after: after ?? 0) }
+                    else { retryLater() }
+                    return
+                }
+            }
+        }
+    }
+
+    private var queuesHabit: Bool {
+        guard !env.isDemo else { return false }
+        return !isOnline || hold == .policyUnknown || local()?.habits.isEmpty == false
     }
 
     /// `PATCH /v1/behaviors {enabled: {id: on}}`; the whole list comes back. Answered after another write completed, only
     /// this habit's switch is taken from it (`completedWrites`). Answered for an account that's gone, it ends like a
     /// cancelled change.
     func setEnabled(_ id: UUID, _ on: Bool) async throws {
+        if queuesHabit {
+            guard behavior(id) != nil else { throw JournalError.offline }
+            return try enqueue(.enable(id, on))
+        }
         guard isOnline else { throw JournalError.offline }
         let api = env.api, owner = self.owner
         let asked = completedWrites
@@ -274,8 +715,8 @@ final class JournalStore {
         guard owns(owner) else { throw CancellationError() }
         if completedWrites == asked {
             replace(list, as: owner)
-        } else if let answered = list.first(where: { $0.id == id }), let index = behaviors.firstIndex(where: { $0.id == id }) {
-            var merged = behaviors
+        } else if let answered = list.first(where: { $0.id == id }), let index = catalog.firstIndex(where: { $0.id == id }) {
+            var merged = catalog
             merged[index].enabled = answered.enabled
             replace(merged, as: owner)
         }
@@ -287,13 +728,20 @@ final class JournalStore {
     @discardableResult
     func create(name: String, nameDe: String?, kind: BehaviorKind, category: BehaviorCategory?,
                 id: UUID = UUID(), retryID: UUID = UUID()) async throws -> Behavior {
-        guard isOnline else { throw JournalError.offline }
         let german = nameDe?.trimmingCharacters(in: .whitespaces)
         func input(_ id: UUID) -> BehaviorInput {
             BehaviorInput(id: id, name: name.trimmingCharacters(in: .whitespaces),
                           nameDe: german?.isEmpty == false ? german : nil, kind: kind, category: category)
         }
         let api = env.api, owner = self.owner, first = input(id), retry = input(retryID)
+        if queuesHabit {
+            guard (1...60).contains(first.name.count), behavior(id) == nil else { throw JournalError.idTaken }
+            let b = Behavior(id: id, slug: "", name: first.name, nameEn: first.name, nameDe: first.nameDe ?? first.name,
+                             category: category ?? .custom, kind: kind, defaultOn: true, enabled: true, isCustom: true, sort: 0)
+            try enqueue(.create(b))
+            return b
+        }
+        guard isOnline else { throw JournalError.offline }
         // Both tries, within the one deadline: the sheet hears within 25 s either way.
         let created: Behavior = try await write {
             do {
@@ -307,19 +755,20 @@ final class JournalStore {
             }
         }
         guard owns(owner) else { throw CancellationError() }
-        replace(behaviors.filter { $0.id != created.id } + [created], as: owner)
+        replace(catalog.filter { $0.id != created.id } + [created], as: owner)
         completedWrites += 1
         return created
     }
 
     /// `DELETE /v1/behaviors/{id}`, custom behaviors only (built-ins answer `403`).
     func delete(_ id: UUID) async throws {
-        guard behavior(id)?.isCustom == true else { return }
+        guard let habit = behavior(id), habit.isCustom else { return }
+        if queuesHabit { return try enqueue(.remove(habit)) }
         guard isOnline else { throw JournalError.offline }
         let api = env.api, owner = self.owner
         try await write { try await api.deleteBehavior(id: id) }
         guard owns(owner) else { throw CancellationError() }
-        replace(behaviors.filter { $0.id != id }, as: owner)
+        replace(catalog.filter { $0.id != id }, as: owner)
         completedWrites += 1
     }
 
@@ -328,7 +777,13 @@ final class JournalStore {
     private func write<T: Sendable>(_ send: @escaping @MainActor () async throws -> T) async throws -> T {
         let owner = self.owner
         do {
-            return try await SettingsWrite.answer(in: env, send)
+            return try await SettingsWrite.answer(in: env) { [self] in
+                guard owns(owner) else { throw CancellationError() }
+                if owner.binding.demo { return try await send() }
+                // SettingsWrite owns singleAttempt and its deadline. Propagate HTTP failures unchanged.
+                guard activeAccount, !consentBlocked, settingsAllowed(), isOnline else { throw CancellationError() }
+                return try await env.auth.withBoundAccount(owner.binding, operation: send)
+            }
         } catch {
             if !error.isCancellation, JournalSettingsFailure.kind(of: error).rereads, owns(owner), isOnline {
                 rereading = Task { await self.load() }
@@ -343,14 +798,23 @@ final class JournalStore {
     /// account's is written into the next one's store, and demo data's never into the account's).
     private func replace(_ list: [Behavior], as owner: Owner) {
         guard owns(owner) else { return }
-        behaviors = list
+        catalog = list
         env.accountDocuments?.saveDocument(list, key: Self.behaviorsKey, at: now)
     }
 
     private func store(_ day: JournalDay, as owner: Owner) {
         guard owns(owner) else { return }
-        days[day.day] = day
-        env.accountDocuments?.saveDocument(day, key: Self.dayKey(day.day), at: now)
+        serverDays[day.day] = day
+        // The default wire encoder drops subseconds. Preserve the server revision for replay after a cold start.
+        if let disk = env.accountDocuments {
+            let encoder = JSONEncoder()
+            encoder.keyEncodingStrategy = .convertToSnakeCase
+            encoder.dateEncodingStrategy = .custom { stamp, encoder in
+                var container = encoder.singleValueContainer()
+                try container.encode(stamp.ISO8601Format(.init(includingFractionalSeconds: true)))
+            }
+            if let data = try? encoder.encode(day) { disk.saveDocumentData(data, key: Self.dayKey(day.day), at: now) }
+        }
         // Demo data's answers never take the account's reminder away: the scheduler ignores them.
         if day.answered { onAnswered?(day.day) }
     }

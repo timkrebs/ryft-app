@@ -41,7 +41,7 @@ struct DirectionLiveWear: View {
                 .transition(.directionOnboarding(back: true, reduceMotion: reduceMotion))
             }
         }
-        .animation(Theme.Motion.respecting(reduceMotion, Theme.Motion.quick), value: destination)
+        .animation(reduceMotion ? nil : DirectionMotion.quick, value: destination)
     }
 
     private var directAPI: (any DirectConnectionsAPI)? {

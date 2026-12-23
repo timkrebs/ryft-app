@@ -34,6 +34,28 @@ struct DirectionPullToRefreshTests {
         #expect(await pull.value)
     }
 
+    @Test func pullStrokeTracksOneReferenceAndClears() async throws {
+        let progress = DirectionPullProgress()
+        let stroke = DirectionPullStroke()
+            .environment(\.directionPullProgress, progress)
+            .frame(width: 100)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(DirectionColor.pure)
+            .ignoresSafeArea()
+        try await HostedWindow.run(width: 300, height: 300, stroke) { window in
+            @MainActor func painted(_ x: CGFloat) throws -> Bool {
+                let rgb = try #require(window.pixel(at: CGPoint(x: x, y: 150)))
+                return rgb.g > rgb.r + 0.25 && rgb.g > rgb.b
+            }
+            for (fraction, leading, trailing) in [(0.0, false, false), (0.5, true, false), (1.0, true, true), (0.0, false, false)] {
+                progress.fraction = fraction
+                try await window.settle()
+                #expect(try painted(125) == leading)
+                #expect(try painted(175) == trailing)
+            }
+        }
+    }
+
     @Test func todayInstallsTheSystemRefreshControl() async throws {
         try await HostedWindow.run(width: 393, height: 852, Page()) { window in
             try await window.wait("Today scroll view") { window.pageScrollView() != nil }
@@ -42,7 +64,7 @@ struct DirectionPullToRefreshTests {
         }
     }
 
-    @Test func oneHapticAndOneRefreshPerPullEvenBeforeAdmission() async throws {
+    @Test func oneHapticPerAdmittedPullAndNoneBeforeAdmission() async throws {
         let recorder = Recorder()
         defer { recorder.hold.release() }
         try await HostedWindow.run(width: 393, height: 852, Page(recorder: recorder)) { window in
@@ -50,19 +72,25 @@ struct DirectionPullToRefreshTests {
             let control = try #require(window.pageScrollView()?.refreshControl)
             control.sendActions(for: .valueChanged)
             try await window.wait("first pull") { recorder.hold.waiting == 1 }
-            #expect(recorder.haptics == [1])
+            #expect(recorder.haptics.isEmpty)
             #expect(recorder.sources == [.pull])
 
             control.sendActions(for: .valueChanged)
             try await window.settle()
             #expect(recorder.sources == [.pull])
-            #expect(recorder.haptics == [1])
+            #expect(recorder.haptics.isEmpty)
 
             recorder.hold.release()
             try await window.wait("first refresh finishes") { recorder.finished == 1 && !control.isRefreshing }
+            #expect(recorder.haptics == [1])
             control.sendActions(for: .valueChanged)
             try await window.wait("second pull") { recorder.finished == 2 }
             #expect(recorder.sources == [.pull, .pull])
+            #expect(recorder.haptics == [1, 2])
+            recorder.admit = false
+            try await window.wait("second refresh ends") { !control.isRefreshing }
+            control.sendActions(for: .valueChanged)
+            try await window.wait("rejected pull") { recorder.finished == 3 }
             #expect(recorder.haptics == [1, 2])
         }
     }
@@ -110,6 +138,7 @@ struct DirectionPullToRefreshTests {
         var line: DirectionSyncLine?
         var haptics: [Int] = []
         var sources: [DirectionRefreshSource] = []
+        var admit = true
         var finished = 0
     }
 
@@ -128,7 +157,7 @@ struct DirectionPullToRefreshTests {
                 #expect(target == .today)
                 recorder.sources.append(source)
                 await recorder.hold.wait()
-                started()
+                if recorder.admit { started() }
                 recorder.finished += 1
             })
             .environment(\.locale, Locale(identifier: "en"))

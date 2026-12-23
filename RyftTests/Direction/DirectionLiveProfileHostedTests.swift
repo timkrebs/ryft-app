@@ -337,7 +337,8 @@ struct DirectionLiveProfileHostedTests {
     }
 
     @Test func confirmedLogOutDeregistersPushOnceAcrossRelaunch() async throws {
-        let rig = DirectionProfileTestRig(flags: [.pushEnabled: true])
+        // Its own Train store: a workout another suite left in the shared preview store would be listed (D1).
+        let rig = DirectionProfileTestRig(flags: [.pushEnabled: true], ownTrain: true)
         await rig.ready()
         await rig.screens.push.didRegister(deviceToken: Data([0xA2]))
         try #require(rig.api.count("registerPush") == 1)
@@ -357,7 +358,7 @@ struct DirectionLiveProfileHostedTests {
     }
 
     @Test func plainLogOutRechecksUploadsAndPresentsTheNewCount() async throws {
-        let rig = DirectionProfileTestRig(flags: [.designDirection: true, .activitiesManual: true])
+        let rig = DirectionProfileTestRig(flags: [.designDirection: true, .activitiesManual: true], ownTrain: true)
         await rig.ready()
         rig.env.connectivityMonitor.update(true)
         rig.env.uploader.gate = { _ in nil }
@@ -384,7 +385,7 @@ struct DirectionLiveProfileHostedTests {
     }
 
     @Test func logOutConfirmationCannotSignOutTheNextAccount() async throws {
-        let rig = DirectionProfileTestRig(flags: [.designDirection: true])
+        let rig = DirectionProfileTestRig(flags: [.designDirection: true], ownTrain: true)
         await rig.ready()
         let prompts = ProfilePrompts()
         let owner = AccountBinding(rig.env)
@@ -420,7 +421,7 @@ struct DirectionLiveProfileHostedTests {
 
     @Test(arguments: [false, true])
     func signInMethodsPresentsOnlyTheMatchingLogOutPrompt(queued: Bool) async throws {
-        let rig = DirectionProfileTestRig(flags: [.designDirection: true, .activitiesManual: true], provider: "email")
+        let rig = DirectionProfileTestRig(flags: [.designDirection: true, .activitiesManual: true], provider: "email", ownTrain: true)
         await rig.ready()
         try #require(rig.screens.profile.signInMethodMissing)
         try await hosted(rig, at: .account) { window in
