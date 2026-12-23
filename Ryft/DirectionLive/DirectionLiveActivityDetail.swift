@@ -14,7 +14,8 @@ struct DirectionLiveActivityDetail: View {
         page
             .analyticsScreen(.activityDetail)
             .sheet(item: $editing) { editor in
-                DirectionAddActivity { editor.form(locale: locale) }.directionPresented()
+                DirectionAddActivity { editor.form(locale: locale) }
+                    .directionPresented().presentedRoot()
             }
             .navigationDestination(item: $workout) { selected in
                 DirectionLiveWorkoutDetail(model: WorkoutDetailViewModel(workout: selected, state: adapter.reads.state), adapter: adapter)
