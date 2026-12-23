@@ -370,6 +370,23 @@ struct DirectionLiveTrainTests {
         #expect(train.activityEntries(on: tomorrow).isEmpty)
     }
 
+    @Test func activityDetailOpensTheDirectionEditor() async throws {
+        let rig = DirectionProfileTestRig(flags: [.designDirection: true, .todayMyDay: true, .activitiesManual: true], ownTrain: true)
+        rig.clock.advance(by: .seconds(3_600))
+        let train = adapter(rig)
+        let day = train.reads.day
+        let draft = ActivityDraft(sport: .yoga, start: day, end: day.addingTimeInterval(600), perceivedEffort: 4)
+        let saved = try #require(rig.env.activities.save(manual: draft))
+        let model = ActivityDetailViewModel(route: .init(id: saved.id, day: day), state: rig.state)
+        let view = NavigationStack { DirectionLiveActivityDetail(model: model, adapter: train) }.directionPresented()
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, rig.hosting(view)) { window in
+            try await activate("activityDetail.edit", in: window)
+            try await window.wait("The editor is presented") {
+                window.presentedNodes()?.contains { $0.identifier == "addActivity.save" } == true
+            }
+        }
+    }
+
     @Test func historyOpensManualDetailAndReturnsToTheSameList() async throws {
         let rig = DirectionProfileTestRig(flags: [.designDirection: true, .todayMyDay: true, .activitiesManual: true], ownTrain: true)
         rig.clock.advance(by: .seconds(3_600))
