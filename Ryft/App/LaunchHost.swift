@@ -237,10 +237,10 @@ private struct LaunchHostPreview: View {
 }
 
 #Preview("Direction · Reveal") {
-    LaunchHostPreview(variant: .reveal).preferredColorScheme(.light)
+    LaunchHostPreview(variant: .reveal).environment(\.colorScheme, .light)
 }
 
 #Preview("Direction · Reduced reveal") {
-    LaunchHostPreview(variant: .revealReduced).preferredColorScheme(.light)
+    LaunchHostPreview(variant: .revealReduced).environment(\.colorScheme, .light)
 }
 #endif
