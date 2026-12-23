@@ -1,4 +1,4 @@
-# Secret scanning on every PR (cheap, Linux) and CodeQL for Swift weekly on main.
+# Secret scanning on every PR and every push to main (cheap, Linux) and CodeQL for Swift weekly on main.
 # CodeQL runs on the self-hosted MacBook (docs/CI.md → Runners); its `if` keeps pull requests (and so forks) off it.
 name: Security
 
@@ -32,9 +32,12 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          # On a PR only the new commits; on main the whole history.
-          if [ -n "$BASE" ]; then range="--log-opts=$BASE..HEAD"; else range=""; fi
-          ./gitleaks git --redact --no-banner --config .gitleaks.toml $range .
+          # On a PR only the new commits. On main and a manual run the history of the checked-out commit, and nothing
+          # else: without --log-opts gitleaks reads `git log --all`, which in this full clone is every pushed branch,
+          # judged by this commit's .gitleaks.toml rather than the branch's own (run 51264496552: 26 findings on main,
+          # all of them in two open PRs' commits).
+          if [ -n "$BASE" ]; then range="--log-opts=$BASE..HEAD"; else range="--log-opts=HEAD"; fi
+          ./gitleaks git --redact --no-banner --config .gitleaks.toml "$range" .
 
   # MAC_POOL=free (docs/CI.md → Free runner): the Mac is off and CodeQL stays on it, so it skips with a notice.
   codeql-mac-off:
