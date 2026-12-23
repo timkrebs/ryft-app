@@ -85,6 +85,7 @@ struct DirectionTrainDetail: View {
     var spokenScore: String?
     var source: String?
     var strain: Metric?
+    var strainNote: String?
     var zones: [Line] = []
     var retry: (() -> Void)?
     var notice: String?
@@ -129,7 +130,12 @@ struct DirectionTrainDetail: View {
                     if loading { placeholders }
                     if curve != nil || !zones.isEmpty { chart }
                     if let strain { tile(strain) }
-                    if let source {
+                    if let strainNote {
+                        DirectionCard {
+                            DirectionSettingsRow(text: Text(String(strainNote)), icon: .heart, accessory: .readout)
+                        }
+                    }
+                    if let source, caption == nil, score == nil {
                         DirectionCard { DirectionSettingsRow(text: Text(String(source)), icon: .watch, accessory: .readout) }
                     }
                     if let trainingImpulse { tile(trainingImpulse) }
@@ -145,6 +151,7 @@ struct DirectionTrainDetail: View {
         .foregroundStyle(DirectionColor.carbon)
         .background(DirectionColor.cloud.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+        .background { DirectionBackSwipe().allowsHitTesting(false) }
         .directionEscape { dismiss() }
     }
 
@@ -375,6 +382,7 @@ struct DirectionTrainDetail: View {
                 AreaMark(x: .value("", point.time), yStart: .value(curve.unit, curve.domain.lowerBound),
                          yEnd: .value(curve.unit, point.value))
                     .foregroundStyle(DirectionColor.workoutHeartRateTraceFill)
+                    .accessibilityHidden(true)
                 LineMark(x: .value("", point.time), y: .value(curve.unit, point.value))
                     .foregroundStyle(DirectionColor.strain)
             }

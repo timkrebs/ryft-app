@@ -136,7 +136,7 @@ extension DirectionTrainDetail {
             strain = value
             note = rating.map { String(localized: "From your effort rating (\($0) of 10). Strain becomes more precise when heart rate arrives.") }
                 ?? String(localized: "From your effort rating. Strain becomes more precise when heart rate arrives.")
-        case .noHeartRate: note = String(localized: "Without heart rate there is no strain for this activity.")
+        case .noHeartRate: strainNote = String(localized: "Without heart rate there is no strain for this activity.")
         case .waiting: note = String(localized: "Waiting for heart rate")
         case .notAtRYFT: note = String(localized: "Strain arrives once RYFT has this activity.")
         }

@@ -72,6 +72,8 @@ PR #276 · branch `feat/direction-activity-garmin`
 - Added layout and data checks and marked the old constructors as forbidden in the Direction route inventory. The workout scale commits a drag on release. The hosted test updated two separate ratings and verified each persisted against the selected workout.
 - On the iPhone 18 Pro simulator (iOS 27.3), 106 tests in 13 suites passed. The opt-in UI test followed a run from Train and an earlier one from History to the rating and back. Compared light captures of all three pages with Direction typography, cards and spacing, including larger text. The local frame index omits the detail frames. Compared the simulator captures with I10–I18 on the live RYFT · Direction · UX Studio 23.12 page (325:4614). Updated the metric grid, heart-rate curve and zones, source row, records, set layout and loading and error states. The app keeps additional recorded values such as TRIMP and only shows linked effort when available. Run and walk pace uses elapsed time and distance. Project lint passed and the separate platform snapshot check matched 173 exercises.
 
+- The linked session reads the rating editor's current value, including clears and disabled ratings. Records show their kind so estimated lifts are explicit. Restored swipe-back on pushed details and hid the decorative chart fill from VoiceOver. The follow-up on iPhone 17e passed 107 tests across 13 suites, including rating changes and clears. The German detail layout rerun also passed.
+
 ### Open
 
 - Simulator verification used mock data. The detail pages retain the existing actions. The repeat-workout shortcut in the studio is outside this change. VoiceOver gestures and a physical device pass remain unverified. The Xcode canvas could not be inspected directly.

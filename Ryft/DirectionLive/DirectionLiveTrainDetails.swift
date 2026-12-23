@@ -29,7 +29,8 @@ extension DirectionTrainDetail {
         let workout = board.workout
         if ["running", "walking"].contains(workout.activity),
            let pace = ActivityFormat.pace(movingSec: workout.duration, distanceM: workout.distanceM, locale: locale) {
-            page.metrics.append(.init(id: "pace", label: String(localized: "Pace"), value: pace))
+            let spoken = ActivityFormat.spokenPace(movingSec: workout.duration, distanceM: workout.distanceM, locale: locale)
+            page.metrics.append(.init(id: "pace", label: String(localized: "Pace"), value: pace, spoken: spoken))
         }
         let order = ["duration", "distance", "pace", "energy", "averageHR", "maxHR"]
         page.metrics.sort { (order.firstIndex(of: $0.id) ?? order.count) < (order.firstIndex(of: $1.id) ?? order.count) }
@@ -66,6 +67,9 @@ extension DirectionTrainDetail {
                 let start = session.startedAt
                 let day = start.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().locale(locale))
                 page.subtitle = "\(day) · \(Fmt.time(start, locale: locale)) – \(Fmt.time(end, locale: locale))"
+                let range = String(localized: "\(Fmt.time(start, locale: locale)) to \(Fmt.time(end, locale: locale))",
+                                   locale: locale, comment: "VoiceOver: a time range.")
+                page.spokenSubtitle = [content.spokenSubtitle, range].compactMap { $0 }.joined(separator: ", ")
                 let minutes = StrainFormat.minutes(end.timeIntervalSince(start))
                 let duration = StrainFormat.duration(minutes: minutes)
                 page.metrics.append(.init(id: "duration", label: String(localized: "Duration"), value: duration.value, unit: duration.unit,
@@ -82,9 +86,10 @@ extension DirectionTrainDetail {
         let records = session?.prs ?? []
         let best = Set(records.compactMap(\.setId))
         let rows = records.enumerated().map { index, record in
-            let name = content.exercises.first { $0.exerciseID == record.exerciseId }?.name ?? record.kind.title
-            return Line(id: String(index), label: name, value: record.kind.format(record.value),
-                        spoken: "\(name), \(record.kind.sentence(record.value))")
+            let name = content.exercises.first { $0.exerciseID == record.exerciseId }?.name
+            let label = [name, record.kind.title].compactMap { $0 }.joined(separator: " · ")
+            return Line(id: String(index), label: label, value: record.kind.format(record.value),
+                        spoken: [name, record.kind.sentence(record.value)].compactMap { $0 }.joined(separator: ", "))
         }
         if !rows.isEmpty { page.groups.append(.init(id: "records", title: Text("Personal records"), lines: rows)) }
         for block in content.exercises {
@@ -105,6 +110,15 @@ extension DirectionTrainDetail {
     }
 }
 
+extension WorkoutDetailViewModel {
+    /// Follow the same owner, feature gate and pending edits as the workout's scale.
+    var directionSessionWorkout: Workout {
+        var current = workout
+        current.sessionRpe = sessionRPE.isVisible ? sessionRPE.rating : nil
+        return current
+    }
+}
+
 struct DirectionLiveWorkoutDetail: View {
     @State var model: WorkoutDetailViewModel
     let adapter: DirectionLiveTrain
@@ -116,7 +130,7 @@ struct DirectionLiveWorkoutDetail: View {
             .analyticsScreen(.workoutDetail)
             .task { await model.load() }
             .navigationDestination(item: $sessionID) { id in
-                DirectionLiveSessionDetail(model: SessionDetailViewModel(sessionID: id, library: adapter.library), adapter: adapter, workout: model.workout)
+                DirectionLiveSessionDetail(model: SessionDetailViewModel(sessionID: id, library: adapter.library), adapter: adapter, linkedWorkout: model)
             }
     }
 
@@ -149,7 +163,7 @@ struct DirectionLiveWorkoutDetail: View {
 struct DirectionLiveSessionDetail: View {
     @State var model: SessionDetailViewModel
     let adapter: DirectionLiveTrain
-    var workout: Workout?
+    var linkedWorkout: WorkoutDetailViewModel?
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     @State private var exerciseID: UUID?
@@ -168,7 +182,8 @@ struct DirectionLiveSessionDetail: View {
 
     private var page: DirectionTrainDetail {
         let content = model.content(locale: locale)
-        var page = DirectionTrainDetail.session(content, session: model.session, workout: workout, locale: locale) { exerciseID = $0 }
+        var page = DirectionTrainDetail.session(content, session: model.session, workout: linkedWorkout?.directionSessionWorkout,
+                                               locale: locale) { exerciseID = $0 }
         if content.state == .failed {
             page.notice = [model.failureText, model.failureDetails].compactMap { $0 }.joined(separator: "\n")
             page.retry = { Task { await model.load(userInitiated: true) } }

@@ -20,6 +20,22 @@ struct DirectionTrainDetailTests {
         #expect(loading.loading && loading.groups.isEmpty && loading.curve == nil)
     }
 
+    @Test(arguments: [false, true])
+    func sessionFollowsTheVisibleRating(enabled: Bool) async throws {
+        let rig = DirectionLiveHostedTests.Rig(extraFlags: [.recoveryCheckin: enabled], isolatedTrain: true)
+        rig.env.recoveryGate = { _ in nil }
+        var original = WorkoutPreview.workout
+        original.sessionRpe = 3
+        let model = WorkoutDetailViewModel(workout: original, state: rig.state)
+        #expect(model.directionSessionWorkout.sessionRpe == (enabled ? 3 : nil))
+        guard enabled else { return }
+        await model.sessionRPE.save(7)
+        #expect(model.directionSessionWorkout.sessionRpe == 7)
+        await model.sessionRPE.clear()
+        #expect(model.directionSessionWorkout.sessionRpe == nil)
+        #expect(model.workout.sessionRpe == 3)
+    }
+
     @Test func eachBlockOpensItsExercise() throws {
         let content = SessionDetailPreview.scored
         var opened: UUID?
@@ -52,6 +68,8 @@ struct DirectionTrainDetailTests {
         linked.sessionRpe = 7.5
         linked.sessionId = completed.id
         let session = DirectionTrainDetail.session(content, session: completed, workout: linked, locale: locale) { _ in }
+        let records = try #require(session.groups.first { $0.id == "records" })
+        #expect(records.lines.first?.label.contains(PRKind.e1rm.title) == true)
         let effort = try #require(session.metrics.first { $0.id == "effort" })
         #expect(effort.value == (accessibility ? "7,5" : "7.5"))
         linked.sessionId = nil
