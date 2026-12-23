@@ -34,7 +34,7 @@ struct DirectionEmptySleep: View {
                             Text(String(summary)).directionText(.caption).foregroundStyle(DirectionColor.muted)
                         }
                         Spacer()
-                        DirectionIconView(.right, size: DirectionSurfaceMetrics.smallIcon).foregroundStyle(DirectionColor.inactive)
+                        DirectionIconView(.right, size: DirectionSurfaceMetrics.smallIcon).foregroundStyle(DirectionColor.chevron)
                     }.padding(.horizontal, DirectionSpacing.cardPadding).frame(minHeight: DirectionHeight.listRowTwoLines)
                         .accessibilityElement(children: .combine)
                 }

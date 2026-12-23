@@ -109,9 +109,12 @@ struct DirectionLiveDirectTracker: View {
     }
 
     var body: some View {
-        DirectionDirectTrackerGate(choice: choice, busy: connections.activeProvider == choice.rawValue,
+        let busy = connections.activeProvider == choice.rawValue
+        DirectionDirectTrackerGate(choice: choice, busy: busy,
                                    disabled: !canLink || connections.loading || connections.activeProvider != nil,
-                                   signIn: hasOffer ? { Task { await link() } } : nil, headingID: "direction.gate.heading",
+                                   // Offered (flag on, provider accepting) picks the page; offline, a withdrawn consent or an
+                                   // existing link only disable its button.
+                                   signIn: hasOffer || busy ? { Task { await link() } } : nil, headingID: "direction.gate.heading",
                                    proceed: proceed, back: back)
             .task(id: canDiscover) { await discover() }
     }

@@ -25,6 +25,7 @@ struct DirectionSportPicker: View {
                             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("sports")).minY } action: { listOrigin = $0 }
                     }
                 }
+                .directionEscape { dismiss() }
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
@@ -34,6 +35,7 @@ struct DirectionSportPicker: View {
         .padding(.top, DirectionSpacing.controlPadding)
         .foregroundStyle(DirectionColor.carbon)
         .background { DirectionPageBackground() }
+        .directionEscape { dismiss() }
         .toolbar(.hidden, for: .navigationBar)
         .background { DirectionBackSwipe().allowsHitTesting(false) }
         .accessibilityElement(children: .contain)
@@ -51,6 +53,7 @@ struct DirectionSportPicker: View {
                 }
             }
             .padding(.horizontal, DirectionSpacing.controlPadding)
+            .directionEscape { dismiss() }
         }
         .scrollIndicators(.hidden)
         .padding(.top, metrics.filterTop)
@@ -94,7 +97,7 @@ struct DirectionSportPicker: View {
         let name = sport.formattedTitle ?? id
         let title = Text(String(name))
         let mark = DirectionIconView(selected ? .check : .right, size: DirectionSurfaceMetrics.smallIcon)
-            .foregroundStyle(selected ? DirectionColor.carbon : DirectionColor.inactive)
+            .foregroundStyle(selected ? DirectionColor.carbon : DirectionColor.chevron)
         return Button { choose(id) } label: {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: DirectionSurfaceMetrics.tileGap) {

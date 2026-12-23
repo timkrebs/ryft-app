@@ -100,6 +100,7 @@ private struct DirectionTabShell: View {
     private var profileShown: Bool { profile?.wrappedValue == true }
     @State private var paths: [DirectionTab: [DirectionRoute]] = [:]
     @State private var cover: DirectionRoute?
+    @State private var effortRowID: String?
     @State private var loggingOut = false
     @State private var pendingCover: DirectionRoute?
     @State private var geometry = DirectionShellGeometry()
@@ -224,6 +225,7 @@ private struct DirectionTabShell: View {
                 }
             }
             .fullScreenCover(item: nativeCover, onDismiss: {
+                effortRowID = nil
                 shakeRearm += 1
                 if loggingOut { actions.logOut() }
                 let choose = afterActivityPicker
@@ -496,8 +498,32 @@ private struct DirectionTabShell: View {
         return DirectionLoadingScreen(rawValue: tab.rawValue)
     }
 
+    private func openTrainEffort(_ id: String) {
+        guard active == .train, sheet == nil, cover == nil, pendingCover == nil else { return }
+        effortRowID = id
+        presentCover(.effort)
+    }
+
+    private func trainDestination(_ id: String) -> DirectionTrainActivity.Destination? {
+        let data: DirectionTrainData
+        if let train {
+            data = train.data
+        } else if case .screens(let screens) = content {
+            data = screens.data.train
+        } else {
+            return nil
+        }
+        return data.activities.first { $0.id == id }?.destination
+    }
+
     @ViewBuilder private func statePage(_ route: DirectionRoute, visible: Bool, push: @escaping (DirectionProfileRoute) -> Void = { _ in }) -> some View {
-        if let train, route == .trainLoad || route == .muscleGroups || route == .selectActivity {
+        if route == .effort, let effortRowID {
+            switch trainDestination(effortRowID) {
+            case .effort(let input): DirectionEffort(input: input).id(input.id)
+            case .preview(let data): DirectionEffort(data: data)
+            case nil: Color.clear.onAppear { cover = nil }
+            }
+        } else if let train, route == .trainLoad || route == .muscleGroups || route == .selectActivity {
             trainPage(route, input: train)
         } else {
             liveOrPrototypePage(route, visible: visible, push: push)
@@ -582,7 +608,7 @@ private struct DirectionTabShell: View {
             case .empty:
                 DirectionEmptyTrain(data: input.data)
             case .loaded:
-                DirectionTrain(data: input.data, opensEffort: input.opensEffort)
+                DirectionTrain(data: input.data, openEffort: openTrainEffort)
             case .failed:
                 DirectionEmptyState(title: Text("couldn_t_load_this_page", tableName: "Direction"),
                                     message: Text("live_sync_error", tableName: "Direction"), icon: .info,
@@ -675,7 +701,7 @@ private struct DirectionTabShell: View {
         } else {
             DirectionTabPage(tab, day: day) {
                 switch tab {
-                case .train: DirectionTrain(data: data.train)
+                case .train: DirectionTrain(data: data.train, openEffort: openTrainEffort)
                 case .fuel: DirectionFuel(data: data.fuel)
                 case .health:
                     if state.screen.usesNoDeviceFrames {

@@ -211,15 +211,13 @@ struct DirectionLiveProfileResourceTests {
     }
 
     @Test(arguments: [nil, false] as [Bool?])
-    func nutritionOffOrUnknownIsAnInertComingSoonRow(_ flag: Bool?) async throws {
+    func nutritionOffOrUnknownHidesTheScoreRow(_ flag: Bool?) async throws {
         let rig = DirectionProfileTestRig(flags: flag.map { [.nutritionEnabled: $0] } ?? [:])
         await rig.ready()
         #expect(rig.input().resources?.nutritionEnabled == false)
         try await withPage(.scores, rig: rig) { window in
-            let row = try await control("direction.profile.nutritionScore", in: window)
-            #expect(row.label.contains(DirectionComingSoonTag.title(locale: rig.locale)))
-            #expect(!row.traits.contains(.button))
-            #expect(!row.activate())
+            _ = try await control("direction.profile.score.strain", in: window)
+            #expect(node("direction.profile.nutritionScore", in: window) == nil)
             #expect(window.presentedView == nil)
         }
     }

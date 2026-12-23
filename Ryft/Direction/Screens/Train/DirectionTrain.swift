@@ -4,12 +4,12 @@ struct DirectionTrain: View {
     @Environment(\.locale) private var locale
     private let train: DirectionTrainData
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.directionDetailBackdrop) private var isBackdrop
+    private let openEffort: ((String) -> Void)?
 
-    private let opensEffort: Bool
-
-    init(data: DirectionTrainData, opensEffort: Bool = true) {
+    init(data: DirectionTrainData, openEffort: ((String) -> Void)? = nil) {
         train = data
-        self.opensEffort = opensEffort
+        self.openEffort = openEffort
     }
 
     var body: some View {
@@ -20,11 +20,7 @@ struct DirectionTrain: View {
                 summary(active: false)
                 summary(active: true)
             }
-            if opensEffort, !train.activities.isEmpty {
-                activities.directionRoute(.effort, id: "direction.train.activity")
-            } else {
-                activities
-            }
+            activities
             performance
                 .directionRoute(.trainLoad, id: "direction.train.strain")
         }
@@ -139,7 +135,13 @@ struct DirectionTrain: View {
                             .padding(.top, DirectionTrainMetrics.activityRuleTop)
                             .padding(.bottom, DirectionTrainMetrics.activityRuleBottom)
                     }
-                    activityRow(row)
+                    if let openEffort, row.destination != nil, !isBackdrop {
+                        Button { openEffort(row.id) } label: { activityRow(row) }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("direction.train.activity." + row.id)
+                    } else {
+                        activityRow(row)
+                    }
                 }
             }
             .padding(.leading, DirectionSpacing.controlPadding)
@@ -175,7 +177,9 @@ struct DirectionTrain: View {
                 DirectionIconView(.check).foregroundStyle(DirectionColor.pure)
                     .frame(width: DirectionTrainMetrics.checkSize, height: DirectionTrainMetrics.checkSize)
                     .background(DirectionColor.carbon, in: Circle()).accessibilityHidden(true)
-            } else if opensEffort { DirectionIconView(.right).accessibilityHidden(true) }
+            } else if openEffort != nil, row.destination != nil {
+                DirectionIconView(.right).foregroundStyle(DirectionColor.chevron).accessibilityHidden(true)
+            }
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)

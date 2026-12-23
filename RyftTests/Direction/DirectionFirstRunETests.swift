@@ -645,7 +645,7 @@ struct DirectionFirstRunETests {
         let result = try await engine.run(context, gate: { nil }) { event in
             if case .state(let state) = event, state.phase == .backfill { await engine.requestStop() }
         }
-        try #require(result.backlog && health.committed.count == 1 && rig.api.syncRequests.isEmpty)
+        try #require(result.backlog && health.committed.isEmpty && rig.api.syncRequests.isEmpty)
         rig.screens.sync.accountChanged()
         let progress = rig.screens.sync.engineState
         try #require(progress.recentDone && progress.streams.values.filter(\.backfilled).count == 1)

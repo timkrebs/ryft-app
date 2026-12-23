@@ -44,7 +44,8 @@ struct DirectionLiveWorkout: View {
             .modifier(athlete)
             .modifier(KeepsScreenAwake())
             .analyticsScreen(.trainSession)
-            .sensoryFeedback(.success, trigger: controller.setsChecked)
+            .sensoryFeedback(.impact(weight: .medium), trigger: controller.setsChecked)
+            .sensoryFeedback(.success, trigger: summary != nil) { _, finished in finished }
             .sensoryFeedback(.impact(weight: .heavy, intensity: 1), trigger: controller.restsEnded)
             .onChange(of: scenePhase) { _, phase in
                 guard isCurrent, controller.isUnderway else { return }

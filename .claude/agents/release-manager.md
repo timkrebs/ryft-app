@@ -2,7 +2,7 @@
 name: release-manager
 description: Prepares and runs RYFT app releases — version and build numbers, CHANGELOG, TestFlight internal/external notes, release and App Store workflows, entitlements and privacy checks before upload, App Review notes, phased release and hotfix branches. Never submits or tags without the user's explicit go. Use when a build should reach TestFlight or the App Store, or CI/release workflows need changes.
 tools: Read, Grep, Glob, Bash, Edit, Write
-model: sonnet
+model: claude-opus-5-5
 skills:
   - ryft-app-conventions
 color: purple

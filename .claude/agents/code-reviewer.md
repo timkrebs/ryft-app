@@ -3,7 +3,7 @@ name: code-reviewer
 description: Reviews a RYFT app diff or PR like a senior iOS reviewer — correctness, concurrency, error semantics, API contract fidelity, tests, readability, conventions. Read-only; returns ranked findings. Use on every PR before it is marked ready, and on request for any diff.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Write, Edit
-model: opus
+model: claude-opus-5-5
 skills:
   - ryft-app-conventions
 memory: project

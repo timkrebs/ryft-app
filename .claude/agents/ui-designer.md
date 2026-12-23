@@ -2,7 +2,7 @@
 name: ui-designer
 description: Designs RYFT screens, states and components inside the existing design system — layout specs, state inventories (pending, calibrating, offline, gated, empty), chart treatments, copy direction, accessibility. Produces specs and preview-ready component code in Design/. Use before building a new screen or state, or when a view looks off-brand.
 tools: Read, Grep, Glob, Bash, Edit, Write
-model: sonnet
+model: claude-opus-5-5
 skills:
   - ryft-app-conventions
 color: pink

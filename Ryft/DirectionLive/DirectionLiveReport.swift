@@ -26,7 +26,7 @@ struct DirectionLiveReport: View {
             .analyticsScreen(.reportProblem)
     }
 
-    private var input: DirectionReportFormInput {
+    var input: DirectionReportFormInput {
         let report = Bindable(model)
         let category = Binding(get: { model.category.rawValue }, set: { raw in
             if let category = FeedbackCategory(rawValue: raw) { model.category = category }
@@ -40,7 +40,8 @@ struct DirectionLiveReport: View {
             : nil
         return DirectionReportFormInput(
             requestsFeature: model.category == .idea, message: report.message, messageLabel: Text("Message"),
-            messagePrompt: Text("What happened? What did you expect?"), messageNote: messageNote,
+            messagePrompt: model.category == .idea ? Text("feature_request_prompt", tableName: "Direction")
+                : Text("What happened? What did you expect?"), messageNote: messageNote,
             count: model.showsCount ? Text("\(model.length) / 4000") : nil, countWarning: model.isTooLong,
             categoryTitle: Text("Category"),
             categories: FeedbackCategory.allCases.map { .init(id: $0.rawValue, title: Text(verbatim: ReportProblemView.title($0))) },

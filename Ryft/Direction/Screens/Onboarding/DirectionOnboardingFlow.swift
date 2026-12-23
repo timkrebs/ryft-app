@@ -161,14 +161,17 @@ enum DirectionOnboardingCopy {
     static let calibrationNights: Int64 = 7
 
     static func noDeviceRows(locale: Locale, foodAndJournalAvailable: Bool, checkInAvailable: Bool) -> [DirectionOnboardingRow] {
-        [
-            .init("train", .dumbbell, subtitle: localized("log_workouts_and_track_your_strength", locale: locale), tint: DirectionColor.strain),
-            .init("fuel", .bowl, subtitle: localized(foodAndJournalAvailable ? "log_meals_and_follow_your_targets" : "coming_soon", locale: locale)),
-            .init("journal_tile", .note, subtitle: localized(foodAndJournalAvailable ? "track_habits_and_how_you_feel" : "coming_soon", locale: locale),
-                  tint: DirectionColor.sleep),
-            .init("morning_check_in", .sun, subtitle: localized(checkInAvailable ? "a_readiness_estimate_from_three_questions" : "coming_soon", locale: locale),
-                  tint: DirectionColor.recovery),
-        ]
+        var rows = [DirectionOnboardingRow("train", .dumbbell, subtitle: localized("log_workouts_and_track_your_strength", locale: locale),
+                                          tint: DirectionColor.strain)]
+        if foodAndJournalAvailable {
+            rows.append(.init("fuel", .bowl, subtitle: localized("log_meals_and_follow_your_targets", locale: locale)))
+            rows.append(.init("journal_tile", .note, subtitle: localized("track_habits_and_how_you_feel", locale: locale), tint: DirectionColor.sleep))
+        }
+        if checkInAvailable {
+            rows.append(.init("morning_check_in", .sun, subtitle: localized("a_readiness_estimate_from_three_questions", locale: locale),
+                              tint: DirectionColor.recovery))
+        }
+        return rows
     }
 
     static func notificationSamples(locale: Locale) -> [DirectionNotificationSample] {

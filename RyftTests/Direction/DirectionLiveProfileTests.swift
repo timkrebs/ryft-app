@@ -609,14 +609,14 @@ struct DirectionLiveProfileTests {
         schedule.wake = Array(repeating: "06:30", count: 7)
         planner.commit(schedule, for: planner.owner)
         let uniform = try #require(rig.input().live?.schedule)
-        #expect(uniform.perDayEditor == nil)
+        #expect(!uniform.hasPerDayWake)
         uniform.setWake(420)
         #expect(planner.schedule?.wake == Array(repeating: "07:00", count: 7))
 
         schedule.wake[5] = "09:00"
         planner.commit(schedule, for: planner.owner)
         let perDay = try #require(rig.input().live?.schedule)
-        #expect(perDay.perDayEditor != nil)
+        #expect(perDay.hasPerDayWake)
         perDay.setWake(480)
         uniform.setWake(480)
         #expect(planner.schedule == schedule)
@@ -654,7 +654,7 @@ struct DirectionLiveProfileTests {
         #expect(rig.input().live?.schedule?.alarm == nil)
     }
 
-    /// `sleep.planner` off: Bedtime & wake says Coming soon, the planner takes what it set off iOS, and a reminder or alarm
+    /// `sleep.planner` off: the planner takes what it set off iOS, and a reminder or alarm
     /// the account kept can still be turned off (saved on this iPhone), never on.
     @Test func plannerOffStillTurnsOffASavedReminderAndAlarmButNothingOn() async throws {
         let rig = DirectionProfileTestRig(flags: [.sleepPlanner: true])
@@ -675,6 +675,7 @@ struct DirectionLiveProfileTests {
 
         let live = try #require(rig.input().live)
         #expect(live.schedule == nil)
+        #expect(rig.input().data.general.contains { $0.route == .bedtime })
         let paused = try #require(live.pausedSchedule)
         let reminder = try #require(paused.reminder)
         #expect(reminder.isOn && live.notifications.windDown?.isOn == true)
@@ -689,6 +690,7 @@ struct DirectionLiveProfileTests {
         #expect(await alarm("off") == nil)
         #expect(SleepSchedule.load(account: rig.auth.accountID, defaults: rig.defaults)?.alarmOn == false)
         #expect(rig.input().live?.pausedSchedule == nil)
+        #expect(!rig.input().data.general.contains { $0.route == .bedtime })
         await planner.settle()
         #expect(!rig.notifier.requests.contains { $0.identifier.hasPrefix(BedtimePlanner.reminderPrefix) })
     }

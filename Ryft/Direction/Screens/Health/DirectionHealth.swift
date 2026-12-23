@@ -49,9 +49,6 @@ struct DirectionHealth: View {
                         Text("key_measurements_for_your_goals", tableName: "Direction").directionText(.small).foregroundStyle(DirectionColor.muted)
                     }
                     Spacer(minLength: DirectionSurfaceMetrics.iconGap)
-                    DirectionIconView(.right)
-                        .padding(.top, DirectionHealthMetrics.focusChevronInset)
-                        .accessibilityHidden(true)
                 }
                 .padding(.horizontal, DirectionTodayMetrics.cardInset)
                 .padding(.top, DirectionSurfaceMetrics.tileGap)
@@ -163,7 +160,6 @@ struct DirectionHealth: View {
                     DirectionMeasurementText(value: health.sleepDuration.map { DirectionDetailFormat.duration($0, locale: locale) },
                                              numericValue: health.sleepDuration.map { Double($0.components.seconds) })
                         .directionText(.label).foregroundStyle(DirectionColor.muted)
-                    DirectionIconView(.right).accessibilityHidden(true)
                 }
                 .padding(.leading, -DirectionTodayMetrics.scoreOutset)
                 .frame(minHeight: DirectionHeight.hitArea)

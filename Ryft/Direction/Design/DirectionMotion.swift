@@ -17,6 +17,10 @@ enum DirectionMotion {
         reduceMotion ? nil : banner
     }
 
+    static func workoutChange(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .easeOut(duration: 0.2)
+    }
+
     static func bannerTransition(reduceMotion: Bool) -> AnyTransition {
         reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity)
     }
