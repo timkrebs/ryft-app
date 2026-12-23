@@ -1,10 +1,4 @@
-# Status — 2026-12-23
-
-## 2026-12-23 · Direction onboarding and outdoor activities
-
-- Done. The signed iPhone build includes the first-week preview, profile setup, device choices, shared motion and the outdoor Live Activity.
-- Open. [Verification and device checks](status/2026-12-23-feat-direction-week-integrated.md) cover the paths that depend on the account and iOS permissions.
-- Blocked. Background location requires the Xcode location mode. Saving a finished route to the local archive remains disconnected from the recording flow.
+# Status — 2026-12-07
 
 ## 2026-12-18 · Direction package D: Profile pages, RYFT Age, What's new, Fuel and Plus
 

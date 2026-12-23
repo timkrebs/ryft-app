@@ -4,6 +4,8 @@ Branch `feat/direction-week-integrated` on 4f26640f
 
 ### Done
 
+- Integrated #276 at 06f3ef17. The combined simulator run reported 348 tests across 30 suites, including two skipped opt-in captures. The first-week preview, German Effort and Train and History UI tests passed on iPhone 18 Pro. Lint passed. The consolidated changelog and status match the base branch.
+
 - Integrated the frozen week snapshot, outdoor recording work, onboarding, device routing and motion. Preserved all 1,066 existing Direction entries and verified the 1,193-key English and German catalog.
 - Captured 38 revised About You screens and 48 Wear screens on the PR simulator, each with its accessibility tree.
 - Swift Testing reported 655 tests in 42 suites with three opt-in captures skipped. Five XCTest cases passed. The two targeted UI tests walked Welcome to sign-in and opened Effort from a single accessible button on Today.
