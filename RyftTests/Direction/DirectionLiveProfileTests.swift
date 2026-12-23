@@ -12,8 +12,11 @@ struct DirectionLiveProfileTests {
     func aboutYouUnitsMatchTheKilogramWeight(_ identifier: String) throws {
         let locale = Locale(identifier: identifier)
         let units = DirectionLiveAboutYou.units(locale: locale)
-        #expect(units != String(localized: "profile_imperial", table: "Direction", locale: locale))
-        #expect(units.hasPrefix(String(localized: "metric", table: "Direction", locale: locale)))
+        // The host's bundle language may differ from the requested language.
+        // Pin both the language and the whole label independently of the app's lookup.
+        let metric = identifier == "de_DE" ? "Metrisch" : "Metric"
+        let source = identifier == "de_DE" ? " · von deinem iPhone" : " · from your iPhone"
+        #expect(units == (locale.measurementSystem == .metric ? metric + source : metric))
         let baseline = OnboardingCoordinator.AboutYouBaseline(birthYear: 1998, sex: nil, weightKg: 78.2)
         let shown = DirectionLiveAboutYou.Draft(baseline: baseline).weight(locale: locale)
         #expect(BodyWeight.parse(shown, locale: locale) == 78.2, "the shown value is what gets saved, in kg")
