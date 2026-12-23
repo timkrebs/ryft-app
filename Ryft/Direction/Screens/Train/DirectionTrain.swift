@@ -4,12 +4,11 @@ struct DirectionTrain: View {
     @Environment(\.locale) private var locale
     private let train: DirectionTrainData
     @Environment(\.dynamicTypeSize) private var typeSize
+    private let openEffort: ((String) -> Void)?
 
-    private let opensEffort: Bool
-
-    init(data: DirectionTrainData, opensEffort: Bool = true) {
+    init(data: DirectionTrainData, openEffort: ((String) -> Void)? = nil) {
         train = data
-        self.opensEffort = opensEffort
+        self.openEffort = openEffort
     }
 
     var body: some View {
@@ -22,8 +21,6 @@ struct DirectionTrain: View {
             }
             if let section = train.activitySection {
                 section()
-            } else if !train.live, opensEffort, !train.activities.isEmpty {
-                activities.directionRoute(.effort, id: "direction.train.activity")
             } else {
                 activities
             }
@@ -117,7 +114,7 @@ struct DirectionTrain: View {
     }
 
     private var activities: some View {
-        DirectionTrainActivityList(rows: train.activities, unavailable: train.activitiesUnavailable, opensEffort: !train.live && opensEffort)
+        DirectionTrainActivityList(rows: train.activities, unavailable: train.activitiesUnavailable, openEffort: openEffort)
     }
 
     private var performance: some View {
@@ -204,15 +201,18 @@ private struct DirectionWeekAxis: Layout {
 }
 #endif
 
+/// A row opens one thing: its own page through `open`, or else its own effort editor through `openEffort`. A row with
+/// neither is not a button and has no chevron.
 struct DirectionTrainActivityList: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
+    @Environment(\.directionDetailBackdrop) private var isBackdrop
     let rows: [DirectionTrainActivity]
     let unavailable: Bool
     var title = Text("today", tableName: "Direction")
     var empty = Text("train_no_activities_today", tableName: "Direction")
-    var opensEffort = false
     var open: ((String) -> Void)?
+    var openEffort: ((String) -> Void)?
 
     var body: some View {
         DirectionCard {
@@ -245,6 +245,10 @@ struct DirectionTrainActivityList: View {
                         Button { open(row.id) } label: { activityRow(row) }
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("direction.train.activity")
+                    } else if let openEffort, row.destination != nil, !isBackdrop {
+                        Button { openEffort(row.id) } label: { activityRow(row) }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("direction.train.activity." + row.id)
                     } else {
                         activityRow(row)
                     }
@@ -284,7 +288,9 @@ struct DirectionTrainActivityList: View {
                     .frame(width: DirectionTrainMetrics.checkSize, height: DirectionTrainMetrics.checkSize)
                     .background(DirectionColor.carbon, in: Circle()).accessibilityHidden(true)
             }
-            if row.canOpen || (opensEffort && !strength) { DirectionIconView(.right).accessibilityHidden(true) }
+            if (row.canOpen && open != nil) || (!strength && openEffort != nil && row.destination != nil) {
+                DirectionIconView(.right).foregroundStyle(DirectionColor.chevron).accessibilityHidden(true)
+            }
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)

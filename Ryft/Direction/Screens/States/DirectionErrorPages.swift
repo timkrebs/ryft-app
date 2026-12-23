@@ -26,7 +26,7 @@ struct DirectionRequestDetails: View {
             VStack(spacing: 0) {
                 DirectionSettingsRow("request_id", formattedValue: DirectionDetailFormat.text("profile_request_id", requestID), accessory: .readout)
                     .directionProfileDivider()
-                DirectionSettingsRow("copy_details", accessory: .chevron {})
+                DirectionSettingsRow("copy_details", accessory: .readout)
             }
         }
         .accessibilityElement(children: .contain)

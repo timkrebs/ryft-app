@@ -34,16 +34,30 @@ struct DirectionLiveSleep {
     func page(score: DailyScore, night: DirectionNightData, hrv: Int?, hrvMetric: String?, hrvDelta: Int?,
               changes: Changes) -> DirectionSleepDetailData {
         let served = detail?.stages ?? rangeNight?.stages ?? []
-        let longest = served.map(\.min).max() ?? 0
-        let stages = served.map { stage in
-            DirectionStageShare(stage: Self.stage(stage.stage), minutes: stage.min,
-                                percent: DirectionLiveMeasurements.whole(stage.pct),
-                                bar: longest > 0 ? CGFloat(stage.min) / CGFloat(longest) : 0)
-        }
-        return DirectionSleepDetailData(day: day, night: night, stages: stages, efficiency: detail?.efficiency ?? rangeNight?.efficiency,
+        let hasStages = detail?.hasStages ?? rangeNight?.hasStages ?? false
+        let stages = hasStages ? Self.stageShares(served) : []
+        return DirectionSleepDetailData(day: day, night: night, stages: stages,
+                                        inBedMinutes: detail?.inBedMin ?? rangeNight?.inBedMin, efficiency: detail?.efficiency ?? rangeNight?.efficiency,
                                         efficiencyChange: changes.efficiency, hrv: hrv, hrvDelta: hrvDelta, hrvMetric: hrvMetric,
                                         respiratoryRate: score.respRate, debtMinutes: score.sleepDebtMin, debtChange: changes.debt,
                                         comparisonDays: DirectionLiveMeasurements.historyDays)
+    }
+
+    /// One denominator including awake. Break equal remainders in served order for a stable total of 100.
+    static func stageShares(_ served: [StageShare]) -> [DirectionStageShare] {
+        let minutes = served.map(\.min)
+        guard minutes.allSatisfy({ $0 >= 0 }), let longest = minutes.max(), longest > 0 else { return [] }
+        let total = minutes.reduce(0, +)
+        var shares = minutes.map { $0 * 100 / total }
+        let remainders = minutes.map { $0 * 100 % total }
+        let order = minutes.indices.sorted { lhs, rhs in
+            remainders[lhs] == remainders[rhs] ? lhs < rhs : remainders[lhs] > remainders[rhs]
+        }
+        for index in order.prefix(100 - shares.reduce(0, +)) { shares[index] += 1 }
+        return served.enumerated().map { index, value in
+            DirectionStageShare(stage: stage(value.stage), minutes: value.min, percent: shares[index],
+                                bar: CGFloat(value.min) / CGFloat(longest))
+        }
     }
 
     private func segments(start: Date?, end: Date?) -> [DirectionStageStart] {

@@ -3,7 +3,7 @@ name: security-privacy-reviewer
 description: Reviews RYFT app changes for security and health-data privacy — auth/session and token handling, Keychain, Sign in with Apple, consent and gates, logging of personal data, ATS/TLS, deep links, entitlements, privacy manifest, App Privacy answers, GDPR Art. 9 duties. Read-only. Use for any change to Auth/, Networking/, Health/, logging, URL handling, Info.plist, entitlements or onboarding.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Write, Edit
-model: opus
+model: claude-opus-5-5
 skills:
   - ryft-app-conventions
 color: red

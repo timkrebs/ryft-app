@@ -33,7 +33,7 @@ struct DirectionSleepDetail: View {
                                    icon: .moon, tint: DirectionColor.sleep, tile: DirectionSurfaceMetrics.sleepTint) {}
             }
             DirectionTodaySleep(night: night, detail: true, dayCaption: dayCaption).accessibilityIdentifier("direction.detail.sleepDetail")
-            stages
+            if !data.stages.isEmpty { stages }
             DirectionDetailPair {
                 DirectionMetricTile(efficiencyTile)
                 DirectionMetricTile(sleepDebtTile)
@@ -53,10 +53,8 @@ struct DirectionSleepDetail: View {
     }
 
     private var totalLabel: String? {
-        guard let measured = night.duration else { return nil }
-        let minutes = Int(measured.components.seconds / 60)
-        let duration = format.text("stage_total_duration", (minutes / 60).formatted(), (minutes % 60).formatted())
-        return format.text("duration_total", duration)
+        guard let minutes = data.inBedMinutes, minutes > 0 else { return nil }
+        return format.text("time_in_bed", locale: locale) + " · " + format.duration(minutes: minutes, locale: locale)
     }
 
     private var efficiencyTile: DirectionDetailMetric {
@@ -84,14 +82,13 @@ struct DirectionSleepDetail: View {
     }
 
     private func comparison(_ change: String?) -> String {
-        change.map { format.text("delta_vs_days", $0, data.comparisonDays.formatted()) } ?? ""
+        change.map { format.text("delta_vs_days", locale: locale, $0, format.integer(data.comparisonDays, locale: locale)) } ?? ""
     }
 
     private var stages: some View {
         DirectionDetailCard(height: DirectionDetailMetrics.scoreHeight) {
             DirectionDetailHeading("stages", note: totalLabel)
                 .frame(minHeight: DirectionDetailMetrics.stagesHeader, alignment: .top)
-            if data.stages.isEmpty { DirectionMeasurementText(value: nil).directionText(.label) }
             ForEach(data.stages.indices, id: \.self) { index in
                 let row = data.stages[index]
                 DirectionStageRow(row.stage.label, duration: format.duration(minutes: row.minutes, locale: locale),

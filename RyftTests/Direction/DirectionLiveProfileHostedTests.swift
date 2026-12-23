@@ -98,7 +98,7 @@ struct DirectionLiveProfileHostedTests {
     }
 
     /// How RYFT scores: RYFT Age, when live, opens Health → RYFT Age's explanation as Recovery, Sleep and Strain open
-    /// theirs; Coming soon stays inert.
+    /// theirs. A disabled feature has no row.
     @Test(arguments: [false, true])
     func ryftAgeScoreRowOpensItsExplanationOnlyWhenLive(comingSoon: Bool) async throws {
         let rig = DirectionProfileTestRig()
@@ -113,13 +113,14 @@ struct DirectionLiveProfileHostedTests {
         let methodTitle = String(localized: title)
         try await HostedWindow.run(width: 393, height: 1100, usesPreviewEnvironment: false, page) { window in
             try #require(try await sheetControl("intro.close", in: window).activate())
-            let row = try await control("score.age", in: window)
-            #expect(row.frame.width >= 44 && row.frame.height >= 44)
-            _ = row.activate()
+            _ = try await control("score.strain", in: window)
             if comingSoon {
-                try await window.settle()
+                #expect(!window.nodes().contains { $0.identifier == "direction.profile.score.age" })
                 #expect(window.presentedView == nil)
             } else {
+                let row = try await control("score.age", in: window)
+                #expect(row.frame.width >= 44 && row.frame.height >= 44)
+                try #require(row.activate())
                 try await window.wait("The RYFT Age explanation opens") {
                     window.presentedNodes()?.contains { $0.label == methodTitle } == true
                 }
@@ -463,6 +464,28 @@ struct DirectionLiveProfileHostedTests {
                 #expect(window.nodes(in: methods).contains { $0.identifier == SignInMethodsID.logOut })
             }
             #expect(rig.auth.isSignedIn && rig.client.signOutCount == 0)
+        }
+    }
+
+    @Test func pausedBedtimeShowsAnExplanationAfterLastOptOut() async throws {
+        let rig = DirectionProfileTestRig(flags: [.sleepPlanner: true])
+        rig.notifier.status = .authorized
+        await rig.ready()
+        let planner = rig.screens.bedtime
+        var schedule = planner.draft
+        schedule.reminderOn = true
+        schedule.alarmOn = false
+        try #require(planner.commit(schedule, for: planner.owner))
+        await planner.settle()
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        flags.overrides[.sleepPlanner] = false
+        try await hosted(rig, at: .bedtime) { window in
+            try await activate("windDown", in: window)
+            let message = DirectionUnwiredNotice.localized("live_not_available", locale: rig.locale)
+            try await window.wait("The paused schedule no longer has any opt-outs") {
+                planner.schedule?.reminderOn == false && window.node(message, exactly: true) != nil
+                    && !window.nodes().contains { $0.identifier == "direction.profile.windDown" }
+            }
         }
     }
 

@@ -139,7 +139,9 @@ extension DirectionLiveDirectConnection {
                         locale: Locale) -> DirectionDirectConnection.Summary {
         let pendingDisconnect = facts.revocationPending && facts.row?.connection == nil && !facts.enabled
         let known = facts.row?.connection != nil || facts.row?.disconnected == true || pendingDisconnect
-        let checkingManagement = !facts.answered && (facts.loading || facts.failure != nil || !facts.online)
+        // With the rollout off the management read has no row of its own: Coming soon draws nothing (D13), and a row that
+        // came and went with every read would say nothing. Only a read that couldn't answer shows one.
+        let checkingManagement = !facts.answered && (facts.failure != nil || !facts.online)
         guard known || (facts.served && (facts.enabled || checkingManagement)) else { return .init(status: .comingSoon) }
         let text = { (key: String) in DirectionUnwiredNotice.localized(key, locale: locale) }
         let idle = facts.activeProvider == nil && !facts.loading

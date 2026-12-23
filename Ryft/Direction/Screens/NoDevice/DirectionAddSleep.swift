@@ -69,12 +69,14 @@ struct DirectionAddSleep: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.bottom, DirectionSpacing.controlPadding)
+                .directionEscape { finish(false) }
             }
             .scrollIndicators(.hidden)
             .clipped()
             footer
         }
         .directionCoverSurface()
+        .directionEscape { finish(false) }
     }
 
     private var footer: some View {

@@ -491,7 +491,11 @@
     },
     "delta_vs_days": {
       "en": "%1$@ vs. %2$@d",
-      "de": "%1$@ vs. %2$@d"
+      "de": "%1$@ ggü. %2$@ T."
+    },
+    "feature_request_prompt": {
+      "en": "What would you like RYFT to do? How would it help you?",
+      "de": "Was soll RYFT können? Wie würde dir das helfen?"
     },
     "energy_kcal": {
       "en": "%1$@ kcal",

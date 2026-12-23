@@ -50,6 +50,10 @@ struct DirectionLiveDirectConnectionTests {
         notServed.served = false
         #expect(Self.summary(notServed) == Summary(status: .comingSoon))
         #expect(Self.summary(Self.facts(nil, enabled: false, answered: false)) == Summary(status: .comingSoon))
+        // The management read itself has no row: with the rollout off nothing appears until it finds a connection or fails.
+        var reading = Self.facts(nil, enabled: false, answered: false)
+        reading.loading = true
+        #expect(Self.summary(reading) == Summary(status: .comingSoon))
     }
 
     @Test("Before the first answer the row says it is checking; a failed read offers the read again and nothing else")
@@ -339,15 +343,14 @@ struct DirectionLiveDirectConnectionTests {
         window.presentedNodes()?.first { $0.identifier == "direction.confirm.action" }
     }
 
-    @Test("Coming soon is a label with its tag, and a closed gate leaves a disabled action with its reason")
+    @Test("Coming soon draws no row (D13), and a closed gate leaves a disabled action with its reason")
     func disabledStatesAreHonest() async throws {
         let calls = Calls()
         try await HostedWindow.run(width: 393, height: 852, Self.rows(Summary(status: .comingSoon), calls: calls)) { window in
-            try await window.wait("the Coming soon row") { Self.node(in: window) != nil }
-            let row = try #require(Self.node(in: window))
-            #expect(row.label.hasPrefix("Garmin") && row.label.hasSuffix(DirectionComingSoonTag.title(locale: Self.locale)))
-            #expect(!row.traits.contains(.button) && !row.activate())
-            for suffix in [".primary", ".manage", ".refresh", ".disconnect", ".note"] {
+            try await window.settle()
+            let tag = DirectionComingSoonTag.title(locale: Self.locale)
+            #expect(!window.nodes().contains { $0.label.contains("Garmin") || $0.label.contains(tag) })
+            for suffix in ["", ".primary", ".manage", ".refresh", ".disconnect", ".note"] {
                 #expect(Self.node(suffix, in: window) == nil, "\(suffix)")
             }
         }
@@ -500,11 +503,18 @@ struct DirectionLiveDirectConnectionTests {
     func rolloutOffReadsOnlyForManagement(heldBack: Bool) async throws {
         let entry = try await Self.entry(rollout: heldBack)
         try await Self.run(entry, comingSoon: heldBack) { window in
-            try await window.wait("the management read") { entry.api.lists == 1 && Self.node(in: window) != nil }
+            // The hidden row still reads once, so a connection this account holds would appear with its Disconnect.
+            // Nothing held and nothing offered: no Garmin row (D13) before, during or after the read.
+            var appeared = false
+            try await window.wait("the management read") {
+                appeared = appeared || Self.node(in: window) != nil
+                return entry.api.lists == 1
+            }
             try await window.settle()
+            #expect(!appeared && Self.node(in: window) == nil)
             #expect(entry.api.lists == 1 && entry.api.starts == 0 && !entry.browser.isOpen)
-            let row = try #require(Self.node(in: window))
-            #expect(row.label.hasSuffix(DirectionComingSoonTag.title(locale: entry.rig.locale)) && !row.traits.contains(.button))
+            let tag = DirectionComingSoonTag.title(locale: entry.rig.locale)
+            #expect(!window.nodes().contains { $0.label.contains("Garmin") || $0.label.contains(tag) })
             #expect(Self.node(".primary", in: window) == nil && Self.node(".manage", in: window) == nil)
         }
     }

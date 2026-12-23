@@ -40,7 +40,8 @@ extension DirectionLiveProfile {
     private func weight(_ editor: BodySettingsEditor, _ isCurrent: @escaping () -> Bool) -> DirectionProfileEdit {
         let weight = shownWeight.map { BodyWeight.number($0, locale: locale) }
         let value = weight.map { String(localized: "\($0) kg", locale: locale) } ?? notSet
-        var edit = DirectionProfileEdit(id: "weight", title: Text("Weight"), value: value, busy: editor.isSavingWeight,
+        var edit = DirectionProfileEdit(id: "weight", title: Text("Weight"), value: value,
+                                    unit: Text("workout_kg", tableName: "Direction"), busy: editor.isSavingWeight,
                                     field: .number(.decimalPad), draft: weight ?? "",
                                     allowUnchanged: editor.weightSource == .healthkit || editor.holdsWeight || outbox.value(.weight) != nil,
                                     reset: editor.weightSource == .manual || outbox.value(.weight) != nil ? Text("Remove") : nil) { text in
@@ -86,7 +87,8 @@ extension DirectionLiveProfile {
         let detail = state.user?.maxHrSource == .estimated
             ? DirectionUnwiredNotice.localized("estimated_from_your_age", locale: locale) : editor.maxHRSourceText
         return DirectionProfileEdit(id: "maxHR", title: Text("Max heart rate"), value: shown,
-                                    detail: outbox.note([.heart], locale: locale) ?? detail, busy: editor.isWriting(.maxHR), draft: patch?.maxHrManual == false ? "" : value ?? "",
+                                    detail: outbox.note([.heart], locale: locale) ?? detail, unit: Text("unit_bpm", tableName: "Direction"),
+                                    busy: editor.isWriting(.maxHR), draft: patch?.maxHrManual == false ? "" : value ?? "",
                                     allowUnchanged: !editor.canUseMaxHREstimate || patch != nil,
                                     reset: editor.canUseMaxHREstimate || patch != nil ? Text(verbatim: editor.usesMaxHREstimateTitle) : nil) { text in
             guard isCurrent() else { return nil }
@@ -111,8 +113,9 @@ extension DirectionLiveProfile {
         } else { editor.sleepBaseSourceText }
         return DirectionProfileEdit(id: "sleepNeed", title: Text("sleep_need", tableName: "Direction"),
                                     value: shown,
-                                    detail: outbox.note([.sleep], locale: locale) ?? detail, inputTitle: Text("Minutes"), busy: editor.isWriting(.sleepBase),
-                                    field: .number(.numberPad), draft: patch?.sleepBaseManual == false ? "" : String(minutes ?? BodySettingsEditor.defaultSleepBase),
+                                    detail: outbox.note([.sleep], locale: locale) ?? detail, busy: editor.isWriting(.sleepBase),
+                                    field: .duration(BodySettingsEditor.sleepBaseRange),
+                                    draft: patch?.sleepBaseManual == false ? "" : String(minutes ?? BodySettingsEditor.defaultSleepBase),
                                     allowUnchanged: !editor.canUseLearnedBase || patch != nil,
                                     reset: editor.canUseLearnedBase || patch != nil ? Text(verbatim: editor.usesLearnedTitle) : nil) { text in
             guard isCurrent() else { return nil }
@@ -122,7 +125,8 @@ extension DirectionLiveProfile {
             } else if let value = Int(text), BodySettingsEditor.sleepBaseRange.contains(value) {
                 saved = await saveForAccount(.sleep(value)) { await editor.setSleepBase(value) }
             } else {
-                return String(localized: "RYFT takes a baseline between 4 and 12\u{00A0}hours.", locale: locale)
+                let message = LocalizedStringResource("RYFT takes a baseline between 4 and 12\u{00A0}hours.", locale: locale)
+                return String(localized: message)
             }
             return saved || !isCurrent() ? nil : editor.error ?? SettingsWriteFailure.refused.saveMessage
         }

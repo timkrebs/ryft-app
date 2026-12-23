@@ -12,11 +12,11 @@ struct DirectionDetailNavigationTests {
             let cases: [(tab: String, cards: [String], heading: String.LocalizationValue, back: String.LocalizationValue)] = [
                 ("today", ["today.briefing"], "recovery", "back"),
                 ("today", ["today.recovery"], "recovery", "back"),
-                ("today", ["today.strain"], "training_load", "calendar"),
+                ("today", ["today.strain"], "training_load", "back"),
                 ("today", ["today.sleep"], "sleep", "back"),
                 ("health", ["health.sleep"], "sleep", "back"),
                 ("health", ["health.trends"], "ryft_age", "back"),
-                ("train", ["train.strain"], "training_load", "calendar"),
+                ("train", ["train.strain"], "training_load", "back"),
                 ("fuel", ["fuel.balance"], "nutrition", "back"),
                 ("fuel", ["fuel.balance", "nutrition.score"], "food_quality", "back"),
             ]
@@ -46,7 +46,9 @@ struct DirectionDetailNavigationTests {
             try await tap("fuel.balance", in: window)
             try await tap("nutrition.score", in: window)
             try await tap("tab.train", in: window)
-            try await window.wait("Train is selected") { node("tab.train", in: window)?.isSelected == true && node("train.activity", in: window) != nil }
+            try await window.wait("Train is selected") {
+                node("tab.train", in: window)?.isSelected == true && node("train.activity.strength", in: window) != nil
+            }
             try await tap("tab.fuel", in: window)
             let heading = String(localized: "food_quality", table: "Direction")
             try await window.wait("Fuel retains its second detail") { window.nodes().contains { $0.label == heading && $0.traits.contains(.header) } }
@@ -85,10 +87,19 @@ struct DirectionDetailNavigationTests {
         try await withShell { window in
             try await tap("tab.train", in: window)
             let close = String(localized: "close", table: "Direction")
-            for card in ["train.activity", "load.muscular", "load.freshness"] {
+            for card in ["train.activity.strength", "train.activity.run", "load.muscular", "load.freshness"] {
                 if card == "load.muscular" { try await tap("train.strain", in: window) }
                 try await tap(card, in: window)
                 try await window.wait("cover Close") { window.presentedNodes()?.contains { $0.label == close } == true }
+                if card.hasPrefix("train.activity.") {
+                    let rows = DirectionDeviceFixtures.device.trainData.activities
+                    let row = try #require(rows.first { "train.activity." + $0.id == card })
+                    guard case .preview(let effort) = row.destination else {
+                        Issue.record("Missing activity fixture")
+                        return
+                    }
+                    #expect(window.presentedNodes()?.contains { $0.label.contains(effort.workoutTitle) } == true)
+                }
                 let button = try #require(window.presentedNodes()?.first { $0.label == close })
                 #expect(button.activate())
                 try await window.wait("cover returned to source") { window.presentedView == nil && node(card, in: window) != nil }
@@ -172,7 +183,7 @@ struct DirectionDetailNavigationTests {
                     let exit = try await presentedButton(entry.exit, in: window)
                     #expect(exit.activate())
                     try await window.wait("Train after exit") {
-                        window.presentedView == nil && node("tab.train", in: window)?.isSelected == true && node("train.activity", in: window) != nil
+                        window.presentedView == nil && node("tab.train", in: window)?.isSelected == true && node("train.activity.strength", in: window) != nil
                     }
                 }
             }

@@ -46,7 +46,7 @@ struct DirectionProfilePage: View {
     @State var editor: DirectionProfileEdit?
     @State var confirmsScheduleExit = false
     @State var showsConsentActions = false
-    @State var showsPerDaySchedule = false
+    @State var showsScheduleEditor = false
     @State var showsTrackerPicker = false
     @State var draftDialWake: Int?
     @State var savingWindDown = false
@@ -80,15 +80,18 @@ struct DirectionProfilePage: View {
         }
     }
 
+    private func closePage() {
+        withTransaction(\.disablesAnimations, motion.reduceMotion) { dismiss() }
+    }
+
     private var standardPage: some View {
         VStack(spacing: metrics.contentTop) {
-            DirectionCoverHeader(route.title, back: true, showsSync: refresh != nil) {
-                withTransaction(\.disablesAnimations, motion.reduceMotion) { dismiss() }
-            }
+            DirectionCoverHeader(route.title, back: true, showsSync: refresh != nil, close: closePage)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) { content }
                     .padding(.horizontal, DirectionSpacing.cardPadding)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .directionEscape(closePage)
             }
             .scrollIndicators(.hidden)
             .directionPullToRefresh(refresh)
@@ -102,6 +105,7 @@ struct DirectionProfilePage: View {
         // The cover header's banner sits beside the scroll view that owns the pull.
         .environment(\.directionPullTarget, refresh)
         .directionCoverSurface()
+        .directionEscape(closePage)
         .sheet(item: $editor) { edit in
             if profile.live?.isCurrentAccount() != false {
                 DirectionProfileEditor(edit: edit).directionPresented()
@@ -192,20 +196,20 @@ struct DirectionProfilePage: View {
         VStack(alignment: .leading, spacing: 0) {
             group("about_you") {
                 let year = values.birthYear?.formatted(IntegerFormatStyle<Int>(locale: locale).grouping(.never))
-                DirectionSettingsRow("birth_year", formattedValue: year, accessory: .chevron {})
+                DirectionSettingsRow("birth_year", formattedValue: year, accessory: .readout)
                     .directionProfileDivider()
-                DirectionSettingsRow("sex", value: "male", accessory: .chevron {}).directionProfileDivider()
+                DirectionSettingsRow("sex", value: "male", accessory: .readout).directionProfileDivider()
                 DirectionSettingsRow("weight", formattedValue: values.weight.map { DirectionDetailFormat.text("weight_kg", $0.formatted()) },
-                                     accessory: .chevron {})
+                                     accessory: .readout)
             }
             group("baselines") {
                 DirectionSettingsRow("max_heart_rate", subtitle: DirectionDetailFormat.text("estimated_from_your_age"),
                                      formattedValue: values.heartRate.map { DirectionDetailFormat.text("heart_rate_bpm", $0.formatted()) },
-                                     accessory: .chevron {})
+                                     accessory: .readout)
                     .directionProfileDivider()
                 DirectionSettingsRow("sleep_need", subtitle: DirectionDetailFormat.text("adjusts_as_ryft_learns_your_nights"),
                                      formattedValue: values.sleepNeed.map { DirectionDetailFormat.duration(minutes: $0, locale: locale) },
-                                     accessory: .chevron {})
+                                     accessory: .readout)
             }.padding(.top, metrics.detailSectionGap)
             note("used_for_heart_rate_zones_your_sleep_need_an")
         }
@@ -235,12 +239,12 @@ struct DirectionProfilePage: View {
             group {
                 DirectionSettingsRow("email", formattedValue: values.email,
                                      accessory: .readout).directionProfileDivider()
-                DirectionSettingsRow("time_zone", formattedValue: values.timeZone, accessory: .chevron {}).directionProfileDivider()
-                DirectionSettingsRow("sign_in_methods", formattedValue: values.signInProviders, accessory: .chevron {})
+                DirectionSettingsRow("time_zone", formattedValue: values.timeZone, accessory: .readout).directionProfileDivider()
+                DirectionSettingsRow("sign_in_methods", formattedValue: values.signInProviders, accessory: .readout)
             }
             group {
-                DirectionSettingsRow("log_out", accessory: .chevron {}).directionProfileDivider()
-                DirectionSettingsRow("delete_account", subtitle: DirectionDetailFormat.text("permanent_asks_you_to_confirm"), accessory: .chevron {})
+                DirectionSettingsRow("log_out", accessory: .readout).directionProfileDivider()
+                DirectionSettingsRow("delete_account", subtitle: DirectionDetailFormat.text("permanent_asks_you_to_confirm"), accessory: .readout)
             }
         }
     }
@@ -263,22 +267,18 @@ struct DirectionProfilePage: View {
                 .directionProfileDivider()
             DirectionSettingsRow("language", value: profile.live == nil ? "english" : nil, formattedValue: profile.live?.language, accessory: .readout)
         }
-        group("display") {
-            Group {
-                if profile.live != nil {
-                    DirectionSettingsRow("large_numbers", subtitle: DirectionDetailFormat.text("on_today_sleep_and_train"),
-                                         accessory: .chevron {}, comingSoon: true)
-                        .accessibilityIdentifier("direction.profile.largeNumbers")
-                } else {
+        if profile.live == nil || appIcons.isSupported {
+            group("display") {
+                if profile.live == nil {
                     toggle("large_numbers", \.largeNumbers, detail: DirectionDetailFormat.text("on_today_sleep_and_train"))
+                        .directionProfileDivider(after: appIcons.isSupported)
                 }
-            }
-                .directionProfileDivider(after: appIcons.isSupported)
-            if appIcons.isSupported {
-                DirectionSettingsRow("app_icon", value: appIcons.active.map { .init($0.titleKey) }, accessory: .chevron { push(.appIcon) })
-                    .accessibilityIdentifier("direction.profile.row.app_icon")
-            }
-        }.padding(.top, metrics.detailSectionGap)
+                if appIcons.isSupported {
+                    DirectionSettingsRow("app_icon", value: appIcons.active.map { .init($0.titleKey) }, accessory: .chevron { push(.appIcon) })
+                        .accessibilityIdentifier("direction.profile.row.app_icon")
+                }
+            }.padding(.top, metrics.detailSectionGap)
+        }
     }
 
     private var appIcon: some View {
@@ -301,7 +301,7 @@ struct DirectionProfilePage: View {
     private var training: some View {
         group {
             toggle("auto_advance", \.autoAdvance, detail: DirectionDetailFormat.text("move_to_the_next_exercise_after_a_set")).directionProfileDivider()
-            DirectionSettingsRow("session_layout", value: "compact", accessory: .chevron {}).directionProfileDivider()
+            DirectionSettingsRow("session_layout", value: "compact", accessory: .readout).directionProfileDivider()
             toggle("save_to_apple_health", \.saveWorkouts, detail: DirectionDetailFormat.text("strength_workouts"))
         }
     }
@@ -315,7 +315,7 @@ struct DirectionProfilePage: View {
             toggle("screen_before_bed", \.screen)
         }
         group {
-            DirectionSettingsRow("reminder", formattedValue: DirectionDetailFormat.clock(minutes: values.reminder), accessory: .chevron {})
+            DirectionSettingsRow("reminder", formattedValue: DirectionDetailFormat.clock(minutes: values.reminder), accessory: .readout)
         }.padding(.top, metrics.detailSectionGap)
         note("skipping_a_day_is_fine")
     }
@@ -326,9 +326,9 @@ struct DirectionProfilePage: View {
                 .frame(maxWidth: .infinity).padding(.vertical, metrics.dialInset)
         }
         group {
-            DirectionSettingsRow("bedtime", formattedValue: DirectionDetailFormat.clock(minutes: settings.bedtime), accessory: .chevron {})
+            DirectionSettingsRow("bedtime", formattedValue: DirectionDetailFormat.clock(minutes: settings.bedtime), accessory: .readout)
                 .directionProfileDivider()
-            DirectionSettingsRow("wake", formattedValue: DirectionDetailFormat.clock(minutes: settings.wake), accessory: .chevron {}).directionProfileDivider()
+            DirectionSettingsRow("wake", formattedValue: DirectionDetailFormat.clock(minutes: settings.wake), accessory: .readout).directionProfileDivider()
             windDown
         }.padding(.top, metrics.dialGap)
         wrappingNote("suggested_from_your_sleep_need_drag_the_hand")

@@ -39,6 +39,7 @@ struct DirectionWorkoutSummary: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.bottom, 10)
+                .directionEscape(actions.done)
             }
             .scrollIndicators(.hidden)
             DirectionPrimaryButton("workout_done", action: actions.done)
@@ -46,6 +47,7 @@ struct DirectionWorkoutSummary: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 48)
         }
+        .directionEscape(actions.done)
     }
 
     private var title: some View {

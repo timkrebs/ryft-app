@@ -52,13 +52,12 @@ struct DirectionLiveMilestone: View {
     private var goalPage: some View {
         DirectionOnboardingFrame(route: .goal) {
             VStack(spacing: DirectionOnboardingMetrics.rowGap) {
-                ForEach(DirectionProfileGoal.prototypeChoices, id: \.self) { choice in
+                ForEach(DirectionProfileGoal.prototypeChoices.filter { goalPatch($0) != nil }, id: \.self) { choice in
                     DirectionSelectRow(choice.title, kind: .radio, selected: goal == choice) {
                         if isCurrent() { draftGoal = choice }
                     }
-                    .disabled(model.isWorking || goalPatch(choice) == nil)
+                    .disabled(model.isWorking)
                     .accessibilityIdentifier("onboarding.goal." + choice.rawValue)
-                    .accessibilityHint(goalPatch(choice) == nil ? Text("coming_soon", tableName: "Direction") : Text(""))
                 }
                 model.directionGateError
             }

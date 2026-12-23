@@ -8,7 +8,6 @@ struct DirectionRyftPlus: View {
     let comingSoon: Bool
     @Environment(\.dismiss) private var dismiss
     private var motion = DirectionInteractionMotion()
-    @State private var selectedYearly = true
     @State private var legalPage: DirectionProfilePresentation?
     private let metrics = DirectionProfileMetrics.self
 
@@ -26,32 +25,41 @@ struct DirectionRyftPlus: View {
                     VStack(spacing: 0) {
                         intro
                         features.padding(.top, metrics.plusFeatureGap)
-                        Group {
-                            if loading {
-                                DirectionSkeleton(screen: .ryftPlus, status: nil)
-                                    .padding(.horizontal, DirectionSpacing.cardPadding - DirectionSpacing.controlPadding)
-                            } else {
-                                HStack(spacing: metrics.planGap) {
-                                    plan(yearly: true)
-                                    plan(yearly: false)
+                        if comingSoon {
+                            DirectionComingSoonTag().accessibilityIdentifier("direction.plus.comingSoon")
+                                .padding(.top, metrics.planTop)
+                            if profile.resources != nil { legalLinks }
+                            Spacer(minLength: metrics.planTop)
+                        } else {
+                            Group {
+                                if loading {
+                                    DirectionSkeleton(screen: .ryftPlus, status: nil)
+                                        .padding(.horizontal, DirectionSpacing.cardPadding - DirectionSpacing.controlPadding)
+                                } else {
+                                    HStack(spacing: metrics.planGap) {
+                                        plan(yearly: true)
+                                        plan(yearly: false)
+                                    }
                                 }
-                            }
-                        }.padding(.top, metrics.planTop)
-                        legalCopy
-                            .directionText(.caption).foregroundStyle(DirectionColor.muted)
-                            .multilineTextAlignment(.center)
-                            .frame(minHeight: DirectionHeight.hitArea)
-                            .padding(.top, metrics.actionsGap)
-                        Spacer(minLength: metrics.planTop)
-                        purchaseActions
+                            }.padding(.top, metrics.planTop)
+                            legalCopy
+                                .directionText(.caption).foregroundStyle(DirectionColor.muted)
+                                .multilineTextAlignment(.center)
+                                .frame(minHeight: DirectionHeight.hitArea)
+                                .padding(.top, metrics.actionsGap)
+                            Spacer(minLength: metrics.planTop)
+                            purchaseActions
+                        }
                     }
                     .padding(.horizontal, DirectionSpacing.controlPadding)
                     .frame(minHeight: viewport.size.height)
+                    .directionEscape(close)
                 }
                 .scrollIndicators(.hidden)
             }
         }
         .directionCoverSurface()
+        .directionEscape(close)
         .sheet(item: $legalPage) { page in
             profile.resources?.destination(page).directionPresented()
         }
@@ -103,27 +111,14 @@ struct DirectionRyftPlus: View {
         .accessibilityIdentifier("direction.plus.\(page.rawValue)")
     }
 
-    private var purchaseActions: some View {
-        Group {
-            if comingSoon {
-                VStack(spacing: DirectionControlMetrics.tickGap) {
-                    DirectionPrimaryButton("continue", action: {}).disabled(true)
-                        .accessibilityIdentifier("direction.plus.continue")
-                    DirectionComingSoonTag().accessibilityIdentifier("direction.plus.comingSoon")
-                }
-                DirectionQuietButton("restore_purchases", action: {}).disabled(true)
-                    .padding(.top, metrics.actionsGap)
-                    .accessibilityIdentifier("direction.plus.restore")
-            } else {
-                if loading {
-                    DirectionActionButton(title: "loading_prices", fill: DirectionStateMetrics.loadingPriceFill,
-                                          ink: DirectionStateMetrics.loadingPriceInk, action: close)
-                } else {
-                    DirectionPrimaryButton("continue", action: close)
-                }
-                DirectionQuietButton("restore_purchases", action: close).padding(.top, metrics.actionsGap)
-            }
+    @ViewBuilder private var purchaseActions: some View {
+        if loading {
+            DirectionActionButton(title: "loading_prices", fill: DirectionStateMetrics.loadingPriceFill,
+                                  ink: DirectionStateMetrics.loadingPriceInk, action: close)
+        } else {
+            DirectionPrimaryButton("continue", action: close)
         }
+        DirectionQuietButton("restore_purchases", action: close).padding(.top, metrics.actionsGap)
     }
 
     private func close() {
@@ -161,10 +156,10 @@ struct DirectionRyftPlus: View {
     }
 
     private func plan(yearly: Bool) -> some View {
-        let selected = (comingSoon ? selectedYearly : profile.settings.yearly) == yearly
+        let selected = profile.settings.yearly == yearly
         let card = RoundedRectangle(cornerRadius: DirectionRadius.selectRow, style: .circular)
         return Button {
-            if comingSoon { selectedYearly = yearly } else { profile.preferences.wrappedValue.yearly = yearly }
+            profile.preferences.wrappedValue.yearly = yearly
         } label: {
             VStack(alignment: .leading, spacing: metrics.actionsGap) {
                 HStack(alignment: .top) {

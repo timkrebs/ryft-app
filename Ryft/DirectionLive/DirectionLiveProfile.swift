@@ -80,11 +80,12 @@ struct DirectionLiveProfile {
                                               if let openToday { openToday() } else { state.selectedTab = .today }
                                           }, close: { if isCurrent() { select(nil) } }).presentedRoot())
         }
-        return DirectionProfileInput(data: data(devices, sourceCount: deviceInput.sources?.count ?? 0),
+        return DirectionProfileInput(data: data(devices, sourceCount: deviceInput.sources?.count ?? 0,
+                                                showsBedtime: schedule != nil || pages.pausedSchedule != nil),
                                      preferences: preferences(owner), appIcons: appIcons, live: pages, devices: deviceInput, resources: resources)
     }
 
-    private func data(_ devices: DirectionLiveDevices, sourceCount: Int) -> DirectionProfileData {
+    private func data(_ devices: DirectionLiveDevices, sourceCount: Int, showsBedtime: Bool) -> DirectionProfileData {
         let user = devices.user()
         let identity = user.map { _ in model.identity }
         var seen = Set<String>()
@@ -93,7 +94,7 @@ struct DirectionLiveProfile {
         return DirectionProfileData(
             you: [.init(.body, .user), .init(.goal, .target)],
             general: [.init(.account, .lock), .init(.notifications, .bell), .init(.units, .sliders), .init(.training, .dumbbell),
-                      .init(.journal, .note), .init(.bedtime, .moon)],
+                      .init(.journal, .note)] + (showsBedtime ? [.init(.bedtime, .moon)] : []),
             data: [.init(.devices, .watch, tint: DirectionColor.recovery), .init(.appleHealth, .heart, tint: DirectionColor.strain),
                    .init(.privacy, .shield, tint: DirectionColor.sleep)],
             resources: [.init(.whatsNew, .sparkle), .init(.scores, .info), .init(.help, .chat), .init(nil, .star, title: "rate_ryft")],

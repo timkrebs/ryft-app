@@ -24,9 +24,10 @@ extension DirectionProfilePage {
             .padding(.leading, metrics.summaryInset).padding(.trailing, DirectionSpacing.controlPadding)
         }
         group("sources") {
-            iconRow("profile_garmin", icon: .watch, detail: "direct_sleep_hrv_workouts", tint: DirectionColor.recovery,
-                    comingSoon: comingSoon.contains(.garmin))
-                .directionProfileDivider(leading: iconDivider)
+            if !comingSoon.contains(.garmin) {
+                iconRow("profile_garmin", icon: .watch, detail: "direct_sleep_hrv_workouts", tint: DirectionColor.recovery)
+                    .directionProfileDivider(leading: iconDivider)
+            }
             iconRow("profile_apple_watch", icon: .watch, detail: "via_apple_health")
                 .directionProfileDivider(leading: iconDivider)
             iconRow("add_a_device", icon: .plus)
@@ -75,12 +76,12 @@ extension DirectionProfilePage {
         if let details = data.syncDetails { Text(String(details)).directionText(.caption).padding(metrics.textInset) }
         group("sources") {
             if let direct = data.directConnection {
-                // Garmin's own account: its status, the one next step, and Refresh and Disconnect on demand.
-                direct(comingSoon.contains(.garmin)).directionProfileDivider(leading: iconDivider)
-            } else if comingSoon.contains(.garmin) || data.sources?.contains(where: { $0.name == "Garmin" }) != true {
+                // Garmin's own account: its status, the one next step, and Refresh and Disconnect on demand. While Garmin is
+                // only Coming soon the rows draw nothing (D13); the clip keeps their rule from showing on its own.
+                direct(comingSoon.contains(.garmin)).directionProfileDivider(leading: iconDivider).clipped()
+            } else if !comingSoon.contains(.garmin), data.addDevice != nil, data.sources?.contains(where: { $0.name == "Garmin" }) != true {
                 iconRow("profile_garmin", icon: .watch, detail: "direct_sleep_hrv_workouts", tint: DirectionColor.recovery,
-                        comingSoon: comingSoon.contains(.garmin), accessory: .chevron { showsTrackerPicker = true })
-                    .disabled(data.addDevice == nil)
+                        accessory: .chevron { showsTrackerPicker = true })
                     .directionProfileDivider(leading: iconDivider)
             }
             if let sources = data.sources {
@@ -165,11 +166,11 @@ extension DirectionProfilePage {
     var iconDivider: CGFloat { DirectionSpacing.cardPadding + DirectionSurfaceMetrics.settingsTile + DirectionSurfaceMetrics.tileGap }
 
     func iconRow(_ title: LocalizedStringKey, icon: DirectionIcon, detail: String.LocalizationValue? = nil,
-                 formattedValue: String? = nil, tint: Color? = nil, comingSoon: Bool = false,
-                 accessory: DirectionSettingsRow.DirectionAccessory = .chevron {}) -> some View {
+                 formattedValue: String? = nil, tint: Color? = nil,
+                 accessory: DirectionSettingsRow.DirectionAccessory = .readout) -> some View {
         DirectionSettingsRow(title, icon: icon, subtitle: detail.map { DirectionDetailFormat.text($0) }, formattedValue: formattedValue,
                              tint: tint ?? DirectionColor.carbon, tile: tint?.opacity(DirectionSurfaceMetrics.factorTileOpacity) ?? DirectionColor.cloud,
-                             accessory: accessory, comingSoon: comingSoon)
+                             accessory: accessory)
     }
 
     private func sectionNote(_ title: LocalizedStringKey) -> some View {
@@ -254,15 +255,15 @@ extension DirectionProfilePage {
 
     @ViewBuilder var privacy: some View {
         group("consent") {
-            DirectionSettingsRow("health_data_processing", value: "granted", stateDot: DirectionColor.recovery, accessory: .chevron {})
+            DirectionSettingsRow("health_data_processing", value: "granted", stateDot: DirectionColor.recovery, accessory: .readout)
                 .directionProfileDivider()
             toggle("anonymous_usage_data", \.anonymousUsage)
         }
         sectionNote("withdrawing_consent_stops_all_syncing")
         group("your_data") {
-            DirectionSettingsRow("export_my_data", subtitle: DirectionDetailFormat.text("a_copy_of_everything_ryft_stores"), accessory: .chevron {})
+            DirectionSettingsRow("export_my_data", subtitle: DirectionDetailFormat.text("a_copy_of_everything_ryft_stores"), accessory: .readout)
                 .directionProfileDivider()
-            DirectionSettingsRow("delete_account", subtitle: DirectionDetailFormat.text("permanent_asks_you_to_confirm"), accessory: .chevron {})
+            DirectionSettingsRow("delete_account", subtitle: DirectionDetailFormat.text("permanent_asks_you_to_confirm"), accessory: .readout)
         }
     }
 }

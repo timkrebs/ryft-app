@@ -19,10 +19,10 @@ struct DirectionTrainLoad: View {
     }
 
     private func page(_ scroll: ScrollViewProxy) -> some View {
-        DirectionDetailPage("train", section: "training_load", calendarBack: true, trailing: .more) {
+        DirectionDetailPage("train", section: "training_load") {
             DirectionDetailPair {
                 dial(data.cardio)
-                dial(data.muscular).directionRoute(.muscleGroups, id: "direction.load.muscular")
+                dial(data.muscular, navigates: true).directionRoute(.muscleGroups, id: "direction.load.muscular")
             }
             section("cardio") {
                 DirectionDetailPair {
@@ -95,29 +95,25 @@ struct DirectionTrainLoad: View {
 
     private func section(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
         VStack(spacing: 0) {
-            HStack {
-                Text(title, tableName: "Direction").directionText(.titleSection).accessibilityAddTraits(.isHeader)
-                Spacer()
-                Text("edit", tableName: "Direction").directionText(.label).foregroundStyle(DirectionColor.muted)
-                    .padding(.leading, DirectionSurfaceMetrics.tileGap)
-                    .frame(minWidth: DirectionHeight.hitArea, minHeight: DirectionHeight.hitArea, alignment: .trailing)
-                    .contentShape(Rectangle())
-            }
-            .padding(.horizontal, DirectionTodayMetrics.titleInset)
-            .padding(.top, -DirectionTodayMetrics.scoreOutset)
-            .padding(.bottom, -DirectionTodayMetrics.scoreOutset)
+            Text(title, tableName: "Direction").directionText(.titleSection).accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, minHeight: DirectionHeight.hitArea, alignment: .leading)
+                .padding(.horizontal, DirectionTodayMetrics.titleInset)
+                .padding(.vertical, -DirectionTodayMetrics.scoreOutset)
             VStack(spacing: metrics.sectionGap) { content() }
         }
     }
 
-    private func dial(_ dial: DirectionLoadDialData) -> some View {
+    private func dial(_ dial: DirectionLoadDialData, navigates: Bool = false) -> some View {
         DirectionCard {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
                         Text(dial.title, tableName: "Direction").directionText(.labelStrong)
                         Spacer()
-                        DirectionIconView(.right, size: DirectionSurfaceMetrics.smallIcon).foregroundStyle(DirectionColor.inactive).accessibilityHidden(true)
+                        if navigates {
+                            DirectionIconView(.right, size: DirectionSurfaceMetrics.smallIcon)
+                                .foregroundStyle(DirectionColor.chevron).accessibilityHidden(true)
+                        }
                     }
                     DirectionDetailState(dial.status ?? format.text(dial.state), tint: dial.tint, style: .cardTitle)
                 }.frame(minHeight: metrics.loadTop - metrics.cardTop, alignment: .top)
@@ -143,7 +139,7 @@ struct DirectionTrainLoad: View {
             HStack {
                 Text("muscle_freshness", tableName: "Direction").directionText(.cardTitle)
                 Spacer()
-                DirectionIconView(.right, size: DirectionSurfaceMetrics.smallIcon).foregroundStyle(DirectionColor.inactive).accessibilityHidden(true)
+                DirectionIconView(.right, size: DirectionSurfaceMetrics.smallIcon).foregroundStyle(DirectionColor.chevron).accessibilityHidden(true)
             }.padding(.bottom, DirectionSurfaceMetrics.tileGap)
             if data.freshness.isEmpty {
                 DirectionMeasurementText(value: nil).directionText(.small).foregroundStyle(DirectionColor.muted)

@@ -31,7 +31,6 @@ struct DirectionMuscleGroups: View {
                 .frame(maxWidth: 2 * metrics.bodyWidth + metrics.bodyGap, maxHeight: metrics.bodyHeight)
                 .padding(.horizontal, DirectionSpacing.controlPadding).padding(.top, metrics.bodyTop)
                 chips
-                pager
                 listHeader
                 DirectionCard {
                     VStack(spacing: 0) {
@@ -43,10 +42,12 @@ struct DirectionMuscleGroups: View {
                     }.frame(minHeight: metrics.muscleListHeight, alignment: .top)
                 }.padding(.horizontal, DirectionSpacing.cardPadding)
             }
+            .directionEscape { dismiss() }
         }
         .scrollIndicators(.hidden)
         .ignoresSafeArea(.container, edges: .bottom)
         .directionCoverSurface()
+        .directionEscape { dismiss() }
     }
 
     private var rows: [DirectionMuscleRow] {
@@ -76,22 +77,8 @@ struct DirectionMuscleGroups: View {
                     DirectionFilterChip(item.title, selected: chip == index, width: item.width, dot: item.color) { chip = index }
                 }
             }.padding(.horizontal, DirectionSpacing.controlPadding)
+                .directionEscape { dismiss() }
         }.scrollIndicators(.hidden).padding(.top, metrics.chipsTop)
-    }
-
-    private var pager: some View {
-        HStack(spacing: 0) {
-            icon(.left, label: "previous_day")
-            Button {} label: {
-                Text(String(DirectionDetailFormat.text("today_month_day", locale: locale, DirectionDetailFormat.monthDay(data.day, locale: locale))))
-                    .directionText(.bodyMMedium)
-                    .frame(maxWidth: .infinity, minHeight: metrics.chipHeight)
-                    .background(DirectionColor.pure, in: Capsule())
-                    .frame(minHeight: DirectionHeight.hitArea).contentShape(Rectangle())
-            }.buttonStyle(.plain)
-            icon(.calendar, label: "calendar")
-            icon(.right, label: "next_day").foregroundStyle(DirectionColor.inactive)
-        }.padding(.leading, metrics.pagerLeading).padding(.trailing, metrics.pagerTrailing)
     }
 
     private var listHeader: some View {
@@ -99,16 +86,8 @@ struct DirectionMuscleGroups: View {
             Text(data.live && chip > 0 ? Self.chips[chip].title : "all_muscles", tableName: "Direction")
                 .directionText(.cardTitle).accessibilityAddTraits(.isHeader)
             Spacer()
-            icon(.sort, label: "sort_muscles")
         }.padding(.leading, DirectionSpacing.titlePadding).padding(.trailing, DirectionSpacing.cardGap)
-            .padding(.bottom, -DirectionCoverMetrics.selectedStroke)
-    }
-
-    private func icon(_ icon: DirectionIcon, label: LocalizedStringKey) -> some View {
-        Button {} label: {
-            DirectionIconView(icon, size: DirectionControlMetrics.circleIcon)
-                .frame(width: DirectionHeight.hitArea, height: DirectionHeight.hitArea).contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityLabel(Text(label, tableName: "Direction"))
+            .padding(.vertical, DirectionSpacing.cardPadding)
     }
 
     private func subtitle(_ row: DirectionMuscleRow) -> String {

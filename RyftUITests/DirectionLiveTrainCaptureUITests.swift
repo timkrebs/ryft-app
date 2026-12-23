@@ -50,11 +50,7 @@ final class DirectionLiveTrainCaptureUITests: XCTestCase {
         try run.tap(run.close)
 
         try run.tap(run.button("direction.load.back"))
-        let activity = run.button("direction.train.activity")
-        for _ in 0 ..< 4 where !activity.isHittable { run.app.swipeDown() }
-        try run.tap(activity)
-        try run.capture("133-1415", at: run.element("direction.effort.scale"))
-        try run.tap(run.close)
+        // No Effort capture (133-1415) here: Train's rows open their own pages, and the editor opens from Today.
 
         try run.quickAdd("activity")
         try run.capture("133-1278", at: run.app.textFields["direction.activity.search"])

@@ -3134,7 +3134,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ vs. %2$@d"
+            "value" : "%1$@ ggü. %2$@ T."
           }
         },
         "en" : {
@@ -4061,6 +4061,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fat"
+          }
+        }
+      }
+    },
+    "feature_request_prompt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was soll RYFT können? Wie würde dir das helfen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What would you like RYFT to do? How would it help you?"
           }
         }
       }

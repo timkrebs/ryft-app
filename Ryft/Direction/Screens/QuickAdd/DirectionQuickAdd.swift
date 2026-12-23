@@ -20,9 +20,10 @@ struct DirectionQuickAdd: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                DirectionSheetHeader("quick_add", subtitle: Text("log_a_workout_a_meal_or_a_note", tableName: "Direction")) { dismiss() }
+                let subtitle = comingSoon.contains(.fuel) ? nil : Text("log_a_workout_a_meal_or_a_note", tableName: "Direction")
+                DirectionSheetHeader("quick_add", subtitle: subtitle) { dismiss() }
                 VStack(alignment: .leading, spacing: 0) {
-                    if data != nil { field.padding(.top, DirectionQuickAddMetrics.fieldTop) }
+                    if data != nil, !comingSoon.contains(.fuel) { field.padding(.top, DirectionQuickAddMetrics.fieldTop) }
                     tiles.padding(.top, DirectionSpacing.cardPadding)
                     if let data { recent(data).padding(.top, DirectionQuickAddMetrics.recentTop) }
                 }
@@ -55,13 +56,8 @@ struct DirectionQuickAdd: View {
         let columns = Array(repeating: GridItem(.flexible(minimum: 0), spacing: DirectionQuickAddMetrics.tileColumnGap),
                             count: typeSize.isAccessibilitySize ? 2 : 3)
         return LazyVGrid(columns: columns, spacing: DirectionSpacing.cardGap) {
-            ForEach(DirectionQuickAddAction.allCases, id: \.self) { action in
-                if comingSoon.contains(.fuel), action == .logMeal || action == .barcode {
-                    tile(action, comingSoon: true)
-                } else if comingSoon.contains(.activities), action == .addActivity {
-                    // Without manual logging the picker has nothing to log, so the row says so instead of opening it.
-                    tile(action, comingSoon: true).accessibilityIdentifier("direction.quick.activity.comingSoon")
-                } else if action == .logMeal {
+            ForEach(DirectionQuickAddAction.allCases.filter(available), id: \.self) { action in
+                if action == .logMeal {
                     Button(action: logMeal) { tile(action) }
                         .buttonStyle(.plain)
                 } else if action == .startWorkout {
@@ -81,7 +77,15 @@ struct DirectionQuickAdd: View {
         }
     }
 
-    private func tile(_ action: DirectionQuickAddAction, comingSoon: Bool = false) -> some View {
+    private func available(_ action: DirectionQuickAddAction) -> Bool {
+        switch action {
+        case .logMeal, .barcode: !comingSoon.contains(.fuel)
+        case .addActivity: !comingSoon.contains(.activities)
+        default: true
+        }
+    }
+
+    private func tile(_ action: DirectionQuickAddAction) -> some View {
         VStack(alignment: .leading, spacing: DirectionQuickAddMetrics.tileTextGap) {
             DirectionIconView(action.icon)
                 .frame(width: DirectionHeight.circleButton, height: DirectionHeight.circleButton)
@@ -90,14 +94,8 @@ struct DirectionQuickAdd: View {
             Text(action.label, tableName: "Direction").directionText(.labelStrong)
                 .padding(.horizontal, action.centered ? 0 : DirectionSpacing.cardPadding)
                 .frame(maxWidth: .infinity, alignment: action.centered ? .center : .leading)
-            if comingSoon {
-                DirectionComingSoonTag()
-                    .padding(.horizontal, DirectionSpacing.cardPadding)
-                    .frame(maxWidth: .infinity, alignment: action.centered ? .center : .leading)
-            }
         }
         .padding(.vertical, DirectionSpacing.cardPadding)
-        // Fills its grid row, so a tile with a Coming soon tag doesn't leave its neighbours shorter.
         .frame(maxWidth: .infinity, minHeight: DirectionQuickAddMetrics.tileHeight, maxHeight: .infinity, alignment: .topLeading)
         .background(DirectionColor.pure, in: RoundedRectangle(cornerRadius: DirectionSpacing.titlePadding, style: .circular))
         .contentShape(Rectangle())
@@ -113,13 +111,15 @@ struct DirectionQuickAdd: View {
             recentRow(data.workoutTitle, detail: String.localizedStringWithFormat(String(localized: "workout_minutes_rpe", table: "Direction"),
                                                                                       data.workoutMinutes.formatted(), data.exertion.formatted()),
                       icon: .dumbbell, workout: true)
-            DirectionColor.hairline.frame(height: DirectionStroke.hairline).padding(.leading, DirectionQuickAddMetrics.recentRuleInset)
-            recentRow(data.mealTitle, detail: DirectionDetailFormat.text("meal_type_and_energy", data.mealType, data.mealEnergy.formatted()),
-                      icon: .bowl, workout: false, comingSoon: comingSoon.contains(.fuel))
+            if !comingSoon.contains(.fuel) {
+                DirectionColor.hairline.frame(height: DirectionStroke.hairline).padding(.leading, DirectionQuickAddMetrics.recentRuleInset)
+                recentRow(data.mealTitle, detail: DirectionDetailFormat.text("meal_type_and_energy", data.mealType, data.mealEnergy.formatted()),
+                          icon: .bowl, workout: false)
+            }
         }
     }
 
-    private func recentRow(_ title: String, detail: String, icon: DirectionIcon, workout: Bool, comingSoon: Bool = false) -> some View {
+    private func recentRow(_ title: String, detail: String, icon: DirectionIcon, workout: Bool) -> some View {
         HStack(spacing: DirectionSurfaceMetrics.tileGap) {
             DirectionIconView(icon)
                 .foregroundStyle(workout ? DirectionColor.strain : DirectionColor.carbon)
@@ -130,14 +130,11 @@ struct DirectionQuickAdd: View {
             VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
                 Text(String(title)).directionText(.bodyMStrong)
                 Text(String(detail)).directionText(.small).foregroundStyle(DirectionColor.muted)
-                if comingSoon { DirectionComingSoonTag() }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if !comingSoon {
-                DirectionIconView(.plus)
+            DirectionIconView(.plus)
                     .frame(width: DirectionControlMetrics.closeDiameter, height: DirectionControlMetrics.closeDiameter)
                     .background(DirectionColor.pure, in: Circle()).accessibilityHidden(true)
-            }
         }
         .frame(minHeight: DirectionQuickAddMetrics.recentHeight)
         .contentShape(Rectangle())

@@ -5,7 +5,7 @@ import SwiftUI
 struct DirectionDirectConnection {
     // One case a line: the isolation scan (T4) reads a declared name from each `case`.
     enum Status: Equatable, CaseIterable {
-        /// Not offered to this account: the frame's row with its tag, and nothing to tap.
+        /// Not offered to this account and nothing held: no row (D13).
         case comingSoon
         case checking
         case notConnected
@@ -17,7 +17,7 @@ struct DirectionDirectConnection {
         case full
         case disconnected
 
-        /// The status line's key in the Direction table. Coming soon draws its own tag instead.
+        /// The status line's key in the Direction table. Coming soon has none: its row isn't drawn.
         var key: String? {
             switch self {
             case .comingSoon: nil
@@ -46,14 +46,12 @@ struct DirectionDirectConnection {
         /// The provider's catalog id: identifiers only, never shown.
         let id: String
         let title: LocalizedStringKey
-        /// The row's line while the connection is Coming soon (138:1508).
-        let comingSoonDetail: String
         let connect: LocalizedStringKey
         let reconnect: LocalizedStringKey
         let disconnect: LocalizedStringKey
         let confirm: DirectionConfirmSheet.Copy
 
-        static let garmin = Copy(id: "garmin", title: "profile_garmin", comingSoonDetail: "direct_sleep_hrv_workouts",
+        static let garmin = Copy(id: "garmin", title: "profile_garmin",
                                  connect: "continue_to_garmin_connect", reconnect: "direct_reconnect_garmin",
                                  disconnect: "direct_disconnect_garmin",
                                  confirm: .init(title: "direct_disconnect_garmin_title", message: "connect_garmin_deletes",
@@ -155,14 +153,11 @@ struct DirectionDirectConnectionRows: View {
     }
 
     @ViewBuilder private var statusRow: some View {
-        let tile = DirectionColor.recovery.opacity(DirectionSurfaceMetrics.factorTileOpacity)
+        // Coming soon has no status line and no row: a row that would only say so is hidden (D13).
         if let statusText {
             DirectionSettingsRow(copy.title, icon: .watch, subtitle: ([statusText] + summary.notes).joined(separator: "\n"),
-                                 tint: DirectionColor.recovery, tile: tile, accessory: .readout)
-                .accessibilityIdentifier(identifier)
-        } else {
-            DirectionSettingsRow(copy.title, icon: .watch, subtitle: DirectionUnwiredNotice.localized(copy.comingSoonDetail, locale: locale),
-                                 tint: DirectionColor.recovery, tile: tile, accessory: .chevron {}, comingSoon: true)
+                                 tint: DirectionColor.recovery, tile: DirectionColor.recovery.opacity(DirectionSurfaceMetrics.factorTileOpacity),
+                                 accessory: .readout)
                 .accessibilityIdentifier(identifier)
         }
     }

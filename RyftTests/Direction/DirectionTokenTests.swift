@@ -132,6 +132,12 @@ struct DirectionTokenTests {
 
     @Test("The contrast figures the handover states hold for the colours as coded: muted 4.66 on cloud, 5.21 on pure; carbon above 4.5")
     func contrastFigures() {
+        for surface in [DirectionColorToken.pure, .cloud] {
+            // D13 A16: a navigation chevron holds 3:1 on its surface; the inactive grey stays for disabled marks.
+            #expect(Self.contrast(DirectionColor.chevronToken.hex, surface.hex) >= 3)
+            #expect(Self.contrast(DirectionColorToken.carbon.hex, surface.hex) >= 4.5)
+            #expect(Self.contrast(DirectionColorToken.muted.hex, surface.hex) >= 4.5)
+        }
         #expect(abs(Self.contrast(DirectionColorToken.muted.hex, DirectionColorToken.cloud.hex) - 4.66) < 0.02)
         #expect(abs(Self.contrast(DirectionColorToken.muted.hex, DirectionColorToken.pure.hex) - 5.21) < 0.02)
         #expect(Self.contrast(DirectionColorToken.carbon.hex, DirectionColorToken.cloud.hex) > 4.5)

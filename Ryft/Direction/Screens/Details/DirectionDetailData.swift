@@ -65,6 +65,7 @@ struct DirectionSleepDetailData {
     let day: Date
     let night: DirectionNightData
     let stages: [DirectionStageShare]
+    let inBedMinutes: Int?
     let efficiency: Int?
     let efficiencyChange: Int?
     let hrv: Int?
@@ -75,11 +76,13 @@ struct DirectionSleepDetailData {
     let debtChange: Int?
     let comparisonDays: Int
 
-    init(day: Date, night: DirectionNightData, stages: [DirectionStageShare], efficiency: Int?, efficiencyChange: Int?, hrv: Int?,
+    init(day: Date, night: DirectionNightData, stages: [DirectionStageShare], inBedMinutes: Int? = nil,
+         efficiency: Int?, efficiencyChange: Int?, hrv: Int?,
          hrvDelta: Int?, hrvMetric: String? = nil, respiratoryRate: Double?, debtMinutes: Int?, debtChange: Int?, comparisonDays: Int) {
         self.day = day
         self.night = night
         self.stages = stages
+        self.inBedMinutes = inBedMinutes
         self.efficiency = efficiency
         self.efficiencyChange = efficiencyChange
         self.hrv = hrv

@@ -121,6 +121,8 @@ private final class Harness {
         api = MockPlatformAPI(screens: days)
         let stream = Self.stream
         health = MockHealthStore(streams: [stream])
+        // Anchors are the account's, as on a phone (`HealthKitManager.anchorKey`): the next account starts with none.
+        if let switches { health.scope = switches.auth.accountID }
         if firstSync {
             if night { health.recent = [stream: [Self.night()]] }
         } else {
@@ -301,6 +303,8 @@ private final class Harness {
     func accountChanged(from old: String?) {
         let pipeline = pipeline
         Task { await pipeline.cancel() }
+        // `AccountScope` follows the session: the anchors are the new account's from here on.
+        if health.scope != nil { health.scope = state.env.auth.accountID ?? "signed-out" }
         state.accountChanged(from: old)
         sync.accountChanged()
     }
@@ -1343,7 +1347,8 @@ struct ScoringWordOrderTests {
         h.clock.advance(by: .seconds(1))
         _ = await run.value
         #expect(h.sync.scoringLedger.isEmpty)
-        h.health.pages = [Harness.stream: (0..<3).map { _ in Harness.night() }] // one past the two A's upload read
+        // B's first read on this phone: its anchors are its own, so A's two pages moved nothing of B's. One page to send.
+        h.health.pages = [Harness.stream: [Harness.night()]]
         h.api.beforeSync = nil
         let syncs = h.api.count("sync")
         _ = await h.pipeline.run(.healthKit)

@@ -31,6 +31,7 @@ struct DirectionAddActivity: View {
                 .padding(.top, DirectionSpacing.controlPadding)
                 .foregroundStyle(DirectionColor.carbon)
                 .background { DirectionPageBackground() }
+                .directionEscape { dismiss() }
                 .toolbar(.hidden, for: .navigationBar)
                 .toolbar {
                     ToolbarItemGroup(placement: .keyboard) {
@@ -105,6 +106,7 @@ struct DirectionAddActivity: View {
                 .padding(.horizontal, DirectionSpacing.cardPadding)
                 .padding(.vertical, DirectionStateMetrics.coverContentGap)
                 .id("addActivity.top")
+                .directionEscape { dismiss() }
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)

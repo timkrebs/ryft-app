@@ -18253,16 +18253,6 @@
         }
       }
     },
-    "Minutes" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minuten"
-          }
-        }
-      }
-    },
     "Name this plan" : {
       "comment" : "Training import, step 5: the plan name field, empty.",
       "localizations" : {

@@ -6,16 +6,24 @@ struct DirectionTrainActivity: Identifiable {
     let detail: String
     let icon: DirectionIcon
     let strength: Bool
+    /// The row's own effort editor, opened through the shell's cover. A row with a page of its own says so with `canOpen`.
+    var destination: Destination?
 
     var completed = true
     var canOpen = false
 
-    init(id: String, title: String, detail: String, icon: DirectionIcon, strength: Bool) {
+    enum Destination {
+        case effort(DirectionEffortInput)
+        case preview(DirectionEffortData)
+    }
+
+    init(id: String, title: String, detail: String, icon: DirectionIcon, strength: Bool, destination: Destination? = nil) {
         self.id = id
         self.title = title
         self.detail = detail
         self.icon = icon
         self.strength = strength
+        self.destination = destination
     }
 }
 
@@ -70,14 +78,13 @@ struct DirectionTrainInput {
     let status: Status
     let load: DirectionLoadData
     let muscles: DirectionMuscleData
-    let opensEffort: Bool
     let catalog: ((String, String?, Bool) -> DirectionActivityData?)?
     let choose: (String, Bool) -> Void
     let resume: (() -> Void)?
     let retry: () -> Void
 
     init(day: Date, calendar: Calendar, data: DirectionTrainData, status: Status, load: DirectionLoadData,
-         muscles: DirectionMuscleData, opensEffort: Bool, catalog: ((String, String?, Bool) -> DirectionActivityData?)?,
+         muscles: DirectionMuscleData, catalog: ((String, String?, Bool) -> DirectionActivityData?)?,
          choose: @escaping (String, Bool) -> Void, resume: (() -> Void)?, retry: @escaping () -> Void) {
         self.day = day
         self.calendar = calendar
@@ -85,7 +92,6 @@ struct DirectionTrainInput {
         self.status = status
         self.load = load
         self.muscles = muscles
-        self.opensEffort = opensEffort
         self.catalog = catalog
         self.choose = choose
         self.resume = resume

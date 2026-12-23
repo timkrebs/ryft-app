@@ -7,6 +7,202 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct DirectionLiveTrainTests {
+    @Test(arguments: [false, true], [false, true])
+    func displayedScoreDoesNotRegressDuringRefresh(detailFirst: Bool, detailNewer: Bool) {
+        let rig = DirectionProfileTestRig()
+        let train = adapter(rig)
+        let reads = DirectionLiveTrainReads()
+        let key = train.reads.key
+        _ = reads.begin(key)
+        var fresh = DailyScore(day: key, strain: 12, steps: 4_000, activeKcal: 260, activeMin: 37)
+        fresh.computedAt = rig.clock.now()
+        var stale = DailyScore(day: key, strain: 5, steps: 800, activeKcal: 10, activeMin: 4)
+        stale.computedAt = rig.clock.now().addingTimeInterval(-60)
+        let detail = DayDetail(score: detailNewer ? fresh : stale, sleep: nil,
+                               strain: DayStrain(trimp: 0, hrMin: 0, zoneMin: [], steps: 100), workouts: [])
+        let range = [detailNewer ? stale : fresh]
+        if detailFirst { rig.state.today = detail } else { rig.state.history = range }
+        let first = train.pages(readState: reads)
+        #expect(first.data.steps == (detailFirst == detailNewer ? fresh.steps : stale.steps))
+        if detailFirst { rig.state.history = range } else { rig.state.today = detail }
+        let final = train.pages(readState: reads)
+        #expect(final.data.steps == fresh.steps && final.data.performance == fresh.strain)
+        #expect(final.data.activeMinutes == fresh.activeMin && final.load.activeEnergy == 260)
+        #expect(final.load.activeTime == .seconds(37 * 60))
+    }
+
+    /// Bug 2's display cache is keyed by the account: after a sign-out or a switch, the old account's newer score never
+    /// stands in for the new account's answer, and a day the repository no longer serves isn't shown from the cache.
+    @Test func displayCacheIsKeyedByAccountAndClearedOnChange() async throws {
+        let rig = DirectionProfileTestRig()
+        let ownerA = AccountBinding(rig.env)
+        try await rig.switchToB()
+        let ownerB = AccountBinding(rig.env)
+        try #require(ownerA != ownerB)
+        let reads = DirectionLiveTrainReads()
+        let key = "2026-12-21"
+        _ = reads.begin(key)
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var accountA = DailyScore(day: key, strain: 14, steps: 9_000, activeKcal: 500, activeMin: 60)
+        accountA.computedAt = now
+        var accountB = DailyScore(day: key, strain: 3, steps: 1_200, activeKcal: 80, activeMin: 9)
+        accountB.computedAt = now.addingTimeInterval(-3_600) // older than A's, so only the key can keep A out
+        var olderA = accountA
+        olderA.computedAt = now.addingTimeInterval(-60)
+        olderA.steps = 1
+
+        // Same account: the newer displayed answer holds against an older row (the bug 2 flip).
+        #expect(reads.scores(owner: ownerA, keys: [key]) { _ in accountA }.first??.steps == 9_000)
+        #expect(reads.scores(owner: ownerA, keys: [key]) { _ in olderA }.first??.steps == 9_000)
+        // Account switch: B's own answer, never A's newer one.
+        #expect(reads.scores(owner: ownerB, keys: [key]) { _ in accountB }.first??.steps == 1_200)
+        // Returning to A cannot recover A's old entry.
+        #expect(reads.scores(owner: ownerA, keys: [key]) { _ in olderA }.first??.steps == 1)
+        #expect(reads.scores(owner: ownerA, keys: [key]) { _ in accountA }.first??.steps == 9_000)
+        #expect(reads.scores(owner: ownerA, keys: [key]) { _ in nil }.first == .some(nil))
+        #expect(reads.scores(owner: ownerA, keys: [key]) { _ in olderA }.first??.steps == 1)
+    }
+
+    @Test func olderCorrectionWinsAfterRefreshSettles() {
+        let rig = DirectionProfileTestRig()
+        let train = adapter(rig)
+        let reads = DirectionLiveTrainReads()
+        var score = DailyScore(day: train.id, steps: 4_000)
+        score.computedAt = rig.clock.now()
+        rig.state.today = DayDetail(score: score, sleep: nil, workouts: [])
+        let result = DirectionLiveTrainReads.Result(hasActivityReadFailure: false, sessionsAnswered: false)
+        reads.finish(reads.begin(train.id), result: result)
+        #expect(train.pages(readState: reads).data.steps == 4_000)
+        let request = reads.begin(train.id)
+        score.computedAt = rig.clock.now().addingTimeInterval(-60)
+        score.steps = 900
+        rig.state.history = [score]
+        #expect(train.pages(readState: reads).data.steps == 4_000)
+        reads.finish(request, result: result)
+        #expect(train.pages(readState: reads).data.steps == 900)
+    }
+
+    @Test func unscoredResetClearsMeasurementsDuringRefresh() throws {
+        let rig = DirectionProfileTestRig()
+        let train = adapter(rig)
+        let reads = DirectionLiveTrainReads()
+        var score = DailyScore(day: train.id, strain: 10, steps: 4_000, activeKcal: 260, activeMin: 37)
+        score.computedAt = rig.clock.now()
+        rig.state.today = DayDetail(score: score, sleep: nil, workouts: [])
+        _ = reads.begin(train.id)
+        #expect(train.pages(readState: reads).data.steps == 4_000)
+        var reset = DailyScore.empty(day: train.id)
+        reset.computedAt = DateParsing.rfc3339("0001-01-01T00:00:00Z")
+        #expect(reset.computedAt != nil)
+        rig.state.history = [reset]
+        let page = train.pages(readState: reads)
+        #expect(page.data.steps == nil && page.data.activeMinutes == nil && page.data.performance == nil)
+        #expect(page.load.activeEnergy == nil && page.load.activeTime == nil)
+    }
+
+    /// A detail whose score was replaced by a corrected range row keeps its own `strain.steps`; Train must not show them.
+    @Test func staleStrainStepsNeverStandInForTheShownScore() {
+        let rig = DirectionProfileTestRig()
+        let train = adapter(rig)
+        var corrected = DailyScore(day: train.id, strain: 4, steps: nil, activeKcal: 90, activeMin: 12)
+        corrected.computedAt = rig.clock.now()
+        rig.state.today = DayDetail(score: corrected, sleep: nil,
+                                    strain: DayStrain(trimp: 0, hrMin: 0, zoneMin: [], steps: 9_000), workouts: [])
+        #expect(train.pages(readState: DirectionLiveTrainReads()).data.steps == nil)
+    }
+
+    @Test func rangeSuppliesTodayWhenDetailFails() async throws {
+        let rig = DirectionProfileTestRig()
+        rig.env.settings.devAPIURLOverride = "https://tests.example.invalid"
+        rig.api.faults["day"] = .init(.notFound)
+        let train = adapter(rig)
+        let reads = DirectionLiveTrainReads()
+        let steps = try #require(MockData.todayScore.steps)
+        await train.load(into: reads, userInitiated: true)
+        #expect(rig.state.repository.day(train.id) == nil)
+        #expect(train.pages(readState: reads).data.steps == steps)
+    }
+
+    @Test func equalTimestampAcceptsUpdatedLoadBand() {
+        let rig = DirectionProfileTestRig()
+        let train = adapter(rig)
+        let reads = DirectionLiveTrainReads()
+        _ = reads.begin(train.id)
+        func score(high: Double) -> DailyScore {
+            let part = LoadPart(acute7D: 69, chronic28DWeekly: 55, ratio: 1.25, optimalLow: 44, optimalHigh: high,
+                                state: .optimal, daysWithData: 26, windowDays: 28)
+            var score = DailyScore(day: train.id, trainingLoad: TrainingLoad(cardio: part, muscular: part))
+            score.computedAt = rig.clock.now()
+            return score
+        }
+        rig.state.today = DayDetail(score: score(high: 72), sleep: nil, workouts: [])
+        #expect(train.pages(readState: reads).load.cardio.optimal == 44...72)
+        rig.state.history = [score(high: 85)]
+        #expect(train.pages(readState: reads).load.cardio.optimal == 44...85)
+    }
+
+    /// Train's rows open their own pages, so a workout's effort is rated on its page: each row reaches only its own
+    /// workout's rating, saves to that workout, and never opens the shell's effort editor for another one.
+    @Test func eachWorkoutRoutesToItsOwnEffort() async throws {
+        let rig = DirectionLiveHostedTests.Rig(extraFlags: [.recoveryCheckin: true, .trainEnabled: false], isolatedTrain: true)
+        rig.env.recoveryGate = { _ in nil }
+        rig.state.selectedTab = .strain
+        rig.api.faults["day"] = .init(.notFound)
+        rig.api.faults["days"] = .init(.notFound)
+        let day = rig.state.pickerDayBoundary.today
+        var workouts = MockData.todayDetail.workouts
+        let ids = workouts.map(\.id)
+        try #require(ids.count == 2 && Set(ids).count == 2)
+        // Both workouts have ended: one still running has no page yet.
+        let lastEnd = try #require(workouts.map(\.end).max())
+        rig.clock.advance(by: .seconds(lastEnd.timeIntervalSince(rig.clock.now()) + 3_600))
+        try #require(rig.state.pickerDayBoundary.today == day)
+        // Each row is known by its activity's name, and each workout by a rating that stays apart after one step up.
+        let names = workouts.map { ActivityStyle.name(for: $0.activity) }
+        try #require(Set(names).count == 2)
+        let ratings = [3, 6]
+        for index in workouts.indices {
+            workouts[index].sessionRpe = Double(ratings[index])
+            // The page reads its workout from the platform, which holds the same rating as the day.
+            _ = try await rig.api.putWorkoutRPE(id: ids[index], WorkoutRPEPut(sessionRpe: Double(ratings[index])))
+        }
+        let session = SessionSummary(.init(title: "Standalone session", startedAt: day, endedAt: day.addingTimeInterval(600),
+                                           status: .completed, exercises: []))
+        rig.state.today = DayDetail(score: MockData.todayScore, sleep: nil,
+                                    strain: DayStrain(trimp: 0, hrMin: 0, zoneMin: [], sessions: [session]), workouts: workouts)
+        let tabs = DirectionLiveTabs().directionPresented().environment(\.locale, Locale(identifier: "en"))
+        try await rig.withWindow(tabs) { window in
+            @MainActor func rows() -> [HostedWindow.Node] { window.nodes().filter { $0.identifier == "direction.train.activity" } }
+            @MainActor func scale() -> HostedWindow.Node? { window.presentedNodes()?.first { $0.identifier == "rpe.scale" } }
+            @MainActor func shown() -> Int? { scale()?.value.flatMap { Int($0.prefix(while: \.isNumber)) } }
+            @MainActor func rows(named name: String) -> [HostedWindow.Node] { rows().filter { $0.label.hasPrefix(name) } }
+            try await window.wait("Both workout rows open their pages") { rows().count == 2 }
+            let standalone = try #require(window.nodes().first { $0.label.contains(session.title) })
+            #expect(!standalone.traits.contains(.button) && !standalone.activate())
+            for (index, id) in ids.enumerated() {
+                let named = rows(named: names[index])
+                try #require(named.count == 1, "one row for \(names[index])")
+                try #require(named[0].activate())
+                try await window.wait("This row's page shows this workout's rating") { shown() != nil }
+                #expect(shown() == ratings[index], "the \(names[index]) row opened another workout")
+                #expect(window.presentedNodes()?.contains { $0.identifier == "direction.effort.scale" } != true)
+                try #require(scale()).increment()
+                try await window.wait("The rating is sent") { rig.api.count("putWorkoutRPE") == ids.count + index + 1 }
+                try await window.wait("The page shows the new rating") { shown() == ratings[index] + 1 }
+                try #require(window.presentedNodes()?.first { $0.identifier == "workout.back" }?.activate() == true)
+                try await window.wait("Return to Train") { window.presentedView == nil }
+                try await window.waitForTransitions()
+                let saved = try await rig.api.workout(id: id)
+                #expect(saved.workout.id == id && saved.workout.sessionRpe == Double(ratings[index] + 1))
+            }
+            #expect(rig.api.count("putWorkoutRPE") == ids.count * 2)
+            for (index, id) in ids.enumerated() {
+                let final = try await rig.api.workout(id: id)
+                #expect(final.workout.sessionRpe == Double(ratings[index] + 1))
+            }
+        }
+    }
+
     @Test func numbersComeFromTheSameDaysAndSessionAsStrain() throws {
         let rig = DirectionProfileTestRig(flags: [.designDirection: false, .trainEnabled: true])
         let train = adapter(rig)
@@ -46,13 +242,14 @@ struct DirectionLiveTrainTests {
         #expect(live.load.cardio.optimal == 44...71.5)
         #expect(live.load.muscular.value == muscular.acute && live.load.muscular.status == muscular.status)
         #expect(live.data.performance == original.strain && live.data.performanceDelta == 25)
-        #expect(live.data.steps == original.board.steps && live.data.steps == 3_120)
+        #expect(live.data.steps == score.steps && live.data.steps == 3_000)
         #expect(live.data.activeMinutes == original.fitnessScore?.activeMin.map { $0 * 7 })
         #expect(live.load.activeTime == .seconds(140 * 60) && live.load.timeDelta == 100)
         #expect(live.load.activeEnergy == 200 && live.load.energyDelta == nil)
         #expect(live.load.vo2 == original.fitnessScore?.vo2max && live.load.hrRecovery == 30)
         try #require(live.data.activities.count == 1)
         let activity = try #require(live.data.activities.first)
+        #expect(activity.destination == nil)
         #expect(activity.title == original.rows().first?.content.title)
         #expect(activity.detail.contains("30 min") && activity.detail.contains("RPE 6.5"))
         let summary = try #require(original.detail?.strain?.sessions?.first)
@@ -61,16 +258,41 @@ struct DirectionLiveTrainTests {
         #expect(live.muscles.rows.first?.freshness == freshness.freshness && live.muscles.rows.first?.sets == freshness.sets7D)
     }
 
-    @Test func localManualActivitiesFollowTheFlagOffList() throws {
+    @Test func localManualActivitiesFollowTheFlagOffList() async throws {
         let rig = DirectionProfileTestRig(flags: [.todayMyDay: true, .activitiesManual: true])
         let train = adapter(rig)
         let day = train.reads.day
         let draft = ActivityDraft(sport: .yoga, start: day, end: day.addingTimeInterval(1_200), perceivedEffort: 4)
         let saved = try #require(rig.env.activities.save(manual: draft))
         let original = try #require(rig.screens.strain.dayItems.first { $0.id == "activity." + saved.id.uuidString })
-        let rows = train.pages(readState: DirectionLiveTrainReads()).data.activities
+        let data = train.pages(readState: DirectionLiveTrainReads()).data
+        let rows = data.activities
         #expect(rows.first?.id == original.id && rows.first?.title == original.title)
+        #expect(rows.first?.destination == nil)
         #expect(rows.first?.detail.contains("RPE 4") == true)
+        // The list on its own: a row without an effort editor is not a button and has no arrow.
+        var plain = data
+        plain.activitySection = nil
+        let page = DirectionTrain(data: plain) { _ in Issue.record("Manual activity opened effort") }.directionPresented()
+        try await HostedWindow.run(width: 393, height: 900, page) { window in
+            try await window.settle()
+            let row = try #require(window.nodes().first { $0.label.contains(original.title) })
+            #expect(!row.traits.contains(.button) && !row.activate())
+            let pixels = try WindowPixels(window)
+            let trailing = CGRect(x: 355, y: row.frame.midY - 12, width: 32, height: 24)
+            #expect(pixels.count(in: trailing) { $0.r < 0.85 } == 0)
+        }
+        // As served, the section routes the finished activity to its own page, and still never to effort.
+        rig.clock.advance(by: .seconds(3_600))
+        let ended = train.pages(readState: DirectionLiveTrainReads()).data
+        let served = DirectionTrain(data: ended) { _ in Issue.record("Manual activity opened effort") }.directionPresented()
+        try await HostedWindow.run(width: 393, height: 900, usesPreviewEnvironment: false, rig.hosting(served)) { window in
+            try await window.wait("The activity row opens its own page") {
+                window.nodes().contains {
+                    $0.identifier == "direction.train.activity" && $0.label.contains(original.title) && $0.traits.contains(.button)
+                }
+            }
+        }
         let flags = try #require(rig.env.flags as? StaticFlags)
         flags.overrides[.todayMyDay] = false
         #expect(train.pages(readState: DirectionLiveTrainReads()).data.activities.isEmpty)
@@ -90,8 +312,9 @@ struct DirectionLiveTrainTests {
         let latest = workout(1_200, strain: nil)
         let active = workout(3_500, strain: nil)
         rig.state.today = DayDetail(score: .empty(day: train.id), sleep: nil, workouts: [older, latest, active])
-        let page = train.pages(readState: DirectionLiveTrainReads(), opensEffort: true)
-        #expect(!page.opensEffort)
+        let page = train.pages(readState: DirectionLiveTrainReads())
+        // No row carries an effort editor: a workout's effort is rated on its own page.
+        #expect(!page.data.activities.isEmpty && page.data.activities.allSatisfy { $0.destination == nil })
         #expect(page.data.activitySection != nil)
         let entries = train.activityEntries(on: day)
         let scored = try #require(entries.first { $0.destination == .workout(older) })
@@ -156,7 +379,7 @@ struct DirectionLiveTrainTests {
         let saved = try #require(rig.env.activities.save(manual: draft))
         let route = ActivityRoute(id: saved.id, day: day)
         #expect(train.activityEntries(on: day).contains { $0.destination == .activity(route) })
-        let section = try #require(train.pages(readState: DirectionLiveTrainReads(), opensEffort: true).data.activitySection)
+        let section = try #require(train.pages(readState: DirectionLiveTrainReads()).data.activitySection)
         try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, rig.hosting(section())) { window in
             try await activate("direction.train.activityHistory", in: window)
             try await window.wait("History is presented") { window.presentedNodes() != nil }

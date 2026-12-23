@@ -128,6 +128,7 @@ private struct DirectionProfileContent: View {
                         }
                     }
                     .padding(.horizontal, DirectionSpacing.cardPadding)
+                    .directionEscape(close)
                 }
                 .scrollIndicators(.hidden)
                 .scrollPosition($position)
@@ -135,6 +136,7 @@ private struct DirectionProfileContent: View {
             }
         }
         .directionCoverSurface()
+        .directionEscape(close)
     }
 
     private var more: some View {
@@ -142,6 +144,7 @@ private struct DirectionProfileContent: View {
             DirectionCoverHeader("profile_more_sections", back: true, showsSync: true, close: showOverview)
             ScrollView {
                 continuation.padding(.horizontal, DirectionSpacing.cardPadding)
+                    .directionEscape(close)
             }
             .scrollIndicators(.hidden)
             .directionPullToRefresh(.profile)
@@ -149,6 +152,7 @@ private struct DirectionProfileContent: View {
         // The pushed header is outside both the overview and this scroll view's refresh modifier.
         .environment(\.directionPullTarget, .profile)
         .directionCoverSurface()
+        .directionEscape(close)
     }
 
     private func close() {

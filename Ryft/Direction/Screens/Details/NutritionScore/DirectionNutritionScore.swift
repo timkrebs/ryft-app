@@ -18,12 +18,12 @@ struct DirectionNutritionScore: View {
             DirectionCard {
                 VStack(spacing: 0) {
                     DirectionSettingsRow("my_foods", icon: .book, formattedValue: format.text("food_count", data.foods),
-                                         accessory: .chevron {})
+                                         accessory: .readout)
                         .overlay(alignment: .bottom) {
                             DirectionColor.hairline.frame(height: DirectionStroke.hairline)
                                 .padding(.leading, DirectionHeight.hitArea + DirectionSpacing.cardPadding).padding(.trailing, DirectionSpacing.controlPadding)
                         }
-                    DirectionSettingsRow("daily_targets", icon: .target, value: data.targetGoal, accessory: .chevron {})
+                    DirectionSettingsRow("daily_targets", icon: .target, value: data.targetGoal, accessory: .readout)
                 }
             }
         }

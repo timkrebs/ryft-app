@@ -10,8 +10,7 @@ struct DirectionWearGate: View {
         DirectionOnboardingFrame(route: .wear, back: back, backDisabled: backDisabled, headingID: headingID) {
             VStack(spacing: DirectionOnboardingMetrics.rowGap) {
                 ForEach(DirectionWearable.allCases, id: \.self) { choice in
-                    DirectionSelectRow(choice.title, subtitle: DirectionWearable.directProviders.contains(choice) ? "direct_connection_available" : nil,
-                                       kind: .navigate) { select(choice) }
+                    DirectionSelectRow(choice.title, kind: .navigate) { select(choice) }
                         .accessibilityIdentifier("wear.tile.\(choice.rawValue)")
                 }
             }
@@ -31,27 +30,30 @@ struct DirectionDirectTrackerGate: View {
     let back: () -> Void
 
     @Environment(\.locale) private var locale
-    @State private var tagHeight: CGFloat = 0
 
     var body: some View {
-        let suunto = choice == .suunto
-        DirectionOnboardingFrame(route: .direct, title: suunto ? Text("connect_suunto_directly", tableName: "Direction") : nil,
-                                 lead: suunto ? Text("connect_suunto_lead", tableName: "Direction") : nil, back: back,
-                                 headingID: headingID,
-                                 actionBottomOutset: signIn == nil ? tagHeight + DirectionOnboardingMetrics.smallGap : 0) {
-            DirectionOnboardingRows(items: DirectionOnboardingCopy.directDataRows(locale: locale, suunto: suunto))
-        } actions: {
-            VStack(spacing: DirectionOnboardingMetrics.smallGap) {
-                DirectionGateButton(title: Text(suunto ? "continue_to_suunto" : "continue_to_garmin_connect", tableName: "Direction"),
-                                    busy: busy && signIn != nil, action: { signIn?() })
-                    .disabled(disabled || signIn == nil)
-                    .accessibilityIdentifier("wear.connect.\(choice.rawValue)")
-                if signIn == nil {
-                    DirectionComingSoonTag()
-                        .accessibilityIdentifier("wear.connect.comingSoon")
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tagHeight = $0 }
+        if let signIn {
+            let suunto = choice == .suunto
+            DirectionOnboardingFrame(route: .direct, title: suunto ? Text("connect_suunto_directly", tableName: "Direction") : nil,
+                                     lead: suunto ? Text("connect_suunto_lead", tableName: "Direction") : nil, back: back,
+                                     headingID: headingID) {
+                DirectionOnboardingRows(items: DirectionOnboardingCopy.directDataRows(locale: locale, suunto: suunto))
+            } actions: {
+                VStack(spacing: DirectionOnboardingMetrics.smallGap) {
+                    DirectionGateButton(title: Text(suunto ? "continue_to_suunto" : "continue_to_garmin_connect", tableName: "Direction"),
+                                        busy: busy, action: signIn)
+                        .disabled(disabled)
+                        .accessibilityIdentifier("wear.connect.\(choice.rawValue)")
+                    DirectionQuietButton("use_apple_health_instead", action: proceed)
+                        .accessibilityIdentifier("wear.connect.continue")
                 }
-                DirectionQuietButton("use_apple_health_instead", action: proceed)
+            }
+        } else {
+            DirectionOnboardingFrame(route: .appleHealth, title: Text(choice.title, tableName: "Direction"), back: back,
+                                     progressStep: DirectionOnboardingRoute.direct.progress, headingID: headingID) {
+                EmptyView()
+            } actions: {
+                DirectionPrimaryButton("continue_with_apple_health", action: proceed)
                     .accessibilityIdentifier("wear.connect.continue")
             }
         }
