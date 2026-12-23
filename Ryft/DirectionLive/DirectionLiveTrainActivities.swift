@@ -48,12 +48,12 @@ private struct TrainActivityDetail: View {
     var body: some View {
         switch target {
         case .workout(let workout):
-            WorkoutDetailView(workout: visibleWorkout(workout))
+            DirectionLiveWorkoutDetail(model: WorkoutDetailViewModel(workout: visibleWorkout(workout), state: adapter.reads.state), adapter: adapter)
                 .id(adapter.showsSessions)
         case .activity(let route) where adapter.strain.showsMyDayList:
-            ActivityDetailView(route: route, allowsTrain: adapter.showsSessions)
+            DirectionLiveActivityDetail(model: ActivityDetailViewModel(route: route, state: adapter.reads.state), adapter: adapter)
         case .session(let id) where adapter.showsSessions:
-            SessionDetailView(sessionID: id)
+            DirectionLiveSessionDetail(model: SessionDetailViewModel(sessionID: id, library: adapter.library), adapter: adapter)
         default:
             Color.clear.onAppear(perform: close)
         }

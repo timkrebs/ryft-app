@@ -306,6 +306,7 @@ final class DirectionLiveTrainCaptureUITests: XCTestCase {
             XCTAssertFalse(element("direction.effort.scale").exists, "A Train row doesn't open the effort editor")
             if activity.exists {
                 try check(activity, belongsTo: row)
+                try capture("train-activity", at: activity)
                 try tap("activityDetail.mergedWorkout")
             }
             XCTAssertTrue(workout.waitForExistence(timeout: 20), "The workout's page for \(row)")
@@ -313,6 +314,7 @@ final class DirectionLiveTrainCaptureUITests: XCTestCase {
             let rating = element("rpe.scale")
             XCTAssertTrue(rating.waitForExistence(timeout: 20), "The workout's effort rating is on its page")
             XCTAssertTrue(rating.isEnabled, "The rating can be set")
+            try capture("train-workout", at: rating)
         }
 
         /// Back from the workout's page, and from the activity's page under it, to the list.

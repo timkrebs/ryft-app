@@ -245,9 +245,9 @@ struct ActivityDetailScreen: View {
         Group {
             switch model.strainLine {
             case .heartRate(let value, let source):
-                scored(value, caption: model.isMerged ? mergeText : source.map { String(localized: "Heart rate from \($0)") })
+                scored(value, caption: model.isMerged ? model.mergeText : source.map { String(localized: "Heart rate from \($0)") })
             case .value(let value):
-                scored(value, caption: model.isMerged ? mergeText : nil)
+                scored(value, caption: model.isMerged ? model.mergeText : nil)
             case .effort(let value, let rating):
                 unscoredCard(value: value,
                              line: Text("No heart rate for this time."), systemImage: "minus.circle",
@@ -336,7 +336,7 @@ struct ActivityDetailScreen: View {
                         .padding(.top, ActivitiesLayout.strainReasonGap - ActivitiesLayout.strainCardSpacing)
                 }
                 if model.isMerged {
-                    Text(verbatim: mergeText)
+                    Text(verbatim: model.mergeText)
                         .font(.ryft(.caption))
                         .foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -345,22 +345,6 @@ struct ActivityDetailScreen: View {
             }
         }
         .accessibilityElement(children: .combine)
-    }
-
-    /// What a merge took from each side (`MergedPart`), named by the tracker.
-    private var mergeText: String {
-        let source = model.mergeSource ?? MyDayAssembler.appleHealth
-        switch model.mergedPart {
-        case .route:
-            return String(localized: "Merged from two sources: heart rate from \(source), route and distance from RYFT. RYFT counts this activity once.")
-        case .recording:
-            return String(
-                localized: "Merged from two sources: heart rate from \(source), everything else from RYFT's recording. RYFT counts this activity once.",
-                comment: "Activity detail: a merged indoor or pedometer recording; the tracker's name.")
-        case .entry:
-            return String(localized: "Merged from two sources: heart rate from \(source), the rest from what you added. RYFT counts this activity once.",
-                          comment: "Activity detail: a merged manual activity; the tracker's name.")
-        }
     }
 
     // MARK: rows

@@ -5,7 +5,7 @@
 
 ### Changed
 - Profile has a visible Data, help & legal entry and a back button. Health links directly to RYFT Age when available. You can expand extra measurements in Sleep and Training Load.
-- In Train, a workout opens its own details, where you rate its effort. An activity without details has no arrow.
+- Train and History now show activity, workout and strength session details in Direction. You can rate the selected workout and open exercise history from a session. An activity without details has no arrow.
 
 ### Fixed
 - Sync status clears completed progress promptly and keeps offline, error and pending-score messages visible.

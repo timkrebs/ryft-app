@@ -61,3 +61,21 @@ PR #276 · branch `feat/direction-activity-garmin`
 ### Blocked on Apple, Supabase or the owner
 
 - None.
+
+## 2026-12-23 · Direction details for Train and History
+
+PR #276 · branch `feat/direction-activity-garmin`
+
+### Done
+
+- Replaced all three legacy destinations from Train and History. The activity opens its merged workout, the workout opens its linked session when enabled, and a session opens exercise history in Direction. This supersedes the earlier N12/N13 visual exception. The original detail models still own their reads and writes.
+- Added layout and data checks and marked the old constructors as forbidden in the Direction route inventory. The workout scale commits a drag on release. The hosted test updated two separate ratings and verified each persisted against the selected workout.
+- On the iPhone 18 Pro simulator (iOS 27.3), 106 tests in 13 suites passed. The opt-in UI test followed a run from Train and an earlier one from History to the rating and back. Compared light captures of all three pages with Direction typography, cards and spacing, including larger text. These detail pages have no individual Figma frames. Project lint passed and the separate platform snapshot check matched 173 exercises.
+
+### Open
+
+- Simulator verification used mock data. VoiceOver gestures and a physical device pass remain unverified. The Xcode canvas could not be inspected directly.
+
+### Blocked on Apple, Supabase or the owner
+
+- The owner handles the squash merge. No rollout or capability changed.

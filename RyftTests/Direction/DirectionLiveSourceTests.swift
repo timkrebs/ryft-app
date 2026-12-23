@@ -91,6 +91,9 @@ struct DirectionLiveSourceTests {
             "DirectionLiveMilestone.swift": ["draftGoal"],
             // `dismissed`: whether the check-in overlay already finished, so it finishes once (presentation only).
             "DirectionLiveNoDevice.swift": ["model", "soreness", "quality", "issue", "dismissed"],
+            // The pushed item owns its existing model and nested presentations until the account shell closes.
+            "DirectionLiveTrainDetails.swift": ["model", "sessionID", "exerciseID"],
+            "DirectionLiveActivityDetail.swift": ["model", "editing", "confirmsDelete", "workout"],
             "DirectionLiveJournal.swift": ["model", "page", "choosingDay", "pending", "failure"],
         ]
         let storedAccountData = #"(?m)^\s*(?:private\s+)?(?:let|var)\s+\w+\s*:\s*(?:User\b|DailyScore\b|DayDetail\b|AccountBinding\b|Session\b)(?:\?|\s*$)"#
