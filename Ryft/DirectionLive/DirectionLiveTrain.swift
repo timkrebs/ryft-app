@@ -22,8 +22,8 @@ struct DirectionLiveTrain {
     }
 
     private var state: AppState { reads.state }
-    private var env: AppEnvironment { state.env }
-    private var locale: Locale { reads.locale }
+    var env: AppEnvironment { state.env }
+    var locale: Locale { reads.locale }
     private var boundary: PickerDayBoundary { state.pickerDayBoundary }
 
     var isCurrent: Bool {
@@ -38,7 +38,9 @@ struct DirectionLiveTrain {
         (0..<(Self.week * 2)).reversed().map { DayFormat.shift(reads.day, days: -$0, calendar: reads.calendar) }
     }
 
-    func pages(readState: DirectionLiveTrainReads, effort: DirectionLiveEffort? = nil,
+    /// Each row routes to its own activity, session or workout page (`activityEntries`); a workout's effort is rated on
+    /// its page, so no row opens the effort editor.
+    func pages(readState: DirectionLiveTrainReads,
                catalog: ((String, String?, Bool) -> DirectionActivityData?)? = nil, choose: @escaping (String, Bool) -> Void = { _, _ in },
                resume: (() -> Void)? = nil, retry: @escaping () -> Void = {}) -> DirectionTrainInput {
         let current = isCurrent
@@ -47,19 +49,27 @@ struct DirectionLiveTrain {
         let scores = readState.scores(owner: AccountBinding(env), keys: keys) { current ? state.repository.newestScore($0) : nil }
         let cached = current ? library.cachedSessions(now: env.clock.now(), showLocalCompletion: true) : []
         let sessions = TrainLibrary.merged(local: cached, remote: detail?.strain?.sessions ?? []).filter { $0.status == .completed }
-        let activities = current ? activities(detail: detail, sessions: sessions, effort: effort) : []
+        let entries = current ? activityEntries(on: reads.day, sessions: sessions) : []
+        let activities = entries.map(\.row)
         let today = scores.last.flatMap { $0 }
         // Steps only from the shown score: an older detail written after a corrected range keeps the corrected score but
         // its own stale `strain.steps` (ReadModelWrite.apply), so the strain's figure could bring back removed steps.
         let steps = today?.steps
         let result = readState.result(for: id)
         let activitiesUnavailable = result?.hasActivityReadFailure == true || (result == nil && strain.showsMyDayList)
-        let data = trainData(steps: steps, scores: scores, activities: activities,
+        var data = trainData(steps: steps, scores: scores, activities: activities,
                              activitiesUnavailable: activitiesUnavailable)
         let hasActivityData = !activities.isEmpty || !sessions.isEmpty || scores.contains {
             $0?.activeMin != nil || $0?.volumeKg != nil || $0?.activeKcal != nil
         }
         let status = status(detail: detail, data: data, hasActivityData: hasActivityData, result: result)
+        if current {
+            data.activitySection = {
+                let list = ActivityListState(showsToday: status == .loaded, unavailable: activitiesUnavailable,
+                                             loading: result == nil && state.hasDataSource)
+                return AnyView(activityBrowser(entries: entries, list: list, catalog: catalog, choose: choose, retry: retry))
+            }
+        }
         let muscles = Self.muscles(detail?.muscles ?? [], day: reads.day)
         let load = loadData(scores: scores, sessions: sessions, historyKnown: result?.sessionsAnswered == true, muscles: muscles)
         return DirectionTrainInput(day: reads.day, calendar: reads.calendar, data: data, status: status, load: load,
@@ -128,50 +138,6 @@ struct DirectionLiveTrain {
         guard env.flags.isOn(.trainEnabled) else { return false }
         let read = await library.sessionsRead(now: env.clock.now(), userInitiated: userInitiated, isCurrent: { isCurrent && !Task.isCancelled })
         return isCurrent && (read?.fresh == true || read?.fetchedAt != nil)
-    }
-
-    private func activities(detail: DayDetail?, sessions: [SessionSummary], effort: DirectionLiveEffort?) -> [DirectionTrainActivity] {
-        var input = strain.dayInput(on: reads.day, calendar: reads.calendar)
-        let daySessions = sessions.filter { reads.calendar.isDate($0.startedAt, inSameDayAs: reads.day) }
-        input.localSessions = TrainLibrary.merged(local: input.localSessions, remote: daySessions)
-        if !strain.showsMyDayList {
-            input.server = .dayDetail(detail, activities: [])
-            input.local = []
-            input.uploads = [:]
-        }
-        let items = MyDayAssembler.items(input, catalog: input.catalog(env, ready: false), now: env.clock.now(), includingSleep: false)
-        let summaries = TrainLibrary.merged(local: input.localSessions, remote: detail?.strain?.sessions ?? [])
-        let durations = Dictionary(uniqueKeysWithValues: summaries.compactMap { summary in
-            summary.durationMin.map { (summary.id, $0) }
-        })
-        return items.map { item in
-            let minutes: Int? = if case .session(let id) = item.kind { durations[id] } else { StrainFormat.minutes(item.duration) }
-            var row = activity(item, minutes: minutes)
-            if case .workout(let id) = item.kind,
-               let workout = detail?.workouts.first(where: { $0.id == id }),
-               let input = effort?.input(for: workout, from: reads) {
-                row.destination = .effort(input)
-            }
-            return row
-        }
-    }
-
-    private func activity(_ item: MyDayItem, minutes: Int?) -> DirectionTrainActivity {
-        let strength = item.sources.contains(.train) || item.symbol.hasPrefix("dumbbell")
-        let icon = Self.icon(item.symbol)
-        let time = DirectionDetailFormat.clock(reads.calendar.dateComponents([.hour, .minute], from: item.start))
-        let duration = minutes.map { Self.localized("train_activity_minutes", locale: locale, $0) }
-        let effort = item.effort.map { Self.localized("train_activity_effort", locale: locale, DirectionDetailFormat.decimal($0, locale: locale)) }
-        let missing = DirectionUnwiredNotice.localized("train_duration_unavailable", locale: locale)
-        let pace = icon == .run ? ActivityFormat.pace(movingSec: item.duration, distanceM: item.distanceM, locale: locale) : nil
-        let detail = [time, duration ?? missing, effort, pace].compactMap { $0 }.joined(separator: " · ")
-        let title: String
-        if let distance = item.distanceM, distance > 0, icon == .run {
-            title = [item.title, Fmt.distance(meters: distance, locale: locale)].joined(separator: " · ")
-        } else {
-            title = item.title
-        }
-        return DirectionTrainActivity(id: item.id, title: title, detail: detail, icon: icon, strength: strength)
     }
 
     private func trainData(steps: Int?, scores: [DailyScore?],

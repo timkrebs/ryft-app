@@ -38,7 +38,7 @@ struct DirectionProfileNavigationTests {
             let bannerAtTop = try #require(node(banner, in: window)).frame.midY
             for (index, rows) in sections.enumerated() {
                 if index == 1 {
-                    try await button("general", in: window)
+                    try await tap("direction.profile.more", in: window)
                     try await waitForData(in: window)
                 }
                 for row in rows {
@@ -68,7 +68,7 @@ struct DirectionProfileNavigationTests {
             try await waitForProfileTop(in: window)
             let settledBanner = try #require(node(banner, in: window))
             try #require(abs(settledBanner.frame.midY - bannerAtTop) <= 1)
-            try await button("general", in: window)
+            try await tap("direction.profile.more", in: window)
             try await waitForData(in: window)
         }
     }

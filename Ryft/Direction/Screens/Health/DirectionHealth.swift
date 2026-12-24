@@ -32,6 +32,7 @@ struct DirectionHealth: View {
 
     var body: some View {
         VStack(spacing: DirectionSpacing.cardGap) {
+            DirectionHealthAge()
             focus
             heart
             DirectionHealthTiles(data: health)
@@ -172,7 +173,95 @@ struct DirectionHealth: View {
     }
 }
 
+/// Uses the same gated presentation as the destination. No model reads or age estimates here.
+struct DirectionHealthAge: View {
+    @Environment(\.directionLiveAge) private var entry
+    @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var motion = DirectionInteractionMotion()
+
+    var body: some View {
+        if let entry, entry.visibility == .available, let page = entry.page {
+            DirectionCard {
+                VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.iconGap) {
+                    HStack(spacing: DirectionSurfaceMetrics.iconGap) {
+                        DirectionIconView(.chart, size: DirectionSurfaceMetrics.smallIcon).accessibilityHidden(true)
+                        Text("ryft_age", tableName: "Direction").directionText(.cardTitle)
+                            .accessibilityHidden(includesSpokenTitle(page))
+                        Spacer(minLength: 0)
+                        DirectionIconView(.right).accessibilityHidden(true)
+                    }
+                    summary(page)
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(DirectionSpacing.cardPadding)
+            }
+            .accessibilityElement(children: .combine)
+            .directionRoute(.ryftAge, id: "direction.health.trends")
+        }
+    }
+
+    private func includesSpokenTitle(_ page: DirectionAgePage) -> Bool {
+        if case .reading(_, let copy) = page { return copy.spoken != nil }
+        return false
+    }
+
+    @ViewBuilder private func summary(_ page: DirectionAgePage) -> some View {
+        switch page {
+        case .reading(let data, let copy):
+            let layout = typeSize >= .xxLarge
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: DirectionSurfaceMetrics.tileGap))
+            layout {
+                let units = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: DirectionSurfaceMetrics.unitGap))
+                units {
+                    Text(String(DirectionDetailFormat.decimal(data.age, locale: locale))).directionText(.scoreM)
+                        .directionNumericTransition(motion.reduceMotion ? nil : data.age)
+                    Text("years", tableName: "Direction").directionText(.bodyLMedium)
+                }
+                .layoutPriority(1)
+                Text(String(copy.delta ?? DirectionRyftAge.comparison(data.delta, locale: locale)))
+                    .directionText(.captionMedium).foregroundStyle(DirectionColor.muted)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(String(copy.spoken ?? DirectionDetailFormat.decimal(data.age, locale: locale))))
+            note(copy.spokenRange ?? copy.qualifier)
+            if let stale = copy.stale {
+                note(stale)
+            } else if let day = data.day {
+                note(DirectionDetailFormat.text("as_of_date", locale: locale, DirectionDetailFormat.dayLabel(day, locale: locale)))
+            }
+        case .locked(let title, let detail, let progress, _, let stale):
+            Text(String(title)).directionText(.labelStrong)
+            if let progress {
+                ProgressView(value: progress).tint(DirectionColor.recovery).accessibilityHidden(true)
+            }
+            // The first line is the served week count. The full explanation is on the detail page.
+            note(detail?.components(separatedBy: "\n").first)
+            note(stale)
+        case .loading(let status):
+            note(status.text(locale: locale))
+        case .failed:
+            Text("couldn_t_update", tableName: "Direction").directionText(.labelMedium)
+        }
+    }
+
+    @ViewBuilder private func note(_ text: String?) -> some View {
+        if let text { Text(String(text)).directionText(.caption).foregroundStyle(DirectionColor.muted) }
+    }
+}
+
 #if DEBUG
+#Preview("Health · RYFT Age") {
+    DirectionHealthAge()
+        .environment(\.directionLiveAge, DirectionAgeEntry(visibility: .available,
+                                                         page: .reading(DirectionDeviceFixtures.device.ageData, DirectionAgeCopy())))
+        .directionPresented()
+}
+
 #Preview {
     @Previewable @State var selected = DirectionFocusMetric.hrv
     DirectionTabPage(.health, day: DirectionDeviceFixtures.device.day) {

@@ -25,7 +25,7 @@ final class AddActivityModel: Identifiable {
     /// 0.01 to 1000 km (design.md §7.4).
     nonisolated static let distanceRange = 10.0...1_000_000.0
     /// Sports without a distance field (ui.md §3.1); "Other" keeps it, optional.
-    nonisolated static let withoutDistance: Set<Sport> = [.strength, .yoga, .mobility, .hiit, .tennis, .padel, .football, .climbing]
+    nonisolated static let withoutDistance: Set<Sport> = [.strength, .yoga, .pilates, .mobility, .hiit, .tennis, .padel, .football, .climbing]
 
     let id = UUID()
     let mode: Mode

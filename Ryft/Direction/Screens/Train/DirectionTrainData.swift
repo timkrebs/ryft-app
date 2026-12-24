@@ -6,7 +6,11 @@ struct DirectionTrainActivity: Identifiable {
     let detail: String
     let icon: DirectionIcon
     let strength: Bool
+    /// The row's own effort editor, opened through the shell's cover. A row with a page of its own says so with `canOpen`.
     var destination: Destination?
+
+    var completed = true
+    var canOpen = false
 
     enum Destination {
         case effort(DirectionEffortInput)
@@ -40,6 +44,7 @@ struct DirectionTrainData {
     let dailyStrain: [Double?]
     let dailyMinutes: [Int?]
     let live: Bool
+    var activitySection: (() -> AnyView)?
 
     init(steps: Int?, stepGoal: Int, stepPercent: Int?, activeMinutes: Int?, minuteGoal: Int, activePercent: Int?,
          activities: [DirectionTrainActivity], performance: Double?, performanceDelta: Int?, comparisonDays: Int,

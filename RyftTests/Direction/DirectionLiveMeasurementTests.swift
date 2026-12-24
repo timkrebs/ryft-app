@@ -64,7 +64,7 @@ struct DirectionLiveMeasurementTests {
         let live = try #require(reads.pages(today: rig.screens.today)?.today)
         #expect(tiles.recoveryText == "1" && live.recovery == tiles.recovery)
         #expect(live.recoveryBand == String(localized: "Low") && live.recoveryBand == tiles.recoveryCaption)
-        #expect(live.calibration == current.presentation.note?.text && live.partial)
+        #expect(live.calibration == current.presentation.note?.text)
         #expect(live.strain == nil && !live.night.hasMeasurements && live.measurementDayCaption == nil)
 
         try await HostedWindow.run(width: 393, height: 852, todayView(live, reads: reads)) { window in

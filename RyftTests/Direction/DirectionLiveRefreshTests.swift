@@ -149,6 +149,12 @@ struct DirectionLiveRefreshTests {
         rig.clock.advance(by: .seconds(25))
         try #require(await eventually { rig.screens.homeSync.actualState == .upToDate })
         #expect(rig.line == .synced(now))
+        // The asynchronous follow-up observer may still be delivering its final event.
+        let settled = DirectionLiveSyncLine.current(state: rig.state, screens: rig.screens, online: true, working: true)
+        #expect(settled == .synced(now))
+        #expect(DirectionLiveSyncLine.merge(settled, catchUp: .init(syncedTo: now)) == settled)
+        #expect(DirectionLiveSyncLine.current(state: rig.state, screens: rig.screens, online: true,
+                                              working: false, refreshing: true)?.kind == .updating)
         #expect(rig.api.count("sync") == 1)
     }
 
@@ -296,7 +302,8 @@ private final class RefreshRig {
     }
 
     var line: DirectionSyncLine? {
-        DirectionLiveSyncLine.current(state: state, screens: screens, online: env.connectivity.isOnline, working: refresh.isRunning)
+        DirectionLiveSyncLine.current(state: state, screens: screens, online: env.connectivity.isOnline,
+                                      working: false, refreshing: refresh.isRunning)
     }
 
     func pull(sync: () async -> Void, read: @escaping @MainActor () async -> Void) async {

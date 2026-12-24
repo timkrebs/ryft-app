@@ -37,15 +37,15 @@ extension DirectionProfilePage {
         let showsAge = !comingSoon.contains(.ryftAge)
         group {
             iconRow("recovery", icon: .sun, detail: "hrv_resting_heart_rate_and_sleep", tint: DirectionColor.recovery,
-                    accessory: .chevron { scorePage = .recovery })
+                    accessory: scoreAccessory(.recovery))
                 .accessibilityIdentifier("direction.profile.score.recovery")
                 .directionProfileDivider(leading: iconDivider)
             iconRow("sleep", icon: .moon, detail: "duration_stages_and_consistency", tint: DirectionColor.sleep,
-                    accessory: .chevron { scorePage = .sleep })
+                    accessory: scoreAccessory(.sleep))
                 .accessibilityIdentifier("direction.profile.score.sleep")
                 .directionProfileDivider(leading: iconDivider)
             iconRow("strain", icon: .flame, detail: "time_in_heart_rate_zones", tint: DirectionColor.strain,
-                    accessory: .chevron { scorePage = .strain })
+                    accessory: scoreAccessory(.strain))
                 .accessibilityIdentifier("direction.profile.score.strain")
                 .directionProfileDivider(after: showsNutrition || showsAge, leading: iconDivider)
             if showsNutrition {
@@ -72,7 +72,7 @@ extension DirectionProfilePage {
                 .accessibilityIdentifier("direction.profile.requestFeature")
                 .directionProfileDivider(leading: iconDivider)
             iconRow("contact_support", icon: .note, formattedValue: String(localized: "profile_support_email", table: "Direction", locale: locale),
-                    accessory: .chevron(resources?.contactSupport ?? {}))
+                    accessory: resources.map { .chevron($0.contactSupport) } ?? .readout)
                 .accessibilityIdentifier("direction.profile.contactSupport")
         }
         group("diagnostics") {
@@ -87,7 +87,7 @@ extension DirectionProfilePage {
                 .accessibilityIdentifier("direction.profile.requestID")
                 .directionProfileDivider()
             DirectionSettingsRow("share_sync_log", formattedValue: resources?.syncLogConfirmation,
-                                 accessory: .chevron(resources?.copySyncLog ?? {}))
+                                 accessory: syncLogAccessory)
                 .accessibilityIdentifier("direction.profile.shareSyncLog")
         }.padding(.top, metrics.detailSectionGap)
         note("include_the_request_id_when_you_write_to_us")
@@ -140,8 +140,19 @@ extension DirectionProfilePage {
         return DirectionDetailFormat.releaseDate(day, locale: locale, includesDay: true)
     }
 
+    private var syncLogAccessory: DirectionSettingsRow.DirectionAccessory {
+        guard let resources = profile.resources, resources.accountLoaded else { return .readout }
+        return .chevron(resources.copySyncLog)
+    }
+
+    private func scoreAccessory(_ page: DirectionIntroPage) -> DirectionSettingsRow.DirectionAccessory {
+        guard profile.resources?.intro != nil else { return .readout }
+        return .chevron { scorePage = page }
+    }
+
     func resourceAccessory(_ destination: DirectionProfilePresentation) -> DirectionSettingsRow.DirectionAccessory {
-        profile.resources == nil ? .readout : .chevron { presentation = destination }
+        guard profile.resources != nil else { return .readout }
+        return .chevron { presentation = destination }
     }
 
     private func paragraph(_ title: LocalizedStringKey, _ copy: LocalizedStringKey) -> some View {

@@ -142,6 +142,23 @@
           }
         }
       }
+    },
+    "NSLocationWhenInUseUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT uses your location while recording an activity to track your route, distance and pace."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT nutzt deinen Standort während der Aufzeichnung, um deine Route, Distanz und dein Tempo zu ermitteln."
+          }
+        }
+      }
     }
   },
   "version" : "1.3"

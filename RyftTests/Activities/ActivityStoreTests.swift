@@ -487,3 +487,146 @@ struct ActivityStoreStorageTests {
         #expect(signedOut.activities.unconfirmed().isEmpty)
     }
 }
+
+@Suite("Activity store: finished recordings")
+@MainActor
+struct ActivityStoreRecordingTests {
+    private func finished(moving: Double = 300, elapsed: Double = 360, distance: Double = 1_000,
+                          ascent: Double? = 12, descent: Double? = 8) -> TrackSnapshot {
+        TrackSnapshot(state: .finished, movingSec: moving, elapsedSec: elapsed, distanceM: distance,
+                      currentPace: nil, averagePace: nil, currentSpeed: nil, averageSpeed: nil,
+                      ascentM: ascent, descentM: descent, altitudeM: nil, steps: nil, lastSplit: nil,
+                      gps: .good, movingAnchor: nil, tooFastSince: nil)
+    }
+
+    @Test func commitsOneSummaryAndKeepsMovingPaceOnRetry() throws {
+        let h = Harness()
+        let id = UUID()
+        let end = h.clock.now()
+        let start = end.addingTimeInterval(-360)
+        func save() -> LocalActivitySnapshot? {
+            h.store.saveRecording(id: id, owner: "account-a", sport: .running, startedAt: start, endedAt: end, snapshot: finished(), gps: true)
+        }
+        let row = try #require(save())
+        #expect(row.id == id && row.account == "account-a" && row.origin == .recorded && row.isSaved)
+        #expect(row.start == start && row.end == end && row.movingSec == 300 && row.distanceM == 1_000)
+        #expect(ActivityFormat.pace(movingSec: row.movingSec, distanceM: row.distanceM, inKilometres: true) == "5:00\u{00A0}/km")
+        #expect(row.ascentM == 12 && row.descentM == 8)
+        #expect(!row.recordRoute && row.activity.route == nil && row.activity.hrSamples == nil && h.chunks(of: id) == 0)
+        #expect(row.localRevision == 1 && row.confirmedRevision == 0 && h.store.unconfirmed() == [row])
+        let reader = ModelContext(h.persistence.container)
+        let stored = try reader.fetch(FetchDescriptor<LocalActivity>())
+        #expect(stored.map(\.snapshot) == [row])
+        h.clock.advance(by: .seconds(60))
+        #expect(save() == row && h.store.revision == 1)
+        try #require(h.store.confirm(id, revision: 1))
+        #expect(save()?.confirmedRevision == 1 && h.store.unconfirmed().isEmpty)
+        try #require(h.store.tombstone(id))
+        #expect(save() == nil && h.store.snapshot(id: id)?.isTombstone == true)
+    }
+
+    @Test func timerAndPilatesNeverCarryLocationTotals() throws {
+        let h = Harness()
+        let end = h.clock.now()
+        for (sport, gps) in [(Sport.pilates, true), (.pilates, false), (.cycling, false)] {
+            let row = try #require(h.store.saveRecording(id: UUID(), owner: "account-a", sport: sport, startedAt: end.addingTimeInterval(-360),
+                                                       endedAt: end, snapshot: finished(), gps: gps))
+            #expect(row.sport == sport && row.origin == .recorded && row.movingSec == 300)
+            #expect(row.distanceM == nil && row.ascentM == nil && row.descentM == nil)
+            #expect(!row.recordRoute && row.activity.route == nil && row.splits.isEmpty)
+        }
+        #expect(h.count(ActivityTrackChunk.self) == 0)
+    }
+
+    @Test func shortFinishedTimerUsesThePipelinesPauseAdjustedDuration() throws {
+        let h = Harness()
+        let end = h.clock.now()
+        let start = end.addingTimeInterval(-8)
+        var pipeline = TrackPipeline(configuration: .indoor(Sport.pilates.trackProfile, autoPause: false, pedometer: false))
+        pipeline.start(at: start)
+        pipeline.pause(at: start.addingTimeInterval(5))
+        let id = UUID()
+        func save(_ snapshot: TrackSnapshot) -> LocalActivitySnapshot? {
+            h.store.saveRecording(id: id, owner: "account-a", sport: .pilates, startedAt: start, endedAt: end, snapshot: snapshot, gps: false)
+        }
+        #expect(save(pipeline.snapshot(at: end)) == nil)
+        _ = pipeline.finish(at: end)
+        let row = try #require(save(pipeline.snapshot(at: end)))
+        #expect(row.movingSec == 5 && row.distanceM == nil && h.store.revision == 1)
+    }
+
+    @Test func rejectsInvalidMeasurementsAndWindowsBeforeWriting() {
+        let h = Harness()
+        let end = h.clock.now()
+        func save(_ snapshot: TrackSnapshot, seconds: Double = 360, future: Double = 0) -> LocalActivitySnapshot? {
+            let stop = end.addingTimeInterval(future)
+            return h.store.saveRecording(id: UUID(), owner: "account-a", sport: .hiking, startedAt: stop.addingTimeInterval(-seconds),
+                                         endedAt: stop, snapshot: snapshot, gps: true)
+        }
+        for snapshot in [finished(moving: 0), finished(moving: -1), finished(moving: 361), finished(moving: .nan),
+                         finished(elapsed: .infinity), finished(elapsed: 350), finished(distance: -1), finished(distance: .infinity),
+                         finished(ascent: .nan), finished(descent: -1)] {
+            #expect(save(snapshot) == nil)
+        }
+        #expect(save(finished(), seconds: 0) == nil)
+        #expect(save(finished(), future: 1) == nil)
+        #expect(save(finished(elapsed: 86_401), seconds: 86_401) == nil)
+        #expect(h.store.revision == 0 && h.store.unconfirmed().isEmpty && !h.persistence.context.hasChanges)
+        #expect(save(finished(elapsed: 86_400), seconds: 86_400) != nil)
+    }
+
+    @Test func staleOwnerAndUUIDCollisionsCannotOverwriteExistingRows() throws {
+        let h = Harness()
+        let end = h.clock.now()
+        let id = UUID()
+        func save(_ key: UUID, owner: String = "account-a") -> LocalActivitySnapshot? {
+            h.store.saveRecording(id: key, owner: owner, sport: .cycling, startedAt: end.addingTimeInterval(-360),
+                                  endedAt: end, snapshot: finished(), gps: true)
+        }
+        let original = try #require(save(id))
+        h.account = nil
+        #expect(save(UUID()) == nil)
+        h.demo = true
+        #expect(save(UUID(), owner: ActivityStore.demoAccount) == nil)
+        h.demo = false
+        h.account = "account-b"
+        #expect(save(UUID()) == nil && save(id, owner: "account-b") == nil)
+        #expect(h.store.unconfirmed().isEmpty)
+        h.account = "account-a"
+        #expect(h.store.snapshot(id: id) == original)
+        let manual = try #require(h.store.save(manual: h.run(7)))
+        #expect(save(manual.id) == nil && h.store.snapshot(id: manual.id) == manual)
+        let pending = h.insertRecorded(revision: 0, phase: "recording")
+        #expect(save(pending) == nil && h.store.snapshot(id: pending)?.localRevision == 0)
+    }
+
+    @Test func refusedCommitLeavesNoPhantomRecordingAndCanRetry() {
+        let disk = RefusingPersistence()
+        let clock = TestClock()
+        let store = ActivityStore(store: disk, clock: clock, account: { "account-a" })
+        let id = UUID()
+        let end = clock.now()
+        func save() -> LocalActivitySnapshot? {
+            store.saveRecording(id: id, owner: "account-a", sport: .running, startedAt: end.addingTimeInterval(-360),
+                                endedAt: end, snapshot: finished(), gps: true)
+        }
+        disk.refuses = true
+        #expect(save() == nil)
+        #expect(!disk.context.hasChanges && store.snapshot(id: id) == nil && store.unconfirmed().isEmpty && store.revision == 0)
+        disk.refuses = false
+        #expect(save()?.id == id && store.revision == 1)
+    }
+
+    @Test(arguments: [true, false])
+    func offlineOrUnpublishedRecordingStaysInTheExistingQueue(offline: Bool) async throws {
+        let h = UploadHarness(online: !offline)
+        h.platform.publishesActivities = offline
+        let owner = try #require(h.account)
+        let end = h.clock.now()
+        let id = UUID()
+        let row = try #require(h.store.saveRecording(id: id, owner: owner, sport: .hiking, startedAt: end.addingTimeInterval(-360),
+                                                    endedAt: end, snapshot: finished(), gps: true))
+        await h.uploader.flush()
+        #expect(h.puts() == 0 && h.store.unconfirmed() == [row])
+    }
+}

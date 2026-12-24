@@ -86,7 +86,6 @@ struct DirectionToday: View {
                 }
                 // 116:494 has no calibrating or date line: Today shows today only (round 4). Calibration is the state
                 // frame 137:1701, and the Recovery detail keeps its progress title.
-                if data.partial { Text("live_partial_day", tableName: "Direction").directionText(.label) }
                 if showsAnnouncement {
                     DirectionAnnouncementCard("bedtime_and_wake", badge: "new", detail: "set_when_you_want_to_go_to_bed_and_when_you_get_up",
                                               link: "take_a_look", open: { open(.bedtime) }, close: actions.dismissAnnouncement)

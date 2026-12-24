@@ -30,7 +30,7 @@ struct DirectionProfilePage: View {
     let profile: DirectionProfileInput
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var motion = DirectionInteractionMotion()
     @Environment(\.locale) var locale
     @Environment(\.directionComingSoon) var comingSoon
     let route: DirectionProfileRoute
@@ -73,7 +73,7 @@ struct DirectionProfilePage: View {
             if route == .scores, let scorePage, let intro = profile.resources?.intro {
                 intro(scorePage) { self.scorePage = $0 }
             } else if route == .journal, let journal = profile.live?.journal {
-                journal { withTransaction(\.disablesAnimations, reduceMotion) { dismiss() } }
+                journal { withTransaction(\.disablesAnimations, motion.reduceMotion) { dismiss() } }
             } else {
                 standardPage
             }
@@ -81,7 +81,7 @@ struct DirectionProfilePage: View {
     }
 
     private func closePage() {
-        withTransaction(\.disablesAnimations, reduceMotion) { dismiss() }
+        withTransaction(\.disablesAnimations, motion.reduceMotion) { dismiss() }
     }
 
     private var standardPage: some View {

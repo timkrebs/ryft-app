@@ -63,6 +63,25 @@ struct DirectionDetailNavigationTests {
         }
     }
 
+    @Test func disclosureBelongsToOneStackUntilPop() async throws {
+        try await withShell { window in
+            let row = "sleep.biometrics"
+            let open = String(localized: "disclosure_expanded", table: "Direction")
+            let closed = String(localized: "disclosure_collapsed", table: "Direction")
+            try await tap("today.sleep", in: window)
+            try await tap(row, in: window)
+            try await window.wait("Today expanded") { node(row, in: window)?.value == open }
+            try await tap("tab.health", in: window)
+            try await tap("health.sleep", in: window)
+            try await window.wait("Health is independent") { node(row, in: window)?.value == closed }
+            try await tap("tab.today", in: window)
+            try await window.wait("Today still expanded") { node(row, in: window)?.value == open }
+            try await tap("tab.today", in: window)
+            try await tap("today.sleep", in: window)
+            try await window.wait("new push starts collapsed") { node(row, in: window)?.value == closed }
+        }
+    }
+
     @Test("The Train activity and both muscle cards present a dismissible cover over their source")
     func trainingCoversReturnToSource() async throws {
         try await withShell { window in

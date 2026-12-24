@@ -253,6 +253,120 @@ struct DirectionLiveProfileResourceTests {
         }
     }
 
+    @Test(arguments: ["en", "de"])
+    func moreDisclosureIsNamedAndReachableAtAccessibilitySize(language: String) async throws {
+        let rig = DirectionProfileTestRig()
+        await rig.ready()
+        try seedProfile(rig)
+        rig.state.openProfile()
+        let locale = Locale(identifier: language)
+        let root = rig.root(locale: locale).dynamicTypeSize(.accessibility2)
+        try await HostedWindow.run(width: 320, height: 2400, usesPreviewEnvironment: false, root) { window in
+            let more = try await control("direction.profile.more", in: window)
+            let label = DirectionUnwiredNotice.localized("profile_more_sections", locale: locale)
+            #expect(label == (language == "de" ? "Daten, Hilfe & Rechtliches" : "Data, help & legal"))
+            #expect(more.label == label && more.traits.contains(.button) && more.isEnabled)
+            #expect(more.frame.height >= 44 && more.frame.width >= 44)
+            let general = DirectionUnwiredNotice.localized("general", locale: locale)
+            var hasGeneralHeading = false
+            var hasGeneralButton = false
+            for node in window.nodes() where node.label == general {
+                if node.traits.contains(.header) { hasGeneralHeading = true }
+                if node.traits.contains(.button) { hasGeneralButton = true }
+            }
+            #expect(hasGeneralHeading)
+            #expect(!hasGeneralButton)
+            try #require(more.activate())
+            _ = try await control("direction.profile.row.privacy_and_data", in: window)
+            _ = try await control("direction.profile.row.help_and_feedback", in: window)
+            _ = try await control("direction.profile.row.terms", in: window)
+            _ = try await control("direction.profile.logOut", in: window)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func moreBackReturnsToProfileAndKeepsPullStatusScoped(offline: Bool) async throws {
+        let rig = DirectionProfileTestRig()
+        await rig.ready()
+        try seedProfile(rig)
+        let line: DirectionSyncLine = offline ? .offline(lastSynced: nil) : .updating(lastSynced: nil)
+        let header = DirectionSyncHeader(line: line, hidesUpdatingOn: .profile)
+        var closed = false
+        let profile = DirectionProfile(profile: rig.input(), onClose: { closed = true })
+            .environment(\.directionSyncHeader, header)
+            .directionPresented()
+        let back = DirectionUnwiredNotice.localized("back", locale: rig.locale)
+        let data = DirectionUnwiredNotice.localized("data", locale: rig.locale)
+        try await HostedWindow.run(width: 393, height: 1100, usesPreviewEnvironment: false, rig.hosting(profile)) { window in
+            let more = try await control("direction.profile.more", in: window)
+            try #require(more.activate())
+            _ = try await control("direction.profile.row.privacy_and_data", in: window)
+            try await window.waitForTransitions()
+            var hasDataHeading = false
+            var hasDataButton = false
+            var hasBanner = false
+            var buttons: [HostedWindow.Node] = []
+            for node in window.nodes(exposedOnly: true) {
+                if node.label == data {
+                    if node.traits.contains(.header) { hasDataHeading = true }
+                    if node.traits.contains(.button) { hasDataButton = true }
+                }
+                if node.identifier == DirectionCatchUpBanner.identifier { hasBanner = true }
+                if node.label == back, node.traits.contains(.button) { buttons.append(node) }
+            }
+            #expect(hasDataHeading)
+            #expect(!hasDataButton)
+            #expect(hasBanner == offline)
+            try #require(buttons.count == 1)
+            let button = try #require(buttons.first)
+            #expect(button.isEnabled && button.frame.width >= 44 && button.frame.height >= 44)
+            try #require(button.activate())
+            _ = try await control("direction.profile.row.goal", in: window)
+            try await window.waitForTransitions()
+            #expect(!closed)
+            #expect(node("direction.profile.more", in: window) != nil)
+            #expect(node("direction.profile.row.privacy_and_data", in: window) == nil)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func helpReturnsThroughMoreWhenAccountReadFails(direct: Bool) async throws {
+        let rig = DirectionProfileTestRig()
+        rig.api.faults["me"] = .init(.status(503, retryAfter: 60))
+        await rig.ready()
+        try #require(rig.state.user == nil)
+        rig.state.openProfile()
+        let root = rig.root(at: direct ? .help : nil).environment(\.directionQuietMotion, true)
+        let back = DirectionUnwiredNotice.localized("back", locale: rig.locale)
+        let title = DirectionUnwiredNotice.localized("profile_more_sections", locale: rig.locale)
+        try await HostedWindow.run(width: 393, height: 1100, usesPreviewEnvironment: false, root) { window in
+            if !direct {
+                let more = try await control("direction.profile.more", in: window)
+                try #require(more.activate())
+                let help = try await control("direction.profile.row.help_and_feedback", in: window)
+                try await window.waitForTransitions()
+                try #require(help.activate())
+            }
+            let log = try await control("direction.profile.shareSyncLog", in: window)
+            #expect(!log.traits.contains(.button))
+            #expect(!log.activate())
+            let support = try await control("direction.profile.contactSupport", in: window)
+            #expect(support.isEnabled && support.traits.contains(.button))
+            try await window.waitForTransitions()
+            let fromHelp = try #require(window.node(back, exactly: true))
+            try #require(fromHelp.activate())
+            _ = try await control("direction.profile.row.privacy_and_data", in: window)
+            _ = try await control("direction.profile.logOut", in: window)
+            try await window.waitForTransitions()
+            let heading = try #require(window.node(title, exactly: true))
+            #expect(heading.traits.contains(.header))
+            let fromMore = try #require(window.node(back, exactly: true))
+            try #require(fromMore.activate())
+            _ = try await control("direction.profile.more", in: window)
+            #expect(rig.state.showsProfile)
+        }
+    }
+
     @Test func moreRowsExposeTheirControlsAndLiveValues() async throws {
         let rig = DirectionProfileTestRig()
         await rig.ready()

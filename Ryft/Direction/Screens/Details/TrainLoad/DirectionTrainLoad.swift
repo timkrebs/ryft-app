@@ -1,14 +1,24 @@
 import SwiftUI
 
 struct DirectionTrainLoad: View {
+    @Environment(\.directionDetailExpanded) private var expansion
     @Environment(\.locale) private var locale
     private let data: DirectionLoadData
     private let format = DirectionDetailFormat.self
     private let metrics = DirectionDetailMetrics.self
 
-    init(data: DirectionLoadData) { self.data = data }
+    private let day: Date?
+
+    init(data: DirectionLoadData, day: Date? = nil) {
+        self.data = data
+        self.day = day
+    }
 
     var body: some View {
+        ScrollViewReader { scroll in page(scroll) }
+    }
+
+    private func page(_ scroll: ScrollViewProxy) -> some View {
         DirectionDetailPage("train", section: "training_load") {
             DirectionDetailPair {
                 dial(data.cardio)
@@ -19,11 +29,17 @@ struct DirectionTrainLoad: View {
                     DirectionMetricTile(activeTimeTile)
                     DirectionMetricTile(activeEnergyTile)
                 }
-                DirectionDetailPair {
-                    if data.vo2 != nil {
-                        DirectionMetricTile(vo2MaxTile)
+                if data.vo2 != nil || data.hrRecovery != nil {
+                    DirectionDisclosure(data.vo2 == nil ? "hr_recovery" : "load_cardio_details",
+                                        identifier: "direction.load.cardioDetails", scroll: scroll, isExpanded: expansion) {
+                        DirectionDetailPair {
+                            if data.vo2 != nil { DirectionMetricTile(vo2MaxTile) }
+                            DirectionMetricTile(hrRecoveryTile)
+                        }
                     }
-                    DirectionMetricTile(hrRecoveryTile)
+                    .id(day)
+                } else {
+                    DirectionDetailHeading("hr_recovery", note: format.text("live_not_available", locale: locale), style: .label)
                 }
             }
             section("strength") {

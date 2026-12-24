@@ -4,6 +4,7 @@ struct DirectionSleepDetail: View {
     private let data: DirectionSleepDetailData
     private let format = DirectionDetailFormat.self
     private var night: DirectionNightData { data.night }
+    @Environment(\.directionDetailExpanded) private var expansion
     @Environment(\.locale) private var locale
 
     private let calendar: Calendar
@@ -19,6 +20,10 @@ struct DirectionSleepDetail: View {
     }
 
     var body: some View {
+        ScrollViewReader { scroll in page(scroll) }
+    }
+
+    private func page(_ scroll: ScrollViewProxy) -> some View {
         DirectionDetailPage("sleep", date: dayCaption ?? format.text("last_night_date", format.dayLabel(data.day, locale: locale, calendar: calendar)),
                             refresh: .sleep) {
             if let readStatus { readStatus }
@@ -29,15 +34,20 @@ struct DirectionSleepDetail: View {
             }
             DirectionTodaySleep(night: night, detail: true, dayCaption: dayCaption).accessibilityIdentifier("direction.detail.sleepDetail")
             if !data.stages.isEmpty { stages }
-            VStack(spacing: DirectionDetailMetrics.sectionGap) {
-                DirectionDetailPair {
-                    DirectionMetricTile(efficiencyTile)
-                    DirectionMetricTile(hrvTile)
+            DirectionDetailPair {
+                DirectionMetricTile(efficiencyTile)
+                DirectionMetricTile(sleepDebtTile)
+            }
+            if data.hrv != nil || data.respiratoryRate != nil {
+                DirectionDisclosure("sleep_biometrics", identifier: "direction.sleep.biometrics", scroll: scroll, isExpanded: expansion) {
+                    DirectionDetailPair {
+                        DirectionMetricTile(hrvTile)
+                        DirectionMetricTile(.respiration(data.respiratoryRate, locale: locale))
+                    }
                 }
-                DirectionDetailPair {
-                    DirectionMetricTile(.respiration(data.respiratoryRate, locale: locale))
-                    DirectionMetricTile(sleepDebtTile)
-                }
+                .id(data.day)
+            } else {
+                DirectionDetailHeading("sleep_biometrics", note: format.text("live_not_available", locale: locale), style: .label)
             }
         }
     }

@@ -21,7 +21,8 @@ struct DirectionHealthTiles: View {
             metric(.spo2, value: oxygen, number: health.oxygenPercent.map(Double.init)) {
                 if !health.oxygenBars.isEmpty { bars(.spo2, heights: health.oxygenBars, value: oxygen ?? "").accessibilityHidden(true) }
             }
-            if age?.visibility != .hidden, !comingSoon.contains(.ryftAge) {
+            // A served Age leads Health in its own card (`DirectionHealthAge`); a tile that would only say Coming soon is hidden (D13).
+            if age == nil, !comingSoon.contains(.ryftAge) {
                 trends.directionRoute(.ryftAge, id: "direction.health.trends")
             }
         }

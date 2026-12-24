@@ -22,15 +22,18 @@ struct DirectionNoDeviceHealth: View {
     var body: some View {
         VStack(spacing: DirectionSpacing.cardGap) {
             if let live {
+                DirectionHealthAge()
                 liveEntries(live)
             } else if let prototype {
                 entries(prototype)
             }
             DirectionUnavailableMetrics(health: true, showsTemperature: live == nil)
-            DirectionDetailCard(height: Metrics.ageHeight) {
-                Text("ryft_age", tableName: "Direction").directionText(.cardTitle).frame(minHeight: Metrics.sectionLabelSlot, alignment: .top)
-                Text("needs_your_resting_heart_rate_a_device_measu", tableName: "Direction").directionText(.caption, lineHeight: Metrics.ageLineHeight)
-                    .foregroundStyle(DirectionColor.muted).fixedSize(horizontal: false, vertical: true)
+            if prototype != nil {
+                DirectionDetailCard(height: Metrics.ageHeight) {
+                    Text("ryft_age", tableName: "Direction").directionText(.cardTitle).frame(minHeight: Metrics.sectionLabelSlot, alignment: .top)
+                    Text("needs_your_resting_heart_rate_a_device_measu", tableName: "Direction").directionText(.caption, lineHeight: Metrics.ageLineHeight)
+                        .foregroundStyle(DirectionColor.muted).fixedSize(horizontal: false, vertical: true)
+                }
             }
             Self.deviceRow("unlocks_everything_above") { open(.devices) }
         }

@@ -59,7 +59,9 @@ private struct DirectionLiveShell: View {
     @State private var workoutExport = DirectionLiveWorkoutExport()
     @State private var trainReads = DirectionLiveTrainReads()
     @State private var trainRetry = 0
-    @State private var activity: DirectionLiveActivity?
+    @State private var todayTrainLoadMounted = false
+    @State private var activity = DirectionActivityPresentation()
+    private var recordingMotion = DirectionInteractionMotion()
     @State private var checkInHistory: [RecoveryCheckin] = []
     @State private var refresh = DirectionLiveRefresh()
     @State private var syncPresentation = DirectionLiveSyncPresentation()
@@ -112,7 +114,8 @@ private struct DirectionLiveShell: View {
         // The one banner's state: the routine line merged with a real catch-up (owner, 2026-12-15); a refresh the user
         // started (a pull or the banner's retry) shows "Updating". The presenter sees a pull's "Updating" too, so VoiceOver
         // hears it and the finished sync; only the pulled page's banner hides it.
-        let bannerLine = refresh.isRunning ? rawLine : DirectionLiveSyncLine.merge(rawLine, catchUp: inputs.content.catchUp)
+        let bannerLine = refresh.isRunning ? rawLine : DirectionLiveSyncLine.merge(
+            rawLine, catchUp: inputs.content.catchUp, hasImportWork: inputs.hasImportWork)
         let hideKey = DirectionLiveSyncLine.PullHideKey(pulling: refresh.pullTarget, raw: bannerLine?.kind,
                                                         shown: syncPresentation.line?.kind)
         let updating = reads.canRead && rawLine?.kind == .updating
@@ -143,11 +146,13 @@ private struct DirectionLiveShell: View {
             }
         })
         let trainAdapter = DirectionLiveTrain(reads: reads, strain: screens.strain, library: train.library)
-        let picker = trainPages(trainAdapter)
-        let trainLoad = trainAdapter.isCurrent && state.selectedTab == .strain ? TrainLoadID(read: trainAdapter.id, retry: trainRetry) : nil
+        let recordingAccess = trainAdapter.isCurrent ? DirectionRecordingAccess(env: env, train: train, onboarding: screens.onboarding) : nil
+        let picker = trainPages(trainAdapter, recordingAccess: recordingAccess)
         let pending: Set<DirectionLoadingScreen> = picker.status == .loading ? [.train, .trainLoad] : []
         let loading = DirectionLoading(run: 0, pending: pending, animatesPlaceholders: !pending.isEmpty, repeatsShimmer: true)
-        var comingSoon: Set<DirectionComingSoonArea> = [.fuel, .nutrition, .plus, .garmin]
+        var comingSoon: Set<DirectionComingSoonArea> = [.fuel, .nutrition, .plus]
+        // Garmin's direct connection follows its rollout (`connect.garmin`) for this account; off, it stays Coming soon.
+        if !DirectionLiveDirectConnection.isEnabled(in: env) { comingSoon.insert(.garmin) }
         if age?.visibility != .available { comingSoon.insert(.ryftAge) }
         // Quick Add's Add activity opens the picker to log; with `activities.manual` off it has no sport to offer (beta, D433).
         if !(screens.myDay.isEnabled && screens.myDay.addsManually) { comingSoon.insert(.activities) }
@@ -155,6 +160,11 @@ private struct DirectionLiveShell: View {
         // Fuel without an app tab of its own shows over `selectedTab == .today`: Today's own reads and overlays wait.
         let onFuel = fuelNavigationRevision == navigationRevision
         let showsToday = state.selectedTab == .today && !onFuel
+        // Today pushes Strain on its own stack. Both entry points share one task and the same
+        // read identity, even when switching directly between the open detail and Train.
+        let todayLoad = showsToday && todayTrainLoadMounted && !state.showsProfile && hasTracker && (env.isDemo || connectivity.isOnline)
+        let needsTrain = (state.selectedTab == .strain || todayLoad) && state.hasDataSource && trainAdapter.isCurrent
+        let trainLoad = needsTrain ? TrainLoadID(read: trainAdapter.id, retry: trainRetry) : nil
         // screens.md §2.2: once per installed build after an update, on Today only, never over Profile.
         let showsWhatsNew = env.directionWhatsNew.shouldShow() && showsToday && !state.showsProfile
         let shellState = DirectionShellState(screen: screen, loading: loading, busySecondsRemaining: inputs.busySeconds,
@@ -165,7 +175,8 @@ private struct DirectionLiveShell: View {
                                       }, set: select),
                                       profile: Binding(get: { state.showsProfile || state.selectedTab == .profile }, set: showProfile),
                                       actions: actions, liveProfile: profileInput, measurements: measurements, train: picker,
-                                      workoutStart: env.flags.isOn(.trainEnabled) ? workoutStart : nil,
+                                      // With recording on, Quick Add opens the sport picker first. Strength still opens its start sheet.
+                                      workoutStart: recordingAccess == nil && env.flags.isOn(.trainEnabled) ? workoutStart : nil,
                                       runningWorkout: DirectionLiveWorkout.pill(train: train, owner: owner, env: env, locale: locale))
         let refreshPage = refreshAction(owner: owner, reads: reads, trainAdapter: trainAdapter)
         // The banner's retry is a tap, not a pull: no spinner stands in for its "Updating", so the banner keeps it.
@@ -175,6 +186,7 @@ private struct DirectionLiveShell: View {
         let checkInRead = entries.statusReadID(owner: owner, hasTracker: hasTracker, today: screens.today, day: reads.key,
                                               online: connectivity.isOnline)
         let content = shell
+            .onPreferenceChange(DirectionTodayTrainLoadMounted.self) { todayTrainLoadMounted = $0 }
             .onChange(of: state.selectedTab) { _, _ in fuelNavigationRevision = nil }
             .environment(\.directionSyncHeader, syncHeader)
             .environment(\.directionRefresh, refreshPage)
@@ -191,8 +203,13 @@ private struct DirectionLiveShell: View {
             .onChange(of: health) { _, health in visibleDay.rememberHealth(health, key: reads.key) }
             .task(id: syncPresentation.nextChange) {
                 guard let deadline = syncPresentation.nextChange else { return }
-                do { try await env.clock.sleep(for: .seconds(deadline.timeIntervalSince(env.clock.now()))) } catch { return }
-                guard !Task.isCancelled else { return }
+                // An early wake must not strand the same task ID with no future tick.
+                while !Task.isCancelled {
+                    let remaining = deadline.timeIntervalSince(env.clock.now())
+                    guard remaining > 0 else { break }
+                    do { try await env.clock.sleep(for: .seconds(remaining)) } catch { return }
+                }
+                guard !Task.isCancelled, syncPresentation.nextChange == deadline else { return }
                 updateSyncLine(owner: owner)
             }
             .task(id: screens.homeSync.nextStateChange) { await screens.homeSync.updateState(at: screens.homeSync.nextStateChange) }
@@ -244,8 +261,9 @@ private struct DirectionLiveShell: View {
                 }
             }
             .task(id: trainLoad) {
-                guard let trainLoad else { return }
-                await trainAdapter.load(into: trainReads, userInitiated: trainLoad.retry != 0 && picker.status == .failed)
+                guard let trainLoad, !Task.isCancelled, owner.isCurrent(in: env) else { return }
+                let retry = state.selectedTab == .strain && trainLoad.retry != 0 && picker.status == .failed
+                await trainAdapter.load(into: trainReads, userInitiated: retry)
             }
             .task(id: healthReadKey(reads, hasTracker: hasTracker)) {
                 guard healthReadKey(reads, hasTracker: hasTracker) != nil else { return }
@@ -259,7 +277,7 @@ private struct DirectionLiveShell: View {
                 if presenting { sheet = nil }
             }
         return appPresentations(content)
-            .onChange(of: sheet != nil || activity != nil || train.showsStart || (showsWhatsNew && profileInput.releaseNotes != nil),
+            .onChange(of: sheet != nil || activity.isPresented || train.showsStart || (showsWhatsNew && profileInput.releaseNotes != nil),
                       initial: true) { _, presenting in
                 if presenting { launchInterrupt(.presentation) }
             }
@@ -282,8 +300,12 @@ private struct DirectionLiveShell: View {
                 DirectionWorkoutStart(data: workoutStart, close: { train.showsStart = false })
                     .directionPresented().presentedRoot()
             }
-            .sheet(item: $activity) { model in
+            .sheet(item: $activity.manual) { model in
                 DirectionAddActivity { model.form(locale: locale) }
+                    .directionPresented().presentedRoot()
+            }
+            .fullScreenCover(item: $activity.recording) { session in
+                DirectionRecordingHost(session: session, presented: $activity.recording)
                     .directionPresented().presentedRoot()
             }
             .hydrationScanSurface()
@@ -322,31 +344,39 @@ private struct DirectionLiveShell: View {
         }.data
     }
 
-    private func trainPages(_ adapter: DirectionLiveTrain) -> DirectionTrainInput {
+    private func trainPages(_ adapter: DirectionLiveTrain, recordingAccess: DirectionRecordingAccess?) -> DirectionTrainInput {
         let resume: (() -> Void)? = if train.active != nil {
             { if adapter.isCurrent { train.resume() } }
         } else { nil }
-        return adapter.pages(readState: trainReads, effort: effort, catalog: { query, filter, log in
+        return adapter.pages(readState: trainReads, catalog: { query, filter, log in
             guard adapter.isCurrent else { return nil }
             let canLog = screens.myDay.isEnabled && screens.myDay.canAdd(on: adapter.reads.day)
-            let canStart = !log && env.flags.isOn(.trainEnabled)
-            let sports = canLog ? Sport.allCases : canStart ? [.strength] : []
+            let sports = DirectionRecordingAccess.sports(log: log, manual: canLog, strength: env.flags.isOn(.trainEnabled),
+                                                         recording: recordingAccess != nil)
             return DirectionLiveTrain.catalog(recents: ActivityPreferences(env: env).recentSports, query: query, filter: filter,
                                               locale: locale, sports: sports)
         }, choose: { id, log in
-            guard adapter.isCurrent, let sport = Sport(rawValue: id) else { return }
+            guard adapter.isCurrent, !activity.isPresented, let sport = Sport(rawValue: id) else { return }
             if sport == .strength, !log, env.flags.isOn(.trainEnabled) {
                 train.refreshActive()
                 if train.active != nil {
                     train.resume()
+                } else if recordingAccess != nil {
+                    train.showsStart = true
                 } else {
                     train.startEmpty()
                     ActivityPreferences(env: env).noteUsed(sport)
                 }
+            } else if !log, let recordingAccess {
+                // The picker dismisses before this callback. Recheck the captured grant and any
+                // workout started in the meantime, without falling through to manual logging.
+                train.refreshActive()
+                guard let session = DirectionLiveRecording(sport: sport, access: recordingAccess) else { return }
+                withTransaction(\.disablesAnimations, recordingMotion.reduceMotion) { activity.recording = session }
             } else if screens.myDay.isEnabled, screens.myDay.canAdd(on: adapter.reads.day) {
                 let model = screens.myDay.addActivityModel(on: adapter.reads.day)
                 model.sport = sport
-                activity = DirectionLiveActivity(model: model, env: env) { await train.quickStart(.auto) }
+                activity.manual = DirectionLiveActivity(model: model, env: env) { await train.quickStart(.auto) }
             }
         }, resume: resume, retry: { if adapter.isCurrent { trainRetry += 1 } })
     }

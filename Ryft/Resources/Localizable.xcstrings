@@ -28854,6 +28854,24 @@
         }
       }
     },
+    "sport.pilates" : {
+      "comment" : "Sport name.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Pilates"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilates"
+          }
+        }
+      }
+    },
     "sport.rowing" : {
       "comment" : "Sport name.",
       "extractionState" : "extracted_with_value",

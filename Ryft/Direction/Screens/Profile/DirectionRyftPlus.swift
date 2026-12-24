@@ -7,7 +7,7 @@ struct DirectionRyftPlus: View {
     let profile: DirectionProfileInput
     let comingSoon: Bool
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var motion = DirectionInteractionMotion()
     @State private var legalPage: DirectionProfilePresentation?
     private let metrics = DirectionProfileMetrics.self
 
@@ -98,7 +98,7 @@ struct DirectionRyftPlus: View {
 
     private func legalLink(_ title: LocalizedStringKey, page: DirectionProfilePresentation) -> some View {
         Button {
-            withTransaction(\.disablesAnimations, reduceMotion) { legalPage = page }
+            withTransaction(\.disablesAnimations, motion.reduceMotion) { legalPage = page }
         } label: {
             Text(title, tableName: "Direction").directionText(.caption)
                 .padding(.horizontal, DirectionControlMetrics.tickGap)
@@ -122,7 +122,7 @@ struct DirectionRyftPlus: View {
     }
 
     private func close() {
-        withTransaction(\.disablesAnimations, reduceMotion) { dismiss() }
+        withTransaction(\.disablesAnimations, motion.reduceMotion) { dismiss() }
     }
 
     private var intro: some View {

@@ -1,5 +1,83 @@
 {
   "strings": {
+    "disclosure_collapsed": {
+      "en": "Collapsed",
+      "de": "Eingeklappt"
+    },
+    "disclosure_expanded": {
+      "en": "Expanded",
+      "de": "Ausgeklappt"
+    },
+    "load_cardio_details": {
+      "en": "VO₂ max & HR recovery",
+      "de": "VO₂max & HF-Erholung"
+    },
+    "sleep_biometrics": {
+      "en": "HRV & respiratory rate",
+      "de": "HRV & Atemfrequenz"
+    },
+    "profile_more_sections": {
+      "en": "Data, help & legal",
+      "de": "Daten, Hilfe & Rechtliches"
+    },
+    "direct_disconnect_garmin": {
+      "en": "Disconnect Garmin",
+      "de": "Garmin trennen"
+    },
+    "direct_disconnect_garmin_title": {
+      "en": "Disconnect Garmin?",
+      "de": "Garmin trennen?"
+    },
+    "direct_kinds": {
+      "en": "Direct · %@",
+      "de": "Direkt · %@",
+      "comment": "Devices & sync, under a connected provider: the data kinds the platform says this connection provides."
+    },
+    "direct_last_data": {
+      "en": "Last data received %@",
+      "de": "Letzter Datenempfang: %@",
+      "comment": "Devices & sync, under a connected provider: the date and time the platform last received data from it."
+    },
+    "direct_manage": {
+      "en": "Manage connection",
+      "de": "Verbindung verwalten"
+    },
+    "direct_reconnect_garmin": {
+      "en": "Reconnect Garmin",
+      "de": "Garmin erneut verbinden"
+    },
+    "direct_refresh_status": {
+      "en": "Refresh status",
+      "de": "Status aktualisieren"
+    },
+    "direct_status_checking": {
+      "en": "Checking connection",
+      "de": "Verbindung wird geprüft"
+    },
+    "direct_status_disconnected": {
+      "en": "Disconnected",
+      "de": "Getrennt"
+    },
+    "direct_status_full": {
+      "en": "All places taken",
+      "de": "Alle Plätze belegt"
+    },
+    "direct_status_not_connected": {
+      "en": "Not connected",
+      "de": "Nicht verbunden"
+    },
+    "direct_status_reconnect": {
+      "en": "Reconnect required",
+      "de": "Erneute Verbindung erforderlich"
+    },
+    "direct_status_revoked": {
+      "en": "Authorization revoked",
+      "de": "Zugriff widerrufen"
+    },
+    "direct_status_waiting": {
+      "en": "Connected · Waiting for data",
+      "de": "Verbunden · Daten werden erwartet"
+    },
     "intro_asleep_detail": {
       "en": "What you slept, without the time awake.",
       "de": "Deine Schlafzeit, ohne Wachphasen.",
@@ -811,10 +889,6 @@
       "en": "You’re offline",
       "de": "Du bist offline"
     },
-    "live_partial_day": {
-      "en": "Partial day",
-      "de": "Tag noch nicht vollständig"
-    },
     "live_recovery_change": {
       "en": "%@ points vs. yesterday",
       "de": "%@ Punkte im Vergleich zu gestern"
@@ -1098,6 +1172,70 @@
     "recorded_sleep_summary": {
       "en": "%1$@ · %2$@ %%",
       "de": "%1$@ · %2$@ %%"
+    },
+    "recording_active": {
+      "en": "GPS active",
+      "de": "GPS aktiv"
+    },
+    "recording_denied": {
+      "en": "Location access denied. Time continues.",
+      "de": "Standortzugriff verweigert. Die Zeit läuft weiter."
+    },
+    "recording_discard_question": {
+      "en": "Discard this workout?",
+      "de": "Dieses Workout verwerfen?"
+    },
+    "recording_interrupted": {
+      "en": "Recording interrupted. Resume when ready.",
+      "de": "Aufzeichnung unterbrochen. Setze sie fort, wenn du bereit bist."
+    },
+    "recording_per_km": {
+      "en": "%@ per kilometre",
+      "de": "%@ pro Kilometer"
+    },
+    "recording_per_mile": {
+      "en": "%@ per mile",
+      "de": "%@ pro Meile"
+    },
+    "recording_preview": {
+      "en": "Test recording · Not saved after closing",
+      "de": "Testaufnahme · Wird beim Schließen verworfen"
+    },
+    "recording_requesting": {
+      "en": "Waiting for location access",
+      "de": "Warte auf Standortzugriff"
+    },
+    "recording_save_failed": {
+      "en": "Couldn’t save your workout. Try again.",
+      "de": "Workout konnte nicht gespeichert werden. Versuch es erneut."
+    },
+    "recording_searching": {
+      "en": "Searching for GPS",
+      "de": "GPS-Signal wird gesucht"
+    },
+    "recording_speed": {
+      "en": "Speed",
+      "de": "Geschwindigkeit"
+    },
+    "recording_start_gps": {
+      "en": "Start with GPS",
+      "de": "Mit GPS starten"
+    },
+    "recording_start_without_gps": {
+      "en": "Start without GPS",
+      "de": "Ohne GPS starten"
+    },
+    "recording_too_fast": {
+      "en": "Speed too high for this sport. Distance paused.",
+      "de": "Zu schnell für diese Sportart. Distanzmessung pausiert."
+    },
+    "recording_unavailable": {
+      "en": "GPS unavailable. Time continues.",
+      "de": "GPS nicht verfügbar. Die Zeit läuft weiter."
+    },
+    "recording_weak": {
+      "en": "Weak GPS signal. Distance may be incomplete.",
+      "de": "Schwaches GPS-Signal. Die Distanz kann unvollständig sein."
     },
     "recovery_is_low": {
       "en": "Your recovery is low",

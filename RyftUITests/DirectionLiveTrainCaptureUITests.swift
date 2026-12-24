@@ -28,6 +28,9 @@ final class DirectionLiveTrainCaptureUITests: XCTestCase {
 
     func testEnglish() throws { try train(language: "en") }
     func testGerman() throws { try train(language: "de") }
+    func testEffortEnglish() throws { try effort(language: "en") }
+    func testEffortGerman() throws { try effort(language: "de") }
+    func testTrainWorkoutOpensItsOwnPage() throws { try workoutPages() }
     func testWorkoutEnglish() throws { try workout(language: "en") }
     func testWorkoutGerman() throws { try workout(language: "de") }
     func testJournalEnglish() throws { try journal(language: "en") }
@@ -50,14 +53,63 @@ final class DirectionLiveTrainCaptureUITests: XCTestCase {
         try run.tap(run.close)
 
         try run.tap(run.button("direction.load.back"))
-        let activity = run.app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "direction.train.activity.workout.")).firstMatch
-        for _ in 0 ..< 4 where !activity.isHittable { run.app.swipeDown() }
-        try run.tap(activity)
-        try run.capture("133-1415", at: run.element("direction.effort.scale"))
-        try run.tap(run.close)
+        // Effort (133-1415) is `effort(language:)`: Train's rows open their own pages, and the editor opens from Today.
 
         try run.quickAdd("activity")
         try run.capture("133-1278", at: run.app.textFields["direction.activity.search"])
+    }
+
+    /// 133-1415. The effort editor opens from Today's entry, for the day's latest workout.
+    private func effort(language: String) throws {
+        let run = try Run(language: language, tab: "today", test: self)
+        let entry = run.pageButton("direction.today.effort")
+        XCTAssertTrue(entry.waitForExistence(timeout: 20), "Today's effort entry")
+        try run.tapOnPage(entry)
+        let scale = run.element("direction.effort.scale")
+        XCTAssertTrue(scale.waitForExistence(timeout: 20), "The effort editor")
+        // The cover has arrived once its own controls can be hit.
+        try run.wait(scale, for: "isHittable == true")
+        XCTAssertTrue(run.button("direction.effort.save").exists, "The editor of a workout, not its empty state")
+        try run.capture("133-1415", at: scale)
+        try run.tap(run.front(language == "de" ? "Schließen" : "Close"))
+        XCTAssertTrue(scale.waitForNonExistence(timeout: 20), "Close leaves the editor")
+    }
+
+    /// A tracked run's row in Train opens that run's own detail, never the effort editor, and the run's effort rating is
+    /// reached from there. An earlier day in History has a run that has ended at any hour; today's row joins once the demo's
+    /// morning run has (07:32).
+    private func workoutPages() throws {
+        let run = try Run(language: "en", tab: "strain", test: self)
+        let runs = run.app.scrollViews.buttons.matching(identifier: "direction.train.activity")
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Running"))
+        let history = run.pageButton("direction.train.activityHistory")
+        XCTAssertTrue(history.waitForExistence(timeout: 20), "Train's History")
+
+        var today: String?
+        if runs.firstMatch.waitForExistence(timeout: 5) {
+            let label = runs.firstMatch.label
+            today = label
+            try run.tapOnPage(runs.firstMatch)
+            try run.checkDetail(opensFor: label)
+            try run.leaveDetail()
+            XCTAssertTrue(history.waitForExistence(timeout: 20), "Back returns to Train")
+        }
+
+        try run.tapOnPage(history)
+        let previous = run.app.buttons["Previous day"].firstMatch
+        XCTAssertTrue(previous.waitForExistence(timeout: 20), "History's day controls")
+        let earlier = today.map { runs.matching(NSPredicate(format: "label != %@", $0)) } ?? runs
+        var found: String?
+        for _ in 0..<7 where found == nil {
+            try run.tap(previous)
+            if earlier.firstMatch.waitForExistence(timeout: 6) { found = earlier.firstMatch.label }
+        }
+        let label = try XCTUnwrap(found, "A run on one of the seven days before today")
+        try run.tap(earlier.firstMatch)
+        try run.checkDetail(opensFor: label)
+        try run.leaveDetail()
+        XCTAssertTrue(previous.waitForExistence(timeout: 20), "Back returns to History")
+        XCTAssertEqual(earlier.firstMatch.label, label, "History still shows the day's run")
     }
 
     private func workout(language: String) throws {
@@ -223,6 +275,67 @@ final class DirectionLiveTrainCaptureUITests: XCTestCase {
         }
 
         var close: XCUIElement { app.buttons[language == "de" ? "Schließen" : "Close"].firstMatch }
+
+        /// The front screen's button with this label. A page under a cover keeps its own buttons in the tree (Today's
+        /// welcome card has a Close too); only the front one can be hit.
+        func front(_ label: String) -> XCUIElement {
+            let all = app.buttons.matching(NSPredicate(format: "label == %@", label))
+            return all.allElementsBoundByIndex.first(where: \.isHittable) ?? all.firstMatch
+        }
+
+        /// The page's own button. The tab bar's glass draws a copy of the tab's page that keeps some rows as buttons under
+        /// the same identifiers; the copy comes first in the tree and lies lower, so a tap at its frame lands beside the
+        /// row. Only the page itself is in a scroll view.
+        func pageButton(_ id: String) -> XCUIElement {
+            app.scrollViews.buttons.matching(identifier: id).firstMatch
+        }
+
+        /// Taps a row of a tab's page once it is clear of the dock, which floats over the end of the page.
+        func tapOnPage(_ target: XCUIElement) throws {
+            let dock = element("direction.quick-add")
+            for _ in 0..<6 where target.exists && dock.exists && target.frame.maxY >= dock.frame.minY { app.swipeUp(velocity: .slow) }
+            try tap(target)
+        }
+
+        /// The detail on screen is the tapped row's own, and the workout's effort rating is reached from it. A workout only
+        /// the tracker recorded opens its page; one RYFT recorded too opens its activity page, which leads to that page.
+        func checkDetail(opensFor row: String) throws {
+            let workout = element("workout.header")
+            let activity = element("activityDetail.header")
+            for _ in 0..<20 where !workout.exists && !activity.exists { _ = workout.waitForExistence(timeout: 1) }
+            XCTAssertFalse(element("direction.effort.scale").exists, "A Train row doesn't open the effort editor")
+            if activity.exists {
+                try check(activity, belongsTo: row)
+                try capture("train-activity", at: activity)
+                try tap("activityDetail.mergedWorkout")
+            }
+            XCTAssertTrue(workout.waitForExistence(timeout: 20), "The workout's page for \(row)")
+            try check(workout, belongsTo: row)
+            let rating = element("rpe.scale")
+            XCTAssertTrue(rating.waitForExistence(timeout: 20), "The workout's effort rating is on its page")
+            XCTAssertTrue(rating.isEnabled, "The rating can be set")
+            try capture("train-workout", at: rating)
+        }
+
+        /// Back from the workout's page, and from the activity's page under it, to the list.
+        func leaveDetail() throws {
+            for prefix in ["workout", "activityDetail"] where element(prefix + ".header").exists {
+                try tap(prefix + ".back")
+                XCTAssertTrue(element(prefix + ".header").waitForNonExistence(timeout: 20), "Back leaves the \(prefix) page")
+            }
+        }
+
+        /// The page's header names the row's sport and starts when the row does. The row writes 06:40, a page 6:40 AM or 06:40.
+        private func check(_ header: XCUIElement, belongsTo row: String) throws {
+            XCTAssertFalse(header.label.isEmpty, "The page names its sport")
+            XCTAssertTrue(row.hasPrefix(header.label), "The page \(header.label) belongs to the row \(row)")
+            let time = try XCTUnwrap(row.range(of: #"\d{1,2}:\d{2}"#, options: .regularExpression).map { row[$0] }, "A start time in \(row)")
+            let parts = time.split(separator: ":")
+            let hour = try XCTUnwrap(Int(parts[0]))
+            let starts = ["\(hour):\(parts[1])", "\(hour % 12 == 0 ? 12 : hour % 12):\(parts[1])"]
+            let when = try XCTUnwrap(header.value as? String, "The page's day and time")
+            XCTAssertTrue(starts.contains { when.contains($0) }, "The page (\(when)) starts when the row does (\(time))")
+        }
 
         func capture(_ key: String, at element: XCUIElement) throws {
             XCTAssertTrue(element.waitForExistence(timeout: 20), key)

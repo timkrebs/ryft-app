@@ -1,0 +1,103 @@
+import SwiftUI
+
+/// The host owns the recording and its identity. Read on demand so the clock never copies the route.
+@MainActor
+struct DirectionRecordingInput {
+    let title: (Locale) -> String
+    let hasGPS: Bool
+    let usesSpeed: Bool
+    let startedAt: () -> Date?
+    let paused: () -> Bool
+    let reading: (Date) -> DirectionRecordingReading?
+    let trace: () -> DirectionRecordingTrace?
+    let start: (Bool, Date) -> Void
+    let pause: (Date) -> Void
+    let resume: (Date) -> Void
+    let finish: (Date) -> Void
+    let save: (Date) -> Bool
+    let close: () -> Void
+}
+
+struct DirectionRecordingReading {
+    enum Signal: Equatable {
+        case off, requesting, searching, active, weak, denied, unavailable, interrupted, tooFast
+
+        var message: String? {
+            switch self {
+            case .off: nil
+            case .requesting: "recording_requesting"
+            case .searching: "recording_searching"
+            case .active: "recording_active"
+            case .weak: "recording_weak"
+            case .denied: "recording_denied"
+            case .unavailable: "recording_unavailable"
+            case .interrupted: "recording_interrupted"
+            case .tooFast: "recording_too_fast"
+            }
+        }
+    }
+
+    let seconds: Double
+    let signal: Signal
+    let distance: Double?
+    let secondsPerKilometre: Double?
+    let metresPerSecond: Double?
+
+    struct Metric {
+        let value: String
+        let unit: String
+        let spoken: String
+    }
+
+    func length(_ locale: Locale) -> Metric? {
+        guard let distance, distance.isFinite, distance >= 0 else { return nil }
+        let miles = locale.measurementSystem != .metric
+        let length = Measurement(value: distance, unit: UnitLength.meters).converted(to: miles ? .miles : .kilometers)
+        let style = FloatingPointFormatStyle<Double>.number.served(digits: 2)
+        return Metric(value: length.value.formatted(style.locale(locale)), unit: miles ? "mi" : "km",
+                      spoken: length.formatted(.measurement(width: .wide, usage: .asProvided, numberFormatStyle: style).locale(locale)))
+    }
+
+    func rate(speed: Bool, locale: Locale) -> Metric? {
+        guard signal == .active, let distance, distance >= 20, distance.isFinite else { return nil }
+        let miles = locale.measurementSystem != .metric
+        if speed {
+            guard let metresPerSecond, metresPerSecond.isFinite, metresPerSecond > 0 else { return nil }
+            let rate = Measurement(value: metresPerSecond, unit: UnitSpeed.metersPerSecond)
+                .converted(to: miles ? .milesPerHour : .kilometersPerHour)
+            let style = FloatingPointFormatStyle<Double>.number.served(digits: 1)
+            return Metric(value: rate.value.formatted(style.locale(locale)), unit: miles ? "mph" : "km/h",
+                          spoken: rate.formatted(.measurement(width: .wide, usage: .asProvided, numberFormatStyle: style).locale(locale)))
+        }
+        guard let secondsPerKilometre else { return nil }
+        let seconds = (secondsPerKilometre * (miles ? 1.609344 : 1)).rounded(.toNearestOrAwayFromZero)
+        guard seconds >= 1, seconds < 3600 else { return nil }
+        let duration = Duration.seconds(Int(seconds)).formatted(.units(allowed: [.minutes, .seconds], width: .wide).locale(locale))
+        let spoken = DirectionDetailFormat.text(miles ? "recording_per_mile" : "recording_per_km", locale: locale, duration)
+        return Metric(value: DirectionWorkoutFormat.clock(seconds), unit: miles ? "/mi" : "/km", spoken: spoken)
+    }
+}
+
+/// A finish request is reversible until confirmation. After confirmation retry can only save the frozen result.
+@MainActor
+struct DirectionRecordingReview {
+    private(set) var endedAt: Date?
+    private(set) var closed = false
+
+    mutating func confirm(_ input: DirectionRecordingInput, at date: Date) {
+        guard !closed, let start = input.startedAt() else { return }
+        if endedAt == nil {
+            let end = max(start, date)
+            input.finish(end)
+            endedAt = end
+        }
+        guard let endedAt, input.save(endedAt) else { return }
+        close(input)
+    }
+
+    mutating func close(_ input: DirectionRecordingInput) {
+        guard !closed else { return }
+        closed = true
+        input.close()
+    }
+}

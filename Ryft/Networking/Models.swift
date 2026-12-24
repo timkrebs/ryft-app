@@ -3478,6 +3478,7 @@ enum Sport: String, CaseIterable, Codable, Identifiable, Sendable {
     case strength
     case hiit
     case yoga
+    case pilates
     case mobility
     case climbing
     case skiing

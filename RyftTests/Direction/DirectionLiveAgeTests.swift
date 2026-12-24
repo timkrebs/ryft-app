@@ -283,6 +283,81 @@ struct DirectionLiveAgeTests {
         }
     }
 
+    @Test(arguments: ["en_US", "de_DE"], [false, true])
+    func healthLeadsWithOneActionableAgeReading(language: String, accessibility: Bool) async throws {
+        let locale = Locale(identifier: language)
+        let presentation = try #require(RyftAgePresentation(MockRyftAge.preliminary, at: clock.now()))
+        let page = DirectionLiveAge.page(presentation, locale: locale)
+        guard case .reading(_, let copy) = page else { Issue.record("Expected a preliminary reading"); return }
+        let spoken = try #require(copy.spoken)
+        let qualifier = try #require(copy.qualifier)
+        var opened: DirectionRoute?
+        let content = ScrollView {
+            DirectionHealth(data: DirectionDeviceFixtures.device.healthData, selected: .constant(.hrv))
+        }
+        .directionPresented()
+        .environment(\.directionLiveAge, DirectionAgeEntry(visibility: .available, page: page))
+        .environment(\.directionOpen, { opened = $0 })
+        .environment(\.locale, locale)
+        .environment(\.dynamicTypeSize, accessibility ? .accessibility2 : .large)
+        .environment(\.directionQuietMotion, true)
+        try await HostedWindow.run(width: 350, height: 852, content) { window in
+            try await window.wait("The served Age and its limits are accessible") {
+                window.nodes().contains { $0.identifier == "direction.health.trends" && $0.label.contains(spoken) }
+            }
+            let nodes = window.nodes().filter { $0.identifier == "direction.health.trends" }
+            #expect(nodes.count == 1)
+            let card = try #require(nodes.first)
+            #expect(card.label.contains(qualifier.components(separatedBy: " · ")[0]))
+            #expect(card.frame.height >= DirectionHeight.hitArea && card.frame.width <= 350)
+            try #require(card.activate())
+            try await window.wait("Health opens the served Age detail") { opened == .ryftAge }
+        }
+    }
+
+    @Test(arguments: ["en_US", "de_DE"], [false, true])
+    func lockedHealthAgeShowsOnlyTheServedNextStep(language: String, collecting: Bool) async throws {
+        let locale = Locale(identifier: language)
+        let answer = collecting ? MockRyftAge.lockedNotEnoughData : MockRyftAge.lockedBirthYearMissing
+        let presentation = try #require(RyftAgePresentation(answer, at: clock.now()))
+        let page = DirectionLiveAge.page(presentation, locale: locale)
+        guard case .locked(let title, let detail, _, _, _) = page else { Issue.record("Expected a locked state"); return }
+        let summary = try #require(detail?.components(separatedBy: "\n").first)
+        let content = DirectionHealthAge()
+            .directionPresented()
+            .environment(\.directionLiveAge, DirectionAgeEntry(visibility: .available, page: page))
+            .environment(\.locale, locale)
+        try await HostedWindow.run(width: 350, height: 852, content) { window in
+            try await window.wait("The Age entry describes the lock without a reading") {
+                window.nodes().contains {
+                    $0.identifier == "direction.health.trends" && $0.label.contains(title) && $0.label.contains(summary)
+                }
+            }
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func hiddenAgeHasNoEntryOrDeviceExplanation(hasTracker: Bool) async throws {
+        let fixture = DirectionDeviceFixtures.device
+        let live = DirectionNoDeviceReadings(day: fixture.day, calendar: .current, checkIn: .unavailable,
+                                            readiness: nil, confidence: nil, night: nil, week: [], readinessWeek: [],
+                                            need: nil, debt: nil, consistency: nil, loggedWorkout: nil, canAddSleep: false)
+        let content = ScrollView {
+            if hasTracker {
+                DirectionHealth(data: fixture.healthData, selected: .constant(.hrv))
+            } else {
+                DirectionNoDeviceHealth(live: live)
+            }
+        }
+        .directionPresented()
+        .environment(\.directionLiveAge, DirectionAgeEntry(visibility: .hidden, page: nil))
+        .environment(\.locale, Locale(identifier: "en_US"))
+        try await HostedWindow.run(width: 393, height: 852, content) { window in
+            try await window.wait("Health content is present") { !window.nodes().isEmpty }
+            #expect(!window.nodes().contains { $0.identifier == "direction.health.trends" || $0.label.contains("RYFT Age") })
+        }
+    }
+
     @Test func ageSharesHTTPErrorLoggingWithARedactedRoute() throws {
         #expect(signpostRoute("/v1/age") == "{private}")
         let client = try DirectionSources.file("Ryft/Networking/APIClient.swift")

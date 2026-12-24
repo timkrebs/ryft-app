@@ -119,7 +119,10 @@ struct DirectionSyncLinePresenter {
             shown = candidate
             return Presentation(line: shown, nextChange: nil)
         }
-        let settled = (candidateSince ?? now).addingTimeInterval(Self.delay)
+        // A confirmed completion only owes the visible progress its minimum dwell.
+        let completed = (shown?.kind == .updating || shown?.kind == .catchingUp)
+            && (line?.kind == .synced || line?.kind == .upToDate)
+        let settled = (candidateSince ?? now).addingTimeInterval(completed ? 0 : Self.delay)
         let deadline = max(settled, shownSince?.addingTimeInterval(Self.minimumVisible) ?? settled)
         guard now >= deadline else { return Presentation(line: shown, nextChange: deadline) }
         shown = candidate

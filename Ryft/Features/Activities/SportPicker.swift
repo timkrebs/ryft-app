@@ -81,7 +81,7 @@ struct SportPicker: View {
         .indoorRunning: ["run", "treadmill", "jog", "laufen", "laufband", "lauf"],
         .walking: ["walk", "gehen", "spazieren"],
         .hiking: ["hike", "wandern"],
-        .cycling: ["bike", "cycle", "ride", "rad", "fahrrad", "radfahren"],
+        .cycling: ["bike", "cycle", "ride", "road cycling", "road bike", "rad", "fahrrad", "radfahren", "rennrad", "rennradfahren"],
         .mountainBiking: ["bike", "mtb", "rad", "fahrrad"],
         .gravel: ["bike", "rad", "fahrrad"],
         .indoorCycling: ["bike", "spin", "rad", "ergometer"],

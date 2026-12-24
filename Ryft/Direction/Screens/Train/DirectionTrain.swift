@@ -4,7 +4,6 @@ struct DirectionTrain: View {
     @Environment(\.locale) private var locale
     private let train: DirectionTrainData
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.directionDetailBackdrop) private var isBackdrop
     private let openEffort: ((String) -> Void)?
 
     init(data: DirectionTrainData, openEffort: ((String) -> Void)? = nil) {
@@ -20,7 +19,11 @@ struct DirectionTrain: View {
                 summary(active: false)
                 summary(active: true)
             }
-            activities
+            if let section = train.activitySection {
+                section()
+            } else {
+                activities
+            }
             performance
                 .directionRoute(.trainLoad, id: "direction.train.strain")
         }
@@ -111,79 +114,7 @@ struct DirectionTrain: View {
     }
 
     private var activities: some View {
-        DirectionCard {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("today", tableName: "Direction").directionText(.cardTitle)
-                    Spacer()
-                    Text(String(DirectionDetailFormat.text("activity_count", locale: locale, train.activities.count)))
-                        .directionText(.caption).foregroundStyle(DirectionColor.muted)
-                }
-                .padding(.leading, DirectionTodayMetrics.scoreOutset)
-                .frame(minHeight: DirectionTrainMetrics.activityTitleSlot, alignment: .top)
-                if train.activities.isEmpty {
-                    if train.activitiesUnavailable {
-                        DirectionMeasurementText(value: nil).directionText(.small).foregroundStyle(DirectionColor.muted)
-                    } else {
-                        Text("train_no_activities_today", tableName: "Direction").directionText(.small).foregroundStyle(DirectionColor.muted)
-                    }
-                }
-                ForEach(train.activities) { row in
-                    if row.id != train.activities.first?.id {
-                        DirectionColor.hairline.frame(height: DirectionStroke.hairline)
-                            .padding(.leading, DirectionHeight.hitArea + DirectionSpacing.cardPadding)
-                            .padding(.top, DirectionTrainMetrics.activityRuleTop)
-                            .padding(.bottom, DirectionTrainMetrics.activityRuleBottom)
-                    }
-                    if let openEffort, row.destination != nil, !isBackdrop {
-                        Button { openEffort(row.id) } label: { activityRow(row) }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("direction.train.activity." + row.id)
-                    } else {
-                        activityRow(row)
-                    }
-                }
-            }
-            .padding(.leading, DirectionSpacing.controlPadding)
-            .padding(.trailing, DirectionTodayMetrics.cardInset)
-            .padding(.top, DirectionSpacing.cardPadding)
-            .padding(.bottom, train.activities.count > 2 ? DirectionSpacing.cardPadding : 0)
-            .frame(minHeight: DirectionTrainMetrics.activitiesHeight, alignment: .top)
-        }
-        .contentShape(Rectangle())
-    }
-
-    private func activityRow(_ row: DirectionTrainActivity) -> some View {
-        let strength = row.strength
-        return HStack(spacing: DirectionSpacing.cardPadding) {
-            Group {
-                if row.icon == .run {
-                    DirectionGlyph.trainTab.frame(width: DirectionControlMetrics.circleIcon, height: DirectionControlMetrics.circleIcon)
-                } else {
-                    DirectionIconView(row.icon)
-                }
-            }
-            .frame(width: DirectionHeight.hitArea, height: DirectionHeight.hitArea)
-            .background(strength ? DirectionQuickAddMetrics.warmTile : DirectionTrainMetrics.runTile,
-                        in: RoundedRectangle(cornerRadius: DirectionSpacing.cardPadding, style: .circular))
-            .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: DirectionTrainMetrics.activityTextGap) {
-                Text(String(row.title)).directionText(.bodyMStrong)
-                Text(String(row.detail)).directionText(.small).foregroundStyle(DirectionColor.muted)
-            }
-            .offset(y: -DirectionTodayMetrics.scoreOutset)
-            Spacer(minLength: 0)
-            if strength {
-                DirectionIconView(.check).foregroundStyle(DirectionColor.pure)
-                    .frame(width: DirectionTrainMetrics.checkSize, height: DirectionTrainMetrics.checkSize)
-                    .background(DirectionColor.carbon, in: Circle()).accessibilityHidden(true)
-            } else if openEffort != nil, row.destination != nil {
-                DirectionIconView(.right).foregroundStyle(DirectionColor.chevron).accessibilityHidden(true)
-            }
-        }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityValue(Text("activity_completed", tableName: "Direction"), isEnabled: strength)
+        DirectionTrainActivityList(rows: train.activities, unavailable: train.activitiesUnavailable, openEffort: openEffort)
     }
 
     private var performance: some View {
@@ -269,3 +200,100 @@ private struct DirectionWeekAxis: Layout {
         .directionPresented()
 }
 #endif
+
+/// A row opens one thing: its own page through `open`, or else its own effort editor through `openEffort`. A row with
+/// neither is not a button and has no chevron.
+struct DirectionTrainActivityList: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
+    @Environment(\.directionDetailBackdrop) private var isBackdrop
+    let rows: [DirectionTrainActivity]
+    let unavailable: Bool
+    var title = Text("today", tableName: "Direction")
+    var empty = Text("train_no_activities_today", tableName: "Direction")
+    var open: ((String) -> Void)?
+    var openEffort: ((String) -> Void)?
+
+    var body: some View {
+        DirectionCard {
+            VStack(alignment: .leading, spacing: 0) {
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading))
+                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+                layout {
+                    title.directionText(.cardTitle).accessibilityAddTraits(.isHeader)
+                    if !typeSize.isAccessibilitySize { Spacer() }
+                    Text(String(DirectionDetailFormat.text("activity_count", locale: locale, rows.count)))
+                        .directionText(.caption).foregroundStyle(DirectionColor.muted)
+                }
+                .padding(.leading, DirectionTodayMetrics.scoreOutset)
+                .frame(minHeight: DirectionTrainMetrics.activityTitleSlot, alignment: .top)
+                if rows.isEmpty {
+                    if unavailable {
+                        DirectionMeasurementText(value: nil).directionText(.small).foregroundStyle(DirectionColor.muted)
+                    } else {
+                        empty.directionText(.small).foregroundStyle(DirectionColor.muted)
+                    }
+                }
+                ForEach(rows) { row in
+                    if row.id != rows.first?.id {
+                        DirectionColor.hairline.frame(height: DirectionStroke.hairline)
+                            .padding(.leading, DirectionHeight.hitArea + DirectionSpacing.cardPadding)
+                            .padding(.top, DirectionTrainMetrics.activityRuleTop)
+                            .padding(.bottom, DirectionTrainMetrics.activityRuleBottom)
+                    }
+                    if row.canOpen, let open {
+                        Button { open(row.id) } label: { activityRow(row) }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("direction.train.activity")
+                    } else if let openEffort, row.destination != nil, !isBackdrop {
+                        Button { openEffort(row.id) } label: { activityRow(row) }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("direction.train.activity." + row.id)
+                    } else {
+                        activityRow(row)
+                    }
+                }
+            }
+            .padding(.leading, DirectionSpacing.controlPadding)
+            .padding(.trailing, DirectionTodayMetrics.cardInset)
+            .padding(.top, DirectionSpacing.cardPadding)
+            .padding(.bottom, open != nil || rows.count > 2 ? DirectionSpacing.cardPadding : 0)
+            .frame(minHeight: DirectionTrainMetrics.activitiesHeight, alignment: .top)
+        }
+        .contentShape(Rectangle())
+    }
+
+    private func activityRow(_ row: DirectionTrainActivity) -> some View {
+        let strength = row.strength
+        return HStack(spacing: DirectionSpacing.cardPadding) {
+            Group {
+                if row.icon == .run {
+                    DirectionGlyph.trainTab.frame(width: DirectionControlMetrics.circleIcon, height: DirectionControlMetrics.circleIcon)
+                } else {
+                    DirectionIconView(row.icon)
+                }
+            }
+            .frame(width: DirectionHeight.hitArea, height: DirectionHeight.hitArea)
+            .background(strength ? DirectionQuickAddMetrics.warmTile : DirectionTrainMetrics.runTile,
+                        in: RoundedRectangle(cornerRadius: DirectionSpacing.cardPadding, style: .circular))
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: DirectionTrainMetrics.activityTextGap) {
+                Text(String(row.title)).directionText(.bodyMStrong)
+                Text(String(row.detail)).directionText(.small).foregroundStyle(DirectionColor.muted)
+            }
+            .offset(y: -DirectionTodayMetrics.scoreOutset)
+            Spacer(minLength: 0)
+            if strength && row.completed && (!row.canOpen || !typeSize.isAccessibilitySize) {
+                DirectionIconView(.check).foregroundStyle(DirectionColor.pure)
+                    .frame(width: DirectionTrainMetrics.checkSize, height: DirectionTrainMetrics.checkSize)
+                    .background(DirectionColor.carbon, in: Circle()).accessibilityHidden(true)
+            }
+            if (row.canOpen && open != nil) || (!strength && openEffort != nil && row.destination != nil) {
+                DirectionIconView(.right).foregroundStyle(DirectionColor.chevron).accessibilityHidden(true)
+            }
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(Text("activity_completed", tableName: "Direction"), isEnabled: strength && row.completed)
+    }
+}

@@ -1,0 +1,243 @@
+import SwiftUI
+
+/// The caller supplies one stable identity per recording and resets it after close.
+struct DirectionRecordingPage: View {
+    let input: DirectionRecordingInput
+    @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.verticalSizeClass) private var height
+    @Environment(\.scenePhase) private var scene
+    @State private var reviewTime: Date?
+    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+    private var motion = DirectionInteractionMotion()
+
+    init(input: DirectionRecordingInput) {
+        self.input = input
+    }
+
+    var body: some View {
+        let started = input.startedAt() != nil
+        let paused = input.paused()
+        let reduceMotion = motion.shouldReduce(lowPower: lowPower)
+        let inline = height == .compact || size.isAccessibilitySize
+        ScrollView {
+            VStack(spacing: DirectionSpacing.controlPadding) {
+                header(started: started)
+                if started {
+                    DirectionRecordingFace(input: input, paused: paused, ticking: scene == .active && !paused && reviewTime == nil)
+                    if scene == .active, input.hasGPS {
+                        DirectionRecordingRoute(trace: input.trace)
+                    }
+                } else {
+                    DirectionRecordingClock(seconds: 0, paused: false)
+                }
+                if inline { controls(started: started, paused: paused) }
+            }
+            .padding(.horizontal, DirectionSpacing.cardPadding)
+            .padding(.vertical, DirectionSpacing.controlPadding)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !inline {
+                controls(started: started, paused: paused)
+                    .padding(DirectionSpacing.controlPadding)
+                    .background(DirectionColor.cloud)
+            }
+        }
+        .animation(reduceMotion ? nil : DirectionMotion.overlay, value: paused)
+        .foregroundStyle(DirectionColor.carbon)
+        .background { DirectionPageBackground() }
+        .navigationBarBackButtonHidden()
+        .interactiveDismissDisabled()
+        .sheet(isPresented: reviewing) {
+            if let reviewTime {
+                DirectionRecordingFinish(input: input, requestedAt: reviewTime) { showReview(at: nil) }
+                    .presentationDetents(size.isAccessibilitySize ? [.large] : [.medium, .large])
+                    .presentationBackground(DirectionColor.cloud)
+                    .interactiveDismissDisabled()
+                    .directionPresented()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+            lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("direction.recording")
+    }
+
+    private var reviewing: Binding<Bool> {
+        Binding(get: { reviewTime != nil }, set: { if !$0 { reviewTime = nil } })
+    }
+
+    private func showReview(at date: Date?) {
+        withTransaction(\.disablesAnimations, motion.shouldReduce(lowPower: lowPower)) { reviewTime = date }
+    }
+
+    private func header(started: Bool) -> some View {
+        Text(String(input.title(locale)))
+            .directionText(.button)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, started ? 0 : DirectionHeight.hitArea)
+            .frame(maxWidth: .infinity, minHeight: DirectionHeight.hitArea)
+            .accessibilityAddTraits(.isHeader)
+            .overlay(alignment: .leading) {
+                if !started {
+                    DirectionCircleButton(closeLabel: "close") {
+                        if input.startedAt() == nil { input.close() }
+                    }
+                    .accessibilityIdentifier("direction.recording.cancel")
+                }
+            }
+    }
+
+    @ViewBuilder private func controls(started: Bool, paused: Bool) -> some View {
+        if started {
+            let layout = size >= .xxLarge ? AnyLayout(VStackLayout(spacing: DirectionSpacing.cardGap))
+                : AnyLayout(HStackLayout(spacing: DirectionSpacing.controlPadding))
+            layout {
+                DirectionSecondaryButton(paused ? "workout_resume" : "workout_pause") {
+                    guard reviewTime == nil, paused == input.paused() else { return }
+                    if paused { input.resume(.now) } else { input.pause(.now) }
+                }
+                .accessibilityIdentifier(paused ? "direction.recording.resume" : "direction.recording.pause")
+                DirectionPrimaryButton("workout_finish_short") {
+                    guard reviewTime == nil, input.startedAt() != nil else { return }
+                    let time = Date.now
+                    if !input.paused() { input.pause(time) }
+                    showReview(at: time)
+                }
+                .accessibilityIdentifier("direction.recording.finish")
+            }
+        } else if input.hasGPS {
+            VStack(spacing: DirectionSpacing.cardGap) {
+                DirectionPrimaryButton("recording_start_gps") { input.start(true, .now) }
+                    .accessibilityIdentifier("direction.recording.gps")
+                DirectionSecondaryButton("recording_start_without_gps") { input.start(false, .now) }
+                    .accessibilityIdentifier("direction.recording.timer")
+            }
+        } else {
+            DirectionPrimaryButton("activity_start") { input.start(false, .now) }
+                .accessibilityIdentifier("direction.recording.timer")
+        }
+    }
+}
+
+private struct DirectionRecordingFace: View {
+    let input: DirectionRecordingInput
+    let paused: Bool
+    let ticking: Bool
+    @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        if ticking {
+            TimelineView(.periodic(from: .now, by: 1)) { context in readings(at: context.date) }
+        } else {
+            readings(at: .now)
+        }
+    }
+
+    @ViewBuilder private func readings(at date: Date) -> some View {
+        if let reading = input.reading(date) {
+            DirectionRecordingClock(seconds: reading.seconds, paused: paused)
+            if let key = reading.signal.message {
+                let message = DirectionDetailFormat.text(key, locale: locale)
+                Text(String(message))
+                    .directionText(.labelMedium)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("direction.recording.signal")
+                    .onChange(of: reading.signal, initial: true) { _, signal in
+                        if signal != .requesting { AccessibilityNotification.Announcement(message).post() }
+                    }
+            }
+            if input.hasGPS, reading.signal != .off || reading.distance != nil {
+                let layout = size >= .xxLarge ? AnyLayout(VStackLayout(spacing: DirectionSpacing.cardGap))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: DirectionSpacing.cardGap))
+                layout {
+                    metric("workout_distance", icon: input.usesSpeed ? .bike : .run, value: reading.length(locale))
+                        .accessibilityIdentifier("direction.recording.distance")
+                    metric(input.usesSpeed ? "recording_speed" : "workout_pace", icon: .gauge,
+                           value: reading.rate(speed: input.usesSpeed, locale: locale))
+                        .accessibilityIdentifier("direction.recording.rate")
+                }
+            }
+        }
+    }
+
+    private func metric(_ key: LocalizedStringKey, icon: DirectionIcon, value: DirectionRecordingReading.Metric?) -> some View {
+        DirectionMetricTile(key, icon: icon, value: value?.value ?? "—", unit: value?.unit ?? "", delta: "", state: nil)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(key, tableName: "Direction"))
+            .accessibilityValue(value.map { Text(String($0.spoken)) } ?? Text("live_not_available", tableName: "Direction"))
+    }
+}
+
+private struct DirectionRecordingClock: View {
+    let seconds: Double
+    let paused: Bool
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        let duration = Duration.seconds(Int(seconds)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide).locale(locale))
+        let label: LocalizedStringKey = paused ? "workout_paused" : "workout_duration"
+        VStack(spacing: DirectionSurfaceMetrics.lineGap) {
+            Text(String(DirectionWorkoutFormat.clock(seconds, padded: true)))
+                .directionText(.scoreXL).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.35)
+            Text(label, tableName: "Direction").directionText(.label)
+                .foregroundStyle(paused ? DirectionColor.carbon : DirectionColor.muted)
+        }
+        .frame(maxWidth: .infinity, minHeight: 98)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(label, tableName: "Direction"))
+        .accessibilityValue(Text(String(duration)))
+        .accessibilityIdentifier("direction.recording.elapsed")
+    }
+}
+
+private struct DirectionRecordingFinish: View {
+    let input: DirectionRecordingInput
+    let requestedAt: Date
+    let keepGoing: () -> Void
+    @Environment(\.locale) private var locale
+    @State private var review = DirectionRecordingReview()
+    @State private var discarding = false
+    @AccessibilityFocusState private var failureFocused: Bool
+
+    var body: some View {
+        let failed = review.endedAt != nil
+        ScrollView {
+            VStack(spacing: DirectionSpacing.cardGap) {
+                Text(failed ? "recording_save_failed" : "workout_finish_question", tableName: "Direction")
+                    .directionText(.titleSheet)
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused($failureFocused)
+                if let result = input.reading(requestedAt) {
+                    let duration = Duration.seconds(Int(result.seconds)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide).locale(locale))
+                    let summary = [duration, result.length(locale)?.spoken].compactMap { $0 }.joined(separator: " · ")
+                    Text(String(summary)).directionText(.label).multilineTextAlignment(.center)
+                }
+                DirectionPrimaryButton(failed ? "workout_try_again" : "workout_finish") {
+                    review.confirm(input, at: requestedAt)
+                    if !review.closed { failureFocused = true }
+                }
+                .accessibilityIdentifier(failed ? "direction.recording.retry" : "direction.recording.confirm")
+                if !failed {
+                    DirectionSecondaryButton("workout_keep_going", action: keepGoing)
+                        .accessibilityIdentifier("direction.recording.keep")
+                }
+                DirectionQuietButton("workout_discard") { discarding = true }
+                    .accessibilityIdentifier("direction.recording.discard")
+            }
+            .padding(DirectionSpacing.controlPadding)
+            .padding(.top, DirectionSpacing.cardGap)
+        }
+        .foregroundStyle(DirectionColor.carbon)
+        .alert(Text("recording_discard_question", tableName: "Direction"), isPresented: $discarding) {
+            Button(role: .cancel) { discarding = false } label: { Text("cancel", tableName: "Direction") }
+            Button(role: .destructive) { review.close(input) } label: { Text("workout_discard", tableName: "Direction") }
+        }
+    }
+}
