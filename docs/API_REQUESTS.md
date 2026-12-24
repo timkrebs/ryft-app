@@ -3,6 +3,24 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Direction nutrition diary and scanner (open, 2026-12-24)
+
+- **Optional image regions.** A recognition draft's `NutritionRecognitionItem` has no
+  image coordinates. Before placing item labels over a photo, document how each item
+  maps to an optional region, the coordinate origin, axes, units, reference dimensions
+  and how EXIF orientation, preprocessing, mirroring, scaling and cropping affect that
+  reference. Include an example for a rotated upload and a draft with missing regions.
+  Please confirm whether a corrected match still refers to the same region. The app
+  uses the editable list and never guesses positions or retains an extra image.
+- **Hydration rollout and day boundary.** Confirm availability for the beta cohort
+  under D390–D395 and the authoritative day when the account and device time zones
+  differ. Existing writes have timestamps. The diary uses the current-day store only
+  when dates agree. Before offering historical water, confirm which source provides
+  a complete dated total including imports, deduplication and the applicable guide.
+  Read access never implies write or erasure access.
+- **Meal totals.** The RFT-173 F-46 question below still applies. An unavailable
+  day must remain distinct from an explicitly empty, complete day.
+
 ## Optional Direction companions (open, 2026-12-23)
 
 The 23 December platform contract evaluates `GET /v1/config` for the caller. It provides

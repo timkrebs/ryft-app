@@ -5,15 +5,19 @@ struct DirectionQuickAdd: View {
     private let startWorkout: (() -> Void)?
     private let addActivity: (() -> Void)?
     @Environment(\.directionOpen) private var open
+    @Environment(\.directionFuelAccess) private var access
+    private let fuel: ((FuelEntryPoint) -> Void)?
     private let logMeal: () -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.directionComingSoon) private var comingSoon
 
-    init(data: DirectionQuickAddData?, startWorkout: (() -> Void)? = nil, addActivity: (() -> Void)? = nil, logMeal: @escaping () -> Void) {
+    init(data: DirectionQuickAddData?, startWorkout: (() -> Void)? = nil, addActivity: (() -> Void)? = nil,
+         fuel: ((FuelEntryPoint) -> Void)? = nil, logMeal: @escaping () -> Void) {
         self.data = data
         self.startWorkout = startWorkout
         self.addActivity = addActivity
+        self.fuel = fuel
         self.logMeal = logMeal
     }
 
@@ -57,7 +61,11 @@ struct DirectionQuickAdd: View {
                             count: typeSize.isAccessibilitySize ? 2 : 3)
         return LazyVGrid(columns: columns, spacing: DirectionSpacing.cardGap) {
             ForEach(DirectionQuickAddAction.allCases.filter(available), id: \.self) { action in
-                if action == .logMeal {
+                if let fuel, action == .logMeal || action == .barcode || action == .water {
+                    Button { fuel(action == .barcode ? .barcode : action == .water ? .water : .entry) } label: { tile(action) }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier(action == .barcode ? "direction.quick.barcode" : action == .water ? "direction.quick.water" : "direction.quick.meal")
+                } else if action == .logMeal {
                     Button(action: logMeal) { tile(action) }
                         .buttonStyle(.plain)
                 } else if action == .startWorkout {
@@ -79,7 +87,8 @@ struct DirectionQuickAdd: View {
 
     private func available(_ action: DirectionQuickAddAction) -> Bool {
         switch action {
-        case .logMeal, .barcode: !comingSoon.contains(.fuel)
+        case .logMeal, .barcode: access?.meals ?? !comingSoon.contains(.fuel)
+        case .water: access?.water == true && fuel != nil
         case .addActivity: !comingSoon.contains(.activities)
         default: true
         }
@@ -143,7 +152,7 @@ struct DirectionQuickAdd: View {
 }
 
 private enum DirectionQuickAddAction: CaseIterable {
-    case startWorkout, addActivity, logMeal, barcode, journal, addSleep
+    case startWorkout, addActivity, logMeal, barcode, journal, addSleep, water
 
     var icon: DirectionIcon {
         switch self {
@@ -151,6 +160,7 @@ private enum DirectionQuickAddAction: CaseIterable {
         case .addActivity: .run
         case .logMeal: .bowl
         case .barcode: .scan
+        case .water: .drop
         case .journal: .note
         case .addSleep: .moon
         }
@@ -162,6 +172,7 @@ private enum DirectionQuickAddAction: CaseIterable {
         case .addActivity: "add_activity_tile"
         case .logMeal: "log_meal_tile"
         case .barcode: "scan_barcode_tile"
+        case .water: "fuel_quick_water"
         case .journal: "journal_tile"
         case .addSleep: "add_sleep_tile"
         }

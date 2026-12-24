@@ -69,6 +69,7 @@ struct DirectionLiveSourceTests {
         let viewLayer = try DirectionSources.direction().filter { !DirectionDebugOnlyRules.isDebugOnly($0.path) }
         let stateProperty = #"@State(?:\([^)]*\))?\s+(?:private\s+)?var\s+(\w+)"#
         let allowedLiveState: [String: Set<String>] = [
+            "DirectionLiveFuelHost.swift": ["model"],
             "DirectionLiveRoot.swift": ["demoCompanion", "showsAccount", "showsDeveloperFlags", "sheet", "clockTick", "effort", "trainReads", "trainRetry", "activity",
                                         "checkInHistory", "refresh", "syncPresentation", "followsScoring", "visibleDay", "closedWelcome",
                                         // Which tab is drawn while Fuel (Coming soon) has no app tab: presentation only.
