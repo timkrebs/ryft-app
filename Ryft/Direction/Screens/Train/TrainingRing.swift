@@ -37,7 +37,7 @@ struct TrainingRing: View {
                 HStack {
                     Text(kind.title, tableName: "Direction").directionText(.bodyMStrong)
                     Spacer(minLength: 2)
-                    Image(systemName: "chevron.right").imageScale(.small)
+                    DirectionIconView(.right, size: 15)
                 }
                 ZStack {
                     Circle().stroke(DirectionColor.scoreTrack, lineWidth: 7)

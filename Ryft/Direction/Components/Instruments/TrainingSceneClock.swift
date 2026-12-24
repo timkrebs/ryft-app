@@ -57,3 +57,14 @@ struct TrainingSceneClock<Content: View>: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Training · six seconds") {
+    TrainingSceneClock(duration: 6) { seconds, still in
+        TrainingLandscapeFrame(seconds: still ? 6 : seconds, settled: still)
+    }
+    .frame(height: 180)
+    .environment(\.directionPageVisible, true)
+    .directionPresented()
+}
+#endif

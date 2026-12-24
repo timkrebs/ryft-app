@@ -74,12 +74,12 @@ struct DirectionTrainBrowser: View {
     @ViewBuilder private var actions: some View {
         if catalog?("", nil, true)?.available == true {
             Button { present(.log) } label: {
-                Label { Text("activity_add", tableName: "Direction") } icon: { Image(systemName: "plus") }
+                Label { Text("activity_add", tableName: "Direction") } icon: { DirectionIconView(.plus, size: 16) }
                     .directionText(.labelStrong).padding(.horizontal, 12).frame(minHeight: 44)
             }.accessibilityIdentifier("direction.train.addActivity")
         }
         Button { present(.history) } label: {
-            Label { source.history } icon: { Image(systemName: "clock.arrow.circlepath") }
+            Label { source.history } icon: { DirectionIconView(.clock, size: 16) }
                 .directionText(.labelStrong).padding(.horizontal, 12).frame(minHeight: 44)
         }.accessibilityIdentifier("direction.train.activityHistory")
     }

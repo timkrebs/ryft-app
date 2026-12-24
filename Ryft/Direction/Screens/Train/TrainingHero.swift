@@ -39,7 +39,7 @@ struct TrainingHero: View {
                             Text(String(companion.name + " ·"))
                             Text("companion_level", tableName: "Direction")
                             Text(String(companion.level))
-                            Image(systemName: "chevron.right").imageScale(.small)
+                            DirectionIconView(.right, size: 15)
                         }
                         .directionText(.labelStrong)
                     }
@@ -66,7 +66,15 @@ struct TrainingHero: View {
     private var start: some View {
         Button { open(.selectActivity) } label: {
             HStack {
-                Image(systemName: "play.fill")
+                Path { path in
+                    path.move(to: CGPoint(x: 2, y: 1))
+                    path.addLine(to: CGPoint(x: 14, y: 8))
+                    path.addLine(to: CGPoint(x: 2, y: 15))
+                    path.closeSubpath()
+                }
+                .fill(.foreground)
+                .frame(width: 16, height: 16)
+                .accessibilityHidden(true)
                 Text(running ? "training_return" : "workout_start", tableName: "Direction")
             }
             .directionText(.bodyMStrong).padding(.horizontal, 14)

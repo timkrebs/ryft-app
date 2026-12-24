@@ -25,7 +25,8 @@ private struct TrainingWeekHost: ViewModifier {
             .environment(\.directionPageVisible, visible && week == nil)
             .sheet(item: $week) { kind in
                 TrainingWeek(data: data, kind: kind).presentationDetents([.medium, .large])
-                    .presentationBackground(DirectionColor.pure).presentationDragIndicator(.visible).preferredColorScheme(.light)
+                    .presentationBackground(DirectionColor.pure).presentationDragIndicator(.visible)
+                    .directionPresented()
             }
     }
 }

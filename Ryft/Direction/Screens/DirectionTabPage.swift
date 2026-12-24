@@ -76,7 +76,7 @@ struct DirectionTabPage<Content: View>: View {
                 if tab == .train, let showWeek {
                     Spacer()
                     Button { showWeek(.minutes) } label: {
-                        Image(systemName: "calendar").frame(width: 44, height: 44).background(DirectionColor.pure, in: Circle())
+                        DirectionIconView(.calendar, size: 20).frame(width: 44, height: 44).background(DirectionColor.pure, in: Circle())
                     }
                     .accessibilityLabel(Text("train_weekly_active_time", tableName: "Direction"))
                     .accessibilityIdentifier("direction.train.calendar")

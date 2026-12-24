@@ -40,7 +40,7 @@ struct TrainingCurve: View {
                         Spacer()
                         Text(String(label(selected.map { series[$0] } ?? data.performance)))
                             .directionText(.titleSection).monospacedDigit().contentTransition(reduceMotion ? .identity : .numericText())
-                        Image(systemName: "chevron.right").imageScale(.small)
+                        DirectionIconView(.right, size: 15)
                     }
                     .frame(minHeight: 44).contentShape(Rectangle())
                 }
