@@ -108,7 +108,7 @@ struct DirectionToday: View {
                     DirectionWelcomeCard(close: closeWelcome)
                         .transition(reduceMotion ? .identity : .asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
                 }
-                DirectionTodayTileLayout(stacked: typeSize.isAccessibilitySize, minimumHeight: minimumTileHeight) {
+                DirectionTodayTileLayout(stacked: typeSize >= .xxLarge, minimumHeight: minimumTileHeight) {
                     Group {
                         if let noNight {
                             DirectionTodayNoNightRecovery(input: noNight, minimumHeight: minimumTileHeight)
@@ -117,11 +117,11 @@ struct DirectionToday: View {
                         } else {
                             let comparison = state == .offline || state == .syncError
                                 ? "last_sync_delta_vs_days" : "delta_vs_days"
-                            DirectionTodayScores(data: data, recovery: true, comparison: comparison, prototype: states != nil)
+                            DirectionTodayScores(data: data, recovery: true, comparison: comparison, visible: isVisible && !backdrop)
                         }
                     }
                     .directionScoreRoute(.recoveryDetail, id: "direction.today.recovery")
-                    DirectionTodayScores(data: data, recovery: false, prototype: states != nil)
+                    DirectionTodayScores(data: data, recovery: false, visible: isVisible && !backdrop)
                         .directionScoreRoute(Self.strainRoute, id: "direction.today.strain")
                 }
                 sleep
@@ -556,5 +556,32 @@ private struct DirectionTodayFocusPreview: View {
         .environment(\.directionSyncHeader, DirectionSyncHeader(line: states[index], now: { updatedAt }))
         .environment(\.timeZone, content.calendar.timeZone)
         .directionPresented()
+}
+#endif
+
+#if DEBUG
+#Preview("Today · score arcs") {
+    let fixture = DirectionDeviceFixtures.device
+    ScrollView {
+        VStack(spacing: DirectionSpacing.cardGap) {
+            ForEach(0..<6, id: \.self) { index in
+                let score = [82, 60, 33, 100, 68, 0][index]
+                let source = index == 4 ? "Check-in" : nil
+                let row = DirectionTodayData(day: fixture.day, recovery: index == 5 ? nil : score,
+                                             strain: [6.5, 11.7, 17.4, 21, 0, 13.7][index], strainTarget: index == 3 ? nil : 9.7...13.7,
+                                             hrv: index < 4 ? fixture.hrv : nil, hrvDelta: index < 4 ? fixture.delta : nil,
+                                             comparisonDays: fixture.comparisonDays, hrvBars: [], night: fixture.night,
+                                             recoveryBand: index < 4 ? DirectionRecoveryBand.from(score: score).rawValue : nil,
+                                             recoverySource: source, noNight: index == 5 ? .wearDevice : nil)
+                DirectionTodayTileLayout(stacked: false, minimumHeight: DirectionTodayMetrics.scoreHeight) {
+                    DirectionTodayScores(data: row, recovery: true)
+                    DirectionTodayScores(data: row, recovery: false)
+                }
+            }
+        }
+        .padding(DirectionSpacing.cardPadding)
+    }
+    .background(DirectionColor.cloud)
+    .directionPresented()
 }
 #endif

@@ -45,6 +45,14 @@ enum DirectionColor {
     // The disabled Journal action is Volt and Carbon at 40% over Cloud (248:3428, 248:3509).
     static let journalSaveDisabledFill = color(hex: 0xE5F5A8)
     static let journalSaveDisabledInk = color(hex: 0x99999A)
+    // Scoped to the paired gauges on Today.
+    static let scoreSurface = color(hex: 0x141819)
+    static let scoreSecondary = color(hex: 0xD8DCDD)
+    static let scoreTrack = color(hex: 0x454A4B)
+    static let scoreBadgeInk = color(hex: 0x182114)
+    static let scoreGreen = color(hex: 0xACFA54)
+    static let scoreYellow = color(hex: 0xFFDA45)
+    static let scoreRed = color(hex: 0xFF6565)
     static let workoutHeartRateTraceFill = color(hex: 0xFFECE6)
 
     /// The ink of every shadow Figma exports (`#14141F` at 10–16 %, figma/effects.md). Not a variable in Figma.

@@ -43,9 +43,9 @@ struct DirectionDeviceFixtures {
 
     var today: DirectionTodayData {
         DirectionTodayData(day: day, briefingSubtitle: DirectionDetailFormat.text("recovery_is_high_great_day_for_a_workout"),
-                           recovery: recovery, strain: Double(strain), strainTarget: Double(optimalRange.lowerBound)...Double(optimalRange.upperBound),
+                           recovery: recovery, strain: Double(strain), strainTarget: 9.7...13.7,
                            hrv: hrv, hrvDelta: delta,
-                           comparisonDays: comparisonDays, hrvBars: barHeights, night: night)
+                           comparisonDays: comparisonDays, hrvBars: barHeights, night: night, recoveryBand: DirectionDetailFormat.text("high"))
     }
 
     static var workoutTitle: String { DirectionDetailFormat.text("strength_upper_body") }

@@ -16,7 +16,7 @@ struct DirectionTodayLayoutTests {
         #expect(abs(sizes.recovery.width - sizes.strain.width) <= 0.5)
         #expect(abs(sizes.recovery.height - sizes.strain.height) <= 0.5)
         #expect(abs(sizes.recovery.width - 177.5) <= 0.5)
-        #expect(abs(sizes.recovery.height - 180) <= 0.5)
+        #expect(abs(sizes.recovery.height - 170) <= 0.5)
     }
 
     @Test func loadingAndLoadedScoreTilesHaveTheSameHeight() async throws {
@@ -34,8 +34,9 @@ struct DirectionTodayLayoutTests {
         #expect(abs(loading.height - loaded.strain.height) <= 0.5)
         #expect(abs(loading.height - pending.recovery.height) <= 0.5)
         #expect(abs(loading.height - pending.strain.height) <= 0.5)
-        #expect(abs(loading.height - calibrating.recovery.height) <= 0.5)
-        #expect(abs(loading.height - calibrating.strain.height) <= 0.5)
+        // The seven-night calibration grid keeps its intrinsic height.
+        #expect(calibrating.recovery.height >= loading.height)
+        #expect(abs(calibrating.recovery.height - calibrating.strain.height) <= 0.5)
     }
 
     @Test(arguments: [DynamicTypeSize.large, .accessibility3])
@@ -52,8 +53,8 @@ struct DirectionTodayLayoutTests {
     func voiceOverNamesTheRangeAndAbsentMeasurements(language: String) async throws {
         let german = language == "de_DE"
         let target = german ? "11,2 – 15,2" : "11.2 – 15.2"
-        let caption = german ? "OPTIMALER BEREICH" : "OPTIMAL RANGE"
-        let unavailable = german ? "Nicht verfügbar" : "Not available"
+        let caption = german ? "Zielbereich" : "Target range"
+        let unavailable = german ? "Kein Zielbereich" : "No target range"
         let noStages = german ? "Für diese Nacht fehlen die Schlafphasen" : "No sleep stages for this night"
         let locale = Locale(identifier: language)
         try await HostedWindow.run(width: viewport.width, height: viewport.height,
@@ -73,7 +74,7 @@ struct DirectionTodayLayoutTests {
                     && window.nodes().contains { $0.identifier == "direction.today.sleep" && $0.label.contains(noStages) }
             }
             let missing = try #require(strainNode(in: window, german: german))
-            #expect(missing.label.contains(caption))
+            #expect(!missing.label.contains(target))
             #expect(missing.label.contains(unavailable))
         }
     }

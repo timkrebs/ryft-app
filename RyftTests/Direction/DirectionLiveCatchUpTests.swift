@@ -414,18 +414,9 @@ struct DirectionLiveCatchUpTests {
         #expect(abs(idealWidth(sleep.measurements) - dashWidth) <= 1)
     }
 
-    @Test func liveRecoveryUsesTheIntrinsicNumeralWidth() throws {
+    @Test func liveRecoveryWithoutABandHasNoStatus() {
         let values = todayData(recovery: 1)
-        let live = DirectionTodayScores(data: values, recovery: true)
-        let prototype = DirectionTodayScores(data: values, recovery: true, prototype: true)
-        let natural = HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text(verbatim: "1").directionText(.scoreXL).fixedSize()
-            Text(verbatim: "%").directionText(.cardTitle).fixedSize(horizontal: true, vertical: false)
-        }
-        let naturalWidth = idealWidth(natural)
-        try #require(naturalWidth > 0)
-        #expect(abs(idealWidth(live.percentScore) - naturalWidth) <= 1)
-        #expect(idealWidth(prototype.percentScore) > naturalWidth + 10)
+        #expect(DirectionScoreStatus.recovery(values.recovery, band: values.recoveryBand) == nil)
     }
 
     private func todayTab(_ today: DirectionTodayData? = nil, screen: DirectionScreenState = .device, catchUp: DirectionCatchUpData? = nil,

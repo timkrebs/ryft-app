@@ -2851,6 +2851,42 @@
     "companion_total": {
       "en": "%lld XP in total",
       "de": "Insgesamt %lld XP"
+    },
+    "arc_below": {
+      "en": "Below target",
+      "de": "Unter Ziel"
+    },
+    "arc_in_range": {
+      "en": "In range",
+      "de": "Im Ziel"
+    },
+    "arc_above": {
+      "en": "Above target",
+      "de": "Über Ziel"
+    },
+    "arc_target": {
+      "en": "Target range",
+      "de": "Zielbereich"
+    },
+    "arc_no_target": {
+      "en": "No target range",
+      "de": "Kein Zielbereich"
+    },
+    "arc_moderate": {
+      "en": "Moderate",
+      "de": "Mittel"
+    },
+    "arc_delta": {
+      "en": "%1$@ · %2$@d",
+      "de": "%1$@ · %2$@ T."
+    },
+    "arc_unit": {
+      "en": " / 21",
+      "de": " / 21"
+    },
+    "arc_strain_value": {
+      "en": "%@ out of 21",
+      "de": "%@ von 21"
     }
   }
 }

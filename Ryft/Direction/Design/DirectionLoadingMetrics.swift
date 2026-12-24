@@ -12,7 +12,7 @@ enum DirectionLoadingMetrics {
                 .init(335, 19, 20, 20, 10),
             ]),
         ])),
-        .init(gap: 10, height: 180, content: .cards([
+        .init(gap: 10, height: DirectionTodayMetrics.scoreHeight, content: .cards([
             // Recovery
             .init(14, 177.5, 24, route: .recoveryDetail, marks: [
                 .init(16, 17, 54, 10, 5), .init(124, 12, 39, 20, 10), .init(14, 48, 55, 38, 6),
