@@ -722,6 +722,9 @@ struct AppRootContent<SignedOut: View, Tabs: View, Gate: View>: View {
     @Environment(\.launchContentReady) private var launchContentReady
     @Environment(\.launchInterrupt) private var launchInterrupt
 
+    #if DEBUG
+    @State private var trainingChoice: TrainingDemoChoice.Selection?
+    #endif
     let usesProfileSheet: Bool
     let direction: Bool
     private let configured: Bool
@@ -875,6 +878,12 @@ struct AppRootContent<SignedOut: View, Tabs: View, Gate: View>: View {
         // The live workout, from Today, Strain or the Live Activity. While the Profile sheet is up (`app.structure_v2`)
         // the sheet presents it: a Live Activity's or Siri's resume would otherwise set `live` under the sheet, unseen.
         .liveSessionCover(train, active: !profileSheetUp, direction: direction, owner: AccountBinding(env), reduceMotion: reduceMotion)
+        #if DEBUG
+        .onPreferenceChange(TrainingDemoChoice.self) { trainingChoice = $0 }
+        .environment(\.companionSample, trainingChoice.flatMap {
+            direction && $0.owner.demo && $0.owner.isCurrent(in: env) ? .constant($0.sample) : nil
+        })
+        #endif
         // A password-reset link signed the user in; ask for the new password now.
         .sheet(isPresented: Binding(get: { !direction && auth.needsNewPassword },
                                     set: { if !direction { auth.needsNewPassword = $0 } })) {
@@ -1513,3 +1522,15 @@ private final class NextFrame: NSObject {
 #Preview("Tabs · Fitness and Nutrition") {
     RootTabs().previewEnvironment(.preview(flags: [.structureV2: true]))
 }
+
+#if DEBUG
+/// The workout is presented above the tab shell. The pilot choice expires with its owner.
+struct TrainingDemoChoice: PreferenceKey {
+    struct Selection: Equatable {
+        let owner: AccountBinding
+        let sample: CompanionSample
+    }
+    static let defaultValue: Selection? = nil
+    static func reduce(value: inout Selection?, nextValue: () -> Selection?) { value = nextValue() ?? value }
+}
+#endif

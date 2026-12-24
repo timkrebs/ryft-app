@@ -21,6 +21,28 @@ final class TrainCoordinator {
 
     /// Presented full screen while set.
     var live: SessionController?
+
+    /// Presentation only. Never retain a controller (or its mutable rows) after its cover closes.
+    struct WorkoutPosition {
+        let binding: TrainSyncService.Binding
+        let session: UUID
+        let exercise: UUID?
+        let offset: CGFloat
+        let lastSet: UUID?
+    }
+
+    @ObservationIgnored private var position: WorkoutPosition?
+
+    func remember(_ controller: SessionController, exercise: UUID?, offset: CGFloat, lastSet: UUID?) {
+        guard live === controller, controller.isUnderway, controller.openedAs == sync.binding else { return }
+        position = WorkoutPosition(binding: sync.binding, session: controller.id, exercise: exercise, offset: offset, lastSet: lastSet)
+    }
+
+    func position(for controller: SessionController) -> WorkoutPosition? {
+        guard live === controller, controller.isUnderway, controller.openedAs == sync.binding,
+              let position, position.binding == sync.binding, position.session == controller.id else { return nil }
+        return position
+    }
     /// A workout `open` presents once the start sheet has gone, not `live` yet. The wipe, the demo's discard and an
     /// account change let go of it as they do of `live`: it never appears over rows they deleted, or after its account.
     private(set) var opening: SessionController?
@@ -28,6 +50,16 @@ final class TrainCoordinator {
     /// Shown after Finish, over whatever screen the user returns to.
     var summary: FinishSummary?
     var showsStart = false
+    // External launchers bypass the tab shell. The account-scoped presenter holds the recording itself.
+    @ObservationIgnored var resumeRecording: (@MainActor () -> Bool)?
+    @ObservationIgnored var endRecording: (@MainActor () -> Void)?
+
+    private func releaseRecording() {
+        resumeRecording = nil
+        endRecording?()
+        endRecording = nil
+    }
+
 
     let sync: TrainSyncService
     let library: TrainLibrary
@@ -88,6 +120,7 @@ final class TrainCoordinator {
     @discardableResult
     func quickStart(_ kind: QuickStart = .auto) async -> QuickStartOutcome {
         let binding = sync.binding
+        if resumeRecording?() == true { return .resumed }
         refreshActive()
         if active != nil {
             resume()
@@ -98,6 +131,7 @@ final class TrainCoordinator {
         if planned, kind == .auto, library.todayIsStale() {
             planned = await library.refreshToday() && library.today != nil
             guard binding == sync.binding else { return .accountChanged }
+            if resumeRecording?() == true { return .resumed }
             refreshActive()
             if active != nil {
                 resume()
@@ -111,6 +145,7 @@ final class TrainCoordinator {
         case .repeatLast:
             let last = await library.lastSession()
             guard binding == sync.binding else { return .accountChanged }
+            if resumeRecording?() == true { return .resumed }
             refreshActive()
             if active != nil {
                 resume()
@@ -192,6 +227,7 @@ final class TrainCoordinator {
     }
 
     private func open(_ s: LocalSession) {
+        if position?.session != s.id { position = nil }
         dropOpening(releasing: false)
         let controller = (live?.session.id == s.id ? live : nil)
             ?? SessionController(session: s, sync: sync, liveActivity: liveActivity, clock: clock, library: library,
@@ -263,6 +299,8 @@ final class TrainCoordinator {
     /// exercises or sets is a fatal error, whatever was read before the delete, and the rest timer reads them twice a
     /// second. `accountChanged()` still follows, from the app's account-change handler a runloop later.
     func releaseRows() {
+        releaseRecording()
+        position = nil
         dropOpening(releasing: true)
         live?.release()
         live = nil
@@ -272,6 +310,8 @@ final class TrainCoordinator {
     /// Signed out or another account: the previous account's workout closes (it stays stored
     /// for that account) and leaves the lock screen.
     func accountChanged() {
+        releaseRecording()
+        position = nil
         // The upload queue's replay first: nothing of the previous account's may land after this.
         sync.accountChanged()
         dropOpening(releasing: false)
@@ -307,6 +347,7 @@ final class TrainCoordinator {
         guard sync.hasDemoSessions else { return true }
         let ids = Set(sync.demoSessionIDs)
         guard let sessions = try? sync.fetchDemoSessions() else { return false }
+        if let id = position?.session, ids.contains(id) { position = nil }
         if let opening, ids.contains(opening.id) { dropOpening(releasing: true) }
         if let live, ids.contains(live.session.id) {
             // Tickers, the advance and the undo first: nothing of it runs on a deleted row. Released, as by the wipe
@@ -452,6 +493,7 @@ enum WorkoutLauncher {
     static func resume(coordinator: TrainCoordinator? = nil) -> Bool {
         let c = coordinator ?? .shared
         guard hasAccount(), tabsVisible else { return false }
+        if c.resumeRecording?() == true { return true }
         c.refreshActive()
         guard c.active != nil else { return false }
         c.resume()

@@ -50,6 +50,8 @@ enum DirectionColor {
     static let nightFooter = color(hex: 0xEFEFFF)
     static let nightLit = color(hex: 0xC5B6FF)
     static let nightUnlit = color(hex: 0x69658E)
+    static let trainingLavender = color(hex: 0xB39EFE)
+    static let trainingGreen = color(hex: 0xC3FA48)
     static let scoreSurface = color(hex: 0x141819)
     static let scoreSecondary = color(hex: 0xD8DCDD)
     static let scoreTrack = color(hex: 0x454A4B)

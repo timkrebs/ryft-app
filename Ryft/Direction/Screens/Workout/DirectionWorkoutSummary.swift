@@ -3,9 +3,13 @@ import SwiftUI
 struct DirectionWorkoutSummary: View {
     private let data: DirectionWorkoutSummaryData
     private let actions: DirectionWorkoutActions
+    private let workout: DirectionWorkoutData
+    private let date: Date
     @Environment(\.locale) private var locale
 
-    init(data: DirectionWorkoutSummaryData, actions: DirectionWorkoutActions) {
+    init(data: DirectionWorkoutSummaryData, actions: DirectionWorkoutActions, workout: DirectionWorkoutData, date: Date) {
+        self.workout = workout
+        self.date = date
         self.data = data
         self.actions = actions
     }
@@ -16,8 +20,13 @@ struct DirectionWorkoutSummary: View {
                 .padding(.horizontal, 2)
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    title
-                    tiles
+                    if workout.timed == nil {
+                        DirectionStrengthReview(workout: workout, date: date, summary: data)
+                        if actions.effort != nil || data.effort != nil { effortTile }
+                    } else {
+                        title
+                        tiles
+                    }
                     if !data.records.isEmpty { records }
                     if data.sync != .saved {
                         DirectionCard {
@@ -61,19 +70,23 @@ struct DirectionWorkoutSummary: View {
         .accessibilityElement(children: .combine)
     }
 
+    @ViewBuilder private var effortTile: some View {
+        let effort = DirectionMetricTile("workout_effort", icon: .gauge, value: number(data.effort),
+                                         unit: data.effort == nil ? "" : DirectionWorkoutFormat.text("workout_effort_unit", locale: locale),
+                                         delta: "", state: nil)
+        if let open = actions.effort {
+            Button(action: open) { effort }.buttonStyle(.plain)
+        } else {
+            effort
+        }
+    }
+
     private var tiles: some View {
         VStack(spacing: 10) {
             HStack(spacing: 9) {
                 DirectionMetricTile("workout_duration", icon: .clock, value: DirectionWorkoutFormat.count(data.minutes, locale: locale),
                                     unit: "min", delta: "", state: nil)
-                let effort = DirectionMetricTile("workout_effort", icon: .gauge, value: number(data.effort),
-                                                 unit: data.effort == nil ? "" : DirectionWorkoutFormat.text("workout_effort_unit", locale: locale),
-                                                 delta: "", state: nil)
-                if let open = actions.effort {
-                    Button(action: open) { effort }.buttonStyle(.plain)
-                } else {
-                    effort
-                }
+                effortTile
             }
             HStack(spacing: 9) {
                 DirectionMetricTile("workout_total_sets", icon: .dumbbell, value: DirectionWorkoutFormat.count(data.sets, locale: locale),

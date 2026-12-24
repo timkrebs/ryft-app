@@ -31,9 +31,12 @@ struct DirectionLiveWorkout: View {
         if isCurrent {
             let model = adapter
             let health = env.health.isAvailable && !env.isDemo ? export.isWriting : nil
-            let summary = train.summary.flatMap { model.summary($0, effort: effort?.rating, health: health) }
+            let rating = effort?.workoutID == effortWorkoutID ? effort?.rating : nil
+            let summary = train.summary.flatMap { model.summary($0, effort: rating, health: health) }
             ZStack {
-                DirectionWorkout(data: model.data, catalog: catalog(model), summary: summary, actions: actions(model))
+                DirectionWorkout(data: workoutData(model), catalog: catalog(model), summary: summary, actions: actions(model))
+                    .environment(\.directionPageVisible, !showsEffort && scenePhase == .active)
+                    .trainingCompanionSelection()
                     .accessibilityHidden(showsEffort)
                 if showsEffort, let summary, let input = effortInput(summary) {
                     DirectionEffort(input: input)
@@ -57,6 +60,7 @@ struct DirectionLiveWorkout: View {
                 guard isCurrent, !Task.isCancelled else { return }
                 refreshCatalog = failed ? .failed : .idle
             }
+            .onChange(of: effortWorkoutID) { _, _ in showsEffort = false }
             .task(id: effortWorkoutID) { await prepareEffort() }
             .onChange(of: controller.advance) { _, advance in
                 guard isCurrent, let advance, case let .advance(_, to) = advance.step else { return }
@@ -66,8 +70,18 @@ struct DirectionLiveWorkout: View {
         }
     }
 
+    private func workoutData(_ model: DirectionWorkoutAdapter) -> DirectionWorkoutData {
+        var data = model.data
+        if let position = train.position(for: controller) {
+            data.initialOffset = position.offset
+            data.initialUndo = position.lastSet
+        }
+        return data
+    }
+
     private var adapter: DirectionWorkoutAdapter {
-        DirectionWorkoutAdapter(controller: controller, library: train.library, locale: locale, selected: selected, ownsCover: { isCurrent })
+        DirectionWorkoutAdapter(controller: controller, library: train.library, locale: locale,
+                                selected: selected ?? train.position(for: controller)?.exercise, ownsCover: { isCurrent })
     }
 
     private var isCurrent: Bool {
@@ -131,9 +145,9 @@ struct DirectionLiveWorkout: View {
         guard let effort, effort.workoutID == effortWorkoutID, effort.isVisible else { return nil }
         let data = DirectionEffortData(range: 1...10, initial: effort.rating, workoutTitle: summary.title, workoutMinutes: summary.minutes)
         return DirectionEffortInput(id: effort.workoutID, data: data, saving: effort.saving, error: effort.error?.message, details: effort.error?.details) {
-            guard isCurrent, effort.isVisible else { return false }
+            guard isCurrent, effort.workoutID == effortWorkoutID, effort.isVisible else { return false }
             await effort.save($0)
-            return isCurrent && effort.isVisible && effort.error == nil && effort.rating == Double($0)
+            return isCurrent && effort.workoutID == effortWorkoutID && effort.isVisible && effort.error == nil && effort.rating == Double($0)
         }
     }
 
@@ -150,9 +164,15 @@ struct DirectionLiveWorkout: View {
             selected = $0
             navigation &+= 1
         }, navigation: { navigation })
-        actions.minimise = {
+        actions.remember = { offset, lastSet in
             guard isCurrent else { return }
+            train.remember(controller, exercise: model.data.current?.id, offset: offset, lastSet: lastSet)
+        }
+        actions.minimise = {
+            guard isCurrent, controller.isUnderway else { return }
+            controller.commitUndo()
             controller.focus = nil
+            controller.stop()
             train.close()
         }
         actions.picker = {
@@ -223,16 +243,19 @@ struct DirectionWorkoutAdapter {
         let session = controller.session
         let rows = controller.exercises.enumerated().map { index, exercise in exerciseData(exercise, index: index) }
         let title = directionWorkoutTitle(session.title, planDayID: session.planDayId, locale: locale)
-        return DirectionWorkoutData(title: title, exercises: rows, currentID: current?.id, elapsed: {
+        var result = DirectionWorkoutData(title: title, exercises: rows, currentID: current?.id, elapsed: {
             guard ownsCover() else { return 0 }
             return max(0, controller.elapsed(at: session.endedAt ?? $0))
-        }, heartRate: nil, volume: session.checkedVolumeKg, checked: session.completedSetCount, allDone: controller.isAllDone,
+        }, heartRate: nil, volume: session.read(exercise: library.exercise(id:)).volumeKg,
+        checked: session.completedSetCount, allDone: controller.isAllDone,
         finishing: controller.isFinishing, rest: controller.rest.endsAt.map { .init(end: $0, total: controller.rest.total) },
         sync: syncState, undo: controller.undo?.message ?? controller.notice?.message)
+        result.restsEnded = controller.restsEnded
+        return result
     }
 
     private func exerciseData(_ exercise: LocalSessionExercise, index: Int) -> DirectionWorkoutExercise {
-        let active = controller.focus?.setID ?? exercise.orderedSets.first { !$0.isCompleted }?.id
+        let active = controller.focus?.setID ?? controller.activeSet(in: exercise)?.id
         let last = controller.lastTime(of: exercise).first
         let sets = exercise.orderedSets.map { set in
             let ghost = controller.ghost(for: set, in: exercise)
@@ -242,7 +265,7 @@ struct DirectionWorkoutAdapter {
             return DirectionWorkoutSet(id: set.id, weight: set.weightKg ?? ghost.kg, reps: set.reps ?? ghost.reps, checked: set.isCompleted,
                                        current: !set.isCompleted && set.id == active, focus: focus == .kg ? .weight : focus == .reps ? .reps : nil,
                                        buffer: controller.buffer.replacingOccurrences(of: ".", with: locale.decimalSeparator ?? "."), storedValue: stored,
-                                       logged: (set.weightKg, set.reps))
+                                       logged: (set.weightKg, set.reps), warmup: set.isWarmup)
         }
         let catalogEntry = library.exercise(id: exercise.exerciseId)
         let title = catalogEntry.flatMap { $0.isCustom ? nil : exerciseName($0) } ?? exercise.name
@@ -256,7 +279,7 @@ struct DirectionWorkoutAdapter {
                                                 DirectionExerciseTarget(name: muscleName(muscle), region: muscle.rawValue,
                                                                         slug: entry.slug, custom: entry.isCustom)
                                             }
-                                        })
+                                        }, optionalWeight: exercise.loadType == .bodyweight)
     }
 
     var syncState: DirectionWorkoutSync {
@@ -293,9 +316,8 @@ struct DirectionWorkoutAdapter {
             return exerciseName(lhs).compare(exerciseName(rhs), options: [.caseInsensitive, .numeric], locale: locale) == .orderedAscending
         }
         let rows = sorted.map { exercise in
-            let muscle = exercise.primaryMuscles.first
-            return DirectionWorkoutChoice(id: exercise.id, title: exerciseName(exercise), detail: muscle.map(muscleName) ?? "",
-                                          recent: recentOrder[exercise.id] != nil, similarRank: similar.firstIndex(of: exercise.id))
+            DirectionExerciseMapping.choice(exercise, locale: locale, library: library, current: ownsCover,
+                                            recent: recentOrder[exercise.id] != nil, similarRank: similar.firstIndex(of: exercise.id))
         }
         return DirectionWorkoutCatalog(rows: rows, muscles: Muscle.allCases.map { .init(id: $0.id, title: muscleName($0)) },
                                        loading: loading, offline: offline, refreshFailed: refreshFailed)
@@ -368,18 +390,39 @@ struct DirectionWorkoutAdapter {
         result.check = { id in
             if let (row, set) = set(id) {
                 select(row.id)
-                controller.toggleCheck(set, in: row)
+                controller.checkRow(set, in: row)
             }
+        }
+        result.undoSet = { id in
+            guard let (row, set) = set(id), set.isCompleted else { return }
+            controller.cancelAdvance()
+            controller.jump(to: row.id)
+            select(row.id)
+            controller.toggleCheck(set, in: row)
+            if controller.rest.isRunning { controller.skipRest() }
         }
         result.addSet = { if let row = exercise($0) { controller.addSet(to: row) } }
         result.deleteSet = { if let (row, set) = set($0) { controller.delete(set, from: row) } }
         result.edit = { id, field in
             if let (_, set) = set(id), !controller.isReadOnly(set) { controller.edit(set, field == .weight ? .kg : .reps) }
         }
-        result.type = { if canEdit { controller.type($0) } }
+        result.type = { key in
+            guard canEdit else { return }
+            if key == locale.decimalSeparator || key == "." {
+                controller.type(".")
+            } else if key.count == 1, key.first?.isNumber == true {
+                controller.type(key)
+            }
+        }
         result.backspace = { if canEdit { controller.backspace() } }
-        result.step = { if canEdit { controller.step($0) } }
-        result.setWeight = { if canEdit { controller.setWeight($0) } }
+        result.step = { direction in
+            guard canEdit, abs(direction) == 1, let target = controller.focusedSet else { return }
+            let ghost = controller.ghost(for: target.set, in: target.exercise)
+            if controller.focus?.field == .kg, (target.set.weightKg ?? ghost.kg ?? 0) + direction * 2.5 > 500 { return }
+            if controller.focus?.field == .reps, (target.set.reps ?? ghost.reps ?? 0) + Int(direction) > 100 { return }
+            controller.step(direction)
+        }
+        result.setWeight = { if canEdit, (0...500).contains($0) { controller.setWeight($0) } }
         result.nextField = { if canEdit { controller.nextField() } }
         result.closeKeypad = { if canEdit { controller.focus = nil } }
         result.startRest = { if canEdit { controller.startRest(for: current) } }
@@ -489,7 +532,7 @@ struct DirectionLiveWorkoutStart {
         // This guards only this closure. DirectionLiveRoot.workoutStart is rebuilt every body pass.
         // The sheet's @State request, .disabled modifier and resolve latch enforce a single in-flight repeat.
         var repeating = false
-        return DirectionWorkoutStartData(plan: plan, last: last, startPlan: {
+        var result = DirectionWorkoutStartData(plan: plan, last: last, startPlan: {
             guard ownsStart(), let day,
                   library.today?.day.id == day.id,
                   !library.todayIsStale(now: coordinator.now, calendar: calendar) else { return }
@@ -520,6 +563,26 @@ struct DirectionLiveWorkoutStart {
             }
             return confirmed ? .confirmedNone : .unavailable
         })
+        result.planName = day?.name
+        result.planCounts = day.map {
+            DirectionWorkoutFormat.counts(exercises: $0.exercises.count, sets: $0.exercises.reduce(0) { $0 + $1.sets }, locale: locale)
+        }
+        result.lastCounts = previous.map {
+            DirectionWorkoutFormat.counts(exercises: $0.exerciseCount, sets: $0.setCount, locale: locale)
+        }
+        result.library = .init(catalog: {
+            guard ownsStart() else { return .init(offline: true) }
+            return DirectionExerciseMapping.catalog(library: library, locale: locale, online: coordinator.sync.isOnline, current: ownsStart)
+        }, refresh: { retry in
+            guard ownsStart(), coordinator.sync.isOnline else { return false }
+            let success = await library.refreshExercises(userInitiated: retry)
+            return success && ownsStart()
+        }, start: { id in
+            guard ownsStart(), !resumeIfActive(), let exercise = library.exercises.first(where: { $0.id == id && !$0.archived }) else { return }
+            coordinator.startEmpty()
+            _ = (coordinator.live ?? coordinator.opening)?.add(exercise)
+        })
+        return result
     }
 
     private func prepareRepeat(_ id: UUID, canRepeat: @escaping @MainActor () -> Bool) async -> DirectionWorkoutStartData.RepeatResult {

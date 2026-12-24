@@ -71,14 +71,21 @@ struct DirectionTrainBrowser: View {
         if source.isCurrent() { controls }
     }
 
+    @ViewBuilder private var actions: some View {
+        if catalog?("", nil, true)?.available == true {
+            Button { present(.log) } label: {
+                Label { Text("activity_add", tableName: "Direction") } icon: { Image(systemName: "plus") }
+                    .directionText(.labelStrong).padding(.horizontal, 12).frame(minHeight: 44)
+            }.accessibilityIdentifier("direction.train.addActivity")
+        }
+        Button { present(.history) } label: {
+            Label { source.history } icon: { Image(systemName: "clock.arrow.circlepath") }
+                .directionText(.labelStrong).padding(.horizontal, 12).frame(minHeight: 44)
+        }.accessibilityIdentifier("direction.train.activityHistory")
+    }
+
     private var controls: some View {
         VStack(spacing: DirectionSpacing.cardGap) {
-            if catalog?("", nil, true)?.available == true {
-                DirectionActionButton(title: "activity_add", fill: DirectionColor.volt, ink: DirectionColor.carbon) {
-                    present(.log)
-                }
-                .accessibilityIdentifier("direction.train.addActivity")
-            }
             if showsToday {
                 if !entries.isEmpty || (!loading && !unavailable) {
                     DirectionTrainActivityList(rows: entries.map(\.row), unavailable: unavailable, open: { id in
@@ -93,9 +100,10 @@ struct DirectionTrainBrowser: View {
                     DirectionTrainReadNotice(offline: source.offline, online: source.online(), retry: retry)
                 }
             }
-            DirectionActionButton(text: source.history, fill: DirectionColor.pure, ink: DirectionColor.carbon,
-                                  bordered: true, icon: .right) { present(.history) }
-                .accessibilityIdentifier("direction.train.activityHistory")
+            ViewThatFits(in: .horizontal) {
+                HStack { actions.fixedSize(horizontal: true, vertical: false) }
+                VStack { actions }
+            }
         }
         .fullScreenCover(item: $page, onDismiss: finishSelection) { presented in
             Group {
