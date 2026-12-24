@@ -29,7 +29,7 @@ struct CompanionPanel: View {
                                     changing = true
                                 })).accessibilityIdentifier("companion.change")
                             }
-                            if sample.kind != nil { modes }
+                            if sample.kind != nil { CompanionModeControls(sample: $sample) }
                         }.padding(.horizontal, DirectionSpacing.cardPadding)
                     }
                 }
@@ -64,8 +64,13 @@ struct CompanionPanel: View {
             }
         }
     }
+}
 
-    private var modes: some View {
+struct CompanionModeControls: View {
+    @Binding var sample: CompanionSample
+    @Environment(\.locale) private var locale
+
+    var body: some View {
         DirectionCard {
             VStack(spacing: 0) {
                 ForEach(CompanionMode.allCases, id: \.self) { mode in

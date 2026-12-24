@@ -6,16 +6,18 @@ struct DirectionDayLandscape: View {
     let palette: DirectionDayPalette
     let seconds: Double
     let quiet: Bool
+    let detail: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
     init(minute: Double, seconds: Double, quiet: Bool) {
         self.init(palette: DirectionDayPalette(minute: minute), seconds: seconds, quiet: quiet)
     }
 
-    init(palette: DirectionDayPalette, seconds: Double, quiet: Bool) {
+    init(palette: DirectionDayPalette, seconds: Double, quiet: Bool, detail: Bool = false) {
         self.palette = palette
         self.seconds = seconds
         self.quiet = quiet
+        self.detail = detail
     }
 
     var body: some View {
@@ -29,7 +31,7 @@ struct DirectionDayLandscape: View {
             if palette.night > 0 { drawNight(context, aspect: aspect) }
             if palette.night < 1 { drawDay(context, aspect: aspect) }
             drawTerrain(&context, aspect: aspect)
-            let edge: CGFloat = typeSize.isAccessibilitySize ? 230 : 208
+            let edge: CGFloat = (detail || typeSize.isAccessibilitySize) ? 230 : 208
             context.fill(Self.bounds, with: .linearGradient(palette.paper, startPoint: CGPoint(x: 142, y: 0),
                                                            endPoint: CGPoint(x: edge, y: 0)))
         }
@@ -50,7 +52,7 @@ struct DirectionDayLandscape: View {
         var moon = context
         moon.opacity = palette.night
         moon.translateBy(x: palette.moon.x, y: palette.moon.y)
-        moon.scaleBy(x: min(1, 1 / aspect), y: min(1, aspect))
+        moon.scaleBy(x: min(detail ? 1.38 : 1, 1 / aspect), y: min(1, aspect * (detail ? 1.38 : 1)))
         moon.fill(Self.halo, with: .color(DirectionDayPalette.halo))
         moon.fill(Self.innerHalo, with: .color(DirectionDayPalette.innerHalo))
         moon.fill(Self.moon, with: .color(DirectionDayPalette.moonlight))
@@ -60,7 +62,7 @@ struct DirectionDayLandscape: View {
         var sun = context
         sun.opacity = 1 - palette.night
         sun.translateBy(x: palette.sun.x, y: palette.sun.y)
-        sun.scaleBy(x: min(1, 1 / aspect), y: min(1, aspect))
+        sun.scaleBy(x: min(detail ? 1.38 : 1, 1 / aspect), y: min(1, aspect * (detail ? 1.38 : 1)))
         sun.fill(Self.glow, with: .radialGradient(DirectionDayPalette.glow, center: .zero, startRadius: 8, endRadius: 60))
         sun.fill(Self.sun, with: .color(DirectionDayPalette.sunlight))
         for (index, y) in Self.cloudHeights.enumerated() {

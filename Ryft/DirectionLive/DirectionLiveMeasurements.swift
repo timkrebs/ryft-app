@@ -4,7 +4,6 @@ import Foundation
 @MainActor
 struct DirectionLiveMeasurements {
     static let historyDays = 7
-    private static let recoveryDays = 14
 
     let state: AppState
     let day: Date
@@ -180,16 +179,21 @@ struct DirectionLiveMeasurements {
         else { return nil }
         let rest = score?.rhr
         let dates = days.suffix(Self.historyDays).compactMap { DayFormat.date(from: $0, calendar: calendar) }
+        let duration = score?.sleepActualMin ?? dayDetail(key)?.sleep?.totalMin ?? nights[key]?.totalMin ?? entered.map(Self.minutes)
+        var sleepTrend = sleep
+        if let index = sleepTrend.indices.last { sleepTrend[index] = duration.map(Double.init) }
+        let focus = DirectionFocusHistory(sleepMinutes: sleepTrend, oxygen: oxygen, coverage: score?.sleepPerformance,
+                                          recovery: score?.recovery, hrvMean: Self.whole(Self.mean(hrv.values.dropLast())),
+                                          pulseMean: Self.whole(Self.mean(resting.dropLast())))
         return DirectionHealthData(hrv: Self.whole(hrv.values.last.flatMap { $0 }), hrvDelta: hrv.delta,
                                    restingHeartRate: Self.whole(rest), heartRateDelta: Self.delta(rest, baseline: Self.mean(resting.dropLast())),
                                    comparisonDays: Self.historyDays, sleepScore: score?.sleepQuality,
-                                   sleepDuration: (score?.sleepActualMin ?? dayDetail(key)?.sleep?.totalMin ?? nights[key]?.totalMin
-                                       ?? entered.map(Self.minutes)).map(Self.duration),
+                                   sleepDuration: duration.map(Self.duration),
                                    oxygenPercent: Self.whole(score?.spo2), hrvMetric: hrv.metric,
                                    hrvTrend: Array(hrv.values.suffix(Self.historyDays)), heartRateTrend: Array(resting.suffix(Self.historyDays)),
                                    sleepBars: Self.bars(sleep, height: DirectionInstrumentMetrics.barsSize.height),
                                    oxygenBars: Self.bars(oxygen, height: DirectionInstrumentMetrics.barsSize.height),
-                                   trendDays: DirectionTrendDays(dates: dates, calendar: calendar), sleepEstimated: score?.sleepEstimated == true)
+                                   trendDays: DirectionTrendDays(dates: dates, calendar: calendar), sleepEstimated: score?.sleepEstimated == true, focus: focus)
     }
 
     static func focus(user: User?, health: DirectionHealthData?, locale: Locale, sleepPerformance: Int? = nil) -> DirectionTodayFocus? {
@@ -274,10 +278,22 @@ struct DirectionLiveMeasurements {
 
     private func recovery(_ today: DirectionTodayData, score: DailyScore, day: Date, briefing: CoachBriefPresentation?,
                           band: DirectionRecoveryBand?, drivers: [DayDriver]?) -> DirectionRecoveryData {
-        var recent = recentDays(Self.recoveryDays, endingAt: day).map { state.repository.latestScore($0)?.recovery.map(Double.init) }
-        recent[recent.count - 1] = today.recovery.map(Double.init)
-        let previous = recent.dropLast().last.flatMap { $0 }
-        let change = Self.delta(today.recovery.map(Double.init), baseline: previous)
+        let keys = recentDays(Self.historyDays, endingAt: day)
+        let rows = keys.map { $0 == score.day ? score : dayScore($0) }
+        let sameDay = score.day == key
+        let yesterday = rows.dropLast().last.flatMap { $0 }
+        let comparable = sameDay && today.recoverySource == nil && today.calibration == nil
+            && yesterday?.calibrating == false && yesterday?.modelVersion == score.modelVersion
+        let change = comparable ? Self.delta(today.recovery.map(Double.init), baseline: yesterday?.recovery.map(Double.init)) : nil
+        let week = zip(keys, rows).map { id, row in
+            DirectionScoreDay(recovery: id == score.day ? today.recovery : row?.recovery, strain: row?.strain,
+                              target: id == score.day ? today.strainTarget : TodayStrainBand.targetZone(score: row, brief: nil),
+                              hrv: today.hrvMetric != nil && Self.hrvName(row) == today.hrvMetric ? row?.hrvMs : nil,
+                              pulse: row?.rhr)
+        }
+        let recent = week.map { $0.recovery.map(Double.init) }
+        let scores = DirectionScoreContext(week: week, night: today.night, activeMinutes: score.activeMin, energy: score.activeKcal,
+                                           current: sameDay)
         let estimate = today.recoverySource.map { _ in DirectionUnwiredNotice.localized("estimated", locale: locale) }
         let fallbackBand = today.calibration == nil && estimate == nil ? band : nil
         let respiration = drivers?.first { $0.metric == "resp_rate" }
@@ -285,11 +301,11 @@ struct DirectionLiveMeasurements {
                                      briefingTitle: today.calibration ?? estimate ?? briefing?.stanceWord ?? fallbackBand.map { localized($0.detailTitleKey) },
                                      briefingSubtitle: today.recoverySource ?? briefing?.line ?? fallbackBand.map { localized($0.detailSubtitleKey) },
                                      scoreState: today.recoveryBand, change: change,
-                                     days: Self.recoveryDays, bars: Self.bars(recent, height: DirectionDetailMetrics.recoveryPlot.height),
+                                     days: Self.historyDays, bars: Self.bars(recent, height: DirectionDetailMetrics.recoveryPlot.height),
                                      hrv: today.hrv, hrvMetric: today.hrvMetric, hrvDelta: Self.delta(score.hrvMs, baseline: score.hrvBaselineMs),
                                      restingHeartRate: Self.whole(score.rhr), restingDelta: Self.delta(score.rhr, baseline: score.rhrBaseline),
                                      respiratoryRate: respiration?.value ?? score.respRate, respiratoryStable: respiration?.position == .within,
-                                     drivers: drivers?.compactMap { Self.recoveryDriver($0, hrvMetric: today.hrvMetric) })
+                                     drivers: drivers?.compactMap { Self.recoveryDriver($0, hrvMetric: today.hrvMetric) }, scores: scores)
     }
 
     private static func recoveryDriver(_ driver: DayDriver, hrvMetric: String?) -> DirectionRecoveryDriver? {

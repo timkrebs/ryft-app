@@ -6,6 +6,31 @@ enum DirectionRoute: String, Hashable, Identifiable, CaseIterable {
 
     case morningCheckIn, addSleep, enteredSleep, journal, bedtime, devices, advanced, appleHealth, help
 
+    case strainDetail, focusHRV, focusPulse, focusSleep, focusOxygen
+    #if DEBUG
+    case companionDetail
+    #endif
+
+    static func focusDetail(_ metric: DirectionFocusMetric) -> Self {
+        switch metric {
+        case .hrv: .focusHRV
+        case .rhr: .focusPulse
+        case .sleep: .focusSleep
+        case .spo2: .focusOxygen
+        }
+    }
+
+    var focusMetric: DirectionFocusMetric? {
+        DirectionFocusMetric.allCases.first { Self.focusDetail($0) == self }
+    }
+
+    var panoramaSource: Bool {
+        #if DEBUG
+        if self == .companionDetail { return true }
+        #endif
+        return self == .strainDetail || self == .recoveryDetail || self == .sleepDetail || focusMetric != nil
+    }
+
     var profilePage: DirectionProfileRoute? {
         switch self {
         case .bedtime: .bedtime
@@ -30,6 +55,12 @@ enum DirectionRoute: String, Hashable, Identifiable, CaseIterable {
     @ViewBuilder func page(_ content: DirectionContent, pushProfile: @escaping (DirectionProfileRoute) -> Void = { _ in }) -> some View {
         let data = content.data
         switch self {
+        #if DEBUG
+        case .companionDetail: CompanionDetail(data: data.today)
+        #endif
+        case .focusHRV, .focusPulse, .focusSleep, .focusOxygen:
+            DirectionFocusDetail(metric: focusMetric ?? .hrv, health: data.health)
+        case .strainDetail: DirectionStrainDetail(today: data.today, recovery: data.recovery)
         case .recoveryDetail: DirectionRecoveryDetail(data: data.recovery)
         case .sleepDetail: DirectionSleepDetail(data: data.sleep)
         case .trainLoad: DirectionTrainLoad(data: data.load, day: data.today.day)

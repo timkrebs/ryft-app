@@ -30,6 +30,11 @@ struct DirectionDetailBounds: PreferenceKey {
 
 struct DirectionDetailPage<Content: View>: View {
     private let title: LocalizedStringKey
+    private let info: LocalizedStringKey?
+    @State private var showInfo = false
+    @AccessibilityFocusState private var titleFocused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.directionPageVisible) private var visible
     private let back: (() -> Void)?
     private let statusTint: Color?
     private let date: String?
@@ -43,10 +48,11 @@ struct DirectionDetailPage<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
 
-    init(_ title: LocalizedStringKey, date: String? = nil, statusTint: Color? = nil, section: LocalizedStringKey? = nil,
+    init(_ title: LocalizedStringKey, info: LocalizedStringKey? = nil, date: String? = nil, statusTint: Color? = nil, section: LocalizedStringKey? = nil,
          trailing: DirectionIcon? = nil, back: (() -> Void)? = nil,
          refresh: DirectionRefreshTarget? = nil, trailingAction: (() -> Void)? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
+        self.info = info
         self.back = back
         self.statusTint = statusTint
         self.date = date
@@ -84,10 +90,52 @@ struct DirectionDetailPage<Content: View>: View {
 
     private var pageContent: some View {
         VStack(spacing: 0) {
-            header
+            if let info {
+                detailHeader(info)
+            } else {
+                header
+            }
             if refresh != nil { DirectionSyncBannerSlot() }
             VStack(spacing: DirectionSpacing.cardGap) { content }
+                .environment(\.directionPageVisible, visible && !showInfo && !isBackdrop)
         }.padding(.horizontal, DirectionSpacing.cardPadding)
+    }
+
+    private func detailHeader(_ explanation: LocalizedStringKey) -> some View {
+        HStack(spacing: DirectionSpacing.cardGap) {
+            DirectionCircleButton(.left, label: "back", backdrop: DirectionColor.cloud) {
+                withTransaction(\.disablesAnimations, reduceMotion) { if let back { back() } else { dismiss() } }
+            }
+            .accessibilityIdentifier("direction.load.back", isEnabled: route == .strainDetail)
+            Text(title, tableName: "Direction")
+                .directionText(.button).multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityFocused($titleFocused)
+                .directionRefreshAccessibilityAction()
+            DirectionCircleButton(.info, label: "info", backdrop: DirectionColor.cloud) { showInfo = true }
+                .accessibilityIdentifier("direction.detail.info")
+        }
+        .padding(.bottom, DirectionSpacing.cardGap)
+        .modifier(DirectionDetailEntrance(index: -1))
+        .onAppear { if !isBackdrop { titleFocused = true } }
+        .sheet(isPresented: $showInfo) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: DirectionSpacing.cardPadding) {
+                    HStack {
+                        Text(title, tableName: "Direction").directionText(.titleSection).accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        DirectionCircleButton(.x, label: "close", backdrop: DirectionColor.cloud) { showInfo = false }
+                    }
+                    Text(explanation, tableName: "Direction").directionText(.bodyLParagraph)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(DirectionSpacing.cardPadding)
+            }
+            .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+            .presentationDragIndicator(.visible)
+            .directionPresented()
+        }
     }
 
     private var header: some View {
@@ -194,4 +242,33 @@ extension DirectionMetricTile {
         self.init(metric.title, icon: metric.icon, value: metric.value, unit: metric.unit, delta: metric.delta, state: metric.state,
                   numericValue: metric.numericValue)
     }
+}
+
+private struct DirectionDetailEntrance: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.directionDetailBackdrop) private var backdrop
+    @Environment(\.directionDetailRoute) private var route
+    @Environment(\.directionQuietMotion) private var quiet
+    @State private var appeared = false
+    let index: Int
+    var reveal = false
+
+    func body(content: Content) -> some View {
+        let final = appeared || reduceMotion || quiet || backdrop
+        let timing = index < 0 ? DirectionMotion.detailHeader : DirectionMotion.detailGroup(index: index, focus: route?.focusMetric != nil)
+        Group {
+            if reveal {
+                content.mask { Rectangle().scaleEffect(x: final ? 1 : 0, anchor: .leading) }
+            } else {
+                content.opacity(final ? 1 : 0).offset(y: final || index < 0 ? 0 : 10)
+            }
+        }
+        .animation(reduceMotion ? nil : (quiet || backdrop ? nil : (reveal ? DirectionMotion.detailReveal : timing)), value: appeared)
+        .onAppear { appeared = true }
+    }
+}
+
+extension View {
+    func directionDetailGroup(_ index: Int) -> some View { modifier(DirectionDetailEntrance(index: index)) }
+    func directionDetailReveal() -> some View { modifier(DirectionDetailEntrance(index: 0, reveal: true)) }
 }

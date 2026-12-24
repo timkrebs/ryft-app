@@ -8,7 +8,7 @@ import UIKit
 @Suite(.serialized)
 struct DirectionFocusCardTests {
     @Test(arguments: DirectionFocusMetric.allCases)
-    func opensHealthWithTheTappedMetric(metric: DirectionFocusMetric) async throws {
+    func opensTemporaryDetailWithoutChangingThePersonalFocus(metric: DirectionFocusMetric) async throws {
         let rig = DirectionLiveHostedTests.Rig(online: false)
         var profile = MockData.user
         profile.goal = .health
@@ -24,10 +24,17 @@ struct DirectionFocusCardTests {
             #expect(tile.label.contains("Based on your goals"))
             #expect(tile.frame.height >= 109 && tile.frame.width >= 320)
             try #require(tile.activate())
-            let title = DirectionUnwiredNotice.localized(metric.rawValue, locale: Locale(identifier: "en_US"))
-            try await window.wait("Health with the requested focus") {
-                rig.state.selectedTab == DirectionTab.health.appTab && window.nodes().contains { $0.isSelected && $0.label.contains(title) }
+            try await window.wait("Detail with the requested focus") {
+                window.nodes().contains { $0.isSelected && $0.identifier == "direction.focus.segment." + metric.rawValue }
             }
+            let other: DirectionFocusMetric = metric == .hrv ? .sleep : .hrv
+            let segment = try #require(window.nodes().first { $0.identifier == "direction.focus.segment." + other.rawValue })
+            try #require(segment.activate())
+            try await window.wait("Local selection") {
+                window.nodes().contains { $0.isSelected && $0.identifier == "direction.focus.segment." + other.rawValue }
+            }
+            #expect(rig.state.selectedTab == .today)
+            #expect(rig.state.user?.focusMetrics == profile.focusMetrics)
         }
     }
 

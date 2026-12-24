@@ -14,9 +14,8 @@ struct DirectionToday: View {
     #if DEBUG
     @Environment(\.companionSample) private var companion
     @Environment(\.companionDay) private var companionDay
-    @State private var companionPresented = false
     #endif
-    static let strainRoute: DirectionRoute = .trainLoad
+    static let strainRoute: DirectionRoute = .strainDetail
 
     @Environment(\.locale) private var locale
     @Environment(\.directionOpen) private var open
@@ -40,7 +39,7 @@ struct DirectionToday: View {
     private let noNight: DirectionNoNightDay?
 
     init(data: DirectionTodayData, states: DirectionStateData, state: DirectionScreenState, showsAnnouncement: Bool = false,
-         actions: DirectionTodayActions = DirectionTodayActions()) {
+         openFocus: ((DirectionFocusMetric) -> Void)? = nil, actions: DirectionTodayActions = DirectionTodayActions()) {
         self.data = data
         self.states = states
         self.state = state
@@ -50,7 +49,7 @@ struct DirectionToday: View {
         readStatus = nil
         catchUp = nil
         showsEffort = false
-        openFocus = nil
+        self.openFocus = openFocus
         closeWelcome = nil
         isVisible = true
         noNight = nil
@@ -142,12 +141,6 @@ struct DirectionToday: View {
             .transaction(value: isVisible) { $0.animation = nil }
             .animation(reduceMotion ? nil : (isVisible ? welcomeAnimation : nil), value: showsWelcome)
         }
-        #if DEBUG
-        // The illustration disappears in Text Only and Off. Keep its editor on the stable page.
-        .sheet(isPresented: $companionPresented) {
-            if let companion { CompanionPanel(sample: companion).directionPresented() }
-        }
-        #endif
     }
 
     @ViewBuilder private var liveBriefing: some View {
@@ -209,9 +202,10 @@ struct DirectionToday: View {
             interrupted: noNight != nil || data.noNight != nil || data.calibration != nil || data.measurementDayCaption != nil
                 || catchUp != nil || closeWelcome != nil || showsAnnouncement || companionDay.interrupted || data.recoverySource != nil
         ) {
-            CompanionDayBrief(data: data, kind: kind, level: companion.wrappedValue.level, motion: companion.wrappedValue.motion,
-                              visible: isVisible && !backdrop && !companionPresented, details: { companionPresented = true },
-                              progress: { companionPresented = true })
+            DirectionScoreSource(route: .companionDetail) { activate in
+                CompanionDayBrief(data: data, kind: kind, level: companion.wrappedValue.level, motion: companion.wrappedValue.motion,
+                                  visible: isVisible && !backdrop, details: activate, progress: activate)
+            }
         } else {
             standardBriefing
         }
@@ -240,9 +234,11 @@ struct DirectionToday: View {
         if let selected = selectedFocus, selected.reading.value != nil {
             let card = DirectionSignalCard(focus: selected, visible: isVisible && !backdrop, actionable: openFocus != nil)
             if let openFocus {
-                Button { openFocus(selected.metric) } label: { card.contentShape(Rectangle()) }
-                    .buttonStyle(DirectionFocusPress())
-                    .accessibilityHidden(backdrop)
+                DirectionScoreSource(route: .focusDetail(selected.metric), fallback: { openFocus(selected.metric) }) { activate in
+                    Button(action: activate) { card.contentShape(Rectangle()) }
+                        .buttonStyle(DirectionFocusPress())
+                        .accessibilityHidden(backdrop)
+                }
             } else {
                 card
             }

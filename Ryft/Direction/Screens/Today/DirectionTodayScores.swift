@@ -1,6 +1,6 @@
 import SwiftUI
 
-private extension DirectionScoreStatus {
+extension DirectionScoreStatus {
     var tint: Color {
         switch self {
         case .low, .above: DirectionColor.scoreRed

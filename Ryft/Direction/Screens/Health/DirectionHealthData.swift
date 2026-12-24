@@ -34,11 +34,14 @@ struct DirectionHealthData: Equatable {
     /// Bar heights in the 30 pt plots.
     let sleepBars: [CGFloat]
     let oxygenBars: [CGFloat]
+    let focus: DirectionFocusHistory
 
     // Explicit, since other files build it (ci-quality trap 12).
     init(hrv: Int?, hrvDelta: Int?, restingHeartRate: Int?, heartRateDelta: Int?, comparisonDays: Int, sleepScore: Int?, sleepDuration: Duration?,
          oxygenPercent: Int?, hrvMetric: String? = nil, hrvTrend: [Double?], heartRateTrend: [Double?],
-         sleepBars: [CGFloat], oxygenBars: [CGFloat], trendDays: DirectionTrendDays? = nil, sleepEstimated: Bool = false) {
+         sleepBars: [CGFloat], oxygenBars: [CGFloat], trendDays: DirectionTrendDays? = nil, sleepEstimated: Bool = false,
+         focus: DirectionFocusHistory = .init()) {
+        self.focus = focus
         self.sleepEstimated = sleepEstimated
         self.trendDays = trendDays
         self.hrv = hrv

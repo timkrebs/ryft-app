@@ -76,7 +76,7 @@ struct DirectionTodayBriefingTests {
     }
 
     @Test(arguments: [false, true])
-    func strainTileOpensTrainLoad(prototype: Bool) async throws {
+    func strainTileOpensDailyStrain(prototype: Bool) async throws {
         let data = DirectionDeviceFixtures.device.today
         let content = DirectionUnwiredContent(day: data.day, calendar: DirectionDetailFormat.utcCalendar, staleSince: nil, requestID: nil)
         let status = DirectionReadStatus(state: .device, data: content, seconds: 0) {}
@@ -93,7 +93,7 @@ struct DirectionTodayBriefingTests {
             try await window.wait("Strain is a route button") { window.nodes().contains { $0.identifier == "direction.today.strain" } }
             let strain = try #require(window.nodes().first { $0.identifier == "direction.today.strain" })
             try #require(strain.activate())
-            #expect(route == .trainLoad)
+            #expect(route == .strainDetail)
         }
     }
 }

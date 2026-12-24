@@ -88,6 +88,19 @@ struct DirectionMeasurementPages {
 
     @ViewBuilder func page(_ route: DirectionRoute) -> some View {
         switch route {
+        #if DEBUG
+        case .companionDetail:
+            if let day = data.day { CompanionDetail(data: day.today) }
+            else { DirectionUnwiredRoute(route, state: state, actions: actions) }
+        #endif
+        case .focusHRV, .focusPulse, .focusSleep, .focusOxygen:
+            DirectionFocusDetail(metric: route.focusMetric ?? .hrv, health: data.health, calendar: read.calendar, readStatus: status(.health))
+        case .strainDetail:
+            if let day = data.day {
+                DirectionStrainDetail(today: day.today, recovery: day.recovery, calendar: read.calendar, readStatus: status(.today))
+            } else {
+                DirectionDetailPage("strain", refresh: .today) { status(.today, keepsValues: false) }
+            }
         case .recoveryDetail:
             if let day = data.day {
                 DirectionRecoveryDetail(data: day.recovery, calendar: read.calendar, readStatus: status(.recoveryDetail),

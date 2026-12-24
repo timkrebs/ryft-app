@@ -44,6 +44,7 @@ struct DirectionTrainData {
     let dailyStrain: [Double?]
     let dailyMinutes: [Int?]
     let live: Bool
+    var scoreActivities: [DirectionTrainBrowserRow] = []
     var activitySection: (() -> AnyView)?
 
     init(steps: Int?, stepGoal: Int, stepPercent: Int?, activeMinutes: Int?, minuteGoal: Int, activePercent: Int?,

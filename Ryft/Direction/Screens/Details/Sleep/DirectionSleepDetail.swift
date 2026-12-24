@@ -8,6 +8,7 @@ struct DirectionSleepDetail: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    @Environment(\.directionOpen) private var open
     private let calendar: Calendar
     private let readStatus: DirectionReadStatus?
     private let dayCaption: String?
@@ -25,25 +26,23 @@ struct DirectionSleepDetail: View {
     }
 
     private func page(_ scroll: ScrollViewProxy) -> some View {
-        DirectionDetailPage("sleep", date: dayCaption ?? format.text("last_night_date", locale: locale, format.dayLabel(data.day, locale: locale, calendar: calendar)),
-                            refresh: .sleep) {
+        DirectionDetailPage("sleep", info: "detail_night_info", refresh: .sleep) {
             if let readStatus { readStatus }
-            if let bedBy = night.bedBy, let wake = night.wakeGoal {
-                DirectionBannerRow(format.text("bed_by_time", locale: locale, format.clock(bedBy)),
-                                   subtitle: format.text("recommended_for_wake_time", locale: locale, format.clock(wake)),
-                                   icon: .moon, tint: DirectionColor.sleep, tile: DirectionSurfaceMetrics.sleepTint) {}
+            DirectionSleepOverview(night: night, dateLabel: dayCaption ?? format.dayLabel(data.day, locale: locale, calendar: calendar),
+                                   awakeMinutes: night.awakeMinutes ?? data.stages.first(where: { $0.stage == .awake })?.minutes)
+            if !data.stages.isEmpty || !night.stages.isEmpty {
+                DirectionSleepPhases(data: data).id(data.day).directionDetailGroup(0)
             }
-            DirectionTodaySleep(night: night, detail: true, dayCaption: dayCaption).accessibilityIdentifier("direction.detail.sleepDetail")
+            DirectionDetailPair {
+                summary(efficiencyTile, name: "detail_night_efficiency")
+                summary(sleepDebtTile, name: "sleep_debt")
+            }.directionDetailGroup(1)
+            if night.bedBy != nil || data.hrv != nil { links.directionDetailGroup(2) }
             if night.score != nil || night.coverage != nil || night.need != nil {
                 DirectionDisclosure("sleep_explained", identifier: "direction.sleep.explain", scroll: scroll) {
                     explanation
                 }
                 .id(data.day.timeIntervalSince1970)
-            }
-            if !data.stages.isEmpty { stages }
-            DirectionDetailPair {
-                DirectionMetricTile(efficiencyTile)
-                DirectionMetricTile(sleepDebtTile)
             }
             if data.hrv != nil || data.respiratoryRate != nil {
                 DirectionDisclosure("sleep_biometrics", identifier: "direction.sleep.biometrics", scroll: scroll, isExpanded: expansion) {
@@ -103,9 +102,44 @@ struct DirectionSleepDetail: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var totalLabel: String? {
-        guard let minutes = data.inBedMinutes, minutes > 0 else { return nil }
-        return format.text("time_in_bed", locale: locale) + " · " + format.duration(minutes: minutes, locale: locale)
+    private var links: some View {
+        DirectionCard(radius: DirectionTodayMetrics.arcCorner) {
+            VStack(spacing: 0) {
+                if let bed = night.bedBy {
+                    let wake = night.wakeGoal.map { format.text("detail_night_wake", locale: locale, format.clock($0)) }
+                    DirectionSettingsRow.detailLink("detail_night_next", icon: .bed, subtitle: wake, formattedValue: format.clock(bed),
+                                                    size: typeSize) { open(.bedtime) }
+                        .accessibilityIdentifier("direction.sleep.bedtime")
+                }
+                if let hrv = data.hrv {
+                    if night.bedBy != nil { Divider().padding(.horizontal, DirectionSpacing.controlPadding) }
+                    let subtitle = format.text("detail_night_last", locale: locale)
+                    let value = format.integer(hrv, locale: locale) + " " + UnitDuration.milliseconds.symbol
+                    DirectionSettingsRow.detailLink("hrv", icon: .pulse, subtitle: subtitle, formattedValue: value,
+                                                    size: typeSize) { open(.focusDetail(.hrv)) }
+                        .accessibilityLabel(Text(String([subtitle, format.text("hrv", locale: locale), value].joined(separator: ", "))))
+                        .accessibilityIdentifier("direction.sleep.hrv")
+                }
+            }
+        }
+    }
+
+    private func summary(_ metric: DirectionDetailMetric, name: LocalizedStringKey) -> some View {
+        DirectionCard(radius: DirectionTodayMetrics.arcCorner) {
+            VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
+                Text(name, tableName: "Direction").directionText(.bodyMMedium)
+                    .accessibilityLabel(Text(metric.title, tableName: "Direction"))
+                Text(String(metric.value + (metric.unit.isEmpty ? "" : " " + metric.unit)))
+                    .directionText(.titleLarge).monospacedDigit()
+                if !metric.delta.isEmpty {
+                    Text(String(metric.delta)).directionText(.captionMedium).foregroundStyle(DirectionColor.muted)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(DirectionSpacing.cardPadding)
+            .frame(minHeight: 98, alignment: .leading)
+            .accessibilityElement(children: .combine)
+        }
     }
 
     private var efficiencyTile: DirectionDetailMetric {
@@ -122,7 +156,7 @@ struct DirectionSleepDetail: View {
     }
 
     private var sleepDebtTile: DirectionDetailMetric {
-        let debt = data.debtMinutes.map { format.duration(minutes: $0, locale: locale, includeZeroHours: true) }
+        let debt = data.debtMinutes.map { format.activityDuration(.seconds(Double($0) * 60), locale: locale) }
         let change = data.debtChange.map { ($0 < 0 ? "−" : "+") + format.duration(minutes: abs($0), locale: locale) }
         return .init(title: "sleep_debt", icon: .clock, value: debt ?? "—", unit: "", delta: comparison(change), state: .recovery,
                      numericValue: data.debtMinutes.map(Double.init))
@@ -135,27 +169,24 @@ struct DirectionSleepDetail: View {
     private func comparison(_ change: String?) -> String {
         change.map { format.text("delta_vs_days", locale: locale, $0, format.integer(data.comparisonDays, locale: locale)) } ?? ""
     }
-
-    private var stages: some View {
-        DirectionDetailCard(height: DirectionDetailMetrics.scoreHeight) {
-            DirectionDetailHeading("stages", note: totalLabel)
-                .frame(minHeight: DirectionDetailMetrics.stagesHeader, alignment: .top)
-            ForEach(data.stages.indices, id: \.self) { index in
-                let row = data.stages[index]
-                DirectionStageRow(row.stage.label, duration: format.duration(minutes: row.minutes, locale: locale),
-                                  percentage: row.percent.map { format.percent($0, locale: locale) } ?? "—",
-                                  fraction: row.bar, tint: row.stage.color,
-                                  trackDrop: DirectionDetailMetrics.stageTrackDrop, trailingPercentColumn: DirectionDetailMetrics.stagePercentColumn,
-                                  percentOutset: DirectionDetailMetrics.stagePercentOutset,
-                                  minutes: row.minutes, percent: row.percent)
-                    .frame(minHeight: DirectionDetailMetrics.stageRow)
-            }
-        }
-    }
 }
 
 #if DEBUG
 #Preview {
     DirectionSleepDetail(data: DirectionDeviceFixtures.device.sleepData).directionPresented()
+}
+
+#Preview("Estimated duration") {
+    let night = DirectionNightData(score: nil, duration: .seconds(425 * 60), bedBy: nil, ticks: [], stages: [], estimated: true, coverage: 81)
+    DirectionSleepDetail(data: .init(day: DirectionDeviceFixtures.device.day, night: night, stages: [], efficiency: nil,
+                                     efficiencyChange: nil, hrv: nil, hrvDelta: nil, respiratoryRate: nil, debtMinutes: nil,
+                                     debtChange: nil, comparisonDays: 7)).directionPresented()
+}
+
+#Preview("No night") {
+    let night = DirectionNightData(score: nil, duration: nil, bedBy: nil, ticks: [], stages: [])
+    DirectionSleepDetail(data: .init(day: DirectionDeviceFixtures.device.day, night: night, stages: [], efficiency: nil,
+                                     efficiencyChange: nil, hrv: nil, hrvDelta: nil, respiratoryRate: nil, debtMinutes: nil,
+                                     debtChange: nil, comparisonDays: 7)).directionPresented()
 }
 #endif

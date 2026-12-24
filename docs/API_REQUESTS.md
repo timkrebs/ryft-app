@@ -16,6 +16,12 @@ defines a route, wire key, grant or approved reward schedule.
   water write until D390 is available for this account, with a supported write path,
   confirmed results, retry semantics and duplicate protection. Viewing the card never
   initiates a permission prompt or grants XP.
+- **Today details (24 December).** Confirm whether XP is cumulative or relative to
+  the current level and supply matching numerator, threshold and maximum-level state.
+  The preview uses cumulative XP. The step readout reuses Train's daily steps and its
+  existing app goal. Confirm an account-specific target before describing it as personal.
+  No movement write or reward is inferred from reading these values. The sleep plan
+  continues to use the existing schedule. Water actions remain in previews and tests.
 - **Eligibility and ownership.** Specify how an unauthenticated first run learns eligibility
   without consulting the previous account's flags. Default to unavailable on missing or
   stale configuration. Define an account rollout and a kill switch separately. Keep the

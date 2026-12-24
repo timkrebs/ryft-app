@@ -14,7 +14,34 @@ struct DirectionRecoveryFixture {
                               briefingSubtitle: DirectionDetailFormat.text("a_good_day_for_a_hard_session"),
                               scoreState: DirectionDetailFormat.text("high"), change: increase, days: days, bars: bars, hrv: device.hrv,
                               hrvDelta: 6, restingHeartRate: device.health.restingHeartRate, restingDelta: -2,
-                              respiratoryRate: respiratoryRate)
+                              respiratoryRate: respiratoryRate, scores: scoreContext(device))
+    }
+    private func scoreContext(_ device: DirectionDeviceFixtures) -> DirectionScoreContext {
+        let week: [DirectionScoreDay] = [
+            .init(recovery: 61, strain: 8.1, target: 9...12, hrv: 64, pulse: 55),
+            .init(recovery: 72, strain: 13.6, target: 11...14, hrv: 58, pulse: 57),
+            .init(recovery: 65, strain: 17.0, target: 10...13, hrv: 66, pulse: 54),
+            .init(recovery: 84, strain: 10.1, target: 10...15, hrv: 57, pulse: 55),
+            .init(recovery: 77, strain: 16.4, target: 12...16, hrv: 67, pulse: 55),
+            .init(recovery: device.recovery - increase, strain: 11.2, target: 9.7...13.7, hrv: 61, pulse: 54),
+            .init(recovery: device.recovery, strain: device.today.strain, target: device.today.strainTarget,
+                  hrv: Double(device.hrv), pulse: Double(device.health.restingHeartRate)),
+        ]
+        let rows = device.trainData.activities.map { row in
+            let link = DirectionTrainBrowserLink { _ in
+                let minutes = row.strength ? device.workoutMinutes : device.train.runMinutes
+                let duration = DirectionTrainDetail.Metric(id: "duration", label: DirectionDetailFormat.text("workout_duration"),
+                                                           value: DirectionDetailFormat.integer(minutes, locale: .current), unit: UnitDuration.minutes.symbol)
+                let more = row.strength
+                    ? DirectionTrainDetail.Metric(id: "sets", label: DirectionDetailFormat.text("total_sets"), value: "12")
+                    : DirectionTrainDetail.Metric(id: "distance", label: DirectionDetailFormat.text("workout_distance"),
+                                                  value: DirectionDetailFormat.decimal(device.train.runDistance, locale: .current),
+                                                  unit: UnitLength.kilometers.symbol)
+                return AnyView(DirectionTrainDetail(prefix: "strainActivity", title: row.title, subtitle: row.detail, metrics: [duration, more]))
+            }
+            return DirectionTrainBrowserRow(row: row, destination: link)
+        }
+        return DirectionScoreContext(week: week, night: device.night, activeMinutes: device.train.activeMinutes, energy: 386, activities: rows)
     }
 }
 

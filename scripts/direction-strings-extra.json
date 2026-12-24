@@ -3007,6 +3007,350 @@
     "arc_strain_value": {
       "en": "%@ out of 21",
       "de": "%@ von 21"
+    },
+    "companion_detail_title": {
+      "en": "My companion",
+      "de": "Mein Begleiter"
+    },
+    "companion_detail_info": {
+      "en": "Your companion is optional. You can switch characters or turn off the illustration at any time. The levels and XP shown here are sample values. Viewing a form does not change your progress.",
+      "de": "Dein Begleiter ist freiwillig. Du kannst die Figur jederzeit wechseln oder ausblenden. Level und XP sind hier Beispielwerte. Die Formvorschau verändert deinen Fortschritt nicht."
+    },
+    "companion_detail_your": {
+      "en": "Your companion",
+      "de": "Dein Begleiter"
+    },
+    "companion_detail_change": {
+      "en": "Switch",
+      "de": "Wechseln"
+    },
+    "companion_detail_max": {
+      "en": "Highest level",
+      "de": "Höchste Stufe"
+    },
+    "companion_detail_xp": {
+      "en": "%1$lld / %2$lld XP",
+      "de": "%1$lld / %2$lld XP"
+    },
+    "companion_detail_goals": {
+      "en": "Daily goals together",
+      "de": "Gemeinsame Tagesziele"
+    },
+    "companion_detail_water": {
+      "en": "Water",
+      "de": "Wasser"
+    },
+    "companion_detail_liters": {
+      "en": "%1$@ L of %2$@ L",
+      "de": "%1$@ l von %2$@ l"
+    },
+    "companion_detail_add": {
+      "en": "+ 250 ml",
+      "de": "+ 250 ml"
+    },
+    "companion_detail_undo": {
+      "en": "Undo",
+      "de": "Rückgängig"
+    },
+    "companion_detail_failed": {
+      "en": "Couldn’t save. Try again.",
+      "de": "Speichern fehlgeschlagen. Versuche es erneut."
+    },
+    "companion_detail_move": {
+      "en": "Movement",
+      "de": "Bewegung"
+    },
+    "companion_detail_steps": {
+      "en": "%1$@ of %2$@ steps",
+      "de": "%1$@ von %2$@ Schritten"
+    },
+    "companion_detail_bed": {
+      "en": "Bedtime",
+      "de": "Schlafenszeit"
+    },
+    "companion_detail_tonight": {
+      "en": "Tonight",
+      "de": "Heute Abend"
+    },
+    "companion_detail_forms": {
+      "en": "Evolution",
+      "de": "Entwicklung"
+    },
+    "companion_detail_view": {
+      "en": "View forms",
+      "de": "Formen ansehen"
+    },
+    "companion_detail_level": {
+      "en": "Lvl. %lld",
+      "de": "Lvl. %lld"
+    },
+    "companion_detail_preview": {
+      "en": "Evolution · Preview",
+      "de": "Entwicklung · Vorschau"
+    },
+    "companion_detail_available": {
+      "en": "Unlocked",
+      "de": "Freigeschaltet"
+    },
+    "companion_detail_locked": {
+      "en": "Preview",
+      "de": "Vorschau"
+    },
+    "companion_detail_next": {
+      "en": "Next form",
+      "de": "Nächste Form"
+    },
+    "companion_detail_done": {
+      "en": "Done",
+      "de": "Fertig"
+    },
+    "companion_detail_zip": {
+      "en": "energetic",
+      "de": "dynamisch"
+    },
+    "companion_detail_zip_1": {
+      "en": "Breeze",
+      "de": "Brise"
+    },
+    "companion_detail_zip_5": {
+      "en": "Wind ribbons",
+      "de": "Windbänder"
+    },
+    "companion_detail_zip_10": {
+      "en": "Sprint band",
+      "de": "Sprintband"
+    },
+    "companion_detail_zip_20": {
+      "en": "Wind crest",
+      "de": "Windkamm"
+    },
+    "companion_detail_zip_30": {
+      "en": "Lightning wind",
+      "de": "Blitzwind"
+    },
+    "companion_detail_pli": {
+      "en": "attentive",
+      "de": "aufmerksam"
+    },
+    "companion_detail_pli_1": {
+      "en": "Drop",
+      "de": "Tropfen"
+    },
+    "companion_detail_pli_5": {
+      "en": "Curl",
+      "de": "Locke"
+    },
+    "companion_detail_pli_10": {
+      "en": "Headband",
+      "de": "Stirnband"
+    },
+    "companion_detail_pli_20": {
+      "en": "Wave crown",
+      "de": "Wellenkrone"
+    },
+    "companion_detail_pli_30": {
+      "en": "Wave scarf",
+      "de": "Wellenschal"
+    },
+    "companion_detail_loop": {
+      "en": "persistent",
+      "de": "ausdauernd"
+    },
+    "companion_detail_loop_1": {
+      "en": "Circle",
+      "de": "Runde"
+    },
+    "companion_detail_loop_5": {
+      "en": "Running track",
+      "de": "Laufbahn"
+    },
+    "companion_detail_loop_10": {
+      "en": "Double track",
+      "de": "Doppelspur"
+    },
+    "companion_detail_loop_20": {
+      "en": "Finish ribbon",
+      "de": "Zielband"
+    },
+    "companion_detail_loop_30": {
+      "en": "Laurel",
+      "de": "Lorbeer"
+    },
+    "companion_detail_bloc": {
+      "en": "determined",
+      "de": "entschlossen"
+    },
+    "companion_detail_bloc_1": {
+      "en": "Pebble",
+      "de": "Kiesel"
+    },
+    "companion_detail_bloc_5": {
+      "en": "Rock",
+      "de": "Fels"
+    },
+    "companion_detail_bloc_10": {
+      "en": "Strength belt",
+      "de": "Kraftgürtel"
+    },
+    "companion_detail_bloc_20": {
+      "en": "Summit",
+      "de": "Gipfel"
+    },
+    "companion_detail_bloc_30": {
+      "en": "Massif",
+      "de": "Massiv"
+    },
+    "companion_detail_moa": {
+      "en": "relaxed",
+      "de": "gelassen"
+    },
+    "companion_detail_moa_1": {
+      "en": "Little cloud",
+      "de": "Wölkchen"
+    },
+    "companion_detail_moa_5": {
+      "en": "Cloud",
+      "de": "Wolke"
+    },
+    "companion_detail_moa_10": {
+      "en": "Sleep mask",
+      "de": "Schlafmaske"
+    },
+    "companion_detail_moa_20": {
+      "en": "Whirl",
+      "de": "Wirbel"
+    },
+    "companion_detail_moa_30": {
+      "en": "Moonlight",
+      "de": "Mondlicht"
+    },
+    "companion_detail_pip": {
+      "en": "cheerful",
+      "de": "fröhlich"
+    },
+    "companion_detail_pip_1": {
+      "en": "Spark",
+      "de": "Funke"
+    },
+    "companion_detail_pip_5": {
+      "en": "Star",
+      "de": "Stern"
+    },
+    "companion_detail_pip_10": {
+      "en": "Light band",
+      "de": "Leuchtband"
+    },
+    "companion_detail_pip_20": {
+      "en": "Double star",
+      "de": "Doppelstern"
+    },
+    "companion_detail_pip_30": {
+      "en": "Supernova",
+      "de": "Supernova"
+    },
+    "focus_hrv_name": {
+      "en": "Heart rate variability",
+      "de": "Herzfrequenzvariabilität"
+    },
+    "focus_hrv_info": {
+      "en": "HRV measures how much the time between heartbeats varies. The comparison uses the same HRV method across days.",
+      "de": "Die HRV beschreibt, wie unterschiedlich die Abstände zwischen Herzschlägen sind. Der Vergleich nutzt für alle Tage dieselbe HRV-Methode."
+    },
+    "focus_pulse_info": {
+      "en": "Your resting heart rate is shown in beats per minute. The change is also in beats per minute.",
+      "de": "Der Ruhepuls wird in Schlägen pro Minute angezeigt. Auch die Veränderung ist in Schlägen pro Minute angegeben."
+    },
+    "focus_oxygen_info": {
+      "en": "Blood oxygen shows the oxygen saturation reported by your device. Each point represents a recorded daily value.",
+      "de": "Der Wert zeigt die vom Gerät gemeldete Sauerstoffsättigung. Jeder Punkt steht für einen erfassten Tageswert."
+    },
+    "focus_sleep_info": {
+      "en": "The chart shows sleep duration. The percentage tells you how much of your sleep need you met.",
+      "de": "Die Kurve zeigt die Schlafdauer. Der Prozentwert gibt an, wie viel deines Schlafbedarfs gedeckt ist."
+    },
+    "focus_comparison": {
+      "en": "Your comparison",
+      "de": "Dein Vergleich"
+    },
+    "focus_comparison_values": {
+      "en": "Today’s reading was %1$@. The average of available readings over the previous %2$@ days was %3$@.",
+      "de": "Dein Wert liegt heute bei %1$@. Die verfügbaren Messwerte der %2$@ Tage davor lagen im Schnitt bei %3$@."
+    },
+    "focus_comparison_day": {
+      "en": "Today’s reading was %1$@. Yesterday’s was %2$@.",
+      "de": "Dein Wert liegt heute bei %1$@. Gestern waren es %2$@."
+    },
+    "detail_night_info": {
+      "en": "The percentage shows how much of your sleep need you met. Select a sleep stage to see its share of recorded time, including awake time. Gaps have no stage data.",
+      "de": "Der Prozentwert zeigt, wie viel deines Schlafbedarfs gedeckt ist. Tippe auf eine Schlafphase, um ihren Anteil an der erfassten Zeit einschließlich Wachzeit zu sehen. Für Lücken liegen keine Phasendaten vor."
+    },
+    "detail_night_last": {
+      "en": "Last night",
+      "de": "Letzte Nacht"
+    },
+    "detail_night_next": {
+      "en": "Bedtime tonight",
+      "de": "Heute ins Bett"
+    },
+    "detail_night_wake": {
+      "en": "Planned wake-up · %@",
+      "de": "Geplantes Aufstehen · %@"
+    },
+    "detail_night_phases": {
+      "en": "Sleep stages",
+      "de": "Schlafphasen"
+    },
+    "detail_night_time": {
+      "en": "%@ in bed",
+      "de": "%@ im Bett"
+    },
+    "detail_night_share": {
+      "en": "%@ of recorded time including awake time",
+      "de": "%@ der erfassten Zeit einschließlich Wachzeit"
+    },
+    "detail_night_asleep": {
+      "en": "%@ asleep",
+      "de": "%@ geschlafen"
+    },
+    "detail_night_efficiency": {
+      "en": "Sleep efficiency",
+      "de": "Schlafeffizienz"
+    },
+    "score_recovery_info": {
+      "en": "Recovery compares your nightly readings with your personal baseline. A check-in can give you an estimate when no wearable reading is available.",
+      "de": "Für die Erholung vergleicht RYFT deine Nachtwerte mit deinem persönlichen Basiswert. Fehlen Messwerte deiner Uhr, kann ein Check-in eine Schätzung liefern."
+    },
+    "score_strain_info": {
+      "en": "Daily strain runs from 0 to 21. The outline shows your personal target for that day, when available. Weekly training load is a separate measure.",
+      "de": "Die Tagesbelastung reicht von 0 bis 21. Der Rahmen zeigt deinen persönlichen Zielbereich für diesen Tag, sofern verfügbar. Die wöchentliche Trainingsbelastung ist ein eigener Wert."
+    },
+    "score_body": {
+      "en": "Your body metrics",
+      "de": "Deine Körperwerte"
+    },
+    "score_training": {
+      "en": "Your training",
+      "de": "Dein Training"
+    },
+    "score_change": {
+      "en": "%@ percentage points vs. yesterday",
+      "de": "%@ Prozentpunkte gegenüber gestern"
+    },
+    "score_change_one": {
+      "en": "%@ percentage point vs. yesterday",
+      "de": "%@ Prozentpunkt gegenüber gestern"
+    },
+    "score_no_day": {
+      "en": "No reading",
+      "de": "Kein Messwert"
+    },
+    "score_unchanged": {
+      "en": "Unchanged from yesterday",
+      "de": "Wie gestern"
+    },
+    "score_weekly": {
+      "en": "Weekly training load",
+      "de": "Wöchentliche Trainingsbelastung"
     }
   }
 }
