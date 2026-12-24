@@ -105,7 +105,7 @@ struct DirectionSignalCard: View {
 
     private func quantity(_ value: String, unit: String?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Metrics.numberGap) {
-            Text(styledValue(value))
+            Text(value, format: SignalReadingStyle(oxygen: focus.metric == .spo2, unitSize: unitSize, locale: locale))
                 .font(DirectionTextStyle.scoreM.font(scaledSize: numberSize))
                 .tracking(Metrics.tracking)
             if let unit { Text(String(unit)).directionText(.bodyLMedium) }
@@ -113,15 +113,21 @@ struct DirectionSignalCard: View {
     }
 
     // Retain Health's complete localized value and spacing. Only style the unit glyph.
-    private func styledValue(_ value: String) -> AttributedString {
-        var text = AttributedString(value)
-        guard focus.metric == .spo2 else { return text }
-        let formatter = NumberFormatter()
-        formatter.locale = locale
-        if let symbol = formatter.percentSymbol, let unit = text.range(of: symbol) {
-            text[unit].font = DirectionTextStyle.bodyLMedium.font(scaledSize: unitSize)
+    private struct SignalReadingStyle: FormatStyle {
+        let oxygen: Bool
+        let unitSize: CGFloat
+        let locale: Locale
+
+        func format(_ value: String) -> AttributedString {
+            var text = AttributedString(value)
+            guard oxygen else { return text }
+            let formatter = NumberFormatter()
+            formatter.locale = locale
+            if let symbol = formatter.percentSymbol, let unit = text.range(of: symbol) {
+                text[unit].font = DirectionTextStyle.bodyLMedium.font(scaledSize: unitSize)
+            }
+            return text
         }
-        return text
     }
 
     private func comparison(spoken: Bool) -> (change: String, period: String)? {
