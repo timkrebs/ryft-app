@@ -48,7 +48,8 @@ struct DirectionLiveFuelTests {
         #expect(grouped[.breakfast]?.kcal == 312)
         #expect(grouped[.other]?.count == 1)
         #expect(grouped[.lunch]?.count == 1 && grouped[.lunch]?.kcal == nil)
-        #expect(grouped[.snack]?.count == 0)
+        let snackCount = try #require(grouped[.snack]?.count)
+        #expect(snackCount == 0)
         let row = Model.mealRow(meals[0], locale: Locale(identifier: "de_DE"))
         #expect(row.items.count == 2 && row.items[0].contains("150 g") && row.energy.contains("156"))
     }
