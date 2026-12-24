@@ -17,6 +17,7 @@ extension View {
 /// The three journal roots share this layout in the scroll view and behind the glass.
 struct DirectionTabPage<Content: View>: View {
     private let status: DirectionSyncStatus?
+    @Environment(\.healthNavigation) private var navigation
     private let tab: DirectionTab
     @Environment(\.directionSyncHeader) private var syncHeader
     @Environment(\.locale) private var locale
@@ -24,13 +25,15 @@ struct DirectionTabPage<Content: View>: View {
     private let day: Date
     private let calendar: Calendar
     private let catchUp: DirectionCatchUpData?
+    private let showsWeek: Bool
     private let content: Content
 
     /// - Parameters:
     ///   - day: the calendar day under the wordmark, unless a prototype status replaces it.
     ///   - catchUp: the banner outside the live shell; inside it the shell's sync state owns the banner.
     init(_ tab: DirectionTab, day: Date, calendar: Calendar = DirectionDetailFormat.utcCalendar,
-         status: DirectionSyncStatus? = nil, catchUp: DirectionCatchUpData? = nil, @ViewBuilder content: () -> Content) {
+         showsWeek: Bool = false, status: DirectionSyncStatus? = nil, catchUp: DirectionCatchUpData? = nil, @ViewBuilder content: () -> Content) {
+        self.showsWeek = showsWeek
         self.status = status
         self.tab = tab
         self.day = day
@@ -41,8 +44,26 @@ struct DirectionTabPage<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            if tab != .fuel { DirectionSyncBannerSlot(fallback: catchUp) }
+            if tab == .health, let navigation, showsWeek {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(String(DirectionDetailFormat.dayLabel(day, locale: locale, calendar: calendar)))
+                            .directionText(.label).foregroundStyle(DirectionColor.muted)
+                        tab.label.directionText(.titleScreen).accessibilityAddTraits(.isHeader).directionRefreshAccessibilityAction()
+                    }
+                    Spacer()
+                    Button { navigation.week.wrappedValue = true } label: {
+                        DirectionIconView(.calendar).frame(width: 44, height: 44).background(DirectionColor.pure, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("health_my_week", tableName: "Direction"))
+                    .accessibilityIdentifier("direction.health.calendar")
+                }.padding(.vertical, 9)
+            } else { header }
+            if tab != .fuel {
+                DirectionSyncBannerSlot(fallback: catchUp)
+                    .accessibilityHidden(tab == .health && navigation?.active == false)
+            }
             content
         }
         .foregroundStyle(DirectionColor.carbon)

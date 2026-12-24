@@ -4,20 +4,22 @@ struct DirectionFocusPlot: View {
     private typealias Format = DirectionDetailFormat
     let metric: DirectionFocusMetric
     let series: DirectionTrendSeries
-    @State private var selection: Date?
+    @Binding var selection: Date?
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
     private var motion = DirectionInteractionMotion()
     private var reduceMotion: Bool { motion.reduceMotion }
     private var selected: Int {
-        series.indices.first { series.days.dates[$0] == selection } ?? series.indices.last ?? 0
+        series.days.dates.firstIndex { $0 == selection } ?? series.days.dates.indices.last ?? 0
     }
 
     private func label(_ index: Int) -> String {
-        guard let value = series.values[index], let integer = Int(exactly: value.rounded()) else { return "" }
         let calendar = series.days.calendar
         let format = Date.FormatStyle(date: .omitted, time: .omitted, locale: locale, calendar: calendar, timeZone: calendar.timeZone)
         let date = series.days.dates[index].formatted(format.month(.abbreviated).day())
+        guard let value = series.values[index], let integer = Int(exactly: value.rounded()) else {
+            return date + " · " + Format.text("health_missing", locale: locale)
+        }
         let reading: String = switch metric {
         case .hrv: Format.integer(integer, locale: locale) + " " + UnitDuration.milliseconds.symbol
         case .rhr: Format.text("heart_rate_bpm", locale: locale, Format.integer(integer, locale: locale))
@@ -70,9 +72,7 @@ struct DirectionFocusPlot: View {
                             .background(index == selected ? DirectionColor.volt : .clear, in: RoundedRectangle(cornerRadius: 12))
                             .contentShape(Rectangle())
                     }
-                    .disabled(!series.indices.contains(index))
                     .buttonStyle(.plain)
-                    .accessibilityHidden(!series.indices.contains(index))
                     .accessibilityLabel(Text(String(label(index))))
                     .accessibilityAddTraits(index == selected ? .isSelected : [])
                     .accessibilityIdentifier("direction.focus.day." + String(index))
@@ -82,7 +82,7 @@ struct DirectionFocusPlot: View {
     }
 
     private func select(_ index: Int) {
-        guard series.indices.contains(index) else { return }
+        guard series.values.indices.contains(index) else { return }
         withAnimation(reduceMotion ? nil : DirectionMotion.select) { selection = series.days.dates[index] }
     }
 
@@ -130,7 +130,7 @@ struct DirectionFocusPlot: View {
 #if DEBUG
 #Preview("Sleep trend") {
     if let series = DirectionFocusDetail.sample.focusSeries(.sleep) {
-        DirectionFocusPlot(metric: .sleep, series: series).directionPresented()
+        DirectionFocusPlot(metric: .sleep, series: series, selection: .constant(nil)).directionPresented()
     }
 }
 #endif

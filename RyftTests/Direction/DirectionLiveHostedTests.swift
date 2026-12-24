@@ -3168,11 +3168,10 @@ struct DirectionLiveHostedTests {
         let offline = "Offline"
         let tabs = DirectionLiveTabs().directionPresented().environment(\.locale, locale)
         try await rig.withWindow(tabs) { window in
-            // Tabs the shell keeps alive off screen carry their own banner, and the shell's tree lists the visible page's
-            // banner twice at one place (since package C up to a point apart horizontally); a second indicator would sit
-            // at a second place, so the key is the banner's row.
+            // The Health header now has a different height. Count exposed banners on the active tab,
+            // excluding retained, accessibility-hidden stacks. The same row can occur twice in the tree.
             @MainActor func banners() -> [String] {
-                let visible = window.nodes().filter {
+                let visible = window.nodes(exposedOnly: true).filter {
                     $0.identifier == DirectionCatchUpBanner.identifier && window.window.bounds.intersects($0.frame)
                 }
                 return Dictionary(visible.map { (Int($0.frame.minY.rounded()), $0.label) }, uniquingKeysWith: { first, _ in first })

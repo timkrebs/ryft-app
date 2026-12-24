@@ -57,7 +57,9 @@ struct DirectionTrendInspection: View {
     let unit: String
     let variant: String?
 
-    private var size: CGSize { DirectionInstrumentMetrics.trendSize }
+    var plotWidth: CGFloat = DirectionInstrumentMetrics.trendSize.width
+
+    private var size: CGSize { CGSize(width: plotWidth, height: DirectionInstrumentMetrics.trendSize.height) }
 
     var body: some View {
         DirectionTrendTouch { event in
@@ -72,7 +74,7 @@ struct DirectionTrendInspection: View {
             if let selected {
                 let inset = DirectionInstrumentMetrics.trendInset
                 let pitch = (size.width - 2 * inset) / CGFloat(max(1, series.values.count - 1))
-                Rectangle().fill(DirectionColor.carbon).frame(width: 1, height: size.height)
+                Rectangle().fill(metric.healthTint).frame(width: 1, height: size.height)
                     .offset(x: inset + CGFloat(selected) * pitch - size.width / 2)
                     .allowsHitTesting(false)
                 Text(String(series.label(selected, unit: unit, locale: locale)))
@@ -116,7 +118,7 @@ struct DirectionTrendInspection: View {
     }
 
     private func select(_ x: CGFloat, release: Bool) {
-        let next = series.index(at: x, width: size.width)
+        let next = series.index(at: x, width: plotWidth)
         if !quiet, next != nil, next != selected { tick += 1 }
         selected = next
         dismissal = release && next != nil ? UUID() : nil
