@@ -5415,6 +5415,1038 @@
     "race_week_day_6": {
       "en": "Sun",
       "de": "So"
+    },
+    "pantry_chat_intro": {
+      "en": "Hi! Your race is on 28 February. What should your menu make easier day to day?",
+      "de": "Hi! Am 28. Februar steht dein Lauf an. Was soll dein Menü im Alltag leichter machen?"
+    },
+    "pantry_chat_ai": {
+      "en": "AI coach",
+      "de": "KI-Coach"
+    },
+    "pantry_chat_role": {
+      "en": "Nutrition coach",
+      "de": "Ernährungscoach"
+    },
+    "pantry_chat_name": {
+      "en": "%@ · AI coach",
+      "de": "%@ · KI-Coach"
+    },
+    "pantry_chat_tag": {
+      "en": "%@ · Nutrition coach",
+      "de": "%@ · Ernährungscoach"
+    },
+    "pantry_chat_title": {
+      "en": "Your menu\nfor race day",
+      "de": "Dein Menü\nzum Lauf"
+    },
+    "pantry_chat_goal_0": {
+      "en": "5 km · under 25 min",
+      "de": "5 km · unter 25 Min."
+    },
+    "pantry_chat_goal_1": {
+      "en": "10 km · under 50 min",
+      "de": "10 km · unter 50 Min."
+    },
+    "pantry_chat_goal_2": {
+      "en": "21.1 km · under 2 hours",
+      "de": "21,1 km · unter 2 Std."
+    },
+    "pantry_chat_prompt_1": {
+      "en": "What do you like to eat? How much time would you like to spend preparing each dish?",
+      "de": "Wie isst du gern? Sag mir auch, wie lange du pro Gericht in der Küche stehen möchtest."
+    },
+    "pantry_chat_prompt_2": {
+      "en": "When do you run on Tuesdays and Thursdays? I’ll plan your meals around that time.",
+      "de": "Wann läufst du dienstags und donnerstags? Ich passe das Menü an deine Uhrzeit an."
+    },
+    "pantry_chat_prompt_3": {
+      "en": "Here’s your draft. Pick a day in the menu or open a dish to swap it.",
+      "de": "Hier ist dein Entwurf. Wähle im Menü einen Tag oder öffne ein Gericht, um es zu tauschen."
+    },
+    "pantry_chat_saved": {
+      "en": "You’ve saved your menu in this demo. You can still adjust it.",
+      "de": "Dein Menü ist in der Demo übernommen. Du kannst es jederzeit weiter anpassen."
+    },
+    "pantry_chat_new": {
+      "en": "Show latest reply",
+      "de": "Neue Antwort anzeigen"
+    },
+    "pantry_chat_apply": {
+      "en": "Apply",
+      "de": "Anwenden"
+    },
+    "pantry_chat_reject": {
+      "en": "Discard",
+      "de": "Verwerfen"
+    },
+    "pantry_chat_input": {
+      "en": "Ask about your menu …",
+      "de": "Frag nach deinem Menü …"
+    },
+    "pantry_chat_write": {
+      "en": "Message %@ …",
+      "de": "Schreib %@ deinen Wunsch …"
+    },
+    "pantry_chat_send": {
+      "en": "Send message",
+      "de": "Nachricht senden"
+    },
+    "pantry_chat_race_label": {
+      "en": "Distance · 28 February",
+      "de": "Strecke · 28. Februar"
+    },
+    "pantry_chat_race_0": {
+      "en": "5 km",
+      "de": "5 km"
+    },
+    "pantry_chat_race_1": {
+      "en": "10 km",
+      "de": "10 km"
+    },
+    "pantry_chat_race_2": {
+      "en": "21.1 km",
+      "de": "21,1 km"
+    },
+    "pantry_chat_focus_label": {
+      "en": "Your focus",
+      "de": "Dein Schwerpunkt"
+    },
+    "pantry_chat_focus_0": {
+      "en": "Easy cooking",
+      "de": "Einfach kochen"
+    },
+    "pantry_chat_focus_1": {
+      "en": "Plan for runs",
+      "de": "Läufe planen"
+    },
+    "pantry_chat_focus_2": {
+      "en": "Meal prep",
+      "de": "Vorkochen"
+    },
+    "pantry_chat_diet_label": {
+      "en": "How do you eat?",
+      "de": "Wie isst du?"
+    },
+    "pantry_chat_diet_0": {
+      "en": "Mixed",
+      "de": "Gemischt"
+    },
+    "pantry_chat_diet_1": {
+      "en": "Vegetarian",
+      "de": "Vegetarisch"
+    },
+    "pantry_chat_diet_2": {
+      "en": "Vegan",
+      "de": "Vegan"
+    },
+    "pantry_chat_quick_label": {
+      "en": "Time per dish",
+      "de": "Zeit pro Gericht"
+    },
+    "pantry_chat_quick_0": {
+      "en": "Flexible",
+      "de": "Flexibel"
+    },
+    "pantry_chat_quick_1": {
+      "en": "Max. 15 min",
+      "de": "Max. 15 Min."
+    },
+    "pantry_chat_flexible": {
+      "en": "Flexible cooking time",
+      "de": "Flexible Kochzeit"
+    },
+    "pantry_chat_meals_label": {
+      "en": "Your daily routine",
+      "de": "Dein Tagesrhythmus"
+    },
+    "pantry_chat_meals_0": {
+      "en": "3 meals",
+      "de": "3 Mahlzeiten"
+    },
+    "pantry_chat_meals_1": {
+      "en": "With a snack",
+      "de": "Mit Snack"
+    },
+    "pantry_chat_fish_label": {
+      "en": "Fish in your menu",
+      "de": "Fisch im Plan"
+    },
+    "pantry_chat_fish_0": {
+      "en": "Include fish",
+      "de": "Gerne"
+    },
+    "pantry_chat_fish_1": {
+      "en": "No fish",
+      "de": "Ohne Fisch"
+    },
+    "pantry_chat_clock_label": {
+      "en": "Tue & Thu · run start",
+      "de": "Di & Do · Laufstart"
+    },
+    "pantry_chat_clock_0": {
+      "en": "07:30",
+      "de": "07:30 Uhr"
+    },
+    "pantry_chat_clock_1": {
+      "en": "18:00",
+      "de": "18:00 Uhr"
+    },
+    "pantry_chat_sunday": {
+      "en": "The long run and the race start at %@ on Sundays.",
+      "de": "Der lange Lauf und das Rennen starten sonntags um %@ Uhr."
+    },
+    "pantry_chat_tuesday": {
+      "en": "Tuesday · %@",
+      "de": "Dienstag · %@ Uhr"
+    },
+    "pantry_chat_meal": {
+      "en": "%1$@ · %2$@",
+      "de": "%1$@ · %2$@"
+    },
+    "pantry_chat_race_day": {
+      "en": "%@ · 28 Feb",
+      "de": "%@ · 28. Feb."
+    },
+    "pantry_chat_schedule": {
+      "en": "%1$@ · Tue & Thu %2$@ · Sun %3$@",
+      "de": "%1$@ · Di & Do %2$@ · So %3$@"
+    },
+    "pantry_chat_tab_1": {
+      "en": "Weekly menu",
+      "de": "Wochenmenü"
+    },
+    "pantry_chat_tab_2": {
+      "en": "Shopping list",
+      "de": "Einkaufsliste"
+    },
+    "pantry_chat_vegan": {
+      "en": "Plan vegan meals",
+      "de": "Vegan planen"
+    },
+    "pantry_chat_vegetarian": {
+      "en": "Vegetarian",
+      "de": "Vegetarisch"
+    },
+    "pantry_chat_quick": {
+      "en": "Only 15 min",
+      "de": "Nur 15 Min."
+    },
+    "pantry_chat_morning": {
+      "en": "Morning run",
+      "de": "Lauf morgens"
+    },
+    "pantry_chat_evening": {
+      "en": "Evening run",
+      "de": "Lauf abends"
+    },
+    "pantry_chat_why": {
+      "en": "Why this way?",
+      "de": "Warum so?"
+    },
+    "pantry_chat_example": {
+      "en": "Tuesday after your run · %1$@ → %2$@",
+      "de": "Dienstag nach dem Lauf · %1$@ → %2$@"
+    },
+    "pantry_chat_hide": {
+      "en": "Hide details",
+      "de": "Details ausblenden"
+    },
+    "pantry_chat_compare": {
+      "en": "Compare both weeks",
+      "de": "Beide Wochen vergleichen"
+    },
+    "pantry_data_date_0": {
+      "en": "%1$@, January %2$d",
+      "de": "%1$@, %2$d. Januar"
+    },
+    "pantry_data_date_1": {
+      "en": "%1$@, February %2$d",
+      "de": "%1$@, %2$d. Februar"
+    },
+    "pantry_data_eve": {
+      "en": "The night before",
+      "de": "Am Vorabend"
+    },
+    "pantry_data_start": {
+      "en": "Before the start",
+      "de": "Vor dem Start"
+    },
+    "pantry_data_after": {
+      "en": "After the run",
+      "de": "Nach dem Lauf"
+    },
+    "pantry_data_before": {
+      "en": "Before the run",
+      "de": "Vor dem Lauf"
+    },
+    "pantry_data_km_0": {
+      "en": "5 km",
+      "de": "5 km"
+    },
+    "pantry_data_km_1": {
+      "en": "10 km",
+      "de": "10 km"
+    },
+    "pantry_data_km_2": {
+      "en": "21.1 km",
+      "de": "21,1 km"
+    },
+    "pantry_data_race": {
+      "en": "Race · %@",
+      "de": "Wettkampf · %@"
+    },
+    "pantry_data_night": {
+      "en": "Race eve",
+      "de": "Vorabend des Rennens"
+    },
+    "pantry_data_fast": {
+      "en": "Intervals · %d min",
+      "de": "Tempowechsel · %d Min."
+    },
+    "pantry_data_easy": {
+      "en": "Easy · %d min",
+      "de": "Locker · %d Min."
+    },
+    "pantry_data_long": {
+      "en": "Long run · %d min",
+      "de": "Langer Lauf · %d Min."
+    },
+    "pantry_data_rest": {
+      "en": "Rest day",
+      "de": "Ruhetag"
+    },
+    "pantry_data_tomorrow": {
+      "en": "Your %1$@ race is tomorrow. I planned %2$@ for tonight. You can choose a dish you already know.",
+      "de": "Morgen ist dein Rennen über %1$@. Für den Vorabend habe ich %2$@ eingeplant. Du kannst dein gewohntes Gericht wählen."
+    },
+    "pantry_data_prep": {
+      "en": "No run today. I used your cooking time and preferences. You can set aside a second serving for tomorrow.",
+      "de": "Heute steht kein Lauf an. Ich orientiere mich an deiner Kochzeit und deinen Vorlieben. Für morgen kannst du eine zweite Portion vormerken."
+    },
+    "pantry_data_off": {
+      "en": "No run today. I used your cooking time and preferences. Want to swap anything?",
+      "de": "Heute steht kein Lauf an. Ich orientiere mich an deiner Kochzeit und deinen Vorlieben. Möchtest du etwas tauschen?"
+    },
+    "pantry_data_race_start": {
+      "en": "Your race starts at %@.",
+      "de": "Dein Rennen startet um %@ Uhr."
+    },
+    "pantry_data_long_start": {
+      "en": "Your long run starts at %@.",
+      "de": "Dein langer Lauf startet um %@ Uhr."
+    },
+    "pantry_data_early": {
+      "en": "Your run comes before breakfast.",
+      "de": "Du läufst vor dem Frühstück."
+    },
+    "pantry_data_late_snack": {
+      "en": "You run at %@. I scheduled a snack before your run.",
+      "de": "Du läufst um %@ Uhr. Den Snack habe ich davor gelegt."
+    },
+    "pantry_data_late": {
+      "en": "You run at %@.",
+      "de": "Du läufst um %@ Uhr."
+    },
+    "pantry_data_next": {
+      "en": "Afterwards I planned %@.",
+      "de": "Danach gibt es %@."
+    },
+    "pantry_data_day_0": {
+      "en": "Monday",
+      "de": "Montag"
+    },
+    "pantry_data_day_1": {
+      "en": "Tuesday",
+      "de": "Dienstag"
+    },
+    "pantry_data_day_2": {
+      "en": "Wednesday",
+      "de": "Mittwoch"
+    },
+    "pantry_data_day_3": {
+      "en": "Thursday",
+      "de": "Donnerstag"
+    },
+    "pantry_data_day_4": {
+      "en": "Friday",
+      "de": "Freitag"
+    },
+    "pantry_data_day_5": {
+      "en": "Saturday",
+      "de": "Samstag"
+    },
+    "pantry_data_day_6": {
+      "en": "Sunday",
+      "de": "Sonntag"
+    },
+    "pantry_data_recipe_0": {
+      "en": "Berry porridge",
+      "de": "Beeren-Porridge"
+    },
+    "pantry_data_method_0": {
+      "en": "Bring the oats and oat milk to a boil. Slice the banana and scatter it and the berries on top.",
+      "de": "Flocken mit Haferdrink aufkochen. Banane schneiden und mit den Beeren darauf verteilen."
+    },
+    "pantry_data_recipe_1": {
+      "en": "Avocado toast",
+      "de": "Avocado-Toast"
+    },
+    "pantry_data_method_1": {
+      "en": "Toast the bread. Mash the avocado with lemon juice and spread it on the toast. Top with tomatoes.",
+      "de": "Brot toasten. Avocado mit Zitronensaft zerdrücken und mit Tomaten auf das Brot legen."
+    },
+    "pantry_data_recipe_2": {
+      "en": "Banana & berries",
+      "de": "Banane & Beeren"
+    },
+    "pantry_data_method_2": {
+      "en": "Slice the banana and serve with the rinsed berries.",
+      "de": "Banane aufschneiden und mit den gewaschenen Beeren anrichten."
+    },
+    "pantry_data_recipe_3": {
+      "en": "Salmon rice bowl",
+      "de": "Lachs-Reis-Bowl"
+    },
+    "pantry_data_method_3": {
+      "en": "Cook the rice and cook the salmon through. Serve in a bowl with cucumber, tomatoes and lemon.",
+      "de": "Reis kochen und Lachs durchgaren. Mit Gurke, Tomaten und Zitrone in eine Schüssel geben."
+    },
+    "pantry_data_recipe_4": {
+      "en": "Tofu rice bowl",
+      "de": "Tofu-Reis-Bowl"
+    },
+    "pantry_data_method_4": {
+      "en": "Prepare the rice. Dice the tofu and pan-fry it. Serve with the chopped vegetables.",
+      "de": "Reis zubereiten. Tofu würfeln und anbraten. Mit dem geschnittenen Gemüse anrichten."
+    },
+    "pantry_data_recipe_5": {
+      "en": "Tomato pasta",
+      "de": "Tomatenpasta"
+    },
+    "pantry_data_method_5": {
+      "en": "Cook the pasta. Soften the tomatoes in olive oil, then toss with the pasta and basil.",
+      "de": "Pasta kochen. Tomaten in Olivenöl dünsten und mit Basilikum unterheben."
+    },
+    "pantry_data_recipe_6": {
+      "en": "Overnight oats",
+      "de": "Overnight Oats"
+    },
+    "pantry_data_method_6": {
+      "en": "Mix the oats with oat milk and refrigerate overnight. Add the fruit in the morning.",
+      "de": "Am Vorabend Flocken mit Haferdrink verrühren und kalt stellen. Morgens Obst dazugeben."
+    },
+    "pantry_data_recipe_7": {
+      "en": "Hummus and vegetable toast",
+      "de": "Hummus-Gemüse-Brot"
+    },
+    "pantry_data_method_7": {
+      "en": "Spread hummus on the bread. Slice the cucumber and tomatoes and arrange on top.",
+      "de": "Brot mit Hummus bestreichen, Gurke und Tomaten schneiden und darauflegen."
+    },
+    "pantry_data_recipe_8": {
+      "en": "Rice with chickpeas",
+      "de": "Reis mit Kichererbsen"
+    },
+    "pantry_data_method_8": {
+      "en": "Prepare the rice and mix with drained chickpeas, tomatoes and cucumber.",
+      "de": "Reis zubereiten und mit abgetropften Kichererbsen, Tomaten und Gurke mischen."
+    },
+    "pantry_data_recipe_9": {
+      "en": "Yogurt with fruit",
+      "de": "Joghurt mit Obst"
+    },
+    "pantry_data_method_9": {
+      "en": "Slice the banana and fold it and the berries into the yogurt.",
+      "de": "Banane schneiden und zusammen mit Beeren unter den Joghurt heben."
+    },
+    "pantry_data_recipe_10": {
+      "en": "Pasta with lentils",
+      "de": "Pasta mit Linsen"
+    },
+    "pantry_data_method_10": {
+      "en": "Cook the pasta. Heat the cooked lentils with tomatoes, then toss with pasta and basil.",
+      "de": "Pasta kochen. Vorgegarte Linsen mit Tomaten erhitzen und mit Basilikum vermengen."
+    },
+    "pantry_data_recipe_11": {
+      "en": "Banana bread with berries",
+      "de": "Bananenbrot mit Beeren"
+    },
+    "pantry_data_method_11": {
+      "en": "Serve a slice with fresh berries or pack it to go.",
+      "de": "Eine Scheibe mit frischen Beeren anrichten oder für unterwegs einpacken."
+    },
+    "pantry_data_recipe_12": {
+      "en": "Soy yogurt with fruit",
+      "de": "Sojajoghurt mit Obst"
+    },
+    "pantry_data_method_12": {
+      "en": "Chop the fruit and stir it into the soy yogurt.",
+      "de": "Obst klein schneiden und unter den Sojajoghurt rühren."
+    },
+    "pantry_data_recipe_13": {
+      "en": "Vegetable and feta bowl",
+      "de": "Gemüse-Feta-Bowl"
+    },
+    "pantry_data_method_13": {
+      "en": "Prepare the rice. Dice the cucumber and tomatoes, then crumble the feta on top.",
+      "de": "Reis zubereiten. Gurke und Tomaten würfeln und Feta darüberbröseln."
+    },
+    "pantry_data_recipe_14": {
+      "en": "White bean toast",
+      "de": "Bohnen-Toast"
+    },
+    "pantry_data_method_14": {
+      "en": "Warm the beans with tomatoes and serve on toasted bread.",
+      "de": "Bohnen mit Tomaten erwärmen und auf dem gerösteten Brot verteilen."
+    },
+    "pantry_data_ingredient_0": {
+      "en": "Rolled oats",
+      "de": "Haferflocken"
+    },
+    "pantry_data_ingredient_1": {
+      "en": "Oat milk",
+      "de": "Haferdrink"
+    },
+    "pantry_data_ingredient_2": {
+      "en": "Berries",
+      "de": "Beeren"
+    },
+    "pantry_data_ingredient_3": {
+      "en": "Banana",
+      "de": "Banane"
+    },
+    "pantry_data_ingredient_4": {
+      "en": "Bread",
+      "de": "Brot"
+    },
+    "pantry_data_ingredient_5": {
+      "en": "Avocado",
+      "de": "Avocado"
+    },
+    "pantry_data_ingredient_6": {
+      "en": "Tomatoes",
+      "de": "Tomaten"
+    },
+    "pantry_data_ingredient_7": {
+      "en": "Lemon",
+      "de": "Zitrone"
+    },
+    "pantry_data_ingredient_8": {
+      "en": "Salmon",
+      "de": "Lachs"
+    },
+    "pantry_data_ingredient_9": {
+      "en": "Rice",
+      "de": "Reis"
+    },
+    "pantry_data_ingredient_10": {
+      "en": "Cucumber",
+      "de": "Gurke"
+    },
+    "pantry_data_ingredient_11": {
+      "en": "Tofu",
+      "de": "Tofu"
+    },
+    "pantry_data_ingredient_12": {
+      "en": "Quick-cook rice",
+      "de": "Schnellkochreis"
+    },
+    "pantry_data_ingredient_13": {
+      "en": "Pasta",
+      "de": "Pasta"
+    },
+    "pantry_data_ingredient_14": {
+      "en": "Basil",
+      "de": "Basilikum"
+    },
+    "pantry_data_ingredient_15": {
+      "en": "Olive oil",
+      "de": "Olivenöl"
+    },
+    "pantry_data_ingredient_16": {
+      "en": "Hummus",
+      "de": "Hummus"
+    },
+    "pantry_data_ingredient_17": {
+      "en": "Chickpeas",
+      "de": "Kichererbsen"
+    },
+    "pantry_data_ingredient_18": {
+      "en": "Plain yogurt",
+      "de": "Naturjoghurt"
+    },
+    "pantry_data_ingredient_19": {
+      "en": "Lentils",
+      "de": "Linsen"
+    },
+    "pantry_data_ingredient_20": {
+      "en": "Vegan banana bread",
+      "de": "Veganes Bananenbrot"
+    },
+    "pantry_data_ingredient_21": {
+      "en": "Soy yogurt",
+      "de": "Sojajoghurt"
+    },
+    "pantry_data_ingredient_22": {
+      "en": "Feta",
+      "de": "Feta"
+    },
+    "pantry_data_ingredient_23": {
+      "en": "White beans",
+      "de": "Weiße Bohnen"
+    },
+    "pantry_title": {
+      "en": "Plan meals",
+      "de": "Ernährungsplanung"
+    },
+    "pantry_coach": {
+      "en": "%@ · AI coach",
+      "de": "%@ · KI-Coach"
+    },
+    "pantry_demo": {
+      "en": "Nutrition · Demo",
+      "de": "Ernährung · Demo"
+    },
+    "pantry_tab_0": {
+      "en": "Chat",
+      "de": "Chat"
+    },
+    "pantry_tab_1": {
+      "en": "Weekly menu",
+      "de": "Wochenmenü"
+    },
+    "pantry_tab_2": {
+      "en": "Shopping",
+      "de": "Einkauf"
+    },
+    "pantry_step_0": {
+      "en": "Goal",
+      "de": "Ziel"
+    },
+    "pantry_step_1": {
+      "en": "Preferences",
+      "de": "Vorlieben"
+    },
+    "pantry_step_2": {
+      "en": "Training",
+      "de": "Training"
+    },
+    "pantry_step_3": {
+      "en": "Menu",
+      "de": "Menü"
+    },
+    "pantry_next_0": {
+      "en": "My preferences →",
+      "de": "Meine Vorlieben →"
+    },
+    "pantry_next_1": {
+      "en": "Match my training →",
+      "de": "Training abstimmen →"
+    },
+    "pantry_next_2": {
+      "en": "Create weekly menu →",
+      "de": "Wochenmenü erstellen →"
+    },
+    "pantry_continue": {
+      "en": "Continue with %@ →",
+      "de": "Mit %@ weiterplanen →"
+    },
+    "pantry_pending": {
+      "en": "Review suggestion",
+      "de": "Vorschlag prüfen"
+    },
+    "pantry_back": {
+      "en": "Back to weekly menu",
+      "de": "Zurück zum Wochenmenü"
+    },
+    "pantry_adopt": {
+      "en": "Confirm weekly menu",
+      "de": "Wochenmenü übernehmen"
+    },
+    "pantry_list": {
+      "en": "Open shopping list →",
+      "de": "Einkaufsliste öffnen →"
+    },
+    "pantry_replace": {
+      "en": "Replace the confirmed menu?",
+      "de": "Bestätigtes Menü ersetzen?"
+    },
+    "pantry_impact": {
+      "en": "Use the draft for both sample weeks. Workouts and your diary stay unchanged.",
+      "de": "Den Entwurf für beide Beispielwochen übernehmen. Training und Tagebuch bleiben unverändert."
+    },
+    "pantry_revert": {
+      "en": "Discard draft and return to the confirmed menu?",
+      "de": "Entwurf verwerfen und zum bestätigten Menü zurückkehren?"
+    },
+    "pantry_original": {
+      "en": "Original",
+      "de": "Original"
+    },
+    "pantry_restored": {
+      "en": "Previous menu restored.",
+      "de": "Vorheriges Menü wiederhergestellt."
+    },
+    "pantry_active_restored": {
+      "en": "Confirmed menu restored.",
+      "de": "Bestätigtes Menü wiederhergestellt."
+    },
+    "pantry_updated": {
+      "en": "Draft updated.",
+      "de": "Entwurf aktualisiert."
+    },
+    "pantry_swapped": {
+      "en": "%1$@ · %2$@ → %3$@. Shopping list updated.",
+      "de": "%1$@ · %2$@ → %3$@. Einkaufsliste aktualisiert."
+    },
+    "pantry_saved": {
+      "en": "✓ Menu confirmed in this demo",
+      "de": "✓ Menü in der Demo übernommen"
+    },
+    "pantry_built": {
+      "en": "Your two sample weeks are ready for review.",
+      "de": "Deine beiden Beispielwochen sind bereit. Prüfe das Menü und die Einkaufsliste."
+    },
+    "pantry_unsaved": {
+      "en": "No menu confirmed. Review the draft.",
+      "de": "Kein Menü bestätigt. Prüfe den Entwurf."
+    },
+    "pantry_still": {
+      "en": "The confirmed menu is unchanged.",
+      "de": "Das bestätigte Menü bleibt unverändert."
+    },
+    "pantry_error_locked": {
+      "en": "Planning is unavailable.",
+      "de": "Die Planung ist gesperrt."
+    },
+    "pantry_error_consent": {
+      "en": "Permission missing. The example was cleared.",
+      "de": "Einwilligung fehlt. Das Beispiel wurde zurückgesetzt."
+    },
+    "pantry_error_empty": {
+      "en": "No meals available for these choices.",
+      "de": "Keine Gerichte für diese Auswahl verfügbar."
+    },
+    "pantry_error_missing": {
+      "en": "No matching training calendar. This demo only covers two sample weeks.",
+      "de": "Kein passender Trainingskalender. Diese Demo enthält nur zwei Beispielwochen."
+    },
+    "pantry_error_offline": {
+      "en": "Offline. Your draft is still here.",
+      "de": "Offline. Dein Entwurf bleibt erhalten."
+    },
+    "pantry_error_timeout": {
+      "en": "Confirmation missing. Check the local version first.",
+      "de": "Bestätigung fehlt. Prüfe zuerst die lokale Version."
+    },
+    "pantry_error_conflict": {
+      "en": "The menu changed. Review it again.",
+      "de": "Das Menü hat sich geändert. Prüfe es erneut."
+    },
+    "pantry_next_error": {
+      "en": "Simulate a connection failure next time",
+      "de": "Nächsten Verbindungsfehler simulieren"
+    },
+    "pantry_restart": {
+      "en": "Restart the example",
+      "de": "Beispiel neu starten"
+    },
+    "pantry_review": {
+      "en": "Check and continue",
+      "de": "Prüfen und fortfahren"
+    },
+    "pantry_race_0": {
+      "en": "5 km under 25 min",
+      "de": "5 km unter 25 Min."
+    },
+    "pantry_race_1": {
+      "en": "10 km under 50 min",
+      "de": "10 km unter 50 Min."
+    },
+    "pantry_race_2": {
+      "en": "Half marathon under 2 hours",
+      "de": "Halbmarathon unter 2 Stunden"
+    },
+    "pantry_focus_0": {
+      "en": "Simple cooking",
+      "de": "Einfach kochen"
+    },
+    "pantry_focus_1": {
+      "en": "Plan around runs",
+      "de": "Läufe planen"
+    },
+    "pantry_focus_2": {
+      "en": "Meal prep",
+      "de": "Vorkochen"
+    },
+    "pantry_diet_0": {
+      "en": "Mixed",
+      "de": "Gemischt"
+    },
+    "pantry_diet_1": {
+      "en": "Vegetarian",
+      "de": "Vegetarisch"
+    },
+    "pantry_diet_2": {
+      "en": "Vegan",
+      "de": "Vegan"
+    },
+    "pantry_short": {
+      "en": "15 min max.",
+      "de": "Max. 15 Min."
+    },
+    "pantry_flex": {
+      "en": "Flexible",
+      "de": "Flexibel"
+    },
+    "pantry_snack": {
+      "en": "With a snack",
+      "de": "Mit Snack"
+    },
+    "pantry_three": {
+      "en": "Three meals",
+      "de": "Drei Mahlzeiten"
+    },
+    "pantry_with": {
+      "en": "With fish",
+      "de": "Mit Fisch"
+    },
+    "pantry_without": {
+      "en": "No fish",
+      "de": "Ohne Fisch"
+    },
+    "pantry_run": {
+      "en": "Tue and Thu %@ · Sun 09:00",
+      "de": "Di und Do %@ · So 09:00"
+    },
+    "pantry_count": {
+      "en": "%1$@ %2$lld× → %3$lld×",
+      "de": "%1$@ %2$lld× → %3$lld×"
+    },
+    "pantry_lost": {
+      "en": "Replaces your swap",
+      "de": "Ersetzt deinen Tausch"
+    },
+    "pantry_same": {
+      "en": "Ingredient counts unchanged.",
+      "de": "Zutaten und Häufigkeiten bleiben gleich."
+    },
+    "pantry_phase_0": {
+      "en": "Build week",
+      "de": "Aufbauwoche"
+    },
+    "pantry_phase_1": {
+      "en": "Race week",
+      "de": "Rennwoche"
+    },
+    "pantry_already": {
+      "en": "That already matches your draft.",
+      "de": "Das passt bereits zu deinem Entwurf."
+    },
+    "pantry_scope": {
+      "en": "Both sample weeks. Only the menu changes. Your workouts stay as planned.",
+      "de": "Für beide Beispielwochen. Nur das Menü ändert sich. Dein Training bleibt wie geplant."
+    },
+    "pantry_declined": {
+      "en": "Nothing changed.",
+      "de": "Alles bleibt wie bisher."
+    },
+    "pantry_limits": {
+      "en": "These examples cannot verify allergens or medical needs. Check the ingredients yourself.",
+      "de": "Die Beispiele können Allergene und medizinische Anforderungen nicht prüfen. Bitte prüfe die Zutaten selbst."
+    },
+    "pantry_clarify": {
+      "en": "What should change? Try “Morning run” or “Vegan and only 15 minutes”.",
+      "de": "Was möchtest du ändern? Versuche „Lauf morgens“ oder „Vegan und nur 15 Minuten“."
+    },
+    "pantry_menu_phase_0": {
+      "en": "Week 2 · Jan",
+      "de": "Woche 2 · Jan."
+    },
+    "pantry_menu_phase_1": {
+      "en": "Race week · Feb",
+      "de": "Rennwoche · Feb."
+    },
+    "pantry_menu_switch_0": {
+      "en": "Go to race week",
+      "de": "Zur Rennwoche"
+    },
+    "pantry_menu_switch_1": {
+      "en": "Go to build week",
+      "de": "Zur Aufbauwoche"
+    },
+    "pantry_menu_day_0": {
+      "en": "Mo",
+      "de": "Mo"
+    },
+    "pantry_menu_day_1": {
+      "en": "Tu",
+      "de": "Di"
+    },
+    "pantry_menu_day_2": {
+      "en": "We",
+      "de": "Mi"
+    },
+    "pantry_menu_day_3": {
+      "en": "Th",
+      "de": "Do"
+    },
+    "pantry_menu_day_4": {
+      "en": "Fr",
+      "de": "Fr"
+    },
+    "pantry_menu_day_5": {
+      "en": "Sa",
+      "de": "Sa"
+    },
+    "pantry_menu_day_6": {
+      "en": "Su",
+      "de": "So"
+    },
+    "pantry_menu_draft": {
+      "en": "Draft",
+      "de": "Entwurf"
+    },
+    "pantry_menu_accepted": {
+      "en": "Accepted",
+      "de": "Übernommen"
+    },
+    "pantry_menu_diet_0": {
+      "en": "Mixed",
+      "de": "Gemischt"
+    },
+    "pantry_menu_diet_1": {
+      "en": "Vegetarian",
+      "de": "Vegetarisch"
+    },
+    "pantry_menu_diet_2": {
+      "en": "Vegan",
+      "de": "Vegan"
+    },
+    "pantry_menu_nofish": {
+      "en": "Mixed, no fish",
+      "de": "Gemischt ohne Fisch"
+    },
+    "pantry_menu_quick": {
+      "en": "15 min max.",
+      "de": "max. 15 Min."
+    },
+    "pantry_menu_any": {
+      "en": "flexible cooking time",
+      "de": "flexible Kochzeit"
+    },
+    "pantry_menu_edit": {
+      "en": "Edit",
+      "de": "Anpassen"
+    },
+    "pantry_menu_slot_0": {
+      "en": "Breakfast",
+      "de": "Frühstück"
+    },
+    "pantry_menu_slot_1": {
+      "en": "Lunch",
+      "de": "Mittagessen"
+    },
+    "pantry_menu_slot_2": {
+      "en": "Snack",
+      "de": "Snack"
+    },
+    "pantry_menu_slot_3": {
+      "en": "Dinner",
+      "de": "Abendessen"
+    },
+    "pantry_menu_minutes": {
+      "en": "%1$lld min",
+      "de": "%1$lld Min."
+    },
+    "pantry_menu_clock": {
+      "en": "%1$@",
+      "de": "%1$@ Uhr"
+    },
+    "pantry_menu_ask": {
+      "en": "Ask %1$@",
+      "de": "%1$@ fragen"
+    },
+    "pantry_menu_early": {
+      "en": "Move runs to the morning",
+      "de": "Lauf auf morgens legen"
+    },
+    "pantry_menu_late": {
+      "en": "Move runs to the evening",
+      "de": "Lauf auf abends legen"
+    },
+    "pantry_menu_morning": {
+      "en": "Morning run",
+      "de": "Lauf morgens"
+    },
+    "pantry_menu_evening": {
+      "en": "Evening run",
+      "de": "Lauf abends"
+    },
+    "pantry_menu_unavailable": {
+      "en": "No matching meal for these preferences.",
+      "de": "Kein passendes Gericht für diese Vorgaben."
+    },
+    "pantry_menu_swap": {
+      "en": "Swap this dish",
+      "de": "Gericht tauschen"
+    },
+    "pantry_menu_change": {
+      "en": "I’ll only change this meal and update your shopping list.",
+      "de": "Beim Tauschen ändere ich nur diese Mahlzeit und aktualisiere die Einkaufsliste."
+    },
+    "pantry_menu_no_swap": {
+      "en": "There’s no other dish that matches your preferences for this meal.",
+      "de": "Für diese Mahlzeit passt kein weiteres Gericht zu deinen Vorgaben."
+    },
+    "pantry_menu_locked": {
+      "en": "Return to the chat to review the pending change first.",
+      "de": "Prüfe zuerst die offene Änderung im Chat."
+    },
+    "pantry_menu_empty": {
+      "en": "No ingredients planned",
+      "de": "Keine Zutaten geplant"
+    },
+    "pantry_menu_done": {
+      "en": "Shopping complete",
+      "de": "Alles eingekauft"
+    },
+    "pantry_menu_one": {
+      "en": "1 ingredient left",
+      "de": "1 Zutat offen"
+    },
+    "pantry_menu_left": {
+      "en": "%1$lld ingredients left",
+      "de": "%1$lld Zutaten offen"
+    },
+    "pantry_menu_progress": {
+      "en": "%1$lld of %2$lld checked · %3$lld meals",
+      "de": "%1$lld von %2$lld abgehakt · %3$lld Mahlzeiten"
+    },
+    "pantry_menu_explain": {
+      "en": "I group matching ingredients. The number shows how often you’ll use each one this week, not the amount to buy.",
+      "de": "Ich fasse gleiche Zutaten zusammen. Die Zahl rechts zeigt, wie oft du sie diese Woche verwendest. Die Einkaufsmenge ist noch offen."
+    },
+    "pantry_menu_check": {
+      "en": "More uses this week. Check again.",
+      "de": "Häufiger eingeplant. Bitte erneut prüfen."
+    },
+    "pantry_menu_checked": {
+      "en": "Checked",
+      "de": "Abgehakt"
+    },
+    "pantry_menu_open": {
+      "en": "Open",
+      "de": "Offen"
+    },
+    "pantry_menu_uses": {
+      "en": "Uses this week: %1$lld",
+      "de": "Verwendungen diese Woche: %1$lld"
+    },
+    "pantry_manual": {
+      "en": "Use the separate example",
+      "de": "Separates Beispiel verwenden"
     }
   }
 }

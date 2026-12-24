@@ -121,6 +121,9 @@ struct RaceWeekDetail: View {
                 Text(verbatim: summit("race_week_goal")).font(.headline)
                 Text(verbatim: draft.eventSummary).font(.subheadline)
             }.summitCard()
+            if week == 2 || week == draft.weeks {
+                PantryEntry(model: model, day: day, raceWeek: week == draft.weeks)
+            }
         }
     }
 

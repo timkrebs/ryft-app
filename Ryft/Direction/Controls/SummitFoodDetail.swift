@@ -49,6 +49,7 @@ struct SummitFoodDetail: View {
             }
             .foodPanel()
             windows
+            PantryEntry(model: model)
             HStack(spacing: 10) {
                 if model.kind != nil {
                     SummitAvatar(model: model, pose: .review, size: 38)

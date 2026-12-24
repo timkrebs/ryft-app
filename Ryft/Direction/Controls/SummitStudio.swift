@@ -117,6 +117,7 @@ struct SummitStudio: View {
                 }.summitCard()
             }
             .accessibilityIdentifier("summit.nutrition")
+            PantryEntry(model: model)
             if model.tab == 0 {
                 Button { model.select(2) } label: {
                     VStack(alignment: .leading) {

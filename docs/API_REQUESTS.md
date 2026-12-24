@@ -188,6 +188,34 @@ offer closed. The separate local example has no access to a signed-in account.
   entitlement evidence. Keep photo recognition on D370–D374 with its existing consent and draft
   lifecycle. Do not infer price comparisons from formatted StoreKit strings.
 
+### Meal planning, conversation and shopping (24 December 2026)
+
+Rechecked the platform contract through D464 against the Nutrition and Plus clients. This build
+ships photo meals only in the Plus resolver. No approved capability covers the meal planner. The
+local example has no access to a signed-in account. Please confirm the following before rollout.
+
+- **Training context.** Provide an authorized competition reference with distance, target, local
+  dates, time zone and stable scheduled session IDs including changes or cancellations. A daily
+  briefing can have a null plan. Training positions cannot identify a dated run. The available
+  NutritionTrainingGoal values do not encode 5 km, 10 km or half marathon. Never map these to
+  MARATHON. A menu timing proposal must not update /v1/coaching/feedback/{date}.
+- **Preferences.** Specify draft scope, exclusions, allergen evidence, unsatisfiable constraints
+  and persistence. No goal-profile write on entry or menu edits. Keep D381 conditional writes,
+  and distinguish an absent current key from explicit null on 412 if the profile editor is used.
+- **Conversation.** Confirm purpose-specific consent, the minimal approved meal and workout
+  context, typed proposals, scope, revision validity, cancellation, retry, retention, export and
+  deletion. Neither daily brief nor decision history authorizes chat. No transfer of photo consent.
+- **Menu.** Define versioned drafts, immutable consumed or locked slots, recipes, portions, safe
+  alternatives, changed counts and explicit conflict-aware confirmation. Require duplicate
+  protection and status reconciliation after timeout. Preserve the active plan until success.
+  Logging food requires its own confirmed diary action with actual products and portions.
+- **Shopping.** Specify stable ingredient IDs and units, compatible conversions, checked state
+  per account and week, cross-device resolution, removal and reconfirmation on increased need.
+  Recipe occurrences do not express weight or packaging.
+- **Access.** Specify feature availability, purchases, grants, expiry and access to saved content
+  separately for planning, chat and shopping. Include the approved source of the optional profile
+  companion and its confirmed stage. Keep all existing opt-in and withdrawal rules.
+
 ### Race planning and activation (24 December 2026)
 
 The D464 plan contract uses zero-based training positions within a week, not calendar weekdays.
