@@ -225,90 +225,24 @@ struct DirectionToday: View {
         }.accessibilityIdentifier("direction.today.briefing")
     }
 
-    private var focus: some View {
-        let liveFocus = states == nil ? data.focus : nil
-        let metric = liveFocus?.metric ?? .hrv
-        return DirectionCard {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("my_focus", tableName: "Direction").directionText(.cardTitle)
-                    .frame(minHeight: DirectionTodayMetrics.focusTitleSlot, alignment: .topLeading)
-                    .padding(.leading, DirectionSpacing.cardGap)
-                if states != nil || liveFocus?.basedOnGoals == true {
-                    Text("based_on_your_goals", tableName: "Direction").directionText(.small).foregroundStyle(DirectionColor.muted)
-                        .frame(minHeight: DirectionTodayMetrics.focusSubtitleSlot, alignment: .topLeading)
-                        .padding(.leading, DirectionSpacing.cardGap)
-                }
-                if let openFocus {
-                    Button { openFocus(metric) } label: { focusRow(metric, reading: liveFocus?.reading).contentShape(Rectangle()) }
-                        .buttonStyle(DirectionFocusPress())
-                        .accessibilityHidden(backdrop)
-                        .accessibilityIdentifier("direction.today.focus." + metric.rawValue)
-                } else {
-                    focusRow(metric, reading: liveFocus?.reading).accessibilityIdentifier("direction.today.focus." + metric.rawValue)
-                }
-            }
-            .padding(.horizontal, DirectionTodayMetrics.titleInset)
-            .padding(.top, DirectionSpacing.cardPadding)
-            .frame(minHeight: DirectionTodayMetrics.focusHeight, alignment: .topLeading)
-        }
-        .contentShape(Rectangle())
+    private var selectedFocus: DirectionTodayFocus? {
+        if let focus = data.focus { return focus }
+        guard states != nil, let hrv = data.hrv else { return nil }
+        let reading = DirectionHealthReading(value: DirectionDetailFormat.integer(hrv, locale: locale),
+                                             unit: UnitDuration.milliseconds.symbol)
+        return DirectionTodayFocus(metric: .hrv, reading: reading, basedOnGoals: true,
+                                   delta: data.hrvDelta, comparisonDays: data.comparisonDays)
     }
 
-    private func focusRow(_ metric: DirectionFocusMetric, reading: DirectionHealthReading?) -> some View {
-        HStack(spacing: DirectionSurfaceMetrics.tileGap) {
-            metric.icon(size: DirectionControlMetrics.circleIcon).accessibilityHidden(true)
-            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading))
-                : AnyLayout(HStackLayout(spacing: DirectionSurfaceMetrics.unitGap))
-            layout {
-                Text(metric.measurementTitle, tableName: "Direction").directionText(.bodyMStrong)
-                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-                if let reading, metric == .sleep {
-                    VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
-                        DirectionMeasurementText(value: reading.value).directionText(.cardTitle)
-                        if let quality = reading.change {
-                            Text(String(quality)).directionText(.small)
-                                .accessibilityLabel(Text(String(reading.changeLabel ?? quality)))
-                        }
-                    }
-                } else if let reading { focusMeasurement(reading) } else { hrvMeasurement }
-            }
-            if states != nil || openFocus != nil { DirectionIconView(.right).accessibilityHidden(true) }
-        }
-        .padding(.leading, DirectionSpacing.cardPadding)
-        .padding(.trailing, DirectionTodayMetrics.focusChevronInset)
-        .frame(minHeight: DirectionTodayMetrics.focusRowHeight)
-        .background(DirectionColor.cloud, in: RoundedRectangle(cornerRadius: DirectionControlMetrics.setRadius, style: .circular))
-        .accessibilityElement(children: .combine)
-    }
-
-    private func focusMeasurement(_ reading: DirectionHealthReading) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: DirectionSurfaceMetrics.unitGap) {
-            DirectionMeasurementText(value: reading.value).directionText(.cardTitle)
-            if let unit = reading.unit { Text(String(unit)).directionText(.small) }
-            if let change = reading.change {
-                HStack(spacing: DirectionControlMetrics.dotGap) {
-                    Circle().fill(DirectionColor.recovery)
-                        .frame(width: DirectionControlMetrics.dot, height: DirectionControlMetrics.dot).accessibilityHidden(true)
-                    Text(String(change)).directionText(.small)
-                        .accessibilityLabel(Text(String(reading.changeLabel ?? change)))
-                }
-            }
-        }
-    }
-
-    private var hrvMeasurement: some View {
-        HStack(alignment: .firstTextBaseline, spacing: DirectionSurfaceMetrics.unitGap) {
-            DirectionMeasurementText(value: data.hrv.map { DirectionDetailFormat.integer($0, locale: locale) },
-                                     numericValue: data.hrv.map(Double.init)).directionText(.cardTitle)
-            if data.hrv != nil { Text(String(UnitDuration.milliseconds.symbol)).directionText(.small) }
-            if let delta = data.hrvDelta {
-                HStack(spacing: DirectionControlMetrics.dotGap) {
-                    Circle().fill(DirectionColor.recovery)
-                        .frame(width: DirectionControlMetrics.dot, height: DirectionControlMetrics.dot).accessibilityHidden(true)
-                    let change = DirectionDetailFormat.percentChange(delta, locale: locale)
-                    Text(String(change)).directionText(.small)
-                        .accessibilityLabel(Text(String(DirectionDetailFormat.text("delta_vs_days", change, data.comparisonDays.formatted()))))
-                }
+    @ViewBuilder private var focus: some View {
+        if let selected = selectedFocus, selected.reading.value != nil {
+            let card = DirectionSignalCard(focus: selected, visible: isVisible && !backdrop, actionable: openFocus != nil)
+            if let openFocus {
+                Button { openFocus(selected.metric) } label: { card.contentShape(Rectangle()) }
+                    .buttonStyle(DirectionFocusPress())
+                    .accessibilityHidden(backdrop)
+            } else {
+                card
             }
         }
     }

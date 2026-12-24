@@ -10,7 +10,8 @@ enum DirectionPackageRFixtures {
         let device = DirectionDeviceFixtures.device
         let health = device.healthData
         let metric: DirectionFocusMetric = basedOnGoals ? .rhr : .hrv
-        let focus = DirectionTodayFocus(metric: metric, reading: health.reading(for: metric, locale: locale), basedOnGoals: basedOnGoals)
+        let focus = DirectionTodayFocus(metric: metric, reading: health.reading(for: metric, locale: locale), basedOnGoals: basedOnGoals,
+                                        delta: basedOnGoals ? health.heartRateDelta : health.hrvDelta, comparisonDays: health.comparisonDays)
         return DirectionTodayData(
             day: day, briefingSubtitle: DirectionDetailFormat.text("recovery_is_high_great_day_for_a_workout", locale: locale),
             recovery: device.recovery, strain: Double(device.strain), strainTarget: 12...15,
