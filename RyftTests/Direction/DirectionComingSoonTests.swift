@@ -87,7 +87,13 @@ struct DirectionComingSoonTests {
 
     @Test("Only the reviewed numeric names remain in the Direction catalog")
     func noSampleNumbersInKeys() throws {
-        let allowed: Set<String> = ["1_what_ryft_processes", "2_why", "3_your_rights", "omega_3", "resting_heart_rate_2", "spo2", "vo2_max"]
+        var allowed: Set<String> = ["1_what_ryft_processes", "2_why", "3_your_rights", "omega_3", "resting_heart_rate_2", "spo2", "vo2_max"]
+        // These are the five named artwork milestones, never live XP or sample measurements.
+        for companion in ["bloc", "loop", "moa", "pip", "pli", "zip"] {
+            for stage in [1, 5, 10, 20, 30] {
+                allowed.insert("companion_detail_\(companion)_\(stage)")
+            }
+        }
         let keys = try DirectionStringTableTests.catalogStrings().keys
         let digitKeys = Set(keys.filter { $0.contains(where: \.isNumber) })
         #expect(digitKeys == allowed, "Unexpected numeric keys: \(digitKeys.subtracting(allowed).sorted())")
