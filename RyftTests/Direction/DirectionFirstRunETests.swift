@@ -895,18 +895,31 @@ struct DirectionFirstRunETests {
         }
     }
 
-    @Test func deselectingEveryServedNotificationSkipsTheSystemPrompt() async throws {
+    @Test(arguments: [false, true])
+    func deselectingEveryServedNotificationSkipsTheSystemPrompt(refusedFirst: Bool) async throws {
         let rig = await ready(push: true)
         let notifier = try #require(rig.env.notifier as? MockNotifier)
         let preferences = rig.screens.profileNotifications
         try await rig.withWindow(DirectionLiveRoot().environment(\.locale, locale)) { window in
-            for category in preferences.switchCategories where preferences.isOn(category) {
+            let categories = preferences.switchCategories
+            try #require(categories.contains { preferences.isOn($0) })
+            for category in categories where preferences.isOn(category) {
                 try await press("notifications.category." + category.rawValue, window)
                 await Task.yield()
             }
+            if refusedFirst {
+                rig.api.faults["patchNotifications"] = .init(.status(429, retryAfter: nil))
+                try await press("notifications.continue", window)
+                try await window.wait("Refused empty selection") { preferences.draftFailure != nil }
+                #expect(rig.screens.push.showsPrimer && notifier.authorizationPrompts == 0)
+                #expect(categories.contains { rig.api.prefs.isOn($0) })
+                rig.api.faults["patchNotifications"] = nil
+            }
             try await press("notifications.continue", window)
             try await window.wait("Summary") { rig.screens.onboarding.directionMilestone == .allSet }
-            #expect(notifier.authorizationPrompts == 0 && rig.api.count("patchNotifications") == 0)
+            #expect(notifier.authorizationPrompts == 0 && !notifier.registeredForRemote)
+            #expect(rig.api.count("patchNotifications") == (refusedFirst ? 2 : 1))
+            #expect(categories.allSatisfy { !rig.api.prefs.isOn($0) && !preferences.isOn($0) })
         }
     }
 
@@ -930,7 +943,9 @@ struct DirectionFirstRunETests {
         let rig = await ready(push: true)
         let notifier = try #require(rig.env.notifier as? MockNotifier)
         try await rig.withWindow(DirectionLiveRoot().environment(\.locale, locale)) { window in
+            try await press("notifications.category.MORNING_SCORE", window)
             try await press("notifications.notNow", window)
+            #expect(rig.api.count("patchNotifications") == 0 && rig.api.prefs.isOn(.morningScore))
             #expect(!rig.screens.push.showsPrimer && notifier.authorizationPrompts == 0)
             #expect(rig.screens.onboarding.directionMilestone == .allSet)
         }

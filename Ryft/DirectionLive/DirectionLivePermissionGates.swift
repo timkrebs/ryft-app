@@ -127,21 +127,21 @@ struct DirectionLiveNotifications: View {
                 DirectionActionButton(text: anySelected ? Text("turn_on_notifications", tableName: "Direction") : DirectionGateCopy.continueTitle,
                                       fill: DirectionColor.scoreSurface, ink: DirectionColor.pure, busy: busy) {
                     guard !busy, canAnswer else { return }
-                    if !anySelected {
-                        operation.notNow(in: env, firstRun: true)
-                        return
-                    }
                     committing = true
                     Task {
                         defer { committing = false }
                         guard canAnswer else { return }
                         let saved = await preferences.applyPrimer(edits)
                         guard canAnswer else { return }
-                        guard saved, preferences.switchCategories.contains(where: { preferences.isOn($0) }) else {
+                        guard saved, preferences.switchCategories.contains(where: { preferences.isOn($0) }) == anySelected else {
                             failed = true
                             return
                         }
-                        await operation.allow(in: env, firstRun: true)
+                        if anySelected {
+                            await operation.allow(in: env, firstRun: true)
+                        } else {
+                            operation.notNow(in: env, firstRun: true)
+                        }
                     }
                 }
                 .accessibilityHint(anySelected ? Text("iOS will ask for permission next") : Text(verbatim: ""))
