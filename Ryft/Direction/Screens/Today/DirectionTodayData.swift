@@ -21,8 +21,20 @@ struct DirectionStageStart: Equatable {
     }
 }
 
-/// Last night as the sleep card draws it.
+/// The total can be available without a complete breakdown.
+struct DirectionSleepNeed: Equatable {
+    let minutes: Int
+    let parts: Parts?
+
+    struct Parts: Equatable {
+        let base, strain, debt, napCredit: Int
+    }
+}
+
 struct DirectionNightData {
+    /// Quality in points out of 100. Coverage is the percentage of sleep need met.
+    let coverage: Int?
+    let need: DirectionSleepNeed?
     let score: Int?
     let duration: Duration?
     let bedBy: DateComponents?
@@ -33,10 +45,13 @@ struct DirectionNightData {
 
     let estimated: Bool
 
-    var hasMeasurements: Bool { score != nil || duration != nil || !stages.isEmpty }
+    var hasMeasurements: Bool { score != nil || coverage != nil || duration != nil || !stages.isEmpty }
 
     init(score: Int?, duration: Duration?, bedBy: DateComponents?, ticks: [DateComponents], stages: [DirectionStageStart],
-         estimated: Bool = false, wakeGoal: DateComponents? = nil) {
+         estimated: Bool = false, wakeGoal: DateComponents? = nil,
+         coverage: Int? = nil, need: DirectionSleepNeed? = nil) {
+        self.coverage = coverage
+        self.need = need
         self.score = score
         self.duration = duration
         self.bedBy = bedBy

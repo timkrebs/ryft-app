@@ -106,6 +106,9 @@ struct DirectionDayRevision: Equatable {
     let hrv: Int?
     let restingHeartRate: Int?
     let sleepScore: Int?
+    let sleepCoverage: Int?
+    let sleepNeed: DirectionSleepNeed?
+    let sleepEstimated: Bool
     let sleepDuration: Duration?
     let sleepStages: [DirectionStageStart]
 
@@ -116,6 +119,9 @@ struct DirectionDayRevision: Equatable {
         hrv = pages.today.hrv
         restingHeartRate = pages.recovery.restingHeartRate
         sleepScore = pages.today.night.score
+        sleepCoverage = pages.today.night.coverage
+        sleepNeed = pages.today.night.need
+        sleepEstimated = pages.today.night.estimated
         sleepDuration = pages.today.night.duration
         sleepStages = pages.today.night.stages
     }

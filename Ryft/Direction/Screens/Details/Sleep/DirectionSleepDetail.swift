@@ -6,6 +6,7 @@ struct DirectionSleepDetail: View {
     private var night: DirectionNightData { data.night }
     @Environment(\.directionDetailExpanded) private var expansion
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private let calendar: Calendar
     private let readStatus: DirectionReadStatus?
@@ -24,15 +25,21 @@ struct DirectionSleepDetail: View {
     }
 
     private func page(_ scroll: ScrollViewProxy) -> some View {
-        DirectionDetailPage("sleep", date: dayCaption ?? format.text("last_night_date", format.dayLabel(data.day, locale: locale, calendar: calendar)),
+        DirectionDetailPage("sleep", date: dayCaption ?? format.text("last_night_date", locale: locale, format.dayLabel(data.day, locale: locale, calendar: calendar)),
                             refresh: .sleep) {
             if let readStatus { readStatus }
             if let bedBy = night.bedBy, let wake = night.wakeGoal {
-                DirectionBannerRow(format.text("bed_by_time", format.clock(bedBy)),
-                                   subtitle: format.text("recommended_for_wake_time", format.clock(wake)),
+                DirectionBannerRow(format.text("bed_by_time", locale: locale, format.clock(bedBy)),
+                                   subtitle: format.text("recommended_for_wake_time", locale: locale, format.clock(wake)),
                                    icon: .moon, tint: DirectionColor.sleep, tile: DirectionSurfaceMetrics.sleepTint) {}
             }
             DirectionTodaySleep(night: night, detail: true, dayCaption: dayCaption).accessibilityIdentifier("direction.detail.sleepDetail")
+            if night.score != nil || night.coverage != nil || night.need != nil {
+                DirectionDisclosure("sleep_explained", identifier: "direction.sleep.explain", scroll: scroll) {
+                    explanation
+                }
+                .id(data.day.timeIntervalSince1970)
+            }
             if !data.stages.isEmpty { stages }
             DirectionDetailPair {
                 DirectionMetricTile(efficiencyTile)
@@ -50,6 +57,50 @@ struct DirectionSleepDetail: View {
                 DirectionDetailHeading("sleep_biometrics", note: format.text("live_not_available", locale: locale), style: .label)
             }
         }
+    }
+
+    private var explanation: some View {
+        DirectionCard {
+            VStack(alignment: .leading, spacing: DirectionSpacing.cardGap) {
+                if let need = night.need {
+                    term("sleep_need", need.minutes, total: true)
+                    if let parts = need.parts {
+                        term("sleep_base_term", parts.base)
+                        term("sleep_strain_term", parts.strain, sign: "+")
+                        term("sleep_debt_term", parts.debt, sign: "+")
+                        term("sleep_nap_term", parts.napCredit, sign: "−")
+                    }
+                }
+                if let coverage = night.coverage {
+                    let value = format.percent(coverage, locale: locale)
+                    Text(String(format.text("sleep_coverage_value", locale: locale, value))).directionText(.bodyMStrong)
+                    Text("sleep_coverage_info", tableName: "Direction").directionText(.bodyM)
+                }
+                if night.score != nil {
+                    Text("sleep_quality_title", tableName: "Direction").directionText(.bodyMStrong)
+                    Text("sleep_factors", tableName: "Direction").directionText(.bodyM)
+                    Text("sleep_efficiency_info", tableName: "Direction").directionText(.bodyM)
+                    Text(data.stages.isEmpty ? "sleep_no_stages_info" : "sleep_rest_info", tableName: "Direction")
+                        .directionText(.bodyM)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(DirectionSpacing.cardPadding)
+        }
+    }
+
+    private func term(_ title: LocalizedStringKey, _ minutes: Int, sign: String = "", total: Bool = false) -> some View {
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        return layout {
+            Text(title, tableName: "Direction").directionText(total ? .cardTitle : .bodyM)
+            if !stacked { Spacer(minLength: DirectionSpacing.cardGap) }
+            let prefix = minutes == 0 ? "" : sign
+            Text(String(prefix + format.duration(minutes: minutes, locale: locale)))
+                .directionText(total ? .cardTitle : .bodyMStrong).fixedSize(horizontal: !stacked, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var totalLabel: String? {

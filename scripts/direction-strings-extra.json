@@ -1,5 +1,77 @@
 {
   "strings": {
+    "sleep_coverage_value": {
+      "en": "%@ of sleep need met",
+      "de": "%@ des Schlafbedarfs gedeckt"
+    },
+    "sleep_quality_title": {
+      "en": "Sleep quality",
+      "de": "Schlafqualität"
+    },
+    "sleep_points": {
+      "en": "%@ out of 100",
+      "de": "%@ von 100"
+    },
+    "sleep_points_unit": {
+      "en": "/100",
+      "de": "/100"
+    },
+    "sleep_quality_short": {
+      "en": "Quality %@/100",
+      "de": "Qualität %@/100"
+    },
+    "sleep_quality_estimate": {
+      "en": "Estimated quality %@/100",
+      "de": "Geschätzte Qualität %@/100"
+    },
+    "sleep_covered": {
+      "en": "Sleep need met",
+      "de": "Schlafbedarf gedeckt"
+    },
+    "sleep_explained": {
+      "en": "How RYFT scores sleep",
+      "de": "So bewertet RYFT deinen Schlaf"
+    },
+    "sleep_factors": {
+      "en": "Your sleep score combines how much of your need you met (60%), sleep efficiency (20%) and restorative sleep (20%).",
+      "de": "Deine Schlafqualität setzt sich aus gedecktem Schlafbedarf (60 %), Schlafeffizienz (20 %) und erholsamem Schlaf (20 %) zusammen."
+    },
+    "sleep_efficiency_info": {
+      "en": "Efficiency is the share of time in bed you spent asleep.",
+      "de": "Die Effizienz zeigt, wie viel deiner Zeit im Bett du geschlafen hast."
+    },
+    "sleep_rest_info": {
+      "en": "Deep and REM sleep count as restorative. This part earns full points when they make up 40% of your sleep.",
+      "de": "Tief- und REM-Schlaf zählen als erholsam. Ab einem Anteil von 40 % deiner Schlafzeit erhältst du dafür die volle Punktzahl."
+    },
+    "sleep_no_stages_info": {
+      "en": "Without sleep stages, RYFT uses the share of your sleep need met for the restorative part too.",
+      "de": "Ohne Schlafphasen nutzt RYFT auch für den erholsamen Anteil die Deckung deines Schlafbedarfs."
+    },
+    "sleep_base_term": {
+      "en": "Base need",
+      "de": "Grundbedarf"
+    },
+    "sleep_strain_term": {
+      "en": "Yesterday’s strain",
+      "de": "Belastung am Vortag"
+    },
+    "sleep_debt_term": {
+      "en": "Extra for sleep debt",
+      "de": "Zuschlag für Schlafdefizit"
+    },
+    "sleep_nap_term": {
+      "en": "Yesterday’s naps",
+      "de": "Nickerchen am Vortag"
+    },
+    "sleep_coverage_info": {
+      "en": "Time asleep divided by your need for this night, up to 100%.",
+      "de": "Schlafdauer geteilt durch deinen Bedarf für diese Nacht, bis zu 100 %."
+    },
+    "sleep_rest_title": {
+      "en": "Restorative sleep",
+      "de": "Erholsamer Schlaf"
+    },
     "disclosure_collapsed": {
       "en": "Collapsed",
       "de": "Eingeklappt"
@@ -221,18 +293,18 @@
       "comment": "pending owner wording: German draft, for the owner's review on the device"
     },
     "intro_sleep_high": {
-      "en": "High: you met or nearly met your sleep need.",
-      "de": "Hoch: Schlafbedarf fast oder ganz gedeckt.",
+      "en": "A high score can reflect enough sleep and little time awake in bed.",
+      "de": "Ein hoher Wert kann auf ausreichend Schlaf und wenig Wachzeit im Bett hinweisen.",
       "comment": "pending owner wording: German draft, for the owner's review on the device"
     },
     "intro_sleep_lead": {
-      "en": "How much of the sleep you needed you got.",
-      "de": "Wie viel deines Schlafbedarfs du gedeckt hast.",
+      "en": "RYFT rates sleep quality on a scale from 0 to 100.",
+      "de": "RYFT bewertet deine Schlafqualität auf einer Skala von 0 bis 100.",
       "comment": "pending owner wording: German draft, for the owner's review on the device"
     },
     "intro_sleep_low": {
-      "en": "Low: you fell short of your need.",
-      "de": "Niedrig: Schlafbedarf nicht gedeckt.",
+      "en": "A short night or frequent waking can lower your score.",
+      "de": "Eine kurze Nacht oder häufiges Aufwachen kann deinen Wert senken.",
       "comment": "pending owner wording: German draft, for the owner's review on the device"
     },
     "intro_sleep_weight": {

@@ -41,7 +41,7 @@ struct DirectionTodayLayoutTests {
     @Test(arguments: [DynamicTypeSize.large, .accessibility3])
     func sleepReservesItsChartArea(typeSize: DynamicTypeSize) {
         let withoutStages = DirectionNightData(score: fixture.sleepScore, duration: fixture.sleepDuration,
-                                               bedBy: fixture.bedBy, ticks: [], stages: [])
+                                               bedBy: fixture.bedBy, ticks: [], stages: [], coverage: fixture.night.coverage)
         let loaded = size(DirectionTodaySleep(night: fixture.night), width: 365, typeSize: typeSize)
         let empty = size(DirectionTodaySleep(night: withoutStages), width: 365, typeSize: typeSize)
         #expect(loaded.height == empty.height)

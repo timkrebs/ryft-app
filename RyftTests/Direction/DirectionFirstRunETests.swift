@@ -1089,7 +1089,7 @@ struct DirectionFirstRunETests {
         rig.api.recoveryStatusOverride = RecoveryStatus(date: day, source: .checkin, confidence: .high, recoveryScore: 61,
                                                        needsCheckin: false, checkin: nil, suggestedBedtime: nil, suggestedWakeTime: nil, suggestionBasis: nil)
         await rig.screens.recoveryCheckin.load()
-        rig.state.today = DayDetail(score: DailyScore(day: day, readiness: 55, strain: 10.2, sleepPerformance: 0), sleep: nil, workouts: [])
+        rig.state.today = DayDetail(score: DailyScore(day: day, readiness: 55, strain: 10.2, sleepPerformance: 77, sleepQuality: 0), sleep: nil, workouts: [])
         func values() -> DirectionIntroValues { DirectionLiveIntro.values(state: rig.state, screens: rig.screens, locale: german) }
         let input = values()
         let readiness = input.ring(for: .readiness, locale: german)

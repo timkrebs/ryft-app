@@ -154,13 +154,13 @@ struct DirectionToday: View {
         if let noNight, !data.night.hasMeasurements {
             if let duration = noNight.enteredSleep {
                 let night = DirectionNightData(score: nil, duration: duration, bedBy: data.night.bedBy, ticks: [], stages: [], estimated: true)
-                DirectionTodaySleep(night: night, prototype: false)
+                DirectionTodaySleep(night: night)
                     .directionRoute(.addSleep, id: "direction.today.sleep")
             } else {
                 DirectionTodayNoNightSleep().directionRoute(.addSleep, id: "direction.today.sleep")
             }
         } else {
-            DirectionTodaySleep(night: data.night, dayCaption: data.measurementDayCaption, prototype: states != nil,
+            DirectionTodaySleep(night: data.night, dayCaption: data.measurementDayCaption,
                                 noNight: data.noNight)
                 .directionScoreRoute(DirectionTodaySleep.route(data.noNight, night: data.night), id: "direction.today.sleep")
         }
@@ -230,7 +230,15 @@ struct DirectionToday: View {
             layout {
                 Text(metric.measurementTitle, tableName: "Direction").directionText(.bodyMStrong)
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-                if let reading { focusMeasurement(reading) } else { hrvMeasurement }
+                if let reading, metric == .sleep {
+                    VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
+                        DirectionMeasurementText(value: reading.value).directionText(.cardTitle)
+                        if let quality = reading.change {
+                            Text(String(quality)).directionText(.small)
+                                .accessibilityLabel(Text(String(reading.changeLabel ?? quality)))
+                        }
+                    }
+                } else if let reading { focusMeasurement(reading) } else { hrvMeasurement }
             }
             if states != nil || openFocus != nil { DirectionIconView(.right).accessibilityHidden(true) }
         }

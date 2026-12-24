@@ -408,7 +408,7 @@ struct DirectionLiveCatchUpTests {
     }
 
     @Test func emptySleepRendersOnlyOneMeasurementDash() throws {
-        let sleep = DirectionTodaySleep(night: todayData().night, prototype: false)
+        let sleep = DirectionTodaySleep(night: todayData().night)
         let dashWidth = idealWidth(DirectionMeasurementText(value: nil).directionText(.scoreL))
         try #require(dashWidth > 0)
         #expect(abs(idealWidth(sleep.measurements) - dashWidth) <= 1)
