@@ -58,6 +58,7 @@ struct DirectionTabPage<Content: View>: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("health_my_week", tableName: "Direction"))
                     .accessibilityIdentifier("direction.health.calendar")
+                    DirectionProfileAvatar()
                 }.padding(.vertical, 9)
             } else { header }
             if tab != .fuel {
