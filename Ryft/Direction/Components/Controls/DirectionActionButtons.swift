@@ -69,6 +69,9 @@ struct DirectionActionButton: View {
                 button.buttonStyle(.plain)
             }
         }
+        // A button that is handed its own disabled palette (Figma's grey primary) takes the selection's 105 ms to change to
+        // the other palette, as the week pages' action does. The 60 % dim also marks a save in flight, so it stays immediate.
+        .directionSelectionStep(disabledOpacity == 1 ? [fill, ink] : [])
         .opacity(isEnabled && !busy ? 1 : disabledOpacity)
         .disabled(busy)
     }

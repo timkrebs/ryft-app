@@ -184,10 +184,11 @@ extension DirectionProfilePage {
         VStack(alignment: .leading, spacing: 0) {
             goalIntro
             VStack(spacing: metrics.textInset) {
-                ForEach(live.goals) { goal in
+                ForEach(Array(live.goals.enumerated()), id: \.element.id) { index, goal in
                     DirectionSelectRow(text: goal.title, kind: .radio, selected: live.goalSelection == goal.id) { live.selectGoal(goal.id) }
                         .disabled(live.goalSaving)
                         .accessibilityIdentifier("direction.profile.goal." + goal.id)
+                        .directionStaggeredAppear(index: index, count: live.goals.count, active: optionsShown)
                 }
                 profileError(live.goalFailure, retry: live.retryGoal)
             }

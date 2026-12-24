@@ -317,57 +317,57 @@
       "en": "Your access isn't active yet",
       "de": "Dein Zugang ist noch nicht aktiv"
     },
-    "activity_add" : {
-      "en" : "Add activity",
-      "de" : "Aktivität erfassen"
+    "activity_add": {
+      "en": "Add activity",
+      "de": "Aktivität erfassen"
     },
-    "activity_clear" : {
-      "en" : "Clear",
-      "de" : "Leeren"
+    "activity_clear": {
+      "en": "Clear",
+      "de": "Leeren"
     },
     "activity_completed": {
       "en": "Completed",
       "de": "Abgeschlossen"
     },
-    "activity_distance" : {
-      "en" : "Distance (optional)",
-      "de" : "Distanz (optional)"
+    "activity_distance": {
+      "en": "Distance (optional)",
+      "de": "Distanz (optional)"
     },
-    "activity_edit" : {
-      "en" : "Edit activity",
-      "de" : "Aktivität ändern"
+    "activity_edit": {
+      "en": "Edit activity",
+      "de": "Aktivität ändern"
     },
-    "activity_effort" : {
-      "en" : "Perceived effort (optional)",
-      "de" : "Gefühlte Anstrengung (optional)"
+    "activity_effort": {
+      "en": "Perceived effort (optional)",
+      "de": "Gefühlte Anstrengung (optional)"
     },
-    "activity_end" : {
-      "en" : "End",
-      "de" : "Ende"
+    "activity_end": {
+      "en": "End",
+      "de": "Ende"
     },
-    "activity_here" : {
-      "en" : "Add here anyway",
-      "de" : "Trotzdem hier erfassen"
+    "activity_here": {
+      "en": "Add here anyway",
+      "de": "Trotzdem hier erfassen"
     },
-    "activity_log_train" : {
-      "en" : "Log in Train",
-      "de" : "Unter „Training“ erfassen"
+    "activity_log_train": {
+      "en": "Log in Train",
+      "de": "Unter „Training“ erfassen"
     },
-    "activity_search" : {
-      "en" : "Search sports",
-      "de" : "Sportart suchen"
+    "activity_search": {
+      "en": "Search sports",
+      "de": "Sportart suchen"
     },
     "activity_search_sample": {
       "en": "padel",
       "de": "padel"
     },
-    "activity_sport" : {
-      "en" : "Sport",
-      "de" : "Sportart"
+    "activity_sport": {
+      "en": "Sport",
+      "de": "Sportart"
     },
-    "activity_start" : {
-      "en" : "Start",
-      "de" : "Start"
+    "activity_start": {
+      "en": "Start",
+      "de": "Start"
     },
     "an_easy_day_helps_most": {
       "en": "Give yourself time to rest today.",
@@ -401,17 +401,17 @@
       "en": "Back",
       "de": "Zurück"
     },
-    "bedtime_turn_off" : {
-      "en" : "Turn off",
-      "de" : "Ausschalten"
+    "bedtime_turn_off": {
+      "en": "Turn off",
+      "de": "Ausschalten"
     },
-    "bedtime_turn_off_message" : {
-      "en" : "This removes your wake-up times, sleep goal and wind-down time from this iPhone. It also turns off your bedtime reminder and alarm.",
-      "de" : "Du löschst deine Weckzeiten, dein Schlafziel und die Zeit zum Abschalten von diesem iPhone. Die Erinnerung und der Wecker werden ausgeschaltet."
+    "bedtime_turn_off_message": {
+      "en": "This removes your wake-up times, sleep goal and wind-down time from this iPhone. It also turns off your bedtime reminder and alarm.",
+      "de": "Du löschst deine Weckzeiten, dein Schlafziel und die Zeit zum Abschalten von diesem iPhone. Die Erinnerung und der Wecker werden ausgeschaltet."
     },
-    "bedtime_turn_off_title" : {
-      "en" : "Turn off Bedtime and wake?",
-      "de" : "Bettzeit und Aufwachen ausschalten?"
+    "bedtime_turn_off_title": {
+      "en": "Turn off Bedtime and wake?",
+      "de": "Bettzeit und Aufwachen ausschalten?"
     },
     "body_back": {
       "en": "Muscle groups, back view",
@@ -437,17 +437,17 @@
       "en": "Changes the icon on your Home Screen.",
       "de": "Ändert das Icon auf deinem Home-Bildschirm."
     },
-    "check_in_needs_sleep_times" : {
-      "en" : "Enter your bedtime and wake-up time to save your check-in.",
-      "de" : "Gib zum Speichern an, wann du ins Bett gegangen und aufgewacht bist."
+    "check_in_needs_sleep_times": {
+      "en": "Enter your bedtime and wake-up time to save your check-in.",
+      "de": "Gib zum Speichern an, wann du ins Bett gegangen und aufgewacht bist."
     },
-    "check_in_queue_note" : {
-      "en" : "Your answers are saved on this iPhone.",
-      "de" : "Deine Antworten sind auf diesem iPhone gespeichert."
+    "check_in_queue_note": {
+      "en": "Your answers are saved on this iPhone.",
+      "de": "Deine Antworten sind auf diesem iPhone gespeichert."
     },
-    "check_in_queued" : {
-      "en" : "Check-in pending",
-      "de" : "Check-in noch ausstehend"
+    "check_in_queued": {
+      "en": "Check-in pending",
+      "de": "Check-in noch ausstehend"
     },
     "clear_search": {
       "en": "Clear search",
@@ -501,17 +501,17 @@
       "en": "%1$@ kcal",
       "de": "%1$@ kcal"
     },
-    "estimate_high_confidence" : {
-      "en" : "Estimate · high confidence",
-      "de" : "Schätzung · hohe Sicherheit"
+    "estimate_high_confidence": {
+      "en": "Estimate · high confidence",
+      "de": "Schätzung · hohe Sicherheit"
     },
-    "estimate_low_confidence" : {
-      "en" : "Estimate · low confidence",
-      "de" : "Schätzung · geringe Sicherheit"
+    "estimate_low_confidence": {
+      "en": "Estimate · low confidence",
+      "de": "Schätzung · geringe Sicherheit"
     },
-    "estimate_medium_confidence" : {
-      "en" : "Estimate · medium confidence",
-      "de" : "Schätzung · mittlere Sicherheit"
+    "estimate_medium_confidence": {
+      "en": "Estimate · medium confidence",
+      "de": "Schätzung · mittlere Sicherheit"
     },
     "event": {
       "en": "Event",
@@ -609,177 +609,177 @@
       "en": "Info",
       "de": "Info"
     },
-    "journal" : {
-      "en" : "Journal",
-      "de" : "Journal"
+    "journal": {
+      "en": "Journal",
+      "de": "Journal"
     },
-    "journal_add" : {
-      "en" : "Add",
-      "de" : "Hinzufügen"
+    "journal_add": {
+      "en": "Add",
+      "de": "Hinzufügen"
     },
-    "journal_add_habit" : {
-      "en" : "Add a habit",
-      "de" : "Gewohnheit hinzufügen"
+    "journal_add_habit": {
+      "en": "Add a habit",
+      "de": "Gewohnheit hinzufügen"
     },
-    "journal_answer" : {
-      "en" : "Answer",
-      "de" : "Antwort"
+    "journal_answer": {
+      "en": "Answer",
+      "de": "Antwort"
     },
-    "journal_answered" : {
-      "en" : "Answered",
-      "de" : "Beantwortet"
+    "journal_answered": {
+      "en": "Answered",
+      "de": "Beantwortet"
     },
-    "journal_category" : {
-      "en" : "Category",
-      "de" : "Kategorie"
+    "journal_category": {
+      "en": "Category",
+      "de": "Kategorie"
     },
-    "journal_choose_day" : {
-      "en" : "Choose a day",
-      "de" : "Wähle einen Tag"
+    "journal_choose_day": {
+      "en": "Choose a day",
+      "de": "Wähle einen Tag"
     },
-    "journal_choose_habits" : {
-      "en" : "Choose habits",
-      "de" : "Gewohnheiten wählen"
+    "journal_choose_habits": {
+      "en": "Choose habits",
+      "de": "Gewohnheiten wählen"
     },
-    "journal_clear_time" : {
-      "en" : "Clear time",
-      "de" : "Uhrzeit entfernen"
+    "journal_clear_time": {
+      "en": "Clear time",
+      "de": "Uhrzeit entfernen"
     },
-    "journal_count" : {
-      "en" : "Count",
-      "de" : "Anzahl"
+    "journal_count": {
+      "en": "Count",
+      "de": "Anzahl"
     },
-    "journal_day_offline" : {
-      "en" : "This day’s journal entries aren’t on this iPhone yet.",
-      "de" : "Die Einträge für diesen Tag sind noch nicht auf diesem iPhone."
+    "journal_day_offline": {
+      "en": "This day’s journal entries aren’t on this iPhone yet.",
+      "de": "Die Einträge für diesen Tag sind noch nicht auf diesem iPhone."
     },
-    "journal_day_yesterday" : {
-      "en" : "Yesterday",
-      "de" : "Gestern"
+    "journal_day_yesterday": {
+      "en": "Yesterday",
+      "de": "Gestern"
     },
-    "journal_days_with_without" : {
-      "en" : "%1$lld days with, %2$lld without",
-      "de" : "%1$lld Tage mit, %2$lld ohne"
+    "journal_days_with_without": {
+      "en": "%1$lld days with, %2$lld without",
+      "de": "%1$lld Tage mit, %2$lld ohne"
     },
-    "journal_delete_body" : {
-      "en" : "This removes the habit from your Journal.",
-      "de" : "Das entfernt die Gewohnheit aus deinem Journal."
+    "journal_delete_body": {
+      "en": "This removes the habit from your Journal.",
+      "de": "Das entfernt die Gewohnheit aus deinem Journal."
     },
-    "journal_delete_habit" : {
-      "en" : "Delete habit",
-      "de" : "Gewohnheit löschen"
+    "journal_delete_habit": {
+      "en": "Delete habit",
+      "de": "Gewohnheit löschen"
     },
-    "journal_delete_name" : {
-      "en" : "Delete “%1$@”?",
-      "de" : "„%1$@“ löschen?"
+    "journal_delete_name": {
+      "en": "Delete “%1$@”?",
+      "de": "„%1$@“ löschen?"
     },
-    "journal_discard" : {
-      "en" : "Discard",
-      "de" : "Verwerfen"
+    "journal_discard": {
+      "en": "Discard",
+      "de": "Verwerfen"
     },
-    "journal_discard_title" : {
-      "en" : "Discard your answers?",
-      "de" : "Antworten verwerfen?"
+    "journal_discard_title": {
+      "en": "Discard your answers?",
+      "de": "Antworten verwerfen?"
     },
-    "journal_effects_method" : {
-      "en" : "Compare your morning scores after days with and without this habit over the last %1$lld days.",
-      "de" : "RYFT vergleicht deine Morgenwerte nach Tagen mit und ohne diese Gewohnheit. Der Vergleich umfasst die letzten %1$lld Tage."
+    "journal_effects_method": {
+      "en": "Compare your morning scores after days with and without this habit over the last %1$lld days.",
+      "de": "RYFT vergleicht deine Morgenwerte nach Tagen mit und ohne diese Gewohnheit. Der Vergleich umfasst die letzten %1$lld Tage."
     },
-    "journal_effects_title" : {
-      "en" : "Patterns in your morning scores",
-      "de" : "Muster in deinen Morgenwerten"
+    "journal_effects_title": {
+      "en": "Patterns in your morning scores",
+      "de": "Muster in deinen Morgenwerten"
     },
-    "journal_effects_unavailable" : {
-      "en" : "No patterns to show yet.",
-      "de" : "Noch keine Muster erkennbar."
+    "journal_effects_unavailable": {
+      "en": "No patterns to show yet.",
+      "de": "Noch keine Muster erkennbar."
     },
-    "journal_entry_intro" : {
-      "en" : "Your entries can help you spot links between your habits and your morning scores.",
-      "de" : "Mit deinen Einträgen kannst du Zusammenhänge zwischen deinen Gewohnheiten und deinen Morgenwerten entdecken."
+    "journal_entry_intro": {
+      "en": "Your entries can help you spot links between your habits and your morning scores.",
+      "de": "Mit deinen Einträgen kannst du Zusammenhänge zwischen deinen Gewohnheiten und deinen Morgenwerten entdecken."
     },
-    "journal_keep_editing" : {
-      "en" : "Keep editing",
-      "de" : "Weiter bearbeiten"
+    "journal_keep_editing": {
+      "en": "Keep editing",
+      "de": "Weiter bearbeiten"
     },
-    "journal_last_seven_days" : {
-      "en" : "Last 7 days",
-      "de" : "Letzte 7 Tage"
+    "journal_last_seven_days": {
+      "en": "Last 7 days",
+      "de": "Letzte 7 Tage"
     },
-    "journal_less" : {
-      "en" : "Decrease count",
-      "de" : "Anzahl verringern"
+    "journal_less": {
+      "en": "Decrease count",
+      "de": "Anzahl verringern"
     },
-    "journal_limit" : {
-      "en" : "You’ve reached the limit of %1$lld custom habits. Delete one to make room for a new one.",
-      "de" : "Du hast schon %1$lld eigene Gewohnheiten. Lösche eine, um Platz für eine neue zu schaffen."
+    "journal_limit": {
+      "en": "You’ve reached the limit of %1$lld custom habits. Delete one to make room for a new one.",
+      "de": "Du hast schon %1$lld eigene Gewohnheiten. Lösche eine, um Platz für eine neue zu schaffen."
     },
-    "journal_more" : {
-      "en" : "Increase count",
-      "de" : "Anzahl erhöhen"
+    "journal_more": {
+      "en": "Increase count",
+      "de": "Anzahl erhöhen"
     },
-    "journal_name" : {
-      "en" : "Name",
-      "de" : "Name"
+    "journal_name": {
+      "en": "Name",
+      "de": "Name"
     },
-    "journal_needs_no" : {
-      "en" : "Needs 3 more days without it",
-      "de" : "Noch 3 Tage ohne diese Gewohnheit nötig"
+    "journal_needs_no": {
+      "en": "Needs 3 more days without it",
+      "de": "Noch 3 Tage ohne diese Gewohnheit nötig"
     },
-    "journal_needs_yes" : {
-      "en" : "Needs 3 more days with it",
-      "de" : "Noch 3 Tage mit dieser Gewohnheit nötig"
+    "journal_needs_yes": {
+      "en": "Needs 3 more days with it",
+      "de": "Noch 3 Tage mit dieser Gewohnheit nötig"
     },
-    "journal_no_clear_effect" : {
-      "en" : "No clear link",
-      "de" : "Kein klarer Zusammenhang"
+    "journal_no_clear_effect": {
+      "en": "No clear link",
+      "de": "Kein klarer Zusammenhang"
     },
-    "journal_no_habits" : {
-      "en" : "Choose the habits you’d like to track in your journal.",
-      "de" : "Wähle die Gewohnheiten, die du im Journal festhalten möchtest."
+    "journal_no_habits": {
+      "en": "Choose the habits you’d like to track in your journal.",
+      "de": "Wähle die Gewohnheiten, die du im Journal festhalten möchtest."
     },
-    "journal_not_answered" : {
-      "en" : "Not answered yet",
-      "de" : "Noch nicht beantwortet"
+    "journal_not_answered": {
+      "en": "Not answered yet",
+      "de": "Noch nicht beantwortet"
     },
-    "journal_how_was_day" : {
-      "en" : "How was %@?",
-      "de" : "Wie war dein %@?"
+    "journal_how_was_day": {
+      "en": "How was %@?",
+      "de": "Wie war dein %@?"
     },
-    "journal_save_failed" : {
-      "en" : "Couldn’t save your answers. Please try again.",
-      "de" : "RYFT konnte deine Antworten nicht speichern. Versuch es noch einmal."
+    "journal_save_failed": {
+      "en": "Couldn’t save your answers. Please try again.",
+      "de": "RYFT konnte deine Antworten nicht speichern. Versuch es noch einmal."
     },
-    "journal_save_offline" : {
-      "en" : "You can save your answers when you’re back online.",
-      "de" : "Sobald du wieder online bist, kannst du speichern."
+    "journal_save_offline": {
+      "en": "You can save your answers when you’re back online.",
+      "de": "Sobald du wieder online bist, kannst du speichern."
     },
-    "journal_set_time" : {
-      "en" : "Set time",
-      "de" : "Uhrzeit festlegen"
+    "journal_set_time": {
+      "en": "Set time",
+      "de": "Uhrzeit festlegen"
     },
-    "journal_settings_failed" : {
-      "en" : "Couldn’t update your habits. Please try again.",
-      "de" : "RYFT konnte deine Gewohnheiten nicht ändern. Versuch es noch einmal."
+    "journal_settings_failed": {
+      "en": "Couldn’t update your habits. Please try again.",
+      "de": "RYFT konnte deine Gewohnheiten nicht ändern. Versuch es noch einmal."
     },
     "journal_tile": {
       "en": "Journal",
       "de": "Journal"
     },
-    "journal_time" : {
-      "en" : "Time",
-      "de" : "Uhrzeit"
+    "journal_time": {
+      "en": "Time",
+      "de": "Uhrzeit"
     },
-    "journal_week_answered" : {
-      "en" : "%1$lld of %2$lld answered",
-      "de" : "%1$lld von %2$lld beantwortet"
+    "journal_week_answered": {
+      "en": "%1$lld of %2$lld answered",
+      "de": "%1$lld von %2$lld beantwortet"
     },
-    "journal_yes_or_no" : {
-      "en" : "Yes or no",
-      "de" : "Ja oder nein"
+    "journal_yes_or_no": {
+      "en": "Yes or no",
+      "de": "Ja oder nein"
     },
-    "journal_yesterday" : {
-      "en" : "How did yesterday go?",
-      "de" : "Wie war dein Tag gestern?"
+    "journal_yesterday": {
+      "en": "How did yesterday go?",
+      "de": "Wie war dein Tag gestern?"
     },
     "label": {
       "en": "Label",
@@ -857,9 +857,9 @@
       "en": "No wearable connected",
       "de": "Kein Wearable verbunden"
     },
-    "live_no_logged_workout" : {
-      "en" : "No workout logged yesterday",
-      "de" : "Gestern kein Training erfasst"
+    "live_no_logged_workout": {
+      "en": "No workout logged yesterday",
+      "de": "Gestern kein Training erfasst"
     },
     "live_no_sleep_for_night": {
       "en": "No sleep data for this night yet",
@@ -909,9 +909,9 @@
       "en": "Sign in to RYFT",
       "de": "Bei RYFT anmelden"
     },
-    "live_sleep_save_failed" : {
-      "en" : "Couldn’t save your sleep times. Please try again.",
-      "de" : "RYFT konnte deine Schlafzeiten nicht speichern. Versuch es noch einmal."
+    "live_sleep_save_failed": {
+      "en": "Couldn’t save your sleep times. Please try again.",
+      "de": "RYFT konnte deine Schlafzeiten nicht speichern. Versuch es noch einmal."
     },
     "live_source_last_seen": {
       "en": "Last data %@",
@@ -961,29 +961,29 @@
       "en": "Workouts",
       "de": "Trainings"
     },
-    "log_out_title" : {
-      "en" : "Log out of RYFT?",
-      "de" : "Von RYFT abmelden?"
+    "log_out_title": {
+      "en": "Log out of RYFT?",
+      "de": "Von RYFT abmelden?"
     },
     "macro_grams": {
       "en": "%1$@ / %2$@ g",
       "de": "%1$@ / %2$@ g"
     },
-    "misconfigured_https_only" : {
-      "en" : "(HTTPS only in Release)",
-      "de" : "(in Release-Builds nur HTTPS)"
+    "misconfigured_https_only": {
+      "en": "(HTTPS only in Release)",
+      "de": "(in Release-Builds nur HTTPS)"
     },
-    "misconfigured_message" : {
-      "en" : "It’s missing %1$@. Install the latest version of RYFT.",
-      "de" : "%1$@ fehlt. Installiere die neueste Version von RYFT."
+    "misconfigured_message": {
+      "en": "It’s missing %1$@. Install the latest version of RYFT.",
+      "de": "%1$@ fehlt. Installiere die neueste Version von RYFT."
     },
-    "misconfigured_message_plural" : {
-      "en" : "It’s missing %1$@. Install the latest version of RYFT.",
-      "de" : "%1$@ fehlen. Installiere die neueste Version von RYFT."
+    "misconfigured_message_plural": {
+      "en": "It’s missing %1$@. Install the latest version of RYFT.",
+      "de": "%1$@ fehlen. Installiere die neueste Version von RYFT."
     },
-    "misconfigured_title" : {
-      "en" : "This build is misconfigured",
-      "de" : "Diese Version ist falsch konfiguriert"
+    "misconfigured_title": {
+      "en": "This build is misconfigured",
+      "de": "Diese Version ist falsch konfiguriert"
     },
     "next_day": {
       "en": "Next day",
@@ -1313,9 +1313,9 @@
       "en": "OK",
       "de": "OK"
     },
-    "sleep_stays_on_iphone" : {
-      "en" : "This sleep entry stays on this iPhone. RYFT won’t sync it.",
-      "de" : "Dein Schlafeintrag bleibt auf diesem iPhone. RYFT synchronisiert ihn nicht."
+    "sleep_stays_on_iphone": {
+      "en": "This sleep entry stays on this iPhone. RYFT won’t sync it.",
+      "de": "Dein Schlafeintrag bleibt auf diesem iPhone. RYFT synchronisiert ihn nicht."
     },
     "sleep_time_range": {
       "en": "%1$@ – %2$@",
@@ -1325,13 +1325,13 @@
       "en": "Sort muscles",
       "de": "Muskeln sortieren"
     },
-    "splash_checking_account" : {
-      "en" : "Checking your account…",
-      "de" : "Dein Konto wird geprüft…"
+    "splash_checking_account": {
+      "en": "Checking your account…",
+      "de": "Dein Konto wird geprüft…"
     },
-    "splash_mark" : {
-      "en" : "RYFT",
-      "de" : "RYFT"
+    "splash_mark": {
+      "en": "RYFT",
+      "de": "RYFT"
     },
     "spo2": {
       "en": "SpO₂",
@@ -1437,9 +1437,9 @@
       "en": "Trends",
       "de": "Trends"
     },
-    "time_in_bed" : {
-      "en" : "Time in bed",
-      "de" : "Zeit im Bett"
+    "time_in_bed": {
+      "en": "Time in bed",
+      "de": "Zeit im Bett"
     },
     "today_updating_scores": {
       "en": "Updating your scores",
@@ -1753,9 +1753,9 @@
       "en": "Effort",
       "de": "Anstrengung"
     },
-    "workout_effort_short" : {
-      "en" : "Effort",
-      "de" : "Anstrengung"
+    "workout_effort_short": {
+      "en": "Effort",
+      "de": "Anstrengung"
     },
     "workout_effort_unit": {
       "en": "of 10",
@@ -2109,9 +2109,536 @@
       "en": "%1$lld min in zone %2$lld",
       "de": "%1$lld Min. in Zone %2$lld"
     },
-    "yes" : {
-      "en" : "Yes",
-      "de" : "Ja"
+    "yes": {
+      "en": "Yes",
+      "de": "Ja"
+    },
+    "onboarding_activity_location_body": {
+      "en": "RYFT uses your location while recording an activity to track your route, distance and pace.",
+      "de": "RYFT nutzt deinen Standort während der Aufzeichnung, um deine Route, Distanz und dein Tempo zu ermitteln."
+    },
+    "onboarding_activity_location_title": {
+      "en": "Activities with GPS",
+      "de": "Aktivitäten mit GPS"
+    },
+    "recording_consent_gps": {
+      "en": "I expressly consent to RYFT processing my precise location for this activity, including while my iPhone is locked or I’m using another app. Pausing or ending the activity stops tracking.",
+      "de": "Ich willige ausdrücklich ein, dass RYFT für diese Aktivität meinen genauen Standort verarbeitet, auch bei gesperrtem iPhone und in anderen Apps. Pausieren oder Beenden stoppt die Ortung."
+    },
+    "recording_consent_live": {
+      "en": "I expressly agree to show my workout metrics on the Lock Screen and connected devices. Others may see them.",
+      "de": "Ich erlaube ausdrücklich, dass meine Trainingswerte auch auf dem Sperrbildschirm und verbundenen Geräten sichtbar sind. Andere können sie sehen."
+    },
+    "recording_live_activity": {
+      "en": "Live Activity",
+      "de": "Live-Aktivität"
+    },
+    "recording_live_activity_pace": {
+      "en": "Show time on the Lock Screen and in the Dynamic Island. With GPS, also show distance and pace.",
+      "de": "Zeit auf dem Sperrbildschirm und in der Dynamic Island anzeigen. Mit GPS auch Distanz und Tempo."
+    },
+    "recording_live_activity_speed": {
+      "en": "Show time on the Lock Screen and in the Dynamic Island. With GPS, also show distance and speed.",
+      "de": "Zeit auf dem Sperrbildschirm und in der Dynamic Island anzeigen. Mit GPS auch Distanz und Geschwindigkeit."
+    },
+    "recording_live_activity_time": {
+      "en": "Show time on the Lock Screen and in the Dynamic Island.",
+      "de": "Zeit auf dem Sperrbildschirm und in der Dynamic Island anzeigen."
+    },
+    "onboarding_goal_from_preview": {
+      "en": "You chose this before signing in. Keep it or pick another.",
+      "de": "Das hast du vor der Anmeldung gewählt. Behalte es oder wähle etwas anderes."
+    },
+    "week_goal_eyebrow": {
+      "en": "Your goal",
+      "de": "Dein Ziel"
+    },
+    "week_goal_title": {
+      "en": "What do you want to achieve?",
+      "de": "Was möchtest du erreichen?"
+    },
+    "week_goal_lead": {
+      "en": "Choose what matters most to you right now.",
+      "de": "Wähle, was dir gerade am wichtigsten ist."
+    },
+    "week_goal_fitter": {
+      "en": "Get fitter",
+      "de": "Fitter werden"
+    },
+    "week_goal_fitter_detail": {
+      "en": "Everyday movement",
+      "de": "Bewegung im Alltag"
+    },
+    "week_goal_strength": {
+      "en": "Build strength",
+      "de": "Kraft aufbauen"
+    },
+    "week_goal_strength_detail": {
+      "en": "Workouts and muscle groups",
+      "de": "Workouts und Muskelgruppen"
+    },
+    "week_goal_event": {
+      "en": "Prepare for an event",
+      "de": "Ein Event vorbereiten"
+    },
+    "week_goal_event_detail": {
+      "en": "Strain and recovery",
+      "de": "Belastung und Erholung"
+    },
+    "week_goal_sleep": {
+      "en": "Sleep better",
+      "de": "Besser schlafen"
+    },
+    "week_goal_sleep_detail": {
+      "en": "Sleep and recovery",
+      "de": "Schlaf und Erholung"
+    },
+    "week_goal_healthy": {
+      "en": "Stay healthy",
+      "de": "Gesund bleiben"
+    },
+    "week_goal_healthy_detail": {
+      "en": "Habits and how you feel",
+      "de": "Gewohnheiten und Tagesform"
+    },
+    "week_choose_later": {
+      "en": "Choose later",
+      "de": "Später auswählen"
+    },
+    "week_choice_position": {
+      "en": "Option %1$@ of %2$@",
+      "de": "Option %1$@ von %2$@",
+      "comment": "VoiceOver hint of a single-choice card: its place among the answers, for example Option 2 of 5."
+    },
+    "week_fictional": {
+      "en": "Example with fictional data",
+      "de": "Beispiel mit fiktiven Daten"
+    },
+    "week_choose_rhythm": {
+      "en": "Choose my rhythm",
+      "de": "Meinen Rhythmus wählen"
+    },
+    "week_change_goal": {
+      "en": "Choose another goal",
+      "de": "Anderes Ziel wählen"
+    },
+    "week_example_fitter_title": {
+      "en": "Your week counts.",
+      "de": "Deine Woche zählt."
+    },
+    "week_example_fitter_lead": {
+      "en": "A short walk counts too. In RYFT you see how your active time is spread across the week.",
+      "de": "Ein kurzer Spaziergang zählt genauso mit. In RYFT siehst du, wie sich deine aktive Zeit über die Woche verteilt."
+    },
+    "week_example_fitter_spoken": {
+      "en": "Example with fictional data: active time across one week, %@ in total.",
+      "de": "Beispiel mit fiktiven Daten: aktive Zeit über eine Woche, insgesamt %@.",
+      "comment": "VoiceOver label of the example chart. The argument is a duration such as 2 h 35 min."
+    },
+    "week_example_strength_title": {
+      "en": "Every set counts.",
+      "de": "Jeder Satz zählt."
+    },
+    "week_example_strength_lead": {
+      "en": "After a workout you see which muscle groups you trained. That helps you plan the next session.",
+      "de": "Nach einem Workout siehst du, welche Muskelgruppen du trainiert hast. So kannst du die nächste Einheit besser planen."
+    },
+    "week_example_strength_spoken": {
+      "en": "Example with fictional data: bench press, %1$@, %2$@. The chest is highlighted on a figure.",
+      "de": "Beispiel mit fiktiven Daten: Bankdrücken, %1$@, %2$@. Auf einer Figur ist die Brust markiert.",
+      "comment": "VoiceOver label of the example picture. The arguments are the sets and the reps, such as 3 sets and 8 reps."
+    },
+    "week_example_upper_body": {
+      "en": "Upper body",
+      "de": "Oberkörper"
+    },
+    "week_example_bench_press": {
+      "en": "Bench press",
+      "de": "Bankdrücken"
+    },
+    "week_example_reps": {
+      "en": "%lld reps",
+      "de": "%lld Wiederholungen"
+    },
+    "week_example_event_title": {
+      "en": "Rest is part of it.",
+      "de": "Pausen gehören dazu."
+    },
+    "week_example_event_lead": {
+      "en": "Compare your strain with the daily target. That makes it easier to tell hard days from easy ones.",
+      "de": "Vergleiche deine Belastung mit dem Tagesziel. So kannst du intensive und ruhige Tage besser unterscheiden."
+    },
+    "week_example_event_spoken": {
+      "en": "Example with fictional data: strain %1$@ of %2$@, daily target %3$@ to %4$@.",
+      "de": "Beispiel mit fiktiven Daten: Belastung %1$@ von %2$@, Tagesziel %3$@ bis %4$@.",
+      "comment": "VoiceOver label of the example gauge: the strain, the top of its scale, and the target's two ends."
+    },
+    "week_example_of_scale": {
+      "en": "of %@",
+      "de": "von %@",
+      "comment": "Beside the example strain figure: the top of the scale, as in 12.4 of 21."
+    },
+    "week_example_daily_target": {
+      "en": "Daily target",
+      "de": "Tagesziel"
+    },
+    "week_example_target_range": {
+      "en": "%1$@ to %2$@",
+      "de": "%1$@ bis %2$@",
+      "comment": "The two ends of the example's daily strain target, as in 10 to 14."
+    },
+    "week_example_sleep_title": {
+      "en": "One night is only the start.",
+      "de": "Eine Nacht ist nur der Anfang."
+    },
+    "week_example_sleep_lead": {
+      "en": "Some nights are short. See how your sleep changes over several nights.",
+      "de": "Manche Nächte sind kurz. Schau dir an, wie sich dein Schlaf über mehrere Nächte verändert."
+    },
+    "week_example_sleep_spoken": {
+      "en": "Example with fictional data: the sleep stages of one night, %@ of sleep.",
+      "de": "Beispiel mit fiktiven Daten: die Schlafphasen einer Nacht, %@ Schlaf.",
+      "comment": "VoiceOver label of the example sleep card. The argument is a duration such as 7 h 32 min."
+    },
+    "week_example_healthy_title": {
+      "en": "What’s good for you?",
+      "de": "Was tut dir gut?"
+    },
+    "week_example_healthy_lead": {
+      "en": "A short journal entry helps you compare yesterday’s habits with your recovery.",
+      "de": "Ein kurzer Eintrag im Tagebuch hilft dir, die Gewohnheiten vom Vortag mit deiner Erholung zu vergleichen."
+    },
+    "week_example_healthy_spoken": {
+      "en": "Example with fictional data: a journal entry for yesterday. Late meal: no. Last coffee: %@. Screen before bed: yes.",
+      "de": "Beispiel mit fiktiven Daten: ein Tagebucheintrag für gestern. Späte Mahlzeit: nein. Letzter Kaffee: %@. Bildschirm vor dem Schlafen: ja.",
+      "comment": "VoiceOver label of the example journal. The argument is a clock time such as 14:30."
+    },
+    "week_example_journal": {
+      "en": "Journal",
+      "de": "Tagebuch"
+    },
+    "week_example_late_meal": {
+      "en": "Late meal",
+      "de": "Späte Mahlzeit"
+    },
+    "week_example_last_coffee": {
+      "en": "Last coffee",
+      "de": "Letzter Kaffee"
+    },
+    "week_example_screen": {
+      "en": "Screen before bed",
+      "de": "Bildschirm vor dem Schlafen"
+    },
+    "week_rhythm_title": {
+      "en": "How often do you want to check in?",
+      "de": "Wie oft möchtest du reinschauen?"
+    },
+    "week_rhythm_lead": {
+      "en": "Pick a rhythm for your first week. You can change it in a moment.",
+      "de": "Such dir einen Rhythmus für die erste Woche aus. Du kannst ihn gleich noch ändern."
+    },
+    "week_rhythm_twice": {
+      "en": "Twice a week",
+      "de": "Zweimal pro Woche"
+    },
+    "week_rhythm_thrice": {
+      "en": "Three times a week",
+      "de": "Dreimal pro Woche"
+    },
+    "week_rhythm_daily": {
+      "en": "Every day",
+      "de": "Jeden Tag"
+    },
+    "week_view_week": {
+      "en": "See my week",
+      "de": "Meine Woche ansehen"
+    },
+    "week_back_to_example": {
+      "en": "Back to the example",
+      "de": "Zurück zum Beispiel"
+    },
+    "week_day_mon": {
+      "en": "Mo",
+      "de": "Mo",
+      "comment": "Two-letter weekday label on a round chip: Monday."
+    },
+    "week_day_tue": {
+      "en": "Tu",
+      "de": "Di",
+      "comment": "Two-letter weekday label on a round chip: Tuesday."
+    },
+    "week_day_wed": {
+      "en": "We",
+      "de": "Mi",
+      "comment": "Two-letter weekday label on a round chip: Wednesday."
+    },
+    "week_day_thu": {
+      "en": "Th",
+      "de": "Do",
+      "comment": "Two-letter weekday label on a round chip: Thursday."
+    },
+    "week_day_fri": {
+      "en": "Fr",
+      "de": "Fr",
+      "comment": "Two-letter weekday label on a round chip: Friday."
+    },
+    "week_day_sat": {
+      "en": "Sa",
+      "de": "Sa",
+      "comment": "Two-letter weekday label on a round chip: Saturday."
+    },
+    "week_day_sun": {
+      "en": "Su",
+      "de": "So",
+      "comment": "Two-letter weekday label on a round chip: Sunday."
+    },
+    "week_result_eyebrow": {
+      "en": "Your suggestion",
+      "de": "Dein Vorschlag"
+    },
+    "week_result_title": {
+      "en": "Your first week",
+      "de": "Deine erste Woche"
+    },
+    "week_result_lead_fitter": {
+      "en": "Your goal is to get fitter.",
+      "de": "Dein Ziel ist, fitter zu werden."
+    },
+    "week_result_lead_strength": {
+      "en": "Your goal is to build strength.",
+      "de": "Dein Ziel ist, Kraft aufzubauen."
+    },
+    "week_result_lead_event": {
+      "en": "Your goal is to prepare for an event.",
+      "de": "Dein Ziel ist, dich auf ein Event vorzubereiten."
+    },
+    "week_result_lead_sleep": {
+      "en": "Your goal is to sleep better.",
+      "de": "Dein Ziel ist, besser zu schlafen."
+    },
+    "week_result_lead_healthy": {
+      "en": "Your goal is to stay healthy.",
+      "de": "Dein Ziel ist, gesund zu bleiben."
+    },
+    "week_result_days_fitter": {
+      "en": "Time to move",
+      "de": "Zeit für Bewegung"
+    },
+    "week_result_days_strength": {
+      "en": "Your workouts in view",
+      "de": "Deine Workouts im Blick"
+    },
+    "week_result_days_event": {
+      "en": "Strain and recovery",
+      "de": "Belastung und Erholung"
+    },
+    "week_result_days_sleep": {
+      "en": "Time for your sleep check",
+      "de": "Zeit für deinen Schlafcheck"
+    },
+    "week_result_days_healthy": {
+      "en": "Time for your journal",
+      "de": "Zeit für dein Tagebuch"
+    },
+    "week_result_caption": {
+      "en": "Suggestion for your first week",
+      "de": "Vorschlag für deine erste Woche"
+    },
+    "week_step_label": {
+      "en": "Your first step",
+      "de": "Dein erster Schritt"
+    },
+    "week_step_fitter_title": {
+      "en": "Look at your active time",
+      "de": "Aktive Zeit ansehen"
+    },
+    "week_step_fitter_body": {
+      "en": "Open Train after your next walk and check your active time.",
+      "de": "Öffne Training nach deinem nächsten Spaziergang und prüfe die aktive Zeit."
+    },
+    "week_step_strength_title": {
+      "en": "Log your first set",
+      "de": "Ersten Satz eintragen"
+    },
+    "week_step_strength_body": {
+      "en": "Start a strength workout and note the weight and reps for one exercise.",
+      "de": "Starte ein Krafttraining und notiere Gewicht und Wiederholungen für eine Übung."
+    },
+    "week_step_event_title": {
+      "en": "Put your strain in context",
+      "de": "Belastung einordnen"
+    },
+    "week_step_event_body": {
+      "en": "After training, see where your strain sits against the daily target.",
+      "de": "Sieh dir nach dem Training an, wo deine Belastung im Tagesziel liegt."
+    },
+    "week_step_sleep_title": {
+      "en": "Look at your sleep",
+      "de": "Schlaf ansehen"
+    },
+    "week_step_sleep_body": {
+      "en": "Check your sleep duration in the morning. Without a watch you can enter it yourself.",
+      "de": "Schau morgens nach deiner Schlafdauer. Ohne Uhr kannst du sie selbst eintragen."
+    },
+    "week_step_healthy_title": {
+      "en": "Record a habit",
+      "de": "Gewohnheit festhalten"
+    },
+    "week_step_healthy_body": {
+      "en": "Open the journal and note how your evening went yesterday.",
+      "de": "Öffne das Tagebuch und trage ein, wie dein Abend gestern war."
+    },
+    "week_sign_in_and_start": {
+      "en": "Sign in and start",
+      "de": "Anmelden und starten"
+    },
+    "week_change_rhythm": {
+      "en": "Change rhythm",
+      "de": "Rhythmus ändern"
+    },
+    "wear_eyebrow": {
+      "en": "Data source",
+      "de": "Datenquelle"
+    },
+    "wear_title": {
+      "en": "What do you wear?",
+      "de": "Was trägst du?"
+    },
+    "wear_lead": {
+      "en": "Choose the device you wear most often.",
+      "de": "Wähle das Gerät, das du am häufigsten trägst."
+    },
+    "wear_other_device": {
+      "en": "Other device",
+      "de": "Anderes Gerät"
+    },
+    "wear_no_watch": {
+      "en": "I don’t wear a watch",
+      "de": "Ich trage keine Uhr"
+    },
+    "wear_path_check": {
+      "en": "Check connection",
+      "de": "Verbindung prüfen"
+    },
+    "wear_path_iphone": {
+      "en": "Straight from your iPhone",
+      "de": "Direkt vom iPhone"
+    },
+    "wear_path_no_watch": {
+      "en": "Start with fewer readings",
+      "de": "Mit weniger Messwerten starten"
+    },
+    "wear_direct_checking": {
+      "en": "Checking the connection",
+      "de": "Verbindung wird geprüft",
+      "comment": "VoiceOver value of the connect action while RYFT reads whether this account is offered the maker's connection."
+    },
+    "wear_choose_other": {
+      "en": "Choose another device",
+      "de": "Anderes Gerät wählen"
+    },
+    "wear_no_watch_eyebrow": {
+      "en": "Without a watch",
+      "de": "Ohne Uhr"
+    },
+    "wear_no_watch_title": {
+      "en": "You can start without a watch.",
+      "de": "Auch ohne Uhr kannst du starten."
+    },
+    "wear_no_watch_lead": {
+      "en": "You can add a device later in Profile.",
+      "de": "Ein Gerät kannst du später im Profil ergänzen."
+    },
+    "wear_no_watch_note": {
+      "en": "Without measurements you won’t have heart rate or sleep stages, for example.",
+      "de": "Ohne Messwerte fehlen dir zum Beispiel die Herzfrequenz und die Schlafphasen."
+    },
+    "wear_works_workouts": {
+      "en": "Workouts",
+      "de": "Workouts"
+    },
+    "wear_works_workouts_detail": {
+      "en": "Log sets and reps",
+      "de": "Sätze und Wiederholungen festhalten"
+    },
+    "wear_works_workouts_and_activities": {
+      "en": "Log sets, reps and activities",
+      "de": "Sätze, Wiederholungen und Aktivitäten festhalten"
+    },
+    "wear_works_activities": {
+      "en": "Activities",
+      "de": "Aktivitäten"
+    },
+    "wear_works_activities_detail": {
+      "en": "Log activities by hand",
+      "de": "Aktivitäten von Hand eintragen"
+    },
+    "wear_works_journal": {
+      "en": "Journal",
+      "de": "Tagebuch"
+    },
+    "wear_works_journal_detail": {
+      "en": "Log your habits",
+      "de": "Gewohnheiten eintragen"
+    },
+    "wear_works_sleep": {
+      "en": "Sleep",
+      "de": "Schlaf"
+    },
+    "wear_works_sleep_detail": {
+      "en": "Enter your times by hand",
+      "de": "Zeiten von Hand eintragen"
+    },
+    "wear_alternative_eyebrow": {
+      "en": "Connection",
+      "de": "Verbindung"
+    },
+    "wear_alternative_title": {
+      "en": "Connect through Apple Health",
+      "de": "Über Apple Health verbinden"
+    },
+    "wear_alternative_lead": {
+      "en": "A direct connection isn’t available for your account right now.",
+      "de": "Eine direkte Verbindung ist für dein Konto gerade nicht verfügbar."
+    },
+    "wear_alternative_how": {
+      "en": "Your watch’s data reaches RYFT through Apple Health once its maker’s app saves it there.",
+      "de": "Die Daten deiner Uhr kommen über Apple Health zu RYFT, sobald die App des Herstellers sie dort speichert."
+    },
+    "wear_alternative_todo": {
+      "en": "Check in your device’s app whether it can share data with Apple Health. That is where you choose what it shares.",
+      "de": "Prüfe in deiner Geräte-App, ob sie Daten mit Apple Health teilen kann. Dort kannst du auswählen, was du überträgst."
+    },
+    "wear_alternative_continue": {
+      "en": "Use Apple Health",
+      "de": "Apple Health nutzen"
+    },
+    "about_birth_year_title": {
+      "en": "When were you born?",
+      "de": "Wann bist du geboren?"
+    },
+    "about_optional_lead": {
+      "en": "This detail is optional.",
+      "de": "Diese Angabe ist freiwillig."
+    },
+    "about_weight_title": {
+      "en": "What do you weigh?",
+      "de": "Wie viel wiegst du?"
+    },
+    "about_weight_less": {
+      "en": "Less",
+      "de": "Weniger",
+      "comment": "About you, weight: VoiceOver label of the button that takes 0.1 kg off."
+    },
+    "about_weight_more": {
+      "en": "More",
+      "de": "Mehr",
+      "comment": "About you, weight: VoiceOver label of the button that adds 0.1 kg."
+    },
+    "about_units_line": {
+      "en": "Units: %@",
+      "de": "Einheiten: %@",
+      "comment": "About you, under the weight card: the units the weight is in, for example \"Metric · from your iPhone\"."
     }
   }
 }

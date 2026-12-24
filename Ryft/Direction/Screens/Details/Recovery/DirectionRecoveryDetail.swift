@@ -5,6 +5,9 @@ struct DirectionRecoveryDetail: View {
     private let format = DirectionDetailFormat.self
     @Environment(\.locale) private var locale
 
+    @Environment(\.directionDetailRoute) private var route
+    @Environment(\.directionDetailBackdrop) private var backdrop
+    @State private var revealed = false
     private let calendar: Calendar
     private let readStatus: DirectionReadStatus?
     private let dayCaption: String?
@@ -31,10 +34,13 @@ struct DirectionRecoveryDetail: View {
                 if let noNight { DirectionNoNightRecovery(input: noNight) } else { score }
             }.accessibilityIdentifier("direction.detail.recoveryDetail")
             driverRows
+                .directionWeekFade(active: revealed || backdrop || route != .recoveryDetail,
+                                   animation: DirectionMotion.Week.followUp)
             if let rate = data.respiratoryRate {
                 DirectionMetricTile(.respiration(rate, locale: locale, stable: data.respiratoryStable))
             }
         }
+        .onAppear { revealed = true }
     }
 
     private var score: some View {

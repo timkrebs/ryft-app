@@ -33,6 +33,108 @@ struct ActivityRouteRecorderTests {
 
     private func time(_ seconds: Double) -> Date { start.addingTimeInterval(seconds) }
 
+    @Test func changesReportSettledControlStatesSynchronously() {
+        let recorder = ActivityRouteRecorder(source: FakeActivityRouteSource())
+        var times: [Date] = []
+        var states: [TrackPipeline.State?] = []
+        recorder.onRecordingChange = { [weak recorder] date in
+            times.append(date)
+            states.append(recorder?.snapshot(at: date)?.state)
+        }
+        recorder.reset()
+        recorder.start(.pilates, gps: false, at: start)
+        recorder.start(.cycling, gps: true, at: time(1))
+        recorder.pause(at: time(10))
+        recorder.pause(at: time(11))
+        recorder.resume(at: time(20))
+        recorder.resume(at: time(21))
+        recorder.finish(at: time(30))
+        recorder.finish(at: time(40))
+        #expect(times == [start, time(10), time(20), time(30)])
+        #expect(states == [.recording, .paused, .recording, .finished])
+        recorder.reset()
+        recorder.reset()
+        #expect(times == [start, time(10), time(20), time(30), time(30)])
+        #expect(states == [.recording, .paused, .recording, .finished, nil])
+    }
+
+    @Test func gpsChangesIgnoreDuplicatesRejectedFixesAndCancelledSources() throws {
+        let source = FakeActivityRouteSource()
+        let recorder = ActivityRouteRecorder(source: source)
+        var states: [ActivityRouteRecorder.LocationState] = []
+        var times: [Date] = []
+        recorder.onRecordingChange = { [weak recorder] date in
+            guard let recorder else { return }
+            states.append(recorder.locationState)
+            times.append(date)
+        }
+        recorder.start(.running, gps: true, at: start)
+        let first = try #require(source.callbacks.first)
+        first(.requesting)
+        first(.searching)
+        first(.searching)
+        source.emit(SyntheticTrack.fixes([], accuracy: 80)[0])
+        let fixes = SyntheticTrack.fixes([.init(seconds: 20, speed: 3)])
+        source.emit(fixes[1], received: time(2))
+        source.emit(fixes[1], received: time(3))
+        #expect(states == [.requesting, .searching, .active])
+        #expect(times.last == time(2))
+        first(.interrupted(time(5)))
+        #expect(states == [.requesting, .searching, .active, .interrupted])
+        #expect(times.last == time(5) && recorder.paused)
+        recorder.resume(at: time(10))
+        first(.fix(fixes[11], receivedAt: time(12)))
+        first(.denied)
+        source.emit(fixes[8], received: time(13))
+        source.emit(fixes[12], received: time(13))
+        let second = try #require(source.callbacks.last)
+        second(.denied)
+        second(.searching)
+        second(.interrupted(time(16)))
+        #expect(states == [.requesting, .searching, .active, .interrupted, .requesting, .active, .denied])
+        #expect(!recorder.paused && source.stops == 2)
+    }
+
+    @Test func synchronousLocationFailurePublishesOneStart() {
+        let recorder = ActivityRouteRecorder(source: ActivityCoreLocationSource(usageDescription: { nil }))
+        var states: [ActivityRouteRecorder.LocationState] = []
+        recorder.onRecordingChange = { [weak recorder] _ in
+            if let recorder { states.append(recorder.locationState) }
+        }
+        recorder.start(.running, gps: true, at: start)
+        #expect(states == [.unavailable])
+    }
+
+    @Test func resetNotifiesAfterClearingPrivateStateAndRejectsLateOwnerEvents() throws {
+        let source = FakeActivityRouteSource()
+        let recorder = ActivityRouteRecorder(source: source)
+        var changes: [Date] = []
+        var cleared = false
+        let notify: (Date) -> Void = { [weak recorder] date in
+            guard let recorder else { return }
+            changes.append(date)
+            cleared = recorder.route.isEmpty && recorder.sport == nil && recorder.startedAt == nil
+                && recorder.snapshot(at: date) == nil && recorder.locationState == .off
+        }
+        recorder.onRecordingChange = notify
+        recorder.start(.walking, gps: true, at: start)
+        let old = try #require(source.callbacks.first)
+        let fix = SyntheticTrack.fixes([])[0]
+        source.emit(fix, received: time(1))
+        try #require(!recorder.route.isEmpty)
+        #expect(changes == [start, time(1)])
+        let before = Date.now
+        recorder.reset()
+        let ended = try #require(changes.last)
+        #expect(ended >= before && ended <= Date.now && cleared)
+        old(.fix(fix, receivedAt: time(2)))
+        old(.interrupted(time(3)))
+        #expect(changes.count == 3 && cleared)
+        recorder.start(.pilates, gps: false, at: time(4))
+        old(.denied)
+        #expect(changes.count == 4 && recorder.locationState == .off)
+    }
+
     @Test(arguments: [Sport.pilates, .indoorRunning, .running, .cycling])
     func timersNeverStartLocation(_ sport: Sport) throws {
         let source = FakeActivityRouteSource()

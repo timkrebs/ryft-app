@@ -72,6 +72,7 @@ struct DirectionFilterChip: View {
                 .background(state == .active ? DirectionColor.volt : DirectionColor.cloud,
                             in: RoundedRectangle(cornerRadius: DirectionHealthMetrics.chipRadius, style: .circular))
                 .contentShape(Rectangle())
+                .directionSelectionStep(state)
             } else if chipHeight == DirectionHeight.actionPill {
                 standardChip.contentShape([.interaction, .accessibility], Rectangle())
             } else {
@@ -112,6 +113,8 @@ struct DirectionFilterChip: View {
         .frame(minWidth: DirectionHeight.hitArea, minHeight: DirectionHeight.hitArea)
         // Avoid losing a fraction of a point when UIKit converts the target to screen coordinates.
         .padding(.bottom, frameWidth == nil ? 1 / displayScale : 0)
+        // The chip's face only: its fill, its label's ink and its outline.
+        .directionSelectionStep(state)
     }
 }
 

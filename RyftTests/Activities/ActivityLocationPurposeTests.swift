@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import Ryft
 
 struct ActivityLocationPurposeTests {
     private let key = "NSLocationWhenInUseUsageDescription"
@@ -12,8 +13,28 @@ struct ActivityLocationPurposeTests {
         #expect(info["NSLocationAlwaysUsageDescription"] == nil)
         #expect(info["NSLocationAlwaysAndWhenInUseUsageDescription"] == nil)
         #expect(info["NSLocationTemporaryUsageDescriptionDictionary"] == nil)
-        let modes = info["UIBackgroundModes"] as? [String] ?? []
-        #expect(!modes.contains("location"))
+    }
+
+    private final class TestSession: ActivityBackgroundSession {
+        func invalidate() {}
+    }
+
+    @Test @MainActor func bundledBackgroundModesMatchRecordingAccess() throws {
+        let key = "UIBackgroundModes"
+        let declared = try #require(Bundle.main.infoDictionary?[key] as? [String])
+        let required = ["fetch", "processing", "remote-notification"]
+        let optedIn = declared.contains("location")
+        // Compare arrays so a repeated mode fails even if the set is otherwise correct.
+        let expected = optedIn ? required + ["location"] : required
+        #expect(declared.sorted() == expected.sorted())
+
+        let runtime = try #require(Bundle.main.object(forInfoDictionaryKey: key) as? [String])
+        #expect(runtime.sorted() == declared.sorted())
+        let background = ActivityLocationBackground(modes: runtime) { TestSession() }
+        defer { background.stop() }
+        #expect(!background.canContinueWhileBackgrounded(authorized: true))
+        background.beginIfAllowed(recording: true, authorized: true, foregroundActive: true)
+        #expect(background.canContinueWhileBackgrounded(authorized: true) == optedIn)
     }
 
     @Test(arguments: ["en", "de"])

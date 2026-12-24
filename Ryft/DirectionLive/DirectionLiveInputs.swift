@@ -44,12 +44,14 @@ struct DirectionLiveInputs {
     @MainActor
     init(state: AppState, screens: ScreenModels, online: Bool) {
         self.init(state: state, trackers: screens.devices.directionTrackerIDs, online: online,
-                  sync: screens.sync, syncState: screens.homeSync.actualState, importProgress: screens.today.importRow)
+                  sync: screens.sync, syncState: screens.homeSync.actualState, connections: screens.onboarding.directionWearConnections,
+                  importProgress: screens.today.importRow)
     }
 
     @MainActor
     init(state: AppState, trackers: [String], online: Bool, dayBoundary: PickerDayBoundary? = nil,
-         sync: SyncService? = nil, syncState: SyncIndicatorState? = nil, importProgress: @autoclosure () -> ImportProgress? = nil) {
+         sync: SyncService? = nil, syncState: SyncIndicatorState? = nil, connections: DirectConnectionsModel? = nil,
+         importProgress: @autoclosure () -> ImportProgress? = nil) {
         let now = state.env.clock.now()
         let ownsReadRecord = state.env.reads.ownsRecord
         let issue = ownsReadRecord ? state.refreshIssue : nil
@@ -64,7 +66,7 @@ struct DirectionLiveInputs {
         busySeconds = backoff.map { Int(ceil($0.0.timeIntervalSince(now))) } ?? 0
         retryAt = backoff?.0
         let issueState: DirectionScreenState? = issue.map { $0.resource == .today || $0.resource == .history ? .syncError : .pageError }
-        let source = Self.source(state: state, trackers: trackers, sync: sync)
+        let source = Self.source(state: state, trackers: trackers, sync: sync, connections: connections)
         hasDataSource = source.available
         let empty = ownsReadRecord && source.available && !source.received && state.hasNoHealthData
         let availability = DirectionLiveScenario.Availability(hasTracker: source.available,
@@ -125,30 +127,51 @@ struct DirectionLiveInputs {
         trackers.isEmpty || trackers.contains { $0 != TrackerSelectionStore.iPhone }
     }
 
-    static func hasDataSource(trackers: [String], healthDeclined: Bool, backfillDone: Bool, receivedHealthData: Bool) -> Bool {
+    static func hasDataSource(trackers: [String], healthDeclined: Bool, backfillDone: Bool, receivedHealthData: Bool,
+                              confirmedDirect: Bool = false) -> Bool {
         guard hasTracker(trackers) else { return false }
-        return !(healthDeclined || backfillDone) || receivedHealthData || DirectionWearable.directProviders.contains { trackers.contains($0.rawValue) }
+        if receivedHealthData || confirmedDirect { return true }
+        guard !healthDeclined else { return false }
+        // Keep the accepted Health import path, including a maker whose data may arrive after an empty backfill.
+        return !backfillDone || DirectionWearable.directProviders.contains { trackers.contains($0.rawValue) }
     }
 
     @MainActor static func hasDataSource(state: AppState, screens: ScreenModels) -> Bool {
-        source(state: state, trackers: screens.devices.directionTrackerIDs, sync: screens.sync).available
+        source(state: state, trackers: screens.devices.directionTrackerIDs, sync: screens.sync,
+               connections: screens.onboarding.directionWearConnections).available
     }
 
-    @MainActor private static func source(state: AppState, trackers: [String], sync: SyncService?) -> (available: Bool, received: Bool) {
+    /// Wear can confirm before /me/sync catches up. After a relaunch only the account's sync sources survive.
+    static func confirmedDirect(trackers: [String], connections: [DirectConnection], sources: [SyncSource]) -> Bool {
+        DirectionWearable.directProviders.contains { choice in
+            let id = choice.rawValue
+            guard trackers.contains(id) else { return false }
+            if let connection = connections.first(where: { $0.provider == id }) {
+                return connection.status == "connected"
+            }
+            return sources.contains { $0.source == id && $0.status != .error }
+        }
+    }
+
+    @MainActor private static func source(state: AppState, trackers: [String], sync: SyncService?,
+                                         connections: DirectConnectionsModel?) -> (available: Bool, received: Bool) {
         let env = state.env
         // The scene reloads the account's engine alongside its read record. Ignore the outgoing snapshot until then.
         guard !env.isDemo, env.reads.ownsRecord, env.auth.isSignedIn, !env.auth.isLeaving, !env.auth.isDeletingAccount else {
             return (hasTracker(trackers), false)
         }
         let declined = env.settings.healthIntroDeclined
-        // An explicit Not now still uses the platform and measured history alone.
+        // A saved maker is a preference. Not now needs platform confirmation or measured history.
         let engine = declined ? nil : sync?.engineState
         let completed = engine?.backfillDone == true
         // A successful POST can precede both the status read and scoring. Sent counts include the recent pass
         // and survive empty incremental runs and relaunches, even when the POST touched no new days.
         let uploaded = completed && engine?.streams.values.contains { $0.sent > 0 } == true
         let received = uploaded || ((declined || completed) && receivedHealthData(in: state))
-        return (hasDataSource(trackers: trackers, healthDeclined: declined, backfillDone: completed, receivedHealthData: received), received)
+        let held = connections?.account == env.auth.accountID ? connections?.current?.connections : nil
+        let confirmed = declined && confirmedDirect(trackers: trackers, connections: held ?? [], sources: state.syncStatus?.sources ?? [])
+        return (hasDataSource(trackers: trackers, healthDeclined: declined, backfillDone: completed,
+                              receivedHealthData: received, confirmedDirect: confirmed), received)
     }
 
     /// The account's sync status lists records delivered by sources, excluding workouts created by Train.

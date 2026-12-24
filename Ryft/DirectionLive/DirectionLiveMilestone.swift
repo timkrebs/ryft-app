@@ -5,14 +5,18 @@ struct DirectionLiveMilestone: View {
     let model: OnboardingCoordinator
     @Environment(AppState.self) private var state
     @Environment(ScreenModels.self) private var screens
+    @Environment(TrainCoordinator.self) private var train: TrainCoordinator?
     @Environment(\.appEnvironment) private var env
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
     let isCurrent: () -> Bool
 
+    @State private var goalsShown = false
     @State private var draftGoal: DirectionProfileGoal?
 
-    private var goal: DirectionProfileGoal? { draftGoal ?? Self.savedChoice(for: model.user) }
+    /// The tap on this page, then the saved goal, then the goal chosen in the preview before sign-in (proposed only:
+    /// nothing is written until Continue).
+    private var goal: DirectionProfileGoal? { draftGoal ?? Self.savedChoice(for: model.user) ?? model.directionGoalProposal }
 
     init(milestone: OnboardingCoordinator.DirectionMilestone, model: OnboardingCoordinator, isCurrent: @escaping () -> Bool) {
         self.milestone = milestone
@@ -33,7 +37,7 @@ struct DirectionLiveMilestone: View {
                 .onAppear { if isCurrent() { model.observeDirectionReading(owner: owner) } }
         case .connected: connected
         case .allSet:
-            allSet.onAppear { if isCurrent() { model.showDirectionAllSet(owner: owner) } }
+            completion(owner: owner).id(owner)
         case .intro:
             if isCurrent(), let page = model.directionIntroPage {
                 DirectionIntro(values: DirectionLiveIntro.values(state: state, screens: screens, locale: locale),
@@ -50,14 +54,21 @@ struct DirectionLiveMilestone: View {
     }
 
     private var goalPage: some View {
-        DirectionOnboardingFrame(route: .goal) {
+        let choices = DirectionProfileGoal.prototypeChoices.filter { goalPatch($0) != nil }
+        return DirectionOnboardingFrame(route: .goal) {
             VStack(spacing: DirectionOnboardingMetrics.rowGap) {
-                ForEach(DirectionProfileGoal.prototypeChoices.filter { goalPatch($0) != nil }, id: \.self) { choice in
+                ForEach(Array(choices.enumerated()), id: \.element) { index, choice in
                     DirectionSelectRow(choice.title, kind: .radio, selected: goal == choice) {
                         if isCurrent() { draftGoal = choice }
                     }
                     .disabled(model.isWorking)
                     .accessibilityIdentifier("onboarding.goal." + choice.rawValue)
+                    .directionStaggeredAppear(index: index, count: choices.count, active: goalsShown)
+                }
+                // Only while the row from the preview is the one selected: the sentence is about it.
+                if let proposal = model.directionGoalProposal, goal == proposal {
+                    DirectionGateNote(text: Text("onboarding_goal_from_preview", tableName: "Direction"))
+                        .accessibilityIdentifier("onboarding.goal.fromPreview")
                 }
                 model.directionGateError
             }
@@ -73,6 +84,7 @@ struct DirectionLiveMilestone: View {
                     .accessibilityIdentifier("onboarding.goal.later")
             }
         }
+        .onAppear { goalsShown = true }
     }
 
     private static func savedChoice(for user: User?) -> DirectionProfileGoal? {
@@ -145,27 +157,41 @@ struct DirectionLiveMilestone: View {
         return (receipts, nil)
     }
 
-    private var allSet: some View {
+    private var recordingAvailable: Bool {
+        guard isCurrent(), let train else { return false }
+        return DirectionRecordingAccess(env: env, train: train, onboarding: model) != nil
+    }
+
+    #if DEBUG
+    /// Fixture onboarding has no account. Mirror the rollout and exact preview argument only for its static copy.
+    static func fixtureRecordingAvailable(flags: any FeatureFlagProvider, arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+        if flags.isOn(.activitiesRecording) && flags.newest(.activitiesRecording) { return true }
+        let key = "-RyftRecordingPreview"
+        guard let index = arguments.firstIndex(of: key), index == arguments.lastIndex(of: key) else { return false }
+        return arguments.dropFirst(index + 1).first == "1"
+    }
+    #endif
+
+    private func completion(owner: AccountBinding) -> some View {
         let wearable = model.pendingGate == nil && DirectionLiveInputs.hasDataSource(state: state, screens: screens)
-        return DirectionOnboardingFrame(route: .allSet, title: model.pendingGate == nil ? nil : Text("Finish setup for now")) {
-            DirectionOnboardingTimeline(timeline: wearable ? DirectionOnboardingCopy.wearableTimeline(locale: locale) : [
-                .init(title: String(localized: "Today"), detail: "onboarding_all_set_today"),
-                .init(title: String(localized: "As data arrives"), detail: "onboarding_all_set_data"),
-            ])
-        } actions: {
-            VStack(spacing: 0) {
-                Text("ryft_is_not_a_medical_device_and_does_not_re", tableName: "Direction")
-                    .directionText(.caption)
-                    .foregroundStyle(DirectionColor.muted)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, DirectionOnboardingMetrics.subtitleInset - DirectionSpacing.controlPadding)
-                    .frame(maxWidth: .infinity, minHeight: DirectionOnboardingMetrics.medicalSlot, alignment: .top)
-                DirectionPrimaryButton("open_today") {
-                    if isCurrent() { model.openDirectionIntro(owner: AccountBinding(env)) }
-                }
-                .accessibilityIdentifier("onboarding.allSet.openToday")
-            }
+        func title(_ key: String) -> String {
+            Bundle.main.localizedString(forKey: key, value: nil, table: nil, localizations: [locale.language])
         }
+        return DirectionOnboardingCompletion(
+            recordingAvailable: recordingAvailable,
+            alreadyShown: model.hasShownDirectionAllSet,
+            title: model.pendingGate == nil ? nil : Text("Finish setup for now"),
+            timeline: wearable ? DirectionOnboardingCopy.wearableTimeline(locale: locale) : [
+                .init(title: title("Today"), detail: "onboarding_all_set_today"),
+                .init(title: title("As data arrives"), detail: "onboarding_all_set_data"),
+            ],
+            onAllSet: {
+                if isCurrent(), owner.isCurrent(in: env) { model.showDirectionAllSet(owner: owner) }
+            },
+            openToday: {
+                if isCurrent(), owner.isCurrent(in: env) { model.openDirectionIntro(owner: owner) }
+            }
+        )
     }
 
     private var back: (() -> Void)? {

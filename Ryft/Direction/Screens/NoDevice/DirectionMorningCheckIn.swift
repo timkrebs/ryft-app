@@ -121,6 +121,7 @@ struct DirectionMorningCheckIn: View {
                             .frame(minWidth: DirectionHeight.hitArea, maxWidth: .infinity, minHeight: DirectionHeight.listRow)
                             .background(answer.wrappedValue == number ? DirectionColor.carbon : DirectionColor.pure,
                                         in: RoundedRectangle(cornerRadius: DirectionControlMetrics.setRadius, style: .circular))
+                            .directionSelectionStep(answer.wrappedValue == number)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(title, tableName: "Direction"))

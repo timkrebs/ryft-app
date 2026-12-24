@@ -4,7 +4,6 @@ struct DirectionSegmentedSwitch: View {
     private let titles: [LocalizedStringKey]
     private let compact: Bool
     @Binding private var selection: Int
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(_ titles: [LocalizedStringKey], selection: Binding<Int>, compact: Bool = false) {
         self.titles = titles
@@ -57,7 +56,7 @@ struct DirectionSegmentedSwitch: View {
                 .accessibilityHidden(true)
             }
         }
-        .animation(reduceMotion ? nil : DirectionMotion.select, value: selection)
+        .directionSelectionStep(selection)
     }
 }
 

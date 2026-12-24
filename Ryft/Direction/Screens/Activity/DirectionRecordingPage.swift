@@ -19,7 +19,8 @@ struct DirectionRecordingPage: View {
         let started = input.startedAt() != nil
         let paused = input.paused()
         let reduceMotion = motion.shouldReduce(lowPower: lowPower)
-        let inline = height == .compact || size.isAccessibilitySize
+        // Keep both start choices below the GPS explanation, even when the page needs to scroll.
+        let inline = (!started && input.hasGPS) || height == .compact || size.isAccessibilitySize
         ScrollView {
             VStack(spacing: DirectionSpacing.controlPadding) {
                 header(started: started)
@@ -30,6 +31,9 @@ struct DirectionRecordingPage: View {
                     }
                 } else {
                     DirectionRecordingClock(seconds: 0, paused: false)
+                    if let showsLiveActivity = input.showsLiveActivity {
+                        liveActivityOption(showsLiveActivity)
+                    }
                 }
                 if inline { controls(started: started, paused: paused) }
             }
@@ -62,6 +66,29 @@ struct DirectionRecordingPage: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("direction.recording")
+    }
+
+    private func liveActivityOption(_ isOn: Binding<Bool>) -> some View {
+        let detail = liveActivityDetail
+        return DirectionCard {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("recording_consent_live", tableName: "Direction")
+                    .directionText(.bodyM)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, DirectionSpacing.controlPadding)
+                    .padding(.top, DirectionSpacing.cardPadding)
+                    .accessibilityIdentifier("direction.recording.liveConsent")
+                DirectionSettingsRow("recording_live_activity", subtitle: detail, accessory: .toggle(isOn))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHint(Text(String(detail)))
+                    .accessibilityIdentifier("direction.recording.liveActivity")
+            }
+        }
+    }
+
+    private var liveActivityDetail: String {
+        guard input.hasGPS else { return DirectionDetailFormat.text("recording_live_activity_time", locale: locale) }
+        return DirectionDetailFormat.text(input.usesSpeed ? "recording_live_activity_speed" : "recording_live_activity_pace", locale: locale)
     }
 
     private var reviewing: Binding<Bool> {
@@ -110,9 +137,14 @@ struct DirectionRecordingPage: View {
             }
         } else if input.hasGPS {
             VStack(spacing: DirectionSpacing.cardGap) {
+                Text("recording_consent_gps", tableName: "Direction")
+                    .directionText(.bodyM)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("direction.recording.gpsConsent")
                 DirectionPrimaryButton("recording_start_gps") { input.start(true, .now) }
                     .accessibilityIdentifier("direction.recording.gps")
-                DirectionSecondaryButton("recording_start_without_gps") { input.start(false, .now) }
+                DirectionPrimaryButton("recording_start_without_gps") { input.start(false, .now) }
                     .accessibilityIdentifier("direction.recording.timer")
             }
         } else {

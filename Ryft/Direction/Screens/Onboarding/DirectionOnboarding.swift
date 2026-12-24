@@ -1,6 +1,10 @@
 import SwiftUI
 
 #if DEBUG
+extension EnvironmentValues {
+    @Entry var directionOnboardingRecordingAvailable = false
+}
+
 struct DirectionOnboarding: View {
     private let data: DirectionOnboardingData
     @Binding private var flow: DirectionOnboardingFlow
@@ -44,6 +48,7 @@ struct DirectionOnboardingPage: View {
     let signInFailed: Bool
     /// What finishing and moving on from a failed sign-in do (`actions` is the page's buttons).
     let handlers: DirectionOnboardingActions
+    @Environment(\.directionOnboardingRecordingAvailable) private var recordingAvailable
     @Environment(\.directionLaunchCovered) private var covered
     let metrics = DirectionOnboardingMetrics.self
     @Environment(\.accessibilityReduceMotion) var reduceMotion
@@ -64,7 +69,10 @@ struct DirectionOnboardingPage: View {
                 flow.back()
             }
         }
-        if route == .wear {
+        if route == .allSet {
+            DirectionOnboardingCompletion(recordingAvailable: recordingAvailable, timeline: data.timeline, openToday: handlers.finish)
+                .id(flow.run)
+        } else if route == .wear {
             DirectionWearGate(back: back) { choice in
                 withTransaction(\.disablesAnimations, reduceMotion) {
                     flow.chooseWearable(choice, directChoices: Set(DirectionWearable.directProviders))
@@ -97,7 +105,7 @@ struct DirectionOnboardingPage: View {
 
     @ViewBuilder private var details: some View {
         switch route {
-        case .welcome, .wear, .direct: EmptyView()
+        case .welcome, .wear, .direct, .allSet: EmptyView()
         case .account: DirectionOnboardingRows(items: data.promises)
         case .consent, .goal, .aboutYou: DirectionOnboardingChoices(route: route, data: data, flow: $flow)
         case .noDevice: DirectionOnboardingRows(items: data.noDevice)
@@ -107,7 +115,6 @@ struct DirectionOnboardingPage: View {
             DirectionConnectionCalibrationNote(nights: data.nights)
         case .notifications:
             DirectionNotificationLockScreen(now: .now).padding(.horizontal, DirectionSpacing.controlPadding)
-        case .allSet: DirectionOnboardingTimeline(timeline: data.timeline)
         }
     }
 
@@ -132,6 +139,7 @@ struct DirectionOnboardingFrame<Details: View, Actions: View>: View {
     var progressStep: Int?
     var headingID: String?
     var connectionConfirmed = true
+    var compactCompletion = false
     var reservesTwoTitleLines = false
     var detailGap: CGFloat?
     var actionBottomInset: CGFloat = 0
@@ -152,7 +160,7 @@ struct DirectionOnboardingFrame<Details: View, Actions: View>: View {
                     actions().padding(.horizontal, DirectionSpacing.controlPadding)
                 }
             } else {
-                ScrollView {
+                let scroll = ScrollView {
                     VStack(spacing: 0) {
                         header
                         intro
@@ -167,6 +175,11 @@ struct DirectionOnboardingFrame<Details: View, Actions: View>: View {
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.interactively)
                 .padding(.bottom, -outset)
+                if #available(iOS 26, *), route == .allSet {
+                    scroll.scrollEdgeEffectHidden(true, for: .vertical)
+                } else {
+                    scroll
+                }
             }
         }
         .padding(.top, route == .welcome ? 0 : -DirectionCoverMetrics.headerLift)
@@ -191,7 +204,7 @@ struct DirectionOnboardingFrame<Details: View, Actions: View>: View {
     private var intro: some View {
         let layout = metrics.intro(route)
         return VStack(spacing: 0) {
-            hero.frame(minHeight: layout.title - metrics.headerBottom, alignment: .top)
+            hero.frame(minHeight: compactCompletion ? metrics.compactHero : layout.title - metrics.headerBottom, alignment: .top)
             Group {
                 if let title {
                     title.directionText(.titleLarge)
@@ -203,7 +216,7 @@ struct DirectionOnboardingFrame<Details: View, Actions: View>: View {
             .accessibilityIdentifier(headingID ?? "direction.onboarding." + route.rawValue)
             .padding(.horizontal, metrics.titleInset)
             .frame(minHeight: reservesTwoTitleLines ? twoTitleLines : nil, alignment: .top)
-            .padding(.bottom, metrics.titleSubtitleGap)
+            .padding(.bottom, compactCompletion ? metrics.smallGap : metrics.titleSubtitleGap)
             Group {
                 if let lead {
                     lead.directionText(.bodyLParagraph)
@@ -237,11 +250,13 @@ struct DirectionOnboardingFrame<Details: View, Actions: View>: View {
                 .background(DirectionColor.pure, in: RoundedRectangle(cornerRadius: DirectionRadius.field, style: .circular))
                 .padding(.top, metrics.rowGap).accessibilityHidden(true)
         case .connected, .allSet:
-            DirectionIconView(route == .connected && !connectionConfirmed ? .info : .check, size: metrics.doneGlyph)
+            let tile = compactCompletion ? DirectionHeight.hitArea : metrics.doneTile
+            DirectionIconView(route == .connected && !connectionConfirmed ? .info : .check,
+                              size: compactCompletion ? metrics.introGlyph : metrics.doneGlyph)
                 .foregroundStyle(route == .connected && connectionConfirmed ? DirectionColor.pure : DirectionColor.carbon)
-                .frame(width: metrics.doneTile, height: metrics.doneTile)
+                .frame(width: tile, height: tile)
                 .background(completionColor, in: Circle())
-                .padding(.top, metrics.doneTop).accessibilityHidden(true)
+                .padding(.top, compactCompletion ? 0 : metrics.doneTop).accessibilityHidden(true)
         case .direct:
             HStack(spacing: metrics.deviceGap) {
                 DirectionIconView(.watch, size: metrics.deviceTile / 2)

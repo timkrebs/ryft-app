@@ -31,8 +31,8 @@ struct DirectionRecordingPageTests {
         var closes = 0
         var succeeds = true
 
-        func page(_ sport: Sport) -> DirectionRecordingPage {
-            DirectionRecordingPage(recorder: recorder, sport: sport, save: { end, snapshot, gps in
+        func page(_ sport: Sport, showsLiveActivity: Binding<Bool>? = nil) -> DirectionRecordingPage {
+            DirectionRecordingPage(recorder: recorder, sport: sport, showsLiveActivity: showsLiveActivity, save: { end, snapshot, gps in
                 self.saves.append((end, snapshot, gps))
                 return self.succeeds
             }, close: { self.closes += 1 })
@@ -45,19 +45,124 @@ struct DirectionRecordingPageTests {
         let content = rig.page(sport).directionPresented().environment(\.locale, german).environment(\.directionQuietMotion, true)
         try await HostedWindow.run(width: 375, height: 1500, typeSize: .accessibility5, category: .accessibilityExtraExtraExtraLarge, content) { window in
             try await window.wait("timer choice") { node("timer", window) != nil }
+            #expect(node("liveActivity", window) == nil && node("liveConsent", window) == nil)
             let gps = node("gps", window)
             #expect((gps != nil) == [Sport.running, .hiking, .cycling].contains(sport))
+            #expect((node("gpsConsent", window) != nil) == (gps != nil))
             #expect(rig.source.requests == 0 && rig.recorder.startedAt == nil)
             let timer = try #require(node("timer", window))
             #expect(timer.frame.height >= 44 && timer.frame.width <= 375)
-            if let gps { #expect(gps.frame.height >= 44 && gps.frame.maxY <= timer.frame.minY) }
+            if let gps {
+                let consent = try #require(node("gpsConsent", window))
+                #expect(consent.label == DirectionDetailFormat.text("recording_consent_gps", locale: german))
+                #expect(consent.frame.height > 0 && consent.frame.maxY <= gps.frame.minY)
+                #expect(spokenCount(consent.label, in: window) == 1)
+                #expect(gps.isEnabled && timer.isEnabled && gps.frame.width == timer.frame.width)
+                #expect(gps.frame.height >= 44 && gps.frame.maxY <= timer.frame.minY)
+            }
             try await tap("timer", window)
             try await window.wait("running") { node("pause", window) != nil }
             #expect(node("cancel", window) == nil && node("distance", window) == nil)
+            #expect(node("gpsConsent", window) == nil)
             #expect(rig.source.requests == 0 && rig.recorder.sport == sport)
             try await tap("pause", window)
             try await tap("resume", window)
             #expect(rig.source.requests == 0 && !rig.recorder.paused && rig.saves.isEmpty)
+        }
+    }
+
+    @MainActor
+    @Observable
+    fileprivate final class LiveActivityChoice {
+        var writes: [Bool] = []
+        var isOn = false {
+            didSet { writes.append(isOn) }
+        }
+    }
+
+    @Test(arguments: [
+        (Sport.running, "recording_live_activity_pace"),
+        (.cycling, "recording_live_activity_speed"),
+        (.yoga, "recording_live_activity_time"),
+    ])
+    func liveActivityIsAnExplicitPrestartChoice(_ sport: Sport, detail: String) async throws {
+        let rig = Rig()
+        let choice = LiveActivityChoice()
+        let locale = sport == .running ? Locale(identifier: "en_US") : german
+        let content = rig.page(sport, showsLiveActivity: Bindable(choice).isOn)
+            .directionPresented().environment(\.locale, locale).environment(\.directionQuietMotion, true)
+        try await HostedWindow.run(width: 375, height: 1800, typeSize: .accessibility5, category: .accessibilityExtraExtraExtraLarge, content) { window in
+            try await window.wait("Live Activity switch") { node("liveActivity", window) != nil }
+            let toggle = try #require(node("liveActivity", window))
+            let consent = try #require(node("liveConsent", window))
+            #expect(consent.label == DirectionDetailFormat.text("recording_consent_live", locale: locale))
+            #expect(spokenCount(consent.label, in: window) == 1)
+            #expect(consent.frame.height > 0 && consent.frame.maxY <= toggle.frame.minY)
+            #expect((node("gpsConsent", window) != nil) == sport.hasGPS)
+            #expect(toggle.label.contains(DirectionDetailFormat.text("recording_live_activity", locale: locale)))
+            let subtitle = DirectionDetailFormat.text(detail, locale: locale)
+            #expect(toggle.hint == subtitle)
+            #expect(spokenCount(subtitle, in: window) == 1)
+            #expect(toggle.frame.height >= 44 && toggle.frame.width <= 375)
+            #expect(!choice.isOn && choice.writes.isEmpty)
+            try await tap("liveActivity", window)
+            try await window.wait("opted in") {
+                guard let updated = node("liveActivity", window) else { return false }
+                return choice.isOn && updated.value != nil && updated.value != toggle.value
+            }
+            if sport == .yoga {
+                try await tap("liveActivity", window)
+                try await window.wait("opted out") { !choice.isOn }
+            }
+            #expect(rig.source.requests == 0 && rig.recorder.startedAt == nil)
+            if sport.hasGPS { try await scrollToChoices(window) }
+            try await tap("timer", window)
+            try await window.wait("running") { node("pause", window) != nil && node("liveActivity", window) == nil }
+            #expect(node("liveConsent", window) == nil && node("gpsConsent", window) == nil)
+            #expect(choice.writes == (sport == .yoga ? [true, false] : [true]))
+            #expect(rig.source.requests == 0)
+        }
+    }
+
+    @Test func gpsStartKeepsLiveActivityOffAndBothChoicesBelowTheNotice() async throws {
+        let rig = Rig()
+        let choice = LiveActivityChoice()
+        let english = Locale(identifier: "en_US")
+        let content = rig.page(.running, showsLiveActivity: Bindable(choice).isOn)
+            .directionPresented().environment(\.locale, english)
+        try await HostedWindow.run(width: 375, height: 568, content) { window in
+            try await window.wait("Live Activity switch") { node("liveActivity", window) != nil }
+            try await scrollToChoices(window)
+            let viewport = try #require(window.pageViewport())
+            let notice = try #require(node("gpsConsent", window))
+            let gps = try #require(node("gps", window))
+            let timer = try #require(node("timer", window))
+            #expect(notice.label == DirectionDetailFormat.text("recording_consent_gps", locale: english))
+            #expect(spokenCount(notice.label, in: window) == 1)
+            #expect(viewport.contains(notice.frame) && notice.frame.maxY <= gps.frame.minY)
+            #expect(viewport.contains(gps.frame))
+            #expect(gps.frame.maxY <= timer.frame.minY && viewport.contains(timer.frame))
+            #expect(gps.isEnabled && timer.isEnabled && rig.source.requests == 0)
+            try await tap("gps", window)
+            try await window.wait("GPS started") { node("pause", window) != nil }
+            #expect(rig.source.requests == 1 && !choice.isOn && choice.writes.isEmpty)
+            #expect(node("gpsConsent", window) == nil && node("liveConsent", window) == nil)
+        }
+    }
+
+    private func spokenCount(_ text: String, in window: HostedWindow) -> Int {
+        let fields = window.nodes(exposedOnly: true).flatMap { [$0.label, $0.value ?? "", $0.hint ?? ""] }
+        return fields.reduce(0) { $0 + $1.components(separatedBy: text).count - 1 }
+    }
+
+    private func scrollToChoices(_ window: HostedWindow) async throws {
+        // SwiftUI can expose the switch before UIKit has laid out the scroll view's content.
+        try await window.wait("Recording scroll view laid out") { window.pageScrollView() != nil }
+        let scroll = try #require(window.pageScrollView())
+        let bottom = scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height
+        if bottom > scroll.contentOffset.y {
+            scroll.setContentOffset(CGPoint(x: 0, y: bottom), animated: false)
+            try await window.settle()
         }
     }
 

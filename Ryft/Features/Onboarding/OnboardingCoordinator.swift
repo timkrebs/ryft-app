@@ -184,8 +184,24 @@ final class OnboardingCoordinator {
         case setupInterlude, goal, readingData, connected, allSet, intro
     }
 
+    @ObservationIgnored var directionAboutYouDraft: DirectionLiveAboutYou.Draft?
     private var directionGoalAnswered = false
     private var revisitsDirectionGoal = false
+
+    /// The answers of the preview before sign-in ("Your first week"), while they are pending. In memory only: never
+    /// stored, logged or sent as they are (docs/work/2026-12-23-direction-week/design.md §A). They pass from signed out
+    /// into the one account that signs in next; every other account change, the tabs and Demo data end them.
+    private(set) var directionPreview: DirectionPreviewChoice?
+    /// The session that signed in with the choice pending (nil→B). A, B, then A again is another session.
+    private var previewAccount: AccountBinding?
+    @ObservationIgnored private var previewConfirmation: Int?
+    /// Where the choice's goal is on its way into that account's setup (design.md §B); nil: not claimed, or done.
+    private(set) var directionGoalHandoff: DirectionGoalHandoff.Phase?
+    /// The handoff answered the goal while the setup interlude was up: the interlude stays until its Continue.
+    private var answeredGoalInSetup = false
+    /// Ends the splash hold after `checkTimeout` (`hidesDirectionGoal`).
+    @ObservationIgnored private var goalHandoffDeadline: Task<Void, Never>?
+
     // A pending request is not an answer. Only iOS can confirm it after a relaunch.
     private enum DirectionResume: Codable, Equatable {
         case setup, awaitingHealth, reading(expires: Date), connected, notifications(reviewed: Bool), allSet, intro(String)
@@ -202,6 +218,9 @@ final class OnboardingCoordinator {
     }
 
     private var directionResume: DirectionResume?
+    /// A restored completion page has already passed any local introduction.
+    var hasShownDirectionAllSet: Bool { directionResume == .allSet }
+
     private var reconcileHealthRequest = false
     @ObservationIgnored private var receiptStatus: Task<Void, Never>?
     @ObservationIgnored var uploadReceipt: @MainActor () -> SyncUploadReceipt? = { nil }
@@ -220,7 +239,7 @@ final class OnboardingCoordinator {
         if let position, position != .setup, !directionPrerequisitesAnswered { return }
         let provider = wearAsked && (position != nil || keepingWear)
             ? DirectionWearable.directProviders.first { devices.directionTrackerIDs.contains($0.rawValue) } : nil
-        if position != nil || provider != nil {
+        if position != nil || provider != nil || (keepingWear && choseNoDirectionWearable) {
             let checkpoint = DirectionCheckpoint(position: position, noDevice: choseNoDirectionWearable,
                                                  declined: env.settings.healthIntroDeclined, directProvider: provider?.rawValue)
             defaults.set(try? JSONEncoder().encode(checkpoint), forKey: key)
@@ -228,6 +247,7 @@ final class OnboardingCoordinator {
             defaults.removeObject(forKey: key)
         }
         directionResume = position
+        if position != .setup { answeredGoalInSetup = false }
     }
 
     private var hasDirectionGoalAnswer: Bool {
@@ -262,6 +282,9 @@ final class OnboardingCoordinator {
 
     func continueDirectionSetup(owner: AccountBinding) {
         guard owner.isCurrent(in: env), directionMilestone == .setupInterlude else { return }
+        // A choice from the preview still undecided (its consent's re-read failed, the gate was closed) is decided now,
+        // before the goal page is due (design.md §B, trigger 3).
+        adoptDirectionPreviewIfEligible(owner: owner, final: true)
         resumeDirection(at: nil)
     }
 
@@ -293,7 +316,7 @@ final class OnboardingCoordinator {
         guard env.flags.designDirectionLatched, phase == .ready, isFirstRun, !env.isDemo, ownsCurrentAccount else { return nil }
         guard flowStep?.isGate != true else { return nil }
         if firstRunReturnScreen == nil, !revisitsDirectionGoal, directionResume == .setup,
-           !aboutYouDone, !wearAsked, !hasDirectionGoalAnswer { return .setupInterlude }
+           !aboutYouDone, !wearAsked, !hasDirectionGoalAnswer || answeredGoalInSetup { return .setupInterlude }
         if firstRunReturnScreen == nil, !revisitsDirectionGoal, directionPrerequisitesAnswered {
             switch directionResume {
             case .reading: return .readingData
@@ -305,9 +328,9 @@ final class OnboardingCoordinator {
             default: break
             }
         }
-        if pendingGate == nil, user?.servesBodyFields == true || user?.servesGoalDetail == true,
-           revisitsDirectionGoal || (!hasDirectionGoalAnswer && activeFirstRunScreen == nil) {
-            return .goal
+        if directionGoalDue {
+            // The preview's goal is on its way: the first-run splash holds (`holdsFirstRun`), and this page never shows.
+            return hidesDirectionGoal ? nil : .goal
         }
         guard directionPrerequisitesAnswered, firstRunReturnScreen == nil, flowStep == nil,
               !showsAnalyticsStep, !showsCrashReportsStep, !isDue(.health) else { return nil }
@@ -317,6 +340,13 @@ final class OnboardingCoordinator {
         }
         if !isDue(.notifications), firstRunScreen == nil { return .allSet }
         return nil
+    }
+
+    /// The goal page's own turn: no gate waiting, a server that takes a goal, and no answer yet (or Back from About you).
+    /// Reads nothing of `firstRunScreen`, which reads it (`holdsForDirectionGoal`).
+    private var directionGoalDue: Bool {
+        pendingGate == nil && (user?.servesBodyFields == true || user?.servesGoalDetail == true)
+            && (revisitsDirectionGoal || (!hasDirectionGoalAnswer && activeFirstRunScreen == nil))
     }
 
     func answerDirectionGoal(_ patch: UserPatch?, owner: AccountBinding) async {
@@ -330,29 +360,43 @@ final class OnboardingCoordinator {
             return
         }
         guard let patch else {
-            // "Decide later" holds through a relaunch: Goal doesn't ask this account again (Profile still sets one).
-            directionGoalAnswered = true
-            if let account { defaults.set(true, forKey: Self.key("goalDeferred", account)) }
+            deferDirectionGoal()
+            // The page was answered: a choice proposed from the preview goes with it.
+            discardDirectionPreview()
             return
         }
+        if await saveDirectionGoal(patch, owner: owner) { discardDirectionPreview() }
+    }
+
+    /// "Decide later" holds through a relaunch: Goal doesn't ask this account again (Profile still sets one).
+    private func deferDirectionGoal() {
+        directionGoalAnswered = true
+        if let account { defaults.set(true, forKey: Self.key("goalDeferred", account)) }
+    }
+
+    /// One `PATCH /v1/me` for the goal, from the goal page's Continue or for the preview's choice on a new setup
+    /// (`fromPreview`: sent without a tap, so it fails at once offline and never replaces a goal the account has).
+    private func saveDirectionGoal(_ patch: UserPatch, owner: AccountBinding, fromPreview: Bool = false) async -> Bool {
         guard uploadGate(for: .healthKit) == nil else {
             errorMessage = String(localized: "Nothing is synced until you agree.")
-            return
+            return false
         }
         let saved = await perform { sent in
             try self.answered(sent)
+            if fromPreview, !self.env.connectivity.isOnline { throw APIError.transport(URLError(.notConnectedToInternet)) }
             let change = self.state.repository.userChange()
             try await self.env.auth.withBoundAccount(owner) {
                 guard self.uploadGate(for: .healthKit) == nil else { throw CancellationError() }
+                if fromPreview, self.user?.goal != nil || self.user?.goalDetail != nil { throw CancellationError() }
                 // Not stored (nothing sent on a server without the fields, or an answer overtaken): not answered yet.
                 guard try await self.state.patchUser(patch, begun: change, via: self.api) else { throw CancellationError() }
             }
             try self.answered(sent)
         } message: { _ in nil }
-        if saved, owner.isCurrent(in: env) {
-            directionGoalAnswered = true
-            revisitsDirectionGoal = false
-        }
+        guard saved, owner.isCurrent(in: env) else { return false }
+        directionGoalAnswered = true
+        revisitsDirectionGoal = false
+        return true
     }
 
     func reviewDirectionConnection(owner: AccountBinding) {
@@ -552,6 +596,9 @@ final class OnboardingCoordinator {
             self?.resetConsentOffer()
             self?.showsBodyDetailsNotice = false
             self?.isPresentingBodyDetails = false
+            // Demo data on: nothing of the preview before sign-in carries into it. An account change is `switchAccount`'s
+            // (this also runs at a sign-in, which keeps the choice).
+            if self?.state.env.isDemo == true { self?.discardDirectionPreview() }
         }
         // The platform's consent gate, wherever it's reported (a 403, X-RYFT-Gate, GET /v1/me/sync), is kept for the
         // account; its end too (ADR 0008).
@@ -628,6 +675,9 @@ final class OnboardingCoordinator {
 
     /// RootView showed the tabs: from now on a gate is a sheet over them.
     func reachedTabs() {
+        // The tabs are up: nothing of the preview before sign-in is asked about or written from here on.
+        discardDirectionPreview()
+        directionAboutYouDraft = nil
         guard !env.isDemo, !firstRunDone, let account = env.auth.accountID else { return }
         // An offline or failed first /me can fall through to the tabs. Keep the run open for its next answer.
         if env.flags.designDirectionLatched, phase == .ready, user == nil { return }
@@ -692,8 +742,9 @@ final class OnboardingCoordinator {
         return true
     }
 
-    /// The first run waits for the platform's answer before showing anything (no flash of tabs).
-    var holdsFirstRun: Bool { isFirstRun && phase != .ready && !env.isDemo && env.auth.isSignedIn }
+    /// The first run waits for the platform's answer before showing anything (no flash of tabs). So it does while the
+    /// preview's goal is being saved past the setup interlude (`holdsForDirectionGoal`): no flash of the goal page.
+    var holdsFirstRun: Bool { isFirstRun && (phase != .ready || holdsForDirectionGoal) && !env.isDemo && env.auth.isSignedIn }
 
     /// The sync gate still waiting, deferred or not: Today's "Action needed" line.
     var pendingGate: Step? {
@@ -742,7 +793,7 @@ final class OnboardingCoordinator {
             return user.maxHr
         }
         // The platform's Tanaka estimate for a draft year (GET and PATCH /v1/me).
-        let age = Calendar.current.component(.year, from: env.clock.now()) - year
+        let age = Calendar(identifier: .gregorian).component(.year, from: env.clock.now()) - year
         return Int((208 - 0.7 * Double(age)).rounded())
     }
 
@@ -831,7 +882,9 @@ final class OnboardingCoordinator {
     func isDue(_ step: FirstRunStep) -> Bool {
         switch step {
         case .invite, .consent, .aboutYou, .wear: return step.flowStep.map(missing.contains) ?? false
-        case .analytics: return env.analytics.showsPrompt
+        case .analytics:
+            // A failed first read can reach the tabs before we know whether consent owns this decision.
+            return (!env.flags.designDirectionLatched || user != nil) && env.analytics.showsPrompt
         case .crashReports: return env.crashReporting.showsPrompt
         case .health:
             if pastDirectionHealth || (env.flags.designDirectionLatched && choseNoDirectionWearable) { return false }
@@ -848,7 +901,7 @@ final class OnboardingCoordinator {
 
     /// The counted screen RootView shows now, in its order; nil on the splash, the tabs, a sheet and outside a first run.
     var firstRunScreen: FirstRunStep? {
-        guard phase == .ready, isFirstRun, !env.isDemo, env.auth.isSignedIn else { return nil }
+        guard phase == .ready, isFirstRun, !env.isDemo, env.auth.isSignedIn, !holdsForDirectionGoal else { return nil }
         if let flowStep { return FirstRunStep(flowStep) }
         if let returningTo = firstRunReturnScreen { return returningTo }
         if showsAnalyticsStep { return .analytics }
@@ -1034,6 +1087,7 @@ final class OnboardingCoordinator {
     func finishAboutYou(result: OnboardingStepResult = .continued) {
         if !env.flags.designDirectionLatched || directionResume == .setup { resumeDirection(at: nil) }
         let answersNow = !aboutYouDone
+        directionAboutYouDraft = nil
         recordFirstRunStep(.aboutYou)
         clearError()
         if aboutYouSaved { showsBodyDetailsNotice = false }
@@ -1192,6 +1246,8 @@ final class OnboardingCoordinator {
             }
             observeDirectionReading(owner: binding)
         }
+        // A choice from the preview that no consent step can claim is proposed or dropped once /me is known (design.md §B).
+        defer { if binding.isCurrent(in: env) { settleUnclaimedDirectionPreview() } }
         let unsettled = consent.pendingAgreement
         // A withdrawal without an answer the same way: every check asks, `/v1/me` asked for after it (security review
         // round 3, S-2).
@@ -1340,6 +1396,10 @@ final class OnboardingCoordinator {
     /// From no account (the launch's first check, a sign-in) it stays: a link opened at launch is the launch account's,
     /// and one that arrived signed out waits in `DeepLinkRouter.pending` until after this switch.
     func switchAccount(_ account: String?) {
+        directionAboutYouDraft = nil
+        // The preview's choice crosses one boundary only: from signed out into the account that signs in next (nil→B).
+        let keepsPreview = self.account == nil && account != nil && previewAccount == nil && directionPreview != nil
+            && previewConfirmation == env.auth.signInCancellations && !env.isDemo && env.auth.accountID == account
         // The previous account's upload hold ends when it leaves. The launch's first check keeps its account's hold.
         if let old = self.account, old != account { consent.endUploadWithdrawal(of: old) }
         if self.account != nil {
@@ -1352,6 +1412,13 @@ final class OnboardingCoordinator {
             resumeWaiting()
         }
         self.account = account
+        // Bound to this session, or gone with its handoff: a sign-out, another account and a later sign-in get none of it.
+        if keepsPreview {
+            previewAccount = AccountBinding(env)
+        } else {
+            discardDirectionPreview()
+        }
+        answeredGoalInSetup = false
         directionGoalAnswered = account.map { defaults.bool(forKey: Self.key("goalDeferred", $0)) } ?? false
         revisitsDirectionGoal = false
         cancelReading()
@@ -1511,7 +1578,14 @@ final class OnboardingCoordinator {
             self.apiStatus.resolved(.consentRequired)
             self.resetConsentOffer()
             self.deferred.remove(.consent)
-            if freshDirectionGrant { self.resumeDirection(at: .setup) }
+            if freshDirectionGrant {
+                self.resumeDirection(at: .setup)
+                // A new setup: the preview's choice, if this session signed in with one, is its own (design.md §B, trigger 1).
+                self.claimDirectionPreview(for: going.binding)
+            } else if bodyDetailsNamed != true {
+                // No fresh grant, and the goal page may be next: a choice is proposed there at most, never written.
+                self.settleUnclaimedDirectionPreview()
+            }
             timer?.stepRecorded()
             // Direction also records its optional analytics choice here, before the next step can appear.
             onRecorded()
@@ -1557,6 +1631,11 @@ final class OnboardingCoordinator {
         timer?.committed(word)
         // The path ended for this account: its line, before the sync it starts.
         timer?.save(in: env)
+        // The preview's goal for a new setup (design.md §B, trigger 2): with RYFT's word on the consent and the gate open,
+        // while the setup interlude is on screen. Started before the first sync, whose run it doesn't wait for.
+        if bodyDetailsNamed != true, read, !isWithdrawing, uploadGate(for: .healthKit) == nil {
+            adoptDirectionPreviewIfEligible(owner: going.binding)
+        }
         // Not while a withdrawal is on its way (security review N-1): RYFT's word may have come before the DELETE's
         // answer, and the withdrawal is the last word.
         if bodyDetailsNamed != true, read, !isWithdrawing, uploadGate(for: .healthKit) == nil { await startSync() }
@@ -1922,7 +2001,7 @@ final class OnboardingCoordinator {
 
     /// The youngest birth year offered (`this year − minimumAge`).
     nonisolated static func latestBirthYear(now: Date) -> Int {
-        Calendar.current.component(.year, from: now) - minimumAge
+        Calendar(identifier: .gregorian).component(.year, from: now) - minimumAge
     }
 
     /// Every birth year offered in onboarding and Profile, newest first.
@@ -2073,6 +2152,14 @@ extension OnboardingCoordinator {
         return true
     }
 
+    /// "Apple Health" on Wear: no device is claimed. The selection is saved empty on this phone, so nothing is filtered
+    /// by a tracker (`TrackerSelectionStore.worn`), and nothing is sent. `finishDirectionWear` follows, as after a device.
+    func saveDirectionWearAppleHealth(owner: AccountBinding) -> Bool {
+        guard env.flags.designDirectionLatched, ownsCurrentAccount, owner.isCurrent(in: env), flowStep == .wear else { return false }
+        devices.set([])
+        return true
+    }
+
     func finishDirectionWear(owner: AccountBinding) {
         guard env.flags.designDirectionLatched, ownsCurrentAccount, owner.isCurrent(in: env), flowStep == .wear else { return }
         finishWear()
@@ -2088,7 +2175,11 @@ extension OnboardingCoordinator {
                 resumeDirection(at: directionResume)
             case .setup, nil:
                 // Save the choice before Notifications appears, without bypassing earlier questions.
-                if !showsAnalyticsStep, !showsCrashReportsStep { resumeDirection(at: .notifications(reviewed: false)) }
+                if showsAnalyticsStep || showsCrashReportsStep {
+                    resumeDirection(at: nil, keepingWear: true)
+                } else {
+                    resumeDirection(at: .notifications(reviewed: false))
+                }
             }
         } else if directionResume == .notifications(reviewed: false), HealthBootstrap.needsIntro(in: env) {
             // Back from the no-device path, this time choosing a wearable. Health has not been answered.
@@ -2168,5 +2259,177 @@ extension OnboardingCoordinator {
         if !trackerSetupDone { trackFirstRunResult(.trackerSetup, later ? .skipped : .continued) }
         trackerSetupDone = true
         defaults.set(true, forKey: key("trackerSetupDone"))
+    }
+}
+
+// MARK: - the preview before sign-in (docs/work/2026-12-23-direction-week/design.md §A, §B)
+
+extension OnboardingCoordinator {
+    /// The sign-in view's answers and stage. Only a signed-out person has a pending choice: refused once there is an
+    /// account here, while one is leaving, and in Demo data.
+    func updateDirectionPreview(_ choice: DirectionPreviewChoice) {
+        guard account == nil, previewAccount == nil, !env.auth.isSignedIn, !env.auth.isLeaving, !env.isDemo else { return }
+        if directionPreview == nil { confirmDirectionPreview() }
+        if directionPreview != choice { directionPreview = choice }
+    }
+
+    /// After cancellation Back still shows the draft. Only explicitly continuing from it arms a new handoff.
+    func confirmDirectionPreview() {
+        guard account == nil, !env.auth.isSignedIn, !env.auth.isLeaving, !env.isDemo else { return }
+        previewConfirmation = env.auth.signInCancellations
+    }
+
+    /// "I have an account", and every way the choice ends: it goes with its account and its handoff.
+    func discardDirectionPreview() {
+        goalHandoffDeadline?.cancel()
+        goalHandoffDeadline = nil
+        previewConfirmation = nil
+        if directionPreview != nil { directionPreview = nil }
+        if previewAccount != nil { previewAccount = nil }
+        if directionGoalHandoff != nil { directionGoalHandoff = nil }
+    }
+
+    /// The goal page preselects this, with a note, and writes nothing until Continue: the preview's goal for an account
+    /// whose setup isn't clearly new, or whose save failed or is taking longer than the first run waits.
+    var directionGoalProposal: DirectionProfileGoal? {
+        switch directionGoalHandoff {
+        case .proposed(let owner)?, .writing(let owner, timedOut: true)?:
+            return owner.isCurrent(in: env) && ownsCurrentAccount ? directionPreview?.goal : nil
+        case .claimed?, .writing?, nil:
+            return nil
+        }
+    }
+
+    /// The preview's goal is being saved and the setup interlude was left: the goal page gives way to the first-run
+    /// splash (`holdsFirstRun`), for `checkTimeout` at most.
+    var hidesDirectionGoal: Bool {
+        guard case .writing(let owner, timedOut: false)? = directionGoalHandoff else { return false }
+        return owner.isCurrent(in: env) && directionResume != .setup
+    }
+
+    /// The goal page would show now but for `hidesDirectionGoal`: the splash holds, and no step after it counts as shown.
+    private var holdsForDirectionGoal: Bool {
+        hidesDirectionGoal && ownsCurrentAccount && flowStep?.isGate != true && directionGoalDue
+    }
+
+    private var ownsDirectionPreview: Bool {
+        guard let previewAccount else { return false }
+        return ownsCurrentAccount && previewAccount.account == account && previewAccount.isCurrent(in: env)
+    }
+
+    private func goalHandoffFacts(_ choice: DirectionPreviewChoice, claimed: Bool) -> DirectionGoalHandoff.Facts {
+        let user = user
+        let traces = user.map {
+            $0.birthYear != nil || $0.sex != nil || $0.weightKg != nil || !$0.sources.isEmpty
+                || $0.maxHrSource != .default || $0.sleepBaseSource != .default
+        } ?? false
+        let patch = choice.goal.flatMap { DirectionLiveProfile.goalPatch(for: $0, user: user) }
+        return DirectionGoalHandoff.Facts(
+            firstRun: isFirstRun, owns: ownsDirectionPreview, demo: env.isDemo, userKnown: user != nil,
+            goalSet: user?.goal != nil || user?.goalDetail != nil, deferredLocally: directionGoalAnswered,
+            hasGoal: choice.goal != nil, skipped: choice.skippedGoal, claimed: claimed,
+            accountHint: user?.accountHint != nil, profileTraces: traces, patchAvailable: patch != nil,
+            uploadOpen: uploadGate(for: .healthKit) == nil)
+    }
+
+    /// Trigger 1, inside Agree's fresh grant: the choice this session signed in with belongs to the new setup.
+    private func claimDirectionPreview(for owner: AccountBinding) {
+        guard directionPreview != nil, directionGoalHandoff == nil else { return }
+        guard previewAccount == owner, ownsDirectionPreview else { return discardDirectionPreview() }
+        directionGoalHandoff = .claimed(owner)
+    }
+
+    /// Triggers 2 and 3: a claimed choice is decided, once (`DirectionGoalHandoff.decide`). `final`, the interlude's
+    /// Continue: the goal page is due next, so what cannot be saved now is proposed there.
+    private func adoptDirectionPreviewIfEligible(owner: AccountBinding, final: Bool = false) {
+        guard case .claimed(let claimed)? = directionGoalHandoff else { return }
+        guard let choice = directionPreview, claimed == owner else { return discardDirectionPreview() }
+        switch DirectionGoalHandoff.decide(goalHandoffFacts(choice, claimed: true)) {
+        case .wait:
+            guard final else { return }
+            if choice.goal != nil { directionGoalHandoff = .proposed(owner) } else { discardDirectionPreview() }
+        case .discard:
+            discardDirectionPreview()
+        case .deferGoal:
+            deferDirectionGoal()
+            finishGoalHandoff()
+        case .propose:
+            directionGoalHandoff = .proposed(owner)
+        case .adopt:
+            guard let goal = choice.goal, let patch = DirectionLiveProfile.goalPatch(for: goal, user: user) else {
+                return discardDirectionPreview()
+            }
+            beginGoalHandoffWrite(patch, owner: owner)
+        }
+    }
+
+    /// A choice no fresh grant claimed (the consent was given before, or is being renewed): once the consent step is
+    /// behind this account it is proposed on the goal page, or dropped. Never written without a tap.
+    private func settleUnclaimedDirectionPreview() {
+        guard let choice = directionPreview, phase == .ready else { return }
+        switch directionGoalHandoff {
+        case .claimed?, .writing?:
+            return
+        case .proposed?:
+            // A goal that arrived another way: nothing is proposed over it.
+            if hasDirectionGoalAnswer, !revisitsDirectionGoal { discardDirectionPreview() }
+            return
+        case nil:
+            break
+        }
+        var facts = goalHandoffFacts(choice, claimed: false)
+        if missing.contains(.consent) {
+            // Its Agree may still claim the choice. Dropped already when even a claim could not use it.
+            facts.claimed = true
+            if DirectionGoalHandoff.decide(facts) == .discard { discardDirectionPreview() }
+            return
+        }
+        switch DirectionGoalHandoff.decide(facts) {
+        case .wait:
+            return
+        case .propose:
+            guard let owner = previewAccount else { return discardDirectionPreview() }
+            directionGoalHandoff = .proposed(owner)
+        // Without a claim nothing is saved or put off for the account.
+        case .discard, .deferGoal, .adopt:
+            discardDirectionPreview()
+        }
+    }
+
+    /// The write starts in this step, so the goal page is hidden before it could show. `saveDirectionGoal` sends it.
+    private func beginGoalHandoffWrite(_ patch: UserPatch, owner: AccountBinding) {
+        directionGoalHandoff = .writing(owner, timedOut: false)
+        let clock = env.clock
+        goalHandoffDeadline?.cancel()
+        goalHandoffDeadline = Task { [weak self] in
+            do { try await clock.sleep(for: Self.checkTimeout) } catch { return }
+            guard !Task.isCancelled, let self, self.directionGoalHandoff == .writing(owner, timedOut: false) else { return }
+            // The goal page shows now, the choice preselected and Continue busy. A late answer still ends it.
+            self.directionGoalHandoff = .writing(owner, timedOut: true)
+        }
+        Task { [weak self] in await self?.writeGoalHandoff(patch, owner: owner) }
+    }
+
+    private func writeGoalHandoff(_ patch: UserPatch, owner: AccountBinding) async {
+        // Another account, a sign-out or Demo data since the decision: `switchAccount` ended the handoff. Nothing is sent.
+        guard case .writing(let writer, _)? = directionGoalHandoff, writer == owner, owner.isCurrent(in: env) else { return }
+        let saved = await saveDirectionGoal(patch, owner: owner, fromPreview: true)
+        // The same after the answer: it is the previous account's, and touches nothing here.
+        guard case .writing(let current, _)? = directionGoalHandoff, current == owner, owner.isCurrent(in: env) else { return }
+        if saved || hasDirectionGoalAnswer {
+            finishGoalHandoff()
+        } else {
+            // Not saved (offline, a refusal, an answer not kept): the goal page shows the choice with `perform`'s sentence.
+            // No retry from here, and never adopted again: Continue sends it.
+            goalHandoffDeadline?.cancel()
+            goalHandoffDeadline = nil
+            directionGoalHandoff = .proposed(owner)
+        }
+    }
+
+    /// The handoff answered the goal. Answered under the setup interlude, the interlude stays until its Continue.
+    private func finishGoalHandoff() {
+        if directionResume == .setup { answeredGoalInSetup = true }
+        discardDirectionPreview()
     }
 }

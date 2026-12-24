@@ -39,21 +39,23 @@ enum DirectionOnboardingRoute: String, Hashable, CaseIterable {
     }
 }
 
+/// The answers to "What do you wear?" (Figma S14). `appleHealth` names no device: the phone's own Apple Health data. A tracker
+/// without a row of its own is "Other device"; one stored by an earlier build keeps its catalogue id and needs no case here.
 enum DirectionWearable: String, CaseIterable {
-    case appleWatch = "apple_watch", garmin, suunto, oura, polar, other, noDevice = "no-device"
+    case appleWatch = "apple_watch", garmin, suunto, appleHealth = "apple_health", other, noDevice = "no-device"
 
     var title: LocalizedStringKey {
         switch self {
         case .appleWatch: "profile_apple_watch"
         case .garmin: "profile_garmin"
         case .suunto: "suunto"
-        case .oura: "oura"
-        case .polar: "polar"
-        case .other: "other_via_apple_health"
-        case .noDevice: "i_don_t_have_a_device"
+        case .appleHealth: "apple_health"
+        case .other: "wear_other_device"
+        case .noDevice: "wear_no_watch"
         }
     }
 
+    /// The makers with a connection of their own. Whether one is offered to an account is the live layer's answer.
     static let directProviders: [Self] = [.garmin, .suunto]
 }
 
@@ -84,10 +86,11 @@ struct DirectionOnboardingFlow: Equatable {
     mutating func chooseWearable(_ choice: DirectionWearable, directChoices: Set<DirectionWearable>) {
         guard path.last == .wear else { return }
         wearable = choice
-        if choice == .noDevice {
-            path.append(.noDevice)
-        } else {
-            path.append(directChoices.contains(choice) ? .direct : .appleHealth)
+        // The prototype has no page for the way through Apple Health: both lead to the Apple Health page.
+        switch DirectionWearRouting.destination(for: choice, direct: directChoices) {
+        case .noDevice: path.append(.noDevice)
+        case .direct: path.append(.direct)
+        case .alternative, .appleHealth: path.append(.appleHealth)
         }
     }
 
@@ -157,22 +160,13 @@ struct DirectionOnboardingRow {
     }
 }
 
+/// The live page lists only the readings in the maker's offer.
+enum DirectionWearReading: String, CaseIterable {
+    case sleep, hrv, heartRate = "onboarding_heart_rate", workouts = "profile_workouts"
+}
+
 enum DirectionOnboardingCopy {
     static let calibrationNights: Int64 = 7
-
-    static func noDeviceRows(locale: Locale, foodAndJournalAvailable: Bool, checkInAvailable: Bool) -> [DirectionOnboardingRow] {
-        var rows = [DirectionOnboardingRow("train", .dumbbell, subtitle: localized("log_workouts_and_track_your_strength", locale: locale),
-                                          tint: DirectionColor.strain)]
-        if foodAndJournalAvailable {
-            rows.append(.init("fuel", .bowl, subtitle: localized("log_meals_and_follow_your_targets", locale: locale)))
-            rows.append(.init("journal_tile", .note, subtitle: localized("track_habits_and_how_you_feel", locale: locale), tint: DirectionColor.sleep))
-        }
-        if checkInAvailable {
-            rows.append(.init("morning_check_in", .sun, subtitle: localized("a_readiness_estimate_from_three_questions", locale: locale),
-                              tint: DirectionColor.recovery))
-        }
-        return rows
-    }
 
     static func notificationSamples(locale: Locale) -> [DirectionNotificationSample] {
         let bedtime = DirectionDetailFormat.clock(minutes: 22 * 60 + 50)
@@ -200,15 +194,22 @@ enum DirectionOnboardingCopy {
          row("export_or_delete_at_any_time", .download, "both_are_two_taps_away_in_profile")]
     }
 
-    static func directDataRows(locale: Locale, suunto: Bool) -> [DirectionOnboardingRow] {
+    static func directDataRows(locale: Locale, suunto: Bool, readings: Set<DirectionWearReading> = [.sleep, .hrv]) -> [DirectionOnboardingRow] {
         func localizedRow(_ title: LocalizedStringKey, _ icon: DirectionIcon, _ detail: String,
                           iconSize: CGFloat = DirectionSurfaceMetrics.settingsIcon) -> DirectionOnboardingRow {
             let subtitle = Bundle.main.localizedString(forKey: detail, value: nil, table: "Direction", localizations: [locale.language])
             return DirectionOnboardingRow(title, icon, subtitle: subtitle, iconSize: iconSize)
         }
-        return [
+        let names = DirectionWearReading.allCases.filter { readings.contains($0) }.map {
+            DirectionUnwiredNotice.localized($0.rawValue, locale: locale)
+        }
+        var rows = [
             localizedRow("read_only", .lock, suunto ? "never_writes_suunto" : "ryft_never_writes_to_your_garmin_account"),
-            localizedRow("only_what_your_scores_need", .target, suunto ? "sleep_heart_rate_workouts" : "sleep_heart_rate_hrv_and_workouts"),
+        ]
+        if !names.isEmpty {
+            rows.append(DirectionOnboardingRow("only_what_your_scores_need", .target, subtitle: names.formatted(.list(type: .and).locale(locale))))
+        }
+        return rows + [
             localizedRow("disconnect_at_any_time", .x, suunto ? "connect_suunto_deletes" : "connect_garmin_deletes"),
             localizedRow("from_today_on", .calendar, "history_from_apple_health", iconSize: DirectionOnboardingMetrics.garminCalendarGlyph),
         ]

@@ -325,8 +325,8 @@ struct DirectionFirstRunETests {
         try #require(rig.state.lastUpdated == nil)
         check(["apple_watch"], declined: true, expected: .noDevice)
         check([], declined: true, expected: .noDevice)
-        check(["garmin"], declined: true, expected: .device)
-        check(["apple_watch", "suunto"], declined: true, expected: .device)
+        check(["garmin"], declined: true, expected: .noDevice)
+        check(["apple_watch", "suunto"], declined: true, expected: .noDevice)
         check([], declined: false, expected: .device)
 
         rig.state.today = DayDetail(score: .empty(day: day), sleep: nil, workouts: [])
@@ -1281,6 +1281,24 @@ struct DirectionFirstRunETests {
         await model.check()
     }
 
+    @Test func noWatchSurvivesSignOutBeforeCrashReportsWithoutSkippingTheQuestion() async throws {
+        let rig = await ready(push: true, health: true, wear: true)
+        rig.env.crashReporting = CrashReporting(sdk: CrashReportingGateTests.RecordingSDK(), defaults: rig.env.defaults,
+                                                configuration: nil, accountID: { [weak auth = rig.auth] in auth?.accountID },
+                                                confirmedConsent: { nil }, consentWithdrawn: { false })
+        let model = rig.screens.onboarding
+        let owner = AccountBinding(rig.env)
+        try #require(model.saveDirectionWear(TrackerSelectionStore.iPhone, owner: owner))
+        model.finishDirectionWear(owner: owner)
+        try #require(model.firstRunScreen == .crashReports)
+        try await signOutAndReturn(rig)
+        #expect(model.devices.directionTrackerIDs == [TrackerSelectionStore.iPhone])
+        try #require(model.firstRunScreen == .crashReports && rig.env.crashReporting.answer == nil)
+        model.answerCrashReports(.optedOut, for: AccountBinding(rig.env))
+        #expect(!model.isDue(.health) && model.firstRunScreen == .notifications)
+        #expect((rig.env.health as? MockHealthStore)?.authorizationRequests == 0)
+    }
+
     @Test func r4_signOutBetweenWearAndHealthKeepsDirectChoice() async throws {
         let rig = await ready(health: true, wear: true)
         let model = rig.screens.onboarding
@@ -1292,7 +1310,7 @@ struct DirectionFirstRunETests {
         try #require(model.firstRunScreen == .health && model.devices.trackers == ["garmin"])
         HealthOnboardingViewModel(env: rig.env, answered: model.healthIntroAnswered).notNowForDirection()
         try #require(rig.env.settings.healthIntroDeclined)
-        expectFrames(rig, .device)
+        expectFrames(rig, .noDevice)
     }
 
     @Test(arguments: ["garmin", "suunto"])
@@ -1305,12 +1323,12 @@ struct DirectionFirstRunETests {
         HealthOnboardingViewModel(env: rig.env, answered: model.healthIntroAnswered).notNowForDirection()
         model.openDirectionIntro(owner: owner)
         try #require(model.directionMilestone == .intro && rig.env.settings.healthIntroDeclined)
-        expectFrames(rig, .device)
+        expectFrames(rig, .noDevice)
 
         try await signOutAndReturn(rig)
         #expect(model.directionMilestone == .intro && rig.env.settings.healthIntroDeclined)
         #expect(model.devices.trackers == [id] && !HealthBootstrap.isEligible(in: rig.env))
-        expectFrames(rig, .device)
+        expectFrames(rig, .noDevice)
 
         try await switchAccount(rig)
         #expect(model.directionIntroPage == nil && model.devices.selection == nil)
@@ -1341,14 +1359,14 @@ struct DirectionFirstRunETests {
         await rig.env.catalogStore.refreshIfDue(force: true)
         try #require(rig.env.trackerCatalog.tracker(id) == nil && model.devices.trackers.isEmpty)
         try #require(model.devices.selection?.trackers == [id])
-        expectFrames(rig, .device)
+        expectFrames(rig, .noDevice)
 
         model.selectDirectionIntroPage("sleep", owner: owner)
         try #require(model.directionIntroPage == "sleep")
         try await signOutAndReturn(rig)
         #expect(rig.env.trackerCatalog == .bundled && model.devices.selection?.trackers == [id])
         #expect(model.directionIntroPage == "sleep" && rig.env.settings.healthIntroDeclined)
-        expectFrames(rig, .device)
+        expectFrames(rig, .noDevice)
 
         try await switchAccount(rig)
         #expect(model.directionIntroPage == nil && model.devices.selection == nil)

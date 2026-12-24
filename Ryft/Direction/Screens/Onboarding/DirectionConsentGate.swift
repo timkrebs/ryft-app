@@ -24,8 +24,9 @@ struct DirectionConsentGate: View {
     }
 
     var body: some View {
+        // No progress indicator on consent, full screen or as a sheet (Figma, direction week): the setup's steps start after it.
         DirectionOnboardingFrame(route: .consent, title: title, lead: lead, back: header.back, backDisabled: header.backDisabled,
-                                 showsProgress: !header.isSheet, headingID: "direction.gate.heading") {
+                                 showsProgress: false, headingID: "direction.gate.heading") {
             VStack(spacing: DirectionOnboardingMetrics.rowGap) {
                 choice("process_my_health_data", subtitle: "needed_to_calculate_your_scores", selection: $processHealth)
                     .accessibilityIdentifier("consent.healthData")

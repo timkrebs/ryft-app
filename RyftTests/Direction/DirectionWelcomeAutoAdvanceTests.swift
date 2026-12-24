@@ -116,20 +116,32 @@ struct DirectionWelcomePlaybackTests {
     func buttonsInterruptTheFilmAndBackDoesNotReplay(_ id: String) async throws {
         let probe = Probe()
         let playback = DirectionWelcomePlayback(now: probe.now)
-        let root = live().environment(\.scenePhase, .active).environment(\.directionWelcomePlayback, playback)
-        try await HostedWindow.run(width: 393, height: 852, root) { window in
+        // Hosted with the onboarding coordinator, as RyftApp has it: without one "Get started" falls back to the account page
+        // and never opens the preview. The preview is signed-out only, so the rig has nobody signed in.
+        let rig = DirectionLiveHostedTests.Rig(signedIn: false, reachedTabs: false)
+        try #require(await eventually { rig.auth.state == .signedOut })
+        let model = rig.screens.onboarding
+        let startsPreview = id.hasSuffix("getStarted")
+        // The page each button opens: the preview's Back circle, or the account page's.
+        let destination = startsPreview ? "direction.preview.back" : "firstRun.back"
+        let root = DirectionLiveSignIn().directionPresented().environment(\.scenePhase, .active)
+            .environment(\.directionWelcomePlayback, playback)
+        try await rig.withWindow(root) { window in
             @MainActor func node(_ id: String) -> HostedWindow.Node? { window.nodes().first { $0.identifier == id } }
             try await window.wait("playing with active CTA") { probe.reads > 2 && node(id) != nil }
-            probe.elapsed = id.hasSuffix("getStarted") ? .milliseconds(9300) : .milliseconds(11700)
+            probe.elapsed = startsPreview ? .milliseconds(9300) : .milliseconds(11700)
             let before = probe.reads
             try await window.wait("playing through unwind or second pass") { probe.reads > before }
             let control = try #require(node(id))
             #expect(control.isEnabled && control.frame.height >= 44)
             try #require(control.activate())
-            try await window.wait("account interrupts playback") { node("firstRun.back") != nil }
+            try await window.wait("\(startsPreview ? "the preview" : "the account page") interrupts playback") { node(destination) != nil }
+            // The real route: the preview holds an empty choice, and the account page is not what opened.
+            if startsPreview { #expect(node("welcome.google") == nil, "Get started opens the preview, not the account page") }
+            #expect(model.directionPreview == (startsPreview ? DirectionPreviewChoice() : nil))
             try await probe.expectStopped(in: window)
             let stopped = probe.reads
-            try #require(node("firstRun.back")?.activate() == true)
+            try #require(node(destination)?.activate() == true)
             try await window.wait("back on Welcome") { node(id) != nil }
             try await window.settle()
             #expect(playback.claimed && probe.reads == stopped)

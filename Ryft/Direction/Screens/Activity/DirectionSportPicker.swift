@@ -3,6 +3,7 @@ import SwiftUI
 /// 253:3281 and 253:3429. The selection is the draft's. Only saving the activity changes stored recents.
 struct DirectionSportPicker: View {
     let selection: DirectionSportSelection
+    var didChoose: (String) -> Void = { _ in }
     @State var query = ""
     @State private var filter: String?
     @State private var listOrigin: CGFloat = 0
@@ -147,6 +148,7 @@ struct DirectionSportPicker: View {
     private func choose(_ id: String) {
         focused = false
         selection.choose(id)
+        if id != selection.current { didChoose(id) }
         dismiss()
     }
 

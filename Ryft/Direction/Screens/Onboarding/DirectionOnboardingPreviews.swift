@@ -75,4 +75,9 @@ private func directionConnectedPreview(complete: Bool) -> some View {
 #Preview("Onboarding · All set") {
     directionOnboardingPreview(.allSet)
 }
+
+#Preview("Onboarding · GPS before All set") {
+    directionOnboardingPreview(.allSet)
+        .environment(\.directionOnboardingRecordingAvailable, true)
+}
 #endif

@@ -78,6 +78,7 @@ struct AppLaunchRoot: View {
             #if DEBUG
             if DirectionSwitch.requestsFixtures(ProcessInfo.processInfo.arguments) {
                 DirectionRoot()
+                    .environment(\.directionOnboardingRecordingAvailable, DirectionLiveMilestone.fixtureRecordingAvailable(flags: flags))
                     .onAppear { LaunchSignpost.firstScreen.screenAppeared(ready: launchContentReady) }
             } else {
                 DirectionLiveRoot()

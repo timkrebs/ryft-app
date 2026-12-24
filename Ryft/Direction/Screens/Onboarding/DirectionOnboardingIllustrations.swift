@@ -57,6 +57,7 @@ struct DirectionOnboardingHealth: View {
 
 struct DirectionOnboardingTimeline: View {
     let timeline: [DirectionTimelineStep]
+    var compact = false
     private let metrics = DirectionOnboardingMetrics.self
 
     var body: some View {
@@ -69,7 +70,7 @@ struct DirectionOnboardingTimeline: View {
                                 .frame(width: metrics.timelineDot, height: metrics.timelineDot)
                             if index < timeline.count - 1 {
                                 Capsule().fill(DirectionColor.hairline)
-                                    .frame(width: metrics.timelineLineWidth, height: metrics.timelineLineHeight)
+                                    .frame(width: metrics.timelineLineWidth, height: compact ? metrics.compactTimelineLine : metrics.timelineLineHeight)
                             }
                         }
                         .padding(.top, metrics.timelineDotTop).accessibilityHidden(true)
@@ -79,12 +80,13 @@ struct DirectionOnboardingTimeline: View {
                             Text(timeline[index].detail, tableName: "Direction").directionText(.label).foregroundStyle(DirectionColor.muted)
                         }
                     }
-                    .frame(minHeight: metrics.timelineRow, alignment: .topLeading)
+                    .frame(minHeight: compact ? metrics.compactTimelineRow : metrics.timelineRow, alignment: .topLeading)
                     .accessibilityElement(children: .combine)
                 }
             }
             .padding(.horizontal, metrics.timelineInset)
-            .padding(.top, metrics.timelineInset).padding(.bottom, metrics.timelineBottom)
+            .padding(.top, compact ? DirectionSpacing.cardPadding : metrics.timelineInset)
+            .padding(.bottom, compact ? DirectionSpacing.cardPadding : metrics.timelineBottom)
         }
     }
 }

@@ -24,6 +24,9 @@ struct DirectionHealth: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .headline) private var heartValueWidth = DirectionHealthMetrics.heartValueWidth
     @Binding private var selected: DirectionFocusMetric
+    @State private var choseFocus = false
+    private var motion = DirectionInteractionMotion()
+    private var reduceMotion: Bool { motion.reduceMotion }
 
     init(data: DirectionHealthData, selected: Binding<DirectionFocusMetric>) {
         health = data
@@ -47,7 +50,11 @@ struct DirectionHealth: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Text("my_focus", tableName: "Direction").directionText(.cardTitle)
                             .frame(minHeight: DirectionHealthMetrics.focusLabelSlot, alignment: .topLeading)
-                        Text("key_measurements_for_your_goals", tableName: "Direction").directionText(.small).foregroundStyle(DirectionColor.muted)
+                        focusCaption
+                            .directionText(.small).foregroundStyle(DirectionColor.muted)
+                            .contentTransition(.opacity)
+                            .animation(reduceMotion ? nil : DirectionMotion.Week.titleCrossfade(reduceMotion: false),
+                                       value: choseFocus ? selected : nil)
                     }
                     Spacer(minLength: DirectionSurfaceMetrics.iconGap)
                 }
@@ -59,7 +66,10 @@ struct DirectionHealth: View {
                                     count: typeSize.isAccessibilitySize ? 2 : DirectionFocusMetric.allCases.count)
                 LazyVGrid(columns: columns, spacing: DirectionHealthMetrics.chipGap) {
                     ForEach(DirectionFocusMetric.allCases, id: \.self) { metric in
-                        DirectionFilterChip(metric.title, selected: metric == selected, action: { selected = metric }) {
+                        DirectionFilterChip(metric.title, selected: metric == selected, action: {
+                            selected = metric
+                            choseFocus = true
+                        }) {
                             metric.icon(size: DirectionControlMetrics.circleIcon)
                         }
                     }
@@ -70,6 +80,15 @@ struct DirectionHealth: View {
             }
             .frame(minHeight: DirectionHealthMetrics.focusHeight, alignment: .top)
         }
+    }
+
+    /// Only a chip tap changes the caption. Reading updates keep the same identity and are immediate.
+    private var focusCaption: Text {
+        guard choseFocus else { return Text("key_measurements_for_your_goals", tableName: "Direction") }
+        let reading = health.reading(for: selected, locale: locale)
+        let value = [reading.value ?? "—", reading.value == nil ? nil : reading.unit].compactMap { $0 }.joined(separator: " ")
+        let name = DirectionUnwiredNotice.localized(selected == .rhr ? "resting_heart_rate" : selected.rawValue, locale: locale)
+        return Text(String([name, value].joined(separator: " · ")))
     }
 
     private var heart: some View {

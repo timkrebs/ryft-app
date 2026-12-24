@@ -49,7 +49,8 @@ struct DirectionSelectRow: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .offset(y: subtitle == nil ? DirectionControlMetrics.singleLineInkOffset : 0)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                indicator.accessibilityHidden(true)
+                // On the mark and the outline themselves, as the choice card has it: the row's text and place are not animated.
+                indicator.directionSelectionStep(selected).accessibilityHidden(true)
             }
             .padding(.horizontal, DirectionControlMetrics.textInset)
             .frame(minHeight: subtitle == nil ? DirectionControlMetrics.selectHeight : DirectionControlMetrics.selectTwoLinesHeight)
@@ -57,6 +58,7 @@ struct DirectionSelectRow: View {
             .overlay {
                 row.strokeBorder(selected ? DirectionColor.carbon : DirectionColor.hairline,
                                  lineWidth: selected ? DirectionStroke.selected : DirectionStroke.hairline)
+                    .directionSelectionStep(selected)
             }
             .contentShape(Rectangle())
         }

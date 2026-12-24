@@ -19,9 +19,10 @@ struct DirectionTokenTests {
         #expect(DirectionMotion.overlay == Animation.easeOut(duration: 0.20))
         #expect(DirectionMotion.workoutSlide == Animation.easeOut(duration: 0.30))
         #expect(DirectionMotion.overlay != DirectionMotion.stateSwap)
+        // The switch and the segments moved to the week's 105 ms selection step (DirectionWeekMotionTests pins it).
         for control in ["DirectionToggleStyle", "DirectionSegmentedSwitch"] {
             let code = try DirectionSources.file("Ryft/Direction/Components/Controls/\(control).swift").bare
-            #expect(code.contains("DirectionMotion.select"), "\(control)")
+            #expect(code.contains(".directionSelectionStep(") && !code.contains("DirectionMotion.select"), "\(control)")
         }
     }
 

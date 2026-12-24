@@ -566,7 +566,11 @@ struct DirectionLiveHostedTests {
             let start = try #require(Self.node(id, in: window))
             #expect(start.isEnabled && start.traits.contains(.button))
             #expect(start.frame.width >= 44 && start.frame.height >= 44)
-            try #require(start.activate())
+            // "Get started" opens the preview first (direction week); "I have an account" leads straight to the providers.
+            let existing = try #require(Self.node("direction.welcome.existingAccount", in: window))
+            #expect(existing.isEnabled && existing.traits.contains(.button))
+            #expect(existing.frame.width >= 44 && existing.frame.height >= 44)
+            try #require(existing.activate())
             let google = try await gateControl("welcome.google", in: window)
             #expect(google.label == DirectionDetailFormat.text("continue_with_google"))
             #expect(google.frame.width >= 44 && google.frame.height >= 44)
@@ -666,7 +670,8 @@ struct DirectionLiveHostedTests {
 
             model.finishAboutYou()
             model.later(.wear)
-            try await tapGate("crashReports.decline", in: window)
+            // The answers sit in the page's fixed bottom bar since ticket T4 redrew it (Figma S16): outside the scroll view.
+            try await tapPage("crashReports.decline", in: window)
             #expect(rig.env.crashReporting.answer == .optedOut)
         }
     }
@@ -805,6 +810,19 @@ struct DirectionLiveHostedTests {
             #expect(rig.env.defaults.string(forKey: Analytics.answerKey(previous)) == nil && rig.env.analytics.optIn == nil)
             #expect(sink.starts.isEmpty && sink.captures.isEmpty)
         }
+    }
+
+    @Test func unknownAccountDefersAnalyticsUntilConsentIsKnown() async throws {
+        let rig = consentRig()
+        let model = rig.screens.onboarding
+        rig.api.failure = URLError(.notConnectedToInternet)
+        await model.check()
+        try #require(model.user == nil && model.flowStep == nil && rig.env.analytics.showsPrompt)
+        #expect(!model.showsAnalyticsStep && !model.showsAnalyticsAsk && model.firstRunScreen != .analytics)
+        rig.api.failure = nil
+        await model.check(force: true)
+        #expect(model.flowStep == .consent && !model.showsAnalyticsStep)
+        #expect(rig.env.analytics.optIn == nil)
     }
 
     private func consentRig(analyticsEnabled: Bool? = true, sink: FakeAnalyticsSink? = nil) -> Rig {
@@ -1049,7 +1067,7 @@ struct DirectionLiveHostedTests {
         #expect(model.flowStep != .aboutYou && !model.aboutYouSaved, "One Continue advances past About you")
     }
 
-    @Test func directionAboutYouShowsFilledFieldsWithAConfirmedNamedGrant() async throws {
+    @Test func directionAboutYouShowsTheAccountsValuesPageByPageWithAConfirmedNamedGrant() async throws {
         let version = "2026-12-01"
         let rig = aboutYouRig(year: 1998, policy: version)
         let model = rig.screens.onboarding
@@ -1059,33 +1077,192 @@ struct DirectionLiveHostedTests {
                                   list: ConsentState.bodyDetailsList, grant: MockData.consentedAt)
 
         try await rig.withWindow(DirectionLiveRoot().environment(\.locale, Locale(identifier: "en_GB"))) { window in
-            let year = try await gateControl("aboutYou.year", in: window)
-            let heading = try await gateControl("direction.gate.heading", in: window)
-            #expect(heading.label == "About you")
+            // S01: the birth year alone, in the setup chapter's chrome, the first of five steps.
+            try await showsAboutYou("birthYear", in: window)
+            try await window.settle()
+            let year = try await pageControl("aboutYou.year", in: window)
+            let heading = try await pageControl("direction.gate.heading", in: window)
+            #expect(heading.label == "When were you born?" && heading.traits.contains(.header))
+            #expect(window.node("About you", exactly: true) != nil)
             #expect(window.node("Used for your heart-rate zones and RYFT Age.", exactly: true) != nil)
-            let sex = try await gateControl("bodyDetails.sex", in: window)
-            let weight = try await gateField("bodyDetails.weight", in: window)
-            let units = try await gateControl("aboutYou.units", in: window)
-            #expect(year.label == "Birth year" && year.value == "1998")
-            #expect(sex.label == "Sex" && sex.value == "Female")
-            #expect(weight.accessibilityLabel == "Weight" && weight.text == "78")
-            #expect(units.label == "Units" && units.value?.contains("Metric") == true)
-            #expect([year, sex, units].allSatisfy { $0.frame.width >= 44 && $0.frame.height >= 44 })
+            #expect(Self.node("direction.stage.indicator", in: window)?.label == "Step 1 of 5")
+            #expect(year.label == "Birth year" && year.value == "1998" && year.isAdjustable)
+            #expect(abs(year.frame.minX - 14) <= 1 && abs(year.frame.width - 365) <= 1 && abs(year.frame.height - 294) <= 1)
+            #expect(Self.node("aboutYou.skip", in: window) == nil, "The birth year is required")
+            #expect(Self.aboutYouControls(in: window).isDisjoint(with: ["aboutYou.consent.allow", "aboutYou.sex.female", "aboutYou.weight.value"]))
 
-            #expect(abs(year.frame.height - 60) <= 1 && abs(sex.frame.minY - year.frame.maxY - 10) <= 1)
-            try #require(sex.activate())
-            try await window.wait("A confirmed grant opens the picker") {
-                Self.liveNode("bodyDetails.sex.option.female", in: window) != nil
+            // S07: sex, with the account's answer and no other.
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("sex", in: window)
+            try await window.settle()
+            #expect(try await pageControl("direction.gate.heading", in: window).label == "Sex")
+            #expect(window.node("This detail is optional.", exactly: true) != nil)
+            #expect(Self.node("direction.stage.indicator", in: window)?.label == "Step 1 of 5")
+            let cards = try ["female", "male", "unspecified"].map { try #require(Self.node("aboutYou.sex." + $0, in: window)) }
+            #expect(cards.map(\.label) == ["Female", "Male", "Prefer not to say"])
+            #expect(cards.map(\.isSelected) == [true, false, false])
+            #expect(cards.allSatisfy { abs($0.frame.minX - 14) <= 1 && abs($0.frame.width - 365) <= 1 && abs($0.frame.height - 70) <= 1 })
+            #expect(abs(cards[1].frame.minY - cards[0].frame.maxY - 12) <= 1 && abs(cards[2].frame.minY - cards[1].frame.maxY - 12) <= 1)
+            #expect(Self.liveNode("aboutYou.consent.allow", in: window) == nil, "A confirmed grant is not asked again")
+
+            // S12: weight, with the account's value on the scale.
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("weight", in: window)
+            try await window.settle()
+            #expect(try await pageControl("direction.gate.heading", in: window).label == "What do you weigh?")
+            let weight = try await pageControl("aboutYou.weight.value", in: window)
+            let units = try await pageControl("aboutYou.units", in: window)
+            #expect(weight.label == "Weight" && weight.value == "78.0 kilograms" && weight.isAdjustable)
+            #expect(units.label == "Units" && units.value?.contains("Metric") == true)
+            let minus = try await pageControl("aboutYou.weight.minus", in: window)
+            let plus = try await pageControl("aboutYou.weight.plus", in: window)
+            #expect(minus.label == "Less" && plus.label == "More")
+            #expect(abs(minus.frame.width - 54) <= 1 && abs(plus.frame.height - 54) <= 1 && abs(plus.frame.midX - minus.frame.midX - 150) <= 1)
+            #expect(try Self.weightScale(in: window).contentOffset.x == DirectionWeightRuler.offset(of: 780, in: DirectionLiveAboutYou.weightBounds))
+            for id in ["aboutYou.continue", "aboutYou.skip", "firstRun.back"] {
+                let control = try await pageControl(id, in: window)
+                #expect(control.isEnabled && control.frame.width >= 44 && control.frame.height >= 44, "\(id): \(control.frame)")
             }
-            #expect(Self.liveNode("aboutYou.consent.allow", in: window) == nil)
-            try #require(Self.liveNode("bodyDetails.sex.option.female", in: window)?.activate() == true)
-            try await window.wait("The selected Sex option closes the picker") {
-                Self.liveNode("bodyDetails.sex.option.female", in: window) == nil
-            }
-            try await window.waitForTransitions()
-            try await tapGate("aboutYou.continue", in: window)
+
+            try await tapAboutYou("aboutYou.continue", in: window)
             try await window.wait("Continue advances to Wear") { model.flowStep == .wear }
             #expect(rig.api.mePatches.isEmpty && rig.api.consentPosts.isEmpty, "Unchanged account fields cause no writes")
+        }
+    }
+
+    @Test func directionAboutYouSavesOnceOnTheLastPageWithTheChosenAnswers() async throws {
+        let version = "2026-12-01"
+        let rig = try aboutYouRig(policy: version, served: nil)
+        let model = rig.screens.onboarding
+        await model.check()
+        try #require(model.flowStep == .aboutYou)
+        rig.env.consent.consented(to: version, at: rig.clock.now(), settled: true,
+                                  list: ConsentState.bodyDetailsList, grant: MockData.consentedAt)
+        let hold = RequestHold()
+        rig.api.beforePatchMe = { await hold.wait() }
+        defer { hold.release() }
+
+        try await rig.withWindow(DirectionLiveRoot().environment(\.locale, Locale(identifier: "en_GB"))) { window in
+            let year = try await pageControl("aboutYou.year", in: window)
+            #expect(year.value == "Choose your birth year", "No year is preselected")
+            #expect(try await pageControl("aboutYou.continue", in: window).isEnabled == false)
+            try await chooseBirthYear(1992, model: model, in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+
+            try await showsAboutYou("sex", in: window)
+            let sexes = ["female", "male", "unspecified"].map { "aboutYou.sex." + $0 }
+            #expect(sexes.allSatisfy { Self.node($0, in: window)?.isSelected == false }, "No sex is preselected")
+            #expect(Self.node("aboutYou.continue", in: window)?.isEnabled == false)
+            try await tapPage("aboutYou.sex.male", in: window)
+            try await window.wait("Only the tapped card is selected") {
+                sexes.map { Self.node($0, in: window)?.isSelected } == [false, true, false]
+            }
+            try await tapAboutYou("aboutYou.continue", in: window)
+
+            try await showsAboutYou("weight", in: window)
+            #expect(try await pageControl("aboutYou.weight.value", in: window).value == "Not set", "No weight is preselected")
+            #expect(Self.node("aboutYou.continue", in: window)?.isEnabled == false)
+            try await tapPage("aboutYou.weight.plus", in: window)
+            try await window.wait("One tap from the empty scale reads 70.1") {
+                Self.node("aboutYou.weight.value", in: window)?.value == "70.1 kilograms"
+            }
+            #expect(rig.api.count("patchMe") == 0 && rig.api.count("consent") == 0, "Nothing is saved before the last Continue")
+
+            try await window.wait("Continue is available") { Self.node("aboutYou.continue", in: window)?.isEnabled == true }
+            let last = try await pageControl("aboutYou.continue", in: window)
+            try #require(last.activate())
+            _ = last.activate()
+            try await window.wait("The save is on its way and the page waits") {
+                hold.waiting == 1 && ["aboutYou.continue", "aboutYou.skip", "firstRun.back"].allSatisfy {
+                    Self.node($0, in: window)?.isEnabled == false
+                }
+            }
+            _ = Self.node("aboutYou.continue", in: window)?.activate()
+            #expect(rig.api.count("patchMe") == 1, "A second and a third tap send nothing")
+            hold.release()
+            try await window.wait("About you is done") { model.flowStep != .aboutYou }
+            let patches = rig.api.mePatches
+            // One `saveAboutYou`: the birth year keeps its own write, sex and weight go together.
+            #expect(patches.count == 2 && rig.api.count("patchMe") == 2)
+            #expect(patches.first?.birthYear == 1992 && patches.first?.carriesBodyDetails == false)
+            #expect(patches.last?.birthYear == nil && patches.last?.sex == .some(.male) && patches.last?.weightKg == .some(70.1))
+            #expect(rig.api.consentPosts.isEmpty)
+        }
+    }
+
+    @Test func directionAboutYouBackKeepsEveryAnswerAndSendsNothing() async throws {
+        let version = "2026-12-01"
+        let rig = try aboutYouRig(policy: version, served: nil)
+        let model = rig.screens.onboarding
+        await model.check()
+        rig.env.consent.consented(to: version, at: rig.clock.now(), settled: true,
+                                  list: ConsentState.bodyDetailsList, grant: MockData.consentedAt)
+
+        try await rig.withWindow(DirectionLiveRoot().environment(\.locale, Locale(identifier: "en_GB"))) { window in
+            try await chooseBirthYear(1992, model: model, in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await tapPage("aboutYou.sex.unspecified", in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("weight", in: window)
+            try await tapPage("aboutYou.weight.minus", in: window)
+            try await window.wait("One tap from the empty scale reads 69.9") {
+                Self.node("aboutYou.weight.value", in: window)?.value == "69.9 kilograms"
+            }
+
+            try await tapAboutYou("firstRun.back", in: window)
+            try await showsAboutYou("sex", in: window)
+            try await window.wait("Sex keeps its answer") { Self.node("aboutYou.sex.unspecified", in: window)?.isSelected == true }
+            try await tapAboutYou("firstRun.back", in: window)
+            try await showsAboutYou("birthYear", in: window)
+            #expect(try await pageControl("aboutYou.year", in: window).value == "1992")
+            #expect(model.flowStep == .aboutYou && model.directionMilestone == nil, "A later page's Back stays inside the step")
+
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("sex", in: window)
+            #expect(try await pageControl("aboutYou.sex.unspecified", in: window).isSelected)
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("weight", in: window)
+            #expect(try await pageControl("aboutYou.weight.value", in: window).value == "69.9 kilograms")
+            #expect(try Self.weightScale(in: window).contentOffset.x == DirectionWeightRuler.offset(of: 699, in: DirectionLiveAboutYou.weightBounds))
+            #expect(rig.api.count("patchMe") == 0 && rig.api.count("consent") == 0)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func directionAboutYouSkipSendsNeitherSexNorWeightAndClearsNothing(served: Bool) async throws {
+        let version = "2026-12-01"
+        let rig = try aboutYouRig(policy: version, served: served ? 1998 : nil)
+        let model = rig.screens.onboarding
+        await model.check()
+        rig.env.consent.consented(to: version, at: rig.clock.now(), settled: true,
+                                  list: ConsentState.bodyDetailsList, grant: MockData.consentedAt)
+
+        try await rig.withWindow(DirectionLiveRoot().environment(\.locale, Locale(identifier: "en_GB"))) { window in
+            if served {
+                try await showsAboutYou("birthYear", in: window)
+            } else {
+                try await chooseBirthYear(1992, model: model, in: window)
+            }
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("sex", in: window)
+            try await tapPage("aboutYou.sex.male", in: window)
+            try await window.wait("Male is selected") { Self.node("aboutYou.sex.male", in: window)?.isSelected == true }
+            try await tapAboutYou("aboutYou.skip", in: window)
+            try await showsAboutYou("weight", in: window)
+            try await tapPage("aboutYou.weight.plus", in: window)
+            let edited = served ? "78.1 kilograms" : "70.1 kilograms"
+            try await window.wait("The scale moved to \(edited)") { Self.node("aboutYou.weight.value", in: window)?.value == edited }
+            #expect(rig.api.count("patchMe") == 0)
+            try await tapAboutYou("aboutYou.skip", in: window)
+            try await window.wait("About you is done") { model.flowStep != .aboutYou }
+
+            #expect(rig.api.mePatches.allSatisfy { !$0.carriesBodyDetails }, "Skip sends no sex, no weight and no clear")
+            if served {
+                #expect(rig.api.mePatches.isEmpty && model.user?.sex == .female && model.user?.weightKg == 78)
+            } else {
+                #expect(rig.api.mePatches.map(\.birthYear) == [1992])
+            }
+            #expect(rig.api.consentPosts.isEmpty)
         }
     }
 
@@ -1099,38 +1276,32 @@ struct DirectionLiveHostedTests {
         let aboutYou = DirectionLiveAboutYou(model: model, header: .init(), isCurrent: { owner.isCurrent(in: rig.env) })
 
         try await rig.withWindow(aboutYou.directionPresented().environment(\.locale, locale)) { window in
-            let previousKey = window.window.windowScene?.keyWindow
-            window.window.makeKey()
-            defer { previousKey?.makeKey() }
-            try await window.wait("The About you test window is key") { window.window.isKeyWindow }
-            let sex = try await gateControl("bodyDetails.sex", in: window)
-            let weight = try await gateControl("bodyDetails.weight", in: window)
-            #expect(sex.value == "Not set" && weight.value == "Not set")
-            #expect(Self.field("bodyDetails.weight", in: window) == nil)
-            try #require(sex.activate())
-            try await window.wait("The consent sheet is attached to the About you window") {
-                window.window.isKeyWindow && window.presentedView?.window === window.window
-            }
-            try await window.waitForTransitions()
-            let allow = try await presentationControl("aboutYou.consent.allow", in: window)
-            let notNow = try await presentationControl("aboutYou.consent.notNow", in: window)
-            #expect(allow.label == "Allow" && notNow.label == "Not now")
-            #expect(rig.api.count("consent") == 0 && rig.api.count("patchMe") == 0)
-            try #require(window.window.isKeyWindow && notNow.isEnabled)
-            try #require(notNow.activate())
-            try await window.wait("Not now dismisses the About you window's sheet") { window.presentedView == nil }
-            try await window.waitForTransitions()
-            #expect(try await gateControl("bodyDetails.sex", in: window).value == "Not set")
-            #expect(try await gateControl("bodyDetails.weight", in: window).value == "Not set")
-            #expect(Self.field("bodyDetails.weight", in: window) == nil)
+            try await showsAboutYou("birthYear", in: window)
+            #expect(Self.aboutYouControls(in: window).isDisjoint(with: ["aboutYou.sex.female", "aboutYou.weight.value", "aboutYou.skip"]))
+            try await chooseBirthYear(1992, model: model, in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+
+            // S05: the consent stands between the birth year and sex.
+            try await showsAboutYou("consent", in: window)
+            try await window.settle()
+            #expect(try await pageControl("direction.gate.heading", in: window).label == "Sex and weight")
+            #expect(window.node("Your sex and weight are stored with your RYFT account.", exactly: true) != nil)
+            #expect(window.node("RYFT uses these details to estimate your RYFT Age and how much energy you burn at rest.", exactly: true) != nil)
+            #expect(Self.node("direction.stage.indicator", in: window)?.label == "Step 1 of 5")
+            let allow = try await pageControl("aboutYou.consent.allow", in: window)
+            let notNow = try await pageControl("aboutYou.consent.notNow", in: window)
+            let policy = try await pageControl("aboutYou.consent.policy", in: window)
+            #expect(allow.label == "Allow" && notNow.label == "Not now" && policy.label == "Read the privacy policy")
+            #expect([allow, notNow, policy].allSatisfy { $0.isEnabled && $0.frame.width >= 44 && $0.frame.height >= 44 })
+            #expect(Self.aboutYouControls(in: window).isDisjoint(with: ["aboutYou.sex.female", "aboutYou.weight.value", "aboutYou.continue"]),
+                    "Sex and weight are not on screen without the consent")
             #expect(rig.api.count("consent") == 0 && rig.api.count("patchMe") == 0)
 
-            let saved = await DirectionLiveAboutYou.save(model: model, isCurrent: { owner.isCurrent(in: rig.env) },
-                                                        locale: locale, year: 1992, sex: "male", weight: "78")
-            try #require(saved)
+            try #require(notNow.activate())
+            try await window.wait("Not now ends the step") { model.flowStep != .aboutYou }
             let patch = try #require(rig.api.mePatches.first)
             #expect(rig.api.mePatches.count == 1 && patch.birthYear == 1992 && !patch.carriesBodyDetails)
-            #expect(rig.api.count("consent") == 0)
+            #expect(rig.api.count("consent") == 0 && !rig.env.consent.coversBodyDetails(of: model.user))
         }
     }
 
@@ -1151,7 +1322,7 @@ struct DirectionLiveHostedTests {
         }
     }
 
-    @Test func directionAboutYouAllowOpensWeightAfterOneNamedAgreement() async throws {
+    @Test func directionAboutYouAllowOpensSexAndWeightAfterOneNamedAgreement() async throws {
         let version = "2026-12-01"
         let rig = aboutYouRig(year: 1998, policy: version)
         let model = rig.screens.onboarding
@@ -1167,35 +1338,40 @@ struct DirectionLiveHostedTests {
         defer { hold.release() }
 
         try await rig.withWindow(DirectionLiveRoot().environment(\.locale, Locale(identifier: "en_GB"))) { window in
-            let previousKey = window.window.windowScene?.keyWindow
-            window.window.makeKey()
-            defer { previousKey?.makeKey() }
-            let lockedWeight = try await gateControl("bodyDetails.weight", in: window)
-            #expect(lockedWeight.value == "Not set" && Self.field("bodyDetails.weight", in: window) == nil)
-            try #require(lockedWeight.activate())
-            let allow = try await presentationControl("aboutYou.consent.allow", in: window)
+            try await showsAboutYou("birthYear", in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("consent", in: window)
+            #expect(Self.aboutYouControls(in: window).isDisjoint(with: ["aboutYou.sex.female", "aboutYou.weight.value"]),
+                    "The consent stands in front of sex and weight")
+            let allow = try await pageControl("aboutYou.consent.allow", in: window)
             try #require(allow.activate())
             _ = allow.activate()
             try await window.wait("The consent write is busy") {
-                hold.waiting == 1 && Self.liveNode("aboutYou.consent.allow", in: window)?.isEnabled == false
-                    && Self.liveNode("aboutYou.consent.notNow", in: window)?.isEnabled == false
+                hold.waiting == 1 && ["aboutYou.consent.allow", "aboutYou.consent.notNow", "aboutYou.consent.policy", "firstRun.back"]
+                    .allSatisfy { Self.liveNode($0, in: window)?.isEnabled == false }
             }
             #expect(rig.api.count("consent") == 1 && rig.api.count("patchMe") == 0)
-            #expect(Self.field("bodyDetails.weight", in: window) == nil)
+            #expect(Self.aboutYouPage(in: window) == "consent")
             health.bodyMassKg = 82
             hold.release()
-            try await window.wait("Consent closes and Weight takes keyboard focus") {
-                window.window.isKeyWindow && Self.field("bodyDetails.weight", in: window)?.isFirstResponder == true
-            }
-            let weight = try await gateField("bodyDetails.weight", in: window)
-            try await window.wait("Apple Health prefill is shown after consent") { weight.text == "82" }
+            try await showsAboutYou("sex", in: window)
+            #expect(try await pageControl("aboutYou.sex.female", in: window).isSelected, "The account's answer shows once the consent exists")
             #expect(rig.env.consent.coversBodyDetails(of: model.user))
             #expect(rig.api.consentPosts == [version] && rig.api.count("patchMe") == 0)
-            weight.selectedTextRange = weight.textRange(from: weight.beginningOfDocument, to: weight.endOfDocument)
-            weight.insertText("83")
-            weight.resignFirstResponder()
-            try await tapGate("aboutYou.continue", in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("weight", in: window)
+            try await window.wait("Apple Health's weight is shown after the consent") {
+                Self.node("aboutYou.weight.value", in: window)?.value == "82.0 kilograms"
+            }
+            #expect(rig.api.count("patchMe") == 0, "A prefill is shown, not saved")
+            // VoiceOver's swipe up, ten times: one adjustable element, a tenth of a kilogram each.
+            let weight = try await pageControl("aboutYou.weight.value", in: window)
+            for _ in 0..<10 { weight.increment() }
+            try await window.wait("Ten tenths later") { Self.node("aboutYou.weight.value", in: window)?.value == "83.0 kilograms" }
+            try await tapAboutYou("aboutYou.continue", in: window)
             try await window.wait("Continue writes the edited weight") { rig.api.mePatches.last?.weightKg == .some(83) }
+            #expect(rig.api.mePatches.count == 1 && rig.api.mePatches.last?.sex == nil && rig.api.mePatches.last?.birthYear == nil,
+                    "Only the edit is written")
             let consentIndex = try #require(rig.api.calls.firstIndex(of: "consent"))
             let patchIndex = try #require(rig.api.calls.firstIndex(of: "patchMe"))
             #expect(consentIndex < patchIndex)
@@ -1203,25 +1379,72 @@ struct DirectionLiveHostedTests {
         }
     }
 
-    @Test func directionAboutYouConsentFailureKeepsTheSheetAndOpensSexOnRetry() async throws {
+    @Test(arguments: [81.0, 81.6466, 20, 25])
+    func directionAboutYouShowsAnAppleHealthWeightAndNeverSendsItUnedited(bodyMass: Double) async throws {
+        let version = "2026-12-01"
+        let rig = aboutYouRig(year: 1998, policy: version)
+        let model = rig.screens.onboarding
+        let health = try #require(rig.env.health as? MockHealthStore)
+        health.bodyMassKg = bodyMass
+        var served = try #require(rig.api.meAnswer)
+        served.weightKg = nil
+        served.weightSource = nil
+        rig.api.meAnswer = served
+        await model.check()
+        rig.env.consent.consented(to: version, at: rig.clock.now(), settled: true,
+                                  list: ConsentState.bodyDetailsList, grant: MockData.consentedAt)
+        let inRange = BodyWeight.isValid((bodyMass * 10).rounded() / 10)
+
+        try await rig.withWindow(DirectionLiveRoot().environment(\.locale, Locale(identifier: "en_GB"))) { window in
+            try await showsAboutYou("birthYear", in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("sex", in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("weight", in: window)
+            let shown = inRange ? BodyWeight.number(bodyMass, locale: Locale(identifier: "en_GB")) + " kilograms" : "Not set"
+            try await window.wait("The weight page shows \(shown)") { Self.node("aboutYou.weight.value", in: window)?.value == shown }
+            try await window.settle()
+            if bodyMass == 25 {
+                // The scale ends where `BodyWeight` does: nothing lighter can be set.
+                #expect(Self.node("aboutYou.weight.minus", in: window)?.isEnabled == false)
+                try await pageControl("aboutYou.weight.value", in: window).decrement()
+                try await window.settle()
+                #expect(Self.node("aboutYou.weight.value", in: window)?.value == shown)
+                #expect(try Self.weightScale(in: window).contentOffset.x == 0)
+            }
+            if inRange {
+                try await tapAboutYou("aboutYou.continue", in: window)
+            } else {
+                // A weight the scale cannot show is not on screen: Continue waits, Skip passes, and nothing is cleared.
+                #expect(Self.node("aboutYou.continue", in: window)?.isEnabled == false)
+                try await tapAboutYou("aboutYou.skip", in: window)
+            }
+            try await window.wait("About you is done") { model.flowStep != .aboutYou }
+            #expect(rig.api.mePatches.isEmpty && rig.api.consentPosts.isEmpty, "An unedited Apple Health weight is never sent")
+        }
+    }
+
+    @Test func directionAboutYouConsentFailureKeepsThePageAndOpensSexOnRetry() async throws {
         let rig = aboutYouRig(year: 1998, policy: "2026-12-01")
         await rig.screens.onboarding.check()
         rig.api.faults["consent"] = .init(.status(400, retryAfter: nil))
 
         try await rig.withWindow(DirectionLiveRoot()) { window in
-            try await tapGate("bodyDetails.sex", in: window)
-            try await tapLive("aboutYou.consent.allow", in: window)
-            try await window.wait("The failed agreement keeps the sheet open with its error") {
+            try await showsAboutYou("birthYear", in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("consent", in: window)
+            try await tapAboutYou("aboutYou.consent.allow", in: window)
+            try await window.wait("The failed agreement keeps the consent page with its error") {
                 guard let error = rig.screens.onboarding.errorMessage else { return false }
-                return Self.liveNode("aboutYou.consent.allow", in: window)?.isEnabled == true && Self.hasLiveText(error, in: window)
+                return Self.aboutYouPage(in: window) == "consent" && Self.liveNode("aboutYou.consent.allow", in: window)?.isEnabled == true
+                    && Self.hasLiveText(error, in: window)
             }
             #expect(rig.api.consentPosts.isEmpty && rig.api.count("patchMe") == 0)
-            #expect(Self.liveNode("bodyDetails.sex.option.female", in: window) == nil)
+            #expect(Self.liveNode("aboutYou.sex.female", in: window) == nil)
             rig.api.faults.removeValue(forKey: "consent")
-            try await tapLive("aboutYou.consent.allow", in: window)
-            try await window.wait("Consent closes and opens the Sex picker") {
-                Self.liveNode("bodyDetails.sex.option.female", in: window) != nil
-            }
+            try await tapAboutYou("aboutYou.consent.allow", in: window)
+            try await showsAboutYou("sex", in: window)
+            _ = try await pageControl("aboutYou.sex.female", in: window)
             #expect(rig.api.consentPosts == ["2026-12-01"] && rig.api.count("patchMe") == 0)
         }
     }
@@ -1231,46 +1454,157 @@ struct DirectionLiveHostedTests {
         let rig = aboutYouRig(year: nil, servesBodyFields: servesBodyFields)
         let model = rig.screens.onboarding
         await model.check()
-
-        try await rig.withWindow(DirectionLiveRoot().environment(\.locale, Locale(identifier: "en_GB"))) { window in
-            _ = try await gateControl("aboutYou.year", in: window)
-            let estimate = try await gateControl("aboutYou.estimate", in: window)
-            #expect(estimate.label.contains("Select your birth year to see your estimates."))
-            let button = try await gateControl("aboutYou.continue", in: window)
-            #expect(!button.isEnabled)
-            if servesBodyFields {
-                _ = try await gateControl("bodyDetails.sex", in: window)
-                _ = try await gateField("bodyDetails.weight", in: window)
-            } else {
-                #expect(Self.node("bodyDetails.sex", in: window) == nil)
-                #expect(Self.field("bodyDetails.weight", in: window) == nil)
-                #expect(Self.liveNode("aboutYou.consent.allow", in: window) == nil)
-            }
-            #expect(Self.node("aboutYou.skip", in: window) == nil)
-        }
         let owner = AccountBinding(rig.env)
         #expect(!(await DirectionLiveAboutYou.save(model: model, isCurrent: { owner.isCurrent(in: rig.env) }, locale: .current,
                                                   year: nil, sex: Sex.male.rawValue, weight: "70")))
         #expect(rig.api.mePatches.isEmpty)
-    }
-
-    @Test func directionAboutYouWeightPrefillsAndReportsAnOutOfRangeEdit() async throws {
-        let rig = aboutYouRig(year: 1998)
-        await rig.screens.onboarding.check()
 
         try await rig.withWindow(DirectionLiveRoot().environment(\.locale, Locale(identifier: "en_GB"))) { window in
-            let previousKey = window.window.windowScene?.keyWindow
-            window.window.makeKey()
-            defer { previousKey?.makeKey() }
-            let weight = try await gateField("bodyDetails.weight", in: window)
-            #expect(weight.text == "78")
-            try #require(window.window.isKeyWindow && weight.becomeFirstResponder() && weight.isFirstResponder)
-            weight.selectedTextRange = weight.textRange(from: weight.beginningOfDocument, to: weight.endOfDocument)
-            weight.insertText("10")
-            weight.resignFirstResponder()
-            try await window.wait("The existing range error is visible") { window.node(BodyWeight.rangeMessage) != nil }
-            let button = try await gateControl("aboutYou.continue", in: window)
-            #expect(!button.isEnabled && rig.api.mePatches.isEmpty)
+            try await showsAboutYou("birthYear", in: window)
+            let year = try await pageControl("aboutYou.year", in: window)
+            #expect(year.label == "Birth year" && year.value == "Choose your birth year" && year.isAdjustable)
+            #expect(try await pageControl("aboutYou.continue", in: window).isEnabled == false)
+            #expect(Self.node("aboutYou.skip", in: window) == nil)
+            #expect(Self.aboutYouControls(in: window).isDisjoint(with: ["aboutYou.sex.female", "aboutYou.weight.value", "aboutYou.consent.allow"]))
+
+            // VoiceOver's swipe leaves the prompt for the latest year; the prompt row is no year again.
+            year.decrement()
+            try await window.wait("A year makes Continue available") {
+                Self.node("aboutYou.year", in: window)?.value == String(OnboardingCoordinator.latestBirthYear(now: rig.clock.now()))
+                    && Self.node("aboutYou.continue", in: window)?.isEnabled == true
+            }
+            try await chooseBirthYear(nil, model: model, in: window)
+            try await window.wait("Without a year Continue waits") { Self.node("aboutYou.continue", in: window)?.isEnabled == false }
+            #expect(rig.api.count("patchMe") == 0)
+
+            try await chooseBirthYear(1992, model: model, in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+            if servesBodyFields {
+                try await showsAboutYou("sex", in: window)
+                #expect(rig.api.count("patchMe") == 0 && model.flowStep == .aboutYou, "Nothing is saved before the last page")
+            } else {
+                try await window.wait("The birth year is the only page") { model.flowStep != .aboutYou }
+                #expect(rig.api.mePatches.map(\.birthYear) == [1992] && rig.api.mePatches.allSatisfy { !$0.carriesBodyDetails })
+                #expect(rig.api.count("consent") == 0)
+            }
+        }
+    }
+
+    @Test func directionAboutYouWeightStepsByATenthAndWritesOnlyTheEdit() async throws {
+        let version = "2026-12-01"
+        let rig = try aboutYouRig(policy: version, served: 1998)
+        let model = rig.screens.onboarding
+        await model.check()
+        rig.env.consent.consented(to: version, at: rig.clock.now(), settled: true,
+                                  list: ConsentState.bodyDetailsList, grant: MockData.consentedAt)
+        let bounds = DirectionLiveAboutYou.weightBounds
+
+        try await rig.withWindow(DirectionLiveRoot().environment(\.locale, Locale(identifier: "de_DE"))) { window in
+            try await showsAboutYou("birthYear", in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("sex", in: window)
+            #expect(["female", "male", "unspecified"].map { Self.node("aboutYou.sex." + $0, in: window)?.label }
+                == ["Weiblich", "Männlich", "Keine Angabe"])
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("weight", in: window)
+            @MainActor func reads(_ value: String, _ tenths: Int) async throws {
+                try await window.wait("The weight reads \(value)") { Self.node("aboutYou.weight.value", in: window)?.value == value }
+                // The scale follows the value: 11 pt per tenth under the fixed needle.
+                try await window.wait("The scale rests on \(value)") {
+                    (try? Self.weightScale(in: window).contentOffset.x) == DirectionWeightRuler.offset(of: tenths, in: bounds)
+                }
+            }
+            try await reads("78,0 Kilogramm", 780)
+            #expect(window.node("78,0 kg", exactly: true) == nil, "The value and its scale are one element for VoiceOver")
+            try await tapPage("aboutYou.weight.minus", in: window)
+            try await reads("77,9 Kilogramm", 779)
+            try await tapPage("aboutYou.weight.plus", in: window)
+            try await tapPage("aboutYou.weight.plus", in: window)
+            try await reads("78,1 Kilogramm", 781)
+            try await pageControl("aboutYou.weight.value", in: window).increment()
+            try await reads("78,2 Kilogramm", 782)
+            #expect(rig.api.count("patchMe") == 0)
+
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await window.wait("About you is done") { model.flowStep != .aboutYou }
+            let patch = try #require(rig.api.mePatches.first)
+            #expect(rig.api.mePatches.count == 1 && patch.weightKg == .some(78.2) && patch.sex == nil && patch.birthYear == nil)
+        }
+    }
+
+    @Test func directionAboutYouShowsASaveErrorOnTheLastPageAndSavesOnceOnRetry() async throws {
+        let version = "2026-12-01"
+        let rig = try aboutYouRig(policy: version, served: nil)
+        let model = rig.screens.onboarding
+        await model.check()
+        rig.env.consent.consented(to: version, at: rig.clock.now(), settled: true,
+                                  list: ConsentState.bodyDetailsList, grant: MockData.consentedAt)
+        rig.api.faults["patchMe"] = .init(.status(400, retryAfter: nil))
+
+        try await rig.withWindow(DirectionLiveRoot().environment(\.locale, Locale(identifier: "en_GB"))) { window in
+            try await chooseBirthYear(1992, model: model, in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("sex", in: window)
+            try await tapPage("aboutYou.sex.female", in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("weight", in: window)
+            try await tapPage("aboutYou.weight.plus", in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await window.wait("The failed save stays on the last page with its error") {
+                guard let error = model.errorMessage else { return false }
+                return Self.hasLiveText(error, in: window) && Self.node("aboutYou.continue", in: window)?.isEnabled == true
+            }
+            #expect(Self.aboutYouPage(in: window) == "weight" && model.flowStep == .aboutYou)
+            #expect(Self.node("aboutYou.weight.value", in: window)?.value == "70.1 kilograms", "The answers stay")
+            #expect(rig.api.count("patchMe") == 1 && rig.api.mePatches.isEmpty)
+
+            rig.api.faults.removeValue(forKey: "patchMe")
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await window.wait("The retry saves") { model.flowStep != .aboutYou }
+            #expect(rig.api.mePatches.count == 2 && rig.api.count("patchMe") == 3, "One retry, one save")
+            #expect(rig.api.mePatches.first?.birthYear == 1992)
+            #expect(rig.api.mePatches.last?.sex == .some(.female) && rig.api.mePatches.last?.weightKg == .some(70.1))
+        }
+    }
+
+    @Test func directionAboutYouReturnsToTheBirthYearWhenThePlatformRefusesIt() async throws {
+        let version = "2026-12-01"
+        let rig = try aboutYouRig(policy: version, served: nil)
+        let model = rig.screens.onboarding
+        await model.check()
+        rig.env.consent.consented(to: version, at: rig.clock.now(), settled: true,
+                                  list: ConsentState.bodyDetailsList, grant: MockData.consentedAt)
+        rig.api.faults["patchMe"] = .init(.status(422, retryAfter: nil))
+
+        try await rig.withWindow(DirectionLiveRoot().environment(\.locale, Locale(identifier: "en_GB"))) { window in
+            try await chooseBirthYear(1992, model: model, in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("sex", in: window)
+            try await tapPage("aboutYou.sex.male", in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("weight", in: window)
+            try await tapPage("aboutYou.weight.minus", in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+
+            try await showsAboutYou("birthYear", in: window)
+            let latest = OnboardingCoordinator.latestBirthYear(now: rig.clock.now())
+            let refusal = String(localized: "Choose a year between 1920 and \(latest).")
+            try #require(model.errorMessage == refusal)
+            try await window.wait("The birth year page says why") { Self.hasLiveText(refusal, in: window) }
+            #expect(try await pageControl("aboutYou.year", in: window).value == "1992")
+            #expect(rig.api.mePatches.isEmpty && model.flowStep == .aboutYou)
+
+            rig.api.faults.removeValue(forKey: "patchMe")
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("sex", in: window)
+            #expect(try await pageControl("aboutYou.sex.male", in: window).isSelected)
+            try await window.wait("The error stays with the page it was shown on") { !Self.hasLiveText(refusal, in: window) }
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("weight", in: window)
+            #expect(try await pageControl("aboutYou.weight.value", in: window).value == "69.9 kilograms")
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await window.wait("The save goes through") { model.flowStep != .aboutYou }
+            #expect(rig.api.mePatches.count == 2 && rig.api.mePatches.last?.sex == .some(.male) && rig.api.mePatches.last?.weightKg == .some(69.9))
         }
     }
 
@@ -1383,10 +1717,16 @@ struct DirectionLiveHostedTests {
             try #require(model.bodySettings.holdsBodyDetails)
         }
         try await rig.withWindow(DirectionLiveRoot().environment(\.locale, Locale(identifier: "en_GB"))) { window in
-            _ = try await gateControl("aboutYou.estimate", in: window)
-            #expect(Self.node("aboutYou.keptOnDevice", in: window) == nil)
-            #expect(Self.node("aboutYou.bodyConsent", in: window) == nil)
-            #expect(window.node("Read the privacy policy", exactly: true) == nil)
+            // The mock's policy asks no named consent, so the walk is birth year, sex, weight: none of them carries a note.
+            for page in ["birthYear", "sex", "weight"] {
+                try await showsAboutYou(page, in: window)
+                try await window.settle()
+                #expect(Self.node("aboutYou.keptOnDevice", in: window) == nil, "\(page)")
+                #expect(Self.node("aboutYou.bodyConsent", in: window) == nil, "\(page)")
+                #expect(window.node("Read the privacy policy", exactly: true) == nil, "\(page)")
+                #expect(Self.liveNode("aboutYou.consent.allow", in: window) == nil, "\(page)")
+                if page != "weight" { try await tapAboutYou("aboutYou.continue", in: window) }
+            }
             #expect(rig.api.mePatches.isEmpty)
         }
     }
@@ -1398,14 +1738,17 @@ struct DirectionLiveHostedTests {
         let previousConsent = try #require(model.user?.consent)
 
         try await rig.withWindow(DirectionLiveRoot()) { window in
-            let birthYear = try await gateControl("aboutYou.year", in: window)
+            try await showsAboutYou("birthYear", in: window)
+            let birthYear = try await pageControl("aboutYou.year", in: window)
             #expect(birthYear.value == "1998")
-            try await tapGate("firstRun.back", in: window)
+            // The first page's Back is the coordinator's: it leaves the step for the goal.
+            try await tapAboutYou("firstRun.back", in: window)
             let selected = try await gateControl("onboarding.goal.stay_healthy", in: window)
             #expect(selected.isSelected)
             try await window.wait("Goal has no Back to written consent") { Self.node("firstRun.back", in: window) == nil }
             try await tapGate("onboarding.goal.continue", in: window)
-            _ = try await gateControl("aboutYou.year", in: window)
+            try await showsAboutYou("birthYear", in: window)
+            _ = try await pageControl("aboutYou.year", in: window)
             #expect(model.user?.consent == previousConsent)
             #expect(rig.api.mePatches.isEmpty && rig.api.consentPosts.isEmpty && rig.api.count("revokeConsent") == 0)
         }
@@ -1416,15 +1759,18 @@ struct DirectionLiveHostedTests {
         await rig.screens.onboarding.check()
 
         try await rig.withWindow(DirectionLiveRoot()) { window in
-            try await tapGate("bodyDetails.sex", in: window)
-            let staleAllow = try await presentationControl("aboutYou.consent.allow", in: window)
+            try await showsAboutYou("birthYear", in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("consent", in: window)
+            let staleAllow = try await pageControl("aboutYou.consent.allow", in: window)
             // Both versions name the fields, so a save cannot be ruled out based on the new version's capability alone.
             rig.api.remoteConfig.privacyPolicyVersion = "2026-11-28"
             try await rig.env.consent.fetchConfig()
             _ = staleAllow.activate()
-            try await window.wait("The previous policy's consent sheet closes") {
+            try await window.wait("The previous policy's consent page closes") {
                 Self.liveNode("aboutYou.consent.allow", in: window) == nil
             }
+            #expect(Self.aboutYouPage(in: window) != "consent")
             #expect(rig.api.count("consent") == 0 && rig.api.count("patchMe") == 0)
         }
     }
@@ -1437,8 +1783,10 @@ struct DirectionLiveHostedTests {
         try await rig.withWindow(DirectionLiveRoot()) { window in
             let owner = AccountBinding(rig.env)
             let oldBaseline = model.directionAboutYouBaseline
-            try await tapGate("bodyDetails.sex", in: window)
-            let staleAllow = try await presentationControl("aboutYou.consent.allow", in: window)
+            try await showsAboutYou("birthYear", in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("consent", in: window)
+            let staleAllow = try await pageControl("aboutYou.consent.allow", in: window)
             let next = Session.preview(id: UUID())
             rig.api.meAnswer = User(id: next.user.id, name: "Account B", tz: MockData.user.tz, maxHr: MockData.maxHR,
                                     sleepBaseMin: MockData.sleepBase, goal: .health, servesBodyFields: true)
@@ -1448,7 +1796,7 @@ struct DirectionLiveHostedTests {
             }
             await model.check(force: true)
             _ = staleAllow.activate()
-            try await window.wait("Account A's consent sheet is gone") {
+            try await window.wait("Account A's consent page is gone") {
                 Self.liveNode("aboutYou.consent.allow", in: window) == nil
             }
             // Hoisted out of #expect: a closure capturing `owner` and `rig` inside the macro fails SILGen on Xcode 27.2.
@@ -1456,10 +1804,102 @@ struct DirectionLiveHostedTests {
                                                               locale: Locale(identifier: "en_GB"), year: 1998, sex: Sex.female.rawValue,
                                                               weight: "78", baseline: oldBaseline, consentVersion: "2026-12-01")
             #expect(!staleSaved)
-            let year = try await gateControl("aboutYou.year", in: window)
-            let sex = try await gateControl("bodyDetails.sex", in: window)
-            #expect(year.value == "Choose your birth year" && sex.value == "Not set")
+            try await showsAboutYou("birthYear", in: window)
+            let year = try await pageControl("aboutYou.year", in: window)
+            #expect(year.value == "Choose your birth year" && Self.node("aboutYou.continue", in: window)?.isEnabled == false)
             #expect(rig.api.count("patchMe") == 0 && rig.api.count("consent") == 0)
+        }
+    }
+
+    @Test func directionAboutYouAccountSwitchDropsTheDraftOfTheEarlierAccount() async throws {
+        // The mock's policy asks no named consent, so both accounts reach sex and weight.
+        let rig = try aboutYouRig(policy: MockData.policyVersion, served: nil)
+        let model = rig.screens.onboarding
+        await model.check()
+
+        try await rig.withWindow(DirectionLiveRoot().environment(\.locale, Locale(identifier: "en_GB"))) { window in
+            try await chooseBirthYear(1992, model: model, in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("sex", in: window)
+            try await tapPage("aboutYou.sex.male", in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("weight", in: window)
+            try await tapPage("aboutYou.weight.plus", in: window)
+            try await window.wait("Account A's draft is complete") { Self.node("aboutYou.weight.value", in: window)?.value == "70.1 kilograms" }
+            let staleContinue = try await pageControl("aboutYou.continue", in: window)
+
+            let next = Session.preview(id: UUID())
+            rig.api.meAnswer = User(id: next.user.id, name: "Account B", tz: MockData.user.tz, maxHr: MockData.maxHR,
+                                    sleepBaseMin: MockData.sleepBase, goal: .health, servesBodyFields: true)
+            rig.client.emit(.signedIn, next)
+            try await window.wait("Account B owns onboarding") {
+                rig.auth.accountID == next.user.id.uuidString && model.ownsCurrentAccount
+            }
+            await model.check(force: true)
+            _ = staleContinue.activate()
+
+            // Account B starts on the first page with its own values: none of A's answers is on any page.
+            try await showsAboutYou("birthYear", in: window)
+            try await window.wait("No year carries over") {
+                Self.node("aboutYou.year", in: window)?.value == "Choose your birth year" && Self.node("aboutYou.continue", in: window)?.isEnabled == false
+            }
+            try await chooseBirthYear(1990, model: model, in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+            try await showsAboutYou("sex", in: window)
+            try await window.settle()
+            #expect(["female", "male", "unspecified"].allSatisfy { Self.node("aboutYou.sex." + $0, in: window)?.isSelected == false })
+            try await tapAboutYou("aboutYou.skip", in: window)
+            try await showsAboutYou("weight", in: window)
+            #expect(try await pageControl("aboutYou.weight.value", in: window).value == "Not set")
+            #expect(rig.api.count("patchMe") == 0 && rig.api.count("consent") == 0, "Nothing of account A was sent")
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func directionAboutYouReopensOnItsLastPageFromTheNextStep(consented: Bool) async throws {
+        let version = "2026-12-01"
+        let rig = aboutYouRig(year: 1998, policy: version)
+        let model = rig.screens.onboarding
+        await model.check()
+        if consented {
+            rig.env.consent.consented(to: version, at: rig.clock.now(), settled: true,
+                                      list: ConsentState.bodyDetailsList, grant: MockData.consentedAt)
+        }
+
+        try await rig.withWindow(DirectionLiveRoot().environment(\.locale, Locale(identifier: "en_GB"))) { window in
+            try await showsAboutYou("birthYear", in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+            if consented {
+                try await showsAboutYou("sex", in: window)
+                try await tapAboutYou("aboutYou.continue", in: window)
+                try await showsAboutYou("weight", in: window)
+                try await tapAboutYou("aboutYou.continue", in: window)
+            } else {
+                try await showsAboutYou("consent", in: window)
+                try await tapAboutYou("aboutYou.consent.notNow", in: window)
+            }
+            try await window.wait("The device step is next") {
+                model.flowStep == .wear && Self.node("direction.stage.indicator", in: window)?.label == "Step 2 of 5"
+            }
+
+            // Back from the device step, as its Back circle does it.
+            let back = try #require(model.firstRunBackAction(from: .wear))
+            back()
+            try await window.wait("About you is current again") { model.flowStep == .aboutYou }
+            try await showsAboutYou(consented ? "weight" : "consent", in: window)
+            try await window.wait("Back restores the About you segment") {
+                Self.node("direction.stage.indicator", in: window)?.label == "Step 1 of 5"
+            }
+            if consented {
+                #expect(try await pageControl("aboutYou.weight.value", in: window).value == "78.0 kilograms")
+                try await tapAboutYou("firstRun.back", in: window)
+                try await showsAboutYou("sex", in: window)
+                #expect(try await pageControl("aboutYou.sex.female", in: window).isSelected)
+            }
+            try await tapAboutYou("firstRun.back", in: window)
+            try await showsAboutYou("birthYear", in: window)
+            #expect(try await pageControl("aboutYou.year", in: window).value == "1998")
+            #expect(rig.api.mePatches.isEmpty && rig.api.consentPosts.isEmpty, "A second look writes nothing")
         }
     }
 
@@ -1472,18 +1912,17 @@ struct DirectionLiveHostedTests {
         await model.check()
 
         try await withKeyWindow(rig, DirectionLiveRoot()) { window in
-            try await tapGate("aboutYou.continue", in: window)
+            try await passAboutYou(from: "birthYear", in: window)
             try await window.wait("Apple Health is current") { model.firstRunScreen == .health && Self.node("firstRun.back", in: window) != nil }
             try await tapGate("firstRun.back", in: window)
-            _ = try await gateControl("aboutYou.year", in: window)
-            try await tapGate("aboutYou.continue", in: window)
+            // A second look at About you opens on its last page.
+            try await passAboutYou(from: "weight", in: window)
             try await tapGate("health.continue", in: window)
             _ = try await gateControl("onboarding.reading.title", in: window)
             rig.clock.advance(by: .seconds(20))
             _ = try await gateControl("direction.onboarding.connected", in: window)
             try await tapGate("firstRun.back", in: window)
-            _ = try await gateControl("aboutYou.year", in: window)
-            try await tapGate("aboutYou.continue", in: window)
+            try await passAboutYou(from: "weight", in: window)
             try await tapGate("onboarding.connected.continue", in: window)
 
             _ = try await gateControl("notifications.continue", in: window)
@@ -1520,6 +1959,102 @@ struct DirectionLiveHostedTests {
         api.meAnswer = user
         return Rig(api: api, reachedTabs: false, extraFlags: [.devicesSetup: devices, .pushEnabled: push],
                    now: Date(timeIntervalSince1970: 1_797_379_200))
+    }
+
+    /// An account that serves sex and weight. With `served` it holds that birth year, Female and 78 kg entered by hand;
+    /// without, it holds none of the three, so every answer on screen is the person's own.
+    private func aboutYouRig(policy: String, served year: Int?) throws -> Rig {
+        let rig = aboutYouRig(year: year, policy: policy)
+        guard year == nil else { return rig }
+        var user = try #require(rig.api.meAnswer)
+        user.sex = nil
+        user.weightKg = nil
+        user.weightSource = nil
+        rig.api.meAnswer = user
+        return rig
+    }
+
+    /// The page of About you on screen (`aboutYou.page.<name>`), from the accessibility tree: the container has no label,
+    /// so `nodes()` does not list it.
+    private static func aboutYouPage(in window: HostedWindow) -> String? {
+        let prefix = "aboutYou.page."
+        var seen: Set<ObjectIdentifier> = []
+        func find(_ object: NSObject, depth: Int) -> String? {
+            guard depth < 40, seen.insert(ObjectIdentifier(object)).inserted else { return nil }
+            if object.responds(to: NSSelectorFromString("accessibilityIdentifier")),
+               let identifier = object.value(forKey: "accessibilityIdentifier") as? String, identifier.hasPrefix(prefix) {
+                return String(identifier.dropFirst(prefix.count))
+            }
+            var children: [NSObject] = []
+            if let elements = object.accessibilityElements {
+                children += elements.compactMap { $0 as? NSObject }
+            } else {
+                let count = object.accessibilityElementCount()
+                if count != NSNotFound, count > 0 {
+                    children += (0..<count).compactMap { object.accessibilityElement(at: $0) as? NSObject }
+                }
+            }
+            if let view = object as? UIView { children += view.subviews }
+            for child in children {
+                if let page = find(child, depth: depth + 1) { return page }
+            }
+            return nil
+        }
+        return find(window.host.view, depth: 0)
+    }
+
+    private func showsAboutYou(_ page: String, in window: HostedWindow) async throws {
+        try await window.wait("About you shows its \(page) page") { Self.aboutYouPage(in: window) == page }
+        // The container identifier precedes the attached wheel and its accessibility actions.
+        if page == "birthYear" { try await window.settle() }
+    }
+
+    /// The identifiers of the About you controls on screen.
+    private static func aboutYouControls(in window: HostedWindow) -> Set<String> {
+        Set((window.presentedNodes() ?? window.nodes()).compactMap(\.identifier).filter { $0.hasPrefix("aboutYou.") })
+    }
+
+    /// A tap on a control of About you once it is available: Continue follows an answer in the selection's own step.
+    private func tapAboutYou(_ id: String, in window: HostedWindow) async throws {
+        try await window.wait("\(id) is available") { Self.node(id, in: window)?.isEnabled == true }
+        try await tapPage(id, in: window)
+    }
+
+    /// Continue from `page` to the end of About you, with the answers already on its pages.
+    private func passAboutYou(from page: String, in window: HostedWindow) async throws {
+        let pages = ["birthYear", "sex", "weight"]
+        let start = try #require(pages.firstIndex(of: page))
+        for page in pages[start...] {
+            try await showsAboutYou(page, in: window)
+            try await tapAboutYou("aboutYou.continue", in: window)
+        }
+    }
+
+    /// Turns the birth year wheel to `year` (nil: back to its prompt), as a flick does: UIKit's wheel reports the row it
+    /// came to rest on.
+    private func chooseBirthYear(_ year: Int?, model: OnboardingCoordinator, in window: HostedWindow) async throws {
+        try await showsAboutYou("birthYear", in: window)
+        _ = try await pageControl("aboutYou.year", in: window)
+        try await window.wait("The birth year wheel is attached") {
+            Self.views(in: window, under: window.window).contains { $0 is UIPickerView }
+        }
+        let wheel = try #require(Self.views(in: window, under: window.window).lazy.compactMap { $0 as? UIPickerView }.first,
+                                 "The birth year is a wheel")
+        let row = try year.map { try #require(model.bodySettings.birthYears.firstIndex(of: $0)) + 1 } ?? 0
+        wheel.selectRow(row, inComponent: 0, animated: false)
+        wheel.delegate?.pickerView?(wheel, didSelectRow: row, inComponent: 0)
+        let expected = year.map(String.init)
+        try await window.wait("The wheel rests on \(expected ?? "its prompt")") {
+            guard let shown = Self.node("aboutYou.year", in: window)?.value else { return false }
+            return expected.map { $0 == shown } ?? (Int(shown) == nil)
+        }
+    }
+
+    /// The weight scale's scroll view: the one that scrolls sideways.
+    private static func weightScale(in window: HostedWindow) throws -> UIScrollView {
+        _ = window.nodes()
+        return try #require(views(in: window).lazy.compactMap { $0 as? UIScrollView }
+            .first { $0.window === window.window && $0.contentSize.width > $0.bounds.width * 2 }, "The weight page has its scale")
     }
 
     /// Copies the user with the estimates required by the fixture.
@@ -1602,11 +2137,14 @@ struct DirectionLiveHostedTests {
         }
     }
 
-    @Test(arguments: ["apple_watch", "oura", "polar", "other"])
+    // Oura and Polar left the chooser (plan.md, lead decision 6): the rows are Apple Watch and Other device, and the
+    // second tap takes the other one. The earlier choice still holds an Oura, as an account from an older build does.
+    @Test(arguments: ["apple_watch", "other"])
     func directionWearTapReplacesThePreviousChoiceAndOpensAppleHealth(selection: String) async throws {
         let rig = try await wearRig()
         let model = rig.screens.onboarding
         model.devices.set(["garmin", "oura"])
+        let second = selection == "other" ? "apple_watch" : "other"
 
         try await withKeyWindow(rig, DirectionLiveRoot()) { window in
             try await tapGate("wear.tile.\(selection)", in: window)
@@ -1617,12 +2155,17 @@ struct DirectionLiveHostedTests {
             if let scroll = window.pageScrollView() { scroll.contentOffset.y = -scroll.adjustedContentInset.top }
             try await tapGate("firstRun.back", in: window)
             _ = try await gateControl("wear.tile.apple_watch", in: window)
-            try await tapGate("wear.tile.polar", in: window)
+            #expect(Self.node("wear.tile.oura", in: window) == nil && Self.node("wear.tile.polar", in: window) == nil)
+            try await tapGate("wear.tile.\(second)", in: window)
             _ = try await gateControl("health.continue", in: window)
-            #expect(model.devices.selection?.trackers == ["polar"])
+            #expect(model.devices.selection?.trackers == [second])
         }
     }
 
+    // Reworked for ticket T4 (design.md §E): with the maker's rollout off the row no longer says "Direct connection
+    // available" and its page no longer shows a disabled connect button under "Coming soon". The row says the data comes
+    // through Apple Health, and the page explains that way and goes on. Still pinned: the choice is replaced, nothing is
+    // discovered or started, and Apple Health follows.
     @Test(arguments: ["garmin", "suunto"], ["en", "de"])
     func directionProviderCardReplacesTheChoiceAndContinuesWithoutDiscovering(provider: String, language: String) async throws {
         let rig = try await wearRig()
@@ -1630,28 +2173,38 @@ struct DirectionLiveHostedTests {
         model.devices.set(["apple_watch", "oura"])
         let api = WearConnections(answer: .notServed)
         let german = language == "de"
-        let heading = provider == "garmin" ? "Garmin" : "Suunto"
-        let view = wearView(rig, api: api).environment(\.locale, Locale(identifier: language))
+        let locale = Locale(identifier: language)
+        let view = wearView(rig, api: api).environment(\.locale, locale)
 
         try await withKeyWindow(rig, view) { window in
             let row = try await gateControl("wear.tile.\(provider)", in: window)
-            #expect((row.value ?? "").isEmpty)
+            #expect(row.value == (german ? "Über Apple Health" : "Via Apple Health"))
             try await tapGate("wear.tile.\(provider)", in: window)
-            try await window.wait("The selected provider card owns the Wear screen") {
+            try await window.wait("The Apple Health page owns the Wear screen") {
                 window.window.isKeyWindow && model.devices.selection?.trackers == [provider]
-                    && Self.node("direction.gate.heading", in: window)?.label == heading
+                    && Self.node("direction.gate.heading", in: window)?.label == Self.wearText("wear_alternative_title", locale)
             }
-            Self.expectNoComingSoon(in: window)
-            let appleHealth = try await gateControl("wear.connect.continue", in: window)
-            #expect(appleHealth.label == (german ? "Weiter mit Apple Health" : "Continue with Apple Health"))
+            try await window.wait("Connection follows the device segment") {
+                Self.node("direction.stage.indicator", in: window)?.label == (german ? "Schritt 3 von 5" : "Step 3 of 5")
+            }
+            #expect(Self.node("wear.connect.\(provider)", in: window) == nil, "no direct button without the rollout")
+            #expect(Self.node("wear.connect.comingSoon", in: window) == nil)
+            #expect(!Self.saysComingSoon(in: window))
+            for line in ["wear_alternative_lead", "wear_alternative_how", "wear_alternative_todo"] {
+                #expect(window.node(Self.wearText(line, locale), exactly: true) != nil, "\(line)")
+            }
+            let other = try await pageControl("wear.alternative.other", in: window)
+            #expect(other.label == Self.wearText("wear_choose_other", locale) && other.isEnabled && other.traits.contains(.button))
+            let appleHealth = try await pageControl("wear.alternative.continue", in: window)
+            #expect(appleHealth.label == Self.wearText("wear_alternative_continue", locale))
             #expect(appleHealth.isEnabled && appleHealth.traits.contains(.button))
-            #expect(Self.node("wear.connect.\(provider)", in: window) == nil)
             #expect(api.calls.isEmpty)
-            try await tapGate("wear.connect.continue", in: window)
+            try await tapPage("wear.alternative.continue", in: window)
             try await window.wait("Wear is complete for this account") { model.firstRunScreen == .health }
             _ = try await gateControl("health.continue", in: window)
             #expect(model.devices.selection?.trackers == [provider] && !model.isDue(.trackerSetup))
             #expect(api.calls.isEmpty)
+            #expect(rig.api.mePatches.isEmpty)
         }
     }
 
@@ -1661,39 +2214,55 @@ struct DirectionLiveHostedTests {
         let model = rig.screens.onboarding
         let api = WearConnections(answer: answer)
         let view = wearView(rig, api: api).environment(\.locale, Locale(identifier: "en"))
+        // Reworked for ticket T4: without an accepting offer the page is no longer a disabled connect button under "Coming
+        // soon" but the Apple Health page, and the row then says so. Still pinned: Garmin's flag never discovers for
+        // Suunto, one discovery per answer, nothing is discovered again after a 404, and the choice stays Garmin.
         try await withKeyWindow(rig, view) { window in
+            let suunto = try await gateControl("wear.tile.suunto", in: window)
+            let garmin = try await gateControl("wear.tile.garmin", in: window)
+            #expect(suunto.value == "Via Apple Health" && garmin.value == Self.wearText("wear_path_check", Locale(identifier: "en")))
             try await tapGate("wear.tile.suunto", in: window)
-            _ = try await gateControl("wear.connect.continue", in: window)
+            _ = try await pageControl("wear.alternative.continue", in: window)
+            #expect(Self.node("wear.connect.suunto", in: window) == nil)
             #expect(api.calls.isEmpty, "Garmin's flag cannot enable discovery from the Suunto card")
-            if let scroll = window.pageScrollView() { scroll.contentOffset.y = -scroll.adjustedContentInset.top }
-            try await tapGate("firstRun.back", in: window)
+            try await tapPage("firstRun.back", in: window)
 
             try await tapGate("wear.tile.garmin", in: window)
-            try await window.wait("Garmin discovery finished on this card") {
-                api.calls == [.discover] && !model.directionWearConnections.loading
-                    && Self.node("direction.gate.heading", in: window)?.label == (answer == .both ? "Connect Garmin directly" : "Garmin")
-            }
+            try await window.wait("Garmin discovery finished") { api.calls == [.discover] && !model.directionWearConnections.loading }
             if answer == .both {
+                try await window.wait("Garmin's own page offers the connection") {
+                    Self.node("direction.gate.heading", in: window)?.label == "Connect Garmin directly"
+                }
                 let button = try await gateControl("wear.connect.garmin", in: window)
                 #expect(button.isEnabled && button.label == "Continue to Garmin Connect")
-                Self.expectNoComingSoon(in: window)
+                let appleHealth = try await gateControl("wear.connect.continue", in: window)
+                #expect(appleHealth.label == "Use Apple Health instead" && appleHealth.isEnabled)
                 try await tapGate("wear.connect.garmin", in: window)
                 try await window.wait("The server refused the start") {
                     api.calls.contains(.start("garmin")) && model.directionWearConnections.activeProvider == nil
                 }
                 #expect(api.calls == [.discover, .start("garmin")])
             }
-            _ = try await gateControl("wear.connect.continue", in: window)
-            try await window.wait("The unavailable action is removed") { Self.node("wear.connect.garmin", in: window) == nil }
-            if answer == .notServed || answer == .both {
-                if let scroll = window.pageScrollView() { scroll.contentOffset.y = -scroll.adjustedContentInset.top }
-                try await tapGate("firstRun.back", in: window)
-                try await tapGate("wear.tile.garmin", in: window)
-                _ = try await gateControl("wear.connect.continue", in: window)
+            if answer == .full {
+                let title = Self.wearText("garmin_connections_full", Locale(identifier: "en"))
+                try await window.wait("Garmin reports capacity") { Self.node("direction.gate.heading", in: window)?.label == title }
             }
-            try await tapGate("wear.connect.continue", in: window)
+            // No offer the server accepts (or the start refused): the way through Apple Health, with no direct button.
+            _ = try await pageControl("wear.alternative.continue", in: window)
+            #expect(Self.node("wear.connect.garmin", in: window) == nil && Self.node("wear.connect.comingSoon", in: window) == nil)
+            #expect(!Self.saysComingSoon(in: window))
+            try await tapPage("wear.alternative.other", in: window)
+            let row = try await gateControl("wear.tile.garmin", in: window)
+            #expect(row.value == "Via Apple Health", "the row says what the server answered")
+            try await tapGate("wear.tile.garmin", in: window)
+            _ = try await pageControl("wear.alternative.continue", in: window)
+            let calls = api.calls
+            if answer == .notServed || answer == .both {
+                #expect(calls == (answer == .both ? [.discover, .start("garmin")] : [.discover]), "nothing is read again after a 404")
+            }
+            try await tapPage("wear.alternative.continue", in: window)
             _ = try await gateControl("health.continue", in: window)
-            #expect(api.calls == (answer == .both ? [.discover, .start("garmin")] : [.discover]))
+            #expect(!api.calls.contains { if case .confirm = $0 { true } else { false } })
             #expect(model.devices.selection?.trackers == ["garmin"])
         }
     }
@@ -1704,9 +2273,11 @@ struct DirectionLiveHostedTests {
         let view = DirectionLiveRoot()
             .transaction { $0.disablesAnimations = true }
             .environment(\.locale, Locale(identifier: "en"))
+        // Reworked for ticket T4: with the rollout off a maker's page is the Apple Health page, not the "Coming soon" card.
+        // Still pinned: the open page and the stored choice belong to the account that chose them.
         try await withKeyWindow(rig, view) { window in
             try await tapGate("wear.tile.suunto", in: window)
-            _ = try await gateControl("wear.connect.continue", in: window)
+            _ = try await pageControl("wear.alternative.continue", in: window)
             try #require(model.devices.selection?.trackers == ["suunto"])
 
             let next = Session.preview(id: UUID())
@@ -1720,11 +2291,10 @@ struct DirectionLiveHostedTests {
             model.finishAboutYou()
             _ = try await gateControl("wear.tile.garmin", in: window)
             #expect(model.devices.selection == nil && model.directionWearConnections.account == nil)
-            Self.expectNoComingSoon(in: window)
+            #expect(Self.node("wear.alternative.continue", in: window) == nil && Self.node("wear.connect.continue", in: window) == nil)
             try await tapGate("wear.tile.garmin", in: window)
-            try await window.wait("Account B sees its Garmin card") {
-                model.devices.selection?.trackers == ["garmin"]
-                    && Self.node("direction.gate.heading", in: window)?.label == "Garmin"
+            try await window.wait("Account B sees its own Garmin page") {
+                model.devices.selection?.trackers == ["garmin"] && Self.node("wear.alternative.continue", in: window) != nil
             }
         }
     }
@@ -1738,10 +2308,14 @@ struct DirectionLiveHostedTests {
             try await tapGate("wear.tile.garmin", in: window)
             try await window.wait("Garmin discovery finished") { api.calls == [.discover] && !model.loading }
             try await tapGate("wear.connect.garmin", in: window)
-            try await window.wait("The refused provider is hidden") { Self.node("wear.connect.garmin", in: window) == nil }
+            // Reworked for ticket T4: the refused maker's page becomes the Apple Health page, not a "Coming soon" card.
+            _ = try await pageControl("wear.alternative.continue", in: window)
+            #expect(Self.node("wear.connect.garmin", in: window) == nil && !Self.saysComingSoon(in: window))
             #expect(api.calls == [.discover, .start("garmin")])
-            if let scroll = window.pageScrollView() { scroll.contentOffset.y = -scroll.adjustedContentInset.top }
-            try await tapGate("firstRun.back", in: window)
+            try await tapPage("firstRun.back", in: window)
+            let refused = try await gateControl("wear.tile.garmin", in: window)
+            let open = try await gateControl("wear.tile.suunto", in: window)
+            #expect(refused.value == "Via Apple Health" && open.value != refused.value)
 
             try await tapGate("wear.tile.suunto", in: window)
             try await window.wait("Suunto discovery finished") {
@@ -1791,7 +2365,12 @@ struct DirectionLiveHostedTests {
                 let button = try await gateControl("wear.connect.\(choice.rawValue)", in: window)
                 #expect(!button.isEnabled)
             } else {
-                try await window.wait("The disabled provider is hidden") { Self.node("wear.connect.\(choice.rawValue)", in: window) == nil }
+                // Reworked for ticket T4: once the rollout ends the page is the Apple Health page, not a "Coming soon" card.
+                _ = try await pageControl("wear.alternative.continue", in: window)
+                try await window.wait("The previous authorization control leaves the accessibility tree") {
+                    Self.node("wear.connect.\(choice.rawValue)", in: window) == nil
+                }
+                #expect(!Self.saysComingSoon(in: window))
             }
         }
     }
@@ -1801,7 +2380,7 @@ struct DirectionLiveHostedTests {
         let model = rig.screens.onboarding
         try await withKeyWindow(rig, DirectionLiveRoot()) { window in
             try await tapGate("wear.tile.no-device", in: window)
-            _ = try await gateControl("wear.noDevice.continue", in: window)
+            _ = try await pageControl("wear.noDevice.continue", in: window)
             #expect(model.devices.selection?.trackers == [TrackerSelectionStore.iPhone])
 
             let next = Session.preview(id: UUID())
@@ -1818,33 +2397,48 @@ struct DirectionLiveHostedTests {
             #expect(!row.isSelected)
             #expect(model.devices.selection == nil)
             #expect(Self.node("wear.noDevice.continue", in: window) == nil)
-            try await tapGate("wear.tile.oura", in: window)
+            // Oura left the chooser (plan.md, lead decision 6): account B takes "Other device".
+            try await tapGate("wear.tile.other", in: window)
             _ = try await gateControl("health.continue", in: window)
-            #expect(model.devices.selection?.trackers == ["oura"])
+            #expect(model.devices.selection?.trackers == ["other"])
         }
     }
 
     @Test(arguments: ["en", "de"])
     func directionWearRowsExposeTheirLabelsAndSupportingLines(language: String) async throws {
+        // Reworked for ticket T4 (Figma S14, plan.md lead decision 6): six rows (Oura and Polar left, "Apple Health" joined),
+        // and every row has a line that says which way its data takes. With both rollouts off, as here, no row says
+        // "Direct connection available": the makers' rows say Apple Health. Still pinned: one button per row with its label
+        // and its line as the value, the order, 44 pt, nothing selected, and no Continue or Skip.
         let rig = try await wearRig()
         rig.screens.devices.set(["garmin", "oura"])
         let api = WearConnections(answer: .notServed)
+        let locale = Locale(identifier: language)
         let german = language == "de"
-        let ids = ["apple_watch", "garmin", "suunto", "oura", "polar", "other", "no-device"]
-        let labels = ["Apple Watch", "Garmin", "Suunto", "Oura", "Polar", german ? "Andere über Apple Health" : "Other via Apple Health",
-                      german ? "Ich habe kein Gerät" : "I don't have a device"]
+        let ids = ["apple_watch", "garmin", "suunto", "apple_health", "other", "no-device"]
+        let labels = ["Apple Watch", "Garmin", "Suunto", "Apple Health", Self.wearText("wear_other_device", locale),
+                      Self.wearText("wear_no_watch", locale)]
+        let viaAppleHealth = german ? "Über Apple Health" : "Via Apple Health"
+        let lines = [viaAppleHealth, viaAppleHealth, viaAppleHealth, Self.wearText("wear_path_iphone", locale), viaAppleHealth,
+                     Self.wearText("wear_path_no_watch", locale)]
 
-        try await withKeyWindow(rig, wearView(rig, api: api).environment(\.locale, Locale(identifier: language))) { window in
-            try await window.wait("Wear shows the provider choices") {
-                window.window.isKeyWindow && Self.node("wear.tile.suunto", in: window) != nil
+        try await withKeyWindow(rig, wearView(rig, api: api).environment(\.locale, locale)) { window in
+            try await window.wait("The Wear window is key and shows both makers' lines") {
+                window.window.isKeyWindow && Self.node("wear.tile.garmin", in: window)?.value == viaAppleHealth
+                    && Self.node("wear.tile.suunto", in: window)?.value == viaAppleHealth
             }
+            #expect(Self.node("direction.gate.heading", in: window)?.label == Self.wearText("wear_title", locale))
+            #expect(Self.node("direction.gate.heading", in: window)?.traits.contains(.header) == true)
+            #expect(Self.node("direction.stage.indicator", in: window) != nil)
+            #expect(!Self.saysComingSoon(in: window))
+            #expect(window.nodes().filter { $0.identifier?.hasPrefix("wear.tile.") == true }.count == ids.count)
 
             var previousRowY: CGFloat = 0
-            for (id, label) in zip(ids, labels) {
+            for (id, (label, line)) in zip(ids, zip(labels, lines)) {
                 let row = try await gateControl("wear.tile.\(id)", in: window)
                 try #require(window.window.isKeyWindow && window.host.presentedViewController == nil)
                 #expect(row.label == label && row.traits.contains(.button) && !row.isSelected)
-                #expect((row.value ?? "").isEmpty)
+                #expect(row.value == line, "\(id)")
                 #expect(row.frame.width >= 44 && row.frame.height >= 44)
                 let scroll = try #require(window.pageScrollView())
                 let rowY = row.frame.minY + scroll.contentOffset.y
@@ -1852,16 +2446,225 @@ struct DirectionLiveHostedTests {
                 previousRowY = rowY
             }
             #expect(Self.node("wear.continue", in: window) == nil && Self.node("wear.skip", in: window) == nil)
+            // 393 x 852, default text size: the six rows fit without scrolling.
+            let scroll = try #require(window.pageScrollView())
+            #expect(scroll.contentSize.height <= scroll.bounds.height + 0.5)
+            #expect(api.calls.isEmpty)
         }
     }
 
-    private func wearRig(flags: [FeatureFlag: Bool] = [:]) async throws -> Rig {
-        let rig = aboutYouRig(year: 1998)
+    // MARK: ticket T4: every way out of the chooser
+
+    /// One way through "What do you wear?": the row tapped and what it stores on this phone.
+    enum WearPath: String, CaseIterable, Sendable {
+        case appleWatch, other, appleHealth, alternative, direct, noWatch
+
+        var row: String {
+            switch self {
+            case .appleWatch: "apple_watch"
+            case .other: "other"
+            case .appleHealth: "apple_health"
+            case .alternative, .direct: "garmin"
+            case .noWatch: "no-device"
+            }
+        }
+
+        /// Apple Health names no device; no watch is the phone alone.
+        var stored: [String] {
+            switch self {
+            case .appleWatch: ["apple_watch"]
+            case .other: ["other"]
+            case .appleHealth: []
+            case .alternative, .direct: ["garmin"]
+            case .noWatch: [TrackerSelectionStore.iPhone]
+            }
+        }
+    }
+
+    @Test("Each chooser path stores its answer locally, claims no connection, and asks crash reports before Apple Health; Not now still works",
+          arguments: WearPath.allCases)
+    func everyChooserPathKeepsTheStepsThatFollow(path: WearPath) async throws {
+        let rig = try await wearRig(flags: path == .direct ? [.connectGarmin: true] : [:], push: true, crashPrompt: true)
+        let model = rig.screens.onboarding
+        let health = try #require(rig.env.health as? MockHealthStore)
+        let api = WearConnections(answer: .both)
+        try #require(model.isDue(.crashReports) && rig.env.crashReporting.answer == nil)
+        let view = wearView(rig, api: api).environment(\.locale, Locale(identifier: "en"))
+
+        try await withKeyWindow(rig, view) { window in
+            try await tapGate("wear.tile.\(path.row)", in: window)
+            switch path {
+            case .appleWatch, .other, .appleHealth:
+                break
+            case .alternative:
+                _ = try await pageControl("wear.alternative.continue", in: window)
+                #expect(model.flowStep == .wear, "the Apple Health page is still Wear")
+                try await tapPage("wear.alternative.continue", in: window)
+            case .direct:
+                try await window.wait("Garmin's offer is read") { api.calls == [.discover] && !model.directionWearConnections.loading }
+                let connect = try await gateControl("wear.connect.garmin", in: window)
+                #expect(connect.isEnabled && connect.label == "Continue to Garmin Connect")
+                let appleHealth = try await gateControl("wear.connect.continue", in: window)
+                #expect(appleHealth.label == "Use Apple Health instead")
+                try await tapGate("wear.connect.continue", in: window)
+            case .noWatch:
+                _ = try await pageControl("wear.noDevice.continue", in: window)
+                #expect(model.flowStep == .wear, "the no-watch page is still Wear")
+                try await tapPage("wear.noDevice.continue", in: window)
+            }
+
+            // The crash-reports question comes first (design.md §C), unanswered and off.
+            _ = try await pageControl("crashReports.decline", in: window)
+            #expect(model.flowStep == nil && model.firstRunScreen == .crashReports)
+            #expect(Self.node("health.continue", in: window) == nil && Self.node("notifications.continue", in: window) == nil)
+            #expect(rig.env.crashReporting.answer == nil && health.authorizationRequests == 0)
+
+            // What the tap stored, on this phone only. Nothing was sent, and nothing started or confirmed a connection.
+            #expect(model.devices.selection?.trackers == path.stored)
+            #expect(rig.api.mePatches.isEmpty && rig.api.consentPosts.isEmpty)
+            #expect(api.calls == (path == .direct ? [.discover] : []))
+            #expect(model.directionWearConnections.current?.connections.isEmpty != false)
+
+            try await tapPage("crashReports.decline", in: window)
+            #expect(rig.env.crashReporting.answer == .optedOut)
+            if path == .noWatch {
+                // Without a watch Apple Health is not asked.
+                _ = try await gateControl("notifications.notNow", in: window)
+                #expect(!model.isDue(.health) && Self.node("health.continue", in: window) == nil)
+            } else {
+                _ = try await gateControl("health.continue", in: window)
+                #expect(model.firstRunScreen == .health)
+                try await tapGate("health.notNow", in: window)
+            }
+            try await tapGate("notifications.notNow", in: window)
+            _ = try await gateControl("onboarding.allSet.openToday", in: window)
+            #expect(health.authorizationRequests == 0)
+            #expect(model.devices.selection?.trackers == path.stored)
+            #expect(api.calls == (path == .direct ? [.discover] : []))
+        }
+    }
+
+    @Test("The no-watch page lists only what is on for the account, as information, and returns to the chooser", arguments: [false, true])
+    func noWatchPageListsOnlyTheFeaturesThatAreOn(everything: Bool) async throws {
+        let rig = try await wearRig(flags: [.trainEnabled: everything, .todayMyDay: everything, .activitiesManual: everything,
+                                            .recoveryCheckin: everything])
+        let model = rig.screens.onboarding
+        let locale = Locale(identifier: "en")
+        let expected = (everything ? ["workouts", "journal", "sleep", "check-in"] : ["journal", "sleep"]).map { "wear.noDevice.works." + $0 }
+        #expect(DirectionNoDeviceFeatures(env: rig.env).rows.map(\.identifier) == expected)
+        let view = wearView(rig, api: WearConnections(answer: .notServed)).environment(\.locale, locale)
+
+        // The same 393 x 852 safe area as the reference captures. Do not add a second home indicator.
+        let insets = UIEdgeInsets(top: 59, left: 0, bottom: 34, right: 0)
+        try await withKeyWindow(rig, view, deviceInsets: insets) { window in
+            try await tapGate("wear.tile.no-device", in: window)
+            _ = try await pageControl("wear.noDevice.continue", in: window)
+            try await window.settle()
+            let cards = window.nodes().filter { $0.identifier?.hasPrefix("wear.noDevice.works.") == true }
+            #expect(cards.compactMap(\.identifier) == expected)
+            #expect(cards.allSatisfy { !$0.traits.contains(.button) }, "the cards are information, not controls")
+            #expect(!Self.saysComingSoon(in: window))
+            if everything {
+                #expect(cards.first?.label.contains(Self.wearText("wear_works_workouts_and_activities", locale)) == true)
+                #expect(cards.last?.label.hasPrefix("Morning check-in") == true)
+            }
+            #expect(Self.node("wear.noDevice.limits", in: window)?.label == Self.wearText("wear_no_watch_note", locale))
+            #expect(window.node(Self.wearText("wear_no_watch_lead", locale), exactly: true) != nil)
+            let scroll = try #require(window.pageScrollView())
+            #expect(scroll.contentSize.height <= scroll.bounds.height + 0.5, "fits 393 x 852 without scrolling")
+            #expect(model.flowStep == .wear && model.devices.selection?.trackers == [TrackerSelectionStore.iPhone])
+
+            try await tapPage("wear.noDevice.other", in: window)
+            _ = try await gateControl("wear.tile.apple_watch", in: window)
+            #expect(Self.node("wear.noDevice.continue", in: window) == nil && model.flowStep == .wear)
+        }
+    }
+
+    @Test func backFromEachWearPageReturnsToTheChooserWithNothingLost() async throws {
+        let rig = try await wearRig(flags: [.connectGarmin: true], crashPrompt: true)
+        let model = rig.screens.onboarding
+        let api = WearConnections(answer: .both)
+        let locale = Locale(identifier: "en")
+
+        try await withKeyWindow(rig, wearView(rig, api: api).environment(\.locale, locale)) { window in
+            @MainActor func chooser(stored: String) async throws {
+                _ = try await gateControl("wear.tile.apple_watch", in: window)
+                let rows = window.nodes().filter { $0.identifier?.hasPrefix("wear.tile.") == true }
+                #expect(rows.count == 6 && !rows.contains { $0.isSelected })
+                #expect(model.flowStep == .wear && model.firstRunScreen == .wear)
+                #expect(model.devices.selection?.trackers == [stored])
+                #expect(Self.node("wear.tile.garmin", in: window)?.value == Self.wearText("wear_path_check", locale))
+                #expect(Self.node("wear.tile.suunto", in: window)?.value == "Via Apple Health")
+            }
+
+            try await tapGate("wear.tile.no-device", in: window)
+            _ = try await pageControl("wear.noDevice.continue", in: window)
+            try await tapPage("firstRun.back", in: window)
+            try await chooser(stored: TrackerSelectionStore.iPhone)
+
+            try await tapGate("wear.tile.suunto", in: window)
+            _ = try await pageControl("wear.alternative.continue", in: window)
+            let fits = try #require(window.pageScrollView())
+            #expect(fits.contentSize.height <= fits.bounds.height + 0.5, "the Apple Health page fits 393 x 852 without scrolling")
+            try await tapPage("firstRun.back", in: window)
+            try await chooser(stored: "suunto")
+
+            try await tapGate("wear.tile.garmin", in: window)
+            try await window.wait("Garmin's offer is read") { api.calls == [.discover] && !model.directionWearConnections.loading }
+            _ = try await gateControl("wear.connect.garmin", in: window)
+            if let scroll = window.pageScrollView() { scroll.contentOffset.y = -scroll.adjustedContentInset.top }
+            try await tapGate("firstRun.back", in: window)
+            try await chooser(stored: "garmin")
+
+            // Nothing was finished, answered or sent on the way.
+            #expect(model.isDue(.crashReports) && rig.env.crashReporting.answer == nil)
+            #expect(rig.api.mePatches.isEmpty && api.calls == [.discover])
+        }
+    }
+
+    @Test("A tracker an earlier build stored (Oura, Polar) still resumes at Apple Health and can be replaced", arguments: ["oura", "polar"])
+    func aTrackerStoredByAnEarlierBuildStillResumes(id: String) async throws {
+        let rig = try await wearRig()
+        let model = rig.screens.onboarding
+        let owner = AccountBinding(rig.env)
+        // What the earlier chooser did for its Oura and Polar rows.
+        try #require(model.saveDirectionWear(id, owner: owner))
+        model.finishDirectionWear(owner: owner)
+        try #require(model.firstRunScreen == .health && rig.screens.devices.directionTrackerIDs == [id])
+
+        // A relaunch: a new coordinator over the same account and stores.
+        let relaunched = OnboardingCoordinator(state: rig.state, apiStatus: APIStatus(), devices: rig.screens.devices,
+                                               push: PushRegistrar(env: rig.env, apiStatus: APIStatus())) {}
+        await relaunched.check()
+        #expect(relaunched.flowStep == nil && relaunched.firstRunScreen == .health)
+        #expect(rig.screens.devices.directionTrackerIDs == [id])
+
+        try await withKeyWindow(rig, DirectionLiveRoot().transaction { $0.disablesAnimations = true }) { window in
+            _ = try await gateControl("health.continue", in: window)
+            if let scroll = window.pageScrollView() { scroll.contentOffset.y = -scroll.adjustedContentInset.top }
+            try await tapGate("firstRun.back", in: window)
+            _ = try await gateControl("wear.tile.other", in: window)
+            #expect(Self.node("wear.tile.\(id)", in: window) == nil)
+            #expect(model.devices.selection?.trackers == [id], "reopening the chooser changes nothing")
+            try await tapGate("wear.tile.other", in: window)
+            _ = try await gateControl("health.continue", in: window)
+            #expect(model.devices.selection?.trackers == ["other"])
+        }
+    }
+
+    /// `push`: the notifications primer is due after Health. `crashPrompt`: the crash-reports question is due after Wear.
+    private func wearRig(flags: [FeatureFlag: Bool] = [:], push: Bool = false, crashPrompt: Bool = false) async throws -> Rig {
+        let rig = aboutYouRig(year: 1998, push: push)
         let store = try #require(rig.env.flags as? StaticFlags)
         store.overrides.merge(flags) { _, value in value }
         let health = try #require(rig.env.health as? MockHealthStore)
         health.access = .notAsked
         rig.env.settings.healthIntroDone = false
+        if crashPrompt {
+            rig.env.crashReporting = CrashReporting(sdk: CrashReportingGateTests.RecordingSDK(), defaults: rig.env.defaults,
+                                                    configuration: nil, accountID: { [weak auth = rig.auth] in auth?.accountID },
+                                                    confirmedConsent: { nil }, consentWithdrawn: { false })
+        }
         let model = rig.screens.onboarding
         await model.check()
         model.finishAboutYou()
@@ -1869,8 +2672,47 @@ struct DirectionLiveHostedTests {
         return rig
     }
 
-    private func withKeyWindow(_ rig: Rig, _ root: some View, body: (HostedWindow) async throws -> Void) async throws {
-        try await rig.withWindow(root) { window in
+    /// A control of a page in the setup chapter's chrome (`DirectionStagePage`): its Back circle and its bottom actions stay
+    /// outside the scroll view, where `gateControl` does not look. Anything inside the scroll view is brought into view first.
+    private func pageControl(_ id: String, in window: HostedWindow) async throws -> HostedWindow.Node {
+        var found: HostedWindow.Node?
+        try await window.wait("Reach page control \(id)") {
+            found = window.nodes().first { node in
+                node.identifier == id && !node.frame.isEmpty
+                    && window.window.bounds.contains(CGPoint(x: node.frame.midX, y: node.frame.midY))
+            }
+            if found != nil { return true }
+            if let scroll = window.pageScrollView() {
+                let bottom = scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom
+                scroll.contentOffset.y = max(-scroll.adjustedContentInset.top, min(bottom, scroll.contentOffset.y + 160))
+            }
+            return false
+        }
+        return try #require(found, "\(id) is on the page")
+    }
+
+    private func tapPage(_ id: String, in window: HostedWindow) async throws {
+        let control = try await pageControl(id, in: window)
+        #expect(control.frame.width >= 44 && control.frame.height >= 44, "\(id) has a 44-point target")
+        #expect(control.isEnabled && control.traits.contains(.button), "\(id) is an enabled button")
+        try #require(control.activate(), "\(id) accepts activation")
+    }
+
+    /// A string of the `Direction` table as the page shows it for `locale`.
+    private static func wearText(_ key: String, _ locale: Locale) -> String {
+        Bundle.main.localizedString(forKey: key, value: nil, table: "Direction", localizations: [locale.language])
+    }
+
+    /// Whether anything on the page reads "Coming soon", as a label or a value, in either language.
+    private static func saysComingSoon(in window: HostedWindow) -> Bool {
+        window.nodes().contains { node in
+            ["Coming soon", "Demnächst"].contains { node.label.localizedCaseInsensitiveContains($0) || node.value?.localizedCaseInsensitiveContains($0) == true }
+        }
+    }
+
+    private func withKeyWindow(_ rig: Rig, _ root: some View, deviceInsets: UIEdgeInsets? = nil,
+                               body: (HostedWindow) async throws -> Void) async throws {
+        try await rig.withWindow(root, deviceInsets: deviceInsets) { window in
             let previousKey = window.window.windowScene?.keyWindow
             window.window.makeKey()
             defer { if previousKey !== window.window { previousKey?.makeKey() } }
@@ -1891,7 +2733,8 @@ struct DirectionLiveHostedTests {
         let api: WearConnections
 
         var body: some View {
-            if model.firstRunScreen == .health {
+            // Wear with the test's connector; every step after it (crash reports, Health, notifications) from the real root.
+            if model.flowStep != .wear {
                 DirectionLiveRoot()
             } else {
                 let owner = AccountBinding(env)
@@ -1997,7 +2840,8 @@ struct DirectionLiveHostedTests {
         let lead = german ? "RYFT passt deine tägliche Empfehlung an dein Ziel an." : "RYFT uses your goal to tailor your daily recommendation."
         try await rig.withWindow(DirectionLiveRoot().environment(\.locale, Locale(identifier: language))) { window in
             _ = try await gateControl("aboutYou.year", in: window)
-            try await tapGate("firstRun.back", in: window)
+            // About you's Back circle stands in the stage page's fixed header, outside the scroll view `tapGate` looks in.
+            try await tapAboutYou("firstRun.back", in: window)
             let later = try await gateControl("onboarding.goal.later", in: window)
             #expect(later.label == (german ? "Später entscheiden" : "Decide later"))
             #expect(window.node(lead, exactly: true) != nil)
@@ -2030,20 +2874,25 @@ struct DirectionLiveHostedTests {
         if model.flowStep == .aboutYou { model.later(.aboutYou) }
         try #require(model.flowStep == .wear)
 
+        // Reworked for ticket T4 (Figma S15): the no-watch page is its own page in the setup chapter's chrome. Its lead is the
+        // sentence the older page avoided ("add a device later in Profile" is now the whole lead), and its cards come from the
+        // account's flags, so "Morning check-in" shows exactly when `recovery.checkin` is on and nothing says "Coming soon".
+        // Still pinned: no Health prompt on this path, "Not now" on notifications, and the phone-only choice.
         let german = language == "de"
-        let lead = german ? "Damit kannst du gleich loslegen. Ein Gerät kannst du später im Profil hinzufügen."
-            : "You can get started right away and add a device later in Profile."
-        try await withKeyWindow(rig, DirectionLiveRoot().environment(\.locale, Locale(identifier: language))) { window in
+        let locale = Locale(identifier: language)
+        try await withKeyWindow(rig, DirectionLiveRoot().environment(\.locale, locale)) { window in
             try await tapGate("onboarding.goal.later", in: window)
             try await tapGate("wear.tile.no-device", in: window)
-            _ = try await gateControl("wear.noDevice.continue", in: window)
-            #expect(window.node(lead, exactly: true) != nil)
-            let morning = window.node(german ? "Morgen-Check-in" : "Morning check-in")
-            #expect((morning != nil) == rig.env.recoveryCheckinEnabled)
-            #expect(window.node(german ? "Du kannst später im Profil ein Gerät hinzufügen." : "You can add a device later in Profile.",
-                                exactly: true) == nil)
+            let proceed = try await pageControl("wear.noDevice.continue", in: window)
+            #expect(proceed.label == (german ? "Weiter" : "Continue"))
+            #expect(Self.node("direction.gate.heading", in: window)?.label == Self.wearText("wear_no_watch_title", locale))
+            #expect(window.node(Self.wearText("wear_no_watch_lead", locale), exactly: true) != nil)
+            #expect(Self.node("wear.noDevice.limits", in: window)?.label == Self.wearText("wear_no_watch_note", locale))
+            #expect((window.node(german ? "Morgen-Check-in" : "Morning check-in") != nil) == rig.env.recoveryCheckinEnabled)
+            #expect(Self.node("wear.noDevice.works.journal", in: window) != nil && Self.node("wear.noDevice.works.sleep", in: window) != nil)
+            #expect(!Self.saysComingSoon(in: window))
 
-            try await tapGate("wear.noDevice.continue", in: window)
+            try await tapPage("wear.noDevice.continue", in: window)
             try await tapGate("notifications.notNow", in: window)
             try await tapGate("onboarding.allSet.openToday", in: window)
             try #require(model.isFirstRun && model.directionMilestone == .intro)
@@ -2128,7 +2977,7 @@ struct DirectionLiveHostedTests {
             try await tapGate("onboarding.connected.anotherDevice", in: window)
             _ = try await gateControl("wear.tile.apple_watch", in: window)
             try await tapGate("wear.tile.no-device", in: window)
-            try await tapGate("wear.noDevice.continue", in: window)
+            try await tapPage("wear.noDevice.continue", in: window)
             _ = try await gateControl("notifications.continue", in: window)
             #expect(rig.api.mePatches.isEmpty)
         }
@@ -2192,12 +3041,12 @@ struct DirectionLiveHostedTests {
             : "With your permission, RYFT can read past data from Apple Health."
         let rows = german ? [
             ("Nur lesen", "RYFT schreibt nie in dein Garmin-Konto."),
-            ("Nur was RYFT für deine Werte braucht", "Schlaf, Herzfrequenz, HRV und Training."),
+            ("Nur was RYFT für deine Werte braucht", "Schlaf und HRV"),
             ("Jederzeit trennen", "RYFT löscht dabei die von Garmin übertragenen Daten."),
             ("Ab heute", history),
         ] : [
             ("Read only", "RYFT never writes to your Garmin account."),
-            ("Only the data needed for your scores", "Sleep, heart rate, HRV and workouts."),
+            ("Only the data needed for your scores", "Sleep and HRV"),
             ("Disconnect at any time", "RYFT will delete the data it received from Garmin."),
             ("From today on", history),
         ]
@@ -2213,7 +3062,11 @@ struct DirectionLiveHostedTests {
                 historyWording.contains { label.localizedCaseInsensitiveContains($0) }
             }
             #expect(!historyLabels.isEmpty && historyLabels.allSatisfy { $0.contains(history) })
-            Self.expectNoComingSoon(in: window)
+            // The capture supplies an offer for sleep and HRV only.
+            #expect(Self.node("wear.connect.comingSoon", in: window) == nil && !Self.saysComingSoon(in: window))
+            let connect = try await gateControl("wear.connect.garmin", in: window)
+            #expect(connect.isEnabled && connect.traits.contains(.button))
+            #expect(connect.frame.width >= 44 && connect.frame.height >= 44)
             let alternate = try await gateControl("wear.connect.continue", in: window)
             #expect(alternate.label == (german ? "Stattdessen Apple Health nutzen" : "Use Apple Health instead"))
             #expect(alternate.isEnabled && alternate.traits.contains(.button))
@@ -2484,7 +3337,8 @@ struct DirectionLiveHostedTests {
         let root = content.environment(\.locale, locale).directionPresented()
         try await rig.withWindow(root) { window in
             if page == .noDevice { try await tapGate("wear.tile.no-device", in: window) }
-            if page == .aboutYouConsent { try await tapGate("bodyDetails.sex", in: window) }
+            // The consent for sex and weight is the page after the birth year.
+            if page == .aboutYouConsent { try await tapAboutYou("aboutYou.continue", in: window) }
             if page == .consent {
                 // Figma shows the state after choosing health-data processing.
                 try await tapGate("consent.healthData", in: window)
@@ -2573,7 +3427,7 @@ struct DirectionLiveHostedTests {
             case .aboutYouConsent: "aboutYou.consent.allow"
             case .wear: "wear.tile.garmin"
             case .direct: "wear.connect.continue"
-            case .noDevice: "direction.onboarding.no-device"
+            case .noDevice: "wear.noDevice.continue"
             case .appleHealth: "health.continue"
             case .connected: "onboarding.connected.continue"
             case .notifications: "notifications.continue"
@@ -2835,8 +3689,8 @@ struct DirectionLiveHostedTests {
         }
 
         // The window hosts the view without RyftApp's scene bootstrap. Full-root tests supply the onboarding check.
-        func withWindow(_ root: some View, body: (HostedWindow) async throws -> Void) async throws {
-            try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, Color.clear) { window in
+        func withWindow(_ root: some View, deviceInsets: UIEdgeInsets? = nil, body: (HostedWindow) async throws -> Void) async throws {
+            try await HostedWindow.run(width: 393, height: 852, deviceInsets: deviceInsets, usesPreviewEnvironment: false, Color.clear) { window in
                 window.host.rootView = AnyView(root
                     .environment(\.appEnvironment, env)
                     .environment(screens)
