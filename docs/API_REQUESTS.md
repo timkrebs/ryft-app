@@ -3,6 +3,55 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Daily Decisions
+
+Open · 2026-12-23 · [Implementation plan and priority table](work/2026-12-23-daily-decisions/plan.md)
+
+The app needs one current training suggestion that can change after a workout. D331 already supplies
+the range, its recovery source and the comparison with usual training load. The app should never have
+to infer advice from an absent target, from the fixed fallback band, or from a recovery colour.
+
+**Request for the platform team, pending scope and consent review.** Please document the agreed
+contract, examples, open codes and decision table in the platform's API.md and SCORING.md before the
+app adopts any wire names. Proposed additive surface for discussion:
+
+- An account flag `today.daily_decisions` in `GET /v1/config`, absent means off, seeded at 0%.
+  Require the personal range feature, a current grant covering this use and a supported client.
+  Never turn on `today.recommendation`, Nutrition or decision logging to enable it. If the existing
+  coach is enabled for the account, retain that path alone. The new flag cannot extend the current
+  beta's permitted processing (D433, D440).
+- An optional `daily_decision` object on the outer `DayDetail` of `GET /v1/days/{day}` for the
+  account's current date only. No addition to the range route, no write, no new score and no log row.
+  Use the enclosing `score.day`, `score.strain`, `score.scoring_state`, `score.coverage` and
+  `score.strain_target` from the same response. Omit or return null when off or ineligible.
+- Suggested members are an open `code`, an ordered array of zero to two open `reasons` and
+  `as_of` (RFC 3339 evaluation time, independent of the score's computation time). Send codes only.
+  Proposed example for a measured recovery of 48, fatigued form, suggested range 7.3–11.3,
+  strain below 7.3 and no completed workout. This is a fragment, not a fixture.
+
+```json
+{
+  "daily_decision": {
+    "code": "easy",
+    "reasons": ["load_above_usual", "recovery_medium"],
+    "as_of": "2026-12-23T06:10:00Z"
+  }
+}
+```
+
+- Requested outcomes in priority order are `paused` only if already disclosable,
+  `waiting`, `unavailable`, `above_range`, `in_range`, `workout_logged`, `easy`, `steady`
+  and `room`. Keep hidden status indistinguishable from an unavailable personal range.
+  No recommendation to increase effort on estimated, incomplete or stale evidence.
+  Use D331 recovery and load reason codes where supported. Add explicit context codes only
+  where required to explain progress, missing evidence or a completed workout. Agree the
+  precise reason-to-outcome matrix and whether a surface may show the decision.
+- Please supply golden DayDetail examples for the [test matrix](work/2026-12-23-daily-decisions/plan.md#5-gemeinsame-testmatrix),
+  including both inclusive range edges, a workout without strain, a check-in superseded by a
+  wearable night, hidden status, a blank day and the flag-off response. The app treats unknown
+  outcomes as neutral and never guesses a new reason. A failure confined to the optional
+  projection should leave the existing day usable. Existing authorization failures still apply.
+
 ## Suunto direct connection rollout flag (open, 2026-12-15)
 
 - **Current contract.** `GET /v1/me/connections` lists Suunto in the provider catalog (API.md:1387–1391).
