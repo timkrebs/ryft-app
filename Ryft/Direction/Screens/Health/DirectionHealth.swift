@@ -226,7 +226,6 @@ struct DirectionHealth: View {
     }
 }
 
-
 /// Uses the same gated presentation as the destination. No model reads or age estimates here.
 struct DirectionHealthAge: View {
     @Environment(\.directionLiveAge) private var entry
