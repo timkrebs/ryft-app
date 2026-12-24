@@ -91,6 +91,7 @@ struct DirectionFuelHome: View {
                 Text(String(DirectionDetailFormat.dayLabel(data.day, locale: locale, calendar: data.calendar)))
                     .directionText(.captionStrong).foregroundStyle(DirectionColor.muted)
                 Text("fuel_home_title", tableName: "Direction").directionText(.titleScreen).accessibilityAddTraits(.isHeader)
+                    .directionRefreshAccessibilityAction()
             }
             Spacer(minLength: 4)
             if actions.day != nil {

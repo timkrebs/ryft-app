@@ -74,6 +74,7 @@ private struct DirectionLiveShell: View {
     @State private var followsScoring = false
     @State private var visibleDay = DirectionLiveDayPresentation()
     @State private var fuelNavigationRevision: Int?
+    @State private var fuelRefresh = DirectionLiveFuelRefresh()
     @State private var closedWelcome = false
     #if DEBUG
     @State private var showsDeveloperFlags = false
@@ -160,7 +161,7 @@ private struct DirectionLiveShell: View {
         if fuelAvailable { comingSoon.remove(.fuel) }
         let fuelAccess = fuelAvailable ? DirectionFuelAccess(meals: env.flags.nutritionAccess != .unavailable,
                                                               water: screens.hydration.canLogFromDiary) { visible, request in
-            AnyView(DirectionLiveFuelHost(visible: visible, request: request).padding(.horizontal, 14))
+            AnyView(DirectionLiveFuelHost(visible: visible, request: request, refresh: fuelRefresh).padding(.horizontal, 14))
         } : nil
         // Garmin's direct connection follows its rollout (`connect.garmin`) for this account; off, it stays Coming soon.
         if !DirectionLiveDirectConnection.isEnabled(in: env) { comingSoon.insert(.garmin) }
@@ -437,11 +438,16 @@ private struct DirectionLiveShell: View {
 
     private func refreshAction(owner: AccountBinding, reads: DirectionLiveMeasurements, trainAdapter: DirectionLiveTrain) -> DirectionRefreshAction {
         { target, source, started in
-            guard state.hasDataSource else { return }
-            await refresh.run(in: env, owner: owner, source: source, target: target, sync: { await screens.pullToRefresh() }, read: {
+            let diary = target == .fuel ? fuelRefresh.action() : nil
+            guard target == .fuel ? diary != nil : state.hasDataSource else { return }
+            await refresh.run(in: env, owner: owner, source: source, target: target, sync: {
+                if target != .fuel { await screens.pullToRefresh() }
+            }, read: {
                 switch target {
                 case .today, .recovery, .sleep, .effort:
                     _ = try? await state.dayDetail(for: reads.day)
+                case .fuel:
+                    await diary?()
                 case .health:
                     await loadHealth(userInitiated: true)
                 case .train:

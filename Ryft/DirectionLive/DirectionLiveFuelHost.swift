@@ -1,7 +1,28 @@
 import SwiftUI
 
+/// Only the visible account's host can supply a read. The glass backdrop has a separate, inactive host.
+@MainActor
+final class DirectionLiveFuelRefresh {
+    private weak var visible: DirectionLiveFuelModel?
+
+    func set(_ model: DirectionLiveFuelModel, active: Bool) {
+        if active { visible = model } else if visible === model { visible = nil }
+    }
+
+    func action() -> (() async -> Void)? {
+        guard let model = visible, model.current, !model.covered, !model.busy, !model.refreshing,
+              let refresh = model.actions().refresh else { return nil }
+        let day = model.day
+        return { [weak self] in
+            guard self?.visible === model, day == model.day else { return }
+            await refresh()
+        }
+    }
+}
+
 struct DirectionLiveFuelHost: View {
     let visible: Bool
+    let refresh: DirectionLiveFuelRefresh
     @Binding var request: FuelEntryPoint?
     @Environment(\.appEnvironment) private var env
     @Environment(AppState.self) private var state
@@ -11,7 +32,8 @@ struct DirectionLiveFuelHost: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var model: DirectionLiveFuelModel?
 
-    init(visible: Bool, request: Binding<FuelEntryPoint?>) {
+    init(visible: Bool, request: Binding<FuelEntryPoint?>, refresh: DirectionLiveFuelRefresh) {
+        self.refresh = refresh
         self.visible = visible
         _request = request
     }
@@ -56,6 +78,8 @@ struct DirectionLiveFuelHost: View {
         })
         return DirectionFuelHome(data: data, actions: model.actions())
             .environment(\.directionPageVisible, active && !model.covered)
+            .onChange(of: active, initial: true) { _, value in refresh.set(model, active: value) }
+            .onDisappear { refresh.set(model, active: false) }
             .task(id: read) {
                 guard active, !model.covered else { return }
                 model.tick()

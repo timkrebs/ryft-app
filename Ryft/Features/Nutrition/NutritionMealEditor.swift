@@ -109,9 +109,11 @@ struct NutritionMealEditor: View {
 
     private var directionReview: some View {
         FuelEditorPage(title: saved == nil ? Text("Log meal") : Text("Edit meal"), back: goBack) {
-            foods
-            metadata
-            if let failure { InlineMessage(message: failure, systemImage: "exclamationmark.circle") }
+            FuelMealFields(items: $items, name: $name, consumedAt: $consumedAt, type: $type, notes: $notes,
+                           zone: NutritionDay.calendar(saved?.timezone ?? model.timezone).timeZone,
+                           online: model.online, quantity: itemQuantity, add: { isAdding = true })
+                .disabled(mealDetailsLocked)
+            if let failure { FuelMealProblem(message: failure) }
             if conflict {
                 DirectionSecondaryButton("fuel_reload") { Task { await reload() } }.disabled(busy)
             }
@@ -329,6 +331,21 @@ struct NutritionMealEditor: View {
     }
 }
 
+extension NutritionDraftItem {
+    mutating func applyQuantity(_ quantity: String, locale: Locale) throws {
+        guard let value = try NutritionServingPreview.parseQuantity(quantity, locale: locale) else {
+            throw NutritionInputError.invalidNumber
+        }
+        if value != selection.quantity {
+            if selection.itemId != nil, portionLabel != nil {
+                selection.language = NutritionCatalogLocale(locale: locale).language
+            }
+            selection.itemId = nil
+            selection.quantity = value
+        }
+    }
+}
+
 private struct NutritionDraftQuantityView: View {
     @Binding var item: NutritionDraftItem
     @Environment(\.dismiss) private var dismiss
@@ -346,16 +363,7 @@ private struct NutritionDraftQuantityView: View {
                 if let failure { InlineMessage(message: failure, systemImage: "exclamationmark.circle") }
                 PillButton(Text("Apply quantity")) {
                     do {
-                        guard let value = try NutritionServingPreview.parseQuantity(quantity, locale: locale) else {
-                            throw NutritionInputError.invalidNumber
-                        }
-                        if value != item.selection.quantity {
-                            if item.selection.itemId != nil, item.portionLabel != nil {
-                                item.selection.language = NutritionCatalogLocale(locale: locale).language
-                            }
-                            item.selection.itemId = nil
-                            item.selection.quantity = value
-                        }
+                        try item.applyQuantity(quantity, locale: locale)
                         dismiss()
                     } catch {
                         failure = error.localizedDescription

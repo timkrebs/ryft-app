@@ -8,6 +8,15 @@ enum DirectionShellSheet: Hashable, Identifiable {
 /// The four tabs, their stacks, Quick Add and the covers. It renders `state` with `content` and reports through
 /// `actions`; it keeps only its own navigation.
 struct DirectionAppShell: View {
+    static func refreshTarget(_ tab: DirectionTab, fuelAvailable: Bool) -> DirectionRefreshTarget? {
+        switch tab {
+        case .today: .today
+        case .health: .health
+        case .train: .train
+        case .fuel: fuelAvailable ? .fuel : nil
+        }
+    }
+
     let content: DirectionShellContent
     let state: DirectionShellState
     @Binding var sheet: DirectionShellSheet?
@@ -572,7 +581,7 @@ private struct DirectionTabShell: View {
     private func page(_ tab: DirectionTab) -> some View {
         let busy = tab == active && tab == .today && state.screen == .busy
         let loadingTab = loadingTab(tab)
-        let refresh = Self.refreshTarget(tab)
+        let refresh = DirectionAppShell.refreshTarget(tab, fuelAvailable: fuelAccess != nil)
         let isVisible = tab == active && paths[tab, default: []].isEmpty && !profileShown
             && cover == nil && pendingCover == nil && presentedSheet.wrappedValue == nil
         let zoom = DirectionScoreZoom(namespace: scores) { open($0, from: .today, fromScore: true) }
@@ -858,15 +867,6 @@ private struct DirectionTabShell: View {
         }
     }
 
-    private static func refreshTarget(_ tab: DirectionTab) -> DirectionRefreshTarget? {
-        switch tab {
-        case .today: .today
-        case .health: .health
-        case .train: .train
-        case .fuel: nil
-        }
-    }
-
     private func glassBackdrop(width: CGFloat) -> some View {
         GeometryReader { surface in
             let origin = surface.frame(in: .named("DirectionShell")).origin
@@ -885,7 +885,7 @@ private struct DirectionTabShell: View {
         DirectionColor.cloud.overlay(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
                 DirectionPageSample(geometry: geometry, tab: active, origin: origin, content: pageContent(active))
-                    .environment(\.directionPullTarget, Self.refreshTarget(active))
+                    .environment(\.directionPullTarget, DirectionAppShell.refreshTarget(active, fuelAvailable: fuelAccess != nil))
                     .environment(\.directionDetailBackdrop, true)
                 DirectionDetailSamples(geometry: geometry, tab: active, origin: origin, width: width) { route in
                     statePage(route, visible: false)

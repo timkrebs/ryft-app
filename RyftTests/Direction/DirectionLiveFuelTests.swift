@@ -25,6 +25,30 @@ struct DirectionLiveFuelTests {
         return Model(scope: scope, env: rig.env, hydration: rig.store, coach: CoachBriefModel(env: rig.env), repository: rig.repository)
     }
 
+    @Test func fuelRefreshFollowsOnlyTheVisiblePage() async throws {
+        let rig = HydrationRig(online: false)
+        let model = try waterModel(rig)
+        let backdrop = try waterModel(rig)
+        let refresh = DirectionLiveFuelRefresh()
+        #expect(refresh.action() == nil)
+        refresh.set(model, active: true)
+        refresh.set(backdrop, active: false)
+        let stale = try #require(refresh.action())
+        refresh.set(model, active: false)
+        await stale()
+        #expect(!model.measured)
+        refresh.set(model, active: true)
+        model.waterPresented = true
+        #expect(refresh.action() == nil)
+        model.waterPresented = false
+        model.busy = true
+        #expect(refresh.action() == nil)
+        model.busy = false
+        let admitted = try #require(refresh.action())
+        await admitted()
+        #expect(model.measured && !backdrop.measured)
+    }
+
     @Test func noDemoOrUnavailableScope() {
         let demo = AppEnvironment.test(flags: [.nutritionDiaryEnabled: true, .hydrationEnabled: true], demo: true)
         let off = AppEnvironment.test(flags: [.nutritionEnabled: false, .nutritionDiaryEnabled: false, .hydrationEnabled: false])

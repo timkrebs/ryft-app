@@ -14,6 +14,38 @@ import UIKit
         }
     }
 
+    @Test func editedQuantityPreservesSnapshotsUntilARealChange() throws {
+        let locale = Locale(identifier: "de_DE")
+        let selection = NutritionMealSelection(itemId: UUID(), foodId: UUID(), quantity: 1.5, unit: "portion", portionId: UUID())
+        var item = NutritionDraftItem(name: "Apple", inputMethod: "manual_entry", selection: selection, portionLabel: "Apfel", weightG: 225)
+        try item.applyQuantity("1,5", locale: locale)
+        #expect(item.request == NutritionMealSelection(itemId: selection.itemId))
+        #expect(throws: NutritionInputError.self) { try item.applyQuantity("", locale: locale) }
+        #expect(item.selection == selection)
+        try item.applyQuantity("2,5", locale: locale)
+        #expect(item.request.itemId == nil && item.request.quantity == 2.5)
+        #expect(item.request.foodId == selection.foodId && item.request.portionId == selection.portionId)
+        #expect(item.request.language == NutritionCatalogLocale(locale: locale).language)
+        #expect(item.gramsPerUnit == 150)
+    }
+
+    @Test func liveMealReviewAndQuantity() async throws {
+        let meal = try APIClient.jsonDecoder.decode(NutritionMeal.self, from: Data(NutritionDiaryFixtures.meal.utf8))
+        let env = AppEnvironment.test(flags: [.nutritionEnabled: true])
+        let account = try #require(env.auth.accountID)
+        let api = APIClient(tokens: FakeTokens(), baseURL: URL(string: "https://nutrition-review.test"))
+        let diary = NutritionDiaryModel(env: env, api: api, account: account, timezone: meal.timezone)
+        let review = DirectionLiveFuelEditor(diary: diary, api: api, slot: .dinner, meal: meal,
+                                             scan: false, barcode: false, saved: {}, close: {})
+            .environment(\.appEnvironment, env)
+        try await check(review, "meal-review", width: 375, height: 900,
+                        required: ["nutrition.meal.quantity", "nutrition.meal.remove", "nutrition.addFood", "nutrition.meal.save"])
+        let item = try #require(meal.items.first)
+        let quantity = FuelMealQuantity(item: .constant(NutritionDraftItem(item)))
+        try await check(quantity, "meal-quantity", width: 375, required: ["nutrition.quantity.apply"])
+        try await check(quantity.dynamicTypeSize(.accessibility2), "meal-quantity-accessible", width: 320, language: "en_US")
+    }
+
     @Test func previewSurfaces() async throws {
         let home = ScrollView {
             DirectionFuelHome(data: .orchardPreview,
@@ -33,11 +65,14 @@ import UIKit
     }
 
     private func check<V: View>(_ view: V, _ name: String, width: CGFloat = 393, height: CGFloat = 852,
-                                language: String = "de_DE") async throws {
+                                language: String = "de_DE", required: [String] = []) async throws {
         let page = view.directionPresented().environment(\.locale, Locale(identifier: language))
         try await HostedWindow.run(width: width, height: height, page) { host in
             try await host.settle()
             #expect(!host.window.subviews.isEmpty)
+            for id in required {
+                try await host.wait(id) { host.nodes().contains { $0.identifier == id } }
+            }
             let folder = DirectionSources.repo.appendingPathComponent("build/FuelReview")
             guard FileManager.default.fileExists(atPath: folder.path) else { return }
             try await host.waitForTransitions()
