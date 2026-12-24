@@ -115,27 +115,39 @@ struct DirectionSexChoices: View {
         let options = input.options
         let count = options.count + (input.canClear ? 1 : 0)
         let gap = DirectionAboutYouMetrics.sexGap
-        let columns = Array(repeating: GridItem(.flexible(), spacing: gap), count: typeSize >= .xLarge ? 1 : 2)
-        LazyVGrid(columns: columns, spacing: gap) {
-            ForEach(options.indices, id: \.self) { index in
-                let option = options[index]
-                DirectionChoiceCard(title: option.label, selected: option.id == input.selection,
-                                    hint: position(index, of: count)) {
-                    input.selection = option.id
+        let columns = typeSize >= .xLarge ? 1 : 2
+        VStack(spacing: gap) {
+            ForEach(0 ..< ((count + columns - 1) / columns), id: \.self) { row in
+                HStack(spacing: gap) {
+                    ForEach(0 ..< columns, id: \.self) { column in
+                        let index = row * columns + column
+                        if index < count {
+                            choice(index, count: count)
+                                .directionStaggeredAppear(index: index, count: count, active: shown)
+                        } else {
+                            Color.clear.frame(height: 1).accessibilityHidden(true)
+                        }
+                    }
                 }
-                .accessibilityIdentifier("aboutYou.sex." + option.id)
-                .directionStaggeredAppear(index: index, count: count, active: shown)
-            }
-            if input.canClear {
-                DirectionChoiceCard(title: Text("about_you_not_set", tableName: "Direction"), selected: input.notSetSelected,
-                                    hint: position(options.count, of: count)) {
-                    input.selection = nil
-                }
-                .accessibilityIdentifier("aboutYou.sex.none")
-                .directionStaggeredAppear(index: options.count, count: count, active: shown)
             }
         }
         .padding(.horizontal, DirectionSpacing.cardPadding)
+    }
+
+    @ViewBuilder private func choice(_ index: Int, count: Int) -> some View {
+        if index < input.options.count {
+            let option = input.options[index]
+            DirectionChoiceCard(title: option.label, selected: option.id == input.selection, hint: position(index, of: count)) {
+                input.selection = option.id
+            }
+            .accessibilityIdentifier("aboutYou.sex." + option.id)
+        } else if input.canClear {
+            DirectionChoiceCard(title: Text("about_you_not_set", tableName: "Direction"), selected: input.notSetSelected,
+                                hint: position(index, of: count)) {
+                input.selection = nil
+            }
+            .accessibilityIdentifier("aboutYou.sex.none")
+        }
     }
 
     /// "Option 2 of 3": the card's place among its siblings, as a radio group has it.

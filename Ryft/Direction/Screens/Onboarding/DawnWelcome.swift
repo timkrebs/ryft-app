@@ -80,7 +80,7 @@ struct DawnWelcome: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         hero(top: area.safeAreaInsets.top)
-                        sheet(width: area.size.width)
+                        choicePanel(width: area.size.width)
                         if type.isAccessibilitySize { actions }
                     }
                     .frame(minHeight: area.size.height)
@@ -221,7 +221,7 @@ struct DawnWelcome: View {
         .frame(width: 107, height: 5).accessibilityHidden(true)
     }
 
-    private func sheet(width: CGFloat) -> some View {
+    private func choicePanel(width: CGFloat) -> some View {
         let kind = rotation.current
         let columns = type.isAccessibilitySize ? 2 : (type > .xLarge || width < 336 ? 3 : 6)
         let layout = type > .xLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5)) : AnyLayout(HStackLayout())
