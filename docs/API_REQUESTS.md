@@ -24,12 +24,14 @@ the platform and product owners. No new fields, grants or routes are assumed.
    read and update contract, units, effective local day, treatment of historical
    target changes and the difference between unset and disabled. A missing day
    leaves the remaining minutes unknown. The strain chart stays on the 0–21 scale.
-3. **Workout identity after HealthKit matching (T-38).** Completion documents
-   that a later match can replace the workout ID. Please clarify how a rating
-   already sent to `PUT /v1/workouts/{id}/rpe` follows that move and how to
-   recover from an in-flight update or deletion to the retired ID. Please supply
-   a before/after example for a client reloading the same session and its rating.
-   The app must avoid attaching effort to an unrelated workout.
+3. **Concurrent rating changes during HealthKit matching (T-38).** Session RPE
+   already documents that a saved rating follows the session to its new workout.
+   It also treats a 404 for deleting a vanished workout's rating as success.
+   If a user edits or removes that rating while the ID changes, the old ID can
+   disappear before the request arrives. Please clarify how a client should
+   reconcile that intent with the moved rating when it reloads the same session.
+   An example covering a concurrent update on the replacement workout would help
+   avoid overwriting a newer choice.
 
 Device permissions, live heart-rate availability and background GPS require
 separate native verification. The existing exercise response already supplies
