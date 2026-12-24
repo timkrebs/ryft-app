@@ -16,7 +16,12 @@ enum DirectionTodayMetrics {
     static let tabTrailing: CGFloat = 16
 
     // 116:536–686. The three baked lights have different bounds and filter extents.
-    static let scoreHeight: CGFloat = 180
+    static let scoreHeight: CGFloat = 170
+    static let arcInset: CGFloat = 15
+    static let nightInset: CGFloat = 15
+    static let nightHeight: CGFloat = 170
+    static let nightMeterHeight: CGFloat = 19
+    static let arcCorner: CGFloat = 23
     static let scoreTitleSlot: CGFloat = 23
     static let scoreSlot: CGFloat = 65
     static let scoreTop: CGFloat = 12

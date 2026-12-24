@@ -24,7 +24,19 @@ struct DirectionLiveSleep {
                                   bedBy: bedtime.map { calendar.dateComponents([.hour, .minute], from: $0) },
                                   ticks: ticks, stages: segments(start: start, end: end), estimated: score.sleepEstimated,
                                   wakeGoal: wake.map { calendar.dateComponents([.hour, .minute], from: $0) },
-                                  coverage: score.sleepPerformance, need: Self.need(score))
+                                  coverage: score.sleepPerformance, need: Self.need(score), awakeMinutes: awakeMinutes)
+    }
+
+    // A detail response wins as a whole, including an explicit absence of recorded stages.
+    private var recordedStages: [StageShare] {
+        guard detail?.hasStages ?? rangeNight?.hasStages ?? false else { return [] }
+        return detail?.stages ?? rangeNight?.stages ?? []
+    }
+
+    private var awakeMinutes: Int? {
+        let awake = recordedStages.filter { $0.stage == .awake }
+        guard awake.count == 1, let minutes = awake.first?.min, minutes >= 0 else { return nil }
+        return minutes
     }
 
     /// Keep a single scoring revision. Older scores may have a total but no reliable breakdown.
@@ -47,9 +59,7 @@ struct DirectionLiveSleep {
 
     func page(score: DailyScore, night: DirectionNightData, hrv: Int?, hrvMetric: String?, hrvDelta: Int?,
               changes: Changes) -> DirectionSleepDetailData {
-        let served = detail?.stages ?? rangeNight?.stages ?? []
-        let hasStages = detail?.hasStages ?? rangeNight?.hasStages ?? false
-        let stages = hasStages ? Self.stageShares(served) : []
+        let stages = Self.stageShares(recordedStages)
         return DirectionSleepDetailData(day: day, night: night, stages: stages,
                                         inBedMinutes: detail?.inBedMin ?? rangeNight?.inBedMin, efficiency: detail?.efficiency ?? rangeNight?.efficiency,
                                         efficiencyChange: changes.efficiency, hrv: hrv, hrvDelta: hrvDelta, hrvMetric: hrvMetric,

@@ -768,7 +768,8 @@ private struct DirectionTabShell: View {
             }
         } else if tab == .today && !state.screen.usesNoDeviceFrames {
             DirectionToday(data: data.today, states: data.states, state: state.screen, showsAnnouncement: state.showsAnnouncement,
-                           actions: DirectionTodayActions(dismissAnnouncement: actions.dismissAnnouncement, retry: { actions.retry(.today) }))
+                           actions: DirectionTodayActions(dismissAnnouncement: actions.dismissAnnouncement, retry: { actions.retry(.today) },
+                                                          claimSleepIntro: actions.claimSleepIntro))
         } else {
             DirectionTabPage(tab, day: day) {
                 switch tab {

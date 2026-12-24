@@ -101,6 +101,7 @@ struct DirectionShellActions {
     /// A no-device entry closed; `true` when it was saved.
     var finishEntry: (Bool) -> Void
     var dismissAnnouncement: () -> Void
+    var claimSleepIntro: (Date) -> Bool
     var logOut: () -> Void
     var startWorkout: (() -> Void)?
     var developerFlags: (() -> Void)?
@@ -109,13 +110,15 @@ struct DirectionShellActions {
          settle: @escaping (DirectionShellSettlement) -> Void = { _ in }, checkIn: @escaping () -> Void = {},
          finishEntry: @escaping (Bool) -> Void = { _ in },
          dismissAnnouncement: @escaping () -> Void = {}, logOut: @escaping () -> Void = {},
-         startWorkout: (() -> Void)? = nil, developerFlags: (() -> Void)? = nil) {
+         startWorkout: (() -> Void)? = nil, developerFlags: (() -> Void)? = nil,
+         claimSleepIntro: @escaping (Date) -> Bool = { _ in false }) {
         self.retry = retry
         self.countDown = countDown
         self.settle = settle
         self.checkIn = checkIn
         self.finishEntry = finishEntry
         self.dismissAnnouncement = dismissAnnouncement
+        self.claimSleepIntro = claimSleepIntro
         self.logOut = logOut
         self.startWorkout = startWorkout
         self.developerFlags = developerFlags

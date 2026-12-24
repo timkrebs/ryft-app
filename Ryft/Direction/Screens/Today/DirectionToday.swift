@@ -57,7 +57,8 @@ struct DirectionToday: View {
 
     init(data: DirectionTodayData, calendar: Calendar, readStatus: DirectionReadStatus, showsEffort: Bool,
          catchUp: DirectionCatchUpData? = nil, openFocus: ((DirectionFocusMetric) -> Void)? = nil,
-         closeWelcome: (() -> Void)? = nil, isVisible: Bool = true, noNight: DirectionNoNightDay? = nil) {
+         closeWelcome: (() -> Void)? = nil, isVisible: Bool = true, noNight: DirectionNoNightDay? = nil,
+         actions: DirectionTodayActions = DirectionTodayActions()) {
         self.data = data
         self.calendar = calendar
         self.readStatus = readStatus
@@ -70,7 +71,7 @@ struct DirectionToday: View {
         states = nil
         state = .device
         showsAnnouncement = false
-        actions = DirectionTodayActions()
+        self.actions = actions
     }
 
     private var status: DirectionSyncStatus? {
@@ -108,7 +109,7 @@ struct DirectionToday: View {
                     DirectionWelcomeCard(close: closeWelcome)
                         .transition(reduceMotion ? .identity : .asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
                 }
-                DirectionTodayTileLayout(stacked: typeSize.isAccessibilitySize, minimumHeight: minimumTileHeight) {
+                DirectionTodayTileLayout(stacked: typeSize >= .xxLarge, minimumHeight: minimumTileHeight) {
                     Group {
                         if let noNight {
                             DirectionTodayNoNightRecovery(input: noNight, minimumHeight: minimumTileHeight)
@@ -117,11 +118,11 @@ struct DirectionToday: View {
                         } else {
                             let comparison = state == .offline || state == .syncError
                                 ? "last_sync_delta_vs_days" : "delta_vs_days"
-                            DirectionTodayScores(data: data, recovery: true, comparison: comparison, prototype: states != nil)
+                            DirectionTodayScores(data: data, recovery: true, comparison: comparison, visible: isVisible && !backdrop)
                         }
                     }
                     .directionScoreRoute(.recoveryDetail, id: "direction.today.recovery")
-                    DirectionTodayScores(data: data, recovery: false, prototype: states != nil)
+                    DirectionTodayScores(data: data, recovery: false, visible: isVisible && !backdrop)
                         .directionScoreRoute(Self.strainRoute, id: "direction.today.strain")
                 }
                 sleep
@@ -162,18 +163,21 @@ struct DirectionToday: View {
 
     @ViewBuilder private var sleep: some View {
         if let noNight, !data.night.hasMeasurements {
-            if let duration = noNight.enteredSleep {
-                let night = DirectionNightData(score: nil, duration: duration, bedBy: data.night.bedBy, ticks: [], stages: [], estimated: true)
-                DirectionTodaySleep(night: night)
-                    .directionRoute(.addSleep, id: "direction.today.sleep")
-            } else {
-                DirectionTodayNoNightSleep().directionRoute(.addSleep, id: "direction.today.sleep")
-            }
+            let duration = noNight.enteredSleep
+            let night = DirectionNightData(score: nil, duration: duration, bedBy: data.night.bedBy,
+                                           ticks: [], stages: [], estimated: duration != nil)
+            panorama(night, canAdd: true)
+                .directionRoute(.addSleep, id: "direction.today.sleep")
         } else {
-            DirectionTodaySleep(night: data.night, dayCaption: data.measurementDayCaption,
-                                noNight: data.noNight)
-                .directionScoreRoute(DirectionTodaySleep.route(data.noNight, night: data.night), id: "direction.today.sleep")
+            let route = DirectionTodaySleep.route(data.noNight, night: data.night)
+            panorama(data.night, canAdd: route == .addSleep)
+                .directionScoreRoute(route, id: "direction.today.sleep")
         }
+    }
+
+    private func panorama(_ night: DirectionNightData, canAdd: Bool) -> some View {
+        DirectionNightPanorama(night: night, canAdd: canAdd, dayCaption: data.measurementDayCaption,
+                               day: data.day, visible: isVisible && !backdrop, claim: actions.claimSleepIntro)
     }
 
     @ViewBuilder private func briefing(_ states: DirectionStateData) -> some View {
@@ -367,41 +371,6 @@ struct DirectionTodayNoNightRecovery: View {
     }
 }
 
-private struct DirectionTodayNoNightSleep: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        DirectionCard {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("sleep", tableName: "Direction").directionText(.cardTitle)
-                    .frame(minHeight: DirectionTodayMetrics.noNightSleepTitleSlot, alignment: .topLeading)
-                if typeSize.isAccessibilitySize {
-                    VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.iconGap) {
-                        reason
-                        DirectionAddSleepPill()
-                    }
-                } else {
-                    HStack(spacing: DirectionSurfaceMetrics.iconGap) {
-                        reason
-                        Spacer(minLength: 0)
-                        DirectionAddSleepPill()
-                    }
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, DirectionTodayMetrics.cardInset)
-            .padding(.vertical, DirectionSpacing.cardPadding)
-            .frame(minHeight: DirectionTodayMetrics.noNightSleepHeight, alignment: .topLeading)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private var reason: some View {
-        Text("no_sleep_recorded", tableName: "Direction").directionText(.bodyMMedium)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
 /// Give each tile the same width before measuring it, then use one height for both surfaces.
 private struct DirectionTodayTileLayout: Layout {
     let stacked: Bool
@@ -466,7 +435,8 @@ private struct DirectionTodayFocusPreview: View {
 }
 
 #Preview("Sleep tile without a night") {
-    DirectionTodayNoNightSleep()
+    DirectionNightPanorama(night: .init(score: nil, duration: nil, bedBy: nil, ticks: [], stages: []),
+                           canAdd: true, dayCaption: nil, day: .now, visible: false, claim: { _ in false })
         .padding()
         .background(DirectionColor.cloud)
         .directionPresented()
@@ -556,5 +526,32 @@ private struct DirectionTodayFocusPreview: View {
         .environment(\.directionSyncHeader, DirectionSyncHeader(line: states[index], now: { updatedAt }))
         .environment(\.timeZone, content.calendar.timeZone)
         .directionPresented()
+}
+#endif
+
+#if DEBUG
+#Preview("Today · score arcs") {
+    let fixture = DirectionDeviceFixtures.device
+    ScrollView {
+        VStack(spacing: DirectionSpacing.cardGap) {
+            ForEach(0..<6, id: \.self) { index in
+                let score = [82, 60, 33, 100, 68, 0][index]
+                let source = index == 4 ? "Check-in" : nil
+                let row = DirectionTodayData(day: fixture.day, recovery: index == 5 ? nil : score,
+                                             strain: [6.5, 11.7, 17.4, 21, 0, 13.7][index], strainTarget: index == 3 ? nil : 9.7...13.7,
+                                             hrv: index < 4 ? fixture.hrv : nil, hrvDelta: index < 4 ? fixture.delta : nil,
+                                             comparisonDays: fixture.comparisonDays, hrvBars: [], night: fixture.night,
+                                             recoveryBand: index < 4 ? DirectionRecoveryBand.from(score: score).rawValue : nil,
+                                             recoverySource: source, noNight: index == 5 ? .wearDevice : nil)
+                DirectionTodayTileLayout(stacked: false, minimumHeight: DirectionTodayMetrics.scoreHeight) {
+                    DirectionTodayScores(data: row, recovery: true)
+                    DirectionTodayScores(data: row, recovery: false)
+                }
+            }
+        }
+        .padding(DirectionSpacing.cardPadding)
+    }
+    .background(DirectionColor.cloud)
+    .directionPresented()
 }
 #endif

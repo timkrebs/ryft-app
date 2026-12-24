@@ -73,7 +73,7 @@ struct DirectionMeasurementPages {
         } else if data.hasTracker, let today = data.day?.today, today.hasMeasurements || today.noNight != nil || data.noNight != nil {
             DirectionToday(data: today, calendar: read.calendar, readStatus: status(.today), showsEffort: data.showsEffort,
                            catchUp: read.catchUp, openFocus: openFocus, closeWelcome: data.closeWelcome, isVisible: isVisible,
-                           noNight: data.noNight)
+                           noNight: data.noNight, actions: DirectionTodayActions(claimSleepIntro: actions.claimSleepIntro))
         } else if data.hasTracker, state.screen == .loading || read.catchUp != nil || data.todayPending != nil {
             // 137:1033 draws the tracker layout; a no-device Today keeps its own page while it loads.
             let updating = data.todayPending.map(DirectionSyncStatus.todayPending) ?? .liveUpdating(syncedTo: read.catchUp?.syncedTo)

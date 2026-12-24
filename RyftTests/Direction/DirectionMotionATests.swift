@@ -77,8 +77,7 @@ struct DirectionMotionATests {
             cover.up = false
             try await window.wait("alert consumes the release") { playback.claimed }
             let tile = try #require(window.nodes().first { $0.identifier == "direction.today.recovery" })
-            let top = tile.frame.minY + DirectionTodayMetrics.scoreTop + DirectionTodayMetrics.scoreTitleSlot
-            let digits = CGRect(x: tile.frame.minX + DirectionSpacing.controlPadding, y: top + 5, width: 65, height: 45)
+            let digits = CGRect(x: tile.frame.midX - 36, y: tile.frame.midY - 12, width: 72, height: 48)
             let ink = try #require(WindowPixels(window).box(in: digits) { $0.r > 0.95 && $0.g > 0.95 && $0.b > 0.95 })
             #expect(ink.width > 20 && ink.height > 15)
             cover.scene = .active
