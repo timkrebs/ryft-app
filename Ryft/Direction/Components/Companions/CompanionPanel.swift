@@ -135,12 +135,12 @@ struct CompanionBrief: View {
 
 #Preview("Profile") {
     @Previewable @State var sample = CompanionSample(kind: .moa, mode: .illustrated)
-    CompanionPanel(sample: $sample).preferredColorScheme(.light)
+    CompanionPanel(sample: $sample).directionPresented()
 }
 
 #Preview("Today") {
     @Previewable @State var sample = CompanionSample(kind: .pli, mode: .illustrated)
     CompanionBrief(sample: $sample, subtitle: "Your morning briefing", details: {}, action: {})
-        .padding().background(DirectionColor.cloud).preferredColorScheme(.light)
+        .padding().background(DirectionColor.cloud).directionPresented()
 }
 #endif

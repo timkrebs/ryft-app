@@ -511,4 +511,13 @@ enum CompanionArt {
     }
 
 }
+
+#Preview("Contours") {
+    HStack {
+        ForEach(CompanionKind.allCases) { kind in
+            CompanionFigure(kind: kind, level: 1)
+        }
+    }
+    .directionPresented()
+}
 #endif

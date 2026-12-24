@@ -68,12 +68,12 @@ struct CompanionGesture: View {
         self.enabled = enabled
     }
 
-    private var still: Bool { interaction.shouldReduce(lowPower: power) || !enabled || scene != .active }
+    private var reduceMotion: Bool { interaction.shouldReduce(lowPower: power) || !enabled || scene != .active }
 
     var body: some View {
         Group {
-            if let start, !still {
-                TimelineView(.animation(minimumInterval: 1.0 / 30)) { tick in
+            if let start, !reduceMotion {
+                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { tick in
                     let phase = min(1, max(0, tick.date.timeIntervalSince(start) / 1.6))
                     CompanionFigure(kind: kind, level: level, pose: .celebrate, seconds: phase * 6)
                 }
@@ -85,8 +85,8 @@ struct CompanionGesture: View {
                 CompanionFigure(kind: kind, level: level)
             }
         }
-        .onChange(of: trigger) { if !still { start = Date() } }
-        .onChange(of: still) { if still { start = nil } }
+        .onChange(of: trigger) { if !reduceMotion { start = Date() } }
+        .onChange(of: reduceMotion) { if reduceMotion { start = nil } }
         .onDisappear { start = nil }
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
             power = ProcessInfo.processInfo.isLowPowerModeEnabled
@@ -193,11 +193,11 @@ struct CompanionChoice: View {
 
 #Preview("Companions") {
     @Previewable @State var selected: CompanionKind?
-    CompanionChoice(selection: $selected, back: {}, finish: { _ in }).preferredColorScheme(.light)
+    CompanionChoice(selection: $selected, back: {}, finish: { _ in }).directionPresented()
 }
 
 #Preview("Gesture") {
     @Previewable @State var tap = 0
-    Button { tap += 1 } label: { CompanionGesture(kind: .pip, level: 10, trigger: tap) }.preferredColorScheme(.light)
+    Button { tap += 1 } label: { CompanionGesture(kind: .pip, level: 10, trigger: tap) }.directionPresented()
 }
 #endif

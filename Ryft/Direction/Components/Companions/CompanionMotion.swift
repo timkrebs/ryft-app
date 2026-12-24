@@ -436,4 +436,14 @@ extension CompanionDrawing {
         }
     }
 }
+
+#Preview("Training phases") {
+    VStack {
+        ForEach([0.0, 1.3, 3.8], id: \.self) { seconds in
+            CompanionFigure(kind: .bloc, level: 10, pose: .training, seconds: seconds)
+                .frame(width: 180)
+        }
+    }
+    .directionPresented()
+}
 #endif

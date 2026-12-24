@@ -226,6 +226,6 @@ struct CompanionDrawing {
 }
 
 #Preview {
-    CompanionFigure(kind: .pli, level: 10, pose: .water, seconds: 3.8).frame(width: 240).preferredColorScheme(.light)
+    CompanionFigure(kind: .pli, level: 10, pose: .water, seconds: 3.8).frame(width: 240).directionPresented()
 }
 #endif
