@@ -1,0 +1,267 @@
+﻿Szenario;Ziel;Woche;Phase;Tag;Datum 2027;Einheit;Anzeige;Minuten ohne Rennen;Wochensumme
+Standard;10 km Unter 50 Min.;1;Einstieg;Mo;4. Jan.;Frei;;0;95
+Standard;10 km Unter 50 Min.;1;Einstieg;Di;5. Jan.;Lockerer Lauf;25 Min.;25;95
+Standard;10 km Unter 50 Min.;1;Einstieg;Mi;6. Jan.;Frei;;0;95
+Standard;10 km Unter 50 Min.;1;Einstieg;Do;7. Jan.;Lockerer Lauf;25 Min.;25;95
+Standard;10 km Unter 50 Min.;1;Einstieg;Fr;8. Jan.;Frei;;0;95
+Standard;10 km Unter 50 Min.;1;Einstieg;Sa;9. Jan.;Frei;;0;95
+Standard;10 km Unter 50 Min.;1;Einstieg;So;10. Jan.;Langer Lauf;45 Min.;45;95
+Standard;10 km Unter 50 Min.;2;Einstieg;Mo;11. Jan.;Frei;;0;105
+Standard;10 km Unter 50 Min.;2;Einstieg;Di;12. Jan.;Tempowechsel;35 Min.;35;105
+Standard;10 km Unter 50 Min.;2;Einstieg;Mi;13. Jan.;Frei;;0;105
+Standard;10 km Unter 50 Min.;2;Einstieg;Do;14. Jan.;Lockerer Lauf;25 Min.;25;105
+Standard;10 km Unter 50 Min.;2;Einstieg;Fr;15. Jan.;Frei;;0;105
+Standard;10 km Unter 50 Min.;2;Einstieg;Sa;16. Jan.;Frei;;0;105
+Standard;10 km Unter 50 Min.;2;Einstieg;So;17. Jan.;Langer Lauf;45 Min.;45;105
+Standard;10 km Unter 50 Min.;3;Aufbau;Mo;18. Jan.;Frei;;0;120
+Standard;10 km Unter 50 Min.;3;Aufbau;Di;19. Jan.;Tempowechsel;40 Min.;40;120
+Standard;10 km Unter 50 Min.;3;Aufbau;Mi;20. Jan.;Frei;;0;120
+Standard;10 km Unter 50 Min.;3;Aufbau;Do;21. Jan.;Lockerer Lauf;30 Min.;30;120
+Standard;10 km Unter 50 Min.;3;Aufbau;Fr;22. Jan.;Frei;;0;120
+Standard;10 km Unter 50 Min.;3;Aufbau;Sa;23. Jan.;Frei;;0;120
+Standard;10 km Unter 50 Min.;3;Aufbau;So;24. Jan.;Langer Lauf;50 Min.;50;120
+Standard;10 km Unter 50 Min.;4;Entlastung;Mo;25. Jan.;Frei;;0;80
+Standard;10 km Unter 50 Min.;4;Entlastung;Di;26. Jan.;Lockerer Lauf;20 Min.;20;80
+Standard;10 km Unter 50 Min.;4;Entlastung;Mi;27. Jan.;Frei;;0;80
+Standard;10 km Unter 50 Min.;4;Entlastung;Do;28. Jan.;Lockerer Lauf;20 Min.;20;80
+Standard;10 km Unter 50 Min.;4;Entlastung;Fr;29. Jan.;Frei;;0;80
+Standard;10 km Unter 50 Min.;4;Entlastung;Sa;30. Jan.;Frei;;0;80
+Standard;10 km Unter 50 Min.;4;Entlastung;So;31. Jan.;Langer Lauf;40 Min.;40;80
+Standard;10 km Unter 50 Min.;5;Wettkampfvorbereitung;Mo;1. Feb.;Frei;;0;135
+Standard;10 km Unter 50 Min.;5;Wettkampfvorbereitung;Di;2. Feb.;Tempowechsel;45 Min.;45;135
+Standard;10 km Unter 50 Min.;5;Wettkampfvorbereitung;Mi;3. Feb.;Frei;;0;135
+Standard;10 km Unter 50 Min.;5;Wettkampfvorbereitung;Do;4. Feb.;Lockerer Lauf;35 Min.;35;135
+Standard;10 km Unter 50 Min.;5;Wettkampfvorbereitung;Fr;5. Feb.;Frei;;0;135
+Standard;10 km Unter 50 Min.;5;Wettkampfvorbereitung;Sa;6. Feb.;Frei;;0;135
+Standard;10 km Unter 50 Min.;5;Wettkampfvorbereitung;So;7. Feb.;Langer Lauf;55 Min.;55;135
+Standard;10 km Unter 50 Min.;6;Wettkampfvorbereitung;Mo;8. Feb.;Frei;;0;135
+Standard;10 km Unter 50 Min.;6;Wettkampfvorbereitung;Di;9. Feb.;Tempowechsel;45 Min.;45;135
+Standard;10 km Unter 50 Min.;6;Wettkampfvorbereitung;Mi;10. Feb.;Frei;;0;135
+Standard;10 km Unter 50 Min.;6;Wettkampfvorbereitung;Do;11. Feb.;Lockerer Lauf;35 Min.;35;135
+Standard;10 km Unter 50 Min.;6;Wettkampfvorbereitung;Fr;12. Feb.;Frei;;0;135
+Standard;10 km Unter 50 Min.;6;Wettkampfvorbereitung;Sa;13. Feb.;Frei;;0;135
+Standard;10 km Unter 50 Min.;6;Wettkampfvorbereitung;So;14. Feb.;Langer Lauf;55 Min.;55;135
+Standard;10 km Unter 50 Min.;7;Frische;Mo;15. Feb.;Frei;;0;110
+Standard;10 km Unter 50 Min.;7;Frische;Di;16. Feb.;Lockerer Lauf;30 Min.;30;110
+Standard;10 km Unter 50 Min.;7;Frische;Mi;17. Feb.;Frei;;0;110
+Standard;10 km Unter 50 Min.;7;Frische;Do;18. Feb.;Lockerer Lauf;30 Min.;30;110
+Standard;10 km Unter 50 Min.;7;Frische;Fr;19. Feb.;Frei;;0;110
+Standard;10 km Unter 50 Min.;7;Frische;Sa;20. Feb.;Frei;;0;110
+Standard;10 km Unter 50 Min.;7;Frische;So;21. Feb.;Langer Lauf;50 Min.;50;110
+Standard;10 km Unter 50 Min.;8;Rennwoche;Mo;22. Feb.;Frei;;0;30
+Standard;10 km Unter 50 Min.;8;Rennwoche;Di;23. Feb.;Lockerer Lauf;15 Min.;15;30
+Standard;10 km Unter 50 Min.;8;Rennwoche;Mi;24. Feb.;Frei;;0;30
+Standard;10 km Unter 50 Min.;8;Rennwoche;Do;25. Feb.;Lockerer Lauf;15 Min.;15;30
+Standard;10 km Unter 50 Min.;8;Rennwoche;Fr;26. Feb.;Frei;;0;30
+Standard;10 km Unter 50 Min.;8;Rennwoche;Sa;27. Feb.;Frei;;0;30
+Standard;10 km Unter 50 Min.;8;Rennwoche;So;28. Feb.;Wettkampf;10 km;0;30
+Kurz;5 km Unter 30 Min.;1;Einstieg;Mo;4. Jan.;Frei;;0;50
+Kurz;5 km Unter 30 Min.;1;Einstieg;Di;5. Jan.;Laufen & Gehen;15 Min.;15;50
+Kurz;5 km Unter 30 Min.;1;Einstieg;Mi;6. Jan.;Frei;;0;50
+Kurz;5 km Unter 30 Min.;1;Einstieg;Do;7. Jan.;Laufen & Gehen;15 Min.;15;50
+Kurz;5 km Unter 30 Min.;1;Einstieg;Fr;8. Jan.;Frei;;0;50
+Kurz;5 km Unter 30 Min.;1;Einstieg;Sa;9. Jan.;Frei;;0;50
+Kurz;5 km Unter 30 Min.;1;Einstieg;So;10. Jan.;Langer Lauf;20 Min.;20;50
+Kurz;5 km Unter 30 Min.;2;Einstieg;Mo;11. Jan.;Frei;;0;50
+Kurz;5 km Unter 30 Min.;2;Einstieg;Di;12. Jan.;Laufen & Gehen;15 Min.;15;50
+Kurz;5 km Unter 30 Min.;2;Einstieg;Mi;13. Jan.;Frei;;0;50
+Kurz;5 km Unter 30 Min.;2;Einstieg;Do;14. Jan.;Laufen & Gehen;15 Min.;15;50
+Kurz;5 km Unter 30 Min.;2;Einstieg;Fr;15. Jan.;Frei;;0;50
+Kurz;5 km Unter 30 Min.;2;Einstieg;Sa;16. Jan.;Frei;;0;50
+Kurz;5 km Unter 30 Min.;2;Einstieg;So;17. Jan.;Langer Lauf;20 Min.;20;50
+Kurz;5 km Unter 30 Min.;3;Aufbau;Mo;18. Jan.;Frei;;0;55
+Kurz;5 km Unter 30 Min.;3;Aufbau;Di;19. Jan.;Laufen & Gehen;15 Min.;15;55
+Kurz;5 km Unter 30 Min.;3;Aufbau;Mi;20. Jan.;Frei;;0;55
+Kurz;5 km Unter 30 Min.;3;Aufbau;Do;21. Jan.;Laufen & Gehen;15 Min.;15;55
+Kurz;5 km Unter 30 Min.;3;Aufbau;Fr;22. Jan.;Frei;;0;55
+Kurz;5 km Unter 30 Min.;3;Aufbau;Sa;23. Jan.;Frei;;0;55
+Kurz;5 km Unter 30 Min.;3;Aufbau;So;24. Jan.;Langer Lauf;25 Min.;25;55
+Kurz;5 km Unter 30 Min.;4;Entlastung;Mo;25. Jan.;Frei;;0;45
+Kurz;5 km Unter 30 Min.;4;Entlastung;Di;26. Jan.;Laufen & Gehen;15 Min.;15;45
+Kurz;5 km Unter 30 Min.;4;Entlastung;Mi;27. Jan.;Frei;;0;45
+Kurz;5 km Unter 30 Min.;4;Entlastung;Do;28. Jan.;Laufen & Gehen;15 Min.;15;45
+Kurz;5 km Unter 30 Min.;4;Entlastung;Fr;29. Jan.;Frei;;0;45
+Kurz;5 km Unter 30 Min.;4;Entlastung;Sa;30. Jan.;Frei;;0;45
+Kurz;5 km Unter 30 Min.;4;Entlastung;So;31. Jan.;Langer Lauf;15 Min.;15;45
+Kurz;5 km Unter 30 Min.;5;Aufbau;Mo;1. Feb.;Frei;;0;70
+Kurz;5 km Unter 30 Min.;5;Aufbau;Di;2. Feb.;Laufen & Gehen;20 Min.;20;70
+Kurz;5 km Unter 30 Min.;5;Aufbau;Mi;3. Feb.;Frei;;0;70
+Kurz;5 km Unter 30 Min.;5;Aufbau;Do;4. Feb.;Laufen & Gehen;20 Min.;20;70
+Kurz;5 km Unter 30 Min.;5;Aufbau;Fr;5. Feb.;Frei;;0;70
+Kurz;5 km Unter 30 Min.;5;Aufbau;Sa;6. Feb.;Frei;;0;70
+Kurz;5 km Unter 30 Min.;5;Aufbau;So;7. Feb.;Langer Lauf;30 Min.;30;70
+Kurz;5 km Unter 30 Min.;6;Wettkampfvorbereitung;Mo;8. Feb.;Frei;;0;70
+Kurz;5 km Unter 30 Min.;6;Wettkampfvorbereitung;Di;9. Feb.;Laufen & Gehen;20 Min.;20;70
+Kurz;5 km Unter 30 Min.;6;Wettkampfvorbereitung;Mi;10. Feb.;Frei;;0;70
+Kurz;5 km Unter 30 Min.;6;Wettkampfvorbereitung;Do;11. Feb.;Laufen & Gehen;20 Min.;20;70
+Kurz;5 km Unter 30 Min.;6;Wettkampfvorbereitung;Fr;12. Feb.;Frei;;0;70
+Kurz;5 km Unter 30 Min.;6;Wettkampfvorbereitung;Sa;13. Feb.;Frei;;0;70
+Kurz;5 km Unter 30 Min.;6;Wettkampfvorbereitung;So;14. Feb.;Langer Lauf;30 Min.;30;70
+Kurz;5 km Unter 30 Min.;7;Wettkampfvorbereitung;Mo;15. Feb.;Frei;;0;85
+Kurz;5 km Unter 30 Min.;7;Wettkampfvorbereitung;Di;16. Feb.;Laufen & Gehen;25 Min.;25;85
+Kurz;5 km Unter 30 Min.;7;Wettkampfvorbereitung;Mi;17. Feb.;Frei;;0;85
+Kurz;5 km Unter 30 Min.;7;Wettkampfvorbereitung;Do;18. Feb.;Laufen & Gehen;25 Min.;25;85
+Kurz;5 km Unter 30 Min.;7;Wettkampfvorbereitung;Fr;19. Feb.;Frei;;0;85
+Kurz;5 km Unter 30 Min.;7;Wettkampfvorbereitung;Sa;20. Feb.;Frei;;0;85
+Kurz;5 km Unter 30 Min.;7;Wettkampfvorbereitung;So;21. Feb.;Langer Lauf;35 Min.;35;85
+Kurz;5 km Unter 30 Min.;8;Entlastung;Mo;22. Feb.;Frei;;0;55
+Kurz;5 km Unter 30 Min.;8;Entlastung;Di;23. Feb.;Laufen & Gehen;15 Min.;15;55
+Kurz;5 km Unter 30 Min.;8;Entlastung;Mi;24. Feb.;Frei;;0;55
+Kurz;5 km Unter 30 Min.;8;Entlastung;Do;25. Feb.;Laufen & Gehen;15 Min.;15;55
+Kurz;5 km Unter 30 Min.;8;Entlastung;Fr;26. Feb.;Frei;;0;55
+Kurz;5 km Unter 30 Min.;8;Entlastung;Sa;27. Feb.;Frei;;0;55
+Kurz;5 km Unter 30 Min.;8;Entlastung;So;28. Feb.;Langer Lauf;25 Min.;25;55
+Kurz;5 km Unter 30 Min.;9;Frische;Mo;1. März;Frei;;0;70
+Kurz;5 km Unter 30 Min.;9;Frische;Di;2. März;Laufen & Gehen;20 Min.;20;70
+Kurz;5 km Unter 30 Min.;9;Frische;Mi;3. März;Frei;;0;70
+Kurz;5 km Unter 30 Min.;9;Frische;Do;4. März;Laufen & Gehen;20 Min.;20;70
+Kurz;5 km Unter 30 Min.;9;Frische;Fr;5. März;Frei;;0;70
+Kurz;5 km Unter 30 Min.;9;Frische;Sa;6. März;Frei;;0;70
+Kurz;5 km Unter 30 Min.;9;Frische;So;7. März;Langer Lauf;30 Min.;30;70
+Kurz;5 km Unter 30 Min.;10;Rennwoche;Mo;8. März;Frei;;0;30
+Kurz;5 km Unter 30 Min.;10;Rennwoche;Di;9. März;Laufen & Gehen;15 Min.;15;30
+Kurz;5 km Unter 30 Min.;10;Rennwoche;Mi;10. März;Frei;;0;30
+Kurz;5 km Unter 30 Min.;10;Rennwoche;Do;11. März;Laufen & Gehen;15 Min.;15;30
+Kurz;5 km Unter 30 Min.;10;Rennwoche;Fr;12. März;Frei;;0;30
+Kurz;5 km Unter 30 Min.;10;Rennwoche;Sa;13. März;Frei;;0;30
+Kurz;5 km Unter 30 Min.;10;Rennwoche;So;14. März;Wettkampf;5 km;0;30
+Halbmarathon;21,1 km Unter 2:15 h;1;Einstieg;Mo;4. Jan.;Frei;;0;105
+Halbmarathon;21,1 km Unter 2:15 h;1;Einstieg;Di;5. Jan.;Lockerer Lauf;25 Min.;25;105
+Halbmarathon;21,1 km Unter 2:15 h;1;Einstieg;Mi;6. Jan.;Frei;;0;105
+Halbmarathon;21,1 km Unter 2:15 h;1;Einstieg;Do;7. Jan.;Lockerer Lauf;25 Min.;25;105
+Halbmarathon;21,1 km Unter 2:15 h;1;Einstieg;Fr;8. Jan.;Frei;;0;105
+Halbmarathon;21,1 km Unter 2:15 h;1;Einstieg;Sa;9. Jan.;Frei;;0;105
+Halbmarathon;21,1 km Unter 2:15 h;1;Einstieg;So;10. Jan.;Langer Lauf;55 Min.;55;105
+Halbmarathon;21,1 km Unter 2:15 h;2;Einstieg;Mo;11. Jan.;Frei;;0;115
+Halbmarathon;21,1 km Unter 2:15 h;2;Einstieg;Di;12. Jan.;Tempowechsel;35 Min.;35;115
+Halbmarathon;21,1 km Unter 2:15 h;2;Einstieg;Mi;13. Jan.;Frei;;0;115
+Halbmarathon;21,1 km Unter 2:15 h;2;Einstieg;Do;14. Jan.;Lockerer Lauf;25 Min.;25;115
+Halbmarathon;21,1 km Unter 2:15 h;2;Einstieg;Fr;15. Jan.;Frei;;0;115
+Halbmarathon;21,1 km Unter 2:15 h;2;Einstieg;Sa;16. Jan.;Frei;;0;115
+Halbmarathon;21,1 km Unter 2:15 h;2;Einstieg;So;17. Jan.;Langer Lauf;55 Min.;55;115
+Halbmarathon;21,1 km Unter 2:15 h;3;Aufbau;Mo;18. Jan.;Frei;;0;130
+Halbmarathon;21,1 km Unter 2:15 h;3;Aufbau;Di;19. Jan.;Tempowechsel;40 Min.;40;130
+Halbmarathon;21,1 km Unter 2:15 h;3;Aufbau;Mi;20. Jan.;Frei;;0;130
+Halbmarathon;21,1 km Unter 2:15 h;3;Aufbau;Do;21. Jan.;Lockerer Lauf;30 Min.;30;130
+Halbmarathon;21,1 km Unter 2:15 h;3;Aufbau;Fr;22. Jan.;Frei;;0;130
+Halbmarathon;21,1 km Unter 2:15 h;3;Aufbau;Sa;23. Jan.;Frei;;0;130
+Halbmarathon;21,1 km Unter 2:15 h;3;Aufbau;So;24. Jan.;Langer Lauf;60 Min.;60;130
+Halbmarathon;21,1 km Unter 2:15 h;4;Entlastung;Mo;25. Jan.;Frei;;0;90
+Halbmarathon;21,1 km Unter 2:15 h;4;Entlastung;Di;26. Jan.;Lockerer Lauf;20 Min.;20;90
+Halbmarathon;21,1 km Unter 2:15 h;4;Entlastung;Mi;27. Jan.;Frei;;0;90
+Halbmarathon;21,1 km Unter 2:15 h;4;Entlastung;Do;28. Jan.;Lockerer Lauf;20 Min.;20;90
+Halbmarathon;21,1 km Unter 2:15 h;4;Entlastung;Fr;29. Jan.;Frei;;0;90
+Halbmarathon;21,1 km Unter 2:15 h;4;Entlastung;Sa;30. Jan.;Frei;;0;90
+Halbmarathon;21,1 km Unter 2:15 h;4;Entlastung;So;31. Jan.;Langer Lauf;50 Min.;50;90
+Halbmarathon;21,1 km Unter 2:15 h;5;Aufbau;Mo;1. Feb.;Frei;;0;145
+Halbmarathon;21,1 km Unter 2:15 h;5;Aufbau;Di;2. Feb.;Tempowechsel;45 Min.;45;145
+Halbmarathon;21,1 km Unter 2:15 h;5;Aufbau;Mi;3. Feb.;Frei;;0;145
+Halbmarathon;21,1 km Unter 2:15 h;5;Aufbau;Do;4. Feb.;Lockerer Lauf;35 Min.;35;145
+Halbmarathon;21,1 km Unter 2:15 h;5;Aufbau;Fr;5. Feb.;Frei;;0;145
+Halbmarathon;21,1 km Unter 2:15 h;5;Aufbau;Sa;6. Feb.;Frei;;0;145
+Halbmarathon;21,1 km Unter 2:15 h;5;Aufbau;So;7. Feb.;Langer Lauf;65 Min.;65;145
+Halbmarathon;21,1 km Unter 2:15 h;6;Aufbau;Mo;8. Feb.;Frei;;0;145
+Halbmarathon;21,1 km Unter 2:15 h;6;Aufbau;Di;9. Feb.;Tempowechsel;45 Min.;45;145
+Halbmarathon;21,1 km Unter 2:15 h;6;Aufbau;Mi;10. Feb.;Frei;;0;145
+Halbmarathon;21,1 km Unter 2:15 h;6;Aufbau;Do;11. Feb.;Lockerer Lauf;35 Min.;35;145
+Halbmarathon;21,1 km Unter 2:15 h;6;Aufbau;Fr;12. Feb.;Frei;;0;145
+Halbmarathon;21,1 km Unter 2:15 h;6;Aufbau;Sa;13. Feb.;Frei;;0;145
+Halbmarathon;21,1 km Unter 2:15 h;6;Aufbau;So;14. Feb.;Langer Lauf;65 Min.;65;145
+Halbmarathon;21,1 km Unter 2:15 h;7;Wettkampfvorbereitung;Mo;15. Feb.;Frei;;0;155
+Halbmarathon;21,1 km Unter 2:15 h;7;Wettkampfvorbereitung;Di;16. Feb.;Tempowechsel;45 Min.;45;155
+Halbmarathon;21,1 km Unter 2:15 h;7;Wettkampfvorbereitung;Mi;17. Feb.;Frei;;0;155
+Halbmarathon;21,1 km Unter 2:15 h;7;Wettkampfvorbereitung;Do;18. Feb.;Lockerer Lauf;40 Min.;40;155
+Halbmarathon;21,1 km Unter 2:15 h;7;Wettkampfvorbereitung;Fr;19. Feb.;Frei;;0;155
+Halbmarathon;21,1 km Unter 2:15 h;7;Wettkampfvorbereitung;Sa;20. Feb.;Frei;;0;155
+Halbmarathon;21,1 km Unter 2:15 h;7;Wettkampfvorbereitung;So;21. Feb.;Langer Lauf;70 Min.;70;155
+Halbmarathon;21,1 km Unter 2:15 h;8;Entlastung;Mo;22. Feb.;Frei;;0;120
+Halbmarathon;21,1 km Unter 2:15 h;8;Entlastung;Di;23. Feb.;Lockerer Lauf;30 Min.;30;120
+Halbmarathon;21,1 km Unter 2:15 h;8;Entlastung;Mi;24. Feb.;Frei;;0;120
+Halbmarathon;21,1 km Unter 2:15 h;8;Entlastung;Do;25. Feb.;Lockerer Lauf;30 Min.;30;120
+Halbmarathon;21,1 km Unter 2:15 h;8;Entlastung;Fr;26. Feb.;Frei;;0;120
+Halbmarathon;21,1 km Unter 2:15 h;8;Entlastung;Sa;27. Feb.;Frei;;0;120
+Halbmarathon;21,1 km Unter 2:15 h;8;Entlastung;So;28. Feb.;Langer Lauf;60 Min.;60;120
+Halbmarathon;21,1 km Unter 2:15 h;9;Wettkampfvorbereitung;Mo;1. März;Frei;;0;165
+Halbmarathon;21,1 km Unter 2:15 h;9;Wettkampfvorbereitung;Di;2. März;Tempowechsel;45 Min.;45;165
+Halbmarathon;21,1 km Unter 2:15 h;9;Wettkampfvorbereitung;Mi;3. März;Frei;;0;165
+Halbmarathon;21,1 km Unter 2:15 h;9;Wettkampfvorbereitung;Do;4. März;Lockerer Lauf;45 Min.;45;165
+Halbmarathon;21,1 km Unter 2:15 h;9;Wettkampfvorbereitung;Fr;5. März;Frei;;0;165
+Halbmarathon;21,1 km Unter 2:15 h;9;Wettkampfvorbereitung;Sa;6. März;Frei;;0;165
+Halbmarathon;21,1 km Unter 2:15 h;9;Wettkampfvorbereitung;So;7. März;Langer Lauf;75 Min.;75;165
+Halbmarathon;21,1 km Unter 2:15 h;10;Wettkampfvorbereitung;Mo;8. März;Frei;;0;165
+Halbmarathon;21,1 km Unter 2:15 h;10;Wettkampfvorbereitung;Di;9. März;Tempowechsel;45 Min.;45;165
+Halbmarathon;21,1 km Unter 2:15 h;10;Wettkampfvorbereitung;Mi;10. März;Frei;;0;165
+Halbmarathon;21,1 km Unter 2:15 h;10;Wettkampfvorbereitung;Do;11. März;Lockerer Lauf;45 Min.;45;165
+Halbmarathon;21,1 km Unter 2:15 h;10;Wettkampfvorbereitung;Fr;12. März;Frei;;0;165
+Halbmarathon;21,1 km Unter 2:15 h;10;Wettkampfvorbereitung;Sa;13. März;Frei;;0;165
+Halbmarathon;21,1 km Unter 2:15 h;10;Wettkampfvorbereitung;So;14. März;Langer Lauf;75 Min.;75;165
+Halbmarathon;21,1 km Unter 2:15 h;11;Frische;Mo;15. März;Frei;;0;150
+Halbmarathon;21,1 km Unter 2:15 h;11;Frische;Di;16. März;Lockerer Lauf;40 Min.;40;150
+Halbmarathon;21,1 km Unter 2:15 h;11;Frische;Mi;17. März;Frei;;0;150
+Halbmarathon;21,1 km Unter 2:15 h;11;Frische;Do;18. März;Lockerer Lauf;40 Min.;40;150
+Halbmarathon;21,1 km Unter 2:15 h;11;Frische;Fr;19. März;Frei;;0;150
+Halbmarathon;21,1 km Unter 2:15 h;11;Frische;Sa;20. März;Frei;;0;150
+Halbmarathon;21,1 km Unter 2:15 h;11;Frische;So;21. März;Langer Lauf;70 Min.;70;150
+Halbmarathon;21,1 km Unter 2:15 h;12;Rennwoche;Mo;22. März;Frei;;0;30
+Halbmarathon;21,1 km Unter 2:15 h;12;Rennwoche;Di;23. März;Lockerer Lauf;15 Min.;15;30
+Halbmarathon;21,1 km Unter 2:15 h;12;Rennwoche;Mi;24. März;Frei;;0;30
+Halbmarathon;21,1 km Unter 2:15 h;12;Rennwoche;Do;25. März;Lockerer Lauf;15 Min.;15;30
+Halbmarathon;21,1 km Unter 2:15 h;12;Rennwoche;Fr;26. März;Frei;;0;30
+Halbmarathon;21,1 km Unter 2:15 h;12;Rennwoche;Sa;27. März;Frei;;0;30
+Halbmarathon;21,1 km Unter 2:15 h;12;Rennwoche;So;28. März;Wettkampf;21,1 km;0;30
+Donnerstag frei;10 km Unter 50 Min.;1;Einstieg;Mo;4. Jan.;Frei;;0;95
+Donnerstag frei;10 km Unter 50 Min.;1;Einstieg;Di;5. Jan.;Lockerer Lauf;25 Min.;25;95
+Donnerstag frei;10 km Unter 50 Min.;1;Einstieg;Mi;6. Jan.;Frei;;0;95
+Donnerstag frei;10 km Unter 50 Min.;1;Einstieg;Do;7. Jan.;Frei;;0;95
+Donnerstag frei;10 km Unter 50 Min.;1;Einstieg;Fr;8. Jan.;Lockerer Lauf;25 Min.;25;95
+Donnerstag frei;10 km Unter 50 Min.;1;Einstieg;Sa;9. Jan.;Frei;;0;95
+Donnerstag frei;10 km Unter 50 Min.;1;Einstieg;So;10. Jan.;Langer Lauf;45 Min.;45;95
+Donnerstag frei;10 km Unter 50 Min.;2;Einstieg;Mo;11. Jan.;Frei;;0;105
+Donnerstag frei;10 km Unter 50 Min.;2;Einstieg;Di;12. Jan.;Tempowechsel;35 Min.;35;105
+Donnerstag frei;10 km Unter 50 Min.;2;Einstieg;Mi;13. Jan.;Frei;;0;105
+Donnerstag frei;10 km Unter 50 Min.;2;Einstieg;Do;14. Jan.;Frei;;0;105
+Donnerstag frei;10 km Unter 50 Min.;2;Einstieg;Fr;15. Jan.;Lockerer Lauf;25 Min.;25;105
+Donnerstag frei;10 km Unter 50 Min.;2;Einstieg;Sa;16. Jan.;Frei;;0;105
+Donnerstag frei;10 km Unter 50 Min.;2;Einstieg;So;17. Jan.;Langer Lauf;45 Min.;45;105
+Donnerstag frei;10 km Unter 50 Min.;3;Aufbau;Mo;18. Jan.;Frei;;0;120
+Donnerstag frei;10 km Unter 50 Min.;3;Aufbau;Di;19. Jan.;Tempowechsel;40 Min.;40;120
+Donnerstag frei;10 km Unter 50 Min.;3;Aufbau;Mi;20. Jan.;Frei;;0;120
+Donnerstag frei;10 km Unter 50 Min.;3;Aufbau;Do;21. Jan.;Frei;;0;120
+Donnerstag frei;10 km Unter 50 Min.;3;Aufbau;Fr;22. Jan.;Lockerer Lauf;30 Min.;30;120
+Donnerstag frei;10 km Unter 50 Min.;3;Aufbau;Sa;23. Jan.;Frei;;0;120
+Donnerstag frei;10 km Unter 50 Min.;3;Aufbau;So;24. Jan.;Langer Lauf;50 Min.;50;120
+Donnerstag frei;10 km Unter 50 Min.;4;Entlastung;Mo;25. Jan.;Frei;;0;80
+Donnerstag frei;10 km Unter 50 Min.;4;Entlastung;Di;26. Jan.;Lockerer Lauf;20 Min.;20;80
+Donnerstag frei;10 km Unter 50 Min.;4;Entlastung;Mi;27. Jan.;Frei;;0;80
+Donnerstag frei;10 km Unter 50 Min.;4;Entlastung;Do;28. Jan.;Frei;;0;80
+Donnerstag frei;10 km Unter 50 Min.;4;Entlastung;Fr;29. Jan.;Lockerer Lauf;20 Min.;20;80
+Donnerstag frei;10 km Unter 50 Min.;4;Entlastung;Sa;30. Jan.;Frei;;0;80
+Donnerstag frei;10 km Unter 50 Min.;4;Entlastung;So;31. Jan.;Langer Lauf;40 Min.;40;80
+Donnerstag frei;10 km Unter 50 Min.;5;Wettkampfvorbereitung;Mo;1. Feb.;Frei;;0;135
+Donnerstag frei;10 km Unter 50 Min.;5;Wettkampfvorbereitung;Di;2. Feb.;Tempowechsel;45 Min.;45;135
+Donnerstag frei;10 km Unter 50 Min.;5;Wettkampfvorbereitung;Mi;3. Feb.;Frei;;0;135
+Donnerstag frei;10 km Unter 50 Min.;5;Wettkampfvorbereitung;Do;4. Feb.;Frei;;0;135
+Donnerstag frei;10 km Unter 50 Min.;5;Wettkampfvorbereitung;Fr;5. Feb.;Lockerer Lauf;35 Min.;35;135
+Donnerstag frei;10 km Unter 50 Min.;5;Wettkampfvorbereitung;Sa;6. Feb.;Frei;;0;135
+Donnerstag frei;10 km Unter 50 Min.;5;Wettkampfvorbereitung;So;7. Feb.;Langer Lauf;55 Min.;55;135
+Donnerstag frei;10 km Unter 50 Min.;6;Wettkampfvorbereitung;Mo;8. Feb.;Frei;;0;135
+Donnerstag frei;10 km Unter 50 Min.;6;Wettkampfvorbereitung;Di;9. Feb.;Tempowechsel;45 Min.;45;135
+Donnerstag frei;10 km Unter 50 Min.;6;Wettkampfvorbereitung;Mi;10. Feb.;Frei;;0;135
+Donnerstag frei;10 km Unter 50 Min.;6;Wettkampfvorbereitung;Do;11. Feb.;Frei;;0;135
+Donnerstag frei;10 km Unter 50 Min.;6;Wettkampfvorbereitung;Fr;12. Feb.;Lockerer Lauf;35 Min.;35;135
+Donnerstag frei;10 km Unter 50 Min.;6;Wettkampfvorbereitung;Sa;13. Feb.;Frei;;0;135
+Donnerstag frei;10 km Unter 50 Min.;6;Wettkampfvorbereitung;So;14. Feb.;Langer Lauf;55 Min.;55;135
+Donnerstag frei;10 km Unter 50 Min.;7;Frische;Mo;15. Feb.;Frei;;0;110
+Donnerstag frei;10 km Unter 50 Min.;7;Frische;Di;16. Feb.;Lockerer Lauf;30 Min.;30;110
+Donnerstag frei;10 km Unter 50 Min.;7;Frische;Mi;17. Feb.;Frei;;0;110
+Donnerstag frei;10 km Unter 50 Min.;7;Frische;Do;18. Feb.;Frei;;0;110
+Donnerstag frei;10 km Unter 50 Min.;7;Frische;Fr;19. Feb.;Lockerer Lauf;30 Min.;30;110
+Donnerstag frei;10 km Unter 50 Min.;7;Frische;Sa;20. Feb.;Frei;;0;110
+Donnerstag frei;10 km Unter 50 Min.;7;Frische;So;21. Feb.;Langer Lauf;50 Min.;50;110
+Donnerstag frei;10 km Unter 50 Min.;8;Rennwoche;Mo;22. Feb.;Frei;;0;30
+Donnerstag frei;10 km Unter 50 Min.;8;Rennwoche;Di;23. Feb.;Lockerer Lauf;15 Min.;15;30
+Donnerstag frei;10 km Unter 50 Min.;8;Rennwoche;Mi;24. Feb.;Frei;;0;30
+Donnerstag frei;10 km Unter 50 Min.;8;Rennwoche;Do;25. Feb.;Frei;;0;30
+Donnerstag frei;10 km Unter 50 Min.;8;Rennwoche;Fr;26. Feb.;Lockerer Lauf;15 Min.;15;30
+Donnerstag frei;10 km Unter 50 Min.;8;Rennwoche;Sa;27. Feb.;Frei;;0;30
+Donnerstag frei;10 km Unter 50 Min.;8;Rennwoche;So;28. Feb.;Wettkampf;10 km;0;30

@@ -167,6 +167,43 @@ two levers; those are not gaps. Strain so far is not a gap either (it comes from
 
 Not requested now (phase 2, behind `coach.enabled`, nothing on screen): the weekly review, proposals, `generated_by`.
 
+## Direction Plus coach (open, 2026-12-24)
+
+Rechecked the D464 contract. The daily brief and decision history do not provide a conversation.
+D362–D368 still mark subscription delivery and generated notes as unserved. Keep the Direction
+offer closed. The separate local example has no access to a signed-in account.
+
+- **Conversation.** Confirm purpose-specific consent, revocation, approved context for a confirmed
+  meal or session, ordering, cancellation, retry deduplication, rate limits, deletion and export.
+  A photo grant cannot authorize a chat. Model output must never perform a write.
+- **Weekly report.** Supply the local calendar interval and zone, coverage per metric, unique
+  planned-to-completed session links and a shared revision for narrative and chart. Specify refresh
+  after late sync and behavior for gaps, unplanned sessions and a change of goal.
+- **Race plans.** Specify supported goals, date, availability, plan identity and version. Proposals
+  need a bounded lifetime, affected sessions, a conflict response with the current plan and one
+  idempotent atomic confirmation or undo. Preserve completed sessions, unrelated weeks and history.
+  Existing enrollment and single-plan updates cannot safely implement a two-day swap.
+- **Access.** Confirm independent availability and paid/free classification for nutrition guidance
+  and adaptive plans, including grants, cancellation and retention. A feature name alone is not
+  entitlement evidence. Keep photo recognition on D370–D374 with its existing consent and draft
+  lifecycle. Do not infer price comparisons from formatted StoreKit strings.
+
+### Race planning and activation (24 December 2026)
+
+The D464 plan contract uses zero-based training positions within a week, not calendar weekdays.
+An own-plan PUT replaces the entire document and drops omitted IDs. Enrollment pauses another active plan.
+Neither action is used by this preview.
+
+1. Define supported race goals, start and local event dates, preparation windows, experience, capacity,
+   long-run constraints and eligibility. Distinguish invalid inputs from an infeasible goal.
+2. Specify dated session IDs, time zone, phases, interval segments, duration versus race distance,
+   rest versus missing or cancelled days, completed workout attribution and reminder reconciliation.
+3. Return a read-only draft and a versioned difference for one date versus the whole weekly pattern.
+   Define the impact on the existing enrollment, conflict resolution, atomic approval, duplicate protection,
+   read-after-timeout and undo. Preserve completed activities and immutable reports.
+4. Clarify access after expiry, approved coach context, retention, withdrawal, deletion and how Today,
+   Plus, training and the weekly report read the same approved version. A subscription alone is insufficient.
+
 ## RYFT Plus (open, 2026-12-04)
 
 From RFT-144 (B3, the app's StoreKit side). The app follows API.md as it is; two questions:
