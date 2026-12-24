@@ -53,6 +53,10 @@ private struct DirectionProfileContent: View {
     @State private var presentation: DirectionProfilePresentation?
     @State private var plus = false
     @State private var position = ScrollPosition(edge: .top)
+    #if DEBUG
+    @Environment(\.companionSample) private var companion
+    @State private var showCompanion = false
+    #endif
     @State private var overviewHeight: CGFloat = 0
     private let metrics = DirectionProfileMetrics.self
 
@@ -190,6 +194,16 @@ private struct DirectionProfileContent: View {
     private var overview: some View {
         VStack(spacing: 0) {
             identity
+            #if DEBUG
+            if let companion {
+                DirectionCard {
+                    DirectionSettingsRow("companion_profile", accessory: .chevron({ showCompanion = true }))
+                        .accessibilityIdentifier("companion.profile")
+                }
+                .padding(.top, DirectionSpacing.cardGap)
+                .sheet(isPresented: $showCompanion) { CompanionPanel(sample: companion).directionPresented() }
+            }
+            #endif
             banner(comingSoon: comingSoon.contains(.plus)).padding(.top, DirectionSpacing.cardGap)
             section("you", items: data.you)
             section("general", items: data.general)

@@ -1,10 +1,15 @@
 import AuthenticationServices
 import SwiftUI
 
-/// What the signed-out stack pushes: the preview ("Your first week", its four stages in one view) and the account page.
+/// The optional DEBUG picker precedes the week preview. Restore and existing accounts always go straight to sign-in.
 /// `[]` Welcome · `[.preview]` · `[.preview, .account]` after the preview · `[.account]` for "I have an account" and a
 /// forced sign-in.
-enum DirectionSignInRoute: Hashable, CaseIterable { case preview, account }
+enum DirectionSignInRoute: Hashable, CaseIterable {
+    case preview, account
+    #if DEBUG
+    case companion
+    #endif
+}
 
 /// The signed-out stack's taps as values: the path each one leads to, or nil where it does nothing.
 enum DirectionSignInMove: Equatable {
@@ -13,6 +18,9 @@ enum DirectionSignInMove: Equatable {
     case getStarted(holdsChoice: Bool)
     /// "I have an account".
     case existingAccount
+    #if DEBUG
+    case chooseCompanion, finishCompanion, exitCompanion
+    #endif
     /// "Sign in and start" on the result, and "Choose later" on the goal question.
     case previewToAccount
     /// Back on the preview's first stage.
@@ -24,6 +32,13 @@ enum DirectionSignInMove: Equatable {
         switch self {
         case .getStarted(let holdsChoice): path.isEmpty ? [holdsChoice ? .preview : .account] : nil
         case .existingAccount: path.isEmpty ? [.account] : nil
+        #if DEBUG
+        case .chooseCompanion: path.isEmpty ? [.companion] : nil
+        case .finishCompanion: path == [.companion] ? [.companion, .preview] : nil
+        case .exitCompanion: path == [.companion] ? [] : nil
+        case .previewToAccount where path == [.companion, .preview]: [.companion, .preview, .account]
+        case .exitPreview where path == [.companion, .preview]: [.companion]
+        #endif
         case .previewToAccount: path == [.preview] ? [.preview, .account] : nil
         case .exitPreview: path == [.preview] ? [] : nil
         case .backFromAccount: path.last == .account ? Array(path.dropLast()) : nil
@@ -41,6 +56,9 @@ struct DirectionLiveSignIn: View {
     @Environment(\.launchCoversRoot) private var launchCoversRoot
     @State private var path: [DirectionSignInRoute] = []
     @State private var legal: LegalPage?
+    #if DEBUG
+    @State private var attempt = CompanionAttempt()
+    #endif
 
     init(showsAccount: Bool = false) {
         _path = State(initialValue: showsAccount ? [.account] : [])
@@ -63,6 +81,9 @@ struct DirectionLiveSignIn: View {
             .navigationDestination(for: DirectionSignInRoute.self) { route in
                 Group {
                     switch route {
+                    #if DEBUG
+                    case .companion: picker(attempt.id)
+                    #endif
                     case .preview: preview
                     case .account: account
                     }
@@ -72,13 +93,53 @@ struct DirectionLiveSignIn: View {
             }
         }
         .safariSheet($legal)
+        #if DEBUG
+        // This includes a swipe back to Welcome. Moving between the picker, week preview and
+        // account (including an aborted provider sheet) keeps the current draft.
+        .onChange(of: path) { previous, next in
+            if previous.contains(.companion), !next.contains(.companion) { attempt = CompanionAttempt() }
+        }
+        #endif
     }
+
+    #if DEBUG
+    private func canEditCompanion(_ id: UUID) -> Bool {
+        path == [.companion] && attempt.id == id && auth.state == .signedOut && !auth.isLeaving && !env.isDemo
+    }
+
+    private func picker(_ id: UUID) -> some View {
+        // A disappearing cell can still deliver a tap. Check its attempt on draft edits as
+        // well as navigation, and never let a stale Continue confirm an earlier selection.
+        let selection = Binding<CompanionKind?>(
+            get: { attempt.id == id ? attempt.selection : nil },
+            set: { kind in
+                guard canEditCompanion(id) else { return }
+                attempt.select(kind)
+            })
+        return CompanionChoice(selection: selection, back: {
+            guard canEditCompanion(id) else { return }
+            go(.exitCompanion)
+        }, finish: { kind in
+            guard canEditCompanion(id), kind == nil || kind == attempt.selection else { return }
+            attempt.confirm(kind)
+            go(.finishCompanion)
+        })
+    }
+    #endif
 
     /// "Get started": the preview, with the answers and the stage it was left on.
     private func openPreview() {
         guard path.isEmpty, !auth.isSignedIn, !auth.isLeaving else { return }
         let onboarding = screens?.onboarding
         onboarding?.updateDirectionPreview(DirectionPreviewFlow.normalized(onboarding?.directionPreview ?? DirectionPreviewChoice()))
+        #if DEBUG
+        if auth.state == .signedOut, !env.isDemo, onboarding?.directionPreview != nil,
+           ProcessInfo.processInfo.arguments.contains("-RyftCompanions") {
+            attempt = CompanionAttempt()
+            go(.chooseCompanion)
+            return
+        }
+        #endif
         go(.getStarted(holdsChoice: onboarding?.directionPreview != nil))
     }
 
@@ -90,7 +151,7 @@ struct DirectionLiveSignIn: View {
     }
 
     private func openAccountFromPreview() {
-        guard !auth.isSignedIn, !auth.isLeaving else { return }
+        guard !auth.isSignedIn, !auth.isLeaving, DirectionSignInMove.previewToAccount.path(from: path) != nil else { return }
         screens?.onboarding.confirmDirectionPreview()
         go(.previewToAccount)
     }

@@ -53,6 +53,10 @@ private struct DirectionLiveShell: View {
     #if DEBUG
     @Environment(\.directionSyncAnnouncementProbe) private var syncAnnouncementProbe
     #endif
+    #if DEBUG
+    // Scoped to the shell's AccountBinding. No pre-auth draft is copied to an unverified owner.
+    @State private var demoCompanion = CompanionSample()
+    #endif
     @State private var sheet: DirectionShellSheet?
     @State private var clockTick = 0
     @State private var effort = DirectionLiveEffort()
@@ -186,6 +190,9 @@ private struct DirectionLiveShell: View {
         let checkInRead = entries.statusReadID(owner: owner, hasTracker: hasTracker, today: screens.today, day: reads.key,
                                               online: connectivity.isOnline)
         let content = shell
+            #if DEBUG
+            .environment(\.companionSample, owner.demo && ProcessInfo.processInfo.arguments.contains("-RyftCompanions") ? $demoCompanion : nil)
+            #endif
             .onPreferenceChange(DirectionTodayTrainLoadMounted.self) { todayTrainLoadMounted = $0 }
             .onChange(of: state.selectedTab) { _, _ in fuelNavigationRevision = nil }
             .environment(\.directionSyncHeader, syncHeader)

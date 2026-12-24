@@ -2711,6 +2711,146 @@
       "en": "Units: %@",
       "de": "Einheiten: %@",
       "comment": "About you, under the weight card: the units the weight is in, for example \"Metric · from your iPhone\"."
+    },
+    "companion_who": {
+      "en": "Who’s joining you?",
+      "de": "Wer begleitet dich?"
+    },
+    "companion_anytime": {
+      "en": "You can switch anytime.",
+      "de": "Du kannst jederzeit wechseln."
+    },
+    "companion_skip": {
+      "en": "Continue without a companion",
+      "de": "Ohne Begleiter"
+    },
+    "companion_continue": {
+      "en": "Continue with %@",
+      "de": "Mit %@ weiter"
+    },
+    "companion_zip": {
+      "en": "How about a lap around the block?",
+      "de": "Eine Runde um den Block?"
+    },
+    "companion_pli": {
+      "en": "Your bottle says hi.",
+      "de": "Deine Flasche lässt grüßen."
+    },
+    "companion_loop": {
+      "en": "Even small laps count.",
+      "de": "Wir zählen auch kleine Runden."
+    },
+    "companion_bloc": {
+      "en": "The dumbbell doesn’t get a vote.",
+      "de": "Die Hantel hat kein Stimmrecht."
+    },
+    "companion_moa": {
+      "en": "I can be quiet, too.",
+      "de": "Ich kann auch leise."
+    },
+    "companion_pip": {
+      "en": "That deserves a star.",
+      "de": "Das verdient einen Stern."
+    },
+    "companion_profile": {
+      "en": "Companion",
+      "de": "Begleiter"
+    },
+    "companion_illustrated": {
+      "en": "With illustration",
+      "de": "Mit Illustration"
+    },
+    "companion_textOnly": {
+      "en": "Text only",
+      "de": "Nur Text"
+    },
+    "companion_off": {
+      "en": "Off",
+      "de": "Aus"
+    },
+    "companion_progress": {
+      "en": "Level %lld",
+      "de": "Level %lld"
+    },
+    "companion_next": {
+      "en": "%1$lld XP to level %2$lld",
+      "de": "Noch %1$lld XP bis Level %2$lld"
+    },
+    "companion_demo": {
+      "en": "Preview · Sample progress",
+      "de": "Vorschau · Beispiel-Fortschritt"
+    },
+    "companion_simulate": {
+      "en": "Preview level 10",
+      "de": "Level 10 simulieren"
+    },
+    "companion_unlocked": {
+      "en": "Level 10 reached · New look unlocked",
+      "de": "Level 10 erreicht · Neuer Look freigeschaltet"
+    },
+    "companion_inApp": {
+      "en": "In the app only",
+      "de": "Nur in der App"
+    },
+    "companion_review": {
+      "en": "View recovery",
+      "de": "Erholung ansehen"
+    },
+    "companion_motion": {
+      "en": "Motion",
+      "de": "Bewegung"
+    },
+    "companion_morning": {
+      "en": "Morning",
+      "de": "Morgen"
+    },
+    "companion_movement": {
+      "en": "Movement",
+      "de": "Bewegung"
+    },
+    "companion_water": {
+      "en": "Water break",
+      "de": "Trinkpause"
+    },
+    "companion_training": {
+      "en": "Training",
+      "de": "Training"
+    },
+    "companion_recap": {
+      "en": "Review",
+      "de": "Rückblick"
+    },
+    "companion_night": {
+      "en": "Night",
+      "de": "Nachtruhe"
+    },
+    "companion_play": {
+      "en": "Play",
+      "de": "Abspielen"
+    },
+    "companion_pause": {
+      "en": "Pause",
+      "de": "Pause"
+    },
+    "companion_time": {
+      "en": "Time",
+      "de": "Zeit"
+    },
+    "companion_stage": {
+      "en": "Appearance",
+      "de": "Form"
+    },
+    "companion_level": {
+      "en": "Level",
+      "de": "Level"
+    },
+    "companion_skipChoice": {
+      "en": "Choose a companion",
+      "de": "Begleiter wählen"
+    },
+    "companion_total": {
+      "en": "%lld XP in total",
+      "de": "Insgesamt %lld XP"
     }
   }
 }

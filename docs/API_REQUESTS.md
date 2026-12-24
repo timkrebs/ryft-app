@@ -3,6 +3,46 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Optional Direction companions (open, 2026-12-23)
+
+The 23 December platform contract evaluates `GET /v1/config` for the caller. It provides
+no public companion rollout decision, companion profile, synchronized XP, unlock ledger
+or companion notification budget. The native experiment runs in DEBUG only. Nothing here
+defines a route, wire key, grant or approved reward schedule.
+
+- **Eligibility and ownership.** Specify how an unauthenticated first run learns eligibility
+  without consulting the previous account's flags. Default to unavailable on missing or
+  stale configuration. Define an account rollout and a kill switch separately. Keep the
+  pre-sign-up draft in memory per attempt. After invite and consent gates, allow an
+  atomic create only for a verified new owner with no previous preference. Distinguish
+  unknown, unchosen, explicitly off, text only and illustrated. Existing preferences win.
+  A timeout leaves the choice unknown. Discard ambiguous drafts or ask again in Profile.
+- **Profile and lifecycle.** Define a versioned account snapshot and compare-and-set
+  updates for the selected character, mode, motion and equipped appearance. Return the
+  current version on conflict. Changing character keeps progress, quiet hours and earned
+  appearances. Specify offline retries, export, erasure and explicit reset. Logout, demo
+  changes and account switches invalidate pending requests and presentation state.
+- **Progress.** The server validates eligible completed events. Within one transaction,
+  deduplicate by account, goal slot, qualifying local period and rule version, then update
+  the ledger, total, level interval and earned looks. Keep source-event identity across
+  device imports, corrections and retries. Specify daily limits, rest-day equivalence,
+  timezone changes, daylight saving, late imports and undo without repeat awards.
+  No credit for permissions, sign-up, purchases, intensity or excess volume.
+  A pending local write cannot unlock anything. Return an authoritative revision,
+  current level, next threshold or maximum, total and available appearances. Separate
+  newly earned events from snapshots. Acknowledge presentation by stable award identity
+  across devices. Restore silently and coalesce multiple advances into one presentation.
+- **Delivery.** Start in-app only. The documented `PATCH /v1/me/notifications` categories
+  do not authorize companion notifications. Define separate consent, service availability,
+  one sender per occasion, account-wide daily budget, quiet hours across midnight, neutral
+  lock-screen copy, localization, suppression, revocation and owner-checked tap routing.
+  Specify APNs availability independently of the user's OS permission.
+- **Integration.** Existing hydration gates, consent for journal and behavior writes and
+  normal domain deduplication still apply. Request versioned examples for decoding tests
+  and conflict, retry, deletion and multi-device cases before adding networking types.
+  Test a race between two first writes, an old reply after account switch, and repeated
+  completion after undo. Neither animations nor view appearance submit an event.
+
 ## Suunto direct connection rollout flag (open, 2026-12-15)
 
 - **Current contract.** `GET /v1/me/connections` lists Suunto in the provider catalog (API.md:1387–1391).
