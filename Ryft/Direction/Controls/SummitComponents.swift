@@ -137,6 +137,6 @@ private struct SummitRange: View {
 
 #Preview {
     SummitHero(model: SummitModel(), pose: .morning, eyebrow: "RYFT", title: "Pli")
-        .preferredColorScheme(.light)
+        .directionPresented()
 }
 #endif

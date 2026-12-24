@@ -131,11 +131,9 @@ struct DirectionRyftPlus: View {
                 .foregroundStyle(DirectionColor.volt)
                 .frame(minWidth: metrics.plusChip.width, minHeight: metrics.plusChip.height)
                 .background(DirectionColor.carbon, in: Capsule())
-            if profile.live == nil {
-                Text("your_coach_on_top_of_your_data", tableName: "Direction").directionText(.titleLarge)
-                    .padding(.horizontal, DirectionSpacing.controlPadding)
-                    .padding(.top, metrics.plusTitleGap)
-            }
+            Text("your_coach_on_top_of_your_data", tableName: "Direction").directionText(.titleLarge)
+                .padding(.horizontal, DirectionSpacing.controlPadding)
+                .padding(.top, metrics.plusTitleGap)
             Text("everything_you_see_today_stays_free_plus_add", tableName: "Direction").directionText(.bodyLParagraph)
                 .foregroundStyle(DirectionColor.muted)
                 .padding(.horizontal, metrics.plusTextInset)
