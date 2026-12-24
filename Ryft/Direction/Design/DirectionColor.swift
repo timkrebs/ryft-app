@@ -45,7 +45,11 @@ enum DirectionColor {
     // The disabled Journal action is Volt and Carbon at 40% over Cloud (248:3428, 248:3509).
     static let journalSaveDisabledFill = color(hex: 0xE5F5A8)
     static let journalSaveDisabledInk = color(hex: 0x99999A)
-    // Scoped to the paired gauges on Today.
+    // Scoped to the night panorama and paired gauges on Today.
+    static let nightDuration = color(hex: 0xEDEAFF)
+    static let nightFooter = color(hex: 0xEFEFFF)
+    static let nightLit = color(hex: 0xC5B6FF)
+    static let nightUnlit = color(hex: 0x69658E)
     static let scoreSurface = color(hex: 0x141819)
     static let scoreSecondary = color(hex: 0xD8DCDD)
     static let scoreTrack = color(hex: 0x454A4B)

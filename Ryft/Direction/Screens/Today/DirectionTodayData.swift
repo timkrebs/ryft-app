@@ -44,12 +44,13 @@ struct DirectionNightData {
     let stages: [DirectionStageStart]
 
     let estimated: Bool
+    let awakeMinutes: Int?
 
     var hasMeasurements: Bool { score != nil || coverage != nil || duration != nil || !stages.isEmpty }
 
     init(score: Int?, duration: Duration?, bedBy: DateComponents?, ticks: [DateComponents], stages: [DirectionStageStart],
          estimated: Bool = false, wakeGoal: DateComponents? = nil,
-         coverage: Int? = nil, need: DirectionSleepNeed? = nil) {
+         coverage: Int? = nil, need: DirectionSleepNeed? = nil, awakeMinutes: Int? = nil) {
         self.coverage = coverage
         self.need = need
         self.score = score
@@ -59,6 +60,7 @@ struct DirectionNightData {
         self.ticks = ticks
         self.stages = stages
         self.estimated = estimated
+        self.awakeMinutes = awakeMinutes
     }
 }
 
@@ -158,10 +160,13 @@ struct DirectionNoNightDay: Equatable {
 struct DirectionTodayActions {
     var dismissAnnouncement: () -> Void
     var retry: () -> Void
+    var claimSleepIntro: (Date) -> Bool
 
-    init(dismissAnnouncement: @escaping () -> Void = {}, retry: @escaping () -> Void = {}) {
+    init(dismissAnnouncement: @escaping () -> Void = {}, retry: @escaping () -> Void = {},
+         claimSleepIntro: @escaping (Date) -> Bool = { _ in false }) {
         self.dismissAnnouncement = dismissAnnouncement
         self.retry = retry
+        self.claimSleepIntro = claimSleepIntro
     }
 }
 

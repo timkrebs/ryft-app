@@ -57,7 +57,8 @@ struct DirectionToday: View {
 
     init(data: DirectionTodayData, calendar: Calendar, readStatus: DirectionReadStatus, showsEffort: Bool,
          catchUp: DirectionCatchUpData? = nil, openFocus: ((DirectionFocusMetric) -> Void)? = nil,
-         closeWelcome: (() -> Void)? = nil, isVisible: Bool = true, noNight: DirectionNoNightDay? = nil) {
+         closeWelcome: (() -> Void)? = nil, isVisible: Bool = true, noNight: DirectionNoNightDay? = nil,
+         actions: DirectionTodayActions = DirectionTodayActions()) {
         self.data = data
         self.calendar = calendar
         self.readStatus = readStatus
@@ -70,7 +71,7 @@ struct DirectionToday: View {
         states = nil
         state = .device
         showsAnnouncement = false
-        actions = DirectionTodayActions()
+        self.actions = actions
     }
 
     private var status: DirectionSyncStatus? {
@@ -162,18 +163,21 @@ struct DirectionToday: View {
 
     @ViewBuilder private var sleep: some View {
         if let noNight, !data.night.hasMeasurements {
-            if let duration = noNight.enteredSleep {
-                let night = DirectionNightData(score: nil, duration: duration, bedBy: data.night.bedBy, ticks: [], stages: [], estimated: true)
-                DirectionTodaySleep(night: night)
-                    .directionRoute(.addSleep, id: "direction.today.sleep")
-            } else {
-                DirectionTodayNoNightSleep().directionRoute(.addSleep, id: "direction.today.sleep")
-            }
+            let duration = noNight.enteredSleep
+            let night = DirectionNightData(score: nil, duration: duration, bedBy: data.night.bedBy,
+                                           ticks: [], stages: [], estimated: duration != nil)
+            panorama(night, canAdd: true)
+                .directionRoute(.addSleep, id: "direction.today.sleep")
         } else {
-            DirectionTodaySleep(night: data.night, dayCaption: data.measurementDayCaption,
-                                noNight: data.noNight)
-                .directionScoreRoute(DirectionTodaySleep.route(data.noNight, night: data.night), id: "direction.today.sleep")
+            let route = DirectionTodaySleep.route(data.noNight, night: data.night)
+            panorama(data.night, canAdd: route == .addSleep)
+                .directionScoreRoute(route, id: "direction.today.sleep")
         }
+    }
+
+    private func panorama(_ night: DirectionNightData, canAdd: Bool) -> some View {
+        DirectionNightPanorama(night: night, canAdd: canAdd, dayCaption: data.measurementDayCaption,
+                               day: data.day, visible: isVisible && !backdrop, claim: actions.claimSleepIntro)
     }
 
     @ViewBuilder private func briefing(_ states: DirectionStateData) -> some View {
@@ -367,41 +371,6 @@ struct DirectionTodayNoNightRecovery: View {
     }
 }
 
-private struct DirectionTodayNoNightSleep: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        DirectionCard {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("sleep", tableName: "Direction").directionText(.cardTitle)
-                    .frame(minHeight: DirectionTodayMetrics.noNightSleepTitleSlot, alignment: .topLeading)
-                if typeSize.isAccessibilitySize {
-                    VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.iconGap) {
-                        reason
-                        DirectionAddSleepPill()
-                    }
-                } else {
-                    HStack(spacing: DirectionSurfaceMetrics.iconGap) {
-                        reason
-                        Spacer(minLength: 0)
-                        DirectionAddSleepPill()
-                    }
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, DirectionTodayMetrics.cardInset)
-            .padding(.vertical, DirectionSpacing.cardPadding)
-            .frame(minHeight: DirectionTodayMetrics.noNightSleepHeight, alignment: .topLeading)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private var reason: some View {
-        Text("no_sleep_recorded", tableName: "Direction").directionText(.bodyMMedium)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
 /// Give each tile the same width before measuring it, then use one height for both surfaces.
 private struct DirectionTodayTileLayout: Layout {
     let stacked: Bool
@@ -466,7 +435,8 @@ private struct DirectionTodayFocusPreview: View {
 }
 
 #Preview("Sleep tile without a night") {
-    DirectionTodayNoNightSleep()
+    DirectionNightPanorama(night: .init(score: nil, duration: nil, bedBy: nil, ticks: [], stages: []),
+                           canAdd: true, dayCaption: nil, day: .now, visible: false, claim: { _ in false })
         .padding()
         .background(DirectionColor.cloud)
         .directionPresented()

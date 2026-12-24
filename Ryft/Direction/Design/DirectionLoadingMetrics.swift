@@ -25,11 +25,12 @@ enum DirectionLoadingMetrics {
                 .init(72, 76, 24, 11, 5.5), .init(16, 112, 146, 52, 12),
             ]),
         ])),
-        .init(gap: 10, height: 206, content: .cards([
+        .init(gap: 10, height: DirectionTodayMetrics.nightHeight, content: .cards([
             // Sleep
             .init(14, 365, 24, route: .sleepDetail, marks: [
                 .init(18, 18, 35, 11, 5.5), .init(272, 19, 65, 9, 4.5), .init(16, 48, 42, 32, 6),
-                .init(70, 70, 24, 11, 5.5), .init(95, 69, 43, 10, 5), .init(62, 94, 284, 90, 12),
+                .init(70, 70, 24, 11, 5.5), .init(95, 69, 43, 10, 5), .init(16, 94, 150, 19, 6),
+                .init(16, 145, 84, 10, 5), .init(277, 145, 70, 10, 5),
             ]),
         ])),
         .init(gap: 10, height: 150, content: .cards([

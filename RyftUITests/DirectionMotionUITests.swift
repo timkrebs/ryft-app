@@ -8,7 +8,7 @@ final class DirectionMotionUITests: XCTestCase {
         let app = launchDemo(extra: ["-RyftDirection", "1"])
         let tile = app.scrollViews.buttons["direction.today.sleep"].firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 20))
-        XCTAssertTrue(tile.label.contains("out of 100"), tile.label)
+        XCTAssertFalse(tile.label.contains("out of 100"), tile.label)
         XCTAssertTrue(tile.label.contains("of sleep need met"), tile.label)
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("build/SleepReview")

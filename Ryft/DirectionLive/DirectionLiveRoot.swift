@@ -339,6 +339,12 @@ private struct DirectionLiveShell: View {
         #if DEBUG
         actions.developerFlags = { showsDeveloperFlags = true }
         #endif
+        actions.claimSleepIntro = { day in
+            guard owner.isCurrent(in: env), !env.auth.isLeaving, !env.auth.isDeletingAccount,
+                  owner.demo || env.auth.isSignedIn else { return false }
+            let store = DirectionSleepIntroStore(accountID: owner.account, isDemo: owner.demo, defaults: env.defaults)
+            return store.claim(day: day, now: env.clock.now(), calendar: state.pickerDayBoundary.phoneCalendar)
+        }
         // Close, Continue and the dimmed ground all settle What's new; the shell wraps this in the Reduce Motion transaction.
         actions.settle = { if $0 == .whatsNew { env.directionWhatsNew.markSeen() } }
         return actions

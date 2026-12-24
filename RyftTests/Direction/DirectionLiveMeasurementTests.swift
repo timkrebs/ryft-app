@@ -75,7 +75,7 @@ struct DirectionLiveMeasurementTests {
                 let recovery = nodes.first { $0.identifier == "direction.today.recovery" }
                 return recovery?.label.range(of: #"(?<![0-9.,])1%"#, options: .regularExpression) != nil
                     && nodes.contains { $0.label.contains("No strain score yet today") }
-                    && nodes.contains { $0.identifier == "direction.today.sleep" && $0.label.contains("No sleep data for this night yet") }
+                    && nodes.contains { $0.identifier == "direction.today.sleep" && $0.label.contains("No sleep recorded") }
             }
             // 116:494 has no calibrating line: the note stays on the Recovery detail, not on Today.
             let note = try #require(live.calibration)

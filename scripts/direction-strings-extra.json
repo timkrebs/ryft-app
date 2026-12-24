@@ -1,5 +1,41 @@
 {
   "strings": {
+    "night_empty": {
+      "en": "No sleep recorded",
+      "de": "Kein Schlaf erfasst"
+    },
+    "night_recorded": {
+      "en": "Sleep recorded",
+      "de": "Schlaf erfasst"
+    },
+    "night_awake": {
+      "en": "%@ min awake",
+      "de": "%@ min wach"
+    },
+    "night_awake_one": {
+      "en": "%@ minute awake",
+      "de": "%@ Minute wach"
+    },
+    "night_awake_many": {
+      "en": "%@ minutes awake",
+      "de": "%@ Minuten wach"
+    },
+    "night_window": {
+      "en": "Recorded from %1$@ to %2$@",
+      "de": "Aufgezeichnet von %1$@ bis %2$@"
+    },
+    "night_detail_hint": {
+      "en": "Opens sleep details.",
+      "de": "Öffnet die Schlafdetails."
+    },
+    "night_edit_hint": {
+      "en": "Opens your sleep entry for editing.",
+      "de": "Öffnet deinen Schlafeintrag zum Bearbeiten."
+    },
+    "night_missing_stages": {
+      "en": "No sleep stages available",
+      "de": "Keine Schlafphasen verfügbar"
+    },
     "sleep_coverage_value": {
       "en": "%@ of sleep need met",
       "de": "%@ des Schlafbedarfs gedeckt"
