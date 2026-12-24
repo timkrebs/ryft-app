@@ -60,7 +60,6 @@ final class TrainCoordinator {
         endRecording = nil
     }
 
-
     let sync: TrainSyncService
     let library: TrainLibrary
     /// The in-progress session, presented or not ("Workout in progress · 23 min").
