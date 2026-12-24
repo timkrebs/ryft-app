@@ -202,7 +202,7 @@ struct DirectionFirstRunETests {
         try await rig.withWindow(DirectionLiveRoot().environment(\.locale, locale).environment(\.timeZone, zone)) { window in
             rig.clock.advance(by: .seconds(20))
             try await press("onboarding.connected.continue", window)
-            try await press("onboarding.allSet.openToday", window)
+            try await press("onboarding.allSet.tour", window)
             try #require(model.isFirstRun && model.directionMilestone == .intro)
             for page in ["welcome", "recovery", "sleep", "strain"] {
                 try await window.wait("intro.heading or welcome for \(page)") { model.directionIntroPage == page }
@@ -246,7 +246,7 @@ struct DirectionFirstRunETests {
             #expect(rig.api.count("syncStatus") == reads)
             rig.clock.advance(by: .seconds(20))
             try await press("onboarding.connected.continue", window)
-            try await press("onboarding.allSet.openToday", window)
+            try await press("onboarding.allSet.tour", window)
             try #require(model.isFirstRun && model.directionMilestone == .intro)
             for page in ["welcome", "recovery", "sleep", "strain"] { try await press("intro.next." + page, window) }
             try await window.wait("Today") { !model.isFirstRun && rig.state.selectedTab == .today }
@@ -547,7 +547,7 @@ struct DirectionFirstRunETests {
                 checkNoReading(nodes)
                 return nodes.contains { $0.label.contains(timeline) }
             }
-            try await press("onboarding.allSet.openToday", window, checking: checkNoReading)
+            try await press("onboarding.allSet.tour", window, checking: checkNoReading)
             try #require(model.directionMilestone == .intro)
             let values = DirectionLiveIntro.values(state: rig.state, screens: rig.screens, locale: locale)
             #expect(values.pages.segments(at: .welcome).count == 5 && values.pages.contains(.readiness))
@@ -837,7 +837,7 @@ struct DirectionFirstRunETests {
                 model.directionMilestone == .connected && window.node("RYFT has no confirmed data from this setup yet.") != nil
             }
             try await press("onboarding.connected.continue", window)
-            try await press("onboarding.allSet.openToday", window)
+            try await press("onboarding.allSet.tour", window)
             try await window.wait("Readiness is included") {
                 window.node(DirectionDetailFormat.text("step_of_total", locale: locale, "1", "5")) != nil
             }
@@ -879,6 +879,53 @@ struct DirectionFirstRunETests {
         }
     }
 
+    @Test func summaryOpensTodayOnceWithoutRequiringTheTour() async throws {
+        let rig = await ready()
+        let model = rig.screens.onboarding
+        let owner = AccountBinding(rig.env)
+        model.finishFromDirectionSummary(owner: owner)
+        #expect(model.isFirstRun)
+        try await rig.withWindow(DirectionLiveRoot().environment(\.locale, locale)) { window in
+            try await press("onboarding.allSet.openToday", window)
+            try await window.wait("Today") { !model.isFirstRun && rig.state.selectedTab == .today }
+            #expect(model.directionIntroPage == nil)
+            rig.state.selectedTab = .sleep
+            model.finishFromDirectionSummary(owner: owner)
+            #expect(rig.state.selectedTab == .sleep)
+        }
+    }
+
+    @Test func deselectingEveryServedNotificationSkipsTheSystemPrompt() async throws {
+        let rig = await ready(push: true)
+        let notifier = try #require(rig.env.notifier as? MockNotifier)
+        let preferences = rig.screens.profileNotifications
+        try await rig.withWindow(DirectionLiveRoot().environment(\.locale, locale)) { window in
+            for category in preferences.switchCategories where preferences.isOn(category) {
+                try await press("notifications.category." + category.rawValue, window)
+                await Task.yield()
+            }
+            try await press("notifications.continue", window)
+            try await window.wait("Summary") { rig.screens.onboarding.directionMilestone == .allSet }
+            #expect(notifier.authorizationPrompts == 0 && rig.api.count("patchNotifications") == 0)
+        }
+    }
+
+    @Test func editedNotificationsAreConfirmedBeforeTheSystemPrompt() async throws {
+        let rig = await ready(push: true)
+        let notifier = try #require(rig.env.notifier as? MockNotifier)
+        rig.api.faults["patchNotifications"] = .init(.status(429, retryAfter: nil))
+        try await rig.withWindow(DirectionLiveRoot().environment(\.locale, locale)) { window in
+            try await press("notifications.category.MORNING_SCORE", window)
+            try await press("notifications.continue", window)
+            try await window.wait("Refused edit") { rig.screens.profileNotifications.draftFailure != nil }
+            #expect(notifier.authorizationPrompts == 0)
+            rig.api.faults["patchNotifications"] = nil
+            try await press("notifications.continue", window)
+            try await window.wait("Accepted edit") { notifier.authorizationPrompts == 1 }
+            #expect(!rig.api.prefs.isOn(.morningScore))
+        }
+    }
+
     @Test func notificationsSkipWorks() async throws {
         let rig = await ready(push: true)
         let notifier = try #require(rig.env.notifier as? MockNotifier)
@@ -895,8 +942,9 @@ struct DirectionFirstRunETests {
         try await rig.withWindow(DirectionLiveRoot().environment(\.locale, locale).environment(\.timeZone, zone)) { window in
             #expect(notifier.authorizationPrompts == 0)
             try await press("health.notNow", window)
-            let date = now.formatted(Date.FormatStyle(locale: locale, timeZone: zone).weekday(.wide).day().month(.wide))
-            try await window.wait("Device date") { window.node(date) != nil }
+            try await window.wait("Category selection") {
+                window.nodes().contains { $0.identifier == "notifications.category.MORNING_SCORE" }
+            }
             #expect(notifier.authorizationPrompts == 0)
             try await press("notifications.continue", window)
             try await window.wait("Allow") { notifier.authorizationPrompts == 1 && !rig.screens.push.showsPrimer }

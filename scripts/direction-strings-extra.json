@@ -3351,6 +3351,434 @@
     "score_weekly": {
       "en": "Weekly training load",
       "de": "Wöchentliche Trainingsbelastung"
+    },
+    "dawn_route_active": {
+      "en": "Only during your activity",
+      "de": "Nur während der Aktivität"
+    },
+    "dawn_route_start": {
+      "en": "Location is only requested when you start recording a GPS workout.",
+      "de": "RYFT fragt erst beim Start einer GPS-Aufzeichnung nach deinem Standort."
+    },
+    "dawn_route_control": {
+      "en": "You choose",
+      "de": "Du hast die Wahl"
+    },
+    "dawn_route_optional": {
+      "en": "You can still train without location. No route will be recorded.",
+      "de": "Ohne Standort kannst du weiter trainieren. Die Route bleibt dann leer."
+    },
+    "dawn_route_summary": {
+      "en": "Only for workouts you start with GPS",
+      "de": "Nur bei selbst gestarteten GPS-Aktivitäten"
+    },
+    "dawn_route_label": {
+      "en": "Location",
+      "de": "Standort"
+    },
+    "dawn_summary_goal": {
+      "en": "Your goal",
+      "de": "Dein Ziel"
+    },
+    "dawn_summary_device": {
+      "en": "Data source",
+      "de": "Datenquelle"
+    },
+    "dawn_summary_later": {
+      "en": "Connect later",
+      "de": "Später verbinden"
+    },
+    "dawn_summary_wait": {
+      "en": "Waiting for data",
+      "de": "Warten auf Daten"
+    },
+    "dawn_summary_records": {
+      "en": "Data received",
+      "de": "Daten empfangen"
+    },
+    "dawn_summary_push": {
+      "en": "Notifications",
+      "de": "Mitteilungen"
+    },
+    "dawn_summary_allowed": {
+      "en": "Allowed in iOS",
+      "de": "In iOS erlaubt"
+    },
+    "dawn_summary_off": {
+      "en": "Off",
+      "de": "Aus"
+    },
+    "dawn_summary_intro": {
+      "en": "Take the tour",
+      "de": "Rundgang starten"
+    },
+    "dawn_summary_next": {
+      "en": "What happens next",
+      "de": "So geht es weiter"
+    },
+    "dawn_push_example": {
+      "en": "Example",
+      "de": "Beispiel"
+    },
+    "dawn_push_morning": {
+      "en": "Your daily overview is ready.",
+      "de": "Dein Tagesüberblick ist bereit."
+    },
+    "dawn_push_intro": {
+      "en": "Choose which notifications you want. You can change them later in Profile.",
+      "de": "Wähle deine Mitteilungen. Du kannst sie später im Profil ändern."
+    },
+    "dawn_push_failed": {
+      "en": "Check your notification preferences in Profile or try again.",
+      "de": "Prüfe deine Mitteilungen im Profil oder versuche es erneut."
+    },
+    "dawn_xp_title": {
+      "en": "How %@\nlevels up.",
+      "de": "So steigt %@\nein Level auf."
+    },
+    "dawn_xp_description": {
+      "en": "Reach daily goals to earn experience points (XP). When the bar fills up, your companion levels up.",
+      "de": "Für erreichte Tagesziele sammelst du Erfahrungspunkte (XP). Ist der Balken voll, steigt dein Begleiter ein Level auf."
+    },
+    "dawn_xp_example": {
+      "en": "Example · Level %lld",
+      "de": "Beispiel · Level %lld"
+    },
+    "dawn_xp_level": {
+      "en": "%1$@ · Level %2$lld",
+      "de": "%1$@ · Level %2$lld"
+    },
+    "dawn_xp_points": {
+      "en": "%lld XP",
+      "de": "%lld XP"
+    },
+    "dawn_xp_next": {
+      "en": "10 XP to level 10",
+      "de": "Noch 10 XP bis Level 10"
+    },
+    "dawn_xp_earned": {
+      "en": "Goal reached! +10 XP",
+      "de": "Ziel erreicht! +10 XP"
+    },
+    "dawn_xp_success": {
+      "en": "Level up! New look unlocked.",
+      "de": "Level geschafft! Neuer Look freigeschaltet."
+    },
+    "dawn_xp_announcement": {
+      "en": "Example complete. %@ earned 10 XP and reached level 10 with 500 XP. New look unlocked.",
+      "de": "Beispiel geschafft. %@ hat 10 XP gesammelt und mit 500 XP Level 10 erreicht. Neuer Look freigeschaltet."
+    },
+    "dawn_xp_fit": {
+      "en": "Meet your movement goal",
+      "de": "Bewegungsziel erreichen"
+    },
+    "dawn_xp_sleep": {
+      "en": "Finish your evening routine",
+      "de": "Abendroutine abschließen"
+    },
+    "dawn_xp_strength": {
+      "en": "Finish a workout",
+      "de": "Training abschließen"
+    },
+    "dawn_xp_recovery": {
+      "en": "Take your planned rest day",
+      "de": "Geplanten Ruhetag einhalten"
+    },
+    "dawn_xp_try": {
+      "en": "Tap to try it",
+      "de": "Antippen und ausprobieren"
+    },
+    "dawn_xp_bonus": {
+      "en": "+10 XP",
+      "de": "+10 XP"
+    },
+    "dawn_xp_repeat": {
+      "en": "Repeat example",
+      "de": "Beispiel wiederholen"
+    },
+    "dawn_xp_note": {
+      "en": "Just an example. You’ll start at level 1.",
+      "de": "Nur ein Beispiel. Ihr startet auf Level 1."
+    },
+    "dawn_xp_stages": {
+      "en": "See all stages",
+      "de": "Alle Entwicklungsstufen ansehen"
+    },
+    "dawn_xp_signup": {
+      "en": "Go straight to sign-up",
+      "de": "Direkt zur Registrierung"
+    },
+    "dawn_stages_title": {
+      "en": "Grow together.",
+      "de": "Ihr wachst\nzusammen."
+    },
+    "dawn_stages_description": {
+      "en": "Your companion gets a new look at levels 5, 10, 20 and 30. See how %@ grows.",
+      "de": "Auf Level 5, 10, 20 und 30 verändert sich der Look. Schau dir an, wie sich %@ entwickelt."
+    },
+    "dawn_stages_level": {
+      "en": "Lvl. %lld",
+      "de": "Lvl. %lld"
+    },
+    "dawn_stages_form": {
+      "en": "Level %1$lld · %2$@",
+      "de": "Level %1$lld · %2$@"
+    },
+    "dawn_stages_note": {
+      "en": "Preview · You’ll start at level 1.",
+      "de": "Vorschau · Ihr startet auf Level 1."
+    },
+    "dawn_stages_goal": {
+      "en": "Your first daily goal",
+      "de": "Dein erstes Tagesziel"
+    },
+    "dawn_stages_fit": {
+      "en": "Take a 10-minute walk",
+      "de": "10 Minuten spazieren gehen"
+    },
+    "dawn_stages_sleep": {
+      "en": "Set a bedtime",
+      "de": "Eine Schlafenszeit festlegen"
+    },
+    "dawn_stages_strength": {
+      "en": "Plan your first workout",
+      "de": "Dein erstes Training planen"
+    },
+    "dawn_stages_recovery": {
+      "en": "Breathe mindfully for one minute",
+      "de": "Eine Minute bewusst atmen"
+    },
+    "dawn_stages_signup": {
+      "en": "Continue to sign-up",
+      "de": "Weiter zur Registrierung"
+    },
+    "dawn_stages_change": {
+      "en": "Change companion",
+      "de": "Begleiter ändern"
+    },
+    "dawn_back": {
+      "en": "Back",
+      "de": "Zurück"
+    },
+    "dawn_step": {
+      "en": "Step %1$lld of %2$lld",
+      "de": "Schritt %1$lld von %2$lld"
+    },
+    "dawn_welcome": {
+      "en": "Who’s joining you?",
+      "de": "Wer begleitet dich?"
+    },
+    "dawn_login": {
+      "en": "Sign in",
+      "de": "Anmelden"
+    },
+    "dawn_pause": {
+      "en": "Pause automatic switching",
+      "de": "Automatischen Wechsel pausieren"
+    },
+    "dawn_resume": {
+      "en": "Resume automatic switching",
+      "de": "Automatischen Wechsel fortsetzen"
+    },
+    "dawn_start": {
+      "en": "Start with %@",
+      "de": "Mit %@ starten"
+    },
+    "dawn_skip": {
+      "en": "Continue without a companion",
+      "de": "Ohne Begleiter weiter"
+    },
+    "dawn_zip": {
+      "en": "Run · Level 1",
+      "de": "Laufrunde · Level 1"
+    },
+    "dawn_pli": {
+      "en": "Water break · Level 1",
+      "de": "Trinkpause · Level 1"
+    },
+    "dawn_loop": {
+      "en": "Jump rope · Level 1",
+      "de": "Seilspringen · Level 1"
+    },
+    "dawn_bloc": {
+      "en": "Strength training · Level 1",
+      "de": "Krafttraining · Level 1"
+    },
+    "dawn_moa": {
+      "en": "Coffee break · Level 1",
+      "de": "Kaffeepause · Level 1"
+    },
+    "dawn_pip": {
+      "en": "Daily review · Level 1",
+      "de": "Tagesrückblick · Level 1"
+    },
+    "dawn_quote_zip": {
+      "en": "I’ll get you moving. A walk around the block counts too.",
+      "de": "Ich bringe dich in Bewegung. Eine Runde um den Block zählt auch."
+    },
+    "dawn_quote_pli": {
+      "en": "I’ll remind you to drink water. You can keep your coffee.",
+      "de": "Ich erinnere dich ans Trinken. Deinen Kaffee lasse ich dir."
+    },
+    "dawn_quote_loop": {
+      "en": "I’ll keep going with you, even if today’s lap is shorter.",
+      "de": "Ich bleibe mit dir dran. Auch wenn die Runde heute kürzer wird."
+    },
+    "dawn_quote_bloc": {
+      "en": "I’ll count your sets. I take your breaks just as seriously.",
+      "de": "Ich zähle deine Sätze. Die Pausen nehme ich genauso ernst."
+    },
+    "dawn_quote_moa": {
+      "en": "I’ll help you slow down. It’s fine to do a little less today.",
+      "de": "Ich helfe dir, runterzukommen. Heute darf auch mal weniger sein."
+    },
+    "dawn_quote_pip": {
+      "en": "I’ll celebrate the little wins with you. Even the first step.",
+      "de": "Ich feiere mit dir die kleinen Erfolge. Auch den ersten Schritt."
+    },
+    "dawn_goal_title": {
+      "en": "What’s your next goal?",
+      "de": "Was ist dein nächstes Ziel?"
+    },
+    "dawn_goal_week": {
+      "en": "YOUR WEEK",
+      "de": "DEINE WOCHE"
+    },
+    "dawn_goal_fit": {
+      "en": "Get fitter",
+      "de": "Fitter werden"
+    },
+    "dawn_goal_sleep": {
+      "en": "Sleep better",
+      "de": "Besser schlafen"
+    },
+    "dawn_goal_strength": {
+      "en": "Build strength",
+      "de": "Kraft aufbauen"
+    },
+    "dawn_goal_recovery": {
+      "en": "Recover more",
+      "de": "Mich mehr erholen"
+    },
+    "dawn_value_fit": {
+      "en": "3 active days",
+      "de": "3 aktive Tage"
+    },
+    "dawn_value_sleep": {
+      "en": "7 h 45 min",
+      "de": "7 h 45 min"
+    },
+    "dawn_value_strength": {
+      "en": "2 workouts",
+      "de": "2 Trainings"
+    },
+    "dawn_value_recovery": {
+      "en": "82%",
+      "de": "82 %"
+    },
+    "dawn_unit_fit": {
+      "en": "Activity · Example",
+      "de": "Bewegung · Beispiel"
+    },
+    "dawn_unit_sleep": {
+      "en": "Sleep per night · Example",
+      "de": "Schlaf pro Nacht · Beispiel"
+    },
+    "dawn_unit_strength": {
+      "en": "Strength · Example",
+      "de": "Kraft · Beispiel"
+    },
+    "dawn_unit_recovery": {
+      "en": "Recovery · Example",
+      "de": "Erholung · Beispiel"
+    },
+    "dawn_goal_next": {
+      "en": "Continue with %@",
+      "de": "Weiter mit %@"
+    },
+    "dawn_goal_continue": {
+      "en": "Continue",
+      "de": "Weiter"
+    },
+    "dawn_goal_later": {
+      "en": "Decide later",
+      "de": "Später entscheiden"
+    },
+    "dawn_goal_hint": {
+      "en": "You can change your goal anytime.",
+      "de": "Du kannst dein Ziel jederzeit ändern."
+    },
+    "dawn_goal_combined": {
+      "en": "Saved as Sleep & recovery in your profile.",
+      "de": "Im Profil als Schlaf & Erholung gespeichert."
+    },
+    "dawn_signup_title": {
+      "en": "Get started\nwith %@.",
+      "de": "Dein Start\nmit %@."
+    },
+    "dawn_signup_ryft": {
+      "en": "Get started\nwith RYFT.",
+      "de": "Dein Start\nmit RYFT."
+    },
+    "dawn_signup_detail": {
+      "en": "Create an account to save your progress.",
+      "de": "Erstelle dein Konto, um deinen Fortschritt zu sichern."
+    },
+    "dawn_login_title": {
+      "en": "Welcome\nback.",
+      "de": "Willkommen\nzurück."
+    },
+    "dawn_login_detail": {
+      "en": "Sign in with your existing account.",
+      "de": "Melde dich mit deinem bisherigen Konto an."
+    },
+    "dawn_signup_choice": {
+      "en": "You control what you share.",
+      "de": "Du bestimmst die Freigaben."
+    },
+    "dawn_signup_access": {
+      "en": "Next, you’ll decide which data to share.",
+      "de": "Du entscheidest im nächsten Schritt, welche Daten du teilen möchtest."
+    },
+    "dawn_login_access": {
+      "en": "You can review your permissions in your profile.",
+      "de": "Du kannst deine Freigaben im Profil prüfen."
+    },
+    "dawn_signup_preview": {
+      "en": "%@ is a preview. Your companion and example XP won’t sync with your account.",
+      "de": "%@ ist eine Vorschau. Begleiter und Beispiel-XP werden nicht mit deinem Konto synchronisiert."
+    },
+    "dawn_signup_switch": {
+      "en": "Already have an account? Sign in",
+      "de": "Schon dabei? Anmelden"
+    },
+    "dawn_login_switch": {
+      "en": "New to RYFT? Get started",
+      "de": "Neu bei RYFT? Loslegen"
+    },
+    "dawn_other_devices": {
+      "en": "Oura, Polar or other",
+      "de": "Oura, Polar oder andere"
+    },
+    "dawn_push_morning_score": {
+      "en": "Morning summary",
+      "de": "Morgenübersicht"
+    },
+    "dawn_push_session_scored": {
+      "en": "Workout summary",
+      "de": "Trainingsübersicht"
+    },
+    "dawn_push_pr": {
+      "en": "Records",
+      "de": "Rekorde"
+    },
+    "dawn_push_sync_stale": {
+      "en": "No new data",
+      "de": "Keine neuen Daten"
+    },
+    "dawn_push_coach_guardrail": {
+      "en": "Plan changes",
+      "de": "Planänderungen"
     }
   }
 }

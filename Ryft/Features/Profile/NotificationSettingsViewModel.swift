@@ -233,6 +233,24 @@ final class NotificationSettingsViewModel {
     func isOn(_ category: NotificationCategory) -> Bool { prefs.isOn(category) }
 
     /// Only a category the last `GET /v1/me` listed is sent: one the server didn't list would be refused (`422`).
+    /// The primer edits only switches the account actually serves. Do not start a system prompt
+    /// on the strength of a pending, refused or stale preference change.
+    func applyPrimer(_ edits: [NotificationCategory: Bool]) async -> Bool {
+        let binding = AccountBinding(state.env)
+        guard !saving, showsSwitches, state.user != nil, state.env.flags.newest(.pushEnabled),
+              edits.keys.allSatisfy({ switchCategories.contains($0) }) else { return false }
+        let changes = edits.filter { isOn($0.key) != $0.value }
+        if !changes.isEmpty {
+            let fields = Dictionary(uniqueKeysWithValues: changes.map { ($0.key.rawValue, $0.value) })
+            await save(NotificationPatch(categories: fields))
+        }
+        let fields = Set(switchCategories.map { ProfileChange.Field.category($0.rawValue) })
+        guard binding.isCurrent(in: state.env), !state.env.auth.isLeaving, !state.env.auth.isDeletingAccount,
+              showsSwitches, state.env.flags.newest(.pushEnabled), !outbox.pending.contains(where: { fields.contains($0.field) })
+        else { return false }
+        return edits.allSatisfy { switchCategories.contains($0.key) && confirmed.isOn($0.key) == $0.value }
+    }
+
     func set(_ category: NotificationCategory, on: Bool) async {
         guard shownCategories.contains(category) else { return }
         await save(NotificationPatch(categories: [category.rawValue: on]))

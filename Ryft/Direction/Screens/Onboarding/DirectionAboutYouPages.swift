@@ -106,14 +106,17 @@ struct DirectionAboutYouConsentText: View {
 /// Continue moves on.
 struct DirectionSexChoices: View {
     let input: DirectionAboutYouSex
-    /// The cards rise in, top to bottom, once the page is on screen.
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The cards rise in once the page is on screen.
     let shown: Bool
     @Environment(\.locale) private var locale
 
     var body: some View {
         let options = input.options
         let count = options.count + (input.canClear ? 1 : 0)
-        VStack(spacing: DirectionAboutYouMetrics.sexGap) {
+        let gap = DirectionAboutYouMetrics.sexGap
+        let columns = Array(repeating: GridItem(.flexible(), spacing: gap), count: typeSize >= .xLarge ? 1 : 2)
+        LazyVGrid(columns: columns, spacing: gap) {
             ForEach(options.indices, id: \.self) { index in
                 let option = options[index]
                 DirectionChoiceCard(title: option.label, selected: option.id == input.selection,

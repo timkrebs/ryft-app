@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 /// The landscape supplies the ground shadow and the sky. A single clock drives both layers.
@@ -97,6 +96,7 @@ extension CompanionDrawing {
     }
 }
 
+#if DEBUG
 #Preview("Panorama figures") {
     VStack {
         ForEach(CompanionPose.day, id: \.rawValue) { pose in
