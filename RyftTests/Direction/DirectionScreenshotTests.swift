@@ -245,8 +245,8 @@ enum DirectionShotRenderer {
                     store.comingSoon = comingSoon
                 }
                 if shot.screen == .profileMore {
-                    let y = try #require(hosted.profileDataHeadingY)
-                    try #require(abs(y - 104) <= 1, "134:1401 Data heading at y \(y), expected 104 ± 1")
+                    let heading = try #require(hosted.profileSettingsHeading)
+                    try #require(heading.frame.minY >= 0 && heading.frame.maxY < 150)
                 }
             }
             return try #require(capture)

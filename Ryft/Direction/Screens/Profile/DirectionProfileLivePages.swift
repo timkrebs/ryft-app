@@ -31,6 +31,7 @@ struct DirectionProfileNotifications {
     }
 
     let categories: [Category]
+    let quietHours: ProfileQuietHoursInput?
     let windDown: DirectionProfileReminder?
     let saving: Bool
     let permission: DirectionProfileAction?
@@ -96,6 +97,14 @@ struct DirectionProfileLivePages {
     let bodyNote: String?
     let goals: [DirectionProfileEdit.Option]
     let goalSelection: String?
+    let confirmedGoalID: String?
+
+    /// A selected radio row can still be a failed, queued, or pending draft.
+    func acknowledgedGoal(_ requested: String?) -> String? {
+        guard let requested, !goalSaving, goalFailure == nil, requested == goalSelection,
+              requested == confirmedGoalID else { return nil }
+        return requested
+    }
     let goalSaving: Bool
     let goalFailure: String?
     let retryGoal: DirectionProfileAction?
@@ -185,15 +194,30 @@ extension DirectionProfilePage {
             goalIntro
             VStack(spacing: metrics.textInset) {
                 ForEach(Array(live.goals.enumerated()), id: \.element.id) { index, goal in
-                    DirectionSelectRow(text: goal.title, kind: .radio, selected: live.goalSelection == goal.id) { live.selectGoal(goal.id) }
-                        .disabled(live.goalSaving)
-                        .accessibilityIdentifier("direction.profile.goal." + goal.id)
-                        .directionStaggeredAppear(index: index, count: live.goals.count, active: optionsShown)
+                    DirectionSelectRow(text: goal.title, kind: .radio, selected: live.goalSelection == goal.id) {
+                        guard live.isCurrentAccount(), !live.goalSaving else { return }
+                        requestedGoalID = goal.id
+                        live.selectGoal(goal.id)
+                    }
+                    .disabled(live.goalSaving)
+                    .accessibilityIdentifier("direction.profile.goal." + goal.id)
+                    .directionStaggeredAppear(index: index, count: live.goals.count, active: optionsShown)
                 }
-                profileError(live.goalFailure, retry: live.retryGoal)
+                profileError(live.goalFailure, retry: live.retryGoal.map { retry in
+                    DirectionProfileAction(title: retry.title, disabled: retry.disabled) {
+                        guard live.isCurrentAccount(), !live.goalSaving else { return }
+                        requestedGoalID = live.goalSelection
+                        retry.run()
+                    }
+                })
             }
             .padding(.horizontal, DirectionSpacing.controlPadding - DirectionSpacing.cardPadding)
         }
+        .onChange(of: live.acknowledgedGoal(requestedGoalID)) { _, acknowledged in
+            guard let acknowledged, acknowledged == requestedGoalID, live.isCurrentAccount() else { return }
+            finishGoalSelection()
+        }
+        .onDisappear { requestedGoalID = nil }
     }
 
     private func liveAccount(_ live: DirectionProfileLivePages) -> some View {
@@ -293,6 +317,9 @@ extension DirectionProfilePage {
                     }
                 }
             }
+            if let quiet = notifications.quietHours {
+                ProfileQuietHours(input: quiet, saving: notifications.saving)
+            }
             if let permission = notifications.permission {
                 group { actionRow(permission, id: "notificationsPermission") }
             }
@@ -315,7 +342,8 @@ extension DirectionProfilePage {
 
     private func windDownRow(_ reminder: DirectionProfileReminder) -> some View {
         liveToggle(Text("wind_down_reminder", tableName: "Direction"),
-                   detail: DirectionDetailFormat.text("minutes_before_bedtime", locale: locale, DirectionDetailFormat.integer(reminder.minutes, locale: locale)),
+                   detail: DirectionDetailFormat.text("minutes_before_bedtime", locale: locale,
+                                                      DirectionDetailFormat.integer(reminder.minutes, locale: locale)),
                    binding: Binding(get: { reminder.isOn }, set: { on in
                        guard !savingWindDown else { return }
                        savingWindDown = true
@@ -432,6 +460,7 @@ extension DirectionProfilePage {
         DirectionSettingsRow(text: action.title, subtitle: detail.map { DirectionDetailFormat.text($0, locale: locale) },
                              formattedValue: value, accessory: .chevron(action.run))
             .disabled(action.disabled)
+            .id(id).accessibilityFocused($focusedAction, equals: id)
             .accessibilityIdentifier("direction.profile." + id)
     }
 

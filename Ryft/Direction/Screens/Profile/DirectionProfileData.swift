@@ -11,7 +11,8 @@ enum DirectionProfileRoute: String, Hashable {
     case devices = "devices_and_sync", appleHealth = "apple_health", privacy = "privacy_and_data", whatsNew = "what_s_new"
     case scores = "how_ryft_scores", help = "help_and_feedback", legal = "privacy_policy", advanced
 
-    var title: LocalizedStringKey { .init(rawValue) }
+    var titleKey: String { ProfileSearchID(route: self)?.profileTitleKey ?? rawValue }
+    var title: LocalizedStringKey { .init(titleKey) }
 }
 
 enum DirectionProfileGoal: String, CaseIterable {
@@ -158,6 +159,9 @@ struct DirectionProfileData {
     let prototype: DirectionProfilePrototypeDetails?
     var version: Double { prototype?.version ?? .zero }
     let name: String
+    let firstName: String?
+    let goalTitle: String?
+    let week: ProfileWeekData
     let initials: String
     let syncSources: String
     let email: String?
@@ -168,7 +172,11 @@ struct DirectionProfileData {
          legal: [DirectionProfileItem], features: [DirectionFeature], birthYear: Int?, weight: Double?, heartRate: Int?, sleepNeed: Int?, reminder: Int,
          windDownMinutes: Int, syncTime: Int?, sourceCount: Int64, prototype: DirectionProfilePrototypeDetails? = nil,
          name: String, initials: String, syncSources: String,
-         email: String?, timeZone: String?, signInProviders: String?) {
+         email: String?, timeZone: String?, signInProviders: String?, firstName: String? = nil,
+         goalTitle: String? = nil, week: ProfileWeekData = .init()) {
+        self.firstName = firstName
+        self.goalTitle = goalTitle
+        self.week = week
         self.you = you
         self.general = general
         self.data = data
@@ -199,8 +207,8 @@ struct DirectionProfileData {
             : DirectionDetailFormat.text("synced_time_and_sources", time, syncSources)
     }
 
-    var lastSync: String? {
-        syncTime.map { DirectionDetailFormat.text("last_sync_time_and_sources", DirectionDetailFormat.clock(minutes: $0), sourceCount) }
+    func lastSync(locale: Locale) -> String? {
+        syncTime.map { DirectionDetailFormat.text("last_sync_time_and_sources", locale: locale, DirectionDetailFormat.clock(minutes: $0), sourceCount) }
     }
 }
 
