@@ -35,11 +35,11 @@ struct PantryChat: View {
                                 response(message.text)
                             }
                         }
-                        .transition(message.id == flow.messages.last?.id ? arrival(message.user ? 0.30 : 0.32) : .identity)
+                        .transition(message.id == flow.messages.last?.id ? arrival : .identity)
                         .id(message.id)
                     }
                     if let proposal = flow.proposal {
-                        proof(proposal).transition(arrival(0.32)).id("pantry.proof")
+                        proof(proposal).transition(arrival).id("pantry.proof")
                     } else {
                         if flow.step > 0, !flow.accepted || flow.step < 3 {
                             response(summit("pantry_chat_prompt_\(flow.step)"))
@@ -48,7 +48,7 @@ struct PantryChat: View {
                     }
                     Color.clear.frame(height: 1).id("pantry.end").accessibilityHidden(true)
                 }
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.32), value: flow.messages.last?.id)
+                .animation(reduceMotion ? nil : .easeOut(duration: flow.messages.last?.user == true ? 0.30 : 0.32), value: flow.messages.last?.id)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.32), value: flow.proposal != nil)
             }
             .scrollDismissesKeyboard(.interactively)
@@ -104,9 +104,8 @@ struct PantryChat: View {
         }
     }
 
-    private func arrival(_ duration: Double) -> AnyTransition {
-        reduceMotion ? .identity : .asymmetric(insertion: .opacity.combined(with: .offset(y: 7))
-            .animation(reduceMotion ? nil : .easeOut(duration: duration)), removal: .identity)
+    private var arrival: AnyTransition {
+        reduceMotion ? .identity : .asymmetric(insertion: .opacity.combined(with: .offset(y: 7)), removal: .identity)
     }
 
     private var welcome: some View {
@@ -248,6 +247,6 @@ struct PantryComposer: View {
         PantryChat(model: model)
         PantryComposer(model: model)
     }
-    .padding(.horizontal, 14).background(DirectionColor.cloud).preferredColorScheme(.light)
+    .padding(.horizontal, 14).background(DirectionColor.cloud).directionPresented()
 }
 #endif

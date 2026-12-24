@@ -62,7 +62,7 @@ struct SummitReview: View {
                     .accessibilityIdentifier("summit.review.previous")
                 }
                 let showFifth = chapter == 2 && (plan.shortened || model.race.active != nil)
-                SummitButton(title: showFifth ? summit("summit_plan_show5") : summit("summit_plan_next_\(chapter)")) {
+                SummitButton(title: showFifth ? summit("summit_plan_show_fifth") : summit("summit_plan_next_\(chapter)")) {
                     if chapter == 2 && model.race.active != nil {
                         model.race.week = 5
                         model.race.begin()

@@ -150,6 +150,6 @@ struct PantryChatFields: View {
     let flow = PantryFlow()
     flow.step = 1
     return ScrollView { PantryChatFields(flow: flow).padding(14) }
-        .background(DirectionColor.cloud).preferredColorScheme(.light)
+        .background(DirectionColor.cloud).directionPresented()
 }
 #endif

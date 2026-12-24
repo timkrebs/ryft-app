@@ -16,8 +16,8 @@ extension RaceDraft {
 
     static func distanceLabel(_ index: Int) -> String {
         switch index {
-        case 0: summit("race_goal_5k")
-        case 1: summit("race_goal_10k")
+        case 0: summit("race_goal_five_km")
+        case 1: summit("race_goal_ten_km")
         case 2: summit("race_goal_half")
         default: summit("race_goal_distance")
         }

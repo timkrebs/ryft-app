@@ -161,6 +161,6 @@ struct RaceTalkView: View {
     model.race.jump(1)
     model.race.jump(2)
     model.race.ask(summit("race_talk_chip_6"))
-    return RaceTalkView(model: model).directionPresented().preferredColorScheme(.light)
+    return RaceTalkView(model: model).directionPresented()
 }
 #endif

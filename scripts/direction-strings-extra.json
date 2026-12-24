@@ -3540,7 +3540,7 @@
       "en": "Adjust week 5",
       "de": "Woche 5 anpassen"
     },
-    "summit_plan_show5": {
+    "summit_plan_show_fifth": {
       "en": "View week 5",
       "de": "Woche 5 ansehen"
     },
@@ -4548,11 +4548,11 @@
       "en": "%1$@ · %2$@",
       "de": "%1$@ · %2$@"
     },
-    "race_goal_5k": {
+    "race_goal_five_km": {
       "en": "5 km",
       "de": "5 km"
     },
-    "race_goal_10k": {
+    "race_goal_ten_km": {
       "en": "10 km",
       "de": "10 km"
     },
