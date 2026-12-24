@@ -1,5 +1,69 @@
 {
   "strings": {
+    "panorama_morning": {
+      "en": "An easy start",
+      "de": "Ein lockerer Start"
+    },
+    "panorama_move": {
+      "en": "Time for a stretch?",
+      "de": "Einmal strecken?"
+    },
+    "panorama_move_hint": {
+      "en": "If it feels good today.",
+      "de": "Wenn es dir guttut."
+    },
+    "panorama_water": {
+      "en": "Water break?",
+      "de": "Kurze Trinkpause?"
+    },
+    "panorama_water_hint": {
+      "en": "A moment for yourself.",
+      "de": "Ein Moment für dich."
+    },
+    "panorama_active": {
+      "en": "Workout in progress",
+      "de": "Training läuft"
+    },
+    "panorama_resume": {
+      "en": "Open workout",
+      "de": "Training öffnen"
+    },
+    "panorama_afternoon": {
+      "en": "Your afternoon",
+      "de": "Dein Nachmittag"
+    },
+    "panorama_load": {
+      "en": "View strain",
+      "de": "Belastung ansehen"
+    },
+    "panorama_night": {
+      "en": "Good night",
+      "de": "Gute Nacht"
+    },
+    "panorama_unwind": {
+      "en": "Time to wind down.",
+      "de": "Zeit zur Ruhe zu kommen."
+    },
+    "panorama_bedtime": {
+      "en": "Sleep schedule",
+      "de": "Schlafplanung"
+    },
+    "panorama_evening": {
+      "en": "Your day in review",
+      "de": "Dein Tagesrückblick"
+    },
+    "panorama_clock": {
+      "en": "Local time",
+      "de": "Ortszeit"
+    },
+    "panorama_play": {
+      "en": "Play day",
+      "de": "Tag abspielen"
+    },
+    "panorama_interrupted": {
+      "en": "Important message",
+      "de": "Wichtiger Hinweis"
+    },
     "signal_average": {
       "en": "vs. %@-day avg.",
       "de": "vs. %@-Tage-Ø"

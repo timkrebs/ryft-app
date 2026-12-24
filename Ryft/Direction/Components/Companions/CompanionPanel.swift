@@ -94,53 +94,9 @@ struct CompanionPanel: View {
     }
 }
 
-struct CompanionBrief: View {
-    @Binding var sample: CompanionSample
-    let subtitle: String
-    let details: () -> Void
-    let action: () -> Void
-
-    @Environment(\.locale) private var locale
-    @Environment(\.dynamicTypeSize) private var size
-
-    var body: some View {
-        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
-        DirectionCard {
-            layout {
-                if let kind = sample.kind {
-                    Button(action: details) {
-                        VStack(spacing: 0) {
-                            CompanionFigure(kind: kind, level: sample.level).frame(width: 72)
-                            Text(String(DirectionDetailFormat.text("companion_progress", locale: locale, sample.level)))
-                                .directionText(.captionStrong)
-                        }
-                    }
-                    .accessibilityLabel(Text(String(kind.name + ", " + DirectionDetailFormat.text("companion_progress", locale: locale, sample.level))))
-                    .accessibilityIdentifier("companion.details")
-                }
-                Button(action: action) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("morning_briefing", tableName: "Direction").directionText(.cardTitle)
-                        Text(String(subtitle)).directionText(.bodyM)
-                        Text("companion_review", tableName: "Direction").underline().directionText(.labelStrong)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: DirectionHeight.hitArea, alignment: .leading)
-                }.accessibilityIdentifier("direction.today.briefing")
-            }
-            .buttonStyle(DirectionPressStyle())
-            .padding(DirectionSpacing.cardPadding)
-        }
-    }
-}
-
 #Preview("Profile") {
     @Previewable @State var sample = CompanionSample(kind: .moa, mode: .illustrated)
     CompanionPanel(sample: $sample).directionPresented()
 }
 
-#Preview("Today") {
-    @Previewable @State var sample = CompanionSample(kind: .pli, mode: .illustrated)
-    CompanionBrief(sample: $sample, subtitle: "Your morning briefing", details: {}, action: {})
-        .padding().background(DirectionColor.cloud).directionPresented()
-}
 #endif
