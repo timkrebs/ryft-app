@@ -243,13 +243,17 @@ struct DirectionTodayCheckInOfferTests {
         #expect(pages.today.night.ticks.first == DateComponents(hour: 23, minute: 0))
         #expect(pages.today.night.ticks.last == DateComponents(hour: 7, minute: 0))
         #expect(pages.sleep.night.duration == length)
-        let hours = DirectionDetailFormat.duration(length, locale: Locale(identifier: "en"))
+        let locale = Locale(identifier: "en")
+        let hours = DirectionDetailFormat.activityDuration(length, locale: locale)
+        let interval = DirectionDetailFormat.text("night_window", locale: locale, "23:00", "07:00")
         var route: DirectionRoute?
         try await HostedWindow.run(width: 393, height: 852, today(pages, reads: reads) { route = $0 }) { window in
             try await window.wait("Sleep card") { window.nodes().contains { $0.identifier == "direction.today.sleep" } }
             let sleep = try #require(window.nodes().first { $0.identifier == "direction.today.sleep" })
-            // VoiceOver reads the duration as the card's value, as for a tracked night.
-            #expect(sleep.label.contains("Duration") && sleep.value?.contains(hours) == true, "\(sleep.label) · \(sleep.value ?? "")")
+            // The panorama groups the duration and recording window in one VoiceOver label.
+            #expect(sleep.label.contains("Sleep") && sleep.label.contains(hours), "\(sleep.label)")
+            #expect(sleep.label.contains(interval), "\(sleep.label)")
+            #expect(sleep.value?.contains(hours) != true)
             #expect(!sleep.label.contains("No sleep recorded") && !sleep.label.contains("Add sleep"))
             try #require(sleep.activate())
             #expect(route == .sleepDetail)
