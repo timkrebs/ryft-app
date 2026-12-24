@@ -36,12 +36,11 @@ struct DirectionWorkoutSetCard: View {
             .opacity(motion.reduceMotion ? 1 : 1 - abs(entryOffset) / 36)
             .onChange(of: exercise.position) { old, new in
                 guard !motion.shouldReduce(lowPower: lowPower) else { return }
-                var transaction = Transaction(animation: nil)
-                transaction.disablesAnimations = true
-                withTransaction(transaction) { entryOffset = new > old ? 12 : -12 }
+                withTransaction(\.disablesAnimations, true) { entryOffset = new > old ? 12 : -12 }
                 Task { @MainActor in
                     await Task.yield()
-                    withAnimation(DirectionMotion.stateSwap) { entryOffset = 0 }
+                    let reduceMotion = motion.shouldReduce(lowPower: lowPower)
+                    withAnimation(reduceMotion ? nil : DirectionMotion.stateSwap) { entryOffset = 0 }
                 }
             }
         }

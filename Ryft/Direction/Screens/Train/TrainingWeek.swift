@@ -37,7 +37,9 @@ struct TrainingWeek: View {
     @State private var risen = false
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.directionQuietMotion) private var quiet
+    private var reduceMotion: Bool { reduced || quiet }
     private var values: [Int?] { kind.values(data) }
 
     var body: some View {
@@ -84,14 +86,14 @@ struct TrainingWeek: View {
     private func bar(_ index: Int) -> some View {
         let peak = max(1, values.compactMap { $0 }.max() ?? 1)
         let proportion = CGFloat(values[index] ?? 0) / CGFloat(peak)
-        return Button { withAnimation(reduce ? nil : DirectionMotion.select) { selected = index } } label: {
+        return Button { withAnimation(reduceMotion ? nil : DirectionMotion.select) { selected = index } } label: {
             VStack(spacing: 5) {
                 Text(String(values[index].map { DirectionDetailFormat.integer($0, locale: locale) } ?? "—"))
                     .directionText(.captionStrong).lineLimit(1).minimumScaleFactor(0.5)
                 RoundedRectangle(cornerRadius: 7).fill(index == selected ? kind.tint : DirectionColor.scoreTrack)
                     .frame(width: 25, height: max(0, 92 * proportion))
-                    .scaleEffect(y: risen || reduce ? 1 : 0, anchor: .bottom)
-                    .animation(reduce ? nil : .easeOut(duration: 0.55), value: risen)
+                    .scaleEffect(y: risen || reduceMotion ? 1 : 0, anchor: .bottom)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.55), value: risen)
                 if data.week.indices.contains(index) {
                     Text(data.week[index], tableName: "Direction").directionText(.captionMedium).underline(index == 6)
                 }

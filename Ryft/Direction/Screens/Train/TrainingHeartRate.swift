@@ -3,7 +3,9 @@ import SwiftUI
 /// A missing sample ends a segment. Only preview callers have a pulse source today.
 struct TrainingHeartRate: View {
     let samples: [Int?]
-    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.directionQuietMotion) private var quiet
+    private var reduceMotion: Bool { reduced || quiet }
     @State private var revealed = false
 
     var body: some View {
@@ -40,8 +42,8 @@ struct TrainingHeartRate: View {
                     }
                 }
                 .frame(height: 74).padding(.horizontal, 5)
-                .mask { Rectangle().scaleEffect(x: revealed || reduce ? 1 : 0, anchor: .leading) }
-                .onAppear { withAnimation(reduce ? nil : .easeInOut(duration: 1.4)) { revealed = true } }
+                .mask { Rectangle().scaleEffect(x: revealed || reduceMotion ? 1 : 0, anchor: .leading) }
+                .onAppear { withAnimation(reduceMotion ? nil : .easeInOut(duration: 1.4)) { revealed = true } }
                 .accessibilityHidden(true)
             }
         }

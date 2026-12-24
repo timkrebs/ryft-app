@@ -22,6 +22,7 @@ struct TrainingRing: View {
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.directionQuietMotion) private var quiet
+    private var reduceMotion: Bool { reduce || quiet }
     @ScaledMetric private var diameter: CGFloat = 102
 
     var body: some View {
@@ -43,10 +44,10 @@ struct TrainingRing: View {
                     Circle().trim(from: 0, to: entered ? fill : 0)
                         .stroke(kind.tint, style: StrokeStyle(lineWidth: 7, lineCap: .round))
                         .rotationEffect(.degrees(-90)).opacity(fill == 0 ? 0 : 1)
-                        .animation(reduce || quiet ? nil : .timingCurve(0.33, 1, 0.67, 1, duration: 1.28)
+                        .animation(reduceMotion ? nil : .timingCurve(0.33, 1, 0.67, 1, duration: 1.28)
                             .delay(active ? 0.30 : 0.12), value: entered)
-                        .animation(reduce || quiet ? nil : DirectionMotion.stateSwap, value: fill)
-                        .id(reduce || quiet)
+                        .animation(reduceMotion ? nil : DirectionMotion.stateSwap, value: fill)
+                        .id(reduceMotion)
                     VStack(spacing: 2) {
                         HStack(alignment: .firstTextBaseline, spacing: 2) {
                             Text(String(amount.map { DirectionDetailFormat.integer($0, locale: locale) } ?? "—"))

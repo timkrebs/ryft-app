@@ -13,7 +13,7 @@ struct TrainingCurve: View {
         return Array(repeating: nil, count: 7 - days.count) + days
     }
     private var tint: Color { DirectionColor.trainingGreen }
-    private var motion: Bool { !quiet && !reduced }
+    private var reduceMotion: Bool { quiet || reduced }
     private func label(_ value: Double?) -> String {
         guard let value else { return "—" }
         return DirectionDetailFormat.decimal(value, locale: locale) + " / 21"
@@ -39,7 +39,7 @@ struct TrainingCurve: View {
                         }
                         Spacer()
                         Text(String(label(selected.map { series[$0] } ?? data.performance)))
-                            .directionText(.titleSection).monospacedDigit().contentTransition(.numericText())
+                            .directionText(.titleSection).monospacedDigit().contentTransition(reduceMotion ? .identity : .numericText())
                         Image(systemName: "chevron.right").imageScale(.small)
                     }
                     .frame(minHeight: 44).contentShape(Rectangle())
@@ -49,7 +49,7 @@ struct TrainingCurve: View {
             HStack(spacing: 0) {
                 ForEach(0..<7, id: \.self) { index in
                     Button {
-                        withAnimation(motion ? DirectionMotion.select : nil) { selected = selected == index ? nil : index }
+                        withAnimation(reduceMotion ? nil : DirectionMotion.select) { selected = selected == index ? nil : index }
                     } label: {
                         VStack {
                             Spacer(minLength: 60)
@@ -67,9 +67,9 @@ struct TrainingCurve: View {
             .background(alignment: .top) {
                 Canvas { context, size in draw(&context, size: size) }
                     .frame(height: 60)
-                    .mask { Rectangle().scaleEffect(x: entered ? 1 : 0, anchor: .leading)
-                        .animation(motion ? .timingCurve(0.33, 1, 0.67, 1, duration: 1.65).delay(0.7) : nil, value: entered)
-                        .id(motion)
+                    .mask { Rectangle().scaleEffect(x: entered || reduceMotion ? 1 : 0, anchor: .leading)
+                        .animation(reduceMotion ? nil : .timingCurve(0.33, 1, 0.67, 1, duration: 1.65).delay(0.7), value: entered)
+                        .id(reduceMotion)
                     }
                     .accessibilityHidden(true)
             }
