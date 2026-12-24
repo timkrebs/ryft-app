@@ -87,13 +87,13 @@ struct DirectionLiveFuelHost: View {
                 model.drink = nil
             }
             .sheet(isPresented: $model.waterPresented) {
-                water(model)
+                water(model).directionPresented().presentedRoot()
             }
             .fullScreenCover(isPresented: modal) {
                 if model.current {
                     destination(model)
                         .interactiveDismissDisabled()
-                        .directionPresented()
+                        .directionPresented().presentedRoot()
                 }
             }
     }
@@ -117,7 +117,6 @@ struct DirectionLiveFuelHost: View {
                           notice: retry == nil ? nil : model.waterNotice(locale: locale), retry: retry) {
                 model.log($0, on: key)
             }
-            .directionPresented()
         } else {
             DirectionUnwiredNotice().onAppear { model.waterPresented = false }
         }
