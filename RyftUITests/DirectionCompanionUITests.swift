@@ -1,0 +1,88 @@
+#if DEBUG
+import XCTest
+
+@MainActor
+final class DirectionCompanionUITests: XCTestCase {
+    private func launch(demo: Bool) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
+        app.launchArguments = ["-RyftDirection", "1", "-RyftCompanions", "-demoMode", demo ? "YES" : "NO",
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-RyftTab", "today",
+                               "-coachMarks.today.done", "YES", "-RyftFlags", "train.enabled,today.my_day,activities.manual,recovery.checkin"]
+        app.launch()
+        return app
+    }
+
+    private func tap(_ id: String, _ app: XCUIApplication) {
+        let button = app.buttons[id].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 24), id)
+        // The glass tab bar's copy can report an unobstructed control as not hittable.
+        // Use the same on-screen touch as the Direction week and training tests.
+        let viewport = app.frame
+        for _ in 0..<4 where !viewport.contains(CGPoint(x: button.frame.midX, y: button.frame.midY)) {
+            if button.frame.midY < viewport.minY { app.swipeDown(velocity: .slow) }
+            else { app.swipeUp(velocity: .slow) }
+        }
+        XCTAssertFalse(button.frame.isEmpty)
+        XCTAssertTrue(viewport.contains(CGPoint(x: button.frame.midX, y: button.frame.midY)), id)
+        button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
+    private func capture(_ name: String) throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("build/Companions")
+        if FileManager.default.fileExists(atPath: folder.path) {
+            try XCUIScreen.main.screenshot().pngRepresentation.write(to: folder.appendingPathComponent(name + ".png"))
+        }
+    }
+
+    func testChoiceAndBypass() throws {
+        let app = launch(demo: false)
+        tap("direction.welcome.getStarted", app)
+        XCTAssertTrue(app.buttons["companion.skip"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["companion.continue"].exists)
+        for id in ["zip", "pli", "loop", "bloc", "pip", "moa"] {
+            tap("companion." + id, app)
+            XCTAssertTrue(app.buttons["companion." + id].isSelected)
+        }
+        try capture("welcome")
+        tap("companion.continue", app)
+        tap("direction.preview.back", app)
+        XCTAssertTrue(app.buttons["companion.moa"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["companion.moa"].isSelected)
+        tap("companion.skip", app)
+        tap("direction.preview.back", app)
+        tap("companion.back", app)
+        tap("direction.welcome.existingAccount", app)
+        XCTAssertTrue(app.buttons["welcome.apple"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["companion.skip"].exists)
+    }
+
+    func testDemoProfileToToday() throws {
+        let app = launch(demo: true)
+        let close = app.buttons["direction.today.welcome.close"]
+        if close.waitForExistence(timeout: 8) { tap("direction.today.welcome.close", app) }
+        tap("direction.profile.avatar", app)
+        tap("companion.profile", app)
+        tap("companion.change", app)
+        tap("companion.pli", app)
+        tap("companion.continue", app)
+        tap("companion.advance", app)
+        XCTAssertTrue(app.staticTexts["companion.unlocked"].waitForExistence(timeout: 10))
+        try capture("level10")
+        tap("companion.change", app)
+        tap("companion.zip", app)
+        tap("companion.continue", app)
+        XCTAssertTrue(app.staticTexts["companion.unlocked"].waitForExistence(timeout: 10))
+        tap("Back", app)
+        tap("Close", app)
+        XCTAssertTrue(app.buttons["companion.details"].waitForExistence(timeout: 15))
+        try capture("today")
+        tap("companion.details", app)
+        tap("companion.mode.textOnly", app)
+        tap("Back", app)
+        XCTAssertTrue(app.buttons["direction.today.briefing"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["companion.details"].exists)
+    }
+}
+#endif

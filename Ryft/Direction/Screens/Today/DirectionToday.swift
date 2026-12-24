@@ -11,6 +11,10 @@ private struct DirectionFocusPress: ButtonStyle {
 
 /// The scroll content of 116:494 and its state variants. The shell owns the scroll view so tabs keep their positions.
 struct DirectionToday: View {
+    #if DEBUG
+    @Environment(\.companionSample) private var companion
+    @State private var companionPresented = false
+    #endif
     static let strainRoute: DirectionRoute = .trainLoad
 
     @Environment(\.locale) private var locale
@@ -136,6 +140,12 @@ struct DirectionToday: View {
             .transaction(value: isVisible) { $0.animation = nil }
             .animation(reduceMotion ? nil : (isVisible ? welcomeAnimation : nil), value: showsWelcome)
         }
+        #if DEBUG
+        // The illustration disappears in Text Only and Off. Keep its editor on the stable page.
+        .sheet(isPresented: $companionPresented) {
+            if let companion { CompanionPanel(sample: companion).directionPresented() }
+        }
+        #endif
     }
 
     @ViewBuilder private var liveBriefing: some View {
@@ -186,7 +196,25 @@ struct DirectionToday: View {
         }
     }
 
-    private var morningBriefing: some View {
+    @ViewBuilder private var morningBriefing: some View {
+        #if DEBUG
+        if let companion, companion.wrappedValue.showsIllustration(
+            available: readStatus?.state == .device && readStatus?.data.offline == false
+                && data.day == readStatus?.data.day && data.recovery != nil && isVisible,
+            interrupted: noNight != nil || data.noNight != nil || data.calibration != nil || data.measurementDayCaption != nil
+                || catchUp != nil || closeWelcome != nil || showsAnnouncement
+        ) {
+            CompanionBrief(sample: companion, subtitle: data.briefingSubtitle,
+                           details: { companionPresented = true }, action: { open(.recoveryDetail) })
+        } else {
+            standardBriefing
+        }
+        #else
+        standardBriefing
+        #endif
+    }
+
+    private var standardBriefing: some View {
         DirectionBannerRow(DirectionDetailFormat.text("morning_briefing"), subtitle: data.briefingSubtitle,
                            tint: DirectionColor.strain, tile: DirectionQuickAddMetrics.warmTile, action: { open(.recoveryDetail) }) {
             DirectionGlyph.sunrise.frame(width: DirectionControlMetrics.circleIcon, height: DirectionControlMetrics.circleIcon)
