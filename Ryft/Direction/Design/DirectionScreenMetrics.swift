@@ -24,8 +24,6 @@ enum DirectionTodayMetrics {
     // Numeral-to-unit origins in 124:483–485 and 116:575/681/716.
     static let recoveryNumeralWidth: CGFloat = 81 - 14
     static let strainNumeralWidth: CGFloat = 72 - 14
-    static let sleepNumeralWidth: CGFloat = 70 - 16
-    static let sleepUnitWidth: CGFloat = 95 - 70 // 116:716 to the duration at 116:717
     static let rangeOutline = DirectionColor.color(hex: 0xFFD4C7) // 116:682 composited over Pure
     static let highBadgeTrailing: CGFloat = 14 // 116:541, chip starts at x 124
     static let scoreOutset: CGFloat = 2

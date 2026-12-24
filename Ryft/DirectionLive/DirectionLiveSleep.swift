@@ -20,10 +20,24 @@ struct DirectionLiveSleep {
         } else {
             ticks = []
         }
-        return DirectionNightData(score: score.sleepPerformance, duration: minutes.map(DirectionLiveMeasurements.duration),
+        return DirectionNightData(score: score.sleepQuality, duration: minutes.map(DirectionLiveMeasurements.duration),
                                   bedBy: bedtime.map { calendar.dateComponents([.hour, .minute], from: $0) },
                                   ticks: ticks, stages: segments(start: start, end: end), estimated: score.sleepEstimated,
-                                  wakeGoal: wake.map { calendar.dateComponents([.hour, .minute], from: $0) })
+                                  wakeGoal: wake.map { calendar.dateComponents([.hour, .minute], from: $0) },
+                                  coverage: score.sleepPerformance, need: Self.need(score))
+    }
+
+    /// Keep a single scoring revision. Older scores may have a total but no reliable breakdown.
+    private static func need(_ score: DailyScore) -> DirectionSleepNeed? {
+        guard let total = score.sleepNeedMin, total > 0 else { return nil }
+        guard score.napMin != nil, let base = score.sleepNeedBaseMin, let strain = score.sleepNeedStrainMin,
+              let debt = score.sleepNeedDebtMin, let nap = score.sleepNeedNapMin,
+              (1...1440).contains(base),
+              (0...60).contains(strain), (0...60).contains(debt), (0...90).contains(nap),
+              base + strain + debt - nap == total else {
+            return DirectionSleepNeed(minutes: total, parts: nil)
+        }
+        return DirectionSleepNeed(minutes: total, parts: .init(base: base, strain: strain, debt: debt, napCredit: nap))
     }
 
     struct Changes {

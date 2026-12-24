@@ -15,7 +15,7 @@ enum DirectionLiveIntro {
         // Use the same day and withholding rules as Today, without supplying a check-in estimate.
         let today = DirectionLiveMeasurements.todayTiles(screens.today.content, todayKey: key)
         return DirectionIntroValues(showsReadiness: showsReadiness, readiness: estimate, recovery: today.recovery,
-                                    sleep: score?.sleepPerformance, sleepEstimated: score?.sleepEstimated == true, strain: score?.strain,
+                                    sleep: score?.sleepQuality, sleepEstimated: score?.sleepEstimated == true, strain: score?.strain,
                                     usesDefaultSleepBase: (state.user?.sleepBaseSource ?? .default) == .default)
     }
 }

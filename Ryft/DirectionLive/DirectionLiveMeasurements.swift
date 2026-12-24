@@ -181,14 +181,14 @@ struct DirectionLiveMeasurements {
         let dates = days.suffix(Self.historyDays).compactMap { DayFormat.date(from: $0, calendar: calendar) }
         return DirectionHealthData(hrv: Self.whole(hrv.values.last.flatMap { $0 }), hrvDelta: hrv.delta,
                                    restingHeartRate: Self.whole(rest), heartRateDelta: Self.delta(rest, baseline: Self.mean(resting.dropLast())),
-                                   comparisonDays: Self.historyDays, sleepScore: score?.sleepPerformance,
+                                   comparisonDays: Self.historyDays, sleepScore: score?.sleepQuality,
                                    sleepDuration: (score?.sleepActualMin ?? dayDetail(key)?.sleep?.totalMin ?? nights[key]?.totalMin
                                        ?? entered.map(Self.minutes)).map(Self.duration),
                                    oxygenPercent: Self.whole(score?.spo2), hrvMetric: hrv.metric,
                                    hrvTrend: Array(hrv.values.suffix(Self.historyDays)), heartRateTrend: Array(resting.suffix(Self.historyDays)),
                                    sleepBars: Self.bars(sleep, height: DirectionInstrumentMetrics.barsSize.height),
                                    oxygenBars: Self.bars(oxygen, height: DirectionInstrumentMetrics.barsSize.height),
-                                   trendDays: DirectionTrendDays(dates: dates, calendar: calendar))
+                                   trendDays: DirectionTrendDays(dates: dates, calendar: calendar), sleepEstimated: score?.sleepEstimated == true)
     }
 
     static func focus(user: User?, health: DirectionHealthData?, locale: Locale) -> DirectionTodayFocus? {
@@ -379,6 +379,8 @@ struct DirectionLiveDayPresentation {
             || (old.hrv != nil && new.hrv == nil)
             || (old.restingHeartRate != nil && new.restingHeartRate == nil)
             || (old.sleepScore != nil && new.sleepScore == nil)
+            || (old.sleepCoverage != nil && new.sleepCoverage == nil)
+            || (old.sleepNeed != nil && new.sleepNeed == nil)
             || (old.sleepDuration != nil && new.sleepDuration == nil)
             || (!old.sleepStages.isEmpty && new.sleepStages.isEmpty)
         return losesValue ? visible : pages

@@ -233,7 +233,7 @@ struct DirectionIntro: View {
         switch current {
         case .readiness: Text("intro_readiness_range", tableName: "Direction")
         case .recovery: Text("intro_recovery_range", tableName: "Direction")
-        default: Text(String("0–" + (current == .sleep ? "100 %" : "21")))
+        default: Text(String("0–" + (current == .sleep ? "100" : "21")))
         }
     }
 
@@ -269,7 +269,9 @@ struct DirectionIntro: View {
             part(.moon, "intro_performance", "intro_performance_detail", weight(25))
             part(.wind, "intro_respiratory", "intro_respiratory_detail", weight(5))
         case .sleep:
-            part(.clock, "time_asleep", "intro_asleep_detail")
+            part(.moon, "sleep_covered", "sleep_coverage_info", weight(60))
+            part(.gauge, "efficiency", "sleep_efficiency_info", weight(20))
+            part(.clock, "sleep_rest_title", "sleep_rest_info", weight(20))
             part(.target, "intro_need", values.usesDefaultSleepBase ? "adjusts_as_ryft_learns_your_nights" : "intro_need_detail")
         case .strain:
             part(.heart, "intro_reserve", "intro_reserve_detail")

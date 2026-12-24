@@ -24,6 +24,7 @@ struct DirectionHealthData: Equatable {
     let heartRateDelta: Int?
     let comparisonDays: Int
     let sleepScore: Int?
+    let sleepEstimated: Bool
     let sleepDuration: Duration?
     let oxygenPercent: Int?
     /// Raw readings when dated by the live adapter. Undated fixture curves are artwork only.
@@ -37,7 +38,8 @@ struct DirectionHealthData: Equatable {
     // Explicit, since other files build it (ci-quality trap 12).
     init(hrv: Int?, hrvDelta: Int?, restingHeartRate: Int?, heartRateDelta: Int?, comparisonDays: Int, sleepScore: Int?, sleepDuration: Duration?,
          oxygenPercent: Int?, hrvMetric: String? = nil, hrvTrend: [Double?], heartRateTrend: [Double?],
-         sleepBars: [CGFloat], oxygenBars: [CGFloat], trendDays: DirectionTrendDays? = nil) {
+         sleepBars: [CGFloat], oxygenBars: [CGFloat], trendDays: DirectionTrendDays? = nil, sleepEstimated: Bool = false) {
+        self.sleepEstimated = sleepEstimated
         self.trendDays = trendDays
         self.hrv = hrv
         self.hrvMetric = hrvMetric
@@ -70,9 +72,14 @@ struct DirectionHealthData: Equatable {
             return DirectionHealthReading(value: value, unit: unit, change: change, changeLabel: label)
         case .sleep:
             let value = sleepDuration.map { format.duration($0, locale: locale) }
-            let change = sleepScore.map { format.percent($0, locale: locale) }
-            let title = String(localized: "sleep_score", table: "Direction", locale: locale)
-            return DirectionHealthReading(value: value, change: change, changeLabel: change.map { [title, $0].joined(separator: ", ") })
+            let points = sleepScore.map { format.integer($0, locale: locale) }
+            let key = sleepEstimated ? "sleep_quality_estimate" : "sleep_quality_short"
+            let quality = points.map { format.text(key, locale: locale, $0) }
+            let spoken = points.map { format.text("sleep_points", locale: locale, $0) }
+            let label = format.text("sleep_quality_title", locale: locale)
+            let estimate = sleepEstimated ? format.text("live_estimated_sleep", locale: locale) : nil
+            return DirectionHealthReading(value: value, change: quality ?? estimate,
+                                          changeLabel: spoken.map { [label, $0, estimate].compactMap { $0 }.joined(separator: ", ") })
         case .spo2:
             return DirectionHealthReading(value: oxygenPercent.map { format.percent($0, locale: locale) })
         }

@@ -3,6 +3,31 @@ import XCTest
 /// Exercise gesture arbitration with real recognizers in the in-memory demo.
 @MainActor
 final class DirectionMotionUITests: XCTestCase {
+    func testSleepQualityAndCoverageOpenTheSameNight() throws {
+        continueAfterFailure = false
+        let app = launchDemo(extra: ["-RyftDirection", "1"])
+        let tile = app.scrollViews.buttons["direction.today.sleep"].firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 20))
+        XCTAssertTrue(tile.label.contains("out of 100"), tile.label)
+        XCTAssertTrue(tile.label.contains("of sleep need met"), tile.label)
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("build/SleepReview")
+        func capture(_ name: String) throws {
+            if FileManager.default.fileExists(atPath: folder.path) {
+                try app.screenshot().pngRepresentation.write(to: folder.appendingPathComponent(name + ".png"))
+            }
+        }
+        try capture("today")
+        tile.tap()
+        let explain = app.buttons["direction.sleep.explain"].firstMatch
+        XCTAssertTrue(explain.waitForExistence(timeout: 10))
+        try capture("detail")
+        explain.tap()
+        let base = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Base need")).firstMatch
+        XCTAssertTrue(base.waitForExistence(timeout: 8))
+        try capture("breakdown")
+    }
+
     func testScoreDetailKeepsPullAndInteractiveBack() throws {
         continueAfterFailure = false
         let app = launchDemo(extra: ["-RyftDirection", "1"])

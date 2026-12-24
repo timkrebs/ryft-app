@@ -37,7 +37,8 @@ struct DirectionDeviceFixtures {
     ]
 
     var night: DirectionNightData {
-        DirectionNightData(score: sleepScore, duration: sleepDuration, bedBy: bedBy, ticks: sleepTicks, stages: stages, wakeGoal: sleepTicks.last)
+        DirectionNightData(score: sleepScore, duration: sleepDuration, bedBy: bedBy, ticks: sleepTicks, stages: stages, wakeGoal: sleepTicks.last,
+                           coverage: 90, need: .init(minutes: 502, parts: .init(base: 480, strain: 20, debt: 12, napCredit: 10)))
     }
 
     var today: DirectionTodayData {

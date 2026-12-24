@@ -6958,13 +6958,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hoch: Schlafbedarf fast oder ganz gedeckt."
+            "value" : "Ein hoher Wert kann auf ausreichend Schlaf und wenig Wachzeit im Bett hinweisen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "High: you met or nearly met your sleep need."
+            "value" : "A high score can reflect enough sleep and little time awake in bed."
           }
         }
       }
@@ -6976,13 +6976,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wie viel deines Schlafbedarfs du gedeckt hast."
+            "value" : "RYFT bewertet deine Schlafqualität auf einer Skala von 0 bis 100."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "How much of the sleep you needed you got."
+            "value" : "RYFT rates sleep quality on a scale from 0 to 100."
           }
         }
       }
@@ -6994,13 +6994,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Niedrig: Schlafbedarf nicht gedeckt."
+            "value" : "Eine kurze Nacht oder häufiges Aufwachen kann deinen Wert senken."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Low: you fell short of your need."
+            "value" : "A short night or frequent waking can lower your score."
           }
         }
       }
@@ -14294,6 +14294,23 @@
         }
       }
     },
+    "sleep_base_term" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grundbedarf"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Base need"
+          }
+        }
+      }
+    },
     "sleep_biometrics" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14311,6 +14328,57 @@
         }
       }
     },
+    "sleep_coverage_info" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafdauer geteilt durch deinen Bedarf für diese Nacht, bis zu 100 %."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time asleep divided by your need for this night, up to 100%."
+          }
+        }
+      }
+    },
+    "sleep_coverage_value" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ des Schlafbedarfs gedeckt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of sleep need met"
+          }
+        }
+      }
+    },
+    "sleep_covered" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafbedarf gedeckt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleep need met"
+          }
+        }
+      }
+    },
     "sleep_debt" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14324,6 +14392,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sleep debt"
+          }
+        }
+      }
+    },
+    "sleep_debt_term" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuschlag für Schlafdefizit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extra for sleep debt"
+          }
+        }
+      }
+    },
+    "sleep_efficiency_info" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Effizienz zeigt, wie viel deiner Zeit im Bett du geschlafen hast."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Efficiency is the share of time in bed you spent asleep."
+          }
+        }
+      }
+    },
+    "sleep_explained" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So bewertet RYFT deinen Schlaf"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How RYFT scores sleep"
+          }
+        }
+      }
+    },
+    "sleep_factors" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Schlafqualität setzt sich aus gedecktem Schlafbedarf (60 %), Schlafeffizienz (20 %) und erholsamem Schlaf (20 %) zusammen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your sleep score combines how much of your need you met (60%), sleep efficiency (20%) and restorative sleep (20%)."
           }
         }
       }
@@ -14396,6 +14532,23 @@
         }
       }
     },
+    "sleep_nap_term" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nickerchen am Vortag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yesterday’s naps"
+          }
+        }
+      }
+    },
     "sleep_need" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14413,6 +14566,74 @@
         }
       }
     },
+    "sleep_no_stages_info" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Schlafphasen nutzt RYFT auch für den erholsamen Anteil die Deckung deines Schlafbedarfs."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without sleep stages, RYFT uses the share of your sleep need met for the restorative part too."
+          }
+        }
+      }
+    },
+    "sleep_points" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ von 100"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ out of 100"
+          }
+        }
+      }
+    },
+    "sleep_points_unit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "/100"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "/100"
+          }
+        }
+      }
+    },
+    "sleep_quality_estimate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschätzte Qualität %@/100"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated quality %@/100"
+          }
+        }
+      }
+    },
     "sleep_quality_ok" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14426,6 +14647,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OK"
+          }
+        }
+      }
+    },
+    "sleep_quality_short" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualität %@/100"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quality %@/100"
+          }
+        }
+      }
+    },
+    "sleep_quality_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafqualität"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleep quality"
+          }
+        }
+      }
+    },
+    "sleep_rest_info" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tief- und REM-Schlaf zählen als erholsam. Ab einem Anteil von 40 % deiner Schlafzeit erhältst du dafür die volle Punktzahl."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deep and REM sleep count as restorative. This part earns full points when they make up 40% of your sleep."
+          }
+        }
+      }
+    },
+    "sleep_rest_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholsamer Schlaf"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restorative sleep"
           }
         }
       }
@@ -14494,6 +14783,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This sleep entry stays on this iPhone. RYFT won’t sync it."
+          }
+        }
+      }
+    },
+    "sleep_strain_term" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belastung am Vortag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yesterday’s strain"
           }
         }
       }

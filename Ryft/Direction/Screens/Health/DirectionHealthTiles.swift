@@ -44,7 +44,7 @@ struct DirectionHealthTiles: View {
                 }
                 .frame(minHeight: DirectionHealthMetrics.metricTitleSlot, alignment: .top)
                 let measurement = DirectionMeasurementText(value: value, numericValue: number).directionText(.headline)
-                let change = metric == .sleep ? health.sleepScore : nil
+                let change = metric == .sleep ? health.reading(for: .sleep, locale: locale) : nil
                 let stacked = VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
                     measurement
                     if let change { changeLabel(change) }
@@ -75,13 +75,10 @@ struct DirectionHealthTiles: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func changeLabel(_ value: Int) -> some View {
-        let change = DirectionDetailFormat.percent(value, locale: locale)
-        return HStack(alignment: typeSize.isAccessibilitySize ? .firstTextBaseline : .center, spacing: DirectionControlMetrics.tickGap) {
-            DirectionStateDot(DirectionColor.recovery, alignedTo: .smallMedium)
-            Text(String(change)).directionText(.smallMedium).directionNumericTransition(Double(value))
-                .accessibilityLabel(Text("sleep_score", tableName: "Direction"))
-                .accessibilityValue(Text(String(change)))
+    @ViewBuilder private func changeLabel(_ reading: DirectionHealthReading) -> some View {
+        if let quality = reading.change {
+            Text(String(quality)).directionText(.smallMedium)
+                .accessibilityLabel(Text(String(reading.changeLabel ?? quality)))
         }
     }
 

@@ -18,7 +18,9 @@ struct DirectionLiveMeasurementTests {
         #expect(live.hrv == current.hrvWeek.last.flatMap { $0 }.map { Int($0.rounded(Rounding.rule)) })
         #expect(live.hrvMetric == "RMSSD")
         #expect(live.night.duration == current.sleepMinutes.map { .seconds($0 * 60) })
-        #expect(live.night.score == current.presentation.tiles.source?.sleepPerformance)
+        #expect(live.night.score == current.presentation.tiles.source?.sleepQuality)
+        #expect(live.night.coverage == current.presentation.tiles.source?.sleepPerformance)
+        #expect(Self.reads(rig.state).health(hasTracker: true)?.sleepScore == detail.score.sleepQuality)
         #expect(live.strainTarget == TodayTilesContent(current).strainTargetZone)
         #expect(live.measurementDayCaption == nil)
     }
