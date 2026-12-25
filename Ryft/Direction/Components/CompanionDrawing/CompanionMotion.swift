@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 extension CompanionDrawing {
@@ -451,6 +450,7 @@ extension CompanionDrawing {
     }
 }
 
+#if DEBUG
 #Preview("Training phases") {
     VStack {
         ForEach([0.0, 1.3, 3.8], id: \.self) { seconds in

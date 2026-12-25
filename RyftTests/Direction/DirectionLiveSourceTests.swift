@@ -83,7 +83,7 @@ struct DirectionLiveSourceTests {
             "DirectionLiveWorkout.swift": ["selected", "navigation", "refreshCatalog", "loadingCatalog", "showsEffort", "effort"],
             "DirectionLiveSignIn.swift": ["path", "page", "legal", "attempt"],
             "DirectionLiveGates.swift": ["legal", "addingMethod"],
-            "DirectionLivePermissionGates.swift": ["legal", "operation"],
+            "DirectionLivePermissionGates.swift": ["legal", "operation", "edits", "committing", "failed"],
             "DirectionLiveAboutYou.swift": ["draft", "legal"],
             "DirectionLiveAge.swift": ["showsMethod"], // The method sheet's presentation only.
             "DirectionLiveProfileBody.swift": ["policy"], // The Safari sheet's presentation only.
