@@ -126,6 +126,7 @@ private struct DirectionTabShell: View {
 
     private var profileShown: Bool { profile?.wrappedValue == true }
     @State private var paths: [DirectionTab: [DirectionRoute]] = [:]
+    @State private var focusReopens: [DirectionTab: [DirectionRoute: UUID]] = [:]
     @State private var expandedDetails: Set<DetailKey> = []
     @State private var cover: DirectionRoute?
     @State private var effortRowID: String?
@@ -468,6 +469,7 @@ private struct DirectionTabShell: View {
                             }
                         }
                     }
+                        .id(focusReopens[tab]?[route])
                         .environment(\.directionPageVisible, tab == active && paths[tab]?.last == route && !profileShown
                                      && cover == nil && pendingCover == nil && presentedSheet.wrappedValue == nil)
                         .environment(\.directionDetailRoute, route)
@@ -496,7 +498,11 @@ private struct DirectionTabShell: View {
         } else if fromScore {
             return
         } else if route.panoramaSource, let index = paths[tab]?.firstIndex(of: route) {
-            withTransaction(\.disablesAnimations, reduceMotion) { paths[tab] = Array(paths[tab, default: []].prefix(index + 1)) }
+            withTransaction(\.disablesAnimations, reduceMotion) {
+                // An explicit metric link starts a fresh local selection. Back keeps the existing destination.
+                if route.focusMetric != nil { focusReopens[tab, default: [:]][route] = UUID() }
+                paths[tab] = Array(paths[tab, default: []].prefix(index + 1))
+            }
             return
         }
         if route == .profile, let profile {

@@ -63,6 +63,36 @@ final class DirectionMotionUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 8))
     }
 
+    func testExplicitHRVLinkRestoresTheRequestedFocusWhileBackKeepsSleep() {
+        continueAfterFailure = false
+        let app = launchDemo(extra: ["-RyftDirection", "1", "-RyftFlags", "train.enabled,today.my_day"])
+        func button(_ id: String) -> XCUIElement { app.buttons[id].firstMatch }
+        func follow(_ id: String) {
+            let item = button(id)
+            XCTAssertTrue(item.exists || item.waitForExistence(timeout: 12), id)
+            if item.frame.midY > app.frame.maxY - 90 { app.swipeUp(velocity: .slow) }
+            tapVisible(item, in: app)
+        }
+        let hrv = button("direction.focus.segment.hrv")
+        let sleep = button("direction.focus.segment.sleep")
+        XCTAssertTrue(button("direction.today.recovery").waitForExistence(timeout: 20))
+        if button("direction.today.welcome.close").exists { follow("direction.today.welcome.close") }
+        follow("direction.today.focus.hrv")
+        XCTAssertTrue(hrv.waitForExistence(timeout: 8) && hrv.isSelected)
+        follow("direction.focus.segment.sleep")
+        XCTAssertTrue(sleep.isSelected)
+        follow("direction.focus.related")
+        XCTAssertTrue(button("direction.sleep.hrv").waitForExistence(timeout: 8))
+        follow("Back")
+        XCTAssertTrue(sleep.waitForExistence(timeout: 8) && sleep.isSelected)
+        follow("direction.focus.related")
+        follow("direction.sleep.hrv")
+        XCTAssertTrue(hrv.waitForExistence(timeout: 8) && hrv.isSelected)
+        follow("Back")
+        XCTAssertTrue(hrv.waitForNonExistence(timeout: 8))
+        XCTAssertTrue(button("direction.today.focus.hrv").waitForExistence(timeout: 8))
+    }
+
     func testTodayKeepsTheOriginAcrossLinkedDetails() throws {
         continueAfterFailure = false
         let app = launchDemo(extra: ["-RyftDirection", "1", "-RyftFlags", "train.enabled,today.my_day"])
