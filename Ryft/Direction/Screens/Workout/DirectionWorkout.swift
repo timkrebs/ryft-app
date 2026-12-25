@@ -16,6 +16,15 @@ struct DirectionWorkout: View {
     @State private var seconds = 0
     @State private var failed = false
     @State private var reveal: UUID?
+    @State private var gate = DirectionSetTapGuard()
+    @State private var lastSet: UUID?
+    @State private var discardPrompt = false
+    @State private var position = ScrollPosition(edge: .top)
+    @State private var offset: CGFloat = 0
+    @State private var restored = false
+    @State private var restOver = false
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.trainingCompanion) private var companion
     private static let cardAnchor = "direction.workout.card"
 
     private struct CardLayout: Equatable {
@@ -32,6 +41,7 @@ struct DirectionWorkout: View {
          confirmationDelay: @escaping () async throws -> Void = { try await Task.sleep(for: .seconds(3)) }) {
         self.confirmationDelay = confirmationDelay
         self.data = data
+        _lastSet = State(initialValue: data.initialUndo)
         self.catalog = catalog
         self.summary = summary
         self.actions = actions
@@ -47,14 +57,17 @@ struct DirectionWorkout: View {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 ZStack(alignment: .bottom) {
                     if let summary {
-                        DirectionWorkoutSummary(data: summary, actions: actions)
+                        DirectionWorkoutSummary(data: summary, actions: actions, workout: data, date: context.date)
                             .transition(.opacity)
                     } else {
                         workout(at: context.date)
+                            .environment(\.trainingCompanion, sheet == .finish ? nil : companion)
                             .accessibilityHidden(sheet != nil)
                             .allowsHitTesting(sheet == nil)
                             .transition(.opacity)
-                        if let sheet {
+                        if sheet == .finish, data.canFinish, data.timed == nil {
+                            review(at: context.date).transition(.opacity)
+                        } else if let sheet {
                             DirectionWorkoutShade { dismiss(sheet) }.transition(.opacity)
                             overlay(sheet, at: context.date, height: geometry.size.height)
                         }
@@ -67,6 +80,28 @@ struct DirectionWorkout: View {
             }
         }
         .directionCoverSurface()
+        .confirmationDialog(Text("strength_discard_ask", tableName: "Direction"), isPresented: $discardPrompt, titleVisibility: .visible) {
+            Button(role: .destructive) { failed = !actions.discard() } label: {
+                Text("workout_discard", tableName: "Direction")
+            }
+            Button(role: .cancel) {} label: { Text("cancel", tableName: "Direction") }
+        }
+        .onChange(of: data.rest != nil) { _, running in
+            if running, scenePhase == .active {
+                AccessibilityNotification.Announcement(DirectionWorkoutFormat.text("workout_rest", locale: locale)).post()
+            }
+        }
+        .onChange(of: data.restsEnded) { _, _ in
+            if sheet == .runningRest { open(nil) }
+            guard scenePhase == .active, sheet == nil, summary == nil else { return }
+            restOver = true
+            AccessibilityNotification.Announcement(DirectionWorkoutFormat.text("strength_rest_ended", locale: locale)).post()
+        }
+        .task(id: restOver) {
+            guard restOver else { return }
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { restOver = false }
+        }
         .task(id: confirmation?.id) {
             guard let confirmation, !Task.isCancelled else { return }
             AccessibilityNotification.Announcement(confirmation.text).post()
@@ -96,28 +131,65 @@ struct DirectionWorkout: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 10) {
-                        elapsed(at: date)
                         if let timed = data.timed {
+                            elapsed(at: date)
                             DirectionWorkoutTimedMetrics(timed: timed, heartRate: data.heartRate)
                         } else {
+                            DirectionStrengthClock(data: data, date: date)
                             strength(proxy)
+                            if data.current != nil {
+                                Button(action: actions.startRest) {
+                                    Text("workout_rest_timer", tableName: "Direction").directionText(.labelStrong).frame(minHeight: 44)
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(data.rest != nil || data.allDone)
+                                .accessibilityIdentifier("direction.workout.rest")
+                            }
+                            Text("strength_unavailable", tableName: "Direction").directionText(.caption)
+                                .foregroundStyle(DirectionColor.muted)
                         }
                     }
                     .padding(.horizontal, 14)
                     .padding(.bottom, 10)
                 }
+                .scrollPosition($position)
+                .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
+                    offset = max(0, y)
+                }
+                .onAppear {
+                    guard !restored else { return }
+                    restored = true
+                    if data.initialOffset > 0 { position.scrollTo(y: data.initialOffset) }
+                }
+                .onChange(of: data.current?.sets.first { $0.focus != nil }?.id) { _, id in
+                    if let id { proxy.scrollTo(id, anchor: .center) }
+                }
             }
             .scrollIndicators(.hidden)
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if let field = data.focus {
-                    DirectionWorkoutKeypad(field: field, actions: actions)
-                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
-                } else {
-                    footer(at: date)
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, data.rest == nil ? 48 : 30)
-                        .background(DirectionColor.cloud)
+                VStack(spacing: 0) {
+                    if let lastSet, data.completed(lastSet), data.focus == nil {
+                        Button {
+                            actions.undoSet(lastSet)
+                            self.lastSet = nil
+                        } label: {
+                            Text("strength_undo", tableName: "Direction").directionText(.labelStrong).frame(minHeight: 44)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("direction.workout.undoSet")
+                    }
+                    if restOver, data.rest == nil {
+                        Text("strength_rest_ended", tableName: "Direction").directionText(.labelStrong)
+                    }
+                    if data.focus == nil || data.rest != nil {
+                        footer(at: date).padding(.horizontal, 16).padding(.bottom, 8)
+                    }
+                    if let field = data.focus {
+                        DirectionWorkoutKeypad(field: field, actions: actions)
+                            .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    }
                 }
+                .background(DirectionColor.cloud)
             }
             .animation(reduceMotion ? nil : DirectionMotion.presentation, value: data.focus != nil)
         }
@@ -126,7 +198,10 @@ struct DirectionWorkout: View {
 
     private var header: some View {
         HStack {
-            DirectionCircleButton(.down, label: "workout_minimise", backdrop: Color.clear, action: actions.minimise)
+            DirectionCircleButton(.down, label: "workout_minimise", backdrop: DirectionColor.pure) {
+                actions.remember(offset, lastSet)
+                actions.minimise()
+            }
                 .accessibilityIdentifier("direction.workout.minimise")
             Spacer(minLength: 4)
             Text(String(data.title))
@@ -136,6 +211,13 @@ struct DirectionWorkout: View {
             Spacer(minLength: 4)
             DirectionCircleButton(.more, label: "workout_more", backdrop: Color.clear) { open(.more) }
                 .accessibilityIdentifier("direction.workout.more")
+            if data.timed == nil {
+                Button { open(.finish) } label: {
+                    Text("strength_end", tableName: "Direction").directionText(.button).frame(minWidth: 44, minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("direction.workout.finish")
+            }
         }
     }
 
@@ -162,15 +244,6 @@ struct DirectionWorkout: View {
     }
 
     @ViewBuilder private func strength(_ proxy: ScrollViewProxy) -> some View {
-        HStack(spacing: 9) {
-            if let heartRate = data.heartRate {
-                DirectionMetricTile("workout_heart_rate", icon: .heart, value: String(heartRate), unit: "bpm", delta: "", state: nil)
-                    .accessibilityIdentifier("direction.workout.heartRate")
-            }
-            DirectionMetricTile("workout_volume", icon: .dumbbell, value: DirectionWorkoutFormat.number(data.volume, locale: locale),
-                                unit: "kg", delta: "", state: nil)
-                .accessibilityIdentifier("direction.workout.volume")
-        }
         if let exercise = data.current {
             // Prototype (owner, after U1): earlier exercises as narrow tiles; the swipe and the counter's list stay.
             // At a large text size the tiles above can push the opened card below the fold: its header comes up once the
@@ -181,8 +254,9 @@ struct DirectionWorkout: View {
             }, list: { open(.reorder) })
             // Updated in place: a card rebuilt per exercise (`.id` with a push transition) left the new card's
             // "Exercise n of N" dead to taps after a swipe (owner round 2, UI test).
-            DirectionWorkoutSetCard(exercise: exercise, total: data.exercises.count, sync: data.sync, actions: actions,
-                                    exerciseList: { open(.reorder) }, more: { open(.more) })
+            DirectionWorkoutSetCard(exercise: exercise, total: data.exercises.count, sync: data.sync, actions: strengthActions,
+                                    exerciseList: { open(.reorder) }, more: { open(.more) },
+                                    choice: catalog.rows.first { $0.id == exercise.catalogID })
             .id(Self.cardAnchor)
             .onGeometryChange(for: CardLayout.self) { CardLayout(id: exercise.id, frame: $0.frame(in: .global)) } action: { layout in
                 guard reveal == layout.id else { return }
@@ -197,19 +271,7 @@ struct DirectionWorkout: View {
                 if edge == .leading { showNeighbour(-1) }
                 if edge == .trailing { showNeighbour(1) }
             }
-            if data.allDone {
-                allDone
-            } else if let next = data.next {
-                Button { show(next.id) } label: {
-                    DirectionWorkoutRow(icon: .dumbbell, title: Text(String(next.title)),
-                                        detail: Text(String(DirectionWorkoutFormat.text(next.sets.count == 1 ? "workout_next_set" : "workout_next_sets",
-                                                                                 locale: locale, next.sets.count))),
-                                        trailing: .right)
-                }
-                .buttonStyle(.plain)
-                .background(DirectionColor.pure, in: RoundedRectangle(cornerRadius: 20))
-                .accessibilityIdentifier("direction.workout.nextExercise")
-            }
+            if data.allDone { allDone }
         } else if sheet != .finish {
             empty
         }
@@ -231,6 +293,26 @@ struct DirectionWorkout: View {
     private struct AddedConfirmation: Identifiable {
         let id = UUID()
         let text: String
+    }
+
+    private var strengthActions: DirectionWorkoutActions {
+        var result = navigationActions
+        result.picker = { open(.picker) }
+        result.check = { id in
+            guard gate.accepts() else { return }
+            if data.completed(id) {
+                if lastSet == id {
+                    actions.undoSet(id)
+                    lastSet = nil
+                } else {
+                    actions.check(id)
+                }
+            } else {
+                actions.check(id)
+                lastSet = id
+            }
+        }
+        return result
     }
 
     private var navigationActions: DirectionWorkoutActions {
@@ -306,19 +388,13 @@ struct DirectionWorkout: View {
         if let rest = data.rest {
             DirectionWorkoutRestBar(rest: rest, date: date, actions: actions) { open(.runningRest) }
                 .transition(.opacity)
-        } else if data.allDone {
-            DirectionPrimaryButton("workout_finish") { open(.finish) }
-                .accessibilityIdentifier("direction.workout.finish")
-        } else {
+        } else if data.timed == nil {
+            DirectionStrengthBar(data: data, actions: strengthActions, list: { open(.reorder) }, finish: { open(.finish) })
+        } else if let timed = data.timed {
             HStack(spacing: 17) {
-                if let timed = data.timed {
-                    DirectionSecondaryButton(timed.paused ? "workout_resume" : "workout_pause",
-                                             action: timed.paused ? actions.resume : actions.pause)
-                        .contentTransition(.opacity)
-                } else {
-                    DirectionSecondaryButton("workout_rest_timer", action: actions.startRest)
-                        .accessibilityIdentifier("direction.workout.rest")
-                }
+                DirectionSecondaryButton(timed.paused ? "workout_resume" : "workout_pause",
+                                         action: timed.paused ? actions.resume : actions.pause)
+                    .contentTransition(.opacity)
                 DirectionPrimaryButton("workout_finish_short") { open(.finish) }
                     .accessibilityIdentifier("direction.workout.finish")
             }
@@ -391,6 +467,31 @@ struct DirectionWorkout: View {
         case .exerciseRest, .runningRest:
             restSheet(running: item == .runningRest, date: date)
         }
+    }
+
+    private func review(at date: Date) -> some View {
+        VStack(spacing: 8) {
+            DirectionCoverHeader("workout_finish", back: true) { open(nil) }
+                .disabled(data.finishing)
+            ScrollView {
+                VStack(spacing: 10) {
+                    DirectionStrengthReview(workout: data, date: date, summary: nil)
+                    if failed { discardError }
+                    DirectionQuietButton("workout_discard", action: discard).disabled(data.finishing)
+                }
+            }
+            DirectionSecondaryButton("workout_keep_going") { open(nil) }
+                .disabled(data.finishing)
+                .accessibilityIdentifier("direction.workout.keepGoing")
+            DirectionActionButton(text: Text("save", tableName: "Direction"), fill: DirectionColor.volt,
+                                  ink: DirectionColor.carbon, busy: data.finishing, action: actions.finish)
+                .accessibilityIdentifier("direction.workout.confirmFinish")
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(DirectionColor.cloud.ignoresSafeArea())
+        .directionEscape { if !data.finishing { open(nil) } }
     }
 
     private var finishSheet: some View {
@@ -492,7 +593,7 @@ struct DirectionWorkout: View {
     }
 
     private func discard() {
-        failed = !actions.discard()
+        discardPrompt = true
     }
 
     private func dismiss(_ item: DirectionWorkoutSheet) {

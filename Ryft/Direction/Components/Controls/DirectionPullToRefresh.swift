@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum DirectionRefreshTarget: Equatable {
-    case today, recovery, sleep, effort, health, train, profile, profileBody, devices, appleHealth
+    case today, recovery, sleep, effort, health, train, fuel, profile, profileBody, devices, appleHealth
 }
 
 enum DirectionRefreshSource: Equatable {

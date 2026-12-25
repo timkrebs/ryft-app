@@ -122,7 +122,7 @@ final class DirectionWorkoutAddExercisesUITests: XCTestCase {
     func testReplaceFromMorePutsTheNewExerciseInTheOldOnesPlace() {
         start("repeatLast")
         let before = exerciseCount()
-        XCTAssertTrue(app.staticTexts[Pick.bench.title].firstMatch.exists, "Bench press is first")
+        XCTAssertTrue(element("direction.workout.guide").label.contains(Pick.bench.title), "Bench press is first")
         tap("direction.workout.more")
         tap("direction.workout.more.replace")
         pick(.legPress)
@@ -285,7 +285,7 @@ final class DirectionWorkoutAddExercisesUITests: XCTestCase {
 
     private func assertCard(_ pick: Pick, position: Int, of total: Int) {
         assertPosition(position, of: total)
-        XCTAssertTrue(app.staticTexts[pick.title].firstMatch.waitForExistence(timeout: 10), "\(pick.title) is on the card")
+        XCTAssertTrue(element("direction.workout.guide").label.contains(pick.title), "\(pick.title) is on the card")
     }
 
     private func assertListed(_ picks: [Pick], count: Int) {
@@ -313,10 +313,10 @@ final class DirectionWorkoutAddExercisesUITests: XCTestCase {
 
     private func tap(_ id: String) { tap(element(id)) }
 
-    /// The earlier-exercise tiles above the card push the Next row down: scroll it above the pinned footer, as a finger would.
+    /// Exercise navigation is pinned immediately above the set action.
     private func revealAboveFooter(_ target: XCUIElement) {
         XCTAssertTrue(target.waitForExistence(timeout: 20), "Missing: \(target)")
-        let footer = element("direction.workout.finish")
+        let footer = element("direction.workout.completeSet")
         for _ in 0..<4 where footer.exists && target.frame.maxY > footer.frame.minY {
             app.swipeUp(velocity: .slow)
         }

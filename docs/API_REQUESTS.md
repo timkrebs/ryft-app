@@ -3,6 +3,59 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Direction training (open, 2026-12-24)
+
+Reviewed the D464 contract against the native training tab. These questions are for
+the platform and product owners. No new fields, grants or routes are assumed.
+
+1. **Manual pause during a strength session (T-30).** The session document in
+   `PUT /v1/sessions/{id}` and the completion request in
+   `POST /v1/sessions/{id}/complete` retain the actual start and end. A set's
+   `duration_sec` measures a timed exercise. How should the client persist and
+   reconcile explicit pause intervals, including an open pause after relaunch,
+   offline retries and concurrent edits? Please define which duration feeds load,
+   workout matching and the completed summary, and provide examples with and
+   without a pause. This determines how we can export matching times to Apple
+   Health. Until agreed, strength shows elapsed time. Set rest, minimizing the app
+   and backgrounding leave the session clock running.
+2. **Personal training goals.** The app reads steps and active minutes from daily
+   scores and uses fixed targets of 10,000 steps today and 150 minutes over seven
+   local days including today. If these become personal, define an authoritative
+   read and update contract, units, effective local day, treatment of historical
+   target changes and the difference between unset and disabled. A missing day
+   leaves the remaining minutes unknown. The strain chart stays on the 0–21 scale.
+3. **Concurrent rating changes during HealthKit matching (T-38).** Session RPE
+   already documents that a saved rating follows the session to its new workout.
+   It also treats a 404 for deleting a vanished workout's rating as success.
+   If a user edits or removes that rating while the ID changes, the old ID can
+   disappear before the request arrives. Please clarify how a client should
+   reconcile that intent with the moved rating when it reloads the same session.
+   An example covering a concurrent update on the replacement workout would help
+   avoid overwriting a newer choice.
+
+Device permissions, live heart-rate availability and background GPS require
+separate native verification. The existing exercise response already supplies
+equipment, so the app can filter a complete local catalog without assuming that
+the server's name search covers equipment.
+
+## Direction nutrition diary and scanner (open, 2026-12-24)
+
+- **Optional image regions.** A recognition draft's `NutritionRecognitionItem` has no
+  image coordinates. Before placing item labels over a photo, document how each item
+  maps to an optional region, the coordinate origin, axes, units, reference dimensions
+  and how EXIF orientation, preprocessing, mirroring, scaling and cropping affect that
+  reference. Include an example for a rotated upload and a draft with missing regions.
+  Please confirm whether a corrected match still refers to the same region. The app
+  uses the editable list and never guesses positions or retains an extra image.
+- **Hydration rollout and day boundary.** Confirm availability for the beta cohort
+  under D390–D395 and the authoritative day when the account and device time zones
+  differ. Existing writes have timestamps. The diary uses the current-day store only
+  when dates agree. Before offering historical water, confirm which source provides
+  a complete dated total including imports, deduplication and the applicable guide.
+  Read access never implies write or erasure access.
+- **Meal totals.** The RFT-173 F-46 question below still applies. An unavailable
+  day must remain distinct from an explicitly empty, complete day.
+
 ## Direction profile and My week (open, 2026-12-24)
 
 - **Active days.** D304 and D311 document `DailyScore.active_min` on both day routes,

@@ -69,6 +69,7 @@ struct DirectionLiveSourceTests {
         let viewLayer = try DirectionSources.direction().filter { !DirectionDebugOnlyRules.isDebugOnly($0.path) }
         let stateProperty = #"@State(?:\([^)]*\))?\s+(?:private\s+)?var\s+(\w+)"#
         let allowedLiveState: [String: Set<String>] = [
+            "DirectionLiveFuelHost.swift": ["model"],
             "DirectionLiveRoot.swift": ["demoCompanion", "showsAccount", "showsDeveloperFlags", "sheet", "clockTick", "effort", "trainReads", "trainRetry", "activity",
                                         "checkInHistory", "refresh", "syncPresentation", "followsScoring", "visibleDay", "closedWelcome",
                                         // Which tab is drawn while Fuel (Coming soon) has no app tab: presentation only.
@@ -78,6 +79,7 @@ struct DirectionLiveSourceTests {
             // The preview's presentation only. The live recorder belongs to the host session.
             "DirectionRecordingPage+Recorder.swift": ["previewRecording"],
             // `navigation`: a counter of the screen's own selections, for Replace's late answer (owner round 2).
+            "DirectionLiveRecording.swift": ["transferred"],
             "DirectionLiveWorkout.swift": ["selected", "navigation", "refreshCatalog", "loadingCatalog", "showsEffort", "effort"],
             "DirectionLiveSignIn.swift": ["path", "page", "legal", "attempt"],
             "DirectionLiveGates.swift": ["legal", "addingMethod"],
