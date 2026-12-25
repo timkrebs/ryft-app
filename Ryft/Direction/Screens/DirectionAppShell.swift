@@ -145,6 +145,8 @@ private struct DirectionTabShell: View {
     @State private var loggingOut = false
     @State private var pendingCover: DirectionRoute?
     @State private var geometry = DirectionShellGeometry()
+    @State private var healthFocusDay: Date?
+    @State private var healthWeek = false
     @State private var healthMetric = DirectionFocusMetric.hrv
     @State private var barHeight = DirectionHeight.tabBar
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -500,6 +502,7 @@ private struct DirectionTabShell: View {
                             tab == .today && scoreOrigin == route && scoreDay == sourceDay), route: route, in: tab == .train ? trainingSources : scores)
                 }
         }
+        .environment(\.healthDetailDate, tab == .health ? healthFocusDay : nil)
         .environment(\.directionScoreActivities, train?.data.scoreActivities ?? [])
         .environment(\.directionOpen) { open($0, from: tab) }
     }
@@ -601,11 +604,20 @@ private struct DirectionTabShell: View {
         let isVisible = tab == active && paths[tab, default: []].isEmpty && !profileShown
             && cover == nil && pendingCover == nil && presentedSheet.wrappedValue == nil
         let zoom = DirectionScoreZoom(namespace: tab == .train ? trainingSources : scores) { open($0, from: tab, fromScore: true) }
-        return pageContent(tab, isVisible: isVisible)
+        let content = pageContent(tab, isVisible: isVisible)
             .environment(\.directionPageVisible, isVisible)
             .environment(\.directionScoreZoom, tab == .today || tab == .train ? zoom : nil)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("DirectionShell")) } action: { geometry.pages[tab] = $0 }
             .directionTabScroll(refresh: refresh)
+        return Group {
+            if tab == .health {
+                ScrollViewReader { proxy in
+                    content.environment(\.healthNavigation, HealthNavigation(focusDay: $healthFocusDay, week: $healthWeek, reveal: {
+                        withAnimation(reduceMotion ? nil : DirectionMotion.select) { proxy.scrollTo("health.week", anchor: .bottom) }
+                    }, active: tab == active))
+                }
+            } else { content }
+        }
             .task(id: busy ? loading.run : nil) {
                 guard busy else { return }
                 await actions.countDown()
@@ -835,7 +847,7 @@ private struct DirectionTabShell: View {
                            actions: DirectionTodayActions(dismissAnnouncement: actions.dismissAnnouncement, retry: { actions.retry(.today) },
                                                           claimSleepIntro: actions.claimSleepIntro))
         } else {
-            DirectionTabPage(tab, day: day) {
+            DirectionTabPage(tab, day: day, showsWeek: tab == .health && !state.screen.usesNoDeviceFrames) {
                 switch tab {
                 case .train: DirectionTrain(data: data.train, openEffort: openTrainEffort).trainingWeek(data: data.train)
                 case .fuel: DirectionFuel(data: data.fuel)

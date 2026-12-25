@@ -179,6 +179,54 @@ final class DirectionMotionUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 8))
     }
 
+    func testHealthWeekBreatheAndRestore() throws {
+        continueAfterFailure = false
+        let app = launchDemo(extra: ["-RyftDirection", "1", "-RyftTab", "insights"])
+        func button(_ key: String) -> XCUIElement { app.buttons["direction.health." + key].firstMatch }
+        func tap(_ key: String) {
+            let item = button(key)
+            XCTAssertTrue(item.waitForExistence(timeout: 12), key)
+            if item.frame.midY > app.frame.maxY - 94 { app.swipeUp(velocity: .slow) }
+            tapVisible(item, in: app)
+        }
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("build/LakeReview")
+        func shot(_ name: String) throws {
+            if FileManager.default.fileExists(atPath: folder.path) {
+                Thread.sleep(forTimeInterval: 1.4)
+                try XCUIScreen.main.screenshot().pngRepresentation.write(to: folder.appendingPathComponent(name + ".png"))
+            }
+        }
+        XCTAssertTrue(button("breathe").waitForExistence(timeout: 20))
+        try shot("live")
+        tap("breathe")
+        let action = button("breath.action")
+        XCTAssertTrue(action.waitForExistence(timeout: 8))
+        try shot("inhale")
+        tap("breath.action")
+        try shot("paused")
+        tap("breath.action")
+        tapVisible(app.buttons["Close"].firstMatch, in: app)
+        XCTAssertTrue(action.waitForNonExistence(timeout: 8))
+        tap("calendar")
+        try shot("calendar")
+        tapVisible(app.buttons["Close"].firstMatch, in: app)
+        tap("rhr")
+        tap("week.day.3")
+        tap("sleep")
+        XCTAssertTrue(button("week.day.3").isSelected)
+        tap("week.open")
+        let sleep = app.buttons["direction.focus.segment.sleep"].firstMatch
+        XCTAssertTrue(sleep.waitForExistence(timeout: 8))
+        XCTAssertTrue(sleep.isSelected)
+        try shot("focus")
+        tapVisible(app.buttons["Back"].firstMatch, in: app)
+        XCTAssertTrue(button("week.day.3").waitForExistence(timeout: 8))
+        XCTAssertTrue(button("week.day.3").isSelected)
+        tap("history")
+        try shot("history")
+    }
+
     func testChartAcceptsTapAndScrub() throws {
         continueAfterFailure = false
         let app = launchDemo(extra: ["-RyftDirection", "1", "-RyftTab", "insights",
@@ -204,7 +252,15 @@ final class DirectionMotionUITests: XCTestCase {
                                      "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"])
         let chart = app.scrollViews.descendants(matching: .any)["direction.health.trend.rhr"].firstMatch
         XCTAssertTrue(chart.waitForExistence(timeout: 20))
+        // The large type layout stacks the metric cards. Bring the plot above the fixed tab bar first.
+        for _ in 0..<3 where chart.frame.midY > app.frame.maxY - 112 {
+            app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.68))
+                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.43)),
+                       withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
         let original = chart.frame
+        XCTAssertGreaterThan(original.midY, 190)
+        XCTAssertLessThan(original.midY, app.frame.maxY - 90)
         let origin = app.coordinate(withNormalizedOffset: .zero)
         let middle = origin.withOffset(CGVector(dx: original.midX, dy: original.midY))
         let end = origin.withOffset(CGVector(dx: original.midX, dy: original.midY - 180))

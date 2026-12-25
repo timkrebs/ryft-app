@@ -1,0 +1,130 @@
+#if DEBUG
+import Foundation
+import Testing
+@testable import Ryft
+
+@MainActor
+struct HealthWeekTests {
+    @Test func eightCalendarDaysFeedTwoDistinctWindows() throws {
+        let rig = DirectionProfileTestRig()
+        let live = DirectionLiveMeasurementTests.reads(rig.state)
+        let hrv: [Double] = [57, 64, 59, 65, 58, 66, 61, 68]
+        let pulse: [Double] = [56, 53, 55, 57, 54, 55, 55, 52]
+        let minutes = [417, 453, 407, 472, 430, 409, 428, 452]
+        let oxygen: [Double] = [98, 97, 96, 98, 97, 99, 97, 98]
+        let rows = hrv.indices.map { index in
+            let date = DayFormat.shift(live.day, days: index - 7, calendar: live.calendar)
+            return DailyScore(day: DayFormat.string(from: date, calendar: live.calendar), sleepActualMin: minutes[index],
+                              hrvMs: hrv[index], rhr: pulse[index], spo2: oxygen[index], computedAt: date,
+                              sleepQuality: 91, coverage: ScoreCoverage(hrvMetric: .sdnn))
+        }
+        rig.state.history = Array(rows.dropLast())
+        rig.state.today = DayDetail(score: rows[7], sleep: SleepDetail(totalMin: 401), workouts: [])
+        let nights = rows.map { SleepNight(day: $0.day, totalMin: 500, stages: [], quality: nil) }
+        rig.state.repository.seed(.sleepRange(SleepRange(range: "week", days: nights, avgTotalMin: nil, avgQuality: nil)))
+        let data = try #require(live.health)
+        #expect(data.hrv == 68 && data.hrvDelta == 11)
+        #expect(data.restingHeartRate == 52 && data.heartRateDelta == -3)
+        #expect(data.hrvComparisonCount == 7 && data.pulseComparisonCount == 7)
+        #expect(data.sleepDuration == Duration.seconds(452 * 60))
+        #expect(data.sleepScore == 91 && data.oxygenPercent == 98)
+        let week = HealthWeek(data: data, metric: .sleep)
+        #expect(week.values == [453, 407, 472, 430, 409, 428, 452])
+        #expect(HealthWeek(data: data, metric: .spo2).values == [97, 96, 98, 97, 99, 97, 98])
+        #expect(HealthWeek(data: data, metric: .hrv).values == [64, 59, 65, 58, 66, 61, 68])
+        #expect(HealthWeek(data: data, metric: .rhr).values == [53, 55, 57, 54, 55, 55, 52])
+        #expect(week.index(nil) == 6)
+        #expect(week.explicitSelection(week.dates[6]) == nil)
+        let selected = try #require(week.explicitSelection(week.dates[3]))
+        #expect(HealthWeek(data: data, metric: .rhr).index(selected) == 3)
+        #expect(DirectionFocusMetric.sleep.columnValue(430, locale: Locale(identifier: "de")) == "7:10")
+    }
+
+    @Test func carriedPulseRetainsOnlyProvenanceAcrossCacheAndDoesNotCount() throws {
+        // API.md, D339 DailyScore example (changed fields only), plus required day.
+        let rig = DirectionProfileTestRig()
+        let live = DirectionLiveMeasurementTests.reads(rig.state)
+        let fixture = """
+        {"day":"\(live.key)", "model_version": "2026.12.1", "rhr": 70, "sleep_actual_min": 351,
+          "details": { "rhr_carried": true, "sleep_in_bed_only": true, "sleep_in_bed_union_min": 390 },
+          "heart_zone_minutes": null, "hr_minutes_awake": null }
+        """
+        let row = try #require(WireCoding.decode(DailyScore.self, Data(fixture.utf8)))
+        #expect(row.details?.rhrCarried == true)
+        let encoded = try #require(WireCoding.encode(row))
+        #expect(!String(decoding: encoded, as: UTF8.self).contains("sleep_in_bed"))
+        let yesterday = DayFormat.shift(live.day, days: -1, calendar: live.calendar)
+        let before = DayFormat.shift(live.day, days: -2, calendar: live.calendar)
+        let priorKey = DayFormat.string(from: yesterday, calendar: live.calendar)
+        let priorJSON = fixture.replacingOccurrences(of: live.key, with: priorKey)
+        let previous = try #require(WireCoding.decode(DailyScore.self, Data(priorJSON.utf8)))
+        rig.state.history = [DailyScore(day: DayFormat.string(from: before, calendar: live.calendar), rhr: 60), previous]
+        rig.state.today = DayDetail(score: row, sleep: nil, workouts: [])
+        let data = try #require(live.health)
+        #expect(data.pulseCarried && data.restingHeartRate == 70)
+        #expect(data.heartRateDelta == nil && data.pulseComparisonCount == 1)
+        #expect(data.heartRateTrend == [nil, nil, nil, nil, 60, nil, nil])
+        #expect(data.reading(for: .rhr, locale: Locale(identifier: "de")).change == "Vom Vortag")
+    }
+
+    @Test func ambiguousCoverageAndOtherMethodsAreNotAPersonalBaseline() throws {
+        let rig = DirectionProfileTestRig()
+        let live = DirectionLiveMeasurementTests.reads(rig.state)
+        let methods: [ScoreCoverage?] = [nil, ScoreCoverage(hrvMetric: nil), ScoreCoverage(hrvMetric: .rmssd)]
+        rig.state.history = methods.enumerated().map { index, method in
+            let date = DayFormat.shift(live.day, days: index - 3, calendar: live.calendar)
+            return DailyScore(day: DayFormat.string(from: date, calendar: live.calendar), hrvMs: 40 + Double(index),
+                              computedAt: date, coverage: method)
+        }
+        rig.state.today = DayDetail(score: DailyScore(day: live.key, hrvMs: 44), sleep: nil, workouts: [])
+        let data = try #require(live.health)
+        #expect(data.hrvMetric == "SDNN" && data.hrvComparisonCount == 1 && data.hrvDelta == 10)
+        #expect(data.hrvTrend == [nil, nil, nil, 40, nil, nil, 44])
+        let week = HealthWeek(data: data, metric: .hrv)
+        #expect(week.segments.map(\.count) == [1, 1])
+        #expect(week.index(week.dates[4]) == 4 && week.heights[4] == nil)
+    }
+
+    @Test func manualNightOnlyFillsAConfirmedGapAndNeverInventsAScore() throws {
+        let rig = DirectionProfileTestRig()
+        let live = DirectionLiveMeasurementTests.reads(rig.state)
+        let wake = try #require(live.calendar.date(bySettingHour: 7, minute: 0, second: 0, of: live.day))
+        let bed = try #require(live.calendar.date(byAdding: .minute, value: -410, to: wake))
+        try #require(rig.env.activities.saveSleep(day: live.key, bed: bed, wake: wake, localOnly: true) != nil)
+        let score = DailyScore(day: live.key, hrvMs: 52, spo2: 98, recoveryMissing: .noNight)
+        rig.state.today = DayDetail(score: score, sleep: nil, workouts: [])
+        let health = try #require(live.health)
+        #expect(health.sleepDuration == Duration.seconds(410 * 60) && health.sleepScore == nil)
+        #expect(HealthWeek(data: health, metric: .sleep).values == [nil, nil, nil, nil, nil, nil, 410])
+        #expect(health.hrvDelta == nil && health.hrvComparisonCount == 0)
+        #expect(HealthWeek(data: health, metric: .spo2).segments.map(\.count) == [1])
+        let actual = SleepNight(day: live.key, totalMin: 429, stages: [], quality: nil)
+        rig.state.repository.seed(.sleepRange(SleepRange(range: "week", days: [actual], avgTotalMin: nil, avgQuality: nil)))
+        let measured = try #require(live.health)
+        #expect(measured.sleepDuration == Duration.seconds(429 * 60))
+        #expect(HealthWeek(data: measured, metric: .sleep).values.last == 429)
+    }
+
+    @Test func civilDatesSurviveSpringForwardAndOnlyTheAnchorFollowsMidnight() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        func week(_ end: Int, _ values: [Double?]) -> HealthWeek {
+            let dates = ((end - 6)...end).compactMap { calendar.date(from: DateComponents(year: 2026, month: 3, day: $0)) }
+            let data = DirectionHealthData(hrv: nil, hrvDelta: nil, restingHeartRate: nil, heartRateDelta: nil, comparisonDays: 7,
+                                           sleepScore: nil, sleepDuration: nil, oxygenPercent: nil, hrvTrend: values, heartRateTrend: [],
+                                           sleepBars: [], oxygenBars: [], trendDays: DirectionTrendDays(dates: dates, calendar: calendar))
+            return HealthWeek(data: data, metric: .hrv)
+        }
+        let old = week(30, Array(repeating: 40, count: 7))
+        let new = week(31, Array(repeating: nil, count: 7))
+        try #require(old.dates.count == 7 && new.dates.count == 7)
+        #expect(old.dates[6].timeIntervalSince(old.dates[5]) == 23 * 60 * 60)
+        #expect(old.heights == Array(repeating: 1, count: 7))
+        #expect(old.segments.first?.allSatisfy { $0.y == 0.5 } == true)
+        #expect(new.segments.isEmpty && new.heights.allSatisfy { $0 == nil })
+        #expect(new.index(old.explicitSelection(old.dates[3])) == 2)
+        #expect(new.index(old.explicitSelection(old.dates[6])) == 6)
+        #expect(new.explicitSelection(old.dates[0]) == nil)
+    }
+}
+#endif

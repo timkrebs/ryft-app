@@ -81,8 +81,8 @@
       "de": "Blutsauerstoff"
     },
     "signal_sleep": {
-      "en": "Sleep score",
-      "de": "Schlafscore"
+      "en": "Sleep need met",
+      "de": "Bedarf gedeckt"
     },
     "night_empty": {
       "en": "No sleep recorded",
@@ -4243,6 +4243,150 @@
     "fuel_home_many": {
       "en": "%1$@ kcal · %2$lld entries",
       "de": "%1$@ kcal · %2$lld Einträge"
+    },
+    "health_lake_level": {
+      "en": "%1$@ · Level %2$lld",
+      "de": "%1$@ · Level %2$lld"
+    },
+    "health_lake_moment": {
+      "en": "A moment\nfor yourself.",
+      "de": "Ein Moment\nfür dich."
+    },
+    "health_lake_action": {
+      "en": "Breathe · 30 s",
+      "de": "Atempause · 30 s"
+    },
+    "health_lake_spoken": {
+      "en": "Start a 30-second breathing break",
+      "de": "Atempause für 30 Sekunden starten"
+    },
+    "health_my_week": {
+      "en": "Your week",
+      "de": "Deine Woche"
+    },
+    "health_history": {
+      "en": "Measurement history",
+      "de": "Messverlauf"
+    },
+    "health_night": {
+      "en": "Night value",
+      "de": "Nachtwert"
+    },
+    "health_daily": {
+      "en": "Daily value",
+      "de": "Tageswert"
+    },
+    "health_empty": {
+      "en": "No measurements",
+      "de": "Keine Messwerte"
+    },
+    "health_missing": {
+      "en": "No data",
+      "de": "Keine Daten"
+    },
+    "health_to_sleep": {
+      "en": "Open sleep details",
+      "de": "Schlafdetails öffnen"
+    },
+    "health_dismiss": {
+      "en": "Close",
+      "de": "Schließen"
+    },
+    "health_week_title": {
+      "en": "%@ · 7 days",
+      "de": "%@ · 7 Tage"
+    },
+    "health_week_delta": {
+      "en": "%@ vs 7-day avg",
+      "de": "%@ zum 7-Tage-Ø"
+    },
+    "health_week_partial": {
+      "en": "Average from %@ of 7 days",
+      "de": "Ø aus %@ von 7 Tagen"
+    },
+    "health_week_carried": {
+      "en": "Previous day",
+      "de": "Vom Vortag"
+    },
+    "health_week_oxygen": {
+      "en": "Blood oxygen",
+      "de": "Blutsauerstoff"
+    },
+    "health_week_gap": {
+      "en": "No data",
+      "de": "Keine Daten"
+    },
+    "health_week_rhr": {
+      "en": "Resting HR",
+      "de": "Ruhepuls"
+    },
+    "health_week_sleep": {
+      "en": "Sleep duration",
+      "de": "Schlafdauer"
+    },
+    "health_week_spoken_sleep": {
+      "en": "%1$@ hours, %2$@ minutes",
+      "de": "%1$@ Stunden, %2$@ Minuten"
+    },
+    "health_week_spoken_hrv": {
+      "en": "%@ milliseconds",
+      "de": "%@ Millisekunden"
+    },
+    "health_week_spoken_rhr": {
+      "en": "%@ beats per minute",
+      "de": "%@ Schläge pro Minute"
+    },
+    "health_week_show": {
+      "en": "Select for the weekly chart",
+      "de": "Für das Wochendiagramm auswählen"
+    },
+    "health_week_open": {
+      "en": "Open details",
+      "de": "Details öffnen"
+    },
+    "health_breath_title": {
+      "en": "Breathing break",
+      "de": "Atempause"
+    },
+    "health_breath_inhale": {
+      "en": "Breathe in",
+      "de": "Einatmen"
+    },
+    "health_breath_exhale": {
+      "en": "Breathe out",
+      "de": "Ausatmen"
+    },
+    "health_breath_paused": {
+      "en": "Paused",
+      "de": "Pause"
+    },
+    "health_breath_pause": {
+      "en": "Pause",
+      "de": "Pausieren"
+    },
+    "health_breath_resume": {
+      "en": "Resume",
+      "de": "Weiter"
+    },
+    "health_breath_done": {
+      "en": "Done",
+      "de": "Fertig"
+    },
+    "health_breath_finish": {
+      "en": "30 seconds for you.",
+      "de": "30 Sekunden für dich."
+    },
+    "health_breath_finished": {
+      "en": "Your breathing break is over.",
+      "de": "Deine Atempause ist vorbei."
+    },
+    "health_breath_seconds": {
+      "en": "%lld s",
+      "de": "%lld s"
+    },
+    "health_breath_round": {
+      "en": "Breath %lld of 3 · At your own pace",
+      "de": "Atemzug %lld von 3 · In deinem Tempo"
     }
   }
 }
