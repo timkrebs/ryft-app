@@ -138,6 +138,7 @@ struct DirectionLiveSyncPresentation {
     private var previous: Input?
     private var runStart: Input?
     private var announcesCompletion = false
+    private(set) var completedRevision: Date?
     private(set) var line: DirectionSyncLine?
     private(set) var nextChange: Date?
 
@@ -157,16 +158,30 @@ struct DirectionLiveSyncPresentation {
         } else if input.line?.kind != .synced {
             announcesCompletion = false
         }
-        if previous?.key != input.key { announcesCompletion = false }
+        if previous?.key != input.key { announcesCompletion = false; completedRevision = nil }
         previous = input
         let old = line
         let output = presenter.update(input.line, at: now)
         line = output.line
+        if line?.kind != .synced { completedRevision = nil }
         nextChange = output.nextChange
         // The banner is read once per state it settles in; a fraction or time change within a state stays quiet.
         if let banner = line?.banner, old?.kind != banner.kind { return banner }
         guard old?.kind == .updating, line?.kind == .synced, announcesCompletion else { return nil }
         announcesCompletion = false
+        completedRevision = .now
         return line
+    }
+}
+
+extension SyncSignal.Phase {
+    static func live(_ phase: SyncPhase) -> Self? {
+        switch phase {
+        case .reading: .read
+        case .uploading: .upload
+        case .awaitingScores: .score
+        case .refreshing: .refresh
+        case .idle, .done, .failed, .offline: nil
+        }
     }
 }

@@ -111,7 +111,12 @@ struct AppLaunchRoot: View {
                 .accessibilityHidden(true)
         } else if flags.designDirectionLatched {
             #if DEBUG
-            if DirectionSwitch.requestsFixtures(ProcessInfo.processInfo.arguments) {
+            if ProcessInfo.processInfo.arguments.contains("-SyncPulseReplay") {
+                SyncPulseReplay(interrupt: ProcessInfo.processInfo.arguments.contains("-SyncInterrupt"),
+                                companion: ProcessInfo.processInfo.arguments.contains("-SyncNewValues") ? .pli : nil)
+            } else if ProcessInfo.processInfo.arguments.contains("-SyncPulseStudio") {
+                SyncPulseStudio()
+            } else if DirectionSwitch.requestsFixtures(ProcessInfo.processInfo.arguments) {
                 DirectionRoot()
                     .environment(\.directionOnboardingRecordingAvailable, DirectionLiveMilestone.fixtureRecordingAvailable(flags: flags))
                     .onAppear { LaunchSignpost.firstScreen.screenAppeared(ready: launchContentReady) }

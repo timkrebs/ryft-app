@@ -194,9 +194,24 @@ private struct DirectionLiveShell: View {
                                       runningWorkout: runningWorkout)
         let refreshPage = refreshAction(owner: owner, reads: reads, trainAdapter: trainAdapter)
         // The banner's retry is a tap, not a pull: no spinner stands in for its "Updating", so the banner keeps it.
-        let syncHeader = DirectionSyncHeader(line: reads.canRead ? syncPresentation.line : nil, retry: {
-            Task { await refreshPage(.today, .accessibility, {}) }
+        var syncHeader = DirectionSyncHeader(line: reads.canRead ? syncPresentation.line : nil, retry: {
+            guard owner.isCurrent(in: env), !refresh.retryingPulse else { return }
+            refresh.retryingPulse = true
+            Task {
+                defer { refresh.retryingPulse = false }
+                await refreshPage(.today, .accessibility, {})
+            }
         }, hasPendingBanner: reads.canRead && bannerLine?.banner?.ownsPageStatus == true, now: env.clock.now, hidesUpdatingOn: pullHide)
+        syncHeader.phase = SyncSignal.Phase.live(screens.sync.phase)
+        syncHeader.completedRevision = syncPresentation.completedRevision
+        syncHeader.canRetry = !refresh.retryingPulse && !refresh.isRunning && !screens.homeSync.runInFlight
+        syncHeader.claimPulse = {
+            guard owner.isCurrent(in: env), !env.auth.isLeaving, !env.auth.isDeletingAccount,
+                  owner.demo || env.auth.isSignedIn else { return false }
+            let now = env.clock.now()
+            let store = DirectionSleepIntroStore(accountID: owner.account, isDemo: owner.demo, defaults: env.defaults, sync: true)
+            return store.claim(day: now, now: now, calendar: state.pickerDayBoundary.phoneCalendar)
+        }
         let checkInRead = entries.statusReadID(owner: owner, hasTracker: hasTracker, today: screens.today, day: reads.key,
                                               online: connectivity.isOnline)
         let content = shell
