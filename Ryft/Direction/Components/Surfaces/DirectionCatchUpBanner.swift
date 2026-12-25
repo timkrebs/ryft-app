@@ -67,7 +67,7 @@ struct DirectionCatchUpBanner: View {
 
     private func row(_ copy: String) -> some View {
         let tile = switch line.kind {
-        case .offline, .stale: DirectionColor.cloud
+        case .garmin, .offline, .stale: DirectionColor.cloud
         case .error: DirectionColor.strain.opacity(DirectionSurfaceMetrics.syncTileOpacity)
         case .updating, .scoresPending, .catchingUp, .synced, .upToDate: DirectionColor.sleep.opacity(DirectionSurfaceMetrics.syncTileOpacity)
         }
@@ -151,7 +151,7 @@ struct DirectionCatchUpBanner: View {
             DirectionDetailFormat.text("sync_banner_offline", locale: locale)
         case .error:
             DirectionDetailFormat.text("sync_banner_retry", locale: locale)
-        case .offline, .scoresPending, .stale, .synced, .upToDate:
+        case .garmin, .offline, .scoresPending, .stale, .synced, .upToDate:
             line.text(locale: locale, timeZone: timeZone, now: now)
         }
     }

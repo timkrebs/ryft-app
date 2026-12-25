@@ -89,7 +89,7 @@ struct DirectionLiveMeasurements {
             day: todayDate, briefingSubtitle: Self.briefing(band: band, calibrating: score.calibrating, estimated: tiles.recoverySource != nil,
                                                           coachLine: morning?.line, locale: locale), recovery: tiles.recovery,
             strain: score.strain, strainTarget: target,
-            hrv: Self.whole(score.hrvMs), hrvDelta: hrv.delta,
+            hrv: Self.whole(Self.validHRV(score)), hrvDelta: hrv.delta,
             comparisonDays: Self.historyDays, hrvBars: Self.bars(Array(hrv.values.suffix(Self.historyDays)), height: DirectionTodayMetrics.barSize.height),
             night: night,
             recoveryBand: current.presentation.tiles.calibrating || tiles.recoverySource != nil ? nil : band.map { localized($0.rawValue) },
@@ -276,7 +276,7 @@ struct DirectionLiveMeasurements {
             let isShownDay = id == days.last
             let row = isShownDay ? score : rows[id]
             guard let metric, Self.hrvName(row) == metric, let raw = isShownDay ? score?.hrvMs : value,
-                  raw.isFinite, raw >= 0 else { return nil }
+                  raw.isFinite, raw > 0 else { return nil }
             return raw
         }
         let delta = scoreMetric.flatMap { _ in Self.relativeChange(score?.hrvMs, prior: series.dropLast()) }
@@ -285,6 +285,14 @@ struct DirectionLiveMeasurements {
 
     private func calibrationText(score: DailyScore, today: TodayContent, todayKey: String) -> String? {
         guard score.calibrating else { return nil }
+        if score.day == todayKey, score.calibratingReason == .noHrv, score.hrvMs == nil,
+           let garmin = state.syncStatus?.sources?.first(where: { $0.source == "garmin" }) {
+            switch garmin.status {
+            case .pending: return localized("garmin_sync_processing")
+            case .error: return localized(garmin.reason == "needs_reauth" ? "garmin_sync_reconnect" : "garmin_sync_problem")
+            case .ok: return localized(garmin.lastSyncAt == nil ? "garmin_sync_waiting" : "garmin_hrv_missing")
+            }
+        }
         if score.day == todayKey, today.facts.today?.day == todayKey {
             switch today.presentation.note {
             case .blocked?, .learning?, .needsVitals?, .recalculating?: return today.presentation.note?.text
@@ -322,14 +330,19 @@ struct DirectionLiveMeasurements {
         let fallbackBand = today.calibration == nil && estimate == nil ? band : nil
         let pulse = Self.positivePulse(score)
         let carried = pulse != nil && score.details?.rhrCarried == true
-        let liveDrivers = drivers?.filter { $0.metric != "rhr" || (!carried && pulse != nil) }
+        let liveDrivers = drivers?.filter {
+            if $0.metric == "hrv" { return today.hrvMetric != nil && today.hrv != nil }
+            return $0.metric != "rhr" || (!carried && pulse != nil)
+        }
         let respiration = drivers?.first { $0.metric == "resp_rate" }
         return DirectionRecoveryData(day: day, recovery: today.recovery,
                                      briefingTitle: today.calibration ?? estimate ?? briefing?.stanceWord ?? fallbackBand.map { localized($0.detailTitleKey) },
                                      briefingSubtitle: today.recoverySource ?? briefing?.line ?? fallbackBand.map { localized($0.detailSubtitleKey) },
                                      scoreState: today.recoveryBand, change: change,
                                      days: Self.historyDays, bars: Self.bars(recent, height: DirectionDetailMetrics.recoveryPlot.height),
-                                     hrv: today.hrv, hrvMetric: today.hrvMetric, hrvDelta: Self.delta(score.hrvMs, baseline: score.hrvBaselineMs),
+                                     hrv: today.hrv, hrvMetric: today.hrvMetric,
+                                     hrvDelta: today.hrvMetric == nil || score.calibrating ? nil : Self.delta(score.hrvMs, baseline: score.hrvBaselineMs),
+                                     hrvContext: hrvContext(score, showsRecovery: today.recovery != nil && today.recoverySource == nil),
                                      restingHeartRate: Self.whole(pulse), restingDelta: carried ? nil : Self.delta(pulse, baseline: score.rhrBaseline),
                                      respiratoryRate: respiration?.value ?? score.respRate, respiratoryStable: respiration?.position == .within,
                                      drivers: liveDrivers?.compactMap { Self.recoveryDriver($0, hrvMetric: today.hrvMetric) },
@@ -367,8 +380,23 @@ struct DirectionLiveMeasurements {
                             readinessWeek: current.readinessWeek, detailSleepMin: current.detailSleepMin)
     }
 
+    private func hrvContext(_ score: DailyScore, showsRecovery: Bool) -> String? {
+        guard let metric = Self.hrvName(score) else {
+            guard showsRecovery, Self.validHRV(score) == nil else { return nil }
+            return localized("recovery_without_hrv")
+        }
+        guard score.calibrating, let count = score.baselineHrvDays,
+              (0..<DailyScore.baselineNightsRequired).contains(count) else { return metric }
+        return String(format: localized("recovery_hrv_history"), locale: locale, metric, count, DailyScore.baselineNightsRequired)
+    }
+
+    private static func validHRV(_ score: DailyScore?) -> Double? {
+        guard let value = score?.hrvMs, value.isFinite, value > 0 else { return nil }
+        return value
+    }
+
     static func hrvName(_ score: DailyScore?) -> String? {
-        guard let score, score.hrvMs != nil else { return nil }
+        guard let score, validHRV(score) != nil else { return nil }
         if let metric = score.coverage?.hrvMetric { return metric.rawValue.uppercased() }
         // Rows predating coverage served SDNN. A present coverage object without a known metric is ambiguous.
         return score.coverage == nil ? "SDNN" : nil

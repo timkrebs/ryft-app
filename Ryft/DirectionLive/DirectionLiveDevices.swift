@@ -41,8 +41,11 @@ struct DirectionLiveDevices {
         case .retrying(let message): (syncError, syncDetails) = (message, nil)
         case nil: (syncError, syncDetails) = (nil, nil)
         }
-        let headline: String = switch syncLine {
-        case .synced: "all_synced"
+        let sourcesStatus = active && !env.isDemo ? state.syncStatus?.sources : nil
+        let garmin = sourcesStatus?.first { $0.source == "garmin" }
+        let headline: String = switch DirectionLiveSyncLine.includingGarmin(syncLine, sources: sourcesStatus) {
+        case .garmin(let notice, _): notice.rawValue
+        case .synced: garmin == nil ? "all_synced" : "garmin_sync_received"
         case .upToDate: "sync_up_to_date"
         case .scoresPending: "sync_banner_scores_late"
         case .stale(nil): "sync_banner_not_synced"
@@ -71,7 +74,7 @@ struct DirectionLiveDevices {
             direct = { comingSoon in
                 AnyView(DirectionLiveDirectConnection(comingSoon: comingSoon, isCurrent: {
                     owner.isCurrent(in: env) && !env.auth.isLeaving && !env.auth.isDeletingAccount
-                }, shareGate: directGate))
+                }, shareGate: directGate, syncSource: garmin))
             }
         }
         return DirectionDevicesData(
@@ -94,7 +97,12 @@ struct DirectionLiveDevices {
             case nil: "live_source_unknown"
             }
             let ref = SourceRef(name: source.name, bundleID: source.bundleId, deviceModel: nil)
-            return DirectionDeviceSource(name: catalog.displayName(ref), origin: DirectionUnwiredNotice.localized(origin, locale: locale),
+            var subtitle = DirectionUnwiredNotice.localized(origin, locale: locale)
+            if source.origin == .direct, let count = source.samples7D?["hrv_rmssd"], count > 0 {
+                let key = DirectionUnwiredNotice.localized("direct_hrv_week", locale: locale)
+                subtitle += "\n" + String(format: key, locale: locale, count)
+            }
+            return DirectionDeviceSource(name: catalog.displayName(ref), origin: subtitle,
                                          lastSeen: source.lastSeen,
                                          samples: source.samples7D.map { $0.values.reduce(0, +) }, icon: Self.icon(for: source))
         }

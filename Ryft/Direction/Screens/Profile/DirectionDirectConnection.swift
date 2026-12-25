@@ -124,6 +124,7 @@ struct DirectionDirectConnectionRows: View {
                 if managing { manageActions }
             }
         }
+        .preference(key: DirectionGarminWaitingKey.self, value: summary.status == .waitingForData)
         .sheet(isPresented: $reviewing, onDismiss: finishReview) {
             dataCard.directionPresented()
         }

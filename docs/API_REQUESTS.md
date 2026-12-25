@@ -3,6 +3,20 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Garmin delivery and scoring status (open, 2026-12-25)
+
+The Devices screen can see a connected provider with no last delivery and a successful
+HealthKit upload. A failed parse looks like a provider that never sent data. A held
+delivery can update the last delivery time before scoring can use it.
+
+Please distinguish waiting for the first delivery, pending processing, held for review,
+processing failed and successfully applied in the account-bound sync and connection
+reads. Distinguish receipt time from last successful application, with per-kind freshness
+for sleep and HRV where available. Document retry and reauthorization semantics and
+supply fixtures including a failed update after an earlier success. Keep raw payloads,
+provider identifiers and internal errors out of these responses. The app uses existing
+status, timestamps and scored values until the contract supports this distinction.
+
 ## Direction training (open, 2026-12-24)
 
 Reviewed the D464 contract against the native training tab. These questions are for

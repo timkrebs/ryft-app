@@ -220,6 +220,42 @@
       "en": "Disconnect Garmin?",
       "de": "Garmin trennen?"
     },
+    "garmin_hrv_missing": {
+      "en": "No HRV available for this night yet.",
+      "de": "Für diese Nacht liegt noch keine HRV vor."
+    },
+    "garmin_sync_problem": {
+      "en": "Check Garmin sync",
+      "de": "Garmin-Sync prüfen"
+    },
+    "garmin_sync_processing": {
+      "en": "Processing Garmin data",
+      "de": "Garmin-Daten werden verarbeitet"
+    },
+    "garmin_sync_received": {
+      "en": "Data received",
+      "de": "Daten empfangen"
+    },
+    "garmin_sync_reconnect": {
+      "en": "Reconnect Garmin",
+      "de": "Garmin erneut verbinden"
+    },
+    "garmin_sync_waiting": {
+      "en": "Awaiting Garmin data",
+      "de": "Garmin-Daten ausstehend"
+    },
+    "recovery_hrv_history": {
+      "en": "%1$@ · Baseline from %2$lld of %3$lld nights",
+      "de": "%1$@ · Basis aus %2$lld von %3$lld Nächten"
+    },
+    "recovery_without_hrv": {
+      "en": "Recovery calculated without HRV",
+      "de": "Erholung ohne HRV berechnet"
+    },
+    "direct_hrv_week": {
+      "en": "RMSSD · %lld readings in 7 days",
+      "de": "RMSSD · %lld Messwerte in 7 Tagen"
+    },
     "direct_kinds": {
       "en": "Direct · %@",
       "de": "Direkt · %@",

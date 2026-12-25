@@ -11,6 +11,14 @@ struct DirectionLiveDirectConnectionTests {
     private typealias Live = DirectionLiveDirectConnection
     private typealias Summary = DirectionDirectConnection.Summary
 
+    @Test func pendingDeliveryDoesNotAlsoSayWaiting() {
+        var facts = Self.facts(Self.row(Self.connection(data: false)))
+        facts.syncSource = SyncSource(source: "garmin", lastSyncAt: nil, status: .pending, reason: nil)
+        let result = Self.summary(facts)
+        #expect(result.status == .connected)
+        #expect(result.notes.last == "Processing Garmin data")
+    }
+
     private static let locale = Locale(identifier: "en")
     private static let received = Date(timeIntervalSince1970: 1_795_537_800)
     private static let ticket = "0123456789abcdef0123456789abcdef"
