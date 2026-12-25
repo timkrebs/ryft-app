@@ -21,6 +21,23 @@ analytics event, new API call or durable preference is involved.
   a shared timeline, slow motion, scrubbing, and all 30 forms. Only explicit taps play
   a single short gesture in the picker and profile. No continuously running thumbnail clocks.
 
+## Today panorama
+
+Open the Day panorama preview in CompanionDayStudio.swift. Select a character and
+level, scrub from 05:00 to 23:00 or play the 30-second pass. In a demo session the
+device clock controls the light. The 23:00 and 05:00 palettes meet across midnight.
+The scene follows an active workout independently of the light. A missing or
+interrupted daily brief, text-only mode and off keep the standard row.
+
+The figure and level open the existing companion panel. Available actions lead to
+recovery, load, sleep planning or the running session. Movement and water are hints.
+Only the visible panorama loops. The picker and profile still require a tap.
+
+CompanionPanoramaFigureTests samples each of the 180 CSV combinations at six
+points, including the loop boundary. When build/DayReview exists, it also writes
+contact sheets at 1.125 and 3.8 seconds. Keep continuous motion approval separate
+from automated samples.
+
 ## Data boundary
 
 The signed-out draft has an attempt ID, an optional character and an explicit decline.

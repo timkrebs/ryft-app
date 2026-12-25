@@ -56,12 +56,20 @@ extension CompanionDrawing {
         } else if jumpingJack || rope || (pose == .training && kind == .pip) {
             height -= 0.04*cos(2*step)
         }
+        if panorama {
+            return panoramaTransform(x: x, y: y, lean: lean, width: width, height: height)
+        }
         return CGAffineTransform(translationX: x, y: y).rotated(by: lean).scaledBy(x: width, y: height)
     }
 
     func paint(_ context: GraphicsContext) {
-        let scale = [0.72, 0.79, 0.82, 0.84, 0.86][stage] * (kind == .zip ? 0.94 : 1)
-        let g = at(context, kind == .zip ? 5 : 0, 3, 0, scale)
+        let g: GraphicsContext
+        if panorama {
+            g = at(context, kind == .zip ? 5 : 0, -58 * panoramaScale, 0, panoramaScale)
+        } else {
+            let scale = [0.72, 0.79, 0.82, 0.84, 0.86][stage] * (kind == .zip ? 0.94 : 1)
+            g = at(context, kind == .zip ? 5 : 0, 3, 0, scale)
+        }
         let transform = bodyTransform
         var body = g
         body.concatenate(transform)
@@ -70,14 +78,14 @@ extension CompanionDrawing {
             curve(g, -56, 29, -54, 42, -37, 45, width: 2, color: paper)
             curve(g, 27, 50, 47, 47, 51, 41, width: 2, color: paper)
             if pose == .night {
-                if kind != .moa || stage != 4 { draw(at(g, 42, -7, 0, 0.82), Art.moon, lime) }
+                if showsSleepMoon { draw(at(g, 42, -7, 0, 0.82), Art.moon, lime) }
                 for d in [-1.0, 1] {
                     let center = kind == .moa && stage == 4 ? 1.0 : 42.0
                     let gap = kind == .moa && stage == 4 ? 47.0 : 22.0
                     draw(at(g, center + d*gap, -51+5*d, 0, 0.11 + 0.018*d*wave), Art.spark, lime, width: 9)
                 }
             }
-        } else {
+        } else if !panorama {
             draw(g, oval(0, 58, 37-lift*0.5, 3), DirectionColor.hairline, width: 0)
         }
 
@@ -92,6 +100,7 @@ extension CompanionDrawing {
         }
         if rope && sin(step) >= 0 { drawRope(g) }
         effects(g)
+        if panorama { panoramaAccents(g) }
     }
 
     private func effects(_ g: GraphicsContext) {
@@ -172,9 +181,14 @@ extension CompanionDrawing {
                 rotation = -d*0.15
             } else {
                 y -= lift
-                if jumpingJack || (pose == .celebrate && kind == .pip) { x += d*jump*20 }
+                if panorama && kind == .pip && pose == .movement {
+                    x = d*(14 + 25*jump)
+                } else if jumpingJack || (pose == .celebrate && kind == .pip) {
+                    x += d*jump*20
+                }
                 if pose == .celebrate && kind != .bloc { y -= d*jump*5 }
                 rotation = d*lift*0.021
+                if panorama && kind == .pip && pose == .movement { rotation = -d*lift*0.03 }
             }
             let hip = CGPoint(x: 12*d, y: 17).applying(transform)
             let vx = x - Double(hip.x), vy = y - Double(hip.y)

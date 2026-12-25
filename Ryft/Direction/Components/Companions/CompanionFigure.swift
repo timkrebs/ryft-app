@@ -37,12 +37,14 @@ struct CompanionDrawing {
     let stage: Int
     let pose: CompanionPose
     let t: Double
+    let panorama: Bool
     static let levels = [1, 5, 10, 20, 30]
     let ink = DirectionColor.carbon
     let paper = DirectionColor.pure
     let lime = DirectionColor.volt
 
-    init(kind: CompanionKind, level: Int, pose: CompanionPose, seconds: Double) {
+    init(kind: CompanionKind, level: Int, pose: CompanionPose, seconds: Double, panorama: Bool = false) {
+        self.panorama = panorama
         self.kind = kind
         stage = Self.levels.lastIndex { $0 <= level } ?? 0
         self.pose = pose
@@ -55,6 +57,8 @@ struct CompanionDrawing {
         switch (pose, kind) {
         case (.training, .zip): angle * 10
         case (.training, .loop), (.training, .pip): angle * 9
+        case (.movement, .pli) where panorama: angle * 6
+        case (.training, .pli) where panorama && stage >= 2: angle * 8
         case (.movement, .zip), (.training, .pli): angle * 7
         default: angle * 5
         }

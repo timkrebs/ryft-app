@@ -10,6 +10,12 @@ no public companion rollout decision, companion profile, synchronized XP, unlock
 or companion notification budget. The native experiment runs in DEBUG only. Nothing here
 defines a route, wire key, grant or approved reward schedule.
 
+- **Today panorama (24 December).** Local light and motion need no location or server
+  clock. Before enabling for real accounts, confirm the preference, progress and rollout
+  contracts below. The movement and water scenes are informational. Do not expose a
+  water write until D390 is available for this account, with a supported write path,
+  confirmed results, retry semantics and duplicate protection. Viewing the card never
+  initiates a permission prompt or grants XP.
 - **Eligibility and ownership.** Specify how an unauthenticated first run learns eligibility
   without consulting the previous account's flags. Default to unavailable on missing or
   stale configuration. Define an account rollout and a kill switch separately. Keep the

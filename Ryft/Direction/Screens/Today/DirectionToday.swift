@@ -13,6 +13,7 @@ private struct DirectionFocusPress: ButtonStyle {
 struct DirectionToday: View {
     #if DEBUG
     @Environment(\.companionSample) private var companion
+    @Environment(\.companionDay) private var companionDay
     @State private var companionPresented = false
     #endif
     static let strainRoute: DirectionRoute = .trainLoad
@@ -202,14 +203,15 @@ struct DirectionToday: View {
 
     @ViewBuilder private var morningBriefing: some View {
         #if DEBUG
-        if let companion, companion.wrappedValue.showsIllustration(
+        if let companion, let kind = companion.wrappedValue.kind, companion.wrappedValue.showsIllustration(
             available: readStatus?.state == .device && readStatus?.data.offline == false
-                && data.day == readStatus?.data.day && data.recovery != nil && isVisible,
+                && data.day == readStatus?.data.day && data.recovery != nil,
             interrupted: noNight != nil || data.noNight != nil || data.calibration != nil || data.measurementDayCaption != nil
-                || catchUp != nil || closeWelcome != nil || showsAnnouncement
+                || catchUp != nil || closeWelcome != nil || showsAnnouncement || companionDay.interrupted || data.recoverySource != nil
         ) {
-            CompanionBrief(sample: companion, subtitle: data.briefingSubtitle,
-                           details: { companionPresented = true }, action: { open(.recoveryDetail) })
+            CompanionDayBrief(data: data, kind: kind, level: companion.wrappedValue.level, motion: companion.wrappedValue.motion,
+                              visible: isVisible && !backdrop && !companionPresented, details: { companionPresented = true },
+                              progress: { companionPresented = true })
         } else {
             standardBriefing
         }

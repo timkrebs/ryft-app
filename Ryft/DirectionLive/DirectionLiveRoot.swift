@@ -173,6 +173,7 @@ private struct DirectionLiveShell: View {
         let showsWhatsNew = env.directionWhatsNew.shouldShow() && showsToday && !state.showsProfile
         let shellState = DirectionShellState(screen: screen, loading: loading, busySecondsRemaining: inputs.busySeconds,
                                              showsAnnouncement: false, showsWhatsNew: showsWhatsNew, generation: 0, comingSoon: comingSoon)
+        let runningWorkout = DirectionLiveWorkout.pill(train: train, owner: owner, env: env, locale: locale)
         let shell = DirectionAppShell(unwired: inputs.content, state: shellState, sheet: $sheet,
                                       selection: Binding(get: {
                                           onFuel ? .fuel : DirectionTab(appTab: state.selectedTab)
@@ -181,7 +182,7 @@ private struct DirectionLiveShell: View {
                                       actions: actions, liveProfile: profileInput, measurements: measurements, train: picker,
                                       // With recording on, Quick Add opens the sport picker first. Strength still opens its start sheet.
                                       workoutStart: recordingAccess == nil && env.flags.isOn(.trainEnabled) ? workoutStart : nil,
-                                      runningWorkout: DirectionLiveWorkout.pill(train: train, owner: owner, env: env, locale: locale))
+                                      runningWorkout: runningWorkout)
         let refreshPage = refreshAction(owner: owner, reads: reads, trainAdapter: trainAdapter)
         // The banner's retry is a tap, not a pull: no spinner stands in for its "Updating", so the banner keeps it.
         let syncHeader = DirectionSyncHeader(line: reads.canRead ? syncPresentation.line : nil, retry: {
@@ -191,6 +192,9 @@ private struct DirectionLiveShell: View {
                                               online: connectivity.isOnline)
         let content = shell
             #if DEBUG
+            .environment(\.companionDay, CompanionDayContext(
+                interrupted: !owner.demo || updating || state.repository.latestScore(reads.key)?.energyPartialDay == true,
+                workout: runningWorkout, loadAvailable: trainAdapter.isCurrent, bedtimeAvailable: true))
             .environment(\.companionSample, owner.demo && ProcessInfo.processInfo.arguments.contains("-RyftCompanions") ? $demoCompanion : nil)
             #endif
             .onPreferenceChange(DirectionTodayTrainLoadMounted.self) { todayTrainLoadMounted = $0 }
