@@ -137,6 +137,13 @@ Tinted slot. `RyftTests/AppIconTests.swift` checks the icon and preview manifest
 the PNGs match the exports and pinned SHA-256 hashes. It also checks PNG format, dimensions, opacity and sRGB.
 The icon ships when its PR merges, regardless of `app.design_ryft`. The in-app pixel R lockup stays as described above.
 
+**D3 artwork update 2026-12-25.** The owner approved the black D3 monogram (`#101114`) on warm white
+(`#FAFAF7`) for the default icon. Its [opaque 1024 px export](../brand/ryft/AppIcon.appiconset/AppIcon-Light.png)
+fills both the Any and Dark slots of `AppIcon` and supplies the default picker image. iOS applies the corner mask.
+The separately selectable `AppIconDark` and `AppIconTinted` retain their December 22 artwork and identifiers.
+All Tinted slots retain the Tinted original. The proposed D3 alternatives remain unapproved. No selection is reset.
+The R in the [Direction wordmark](../brand/ryft/RYFT-Ink.svg) has the same silhouette, including its diagonal leg.
+
 ### 6. Nutrition is a journal (owner decision 6)
 
 The "Nutrition · Journal" pill (`Ryft/Topic Pill/Nutrition · Journal`) stays wherever Nutrition appears. Nutrition is
