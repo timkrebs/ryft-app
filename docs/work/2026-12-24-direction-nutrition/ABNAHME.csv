@@ -1,0 +1,61 @@
+﻿ID;Bereich;Prüfung;Erwartung;Native Abnahme;Nachweis
+E-01;Tab;Start mit berechtigtem Konto;Panorama, Zielpaar, Makros, Schnellzugriffe und vier Mahlzeiten in freigegebener Reihenfolge;Teilweise geprüft;home-reference.png und english.png zeigen die Reihenfolge im Simulator mit Vorschauwerten. Freigeschaltetes Konto offen.
+E-02;Tab;Fuel nicht freigegeben;Coming soon und korrekte Quick-Add-Gates, keine Beispieldaten;Teilweise geprüft;noDemoOrUnavailableScope und nutritionDiaryAndPilotRequireExplicitFlags. Quick Add separat prüfen
+E-03;Tab;Datum wechseln während Abruf;Nur das letzte Datum liefert sichtbare Werte;Teilweise geprüft;neverPublishAnOldDayOrOnlyOnePage. Wechsel während Netzwerkabruf nachstellen
+E-04;Tab;Sommerzeit und lokale Mitternacht;Tag, Einträge und Ziele konsistent;Teilweise geprüft;historicalWaterAndDaylightSaving und mealSuggestionUsesTheLocalClockAcrossTheDstBoundary. Mitternacht live prüfen
+E-05;Tab;Keine Daten oder Tagesabruf fehlgeschlagen;Leerzustand, Fehler und Retry unterscheidbar;Teilweise geprüft;incompleteTotalsAreNotCompleteAndZeroIntakeIsARealNumber. Retry nach Netzfehler prüfen
+E-06;Bilanz;1420 von 2200 kcal;780 offen und rund 65 Prozent Balken;Teilweise geprüft;balanceAndMacrosDoNotInventValues, home-reference.png und balance.png zeigen 780 kcal Rest bei 1.420 von 2.200.
+E-07;Bilanz;Ziel erreicht und überschritten;Korrekte Texte und absolute Differenz ohne negative Restzahl;Teilweise geprüft;balanceAndMacrosDoNotInventValues. Überschreitung und exaktes Ziel als Datenfall geprüft.
+E-08;Bilanz;Ziel fehlt oder ist null;Keine Division durch null oder falsche Nullwerte;Automatisch geprüft;balanceAndMacrosDoNotInventValues
+E-09;Bilanz;Aktive Energie vorhanden;Keine doppelte Anrechnung;Teilweise geprüft;DirectionLiveFuelModel und balance.png. Kontodaten und reale Bewegung noch vergleichen.
+E-10;Bilanz;Makro unvollständig;Unbekannte Werte kenntlich, keine erfundenen Summen;Automatisch geprüft;incompleteTotalsAreNotCompleteAndZeroIntakeIsARealNumber
+E-11;Bilanz;Paginierte Mahlzeiten;Karten und Tageswert zählen vollständig;Teilweise geprüft;neverPublishAnOldDayOrOnlyOnePage. Mehrseitigen Abruf bis zum Ende prüfen
+E-12;Wasser;1250 ml plus 250 ml;1500 ml, nur ein Log und einmaliges Feedback;Teilweise geprüft;doubleTapAndUndoReferToOneNewDrinkOnly. Feedback am Gerät prüfen
+E-13;Wasser;Undo und Retry;Korrekte ID, kein zweiter Eintrag;Automatisch geprüft;localSaveRetryUsesTheOriginalDrinkID und doubleTapAndUndoReferToOneNewDrinkOnly
+E-14;Wasser;Richtwert erreicht;Hinweis wechselt ohne erneute Aufforderung;Abnahme offen;HydrationDashboardPresentationTests. Wechsel beim Überschreiten sichtbar prüfen
+E-15;Wasser;Historischen Tag öffnen;Kein versehentlicher Write für heute;Automatisch geprüft;staleDayAndWithdrawnConsentPreventDrinksButNotReads
+E-16;Wasser;Flag aus oder nicht verfügbar;Keine falschen Werte, erlaubte Alternativen funktionieren;Teilweise geprüft;categoriesAndWaterOnlyAccess und noDemoOrUnavailableScope
+E-17;Wasser;Import und eigener Log;Keine doppelte HealthKit-Buchung;Gerät offen;HealthKitHydrationSyncTests. Import und Log auf Gerät prüfen
+E-18;Tagebuch;Vier Kacheln leer und gefüllt;Richtige Mahlzeit, Anzahl und Zielaktion;Teilweise geprüft;categoriesAndWaterOnlyAccess. Zielaktion für alle vier Gruppen prüfen
+E-19;Tagebuch;Mehrere Zutaten in einer Mahlzeit;Ein Tagebucheintrag, mehrere Zutaten;Automatisch geprüft;groupsCountMealsKeepOtherAndNeverTreatUnknownAsZero
+E-20;Tagebuch;Kategorie other;Einträge bleiben erreichbar;Automatisch geprüft;groupsCountMealsKeepOtherAndNeverTreatUnknownAsZero
+E-21;Tagebuch;Portion bearbeiten oder Mahlzeit verschieben;Beide betroffenen Gruppen und Tage korrekt;Teilweise geprüft;savedPortionUsesItsRecordedWeightForQuantityEdits. Wechsel zwischen Tagen prüfen
+E-22;Tagebuch;Löschen abbrechen und bestätigen;Nur bestätigte Entfernung aktualisiert Bilanz;Abnahme offen;Löschen im Editor mit Abbruch und Erfolgsfall prüfen
+E-23;Suche;Schnell tippen und zurückkehren;Neueste Treffer, Suchtext und Scrollposition erhalten;Teilweise geprüft;NutritionCatalogTests. Suchverlauf und Scrollposition nach Rückkehr prüfen
+E-24;Suche;Favoriten und eigene Lebensmittel;Vorhandene Wege weiterhin verfügbar;Abnahme offen;Favoriten und eigene Lebensmittel mit Testkonto prüfen
+E-25;Suche;Komma, g, ml, Portion und unbekannte Umrechnung;Korrekte Fachvalidierung;Teilweise geprüft;goalsKeepRevisionAndUntouchedTargetsAndParseDecimalComma und milkAmountUsesVolumeWhenCatalogAlsoProvidesMass
+E-26;Suche;Outbox belegt und 503;Kein Überschreiben, sichere Wiederholung;Teilweise geprüft;dispatchedMealCannotBeDiscardedFromAReopenedDiary und offlineAndTimeoutKeepTheRequestAndItsID
+E-27;Kamera;Erster Start, Erlaubnis verweigert, Kamera gesperrt;Fallback und Einstellungen erreichbar;Gerät offen;Gerät mit frischer, gesperrter und abgelehnter Berechtigung erforderlich
+E-28;Kamera;Modus schnell wechseln und schließen;Nur eine Kameraquelle, keine späten Treffer;Gerät offen;shutterLateDuplicateAndReplacement. Kamerawechsel am Gerät prüfen
+E-29;Kamera;Anruf, Sperre und App-Wechsel;Aufnahme stoppt, sensible Inhalte geschützt;Gerät offen;App-Wechsel und Anruf am Gerät nachstellen
+E-30;KI;Plus, Alter, Flags und Consent variieren;Bestehende Zugangsmatrix korrekt;Automatisch geprüft;resolvesThePhotoLogGates
+E-31;KI;Barcode ohne KI-Zustimmung;Kein erzwungener KI-Dialog;Abnahme offen;resolvesThePhotoLogGates. Barcode ohne KI auf Gerät prüfen
+E-32;KI;Einwilligung nach Aufnahme geändert;Keine Wiederverwendung des alten Bildes;Teilweise geprüft;healthConsentWithdrawalStopsTheNextPhotoAttempt. KI-Widerruf separat prüfen
+E-33;KI;Fotoimport, Drehung und zu große Datei;Orientierung und Preparer-Grenzen korrekt;Teilweise geprüft;MealPhotoPreparerTests. Fotoimport mit EXIF-Drehung auf Gerät prüfen
+E-34;KI;Foto nur analysieren;Keine Änderung der Mahlzeiten oder der Bilanz;Abnahme offen;libraryAnalysisMapsTheResultAndTracksOneDiscard. Bilanz vorher und nachher vergleichen
+E-35;KI;Keine Speise oder unleserliches Bild;Neue Aufnahme und manuelle Suche;Automatisch geprüft;failedDraftsDistinguishAnotherPhotoFromRetry
+E-36;KI;Netzausfall oder Kontingent erschöpft;Passende Aktion, kein stiller Foto-Upload;Abnahme offen;offlineErrorsDoNotResend. Kontingentfehler im UI prüfen
+E-37;KI;Keine Geometrie im Draft;Zutatenliste ohne erfundene Position;Teilweise geprüft;review.png zeigt die Zutatenliste. Kein Vertrag für Bildregionen laut docs/API_REQUESTS.md.
+E-38;KI;Unklare Mengen oder Kandidaten;Prüfhinweis und editierbare Auswahl;Teilweise geprüft;MealPhotoReviewModelTests. Auswahl und Korrektur im UI nachstellen
+E-39;KI;Fehlender Treffer und fehlende Menge;Speicherblocker verständlich und behebbar;Teilweise geprüft;mismatchedOrInvalidServingsStayUnknown. CTA prüfen
+E-40;KI;Ersetzen, Entfernen, Öl hinzufügen;Nur endgültige Zuordnungen gehen in die Bestätigung;Teilweise geprüft;MealPhotoReviewModelTests. Endgültigen Request mit Änderungen prüfen
+E-41;KI;Leer, 50 und 51 Zutaten;Vertragsgrenzen und CTA stimmen;Teilweise geprüft;MealPhotoReviewModelTests. Grenzfälle im UI einzeln prüfen
+E-42;KI;Demo Lachs 150 auf 160 g;542 auf 562 kcal, danach 218 offen;Teilweise geprüft;WebKit zeigt 542 auf 562 kcal. totalsScaleSelectedServingOnly prüft die Portion nativ. Bestätigung mit realem Katalog offen.
+E-43;KI;Doppeltipp oder verlorene Bestätigungsantwort;Einmalige Mahlzeit, Draft-Status und Replay respektiert;Abnahme offen;closingOfflineAfterALostConfirmWaitsForOneReconciledOutcome
+E-44;KI;Abgelaufen, verworfen oder bereits bestätigt;Kein zweiter Meal-POST;Teilweise geprüft;expiredDraftCannotStartNewConfirmation. Bestätigte und verworfene Entwürfe ebenfalls prüfen
+E-45;KI;Rückweg mit Änderungen;Entscheidung vor Verlust und saubere Entwurfsbereinigung;Teilweise geprüft;cancellingAnOpenReviewDeletesItsUnconfirmedDraft. Abbruchdialog prüfen
+E-46;Barcode;EAN-8, EAN-13, ITF-14 und manuelle Eingabe;Unterstützte Formate und führende Nullen erhalten;Teilweise geprüft;codePreservesLeadingZerosAndRejectsPartialOrMixedInput. Alle Formate am Gerät prüfen
+E-47;Barcode;Mehrfachcallback und zwei sichtbare Codes;Eindeutige Übernahme, keine Mehrfachbuchung;Automatisch geprüft;distinguishAmbiguousAndUnreadableCodes und shutterLateDuplicateAndReplacement
+E-48;Barcode;Produkt nicht gefunden und Netzwerkfehler;Getrennte Wiederholungswege;Teilweise geprüft;barcodeMissPreservesGTINAndAnEmptyMatchList. Netzfehler im UI prüfen
+E-49;Barcode;Konflikt und gekürzte Trefferliste;Auswahl vor Speicherung;Teilweise geprüft;NutritionCatalogTests. Konflikt und gekürzte Treffer im UI prüfen
+E-50;Barcode;Beispiel 150 auf 175 g;120 auf 140 kcal, nach vorherigem Demo-Teller 78 offen;Teilweise geprüft;WebKit mit 120 kcal und totalsScaleSelectedServingOnly. Kombination im echten Tagebuch offen.
+E-51;Barcode;Produkt prüfen und schließen;Keine Tagesänderung ohne Bestätigung;Abnahme offen;Schließen ohne Bestätigung und Tagesbilanz vergleichen
+E-52;Datenschutz;Logout während Auswertung oder Speicherung;Keine Datenübernahme ins neue Konto;Teilweise geprüft;accountChangeBeforeTheReplyDropsTheDraft und accountSwitchDropsBothInFlightReads
+E-53;Datenschutz;Bild, Ziffern und Ernährungsdaten in Logs prüfen;Keine sensiblen Inhalte in Telemetrie oder persistentem Bildcache;Gerät offen;Telemetrie und Dateisystem am Gerät auf sensible Inhalte kontrollieren
+E-54;Motion;Neu öffnen, Tabwechsel und Aktualisierung;Nur betroffene Elemente animiert, keine doppelte Figur;Teilweise geprüft;cloudReversesWithoutDrift. Tabwechsel und Aktualisierung separat beobachten
+E-55;Motion;Alle sechs Begleiter und fünf Stufen;Kontaktpunkte und ruhige Schleifen, Textmodus und Aus geprüft;Teilweise geprüft;Pli im Simulator geprüft. Sichtvergleich aller Stufen und Modi offen.
+E-56;Motion;Reduzierte Bewegung und interaktiver Abbruch;Stabile Endzustände und lesbarer Status ohne Scanlinie;Abnahme offen;ReduceMotionScanTests. Scanlinie und interaktiven Abbruch prüfen
+E-57;A11y;VoiceOver in Kamera, Prüfung und Rückkehr;Eindeutige Labels und Fokus, keine laufenden Ansagen;Gerät offen;VoiceOver am Gerät inklusive Rückkehrfokus prüfen
+E-58;A11y;Kleines iPhone, große Schrift, DE und EN;Keine Kollisionen, 44 pt Trefferfläche und ausreichender Kontrast;Teilweise geprüft;english.png, home-reference.png und home-accessible.png geprüft. Vollständige Kontrast- und Touchprüfung offen.
+E-59;Qualität;Build, Lint, Previews und Screenshots;Keine eigenen Warnungen, Designvergleich dokumentiert;Teilweise geprüft;Lint und 482 Tests in 37 Gruppen bestanden. Vorschauansichten in iOS-Simulator mit Referenz verglichen. Xcode Canvas offen.
+E-60;Qualität;Reales Gerät mit Kamera und HealthKit;Ergebnisse getrennt von Simulator und Web-Demo belegt;Gerät offen;Geräteabnahme durch Tim steht aus

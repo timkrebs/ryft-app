@@ -33,10 +33,26 @@ extension DirectionLiveProfile {
             nil
         }
         let fields = Set(NotificationCategory.allCases.map { ProfileChange.Field.category($0.rawValue) }).union([.quiet])
-        return DirectionProfileNotifications(categories: categories, windDown: reminder(owner), saving: notifications.saving,
+        return DirectionProfileNotifications(categories: categories, quietHours: quietInput(owner),
+                                             windDown: reminder(owner), saving: notifications.saving,
                                              permission: notificationPermission(owner), note: outbox.note(fields, locale: locale) ?? note,
                                              failure: notifications.draftFailure?.message, retry: retry,
                                              load: { if isCurrent(owner) { await notifications.load() } })
+    }
+
+    private func quietInput(_ owner: AccountBinding) -> ProfileQuietHoursInput? {
+        func window(_ quiet: QuietHours) -> ProfileQuietWindow? {
+            guard let from = QuietWindow.minutes(quiet.from), let to = QuietWindow.minutes(quiet.to) else { return nil }
+            return ProfileQuietWindow(from: from, to: to).active
+        }
+        guard state.user != nil, notifications.showsSwitches,
+              let proposed = window(NotificationSettingsViewModel.defaultQuietHours) else { return nil }
+        return ProfileQuietHoursInput(current: notifications.prefs.quietHours.flatMap(window), suggested: proposed) { selection in
+            guard isCurrent(owner), state.user != nil, notifications.showsSwitches, !notifications.saving else { return }
+            func clock(_ minute: Int) -> String { String(format: "%02d:%02d", minute / 60, minute % 60) }
+            if let selection, !(0..<1440).contains(selection.from) || !(0..<1440).contains(selection.to) { return }
+            await notifications.setQuietHours(selection?.active.map { QuietHours(from: clock($0.from), to: clock($0.to)) })
+        }
     }
 
     private func notificationPermission(_ owner: AccountBinding) -> DirectionProfileAction? {

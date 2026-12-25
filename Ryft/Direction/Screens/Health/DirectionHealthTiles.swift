@@ -1,111 +1,215 @@
 import SwiftUI
 
 struct DirectionHealthTiles: View {
-    @Environment(\.directionComingSoon) private var comingSoon
-    @Environment(\.directionLiveAge) private var age
+    let data: DirectionHealthData
+    let selected: DirectionFocusMetric
+    let choose: (DirectionFocusMetric) -> Void
     @Environment(\.locale) private var locale
-    private let health: DirectionHealthData
-    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.directionPageVisible) private var visible
+    @Environment(\.scenePhase) private var phase
+    @State private var entered = false
+    private var motion = DirectionInteractionMotion()
 
-    init(data: DirectionHealthData) { health = data }
+    private var reduceMotion: Bool { motion.reduceMotion || !visible || phase != .active }
 
     var body: some View {
-        let column = GridItem(.flexible(), spacing: DirectionSpacing.cardGap)
-        LazyVGrid(columns: Array(repeating: column, count: typeSize.isAccessibilitySize ? 1 : 2), spacing: DirectionSpacing.cardGap) {
-            let duration = health.sleepDuration.map { DirectionDetailFormat.duration($0, locale: locale) }
-            metric(.sleep, value: duration, number: health.sleepDuration.map { Double($0.components.seconds) }) {
-                if !health.sleepBars.isEmpty { bars(.sleep, heights: health.sleepBars, value: duration ?? "").accessibilityHidden(true) }
+        let count = type >= .xxLarge ? 1 : 2
+        let grid = GridItem(.flexible(), spacing: HealthWeekStyle.gap, alignment: .top)
+        LazyVGrid(columns: Array(repeating: grid, count: count), spacing: HealthWeekStyle.gap) {
+            ForEach(Array(DirectionFocusMetric.allCases.enumerated()), id: \.element) { index, metric in
+                tile(metric)
+                    .opacity(entered || reduceMotion ? 1 : 0)
+                    .offset(y: entered || reduceMotion ? 0 : 10)
+                    .animation(reduceMotion ? nil : HealthWeekStyle.entrance(index: index), value: entered)
             }
-            .directionRoute(.sleepDetail, id: "direction.health.sleep")
-            let oxygen = health.oxygenPercent.map { DirectionDetailFormat.percent($0, locale: locale) }
-            metric(.spo2, value: oxygen, number: health.oxygenPercent.map(Double.init)) {
-                if !health.oxygenBars.isEmpty { bars(.spo2, heights: health.oxygenBars, value: oxygen ?? "").accessibilityHidden(true) }
-            }
-            // A served Age leads Health in its own card (`DirectionHealthAge`); a tile that would only say Coming soon is hidden (D13).
-            if age == nil, !comingSoon.contains(.ryftAge) {
-                trends.directionRoute(.ryftAge, id: "direction.health.trends")
-            }
+        }
+        .onChange(of: visible && phase == .active, initial: true) { _, active in
+            if active { entered = true }
         }
     }
 
-    private func bars(_ metric: DirectionFocusMetric, heights: [CGFloat], value: String) -> some View {
-        let size = DirectionInstrumentMetrics.barsSize
-        return DirectionBars(metric.title, fractions: heights.map { $0 / size.height }, activeCount: heights.count, value: value,
-                             tint: DirectionColor.sleep.opacity(metric == .spo2 ? DirectionHealthMetrics.oxygenOpacity : 1),
-                             barWidth: DirectionHealthMetrics.barsWidth, pitch: DirectionHealthMetrics.barsPitch, radius: DirectionHealthMetrics.barsRadius)
-    }
-
-    private func metric(_ metric: DirectionFocusMetric, value: String?, number: Double?, @ViewBuilder plot: () -> some View) -> some View {
-        DirectionCard(radius: DirectionRadius.banner) {
+    private func tile(_ metric: DirectionFocusMetric) -> some View {
+        let selected = selected == metric
+        let shape = RoundedRectangle(cornerRadius: HealthWeekStyle.radius)
+        let reading = data.reading(for: metric, locale: locale)
+        return Button {
+            choose(metric)
+        } label: {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: DirectionSurfaceMetrics.iconGap) {
-                    metric.icon(size: DirectionSurfaceMetrics.smallIcon, measurement: true).accessibilityHidden(true)
-                    Text(metric.title, tableName: "Direction").directionText(.labelStrong)
-                }
-                .frame(minHeight: DirectionHealthMetrics.metricTitleSlot, alignment: .top)
-                let measurement = DirectionMeasurementText(value: value, numericValue: number).directionText(.headline)
-                let change = metric == .sleep ? health.reading(for: .sleep, locale: locale) : nil
-                let stacked = VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.lineGap) {
-                    measurement
-                    if let change { changeLabel(change) }
-                    plot()
-                }
-                if typeSize > .large {
-                    stacked
-                } else {
-                    ViewThatFits(in: .horizontal) {
-                        ZStack(alignment: .topLeading) {
-                            HStack(alignment: .top, spacing: 0) {
-                                measurement.fixedSize()
-                                Spacer(minLength: 0)
-                                plot().padding(.top, DirectionHealthMetrics.chipGap)
-                            }
-                            if let change { changeLabel(change).padding(.top, DirectionHealthMetrics.metricValueSlot) }
-                        }
-                        stacked
-                    }
-                }
-            }
-            .padding(.leading, DirectionSpacing.cardPadding)
-            .padding(.trailing, DirectionSurfaceMetrics.tileGap)
-            .padding(.top, DirectionSurfaceMetrics.metricTop)
-            .frame(minHeight: DirectionHealthMetrics.metricHeight, alignment: .topLeading)
-        }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder private func changeLabel(_ reading: DirectionHealthReading) -> some View {
-        if let quality = reading.change {
-            Text(String(quality)).directionText(.smallMedium)
-                .accessibilityLabel(Text(String(reading.changeLabel ?? quality)))
-        }
-    }
-
-    private var trends: some View {
-        DirectionCard(radius: DirectionRadius.banner) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: DirectionSurfaceMetrics.iconGap) {
-                    DirectionIconView(.chart, size: DirectionSurfaceMetrics.smallIcon).accessibilityHidden(true)
-                    Text(age == nil ? "trends" : "ryft_age", tableName: "Direction").directionText(.labelStrong)
-                }
-                .frame(minHeight: DirectionHealthMetrics.trendsIconTop - DirectionSurfaceMetrics.metricTop, alignment: .top)
-                HStack(alignment: .top, spacing: DirectionSurfaceMetrics.unitGap) {
-                    if age == nil {
-                        Text("view_all_metrics", tableName: "Direction").directionText(.caption)
-                            .padding(.top, DirectionHealthMetrics.trendsLabelTop - DirectionHealthMetrics.trendsIconTop)
-                    }
+                HStack(spacing: 5) {
+                    icon(metric).foregroundStyle(metric.healthTint)
+                    Text(String(metric.healthTitle(locale))).directionText(.bodyMStrong)
                     Spacer(minLength: 0)
-                    DirectionIconView(.right).accessibilityHidden(true)
+                    DirectionIconView(.down, size: 15)
+                        .foregroundStyle(selected ? metric.healthTint : HealthWeekStyle.muted)
+                        .animation(reduceMotion ? nil : HealthWeekStyle.change, value: selected)
                 }
-                .padding(.leading, DirectionHealthMetrics.timelineTile)
+                HealthWeekValue(metric: metric, number: metric.healthValue(data))
+                    .padding(.top, 4)
+                Text(String(caption(metric, reading: reading) ?? " "))
+                    .directionText(.captionMedium)
+                    .foregroundStyle(HealthWeekStyle.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                HealthWeekSparkline(data: data, metric: metric, reveal: entered || reduceMotion)
+                    .frame(height: 32)
+                    .padding(.top, 6)
             }
-            .padding(.leading, DirectionSpacing.cardPadding)
-            .padding(.trailing, DirectionHealthMetrics.trendsTrailing)
-            .padding(.top, DirectionSurfaceMetrics.metricTop)
-            .frame(minHeight: DirectionHealthMetrics.metricHeight, alignment: .topLeading)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .foregroundStyle(DirectionColor.pure)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, minHeight: 132, alignment: .topLeading)
+            .background(HealthWeekStyle.carbon, in: shape)
+            .overlay {
+                shape.strokeBorder(metric.healthTint, lineWidth: 2)
+                    .opacity(selected ? 1 : 0)
+                    .animation(reduceMotion ? nil : HealthWeekStyle.change, value: selected)
+            }
+            .contentShape(shape)
         }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(String(metric.healthTitle(locale, spoken: true))))
+        .accessibilityValue(Text(String(spoken(metric, reading: reading))))
+        .accessibilityHint(Text("health_week_show", tableName: "Direction"))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("direction.health." + metric.rawValue)
+        .overlay(alignment: .bottom) {
+            // A sibling accessibility element preserves both actions: select the tile or inspect its trend.
+            // The marker observes scroll touches without taking gestures away from the button.
+            if metric == .hrv || metric == .rhr, let series = data.focusSeries(metric), let unit = reading.unit {
+                GeometryReader { proxy in
+                    DirectionTrendInspection(series: series, metric: metric, unit: unit,
+                                             variant: metric == .hrv ? data.hrvMetric : nil, plotWidth: proxy.size.width)
+                        .id(series)
+                }
+                .frame(height: DirectionHeight.hitArea)
+                .padding(.horizontal, 14)
+                .padding(.bottom, 5)
+            }
+        }
+    }
+
+    @ViewBuilder private func icon(_ metric: DirectionFocusMetric) -> some View {
+        switch metric {
+        case .sleep: DirectionIconView(.moon, size: 18)
+        case .spo2: DirectionIconView(.drop, size: 18)
+        default: metric.icon(size: 18, measurement: true)
+        }
+    }
+
+    private func caption(_ metric: DirectionFocusMetric, reading: DirectionHealthReading) -> String? {
+        switch metric {
+        case .spo2: return DirectionDetailFormat.text("health_week_oxygen", locale: locale)
+        case .sleep: return reading.change
+        case .rhr where data.pulseCarried: return reading.change
+        default:
+            return reading.change.map { DirectionDetailFormat.text("health_week_delta", locale: locale, $0) }
+        }
+    }
+
+    private func spoken(_ metric: DirectionFocusMetric, reading: DirectionHealthReading) -> String {
+        let count: Int? = switch metric {
+        case .hrv: data.hrvComparisonCount
+        case .rhr: data.pulseComparisonCount
+        default: nil
+        }
+        var coverage: String?
+        if let count, (1..<7).contains(count), reading.change != nil, !(metric == .rhr && data.pulseCarried) {
+            coverage = DirectionDetailFormat.text("health_week_partial", locale: locale, DirectionDetailFormat.integer(count, locale: locale))
+        }
+        let method = metric == .hrv ? data.hrvMetric : nil
+        let value = metric.spokenValue(metric.healthValue(data), locale: locale)
+        return [method, value, reading.changeLabel, coverage].compactMap { $0 }.joined(separator: ", ")
     }
 }
+
+struct HealthWeekValue: View {
+    let metric: DirectionFocusMetric
+    let number: Int?
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        Group {
+            if let number {
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    if metric == .sleep {
+                        digits(number / 60)
+                        Text("unit_h", tableName: "Direction").directionText(.bodyMStrong)
+                        digits(number % 60)
+                        Text(String(UnitDuration.minutes.symbol)).directionText(.bodyMStrong)
+                    } else {
+                        digits(number)
+                        Text(String(unit)).directionText(.bodyMStrong)
+                    }
+                }
+            } else {
+                Text(String("–")).directionText(.scoreS)
+            }
+        }
+        .lineLimit(1).minimumScaleFactor(0.7)
+    }
+
+    private var unit: String {
+        switch metric {
+        case .hrv: UnitDuration.milliseconds.symbol
+        case .rhr: DirectionDetailFormat.text("unit_bpm", locale: locale)
+        case .spo2: String(NumberFormatter().percentSymbol)
+        case .sleep: ""
+        }
+    }
+
+    private func digits(_ number: Int) -> some View {
+        Text(String(DirectionDetailFormat.integer(number, locale: locale)))
+            .directionText(.scoreS).fontWeight(.bold).monospacedDigit()
+    }
+}
+
+struct HealthWeekSparkline: View {
+    let data: DirectionHealthData
+    let metric: DirectionFocusMetric
+    var reveal = true
+    private var motion = DirectionInteractionMotion()
+
+    var body: some View {
+        let reduceMotion = motion.reduceMotion
+        let runs = HealthWeek(data: data, metric: metric).segments
+        let tint = metric.healthTint
+        Canvas { context, size in
+            guard size.width > 8, size.height > 8 else { return }
+            for run in runs {
+                let points = run.map { CGPoint(x: 4 + $0.x * (size.width - 8), y: 4 + $0.y * (size.height - 8)) }
+                guard let first = points.first, let last = points.last else { continue }
+                var path = Path()
+                path.move(to: first)
+                for (start, end) in zip(points, points.dropFirst()) {
+                    let x = (start.x + end.x) / 2
+                    path.addCurve(to: end, control1: CGPoint(x: x, y: start.y), control2: CGPoint(x: x, y: end.y))
+                }
+                var fill = path
+                fill.addLine(to: CGPoint(x: last.x, y: size.height))
+                fill.addLine(to: CGPoint(x: first.x, y: size.height))
+                fill.closeSubpath()
+                context.fill(fill, with: .linearGradient(Gradient(colors: [tint.opacity(0.34), tint.opacity(0)]),
+                                                         startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+                context.stroke(path, with: .color(tint), style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+                if points.count == 1 || run.last == runs.last?.last {
+                    context.fill(Path(ellipseIn: CGRect(x: last.x - 3.6, y: last.y - 3.6, width: 7.2, height: 7.2)), with: .color(tint))
+                }
+            }
+        }
+        .mask(alignment: .leading) {
+            Rectangle().scaleEffect(x: reveal ? 1 : 0, anchor: .leading)
+                .animation(reduceMotion ? nil : HealthWeekStyle.trace, value: reveal)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+#if DEBUG
+#Preview("Health · tiles") {
+    @Previewable @State var selected = DirectionFocusMetric.hrv
+    DirectionHealthTiles(data: HealthWeekPreview.data, selected: selected, choose: { selected = $0 })
+        .padding().directionPresented()
+}
+#endif

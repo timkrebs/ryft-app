@@ -1,6 +1,12 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var healthDetailDate: Date? = nil
+}
+
 struct DirectionFocusDetail: View {
+    @Environment(\.healthDetailDate) private var initialDay
+    @State private var plotDay: Date?
     private typealias Format = DirectionDetailFormat
     @Environment(\.locale) private var locale
     @Environment(\.directionOpen) private var open
@@ -38,7 +44,8 @@ struct DirectionFocusDetail: View {
                 DirectionSignalCard(focus: focus, visible: true, expanded: true)
                 if let health {
                     if let series = health.focusSeries(selected) {
-                        DirectionFocusPlot(metric: selected, series: series)
+                        DirectionFocusPlot(metric: selected, series: series, selection: Binding(
+                            get: { plotDay ?? initialDay }, set: { plotDay = $0 }))
                             .directionDetailGroup(0)
                     }
                     if let comparison = comparison(health, focus) {
@@ -97,10 +104,14 @@ struct DirectionFocusDetail: View {
             return Format.text("sleep_coverage_value", locale: locale, Format.percent(coverage, locale: locale))
         case .spo2: return nil
         case .hrv, .rhr:
+            if selected == .rhr && health.pulseCarried { return Format.text("health_week_carried", locale: locale) }
             guard focus.delta != nil, let unit = focus.reading.unit,
                   let mean = selected == .hrv ? health.focus.hrvMean : health.focus.pulseMean else { return nil }
             let now = value + " " + unit
             let previous = Format.integer(mean, locale: locale) + " " + unit
+            if let count = selected == .hrv ? health.hrvComparisonCount : health.pulseComparisonCount, (1..<7).contains(count) {
+                return now + " · " + previous + " · " + Format.text("health_week_partial", locale: locale, Format.integer(count, locale: locale))
+            }
             if health.comparisonDays == 1 { return Format.text("focus_comparison_day", locale: locale, now, previous) }
             return Format.text("focus_comparison_values", locale: locale, now, Format.integer(health.comparisonDays, locale: locale), previous)
         }

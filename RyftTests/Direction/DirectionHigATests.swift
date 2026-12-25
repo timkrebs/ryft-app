@@ -66,20 +66,19 @@ struct DirectionHigATests {
         }
     }
 
-    @Test func healthFocusHasNoDisclosure() async throws {
+    @Test func healthTilesSelectInlineAndTheWeekOpensFocus() async throws {
         let page = ScrollView {
-            DirectionHealth(data: DirectionDeviceFixtures.device.healthData, selected: .constant(.hrv))
+            DirectionHealth(data: HealthWeekPreview.data, selected: .constant(.hrv))
         }
         .background(DirectionColor.cloud)
         .directionPresented().environment(\.locale, Locale(identifier: "en"))
         try await HostedWindow.run(width: 393, height: 1100, page) { window in
             try await window.settle()
-            let title = try #require(window.node(DirectionUnwiredNotice.localized("my_focus", locale: Locale(identifier: "en"))))
-            #expect(!title.traits.contains(.button))
-            let pixels = try WindowPixels(window)
-            let trailing = CGRect(x: 340, y: title.frame.midY - 12, width: 48, height: 24)
-            try #require(window.window.bounds.contains(trailing))
-            #expect(pixels.count(in: trailing) { $0.r < 0.85 } == 0)
+            for id in ["hrv", "rhr", "sleep", "spo2", "week.open"] {
+                let button = try #require(window.nodes().first { $0.identifier == "direction.health." + id })
+                #expect(button.traits.contains(.button))
+                #expect(button.frame.height >= 44)
+            }
         }
     }
 

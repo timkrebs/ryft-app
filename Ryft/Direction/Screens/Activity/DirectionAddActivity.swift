@@ -9,6 +9,37 @@ struct DirectionAddActivity: View {
     @Environment(\.dynamicTypeSize) var size
     var motion = DirectionInteractionMotion()
     @State private var picksSport = false
+    @State private var initial: Draft?
+    @State private var confirmDiscard = false
+
+    struct Draft: Equatable {
+        let sport: String?
+        let start: Date
+        let end: Date
+        let distance: String?
+        let effort: Int?
+        let notes: String
+
+        init(_ form: DirectionActivityForm) {
+            sport = form.sport.id
+            start = form.start.wrappedValue
+            end = form.end.wrappedValue
+            distance = form.distance?.value.wrappedValue
+            effort = form.effort.wrappedValue
+            notes = form.notes.wrappedValue
+        }
+    }
+
+    private func cancel(_ form: DirectionActivityForm) {
+        guard !finished, !form.saving else { return }
+        if let initial, initial != Draft(form) {
+            focus = nil
+            confirmDiscard = true
+        } else {
+            dismiss()
+        }
+    }
+
     @State private var sportChange: (id: String, previous: DirectionActivity)?
     @State private var failed = false
     @State private var finished = false
@@ -26,14 +57,20 @@ struct DirectionAddActivity: View {
         return NavigationStack {
             if let form {
                 VStack(spacing: 0) {
-                    DirectionCoverHeader(form.editing ? "activity_edit" : "activity_add") { dismiss() }
+                    DirectionCoverHeader(form.editing ? "activity_edit" : "activity_add") { cancel(form) }
                     contents(form)
                     if !form.suggestsTrain { saveButton(form) }
                 }
                 .padding(.top, DirectionSpacing.controlPadding)
                 .foregroundStyle(DirectionColor.carbon)
                 .background { DirectionPageBackground() }
-                .directionEscape { dismiss() }
+                .directionEscape { cancel(form) }
+                .onAppear { if initial == nil { initial = Draft(form) } }
+                .interactiveDismissDisabled(form.saving || (initial != nil && initial != Draft(form)))
+                .confirmationDialog(Text("training_discard_question", tableName: "Direction"), isPresented: $confirmDiscard, titleVisibility: .visible) {
+                    Button(role: .destructive) { dismiss() } label: { Text("training_discard", tableName: "Direction") }
+                    Button(role: .cancel) {} label: { Text("training_keep", tableName: "Direction") }
+                }
                 .toolbar(.hidden, for: .navigationBar)
                 .toolbar {
                     ToolbarItemGroup(placement: .keyboard) {
@@ -113,7 +150,7 @@ struct DirectionAddActivity: View {
                 .padding(.horizontal, DirectionSpacing.cardPadding)
                 .padding(.vertical, DirectionStateMetrics.coverContentGap)
                 .id("addActivity.top")
-                .directionEscape { dismiss() }
+                .directionEscape { cancel(form) }
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)

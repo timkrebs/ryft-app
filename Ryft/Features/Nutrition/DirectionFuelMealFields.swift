@@ -1,0 +1,184 @@
+import SwiftUI
+
+/// The review stays on the editor's draft, including retry locks and the saved meal's time zone.
+struct FuelMealFields: View {
+    @Binding var items: [NutritionDraftItem]
+    @Binding var name: String
+    @Binding var consumedAt: Date
+    @Binding var type: NutritionMealType
+    @Binding var notes: String
+    let zone: TimeZone
+    let online: Bool
+    let quantity: (NutritionDraftItem) -> Text
+    let add: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Foods").directionText(.cardTitle).accessibilityAddTraits(.isHeader)
+            ForEach($items) { $item in
+                Divider()
+                HStack(spacing: 8) {
+                    if item.selection.foodId != nil {
+                        NavigationLink {
+                            FuelMealQuantity(item: $item)
+                        } label: {
+                            row(item, editable: true)
+                        }
+                        .buttonStyle(DirectionPressStyle())
+                        .accessibilityIdentifier("nutrition.meal.quantity")
+                    } else {
+                        row(item, editable: false)
+                    }
+                    Button(role: .destructive) {
+                        let id = item.id
+                        items.removeAll { $0.id == id }
+                    } label: {
+                        DirectionIconView(.x, size: 16)
+                            .foregroundStyle(DirectionColor.carbon)
+                            .frame(width: 32, height: 32).background(DirectionColor.cloud, in: Circle())
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(DirectionPressStyle())
+                    .accessibilityLabel(Text("Remove \(item.name)"))
+                    .accessibilityIdentifier("nutrition.meal.remove")
+                }
+            }
+            DirectionSecondaryButton("fuel_live_add", action: add)
+                .disabled(items.count >= NutritionMealEditor.maximumItems || !online)
+                .accessibilityIdentifier("nutrition.addFood")
+        }.fuelMealCard()
+
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Meal details").directionText(.cardTitle).accessibilityAddTraits(.isHeader)
+            FuelMealInput(title: Text("Name"), value: $name)
+            let layout = size >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+            layout {
+                Text("Eaten at").directionText(.labelStrong).accessibilityHidden(true)
+                if size < .xxLarge { Spacer(minLength: 0) }
+                DatePicker("Eaten at", selection: $consumedAt)
+                    .labelsHidden()
+                    .environment(\.timeZone, zone)
+                    .frame(minHeight: 44)
+            }
+            Divider()
+            layout {
+                Text("Meal type").directionText(.labelStrong).accessibilityHidden(true)
+                if size < .xxLarge { Spacer(minLength: 0) }
+                Picker("Meal type", selection: $type) {
+                    ForEach(NutritionMealType.allCases) { entry in
+                        Text((FuelSlot(rawValue: entry.rawValue) ?? .other).title, tableName: "Direction").tag(entry)
+                    }
+                }
+                .labelsHidden().pickerStyle(.menu).frame(minHeight: 44)
+                .accessibilityIdentifier("nutrition.meal.type")
+            }
+            FuelMealInput(title: Text("Notes"), value: $notes)
+        }
+        .tint(DirectionColor.carbon)
+        .fuelMealCard()
+    }
+
+    private func row(_ item: NutritionDraftItem, editable: Bool) -> some View {
+        HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: item.name).directionText(.bodyMStrong)
+                quantity(item).directionText(.label).foregroundStyle(DirectionColor.muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if editable { DirectionIconView(.right, size: 16).foregroundStyle(DirectionColor.chevron).accessibilityHidden(true) }
+        }
+        .multilineTextAlignment(.leading).frame(minHeight: 44).contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct FuelMealQuantity: View {
+    @Binding var item: NutritionDraftItem
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
+    @State private var quantity = ""
+    @State private var failure: String?
+
+    var body: some View {
+        FuelEditorPage(title: Text(verbatim: item.name), back: { dismiss() }) {
+            VStack(alignment: .leading, spacing: 12) {
+                FuelMealInput(title: Text("Quantity"), value: $quantity)
+                    .keyboardType(.decimalPad)
+                    .accessibilityIdentifier("nutrition.quantity.value")
+                HStack {
+                    Text("Unit").directionText(.labelStrong)
+                    Spacer()
+                    Text(verbatim: item.displayUnit).directionText(.bodyM)
+                }.accessibilityElement(children: .combine)
+            }.fuelMealCard()
+            if let failure { FuelMealProblem(message: failure) }
+            DirectionPrimaryButton("fuel_apply_food") {
+                do {
+                    try item.applyQuantity(quantity, locale: locale)
+                    dismiss()
+                } catch {
+                    failure = error.localizedDescription
+                }
+            }.accessibilityIdentifier("nutrition.quantity.apply")
+        }
+        .onAppear { quantity = item.selection.quantity.map { NutritionDisplay.editableQuantity($0, locale: locale) } ?? "" }
+    }
+}
+
+private struct FuelMealInput: View {
+    let title: Text
+    @Binding var value: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            title.directionText(.labelStrong)
+            TextField("", text: $value, axis: .vertical)
+                .font(.body).foregroundStyle(DirectionColor.carbon)
+                .padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 48)
+                .background(DirectionColor.cloud, in: RoundedRectangle(cornerRadius: 14))
+                .accessibilityLabel(title)
+        }
+    }
+}
+
+struct FuelMealProblem: View {
+    let message: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            DirectionIconView(.info).accessibilityHidden(true)
+            Text(verbatim: message).directionText(.bodyM)
+        }
+        .fuelMealCard()
+        .onChange(of: message, initial: true) { AccessibilityNotification.Announcement(message).post() }
+    }
+}
+
+private extension View {
+    func fuelMealCard() -> some View {
+        padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            .background(DirectionColor.pure, in: RoundedRectangle(cornerRadius: 22))
+    }
+}
+
+#if DEBUG
+#Preview("Meal review") {
+    let food = NutritionDraftItem(name: "Apple", inputMethod: "manual_entry",
+                                  selection: NutritionMealSelection(foodId: UUID(), quantity: 150, unit: "g"))
+    NavigationStack {
+        FuelEditorPage(title: Text("Edit meal"), back: {}) {
+            FuelMealFields(items: .constant([food]), name: .constant(""), consumedAt: .constant(.now),
+                           type: .constant(.lunch), notes: .constant(""), zone: .current, online: true,
+                           quantity: { _ in Text(verbatim: "150 g") }, add: {})
+            FuelMealProblem(message: NutritionInputError.invalidNumber.localizedDescription)
+        }
+    }.directionPresented()
+}
+
+#Preview("Meal quantity") {
+    let food = NutritionDraftItem(name: "Apple", inputMethod: "manual_entry",
+                                  selection: NutritionMealSelection(foodId: UUID(), quantity: 150, unit: "g"))
+    FuelMealQuantity(item: .constant(food)).directionPresented()
+}
+#endif

@@ -51,7 +51,16 @@ struct DirectionProfilePage: View {
     @State var draftDialWake: Int?
     @State var savingWindDown = false
     @State var windDownFailure: String?
+    @Environment(\.profileActionAnchor) private var anchor
+    @Environment(\.profileLinks) private var links
+    @AccessibilityFocusState var focusedAction: String?
     @State var optionsShown = false
+    @State var requestedGoalID: String?
+
+    func finishGoalSelection() {
+        requestedGoalID = nil
+        closePage()
+    }
 
     init(_ route: DirectionProfileRoute, profile: DirectionProfileInput, push: @escaping (DirectionProfileRoute) -> Void = { _ in }) {
         self.route = route
@@ -88,14 +97,23 @@ struct DirectionProfilePage: View {
     private var standardPage: some View {
         VStack(spacing: metrics.contentTop) {
             DirectionCoverHeader(route.title, back: true, showsSync: refresh != nil, close: closePage)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) { content }
-                    .padding(.horizontal, DirectionSpacing.cardPadding)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .directionEscape(closePage)
+            ScrollViewReader { reader in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) { content }
+                        .padding(.horizontal, DirectionSpacing.cardPadding)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .directionEscape(closePage)
+                }
+                .scrollIndicators(.hidden)
+                .directionPullToRefresh(refresh)
+                .task(id: anchor) {
+                    guard let id = anchor?.controlID, profile.live?.isCurrentAccount() == true else { return }
+                    await Task.yield()
+                    guard !Task.isCancelled else { return }
+                    reader.scrollTo(id, anchor: .center)
+                    focusedAction = id
+                }
             }
-            .scrollIndicators(.hidden)
-            .directionPullToRefresh(refresh)
             if route == .appleHealth, profile.devices != nil || profile.live == nil {
                 DirectionSecondaryButton("open_health", action: profile.devices?.openHealth ?? {})
                     .padding(.horizontal, DirectionSpacing.controlPadding)
@@ -135,6 +153,31 @@ struct DirectionProfilePage: View {
         } else {
             prototypeContent
         }
+        let targets = related.filter { links.available.contains($0) }
+        if !targets.isEmpty {
+            group {
+                ForEach(targets) { item in
+                    DirectionSettingsRow(text: Text(String(DirectionDetailFormat.text(item.profileTitleKey, locale: locale))),
+                                         icon: item.profileIcon, tile: item.profileTint, accessory: .chevron {
+                        if let route = item.route { push(route) } else if item == .buddy { links.buddy?() }
+                    })
+                    .directionProfileDivider(after: item != targets.last)
+                    .accessibilityIdentifier("direction.profile.related." + item.rawValue)
+                }
+            }.padding(.vertical, DirectionSpacing.cardPadding)
+        }
+    }
+
+    private var related: [ProfileSearchID] {
+        switch route {
+        case .account: [.body, .goal, .privacy]
+        case .bedtime: [.alerts]
+        case .notifications: [.buddy]
+        case .privacy: [.health, .legal]
+        case .advanced: [.units, .training, .journal, .privacy]
+        case .training: [.health]
+        default: []
+        }
     }
 
     @ViewBuilder private var prototypeContent: some View {
@@ -162,7 +205,7 @@ struct DirectionProfilePage: View {
     func group(_ title: LocalizedStringKey? = nil, @ViewBuilder rows: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if let title { DirectionProfileHeading(title) }
-            DirectionCard { VStack(spacing: 0) { rows() } }
+            DirectionCard(radius: 23) { VStack(spacing: 0) { rows() } }
         }
     }
 
@@ -173,8 +216,8 @@ struct DirectionProfilePage: View {
 
     // Both 349 pt text boxes in 138:1507 and 138:1768 leave a single word on the last line.
     // Fit that break with the current font, language and width. Narrower layouts wrap normally.
-    func wrappingNote(_ key: String.LocalizationValue) -> some View {
-        let copy = String(localized: key, table: "Direction", locale: locale)
+    func wrappingNote(_ key: String) -> some View {
+        let copy = DirectionDetailFormat.text(key, locale: locale)
         return ViewThatFits(in: .horizontal) {
             Text(String(copy)).fixedSize()
             if let space = copy.lastIndex(of: " ") {
@@ -194,7 +237,7 @@ struct DirectionProfilePage: View {
     }
 
     private var windDown: some View {
-        toggle("wind_down_reminder", \.windDown, detail: DirectionDetailFormat.text("minutes_before_bedtime", values.windDownMinutes.formatted()))
+        toggle("wind_down_reminder", \.windDown, detail: DirectionDetailFormat.text("minutes_before_bedtime", locale: locale, values.windDownMinutes.formatted()))
     }
 
     private var baselines: some View {
@@ -204,15 +247,15 @@ struct DirectionProfilePage: View {
                 DirectionSettingsRow("birth_year", formattedValue: year, accessory: .readout)
                     .directionProfileDivider()
                 DirectionSettingsRow("sex", value: "male", accessory: .readout).directionProfileDivider()
-                DirectionSettingsRow("weight", formattedValue: values.weight.map { DirectionDetailFormat.text("weight_kg", $0.formatted()) },
+                DirectionSettingsRow("weight", formattedValue: values.weight.map { DirectionDetailFormat.text("weight_kg", locale: locale, $0.formatted()) },
                                      accessory: .readout)
             }
             group("baselines") {
-                DirectionSettingsRow("max_heart_rate", subtitle: DirectionDetailFormat.text("estimated_from_your_age"),
-                                     formattedValue: values.heartRate.map { DirectionDetailFormat.text("heart_rate_bpm", $0.formatted()) },
+                DirectionSettingsRow("max_heart_rate", subtitle: DirectionDetailFormat.text("estimated_from_your_age", locale: locale),
+                                     formattedValue: values.heartRate.map { DirectionDetailFormat.text("heart_rate_bpm", locale: locale, $0.formatted()) },
                                      accessory: .readout)
                     .directionProfileDivider()
-                DirectionSettingsRow("sleep_need", subtitle: DirectionDetailFormat.text("adjusts_as_ryft_learns_your_nights"),
+                DirectionSettingsRow("sleep_need", subtitle: DirectionDetailFormat.text("adjusts_as_ryft_learns_your_nights", locale: locale),
                                      formattedValue: values.sleepNeed.map { DirectionDetailFormat.duration(minutes: $0, locale: locale) },
                                      accessory: .readout)
             }.padding(.top, metrics.detailSectionGap)
@@ -226,7 +269,10 @@ struct DirectionProfilePage: View {
             VStack(spacing: metrics.textInset) {
                 let choices = DirectionProfileGoal.prototypeChoices
                 ForEach(Array(choices.enumerated()), id: \.element) { index, goal in
-                    DirectionSelectRow(goal.title, kind: .radio, selected: settings.goal == goal) { profile.preferences.wrappedValue.goal = goal }
+                    DirectionSelectRow(goal.title, kind: .radio, selected: settings.goal == goal) {
+                        profile.preferences.wrappedValue.goal = goal
+                        if profile.preferences.wrappedValue.goal == goal { finishGoalSelection() }
+                    }
                         .accessibilityIdentifier("direction.profile.goal." + goal.rawValue)
                         .directionStaggeredAppear(index: index, count: choices.count, active: optionsShown)
                 }
@@ -251,19 +297,19 @@ struct DirectionProfilePage: View {
             }
             group {
                 DirectionSettingsRow("log_out", accessory: .readout).directionProfileDivider()
-                DirectionSettingsRow("delete_account", subtitle: DirectionDetailFormat.text("permanent_asks_you_to_confirm"), accessory: .readout)
+                DirectionSettingsRow("delete_account", subtitle: DirectionDetailFormat.text("permanent_asks_you_to_confirm", locale: locale), accessory: .readout)
             }
         }
     }
 
     @ViewBuilder private var notifications: some View {
         group("daily") {
-            toggle("morning_summary", \.morning, detail: DirectionDetailFormat.text("when_your_scores_are_ready")).directionProfileDivider()
+            toggle("morning_summary", \.morning, detail: DirectionDetailFormat.text("when_your_scores_are_ready", locale: locale)).directionProfileDivider()
             windDown
         }
         group("activity") {
-            toggle("workout_summary", \.workout, detail: DirectionDetailFormat.text("after_a_workout_is_saved")).directionProfileDivider()
-            toggle("new_data", \.newData, detail: DirectionDetailFormat.text("when_your_device_has_synced"))
+            toggle("workout_summary", \.workout, detail: DirectionDetailFormat.text("after_a_workout_is_saved", locale: locale)).directionProfileDivider()
+            toggle("new_data", \.newData, detail: DirectionDetailFormat.text("when_your_device_has_synced", locale: locale))
         }.padding(.top, metrics.detailSectionGap)
         note("sounds_and_banners_are_managed_in_ios_settin")
     }
@@ -277,7 +323,7 @@ struct DirectionProfilePage: View {
         if profile.live == nil || appIcons.isSupported {
             group("display") {
                 if profile.live == nil {
-                    toggle("large_numbers", \.largeNumbers, detail: DirectionDetailFormat.text("on_today_sleep_and_train"))
+                    toggle("large_numbers", \.largeNumbers, detail: DirectionDetailFormat.text("on_today_sleep_and_train", locale: locale))
                         .directionProfileDivider(after: appIcons.isSupported)
                 }
                 if appIcons.isSupported {
@@ -309,9 +355,9 @@ struct DirectionProfilePage: View {
 
     private var training: some View {
         group {
-            toggle("auto_advance", \.autoAdvance, detail: DirectionDetailFormat.text("move_to_the_next_exercise_after_a_set")).directionProfileDivider()
+            toggle("auto_advance", \.autoAdvance, detail: DirectionDetailFormat.text("move_to_the_next_exercise_after_a_set", locale: locale)).directionProfileDivider()
             DirectionSettingsRow("session_layout", value: "compact", accessory: .readout).directionProfileDivider()
-            toggle("save_to_apple_health", \.saveWorkouts, detail: DirectionDetailFormat.text("strength_workouts"))
+            toggle("save_to_apple_health", \.saveWorkouts, detail: DirectionDetailFormat.text("strength_workouts", locale: locale))
         }
     }
 

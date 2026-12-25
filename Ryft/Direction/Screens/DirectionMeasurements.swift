@@ -52,7 +52,7 @@ struct DirectionMeasurementPages {
                     DirectionNoDeviceHealth(live: noDevice)
                 }
             } else if let health = data.health {
-                DirectionTabPage(.health, day: read.day, calendar: read.calendar) {
+                DirectionTabPage(.health, day: read.day, calendar: read.calendar, showsWeek: true) {
                     status(.health)
                     DirectionHealth(data: health, selected: selected)
                 }

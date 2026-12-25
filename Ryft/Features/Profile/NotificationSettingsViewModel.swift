@@ -301,7 +301,7 @@ final class NotificationSettingsViewModel {
         await setQuietHours(QuietHours(from: prefs.quietHours?.from ?? Self.defaultQuietHours.from, to: Self.string(date)))
     }
 
-    private func setQuietHours(_ quiet: QuietHours?) async {
+    func setQuietHours(_ quiet: QuietHours?) async {
         guard quiet != prefs.quietHours || failedPatch?.quietHours != nil else { return }
         await save(NotificationPatch(quietHours: .some(quiet)))
     }

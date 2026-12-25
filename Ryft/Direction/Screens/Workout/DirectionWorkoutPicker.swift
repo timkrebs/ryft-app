@@ -11,8 +11,12 @@ struct DirectionWorkoutPicker: View {
     let add: () -> Void
     let custom: () -> Void
     @FocusState private var searchFocused: Bool
+    @Environment(\.dynamicTypeSize) private var size
     @Environment(\.locale) private var locale
     private var motion = DirectionInteractionMotion()
+    @State private var muscle: String?
+    @State private var detail: DirectionWorkoutChoice?
+    @State private var pendingDetail: UUID?
     // The parent also prunes selections on catalog refresh. Only a tap should animate Add.
     @State private var addEnabledStep = false
     @State private var addTitleStep = false
@@ -45,10 +49,20 @@ struct DirectionWorkoutPicker: View {
             if catalog.showsLoading {
                 loading
             } else {
-                let groups = catalog.pickerResults(query, replacing: replacing?.catalogID)
+                let groups = catalog.pickerResults(query, replacing: replacing?.catalogID, muscle: muscle)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
+                        if !catalog.rows.isEmpty && !catalog.muscles.isEmpty {
+                            DirectionExerciseFilters(muscles: catalog.muscles, selected: $muscle)
+                        }
                         results(groups)
+                        if size.isAccessibilitySize && replacing == nil { customRow(noMatches: groups.isEmpty) }
+                        if groups.isEmpty && (!query.isEmpty || muscle != nil) {
+                            DirectionQuietButton("training_reset") {
+                                query = ""
+                                muscle = nil
+                            }
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -56,7 +70,7 @@ struct DirectionWorkoutPicker: View {
                 .scrollDismissesKeyboard(.interactively)
                 if replacing?.canChangePlan == true { planToggle }
                 if replacing == nil {
-                    customRow(noMatches: groups.isEmpty)
+                    if !size.isAccessibilitySize { customRow(noMatches: groups.isEmpty) }
                     if addFailed {
                         Text("workout_add_failed", tableName: "Direction")
                             .directionText(.caption)
@@ -68,6 +82,25 @@ struct DirectionWorkoutPicker: View {
             }
         }
         .buttonStyle(.plain)
+        .sheet(item: $detail, onDismiss: applyDetail) { choice in
+            DirectionExerciseDetail(choice: choice, actionTitle: replacing == nil ? "training_add" : "training_replace") {
+                pendingDetail = choice.id
+                detail = nil
+            }
+            .directionPresented()
+        }
+    }
+
+    private func applyDetail() {
+        guard let id = pendingDetail else { return }
+        pendingDetail = nil
+        guard catalog.rows.contains(where: { $0.id == id }) else { return }
+        if replacing != nil {
+            replace(id)
+        } else {
+            if !selected.contains(id) { selected.append(id) }
+            add()
+        }
     }
 
     private var search: some View {
@@ -151,41 +184,54 @@ struct DirectionWorkoutPicker: View {
 
     private func choice(_ row: DirectionWorkoutChoice) -> some View {
         let picked = selected.contains(row.id)
-        return Button {
-            if replacing != nil {
-                replace(row.id)
-                return
-            }
-            let wasEmpty = selected.isEmpty
-            if selected.contains(row.id) {
-                selected.removeAll { $0 == row.id }
-            } else {
-                selected.append(row.id)
-            }
-            // Zero and one share a title. Other taps change only the count in the label.
-            if wasEmpty || selected.isEmpty { addEnabledStep.toggle() } else { addTitleStep.toggle() }
-        } label: {
-            DirectionWorkoutRow(icon: .dumbbell, title: Text(String(row.title)), detail: row.detail.isEmpty ? nil : Text(String(row.detail)), height: 57)
-                .padding(.trailing, replacing == nil ? 46 : 0)
-                .overlay(alignment: .trailing) {
+        return HStack(spacing: 6) {
+            Button {
+                if replacing != nil {
+                    replace(row.id)
+                    return
+                }
+                let wasEmpty = selected.isEmpty
+                if selected.contains(row.id) {
+                    selected.removeAll { $0 == row.id }
+                } else {
+                    selected.append(row.id)
+                }
+                // Zero and one share a title. Other taps change only the count in the label.
+                if wasEmpty || selected.isEmpty { addEnabledStep.toggle() } else { addTitleStep.toggle() }
+            } label: {
+                HStack(spacing: 10) {
+                    DirectionExerciseThumbnail(target: row.target)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(String(row.title)).directionText(.bodyLMedium)
+                        if !row.detail.isEmpty { Text(String(row.detail)).directionText(.caption).foregroundStyle(DirectionColor.muted) }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     if replacing == nil {
-                        ZStack {
-                            if picked {
-                                DirectionIconView(.check, size: 16).foregroundStyle(DirectionColor.pure)
-                            } else {
-                                DirectionIconView(.plus, size: 16).foregroundStyle(DirectionColor.carbon)
-                            }
-                        }
-                        .frame(width: 28, height: 28)
-                        .background(picked ? DirectionColor.carbon : DirectionColor.cloud, in: Circle())
-                        .directionSelectionStep(picked)
-                        .padding(.trailing, 16)
-                        .accessibilityHidden(true)
+                        DirectionIconView(picked ? .check : .plus, size: 16)
+                            .foregroundStyle(picked ? DirectionColor.pure : DirectionColor.carbon)
+                            .frame(width: 28, height: 28)
+                            .background(picked ? DirectionColor.carbon : DirectionColor.cloud, in: Circle())
+                            .directionSelectionStep(picked)
+                            .accessibilityHidden(true)
                     }
                 }
+                .multilineTextAlignment(.leading)
+                .padding(.leading, 12).padding(.vertical, 8)
+                .contentShape(Rectangle())
+            }
+            .accessibilityAddTraits(picked ? .isSelected : [])
+            .accessibilityIdentifier("direction.workout.exercise.\(row.id.uuidString)")
+            Button {
+                searchFocused = false
+                detail = row
+            } label: {
+                DirectionIconView(.right, size: 16).frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel(Text("training_details", tableName: "Direction"))
+            .accessibilityValue(Text(String(row.title)))
+            .accessibilityIdentifier("direction.workout.detail.\(row.id.uuidString)")
         }
-        .accessibilityAddTraits(picked ? .isSelected : [])
-        .accessibilityIdentifier("direction.workout.exercise.\(row.id.uuidString)")
     }
 
     private func customRow(noMatches: Bool) -> some View {
