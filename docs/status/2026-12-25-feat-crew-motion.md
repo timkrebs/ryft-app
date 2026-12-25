@@ -8,6 +8,8 @@ PR #295
 - [Evidence, 180-row matrix and comparison method](../work/2026-12-25-crew-motion/README.md). Local 62-second simulator recording. Common-raster comparison covered 3,192 frame pairs.
 - Release simulator build succeeded before the base update. After #290, 130 tests passed on main 97b2fc1e plus the integrated renderer. The onboarding clock now scales by scene and freezes the outgoing pose. The final run passed 82 tests in 14 suites.
 
+- The combined branch check caught the component inventory, numeric gesture names and a collision between drawing helpers and the icon action scan. Moved non-view drawing code to Design, kept the SwiftUI previews with Components and verified all 50 numbered gestures against the scene matrix. Lint and 96 tests in 12 suites passed, including the isolation and catalog scans.
+
 ## Open
 - CI, independent browser playback and sustained review at both speeds. Recheck Plus when integrated. The lighter account-free drawing layer follows the Onboarding folder split.
 

@@ -19,7 +19,7 @@ extension CrewPli {
             backdrop()
             if !resting && !write { leg(-1); leg(1) }
             if run { arm(-1) }
-            c.at(dx, dy, tilt, sx, sy) { body() }
+            c.at(dx, dy, tilt, sx, sy) { drawTorso() }
             if resting || write { leg(-1); leg(1) }
             if write {
                 journal()
@@ -105,7 +105,7 @@ extension CrewPli {
         c.at(x, y, 0, size) { c.p("M0 -6Q0 -1 5 0Q0 1 0 6Q-1 1 -5 0Q-1 -1 0 -6Z", l, k, 1.6) }
     }
 
-    private func body() {
+    private func drawTorso() {
         if q == 4 && !resting && !write { scarf() }
         let outline = Self.outlines[q]
         c.p(outline, w, k, 3.1)

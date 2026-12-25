@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension CrewEnsemble {
-    func body() {
+    func drawTorso() {
         switch frame.kind {
         case .zip: zipBody()
         case .loop: loopBody()

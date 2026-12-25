@@ -16,12 +16,12 @@ final class CrewPen {
     func restore() { if let parent = stack.popLast() { context = parent } }
     func clip(_ svg: String) { context.clip(to: path(svg)) }
 
-    func at(_ x: Double, _ y: Double, _ angle: Double, _ scale: Double = 1, _ sy: Double? = nil, _ body: () -> Void) {
+    func at(_ x: Double, _ y: Double, _ angle: Double, _ scale: Double = 1, _ sy: Double? = nil, _ paintLayer: () -> Void) {
         let parent = context
         context.translateBy(x: x, y: y)
         context.rotate(by: .radians(angle))
         context.scaleBy(x: scale, y: sy ?? scale)
-        body()
+        paintLayer()
         context = parent
     }
 

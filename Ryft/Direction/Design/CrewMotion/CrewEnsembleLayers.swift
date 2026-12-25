@@ -24,7 +24,7 @@ extension CrewEnsemble {
             }
             if loop && training && cos(9 * theta) > 0 { rope(114) }
             if !rest { for d in Self.sides { foot(d) } }
-            c.at(dx, dy, r, kx, ky) { body() }
+            c.at(dx, dy, r, kx, ky) { drawTorso() }
             if rest { for d in Self.sides { foot(d) } }
             if sleep && g > 0 { dream() }
             if review && pip && g > 0 {
