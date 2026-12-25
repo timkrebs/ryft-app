@@ -99,6 +99,12 @@ struct DirectionOldLookSweepTests {
     private static let pages: [Route] = [
         .direction(.push, "DirectionRoute.recoveryDetail", "DirectionRecoveryDetail", .noNight),
         .direction(.push, "DirectionRoute.sleepDetail", "DirectionSleepDetail", note: "DirectionEnteredSleep with no tracker"),
+        .direction(.push, "DirectionRoute.strainDetail", "DirectionStrainDetail"),
+        .direction(.push, "DirectionRoute.companionDetail", "CompanionDetail"),
+        .direction(.push, "DirectionRoute.focusHRV", "DirectionFocusDetail"),
+        .direction(.push, "DirectionRoute.focusPulse", "DirectionFocusDetail"),
+        .direction(.push, "DirectionRoute.focusSleep", "DirectionFocusDetail"),
+        .direction(.push, "DirectionRoute.focusOxygen", "DirectionFocusDetail"),
         .direction(.push, "DirectionRoute.trainLoad", "DirectionTrainLoad"),
         .direction(.push, "DirectionRoute.ryftAge", "DirectionUnwiredRoute", note: "Coming soon", fixture: "DirectionRyftAge"),
         .direction(.push, "DirectionRoute.nutritionScore", "DirectionUnwiredRoute", note: "Coming soon", fixture: "DirectionNutritionScore"),

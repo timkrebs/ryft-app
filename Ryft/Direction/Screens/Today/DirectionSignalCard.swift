@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The host owns the optional button and Health navigation.
+/// The host owns the optional button and the originating navigation stack.
 struct DirectionSignalCard: View {
     private typealias Metrics = DirectionSignalMetrics
     private typealias Format = DirectionDetailFormat
@@ -8,15 +8,16 @@ struct DirectionSignalCard: View {
     let focus: DirectionTodayFocus
     let visible: Bool
     let actionable: Bool
+    private let expanded: Bool
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .subheadline) private var unitSize = DirectionTextStyle.bodyLMedium.size
     @ScaledMetric(relativeTo: .largeTitle) private var numberSize = Metrics.numberSize
     @State private var onScreen = false
-    @State private var start: Date?
     private var motion = DirectionLoadingMotion()
 
-    init(focus: DirectionTodayFocus, visible: Bool, actionable: Bool = false) {
+    init(focus: DirectionTodayFocus, visible: Bool, actionable: Bool = false, expanded: Bool = false) {
+        self.expanded = expanded
         self.focus = focus
         self.visible = visible
         self.actionable = actionable
@@ -24,11 +25,11 @@ struct DirectionSignalCard: View {
 
     var body: some View {
         let running = visible && onScreen && !motion.paused
-        SignalLayout(share: Metrics.illustrationShare(typeSize)) {
+        SignalLayout(share: Metrics.illustrationShare(typeSize), minimum: expanded ? 153 : Metrics.height) {
             copy
-            TimelineView(AnimationTimelineSchedule(minimumInterval: 1 / 60, paused: !running || start == nil)) { frame in
-                let seconds = running ? start.map { max(0, frame.date.timeIntervalSince($0)) } : nil
-                DirectionFocusSignal(metric: focus.metric, seconds: seconds ?? Metrics.still)
+            TimelineView(AnimationTimelineSchedule(minimumInterval: 1 / 60, paused: !running)) { frame in
+                let seconds = running ? frame.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 6) : Metrics.still
+                DirectionFocusSignal(metric: focus.metric, seconds: seconds)
             }
             .accessibilityHidden(true)
         }
@@ -44,27 +45,32 @@ struct DirectionSignalCard: View {
         .clipShape(RoundedRectangle(cornerRadius: DirectionTodayMetrics.arcCorner, style: .circular))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(String(spoken)))
-        .accessibilityIdentifier("direction.today.focus." + focus.metric.rawValue)
+        .accessibilityIdentifier((expanded ? "direction.detail.focus." : "direction.today.focus.") + focus.metric.rawValue)
         .onScrollVisibilityChange(threshold: 0.1) { onScreen = $0 }
-        .onChange(of: running, initial: true) { _, active in start = active ? .now : nil }
     }
 
     private var copy: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: Metrics.titleGap) {
-                    Text("my_focus", tableName: "Direction").directionText(.cardTitle)
-                    Text(String("·")).directionText(.labelMedium)
-                    Text(focus.metric.title, tableName: "Direction").directionText(.labelMedium)
-                }.fixedSize()
-                VStack(alignment: .leading, spacing: Metrics.comparisonGap) {
-                    Text("my_focus", tableName: "Direction").directionText(.cardTitle)
-                    Text(focus.metric.title, tableName: "Direction").directionText(.labelMedium)
+            if expanded {
+                let fullName = focus.metric == .hrv && !typeSize.isAccessibilitySize
+                Text(fullName ? "focus_hrv_name" : focus.metric.measurementTitle, tableName: "Direction")
+                    .directionText(.bodyMMedium)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: Metrics.titleGap) {
+                        Text("my_focus", tableName: "Direction").directionText(.cardTitle)
+                        Text(String("·")).directionText(.labelMedium)
+                        Text(focus.metric.title, tableName: "Direction").directionText(.labelMedium)
+                    }.fixedSize()
+                    VStack(alignment: .leading, spacing: Metrics.comparisonGap) {
+                        Text("my_focus", tableName: "Direction").directionText(.cardTitle)
+                        Text(focus.metric.title, tableName: "Direction").directionText(.labelMedium)
+                    }
                 }
             }
-            measurement.padding(.top, Metrics.numberGap)
+            measurement.padding(.top, expanded ? DirectionSpacing.cardPadding : Metrics.numberGap)
             if focus.reading.value != nil {
-                detail.padding(.top, Metrics.comparisonGap)
+                detail.padding(.top, expanded ? DirectionSpacing.cardPadding : Metrics.comparisonGap)
             }
             if focus.sleepEstimated && focus.metric == .sleep {
                 Text("estimated", tableName: "Direction").directionText(.captionMedium)
@@ -106,7 +112,7 @@ struct DirectionSignalCard: View {
     private func quantity(_ value: String, unit: String?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Metrics.numberGap) {
             Text(value, format: SignalReadingStyle(oxygen: focus.metric == .spo2, unitSize: unitSize, locale: locale))
-                .font(DirectionTextStyle.scoreM.font(scaledSize: numberSize))
+                .font(DirectionTextStyle.scoreM.font(scaledSize: expanded && focus.metric != .sleep ? numberSize * 1.18 : numberSize))
                 .tracking(Metrics.tracking)
             if let unit { Text(String(unit)).directionText(.bodyLMedium) }
         }
@@ -190,11 +196,12 @@ struct DirectionSignalCard: View {
     /// The text sets the card height. The drawing fills its trailing share without affecting layout.
     private struct SignalLayout: Layout {
         let share: CGFloat
+        let minimum: CGFloat
 
         func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
             let width = proposal.width ?? Metrics.referenceWidth
             let copy = subviews[0].sizeThatFits(.init(width: width * (1 - share), height: nil))
-            return CGSize(width: width, height: max(Metrics.height, copy.height))
+            return CGSize(width: width, height: max(minimum, copy.height))
         }
 
         func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

@@ -97,6 +97,14 @@ private struct DirectionTabShell: View {
     @Namespace private var scores
     @Environment(\.directionQuietMotion) private var quiet
     @State private var scoreOrigin: DirectionRoute?
+    @State private var scoreDay: Date?
+
+    private var sourceDay: Date? {
+        switch content {
+        case .screens(let screens): screens.data.today.day
+        case .unwired(_, _, let measurements): measurements?.day?.today.day
+        }
+    }
     @State private var shakeRearm = 0
     @State private var localSelection = DirectionTab.today
     @State private var startsWorkoutOnDismiss = false
@@ -115,6 +123,7 @@ private struct DirectionTabShell: View {
 
     private var profileShown: Bool { profile?.wrappedValue == true }
     @State private var paths: [DirectionTab: [DirectionRoute]] = [:]
+    @State private var focusReopens: [DirectionTab: [DirectionRoute: UUID]] = [:]
     @State private var expandedDetails: Set<DetailKey> = []
     @State private var cover: DirectionRoute?
     @State private var effortRowID: String?
@@ -314,7 +323,7 @@ private struct DirectionTabShell: View {
         .environment(\.directionLoading, loading)
         .environment(\.directionProfileInitials, content.profileInitials)
         .environment(\.directionComingSoon, state.comingSoon)
-        .preference(key: DirectionTodayTrainLoadMounted.self, value: train != nil && paths[.today]?.last == .trainLoad)
+        .preference(key: DirectionTodayTrainLoadMounted.self, value: train != nil && (paths[.today]?.last == .trainLoad || paths[.today]?.last == .strainDetail))
         .onChange(of: mountedDetails) { _, mounted in
             expandedDetails.formIntersection(mounted)
         }
@@ -457,6 +466,9 @@ private struct DirectionTabShell: View {
                             }
                         }
                     }
+                        .id(focusReopens[tab]?[route])
+                        .environment(\.directionPageVisible, tab == active && paths[tab]?.last == route && !profileShown
+                                     && cover == nil && pendingCover == nil && presentedSheet.wrappedValue == nil)
                         .environment(\.directionDetailRoute, route)
                         .environment(\.directionDetailExpanded, expansion(route, in: tab))
                         .padding(.top, route.profilePage == nil ? -DirectionTodayMetrics.headerLift : 0)
@@ -465,16 +477,27 @@ private struct DirectionTabShell: View {
                         .padding(.bottom, route.profilePage == nil ? 0 : max(bottomInset, profilePillClearance))
                         .background { DirectionBackSwipe().allowsHitTesting(false) }
                         .toolbar(.hidden, for: .navigationBar)
-                        .directionScoreDestination(tab == .today && scoreOrigin == route, route: route, in: scores)
+                        .directionScoreDestination(tab == .today && scoreOrigin == route && scoreDay == sourceDay && !reduceMotion && !quiet, route: route, in: scores)
                 }
         }
+        .environment(\.directionScoreActivities, train?.data.scoreActivities ?? [])
         .environment(\.directionOpen) { open($0, from: tab) }
     }
 
     private func open(_ route: DirectionRoute, from tab: DirectionTab, fromScore: Bool = false) {
         guard active == tab, sheet == nil, cover == nil, pendingCover == nil else { return }
         if tab == .today, paths[tab, default: []].isEmpty {
-            scoreOrigin = !quiet && fromScore ? route : nil
+            scoreDay = sourceDay
+            scoreOrigin = !quiet && !reduceMotion && fromScore ? route : nil
+        } else if fromScore {
+            return
+        } else if route.panoramaSource, let index = paths[tab]?.firstIndex(of: route) {
+            withTransaction(\.disablesAnimations, reduceMotion) {
+                // An explicit metric link starts a fresh local selection. Back keeps the existing destination.
+                if route.focusMetric != nil { focusReopens[tab, default: [:]][route] = UUID() }
+                paths[tab] = Array(paths[tab, default: []].prefix(index + 1))
+            }
+            return
         }
         if route == .profile, let profile {
             profile.wrappedValue = true
@@ -741,9 +764,7 @@ private struct DirectionTabShell: View {
             } else if let measurements {
                 let pages = DirectionMeasurementPages(data: measurements, read: read, state: state, actions: actions)
                 pages.tab(tab, selected: $healthMetric, isVisible: isVisible) {
-                    healthMetric = $0
-                    resetPath(.health)
-                    select(.health)
+                    open(.focusDetail($0), from: tab)
                 }
             } else {
                 DirectionUnwiredTab(tab: tab, data: read, state: state, actions: actions)
@@ -768,6 +789,7 @@ private struct DirectionTabShell: View {
             }
         } else if tab == .today && !state.screen.usesNoDeviceFrames {
             DirectionToday(data: data.today, states: data.states, state: state.screen, showsAnnouncement: state.showsAnnouncement,
+                           openFocus: { open(.focusDetail($0), from: tab) },
                            actions: DirectionTodayActions(dismissAnnouncement: actions.dismissAnnouncement, retry: { actions.retry(.today) },
                                                           claimSleepIntro: actions.claimSleepIntro))
         } else {

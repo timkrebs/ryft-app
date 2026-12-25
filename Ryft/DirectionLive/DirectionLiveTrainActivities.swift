@@ -22,11 +22,12 @@ extension DirectionLiveTrain {
                                      unavailable: list.unavailable, loading: list.loading, catalog: catalog, choose: choose, retry: retry)
     }
 
-    private func browserRows(_ entries: [DirectionTrainEntry]) -> [DirectionTrainBrowserRow] {
+    func browserRows(_ entries: [DirectionTrainEntry]) -> [DirectionTrainBrowserRow] {
         entries.map { entry in
             let link = entry.destination.map { target in
                 DirectionTrainBrowserLink { close in
-                    AnyView(TrainActivityDetail(adapter: self, target: target, close: close).environment(library))
+                    guard self.isCurrent else { return AnyView(Color.clear.onAppear(perform: close)) }
+                    return AnyView(TrainActivityDetail(adapter: self, target: target, close: close).environment(library))
                 }
             }
             return DirectionTrainBrowserRow(row: entry.row, destination: link)

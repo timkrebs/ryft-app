@@ -1,0 +1,25 @@
+ID;Bereich;Prüfung;Erwartung;Native Abnahme
+01;Heute;Alle fünf Kacheln einzeln öffnen und zurückkehren;Richtiges Ziel, Startscrollposition und aktiver Tab bleiben erhalten;Im Simulator geprüft. Alle fünf Wege über Heute und Rückkehr zur selben Position im Video.
+02;Navigation;Zurückwischen auf halbem Weg abbrechen;Detail bleibt mit Auswahl erhalten, keine doppelte Route;Im Simulator geprüft. Nach abgebrochenem Wischen bleibt der ältere HRV-Tag markiert.
+03;Navigation;Schnelle Doppeltipps und Hintergrundwechsel während Übergang;Keine leeren Seiten, keine doppelten Aktionen;Teilweise. Doppeltipp im Navigationstest. Unterbrechung während der Zoomfahrt noch auf dem Gerät prüfen.
+04;Navigation;Deep Link ohne sichtbare Quelle;Normale Systemnavigation ohne fehlerhaften Zoom;Code geprüft. Ohne direkte Kachelaktivierung kein Zoom. Separater externer Deep Link offen.
+05;Navigation;Erholung → Ruhepuls → Schlafsegment → zurück;Erholung wieder sichtbar, Nutzerfokus bleibt unverändert;Im Simulator geprüft. Ruhepuls und Schlafsegment geöffnet und über Erholung zurück zu Heute.
+06;Begleiter;Startfläche und direkte Aktion getrennt antippen;Nur die gewünschte Aktion wird ausgeführt;Simulator und Komponententest. Separate Ziele für Figur, Level und Tagesaktion. Leere Fläche öffnet die Figur.
+07;Begleiter;Sechs Figuren und fünf Formen prüfen;Stabile Pose und korrekte Vorschau ohne XP-Vergabe;Automatisiert für sechs Figuren und fünf Formen. Vorschau ohne XP. Wechsel von Pli zu Moa im Video.
+08;Begleiter;Level 1, 9, 10, 29 und 30 sowie fehlende XP;Richtige Fortschrittsanzeige, kein Level 31;Automatisiert für Level 1, 9, 10, 29, 30, fehlende und ungültige Werte. Nur Debug-Fortschritt.
+09;Begleiter;Wasser doppelt tippen, Fehler, Rücknahme, Flag aus;Buchungsstatus konsistent, ohne Funktion keine Scheinaktion;In der Entwicklungsvorschau getestet. Doppeltipp, Fehler, Rücknahme und fehlende Freigabe. Live-Vertrag offen.
+10;Erholung;0, 33, 34, 66, 67, 100 sowie geschätzt und fehlend;Band, Zahl und Farbe passen zur Startseite;Grenzwerte automatisiert. Kalibrierung, geschätzte Erholung und fehlende Nacht separat in Testdaten geprüft.
+11;Erholung;Tagesdifferenz und persönliche Baseline vergleichen;Prozentpunkte, Prozent und Referenzzeitraum korrekt;Geprüft. Änderung in Prozentpunkten und Basiswerte für HRV und Ruhepuls getrennt.
+12;Belastung;Ziel 9,7–13,7 mit 9,6 / 9,7 / 13,7 / 13,8;Gelb / Grün / Grün / Rot auf der 0–21-Skala;Zielgrenzen automatisiert geprüft. Rohwerte und grafische Skala von 0 bis 21.
+13;Belastung;Ohne Ziel, ohne Wert, nur Ziel geändert;Neutrale Darstellung oder korrekte Neubewertung;Automatisiert. Neutraler Zustand ohne Ziel im Video. Keine erfundene Null.
+14;Belastung;Trainingstab und Heute-Einstieg vergleichen;Bestehende Muskelgruppen und Trainingsdaten bleiben erreichbar;Im Simulator geprüft. Wochenlast aus Tagesansicht erreichbar. Trainings-Tab bleibt separat.
+15;Schlaf;Jede Phase auswählen und zurücksetzen;Zeitverlauf unverändert, Auswahl und Anteil stimmen;Im Simulator geprüft. Alle vier Phasen und erneuter Tipp. Anteil der erfassten Zeit.
+16;Schlaf;Zeitumstellung, unvollständige Nacht, manuell und geschätzt;Zeitangaben korrekt, keine erfundenen Phasen;Automatisierte Zeit- und Lückentests. Bestehende manuelle Route bleibt erhalten. Echte Nächte am Gerät offen.
+17;Fokus;Vier Segmente und je sieben Tageswerte;Einheit, Diagramm, Wert und Erklärung passen zusammen;Im Simulator geprüft. Alle vier Signale, Wochenkurven und Wechsel auf früheren Tag.
+18;Fokus;Zielbasierter Fokus und HRV-Fallback;Nur temporäre Segmentauswahl, keine Profiländerung;Automatisiert. Temporäre Auswahl im Heute-Stapel ohne Änderung des Profils.
+19;Alle Diagramme;Gleiche Werte, einzelner Wert, Lücken und leere Reihe;Kein Sprung, keine Division durch null, Lücken sichtbar;Automatisierte Fälle mit Lücken und ungültigen Werten. Datenpunkte werden nicht ergänzt.
+20;Alle Seiten;Deutsch und Englisch, kleines und großes iPhone, Dynamic Type;Keine abgeschnittenen Werte oder verdeckten Aktionen;Simulator und gehostete Ansichten. Deutsch, Englisch, schmale und breite Ansicht sowie große Schrift.
+21;Alle Seiten;VoiceOver und reduzierte Bewegung während Navigation;Zugängliche Auswahl, statisches Endbild, Fokus kehrt zurück;Teilweise. Reduzierte Variante im Simulator und zugängliche Elemente getestet. Vollständiger VoiceOver-Durchlauf am Gerät offen.
+22;Alle Seiten;Offline, veraltete Daten, Laden, Fehler und Wiederholen;Status und vorhandene Navigation bleiben intakt;Teilweise. Bestehende Zustandsansichten beibehalten. Offline und Wiederverbindung in Tests, keine echte Serverstörung ausgelöst.
+23;Motion;Hintergrund, Tabwechsel und Wiedereintritt;Unsichtbare Loops pausieren, keine erneute Belohnung;Teilweise. Sichtbarkeitsprüfung und Tabwechsel getestet. Gerätemessung von Energie und Bildrate offen.
+24;Lieferung;Build, Tests, Lint, Simulator- und Geräteprüfung dokumentieren;Screenshots und Aufnahme, offene Punkte klar benannt;Lokale Builds, Tests und Aufnahmen siehe Statusfragment und Galerie. Gerätefreigabe und Merge bei Tim.

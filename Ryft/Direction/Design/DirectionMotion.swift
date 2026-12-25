@@ -2,6 +2,17 @@ import SwiftUI
 
 /// Motion tokens from screens.md §0.5.
 enum DirectionMotion {
+    static let detailReveal = Animation.easeOut(duration: 0.37).delay(0.16)
+    static let detailSettle = Animation.easeOut(duration: 0.37).delay(0.16)
+    static let detailChange = Animation.easeInOut(duration: 0.25)
+    static let detailProgress = Animation.easeOut(duration: 0.40)
+    static func detailBar(index: Int) -> Animation {
+        .easeOut(duration: 0.24).delay(0.18 + Double(index) * 0.02)
+    }
+    static func detailGroup(index: Int, focus: Bool) -> Animation {
+        .easeOut(duration: 0.23).delay((focus ? 0.185 : 0.135) + Double(index) * 0.024)
+    }
+    static let detailHeader = Animation.easeOut(duration: 0.215).delay(0.065)
     static let select = Animation.easeInOut(duration: 0.15)
     static let presentation = Animation.easeOut(duration: 0.28)
     static let overlay = Animation.easeOut(duration: 0.20)

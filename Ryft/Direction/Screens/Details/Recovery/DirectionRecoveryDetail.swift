@@ -22,75 +22,136 @@ struct DirectionRecoveryDetail: View {
         self.noNight = noNight
     }
 
+    @Environment(\.dynamicTypeSize) private var type
+    private var motion = DirectionLoadingMotion()
+    private var reduceMotion: Bool { motion.paused }
+
     var body: some View {
         let date = dayCaption ?? format.text("today_date", locale: locale, format.dayLabel(data.day, locale: locale, calendar: calendar))
-        DirectionDetailPage("recovery", date: date, refresh: .recovery) {
+        DirectionDetailPage("recovery", info: "score_recovery_info", refresh: .recovery) {
             if let readStatus { readStatus }
-            if let title = data.briefingTitle, noNight == nil {
-                DirectionBannerRow(title, subtitle: data.briefingSubtitle ?? "", icon: .sun, tint: DirectionColor.carbon,
-                                   tile: DirectionDetailMetrics.sunTile, showsChevron: false, action: nil)
-            }
             Group {
-                if let noNight { DirectionNoNightRecovery(input: noNight) } else { score }
+                if let noNight { DirectionNoNightRecovery(input: noNight) } else { score(date) }
             }.accessibilityIdentifier("direction.detail.recoveryDetail")
+            if let title = data.briefingTitle, noNight == nil, data.scoreState == nil {
+                briefing(title)
+            }
+            if noNight == nil {
+                readings.directionDetailGroup(0)
+                DirectionScoreWeek(data: data.scores, day: data.day, calendar: calendar, strain: false)
+                    .directionDetailGroup(1)
+                if let title = data.briefingTitle, data.scoreState != nil { briefing(title) }
+            }
             driverRows
                 .directionWeekFade(active: revealed || backdrop || route != .recoveryDetail,
                                    animation: DirectionMotion.Week.followUp)
-            if let rate = data.respiratoryRate {
-                DirectionMetricTile(.respiration(rate, locale: locale, stable: data.respiratoryStable))
-            }
         }
         .onAppear { revealed = true }
     }
 
-    private var score: some View {
-        let size = DirectionDetailMetrics.recoveryPlot
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("recovery", tableName: "Direction").directionText(.bodyMStrong)
-                Spacer()
-                if let state = data.scoreState {
-                    Text(String(state)).directionText(.microMedium)
-                        .padding(.horizontal, DirectionSurfaceMetrics.iconGap).padding(.vertical, DirectionSurfaceMetrics.lineGap)
-                        .background(DirectionColor.pure.opacity(DirectionTodayMetrics.chipOpacity), in: Capsule())
+    private func briefing(_ title: String) -> some View {
+        DirectionBannerRow(title, subtitle: data.briefingSubtitle ?? "", icon: .sun, tint: DirectionColor.carbon,
+                           tile: DirectionDetailMetrics.sunTile, showsChevron: false, action: nil)
+    }
+
+    private func score(_ date: String) -> some View {
+        let status = DirectionScoreStatus.recovery(data.recovery, band: data.scoreState)
+        let settled = revealed || motion.paused
+        return VStack(spacing: DirectionSpacing.cardGap) {
+            DirectionScoreHeader(date: date, status: status)
+            if let amount = data.recovery, (0...100).contains(amount) {
+                let arc = gauge(amount, tint: status?.tint ?? DirectionColor.scoreSecondary)
+                    .aspectRatio(230.0 / 117, contentMode: .fit)
+                    .frame(maxWidth: 228)
+                    .scaleEffect(settled ? 1 : 0.955)
+                    .opacity(settled ? 1 : 0.8)
+                    .animation(reduceMotion ? nil : DirectionMotion.detailSettle, value: revealed)
+                    .accessibilityHidden(true)
+                let value = HStack(alignment: .firstTextBaseline, spacing: DirectionSurfaceMetrics.unitGap) {
+                    Text(String(format.integer(amount, locale: locale))).directionText(.scoreXL).monospacedDigit()
+                    Text(String(NumberFormatter().percentSymbol)).directionText(.titleSection)
                 }
-            }
-            .frame(minHeight: DirectionDetailMetrics.recoveryHeaderSlot, alignment: .top)
-            DirectionDetailPair {
-                VStack(alignment: .leading, spacing: 0) {
-                    DirectionTodayScore(value: data.recovery, style: .scoreXL, numeralWidth: DirectionTodayMetrics.recoveryNumeralWidth,
-                                        unitLift: DirectionDetailMetrics.recoveryUnitLift, dayCaption: dayCaption)
-                        .padding(.leading, -DirectionTodayMetrics.scoreOutset)
-                        .frame(minHeight: DirectionDetailMetrics.recoveryNumberSlot, alignment: .topLeading)
-                    if let change = data.change {
-                        Text(String(format.text("live_recovery_change", locale: locale, format.signed(change, locale: locale))))
-                            .directionText(.smallMedium)
-                    }
-                }.frame(maxWidth: .infinity, alignment: .leading)
-                if !data.bars.isEmpty {
-                    VStack(alignment: .trailing, spacing: 0) {
-                        Text(String(format.text("recent_day_count", locale: locale, data.days))).directionText(.micro)
-                            .frame(minHeight: DirectionDetailMetrics.recoveryPeriodSlot, alignment: .topTrailing)
-                        DirectionBars("recovery", fractions: data.bars.map { $0 / size.height }, activeCount: data.days,
-                                      tint: DirectionDetailMetrics.recoveryBars, size: size, barWidth: DirectionDetailMetrics.recoveryBarWidth)
-                            .accessibilityHidden(true)
-                    }.padding(.top, DirectionSurfaceMetrics.valueChevronGap)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(String(format.percent(amount, locale: locale))))
+                if type > .large {
+                    arc
+                    value
+                } else {
+                    arc.overlay(alignment: .bottom) { value }
                 }
+                if let delta = data.change {
+                    let key = abs(delta) == 1 ? "score_change_one" : "score_change"
+                    let comparison = delta == 0 ? format.text("score_unchanged", locale: locale)
+                        : format.text(key, locale: locale, format.signed(delta, locale: locale))
+                    Text(String(comparison)).directionText(.captionMedium).foregroundStyle(DirectionColor.scoreSecondary)
+                }
+            } else {
+                Text("live_not_available", tableName: "Direction").directionText(.cardTitle)
             }
         }
-        .padding(.horizontal, DirectionSpacing.controlPadding).padding(.top, DirectionSurfaceMetrics.tileGap)
-        .frame(minHeight: DirectionDetailMetrics.scoreHeight, alignment: .top)
+        .padding(DirectionSpacing.controlPadding)
+        .frame(maxWidth: .infinity, minHeight: 206)
         .foregroundStyle(DirectionColor.pure)
-        .background {
-            DirectionColor.recovery.overlay(alignment: .topLeading) {
-                Circle().fill(DirectionDetailMetrics.recoveryLight)
-                    .frame(width: DirectionDetailMetrics.recoveryLightSize, height: DirectionDetailMetrics.recoveryLightSize)
-                    .blur(radius: DirectionDetailMetrics.recoveryLightBlur)
-                    .offset(x: DirectionDetailMetrics.recoveryLightOffset.x, y: DirectionDetailMetrics.recoveryLightOffset.y)
+        .background(DirectionColor.scoreSurface, in: RoundedRectangle(cornerRadius: DirectionTodayMetrics.arcCorner, style: .circular))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func gauge(_ amount: Int, tint: Color) -> some View {
+        Canvas { context, size in
+            let lit = Int((51 * Double(amount) / 100).rounded())
+            let scale = size.width / 230
+            context.scaleBy(x: scale, y: scale)
+            context.translateBy(x: 115, y: 115)
+            for i in 0...50 {
+                var layer = context
+                layer.rotate(by: .degrees(Double(i) * 3.6 - 90))
+                var path = Path()
+                path.move(to: CGPoint(x: 0, y: -110))
+                path.addLine(to: CGPoint(x: 0, y: i.isMultiple(of: 5) ? -92 : -97))
+                layer.stroke(path, with: .color(i < lit ? tint : DirectionColor.scoreTrack), style: StrokeStyle(lineWidth: 3.7, lineCap: .round))
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: DirectionRadius.card, style: .circular))
-        .accessibilityElement(children: .combine)
+    }
+
+    private var readings: some View {
+        let week = data.scores.week
+        let sleep = data.scores.night
+        let minutes = sleep?.duration.map { format.activityDuration($0, locale: locale) }
+        let estimate = sleep?.estimated == true ? format.text("estimated", locale: locale) : nil
+        let sleepNote = [minutes, estimate].compactMap { $0 }.joined(separator: " · ")
+        let sleepValue = sleep?.coverage.map { format.percent($0, locale: locale) }
+        return VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.iconGap) {
+            Text("score_body", tableName: "Direction").directionText(.button).accessibilityAddTraits(.isHeader)
+                .padding(.leading, DirectionSurfaceMetrics.unitGap)
+            DirectionCard(radius: DirectionTodayMetrics.arcCorner) {
+                VStack(spacing: 0) {
+                    metric("hrv", icon: .pulse, value: data.hrv, delta: data.hrvDelta, unit: UnitDuration.milliseconds.symbol, series: week.map(\.hrv))
+                        .directionRoute(.focusDetail(.hrv), id: "direction.recovery.hrv")
+                    Divider()
+                    metric("resting_hr", icon: .heart, value: data.restingHeartRate, delta: data.restingDelta,
+                           unit: format.text("unit_bpm", locale: locale), series: week.map(\.pulse))
+                        .directionRoute(.focusDetail(.rhr), id: "direction.recovery.rhr")
+                    Divider()
+                    DirectionScoreRow(icon: .moon, title: format.text("sleep", locale: locale), note: sleepNote.isEmpty ? nil : sleepNote,
+                                      value: sleepValue ?? (minutes == nil ? missing : nil), link: true)
+                        .directionRoute(.sleepDetail, id: "direction.recovery.sleep")
+                    Divider()
+                    let rate = data.respiratoryRate.map { format.decimal($0, locale: locale) + " " + format.text("per_minute", locale: locale) }
+                    DirectionScoreRow(icon: .wind, title: format.text("resp_rate", locale: locale),
+                                      note: data.respiratoryStable ? format.text("usual_range_within", locale: locale) : nil,
+                                      value: rate ?? missing)
+                }
+                .padding(.horizontal, DirectionSpacing.cardPadding)
+            }
+        }
+    }
+
+    private var missing: String { format.text("score_no_day", locale: locale) }
+
+    private func metric(_ key: String, icon: DirectionIcon, value: Int?, delta: Int?, unit: String, series: [Double?]) -> some View {
+        let reading = value.map { format.integer($0, locale: locale) + " " + unit }
+        let change = delta.map { format.text("live_baseline_delta", locale: locale, format.signed($0, locale: locale) + " " + unit) }
+        return DirectionScoreRow(icon: icon, title: format.text(key, locale: locale), note: change, value: reading ?? missing, series: series, link: true)
     }
 
     @ViewBuilder private var driverRows: some View {

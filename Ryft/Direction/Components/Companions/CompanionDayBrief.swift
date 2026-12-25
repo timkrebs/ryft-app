@@ -7,6 +7,7 @@ struct CompanionDayContext {
     var workout: DirectionWorkoutPill.Input?
     var loadAvailable = false
     var bedtimeAvailable = false
+    var movement = CompanionDetailGoals()
     var previewMinute: Double?
     var previewLevel: Int?
 }
@@ -16,6 +17,10 @@ extension EnvironmentValues {
 }
 
 enum CompanionDayTime {
+    // One monotonic phase, shared by source and destination without keeping a timer alive.
+    private static let origin = ContinuousClock.now
+    static var seconds: Double { origin.duration(to: .now) / .seconds(1) }
+
     static func minute(_ instant: Date, zone: TimeZone) -> Double {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone

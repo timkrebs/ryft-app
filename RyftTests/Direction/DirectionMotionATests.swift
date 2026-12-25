@@ -113,7 +113,7 @@ struct DirectionMotionATests {
 
         var body: some View {
             VStack {
-                ForEach([DirectionRoute.recoveryDetail, .sleepDetail, .trainLoad, .effort, .addSleep]) { route in
+                ForEach([DirectionRoute.recoveryDetail, .sleepDetail, .strainDetail, .focusHRV, .companionDetail, .trainLoad, .effort, .addSleep]) { route in
                     DirectionScoreSource(route: route) { activate in
                         Button(route.rawValue, action: activate).accessibilityIdentifier(route.rawValue)
                     }
@@ -124,7 +124,7 @@ struct DirectionMotionATests {
         }
     }
 
-    @Test func fixtureZoomMatchesLiveTrainLoadOnly() async throws {
+    @Test func fixtureZoomMatchesDirectTodayLinks() async throws {
         var zoomed: [DirectionRoute] = []
         var opened: [DirectionRoute] = []
         let links = ScoreLinks { route, matched in
@@ -132,12 +132,12 @@ struct DirectionMotionATests {
         }
         try await HostedWindow.run(width: 393, height: 852, links) { window in
             try await window.wait("score buttons") { window.nodes().contains { $0.identifier == DirectionRoute.trainLoad.rawValue } }
-            for route in [DirectionRoute.recoveryDetail, .sleepDetail, .trainLoad, .effort, .addSleep] {
+            for route in [DirectionRoute.recoveryDetail, .sleepDetail, .strainDetail, .focusHRV, .companionDetail, .trainLoad, .effort, .addSleep] {
                 let button = try #require(window.nodes().first { $0.identifier == route.rawValue })
                 try #require(button.activate())
             }
-            #expect(zoomed == [.trainLoad])
-            #expect(opened == [.recoveryDetail, .sleepDetail, .effort, .addSleep])
+            #expect(zoomed == [.recoveryDetail, .sleepDetail, .strainDetail, .focusHRV, .companionDetail])
+            #expect(opened == [.trainLoad, .effort, .addSleep])
         }
     }
 

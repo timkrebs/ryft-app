@@ -20,7 +20,6 @@ struct DirectionDayCard: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var onScreen = false
-    @State private var started: ContinuousClock.Instant?
     @State private var lastAction: ContinuousClock.Instant?
     private var motion = DirectionLoadingMotion()
 
@@ -80,7 +79,17 @@ struct DirectionDayCard: View {
             .multilineTextAlignment(.leading)
             .padding(.leading, DirectionSpacing.controlPadding)
         }
-        .background { artwork(palette: palette, active: active) }
+        .background {
+            artwork(palette: palette, active: active)
+            // Below the copy and the two foreground buttons, so a CTA never also pushes a detail.
+            if let openCompanion {
+                Button(action: openCompanion) {
+                    Color.clear.contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHidden(true)
+            }
+        }
         .overlay {
             if let openCompanion {
                 GeometryReader { proxy in
@@ -99,7 +108,6 @@ struct DirectionDayCard: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: DirectionTodayMetrics.arcCorner, style: .circular))
         .onScrollVisibilityChange(threshold: 0.1) { onScreen = $0 }
-        .onChange(of: active, initial: true) { _, running in started = running ? .now : nil }
     }
 
     private var progress: some View {
@@ -128,11 +136,11 @@ struct DirectionDayCard: View {
     }
 
     private func artwork(palette: DirectionDayPalette, active: Bool) -> some View {
-        let running = active && started != nil
+        let running = active
         return GeometryReader { proxy in
             let box = Self.figureBox(in: proxy.size)
             TimelineView(AnimationTimelineSchedule(minimumInterval: 1.0 / 30, paused: !running)) { _ in
-                let seconds: Double = running ? started.map { $0.duration(to: .now) / .seconds(1) } ?? 0 : 0
+                let seconds: Double = running ? CompanionDayTime.seconds : 0
                 ZStack(alignment: .topLeading) {
                     DirectionDayLandscape(palette: palette, seconds: seconds, quiet: !running)
                     ZStack {

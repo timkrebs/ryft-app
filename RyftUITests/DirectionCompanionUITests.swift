@@ -79,7 +79,13 @@ final class DirectionCompanionUITests: XCTestCase {
         XCTAssertTrue(app.buttons["companion.details"].waitForExistence(timeout: 15))
         try capture("today")
         tap("companion.details", app)
+        let mode = app.buttons["companion.mode.textOnly"].firstMatch
+        XCTAssertTrue(mode.waitForExistence(timeout: 12))
+        // Scroll the mode control clear of the glass dock before tapping its centre.
+        let dock = app.buttons["direction.quick-add"].firstMatch
+        if dock.exists && mode.frame.maxY >= dock.frame.minY { app.swipeUp(velocity: .slow) }
         tap("companion.mode.textOnly", app)
+        XCTAssertTrue(mode.wait(for: \.isSelected, toEqual: true, timeout: 5))
         tap("Back", app)
         XCTAssertTrue(app.buttons["direction.today.briefing"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["companion.details"].exists)

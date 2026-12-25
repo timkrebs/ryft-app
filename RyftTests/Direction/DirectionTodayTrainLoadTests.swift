@@ -68,7 +68,7 @@ struct DirectionTodayTrainLoadTests {
         try await window.wait("Today Strain card") { node("direction.today.strain", in: window) != nil }
         let card = try #require(node("direction.today.strain", in: window))
         try #require(card.activate())
-        try await window.wait("Train Load with measurements") { node("direction.load.muscular", in: window) != nil }
+        try await window.wait("Today strain with measurements") { node("direction.strain.detail", in: window) != nil }
     }
 
     private func node(_ id: String, in window: HostedWindow) -> HostedWindow.Node? {

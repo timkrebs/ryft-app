@@ -194,7 +194,8 @@ private struct DirectionLiveShell: View {
             #if DEBUG
             .environment(\.companionDay, CompanionDayContext(
                 interrupted: !owner.demo || updating || state.repository.latestScore(reads.key)?.energyPartialDay == true,
-                workout: runningWorkout, loadAvailable: trainAdapter.isCurrent, bedtimeAvailable: true))
+                workout: runningWorkout, loadAvailable: trainAdapter.isCurrent, bedtimeAvailable: true,
+                movement: CompanionDetailGoals(steps: trainAdapter.isCurrent ? picker.data.steps : nil, target: picker.data.stepGoal)))
             .environment(\.companionSample, owner.demo && ProcessInfo.processInfo.arguments.contains("-RyftCompanions") ? $demoCompanion : nil)
             #endif
             .onPreferenceChange(DirectionTodayTrainLoadMounted.self) { todayTrainLoadMounted = $0 }

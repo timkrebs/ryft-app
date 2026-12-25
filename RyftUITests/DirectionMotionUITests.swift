@@ -3,6 +3,17 @@ import XCTest
 /// Exercise gesture arbitration with real recognizers in the in-memory demo.
 @MainActor
 final class DirectionMotionUITests: XCTestCase {
+    /// Native zoom hosting can report a visible button as not hittable. Exercise
+    /// the actual centre point and require a transition to the expected page.
+    private func tapVisible(_ item: XCUIElement, in app: XCUIApplication) {
+        XCTAssertTrue(item.waitForExistence(timeout: 10))
+        let frame = item.frame
+        XCTAssertFalse(frame.isEmpty)
+        let point = CGPoint(x: frame.midX, y: frame.midY)
+        XCTAssertTrue(app.frame.contains(point))
+        app.coordinate(withNormalizedOffset: .zero).withOffset(.init(dx: point.x, dy: point.y)).tap()
+    }
+
     func testSleepQualityAndCoverageOpenTheSameNight() throws {
         continueAfterFailure = false
         let app = launchDemo(extra: ["-RyftDirection", "1"])
@@ -38,7 +49,7 @@ final class DirectionMotionUITests: XCTestCase {
         XCTAssertTrue(back.waitForExistence(timeout: 10))
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.32))
         start.press(forDuration: 0.12, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 220)))
-        let onDetail = back.wait(for: \.isHittable, toEqual: true, timeout: 5)
+        let onDetail = app.buttons["direction.recovery.hrv"].waitForExistence(timeout: 5) && back.exists
         if !onDetail { add(XCTAttachment(screenshot: app.screenshot())) }
         XCTAssertTrue(onDetail, "Pulling to refresh should leave Recovery open")
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.48))
@@ -46,8 +57,92 @@ final class DirectionMotionUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 8))
         XCTAssertTrue(back.waitForNonExistence(timeout: 5))
         // Exercise the returned card, including its tap target after the interactive pop.
-        card.tap()
-        XCTAssertTrue(back.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        tapVisible(card, in: app)
+        tapVisible(back, in: app)
+        XCTAssertTrue(back.waitForNonExistence(timeout: 8))
+        XCTAssertTrue(card.waitForExistence(timeout: 8))
+    }
+
+    func testExplicitHRVLinkRestoresTheRequestedFocusWhileBackKeepsSleep() {
+        continueAfterFailure = false
+        let app = launchDemo(extra: ["-RyftDirection", "1", "-RyftFlags", "train.enabled,today.my_day"])
+        func button(_ id: String) -> XCUIElement { app.buttons[id].firstMatch }
+        func follow(_ id: String) {
+            let item = button(id)
+            XCTAssertTrue(item.exists || item.waitForExistence(timeout: 12), id)
+            if item.frame.midY > app.frame.maxY - 90 { app.swipeUp(velocity: .slow) }
+            tapVisible(item, in: app)
+        }
+        let hrv = button("direction.focus.segment.hrv")
+        let sleep = button("direction.focus.segment.sleep")
+        XCTAssertTrue(button("direction.today.recovery").waitForExistence(timeout: 20))
+        if button("direction.today.welcome.close").exists { follow("direction.today.welcome.close") }
+        follow("direction.today.focus.hrv")
+        XCTAssertTrue(hrv.waitForExistence(timeout: 8) && hrv.isSelected)
+        follow("direction.focus.segment.sleep")
+        XCTAssertTrue(sleep.isSelected)
+        follow("direction.focus.related")
+        XCTAssertTrue(button("direction.sleep.hrv").waitForExistence(timeout: 8))
+        follow("Back")
+        XCTAssertTrue(sleep.waitForExistence(timeout: 8) && sleep.isSelected)
+        follow("direction.focus.related")
+        follow("direction.sleep.hrv")
+        XCTAssertTrue(hrv.waitForExistence(timeout: 8) && hrv.isSelected)
+        follow("Back")
+        XCTAssertTrue(hrv.waitForNonExistence(timeout: 8))
+        XCTAssertTrue(button("direction.today.focus.hrv").waitForExistence(timeout: 8))
+    }
+
+    func testTodayKeepsTheOriginAcrossLinkedDetails() throws {
+        continueAfterFailure = false
+        let app = launchDemo(extra: ["-RyftDirection", "1", "-RyftFlags", "train.enabled,today.my_day"])
+        func button(_ id: String) -> XCUIElement { app.buttons[id].firstMatch }
+        func tap(_ id: String) {
+            let item = button(id)
+            XCTAssertTrue(item.waitForExistence(timeout: 12), id)
+            if item.frame.midY > app.frame.maxY - 90 { app.swipeUp(velocity: .slow) }
+            item.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).tap()
+        }
+        let tile = button("direction.today.recovery")
+        XCTAssertTrue(tile.waitForExistence(timeout: 20))
+        if button("direction.today.welcome.close").exists { tap("direction.today.welcome.close") }
+        let initial = tile.frame.midY
+        tile.doubleTap()
+        tap("direction.recovery.rhr")
+        XCTAssertTrue(button("direction.focus.segment.rhr").waitForExistence(timeout: 8))
+        XCTAssertTrue(button("direction.focus.segment.rhr").isSelected)
+        tap("direction.focus.segment.sleep")
+        XCTAssertTrue(button("direction.focus.segment.sleep").isSelected)
+        let edge = app.coordinate(withNormalizedOffset: .init(dx: 0.01, dy: 0.45))
+        edge.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.22, dy: 0.45)),
+                   withVelocity: .slow, thenHoldForDuration: 0.5)
+        XCTAssertTrue(button("direction.focus.segment.sleep").isSelected)
+        tap("Back")
+        XCTAssertTrue(button("direction.recovery.rhr").waitForExistence(timeout: 10))
+        tap("Back")
+        XCTAssertTrue(tile.waitForExistence(timeout: 10))
+        XCTAssertEqual(tile.frame.midY, initial, accuracy: 3)
+        XCTAssertTrue(button("direction.today.focus.hrv").exists)
+        tapVisible(tile, in: app)
+        XCTAssertTrue(button("direction.recovery.rhr").waitForExistence(timeout: 8))
+    }
+
+    func testDailyStrainLinksToWeeklyLoadAndReturns() {
+        continueAfterFailure = false
+        let app = launchDemo(extra: ["-RyftDirection", "1", "-RyftFlags", "train.enabled,today.my_day"])
+        let tile = app.buttons["direction.today.strain"].firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 20))
+        tile.tap()
+        let more = app.buttons["direction.strain.more"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10))
+        for _ in 0..<3 where !more.isHittable { app.swipeUp(velocity: .slow) }
+        more.tap()
+        XCTAssertTrue(app.buttons["direction.load.muscular"].firstMatch.waitForExistence(timeout: 10))
+        app.buttons["direction.load.back"].firstMatch.tap()
+        XCTAssertTrue(more.waitForExistence(timeout: 10))
+        app.swipeDown(velocity: .fast)
+        app.buttons["direction.load.back"].firstMatch.tap()
+        XCTAssertTrue(tile.waitForExistence(timeout: 10))
     }
 
     func testDemoTabsAndTrainScroll() throws {
@@ -79,7 +174,9 @@ final class DirectionMotionUITests: XCTestCase {
         XCTAssertTrue(app.frame.contains(center))
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: center.x, dy: center.y)).tap()
         let back = app.scrollViews.buttons["Back"].firstMatch
-        XCTAssertTrue(back.wait(for: \.isHittable, toEqual: true, timeout: 10))
+        tapVisible(back, in: app)
+        XCTAssertTrue(back.waitForNonExistence(timeout: 8))
+        XCTAssertTrue(card.waitForExistence(timeout: 8))
     }
 
     func testChartAcceptsTapAndScrub() throws {

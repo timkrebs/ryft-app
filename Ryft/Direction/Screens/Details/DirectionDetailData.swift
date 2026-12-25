@@ -20,12 +20,14 @@ struct DirectionRecoveryData {
     let restingDelta: Int?
     let respiratoryRate: Double?
     let respiratoryStable: Bool
+    let scores: DirectionScoreContext
     let drivers: [DirectionRecoveryDriver]?
 
     init(day: Date, recovery: Int?, briefingTitle: String? = nil, briefingSubtitle: String? = nil, scoreState: String?,
          change: Int?, days: Int, bars: [CGFloat], hrv: Int?, hrvMetric: String? = nil, hrvDelta: Int?,
          restingHeartRate: Int?, restingDelta: Int?, respiratoryRate: Double?, respiratoryStable: Bool = false,
-         drivers: [DirectionRecoveryDriver]? = nil) {
+         drivers: [DirectionRecoveryDriver]? = nil, scores: DirectionScoreContext = .init()) {
+        self.scores = scores
         self.day = day
         self.recovery = recovery
         self.briefingTitle = briefingTitle

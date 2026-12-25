@@ -64,6 +64,7 @@ struct DirectionLiveTrain {
         }
         let status = status(detail: detail, data: data, hasActivityData: hasActivityData, result: result)
         if current {
+            data.scoreActivities = browserRows(entries)
             data.activitySection = {
                 let list = ActivityListState(showsToday: status == .loaded, unavailable: activitiesUnavailable,
                                              loading: result == nil && state.hasDataSource)
