@@ -293,7 +293,12 @@ struct DirectionLiveHostedTests {
                 #expect(Self.liveNode("direction.workout.startPlan", in: window) == nil)
                 #expect(!rig.train.showsStart && rig.train.live == nil)
             } else {
-                try await window.wait("Quick Add opens the empty workout without choosing an option") {
+                try await window.wait("Quick Add offers an explicit free workout") {
+                    Self.liveNode("direction.workout.startEmpty", in: window)?.isEnabled == true
+                }
+                #expect(rig.train.live == nil)
+                try await tapLive("direction.workout.startEmpty", in: window)
+                try await window.wait("The explicit choice opens the empty workout") {
                     Self.liveNode("direction.workout.addExercise", in: window)?.isEnabled == true
                 }
                 #expect(Self.liveNode("direction.workout.startEmpty", in: window) == nil)

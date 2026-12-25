@@ -206,7 +206,7 @@ extension CompanionDrawing {
         }
     }
 
-    private func limb(_ g: GraphicsContext, _ start: CGPoint, _ mx: Double, _ my: Double, _ x: Double, _ y: Double,
+    func limb(_ g: GraphicsContext, _ start: CGPoint, _ mx: Double, _ my: Double, _ x: Double, _ y: Double,
                       width: Double, rounding: Double = 0.28) {
         let joint = CGPoint(x: mx, y: my)
         let inset = 1 - rounding
@@ -218,7 +218,7 @@ extension CompanionDrawing {
         }, width: width)
     }
 
-    private var shoulder: Double {
+    var shoulder: Double {
         switch kind {
         case .zip: 29
         case .pli: stage == 0 ? 26 : 29
@@ -229,7 +229,7 @@ extension CompanionDrawing {
         }
     }
 
-    private func palm(_ g: GraphicsContext, _ d: Double, _ x: Double, _ y: Double, _ rotation: Double = 0) {
+    func palm(_ g: GraphicsContext, _ d: Double, _ x: Double, _ y: Double, _ rotation: Double = 0) {
         var hand = at(g, x, y, rotation)
         hand.scaleBy(x: d, y: 1)
         draw(hand, Art.glove, paper)

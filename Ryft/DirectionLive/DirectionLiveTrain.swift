@@ -59,6 +59,9 @@ struct DirectionLiveTrain {
         let activitiesUnavailable = result?.hasActivityReadFailure == true || (result == nil && strain.showsMyDayList)
         var data = trainData(steps: steps, scores: scores, activities: activities,
                              activitiesUnavailable: activitiesUnavailable)
+        data.dailySteps = scores.suffix(Self.week).map { $0?.steps }
+        data.weekDates = Array(days.suffix(Self.week))
+        data.calendar = reads.calendar
         let hasActivityData = !activities.isEmpty || !sessions.isEmpty || scores.contains {
             $0?.activeMin != nil || $0?.volumeKg != nil || $0?.activeKcal != nil
         }
@@ -145,7 +148,7 @@ struct DirectionLiveTrain {
                            activities: [DirectionTrainActivity], activitiesUnavailable: Bool) -> DirectionTrainData {
         let minutes = scores.suffix(Self.week).map { $0?.activeMin }
         let total = Self.sum(minutes.compactMap { $0 })
-        let daily = scores.map { $0?.strain }
+        let daily = scores.map { $0?.strain.flatMap { (0...21).contains($0) ? $0 : nil } }
         let recent = Array(daily.suffix(Self.week))
         let mean = Self.mean(recent.compactMap { $0 })
         let prior = Self.mean(daily.prefix(Self.week).compactMap { $0 })

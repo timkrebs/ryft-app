@@ -3351,6 +3351,310 @@
     "score_weekly": {
       "en": "Weekly training load",
       "de": "Wöchentliche Trainingsbelastung"
+    },
+    "training_ready": {
+      "en": "Ready to train?",
+      "de": "Bereit für dein Training?"
+    },
+    "training_period": {
+      "en": "Last 7 days",
+      "de": "Letzte 7 Tage"
+    },
+    "training_average": {
+      "en": "Avg. strain",
+      "de": "Ø Belastung"
+    },
+    "training_return": {
+      "en": "Back to workout",
+      "de": "Zum Training"
+    },
+    "training_remaining": {
+      "en": "%lld min to go",
+      "de": "Noch %lld min zum Ziel"
+    },
+    "training_reached": {
+      "en": "Weekly goal reached",
+      "de": "Wochenziel erreicht"
+    },
+    "training_minutes": {
+      "en": "%1$lld of %2$lld min",
+      "de": "%1$lld von %2$lld min"
+    },
+    "training_goal_week": {
+      "en": "%@ min · Last 7 days",
+      "de": "%@ min · Letzte 7 Tage"
+    },
+    "training_goal_day": {
+      "en": "%@ · Today",
+      "de": "%@ · Heute"
+    },
+    "training_missing": {
+      "en": "No data",
+      "de": "Keine Daten"
+    },
+    "training_sensor": {
+      "en": "No live heart rate available",
+      "de": "Kein Live-Puls verfügbar"
+    },
+    "training_minimize": {
+      "en": "Minimize workout",
+      "de": "Training minimieren"
+    },
+    "training_guide_back": {
+      "en": "Back to workout",
+      "de": "Zurück zum Training"
+    },
+    "training_assistance": {
+      "en": "%@ assistance",
+      "de": "%@ Unterstützung"
+    },
+    "training_warmup": {
+      "en": "Warm-up · %@",
+      "de": "Aufwärmen · %@"
+    },
+    "training_all": {
+      "en": "All",
+      "de": "Alle"
+    },
+    "training_library": {
+      "en": "Exercises",
+      "de": "Übungen"
+    },
+    "training_search": {
+      "en": "Search exercises or equipment",
+      "de": "Übung oder Equipment suchen"
+    },
+    "training_no_matches": {
+      "en": "No matching exercise",
+      "de": "Keine passende Übung"
+    },
+    "training_reset": {
+      "en": "Reset filters",
+      "de": "Filter zurücksetzen"
+    },
+    "training_start_exercise": {
+      "en": "Start with this exercise",
+      "de": "Mit dieser Übung starten"
+    },
+    "training_details": {
+      "en": "Exercise details",
+      "de": "Übungsdetails"
+    },
+    "training_execution": {
+      "en": "How to do it",
+      "de": "Ausführung"
+    },
+    "training_no_instructions": {
+      "en": "Instructions are unavailable for this exercise.",
+      "de": "Für diese Übung liegt keine Anleitung vor."
+    },
+    "training_last": {
+      "en": "Last workout",
+      "de": "Letztes Training"
+    },
+    "training_first": {
+      "en": "First time",
+      "de": "Zum ersten Mal"
+    },
+    "training_history_stale": {
+      "en": "Saved history · Couldn’t update",
+      "de": "Gespeicherter Verlauf · Aktualisierung fehlgeschlagen"
+    },
+    "training_history_failed": {
+      "en": "Couldn’t load your history.",
+      "de": "Dein Verlauf konnte nicht geladen werden."
+    },
+    "training_start_title": {
+      "en": "Training",
+      "de": "Training"
+    },
+    "training_intent": {
+      "en": "What’s the plan?",
+      "de": "Was hast du vor?"
+    },
+    "training_today": {
+      "en": "Today’s plan",
+      "de": "Dein Plan für heute"
+    },
+    "training_plan": {
+      "en": "Start plan",
+      "de": "Plan starten"
+    },
+    "training_repeat": {
+      "en": "Repeat",
+      "de": "Wiederholen"
+    },
+    "training_free_action": {
+      "en": "Start workout",
+      "de": "Training starten"
+    },
+    "training_free": {
+      "en": "Free workout",
+      "de": "Freies Training"
+    },
+    "training_activity": {
+      "en": "Start an activity",
+      "de": "Aktivität starten"
+    },
+    "training_strength": {
+      "en": "Choose your exercises",
+      "de": "Übungen selbst wählen"
+    },
+    "training_mobility": {
+      "en": "Mobility",
+      "de": "Mobilität"
+    },
+    "training_timer": {
+      "en": "Free session with timer",
+      "de": "Freie Einheit mit Timer"
+    },
+    "training_tracking": {
+      "en": "Distance and pace",
+      "de": "Distanz und Tempo"
+    },
+    "training_log_only": {
+      "en": "Log manually · Live tracking unavailable",
+      "de": "Eintragen · Keine Live-Aufzeichnung"
+    },
+    "training_discover": {
+      "en": "Explore exercises",
+      "de": "Übungen entdecken"
+    },
+    "training_by_muscle": {
+      "en": "Search by muscle group",
+      "de": "Nach Muskelgruppe suchen"
+    },
+    "training_log": {
+      "en": "Log a past activity",
+      "de": "Aktivität nachtragen"
+    },
+    "training_discard_question": {
+      "en": "Discard your changes?",
+      "de": "Änderungen verwerfen?"
+    },
+    "training_discard": {
+      "en": "Discard changes",
+      "de": "Änderungen verwerfen"
+    },
+    "training_keep": {
+      "en": "Keep editing",
+      "de": "Weiter bearbeiten"
+    },
+    "training_add": {
+      "en": "Add to workout",
+      "de": "Zur Einheit hinzufügen"
+    },
+    "training_replace": {
+      "en": "Replace exercise",
+      "de": "Übung ersetzen"
+    },
+    "strength_time": {
+      "en": "Training time",
+      "de": "Trainingszeit"
+    },
+    "strength_progress": {
+      "en": "%1$d of %2$d sets",
+      "de": "%1$d von %2$d Sätzen"
+    },
+    "strength_end": {
+      "en": "End",
+      "de": "Ende"
+    },
+    "strength_unavailable": {
+      "en": "Pausing the workout timer is unavailable.",
+      "de": "Die Trainingszeit lässt sich nicht pausieren."
+    },
+    "strength_exercise": {
+      "en": "Exercise",
+      "de": "Übung"
+    },
+    "strength_exercises": {
+      "en": "Exercises",
+      "de": "Übungen"
+    },
+    "strength_previous": {
+      "en": "Previous",
+      "de": "Zurück"
+    },
+    "strength_guide": {
+      "en": "View exercise guide",
+      "de": "Ausführung ansehen"
+    },
+    "strength_check": {
+      "en": "Complete set",
+      "de": "Satz abschließen"
+    },
+    "strength_next_open": {
+      "en": "Next open set",
+      "de": "Nächster offener Satz"
+    },
+    "strength_rest_more": {
+      "en": "+30 s",
+      "de": "+30 s"
+    },
+    "strength_rest_extend": {
+      "en": "Extend this rest by 30 seconds",
+      "de": "Diese Satzpause um 30 Sekunden verlängern"
+    },
+    "strength_rest_ended": {
+      "en": "Rest over",
+      "de": "Pause beendet"
+    },
+    "strength_review": {
+      "en": "Your recap",
+      "de": "Dein Rückblick"
+    },
+    "strength_to_review": {
+      "en": "Review workout",
+      "de": "Zum Rückblick"
+    },
+    "strength_pending": {
+      "en": "Provisional totals",
+      "de": "Vorläufige Summen"
+    },
+    "strength_open": {
+      "en": "Open sets · %d",
+      "de": "Offene Sätze · %d"
+    },
+    "strength_discard_ask": {
+      "en": "Discard this workout?",
+      "de": "Training wirklich verwerfen?"
+    },
+    "strength_suggestion": {
+      "en": "Suggestion · %@",
+      "de": "Vorschlag · %@"
+    },
+    "strength_optional": {
+      "en": "Additional weight (optional)",
+      "de": "Zusatzgewicht (optional)"
+    },
+    "strength_warmup": {
+      "en": "Warm-up · %d",
+      "de": "Aufwärmsatz · %d"
+    },
+    "strength_undo": {
+      "en": "Undo set",
+      "de": "Satz rückgängig"
+    },
+    "strength_set_detail": {
+      "en": "%1$@ reps × %2$@ kg",
+      "de": "%1$@ Wdh. × %2$@ kg"
+    },
+    "strength_reps": {
+      "en": "%@ reps",
+      "de": "%@ Wdh."
+    },
+    "strength_kg": {
+      "en": "%@ kg",
+      "de": "%@ kg"
+    },
+    "strength_confirmed": {
+      "en": "Completed",
+      "de": "Bestätigt"
+    },
+    "training_sets": {
+      "en": "%lld sets",
+      "de": "%lld Sätze"
     }
   }
 }

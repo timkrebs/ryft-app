@@ -9,6 +9,7 @@ struct DirectionTrainActivity: Identifiable {
     /// The row's own effort editor, opened through the shell's cover. A row with a page of its own says so with `canOpen`.
     var destination: Destination?
 
+    var measurement: String?
     var completed = true
     var canOpen = false
 
@@ -44,6 +45,9 @@ struct DirectionTrainData {
     let dailyStrain: [Double?]
     let dailyMinutes: [Int?]
     let live: Bool
+    var dailySteps: [Int?] = []
+    var weekDates: [Date] = []
+    var calendar = DirectionDetailFormat.utcCalendar
     var scoreActivities: [DirectionTrainBrowserRow] = []
     var activitySection: (() -> AnyView)?
 

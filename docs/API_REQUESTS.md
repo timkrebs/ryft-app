@@ -3,6 +3,41 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Direction training (open, 2026-12-24)
+
+Reviewed the D464 contract against the native training tab. These questions are for
+the platform and product owners. No new fields, grants or routes are assumed.
+
+1. **Manual pause during a strength session (T-30).** The session document in
+   `PUT /v1/sessions/{id}` and the completion request in
+   `POST /v1/sessions/{id}/complete` retain the actual start and end. A set's
+   `duration_sec` measures a timed exercise. How should the client persist and
+   reconcile explicit pause intervals, including an open pause after relaunch,
+   offline retries and concurrent edits? Please define which duration feeds load,
+   workout matching and the completed summary, and provide examples with and
+   without a pause. This determines how we can export matching times to Apple
+   Health. Until agreed, strength shows elapsed time. Set rest, minimizing the app
+   and backgrounding leave the session clock running.
+2. **Personal training goals.** The app reads steps and active minutes from daily
+   scores and uses fixed targets of 10,000 steps today and 150 minutes over seven
+   local days including today. If these become personal, define an authoritative
+   read and update contract, units, effective local day, treatment of historical
+   target changes and the difference between unset and disabled. A missing day
+   leaves the remaining minutes unknown. The strain chart stays on the 0–21 scale.
+3. **Concurrent rating changes during HealthKit matching (T-38).** Session RPE
+   already documents that a saved rating follows the session to its new workout.
+   It also treats a 404 for deleting a vanished workout's rating as success.
+   If a user edits or removes that rating while the ID changes, the old ID can
+   disappear before the request arrives. Please clarify how a client should
+   reconcile that intent with the moved rating when it reloads the same session.
+   An example covering a concurrent update on the replacement workout would help
+   avoid overwriting a newer choice.
+
+Device permissions, live heart-rate availability and background GPS require
+separate native verification. The existing exercise response already supplies
+equipment, so the app can filter a complete local catalog without assuming that
+the server's name search covers equipment.
+
 ## Optional Direction companions (open, 2026-12-23)
 
 The 23 December platform contract evaluates `GET /v1/config` for the caller. It provides

@@ -273,6 +273,12 @@ struct DirectionWorkoutStart: View {
     }
 
     let data: DirectionWorkoutStartData
+    let sports: DirectionActivityData?
+    let chooseSport: ((String) -> Void)?
+    let logActivity: (() -> Void)?
+    let dismissStart: (() -> Void)?
+    @Environment(\.trainingCompanion) private var companion
+    @State private var browsing = false
     let close: () -> Void
     let leave: (@escaping () -> Void) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -283,9 +289,15 @@ struct DirectionWorkoutStart: View {
     @State private var issue: Issue?
     @AccessibilityFocusState private var issueFocused: Bool
 
-    init(data: DirectionWorkoutStartData, initialIssue: Issue? = nil, leave: @escaping (@escaping () -> Void) -> Void = { $0() },
+    init(data: DirectionWorkoutStartData, initialIssue: Issue? = nil, sports: DirectionActivityData? = nil,
+         chooseSport: ((String) -> Void)? = nil, logActivity: (() -> Void)? = nil, dismissStart: (() -> Void)? = nil,
+         leave: @escaping (@escaping () -> Void) -> Void = { $0() },
          close: @escaping () -> Void) {
         self.data = data
+        self.sports = sports
+        self.chooseSport = chooseSport
+        self.logActivity = logActivity
+        self.dismissStart = dismissStart
         self.close = close
         self.leave = leave
         _issue = State(initialValue: initialIssue)
@@ -294,40 +306,33 @@ struct DirectionWorkoutStart: View {
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            let height = typeSize.isAccessibilitySize ? proxy.size.height : min(312, proxy.size.height)
-            DirectionWorkoutOverlay(Text("workout_start", tableName: "Direction"), height: height,
-                                    close: { resolve(close) }) {
-                VStack(spacing: 12) {
-                    switch issue {
-                    case .missing(let names, let startWithout):
-                        VStack(spacing: 12) {
-                            Text("workout_repeat_missing", tableName: "Direction").directionText(.bodyMStrong)
-                            Text(String(names.joined(separator: "\n"))).directionText(.bodyLMedium)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityFocused($issueFocused)
-                        retry(.repeatLast)
-                        DirectionSecondaryButton("workout_start_without") {
-                            guard selectedRepeat?.canRepeat() == true else {
-                                returnToChoices()
-                                return
-                            }
-                            start(startWithout)
-                        }
-                    case .unavailable(let failed):
-                        Text(failed == .open ? "workout_start_unavailable" : "workout_repeat_unavailable", tableName: "Direction")
-                            .directionText(.bodyMStrong)
-                            .accessibilityFocused($issueFocused)
-                        retry(failed)
-                        DirectionSecondaryButton("workout_start_empty") { start(data.startEmpty) }
-                            .accessibilityIdentifier("direction.workout.startEmpty")
-                    case nil:
-                        choices
+        NavigationStack {
+            VStack(spacing: 0) {
+                Text("training_start_title", tableName: "Direction").directionText(.button)
+                    .padding(.horizontal, 55).frame(maxWidth: .infinity, minHeight: 52)
+                    .overlay(alignment: .leading) {
+                        DirectionCircleButton(.left, label: "back", backdrop: DirectionColor.cloud) { resolve(dismissStart ?? close) }
+                            .accessibilityIdentifier("direction.workout.dismissStart")
                     }
+                    .padding(.horizontal, DirectionSpacing.cardPadding)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("training_intent", tableName: "Direction").directionText(.titleScreen).accessibilityAddTraits(.isHeader)
+                        options.disabled(request == .repeatLast)
+                    }
+                    .padding(.horizontal, DirectionSpacing.cardPadding)
+                    .padding(.bottom, 24)
                 }
-                .disabled(request == .repeatLast)
+                .scrollIndicators(.hidden)
+            }
+            .foregroundStyle(DirectionColor.carbon)
+            .background(DirectionColor.cloud.ignoresSafeArea())
+            .directionEscape { resolve(dismissStart ?? close) }
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(isPresented: $browsing) {
+                if let library = data.library {
+                    DirectionExerciseLibrary(input: library) { id in start { library.start(id) } }
+                }
             }
         }
         .allowsHitTesting(!resolved)
@@ -338,21 +343,155 @@ struct DirectionWorkoutStart: View {
         }
     }
 
+    @ViewBuilder private var options: some View {
+        switch issue {
+        case .missing(let names, let startWithout):
+            VStack(spacing: 12) {
+                Text("workout_repeat_missing", tableName: "Direction").directionText(.bodyMStrong)
+                Text(String(names.joined(separator: "\n"))).directionText(.bodyLMedium)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityFocused($issueFocused)
+            retry(.repeatLast)
+            DirectionSecondaryButton("workout_start_without") {
+                guard selectedRepeat?.canRepeat() == true else {
+                    returnToChoices()
+                    return
+                }
+                start(startWithout)
+            }
+        case .unavailable(let failed):
+            Text(failed == .open ? "workout_start_unavailable" : "workout_repeat_unavailable", tableName: "Direction")
+                .directionText(.bodyMStrong)
+                .accessibilityFocused($issueFocused)
+            retry(failed)
+            DirectionSecondaryButton("workout_start_empty") { start(data.startEmpty) }
+                .accessibilityIdentifier("direction.workout.startEmpty")
+        case nil:
+            choices
+        }
+    }
+
     @ViewBuilder private var choices: some View {
         if let plan = data.plan {
-            row("workout_from_plan", detail: Text(String(plan))) { start(data.startPlan) }
+            hero("training_today", title: data.planName ?? plan, counts: data.planCounts, action: "training_plan", tap: data.startPlan)
+                .accessibilityHint(Text(String(plan)))
                 .accessibilityIdentifier("direction.workout.startPlan")
+        } else if let last = data.last {
+            hero("training_last", title: last, counts: data.lastCounts, action: "training_repeat", tap: repeatWorkout)
+                .accessibilityIdentifier("direction.workout.repeatLast")
+        } else {
+            hero("strength_training", title: nil, counts: nil, action: "training_free_action", tap: data.startEmpty)
+                .accessibilityIdentifier("direction.workout.startEmpty")
         }
-        if let last = data.last {
-            row("workout_repeat", detail: Text(String(last)), busy: request == .repeatLast) {
-                guard !resolved, request != .repeatLast else { return }
-                selectedRepeat = data
-                request = .repeatLast
+        if data.plan != nil, let last = data.last {
+            row("workout_repeat", detail: Text(String(last)), busy: request == .repeatLast, action: repeatWorkout)
+                .accessibilityIdentifier("direction.workout.repeatLast")
+        }
+        Text("training_activity", tableName: "Direction").directionText(.cardTitle).accessibilityAddTraits(.isHeader)
+        DirectionCard(radius: 23) {
+            VStack(spacing: 0) {
+                sport("strength_training", icon: .dumbbell, subtitle: "training_strength") { start(data.startEmpty) }
+                    .accessibilityIdentifier(data.hasChoices ? "direction.workout.startEmpty" : "direction.activity.strength")
+                if let chooseSport {
+                    ForEach(quickSports, id: \.id) { item in
+                        if let id = item.id {
+                            DirectionWorkoutDivider()
+                            sport(id == "running" ? "running" : id == "walking" ? "walking" : "training_mobility",
+                                  icon: id == "mobility" ? .leaf : item.icon,
+                                  subtitle: data.liveSports ? (id == "mobility" ? "training_timer" : "training_tracking") : "training_log_only") {
+                                resolve { chooseSport(id) }
+                            }
+                            .accessibilityIdentifier("direction.activity." + id)
+                        }
+                    }
+                }
             }
-            .accessibilityIdentifier("direction.workout.repeatLast")
         }
-        row("workout_empty_session", detail: Text("workout_empty_session_detail", tableName: "Direction")) { start(data.startEmpty) }
-            .accessibilityIdentifier("direction.workout.startEmpty")
+        if data.library != nil {
+            DirectionCard(radius: 23) {
+                sport("training_discover", icon: .book, subtitle: "training_by_muscle") { browsing = true }
+            }
+            .accessibilityIdentifier("direction.library.open")
+        }
+        DirectionSecondaryButton("train_more_activities") { resolve(close) }
+            .accessibilityIdentifier("direction.workout.sheet.close")
+        if let logActivity {
+            DirectionQuietButton("training_log") { resolve(logActivity) }.accessibilityIdentifier("direction.workout.log")
+        }
+    }
+
+    private var quickSports: [DirectionActivity] {
+        let rows = sports?.groups.flatMap(\.rows) ?? []
+        return ["running", "walking", "mobility"].compactMap { id in rows.first { $0.id == id } }
+    }
+
+    private func repeatWorkout() {
+        guard !resolved, request != .repeatLast else { return }
+        selectedRepeat = data
+        request = .repeatLast
+    }
+
+    private func sport(_ title: LocalizedStringKey, icon: DirectionIcon, subtitle: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                DirectionIconView(icon, size: 23)
+                    .frame(width: 44, height: 44)
+                    .background((icon == .book || icon == .dumbbell ? DirectionColor.trainingLavender : DirectionColor.trainingGreen).opacity(0.38),
+                                in: RoundedRectangle(cornerRadius: 14))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title, tableName: "Direction").directionText(.bodyLMedium)
+                    Text(subtitle, tableName: "Direction").directionText(.caption).foregroundStyle(DirectionColor.muted)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                DirectionIconView(.right, size: 16).accessibilityHidden(true)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(.vertical, 11)
+            .padding(.horizontal, 14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func hero(_ label: LocalizedStringKey, title: String?, counts: String?, action: LocalizedStringKey,
+                      tap: @escaping () -> Void) -> some View {
+        let busy = request == .repeatLast && data.plan == nil
+        return Button {
+            if data.plan == nil && data.last != nil { tap() } else { start(tap) }
+        } label: {
+            HStack(spacing: 4) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(label, tableName: "Direction").directionText(.labelMedium).foregroundStyle(DirectionColor.scoreSecondary)
+                    if let title {
+                        Text(String(title)).directionText(.cardTitle)
+                    } else {
+                        Text("training_free", tableName: "Direction").directionText(.titleSheet)
+                    }
+                    if let counts { Text(String(counts)).directionText(.label).foregroundStyle(DirectionColor.scoreSecondary) }
+                    HStack {
+                        if busy { ProgressView().tint(DirectionColor.volt).accessibilityHidden(true) }
+                        Text(action, tableName: "Direction").directionText(.button).foregroundStyle(DirectionColor.volt)
+                    }
+                    .frame(minHeight: 44)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if companion != nil && !typeSize.isAccessibilitySize && !browsing {
+                    TrainingFigure(pose: .training, paused: resolved).frame(width: 108, height: 114)
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .foregroundStyle(DirectionColor.pure)
+            .padding(16).frame(maxWidth: .infinity, minHeight: 148)
+            .background(DirectionColor.scoreSurface, in: RoundedRectangle(cornerRadius: 23))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(Text("workout_loading", tableName: "Direction"), isEnabled: busy)
     }
 
     private func retry(_ failed: Request) -> some View {
@@ -373,8 +512,7 @@ struct DirectionWorkoutStart: View {
             request = nil
             switch result {
             case .resume(let action): start(action)
-            case .choices: issue = nil
-            case .confirmedNone: start(data.startEmpty)
+            case .choices, .confirmedNone: issue = nil
             case .unavailable: show(.unavailable(.open))
             case .cancelled: break
             }
