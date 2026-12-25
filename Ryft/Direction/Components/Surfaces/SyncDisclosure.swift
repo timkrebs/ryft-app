@@ -44,8 +44,7 @@ struct SyncDisclosure {
             expanded = true
         } else if success {
             if expanded && !manual {
-                if wasRunning || last == .scoresPending { completion = now }
-                else { expanded = false }
+                if wasRunning || last == .scoresPending { completion = now } else { expanded = false }
             }
         } else if kind == .stale && !manual {
             expanded = false

@@ -170,7 +170,6 @@ struct SyncPulse: View {
     }
 }
 
-
 /// Keep the content at its natural size while the parent reveals it from the top.
 struct SyncFold: Layout {
     var fraction: Double
