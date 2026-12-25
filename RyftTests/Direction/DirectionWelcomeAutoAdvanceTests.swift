@@ -7,12 +7,33 @@ import UIKit
 @MainActor
 @Suite(.serialized)
 struct DirectionWelcomePlaybackTests {
-    private func live() -> some View {
-        let auth = AuthService.preview(signedIn: false)
-        return DirectionLiveSignIn()
-            .environment(auth)
-            .environment(\.appEnvironment, AppEnvironment.test(clock: TestClock(), auth: auth))
-            .directionPresented()
+    /// The original film remains in the Debug onboarding. Its probes must not drive signed-out navigation.
+    private func film() -> some View {
+        FilmFixture().directionPresented()
+    }
+
+    private struct FilmFixture: View {
+        @State private var pushed = false
+        var body: some View {
+            NavigationStack {
+                DirectionOnboardingFrame(route: .welcome) {
+                    DirectionOnboardingWelcome(visible: !pushed)
+                } actions: {
+                    VStack(spacing: DirectionOnboardingMetrics.smallGap) {
+                        DirectionPrimaryButton("get_started") { pushed = true }
+                            .accessibilityIdentifier("direction.welcome.getStarted")
+                        DirectionQuietButton("i_have_an_account") { pushed = true }
+                            .accessibilityIdentifier("direction.welcome.existingAccount")
+                    }
+                }
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(isPresented: $pushed) {
+                    DirectionQuietButton("dawn_back") { pushed = false }
+                        .accessibilityIdentifier("film.back")
+                        .toolbar(.hidden, for: .navigationBar)
+                }
+            }
+        }
     }
 
     @Test func eachAccessibilityConditionConsumesTheRunWithoutStartingIt() {
@@ -47,7 +68,7 @@ struct DirectionWelcomePlaybackTests {
             samples.append(time)
             return time
         }
-        let root = live().environment(\.scenePhase, .active).environment(\.directionWelcomePlayback, playback)
+        let root = film().environment(\.scenePhase, .active).environment(\.directionWelcomePlayback, playback)
         try await HostedWindow.run(width: 393, height: 852, root) { window in
             try await window.wait("second Recovery beat", timeout: .seconds(16)) {
                 guard let first = samples.first, let last = samples.last else { return false }
@@ -86,7 +107,7 @@ struct DirectionWelcomePlaybackTests {
         let probe = Probe()
         let playback = DirectionWelcomePlayback(now: probe.now)
         for id in [false, true] {
-            let root = live().id(id).environment(\.scenePhase, .active).environment(\.directionWelcomePlayback, playback)
+            let root = film().id(id).environment(\.scenePhase, .active).environment(\.directionWelcomePlayback, playback)
             let initialReads = probe.reads
             try await HostedWindow.run(width: 393, height: 852, root) { window in
                 if id {
@@ -116,17 +137,9 @@ struct DirectionWelcomePlaybackTests {
     func buttonsInterruptTheFilmAndBackDoesNotReplay(_ id: String) async throws {
         let probe = Probe()
         let playback = DirectionWelcomePlayback(now: probe.now)
-        // Hosted with the onboarding coordinator, as RyftApp has it: without one "Get started" falls back to the account page
-        // and never opens the preview. The preview is signed-out only, so the rig has nobody signed in.
-        let rig = DirectionLiveHostedTests.Rig(signedIn: false, reachedTabs: false)
-        try #require(await eventually { rig.auth.state == .signedOut })
-        let model = rig.screens.onboarding
         let startsPreview = id.hasSuffix("getStarted")
-        // The page each button opens: the preview's Back circle, or the account page's.
-        let destination = startsPreview ? "direction.preview.back" : "firstRun.back"
-        let root = DirectionLiveSignIn().directionPresented().environment(\.scenePhase, .active)
-            .environment(\.directionWelcomePlayback, playback)
-        try await rig.withWindow(root) { window in
+        let root = film().environment(\.scenePhase, .active).environment(\.directionWelcomePlayback, playback)
+        try await HostedWindow.run(width: 393, height: 852, root) { window in
             @MainActor func node(_ id: String) -> HostedWindow.Node? { window.nodes().first { $0.identifier == id } }
             try await window.wait("playing with active CTA") { probe.reads > 2 && node(id) != nil }
             probe.elapsed = startsPreview ? .milliseconds(9300) : .milliseconds(11700)
@@ -135,16 +148,48 @@ struct DirectionWelcomePlaybackTests {
             let control = try #require(node(id))
             #expect(control.isEnabled && control.frame.height >= 44)
             try #require(control.activate())
-            try await window.wait("\(startsPreview ? "the preview" : "the account page") interrupts playback") { node(destination) != nil }
-            // The real route: the preview holds an empty choice, and the account page is not what opened.
-            if startsPreview { #expect(node("welcome.google") == nil, "Get started opens the preview, not the account page") }
-            #expect(model.directionPreview == (startsPreview ? DirectionPreviewChoice() : nil))
+            try await window.wait("film interrupted") { node("film.back") != nil }
             try await probe.expectStopped(in: window)
             let stopped = probe.reads
-            try #require(node(destination)?.activate() == true)
+            try #require(node("film.back")?.activate() == true)
             try await window.wait("back on Welcome") { node(id) != nil }
             try await window.settle()
             #expect(playback.claimed && probe.reads == stopped)
+        }
+    }
+
+    @Test(arguments: ["direction.welcome.getStarted", "direction.welcome.existingAccount", "direction.welcome.skip"])
+    func liveWelcomeBranchesAndReturnsToTheSameFigure(_ id: String) async throws {
+        let rig = DirectionLiveHostedTests.Rig(signedIn: false, reachedTabs: false)
+        try #require(await eventually { rig.auth.state == .signedOut })
+        let existing = id.hasSuffix("existingAccount")
+        let destination = existing ? "firstRun.back" : "direction.dawn.back"
+        let playback = DirectionWelcomePlayback()
+        let root = DirectionLiveSignIn().directionPresented().environment(\.scenePhase, .active)
+            .environment(\.directionWelcomePlayback, playback)
+        try await rig.withWindow(root) { window in
+            @MainActor func node(_ id: String) -> HostedWindow.Node? { window.nodes().first { $0.identifier == id } }
+            try await window.wait("companion choice") { node("direction.welcome.loop") != nil }
+            try #require(node("direction.welcome.loop")?.activate() == true)
+            try await window.wait("Loop ready") { node("direction.welcome.getStarted")?.label.contains("Loop") == true }
+            let control = try #require(node(id))
+            #expect(control.isEnabled && control.frame.height >= 44)
+            try #require(control.activate())
+            try await window.wait("chosen branch") { node(destination) != nil }
+            if existing {
+                try await window.wait("account") { node("welcome.google") != nil }
+                #expect(node("direction.dawn.goal.next") == nil)
+            } else {
+                try await window.wait("select goal") { node("direction.dawn.goal.next") != nil }
+                let next = try #require(node("direction.dawn.goal.next"))
+                #expect(next.label.contains("Loop") == id.hasSuffix("getStarted"))
+                #expect(node("welcome.google") == nil)
+            }
+            #expect(rig.screens.onboarding.directionPreview == nil)
+            try await window.waitForTransitions()
+            try #require(node(destination)?.activate() == true)
+            try await window.wait("back on Welcome") { node("direction.welcome.getStarted")?.label.contains("Loop") == true }
+            #expect(playback.claimed, "Returning must not replay the cold-start reveal")
         }
     }
 
@@ -216,7 +261,7 @@ struct DirectionWelcomePlaybackTests {
                 // Exercise the same static claim as Reduce Motion, independently of simulator settings.
                 #expect(!playback.claim(reduced: true))
             }
-            let root = live()
+            let root = film()
                 .environment(\.directionWelcomePlayback, playback)
                 .environment(\.directionWelcomeMoment, still?.time)
                 .environment(\.scenePhase, .active)

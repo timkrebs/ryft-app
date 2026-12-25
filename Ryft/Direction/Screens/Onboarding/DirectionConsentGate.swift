@@ -43,7 +43,8 @@ struct DirectionConsentGate: View {
             }
         } actions: {
             VStack(spacing: DirectionOnboardingMetrics.smallGap) {
-                DirectionGateButton(title: Text("agree_and_continue", tableName: "Direction"), busy: busy) {
+                DirectionActionButton(text: Text("agree_and_continue", tableName: "Direction"),
+                                      fill: DirectionColor.scoreSurface, ink: DirectionColor.pure, busy: busy) {
                     guard canAgree, !busy, let version else { return }
                     agree(version, anonymousUsage)
                 }
@@ -74,11 +75,18 @@ struct DirectionConsentGate: View {
     }
 
     private var footnote: some View {
-        DirectionGateNote(text: Text("you_can_withdraw_either_one_in_profile_priva", tableName: "Direction"), style: .labelParagraph)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, DirectionOnboardingMetrics.subtitleInset - DirectionSpacing.controlPadding)
-            .padding(.top, DirectionOnboardingMetrics.sampleGap)
-            .accessibilityIdentifier("consent.withdrawal")
+        DirectionCard {
+            HStack(spacing: DirectionSpacing.cardGap) {
+                DirectionIconView(.shield)
+                    .frame(width: 44, height: 44)
+                    .background(DirectionColor.volt.opacity(0.35), in: RoundedRectangle(cornerRadius: 13))
+                    .accessibilityHidden(true)
+                DirectionGateNote(text: Text("you_can_withdraw_either_one_in_profile_priva", tableName: "Direction"), style: .labelParagraph)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("consent.withdrawal")
+            }
+            .padding(DirectionSpacing.cardPadding)
+        }
     }
 }
 

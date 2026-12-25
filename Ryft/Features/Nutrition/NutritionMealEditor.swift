@@ -29,6 +29,9 @@ struct NutritionMealEditor: View {
     let onBack: () -> Void
     let finished: () -> Void
     private let startsWithBarcode: Bool
+    private let startsWithScan: Bool
+    @Environment(\.directionDiary) private var direction
+    @State private var leaveDraft = false
 
     @Environment(\.locale) private var locale
     @Environment(\.appEnvironment) private var env
@@ -50,12 +53,13 @@ struct NutritionMealEditor: View {
     @State private var request: NutritionMealWrite?
 
     init(model: NutritionDiaryModel, api: APIClient, meal: NutritionMeal?, suggested: NutritionFoodMatch? = nil,
-         startsWithBarcode: Bool = false, mealType: NutritionMealType? = nil,
+         startsWithBarcode: Bool = false, mealType: NutritionMealType? = nil, startsWithScan: Bool = false,
          onBack: @escaping () -> Void, finished: @escaping () -> Void) {
         self.model = model
         self.api = api
         self.onBack = onBack
         self.startsWithBarcode = startsWithBarcode
+        self.startsWithScan = startsWithScan
         _suggestion = State(initialValue: suggested)
         self.finished = finished
         _saved = State(initialValue: meal)
@@ -75,10 +79,14 @@ struct NutritionMealEditor: View {
                 NutritionFoodPicker(model: model, api: api, initialFood: $suggestion, items: $items,
                                     mealType: $type, mealTypeDisabled: mealDetailsLocked,
                                     startsWithBarcode: startsWithBarcode && !hasReviewed,
-                                    onBack: hasReviewed ? { isAdding = false } : onBack) {
+                                    opensScanner: startsWithScan && !hasReviewed,
+                                    scanSaved: finished,
+                                    onBack: hasReviewed ? { isAdding = false } : goBack) {
                     hasReviewed = true
                     isAdding = false
                 }
+            } else if direction {
+                directionReview
             } else {
                 reviewPage
             }
@@ -87,6 +95,43 @@ struct NutritionMealEditor: View {
         // the whole editor and drop the draft, so it's off there (BackSwipeRule), and the header's Back returns to the review.
         .navigationBarBackButtonHidden(Self.blocksBackSwipe(isAdding: isAdding, hasReviewed: hasReviewed))
         .onAppear(perform: reportReopen)
+        .confirmationDialog(Text("fuel_leave_question", tableName: "Direction"), isPresented: $leaveDraft, titleVisibility: .visible) {
+            Button(role: .destructive, action: onBack) { Text("fuel_leave", tableName: "Direction") }
+            Button(role: .cancel) {} label: { Text("cancel", tableName: "Direction") }
+        }
+    }
+
+    private func goBack() {
+        guard direction else { onBack(); return }
+        guard !busy else { return }
+        if !items.isEmpty || saved != nil { leaveDraft = true } else { onBack() }
+    }
+
+    private var directionReview: some View {
+        FuelEditorPage(title: saved == nil ? Text("Log meal") : Text("Edit meal"), back: goBack) {
+            FuelMealFields(items: $items, name: $name, consumedAt: $consumedAt, type: $type, notes: $notes,
+                           zone: NutritionDay.calendar(saved?.timezone ?? model.timezone).timeZone,
+                           online: model.online, quantity: itemQuantity, add: { isAdding = true })
+                .disabled(mealDetailsLocked)
+            if let failure { FuelMealProblem(message: failure) }
+            if conflict {
+                DirectionSecondaryButton("fuel_reload") { Task { await reload() } }.disabled(busy)
+            }
+            if saved != nil {
+                Button(role: .destructive) { deleting = true } label: { Text("Delete meal").frame(minHeight: 44) }
+                    .disabled(busy || !model.online).accessibilityIdentifier("nutrition.meal.delete")
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            DirectionPrimaryButton(request == nil ? "fuel_save" : "workout_try_again") { Task { await save() } }
+                .disabled(items.isEmpty || busy || conflict || (saved != nil && !model.online))
+                .accessibilityIdentifier("nutrition.meal.save")
+                .padding(14).background(DirectionColor.cloud)
+        }
+        .confirmationDialog("Delete this meal?", isPresented: $deleting, titleVisibility: .visible) {
+            Button("Delete meal", role: .destructive) { Task { await delete() } }
+            Button("Cancel", role: .cancel) {}
+        }
     }
 
     /// An existing meal opened for editing: once per editor, with whether any of its rows keeps a portion label.
@@ -286,6 +331,21 @@ struct NutritionMealEditor: View {
     }
 }
 
+extension NutritionDraftItem {
+    mutating func applyQuantity(_ quantity: String, locale: Locale) throws {
+        guard let value = try NutritionServingPreview.parseQuantity(quantity, locale: locale) else {
+            throw NutritionInputError.invalidNumber
+        }
+        if value != selection.quantity {
+            if selection.itemId != nil, portionLabel != nil {
+                selection.language = NutritionCatalogLocale(locale: locale).language
+            }
+            selection.itemId = nil
+            selection.quantity = value
+        }
+    }
+}
+
 private struct NutritionDraftQuantityView: View {
     @Binding var item: NutritionDraftItem
     @Environment(\.dismiss) private var dismiss
@@ -303,16 +363,7 @@ private struct NutritionDraftQuantityView: View {
                 if let failure { InlineMessage(message: failure, systemImage: "exclamationmark.circle") }
                 PillButton(Text("Apply quantity")) {
                     do {
-                        guard let value = try NutritionServingPreview.parseQuantity(quantity, locale: locale) else {
-                            throw NutritionInputError.invalidNumber
-                        }
-                        if value != item.selection.quantity {
-                            if item.selection.itemId != nil, item.portionLabel != nil {
-                                item.selection.language = NutritionCatalogLocale(locale: locale).language
-                            }
-                            item.selection.itemId = nil
-                            item.selection.quantity = value
-                        }
+                        try item.applyQuantity(quantity, locale: locale)
                         dismiss()
                     } catch {
                         failure = error.localizedDescription

@@ -10,7 +10,16 @@ import UIKit
 struct DirectionLiveHostedTests {
     @Test(arguments: DirectionTab.allCases)
     func accountSwitchRemovesThePreviousAccountFromEveryTab(tab: DirectionTab) async throws {
-        let rig = Rig()
+        try await checkAccountSwitch(tab: tab, diary: true)
+    }
+
+    @Test func accountSwitchKeepsFuelClosedWithoutDiaryAccess() async throws {
+        try await checkAccountSwitch(tab: .fuel, diary: false)
+    }
+
+    private func checkAccountSwitch(tab: DirectionTab, diary: Bool) async throws {
+        let rig = Rig(nutritionDiary: diary)
+        let fallback = tab == .fuel && !diary
         rig.state.selectedTab = tab.appTab
         let requestID = "account-a-request"
         await recordBusyRead(in: rig.state, id: requestID)
@@ -18,9 +27,14 @@ struct DirectionLiveHostedTests {
         try #require(before.scenario == .tabs(.busy) && before.content.requestID == requestID)
         let requestLabel = DirectionDetailFormat.text("request_id_value", requestID)
         try await rig.withWindow(DirectionLiveTabs().directionPresented()) { window in
+            if fallback {
+                // AppState maps hidden Nutrition to Today. Its Direction fallback opens from the tab bar.
+                try #require(rig.state.selectedTab == .today)
+                try await tapLive("direction.tab.fuel", in: window)
+            }
             try await window.wait("Direction opens the requested tab") { Self.selected(tab, in: window) }
             if tab == .fuel {
-                try await window.wait("Fuel shows the account-independent page") { Self.node("direction.fuel.comingSoon", in: window) != nil }
+                try await checkFuel(in: window, rig: rig, diary: diary)
                 #expect(window.node(requestLabel, exactly: true) == nil)
                 let busy = DirectionUnwiredNotice.localized("ryft_is_busy_right_now", locale: .current)
                 #expect(window.node(busy, exactly: true) == nil)
@@ -29,6 +43,16 @@ struct DirectionLiveHostedTests {
             }
             let next = Session.preview(id: UUID())
             rig.client.emit(.signedIn, next)
+            if fallback {
+                // The fallback belongs to the old shell. The new owner starts on the underlying Today tab.
+                try await window.wait("the new account owns the Today tab") {
+                    rig.auth.accountID == next.user.id.uuidString && Self.selected(.today, in: window)
+                        && !window.nodes().contains { $0.label.contains(requestID) || $0.value == requestID }
+                }
+                // Inactive tab stacks stay mounted. Verify the selected tab, not absence from the view tree.
+                try #require(!Self.selected(.fuel, in: window))
+                try await tapLive("direction.tab.fuel", in: window)
+            }
             try await window.wait("the other account owns the same tab") {
                 rig.auth.accountID == next.user.id.uuidString && Self.selected(tab, in: window)
                     && !window.nodes().contains { $0.label.contains(requestID) || $0.value == requestID }
@@ -36,10 +60,28 @@ struct DirectionLiveHostedTests {
             let inputs = DirectionLiveInputs(state: rig.state, trackers: rig.screens.devices.trackers, online: true)
             #expect(inputs.content.requestID == nil && inputs.content.staleSince == nil)
             if tab == .fuel {
-                try await window.wait("Fuel returns for the other account") { Self.node("direction.fuel.comingSoon", in: window) != nil }
-                #expect(rig.api.calls.filter(Self.fuelOrPlusCall).isEmpty)
+                try await checkFuel(in: window, rig: rig, diary: diary)
             }
         }
+    }
+
+    private func checkFuel(in window: HostedWindow, rig: Rig, diary: Bool) async throws {
+        try #require(rig.env.showsNutritionTab == diary)
+        if diary {
+            // MockPlatformAPI has no diary transport. The live page must show its own error and retry,
+            // never account data from another tab, the prototype balance or the disabled-feature fallback.
+            let failure = DirectionDetailFormat.text("fuel_home_failed", locale: .current)
+            let retry = DirectionDetailFormat.text("fuel_home_retry", locale: .current)
+            try await window.wait("Fuel shows the unavailable diary for the current account") {
+                window.node(failure, exactly: true) != nil && window.node(retry, exactly: true)?.isEnabled == true
+            }
+            #expect(Self.node("direction.fuel.comingSoon", in: window) == nil)
+        } else {
+            try await window.wait("Fuel shows the account-independent page") { Self.node("direction.fuel.comingSoon", in: window) != nil }
+        }
+        #expect(Self.node("direction.fuel.balance", in: window) == nil)
+        #expect(Self.node("fuel.energy", in: window) == nil)
+        #expect(rig.api.calls.filter(Self.fuelOrPlusCall).isEmpty)
     }
 
     @Test(arguments: [false, nil] as [Bool?])
@@ -293,7 +335,12 @@ struct DirectionLiveHostedTests {
                 #expect(Self.liveNode("direction.workout.startPlan", in: window) == nil)
                 #expect(!rig.train.showsStart && rig.train.live == nil)
             } else {
-                try await window.wait("Quick Add opens the empty workout without choosing an option") {
+                try await window.wait("Quick Add offers an explicit free workout") {
+                    Self.liveNode("direction.workout.startEmpty", in: window)?.isEnabled == true
+                }
+                #expect(rig.train.live == nil)
+                try await tapLive("direction.workout.startEmpty", in: window)
+                try await window.wait("The explicit choice opens the empty workout") {
                     Self.liveNode("direction.workout.addExercise", in: window)?.isEnabled == true
                 }
                 #expect(Self.liveNode("direction.workout.startEmpty", in: window) == nil)
@@ -1101,8 +1148,10 @@ struct DirectionLiveHostedTests {
             let cards = try ["female", "male", "unspecified"].map { try #require(Self.node("aboutYou.sex." + $0, in: window)) }
             #expect(cards.map(\.label) == ["Female", "Male", "Prefer not to say"])
             #expect(cards.map(\.isSelected) == [true, false, false])
-            #expect(cards.allSatisfy { abs($0.frame.minX - 14) <= 1 && abs($0.frame.width - 365) <= 1 && abs($0.frame.height - 70) <= 1 })
-            #expect(abs(cards[1].frame.minY - cards[0].frame.maxY - 12) <= 1 && abs(cards[2].frame.minY - cards[1].frame.maxY - 12) <= 1)
+            #expect(cards.allSatisfy { abs($0.frame.width - 176.5) <= 1 && $0.frame.height >= 70 })
+            #expect(abs(cards[0].frame.minX - 14) <= 1 && abs(cards[1].frame.minX - cards[0].frame.maxX - 12) <= 1)
+            #expect(abs(cards[0].frame.minY - cards[1].frame.minY) <= 1)
+            #expect(abs(cards[2].frame.minY - max(cards[0].frame.maxY, cards[1].frame.maxY) - 12) <= 1)
             #expect(Self.liveNode("aboutYou.consent.allow", in: window) == nil, "A confirmed grant is not asked again")
 
             // S12: weight, with the account's value on the scale.
@@ -1931,11 +1980,11 @@ struct DirectionLiveHostedTests {
             try await tapGate("onboarding.connected.continue", in: window)
             try await tapGate("notifications.notNow", in: window)
 
-            _ = try await gateControl("direction.onboarding.all-set", in: window)
-            _ = try await gateControl("onboarding.allSet.openToday", in: window)
+            try await window.wait("All set is presented") { model.hasShownDirectionAllSet && model.directionMilestone == .allSet }
+            _ = try await pageControl("onboarding.allSet.openToday", in: window)
             try #require(model.directionMilestone == .allSet)
             try await window.settle()
-            let viewport = try #require(window.pageViewport())
+            let viewport = window.window.bounds
             // SwiftUI can retain the outgoing Notifications node after it slides offscreen.
             #expect(!window.nodes().contains { $0.identifier == "firstRun.back" && viewport.intersects($0.frame) })
             #expect(health.authorizationRequests == 1)
@@ -2416,7 +2465,7 @@ struct DirectionLiveHostedTests {
         let locale = Locale(identifier: language)
         let german = language == "de"
         let ids = ["apple_watch", "garmin", "suunto", "apple_health", "other", "no-device"]
-        let labels = ["Apple Watch", "Garmin", "Suunto", "Apple Health", Self.wearText("wear_other_device", locale),
+        let labels = ["Apple Watch", "Garmin", "Suunto", "Apple Health", Self.wearText("dawn_other_devices", locale),
                       Self.wearText("wear_no_watch", locale)]
         let viaAppleHealth = german ? "Über Apple Health" : "Via Apple Health"
         let lines = [viaAppleHealth, viaAppleHealth, viaAppleHealth, Self.wearText("wear_path_iphone", locale), viaAppleHealth,
@@ -2537,7 +2586,7 @@ struct DirectionLiveHostedTests {
                 try await tapGate("health.notNow", in: window)
             }
             try await tapGate("notifications.notNow", in: window)
-            _ = try await gateControl("onboarding.allSet.openToday", in: window)
+            _ = try await pageControl("onboarding.allSet.openToday", in: window)
             #expect(health.authorizationRequests == 0)
             #expect(model.devices.selection?.trackers == path.stored)
             #expect(api.calls == (path == .direct ? [.discover] : []))
@@ -2894,7 +2943,7 @@ struct DirectionLiveHostedTests {
 
             try await tapPage("wear.noDevice.continue", in: window)
             try await tapGate("notifications.notNow", in: window)
-            try await tapGate("onboarding.allSet.openToday", in: window)
+            try await tapPage("onboarding.allSet.tour", in: window)
             try #require(model.isFirstRun && model.directionMilestone == .intro)
             for page in DirectionIntroPage.allCases {
                 let id = "intro.next." + page.rawValue
@@ -2984,12 +3033,11 @@ struct DirectionLiveHostedTests {
     }
 
     @Test(arguments: ["en", "de"])
-    func directionNotificationsShowsTheTwoFrameExamples(language: String) async throws {
+    func directionNotificationsShowsOnlyServedCategoriesAndAnIllustrativePreview(language: String) async throws {
         let rig = Rig(reachedTabs: false, extraFlags: [.pushEnabled: true])
         let content = try await onboardingShot(.notifications, rig: rig)
         let german = language == "de"
-        let lead = german ? "Zum Beispiel ein Überblick am Morgen oder eine Erinnerung am Abend."
-            : "You can get a morning summary or a reminder to wind down."
+        let lead = Self.wearText("dawn_push_intro", Locale(identifier: language))
         let view = content.environment(\.locale, Locale(identifier: language)).directionPresented()
         try await rig.withWindow(view) { window in
             let enable = try await gateControl("notifications.continue", in: window)
@@ -2997,11 +3045,10 @@ struct DirectionLiveHostedTests {
             #expect(enable.label == (german ? "Mitteilungen aktivieren" : "Turn on notifications"))
             #expect(skip.label == (german ? "Nicht jetzt" : "Not now"))
             #expect(window.node(lead, exactly: true) != nil)
-            #expect(window.node(german ? "Dein Erholungswert ist da" : "Your recovery score is ready")?.label.contains("82") == true)
-            #expect(window.node(german ? "Zeit zum Abschalten" : "Time to wind down")?.label.contains("22:50") == true)
-            let labels = window.nodes().map(\.label)
-            #expect(!labels.contains { $0.contains(german ? "zuletzt synchronisiert" : "Check when your data last synced") })
-            #expect(!labels.contains { $0.contains(german ? "Was auf dem Sperrbildschirm erscheint" : "Your iOS preview settings") })
+            #expect(Self.node("notifications.category.MORNING_SCORE", in: window) != nil)
+            #expect(Self.node("notifications.category.SESSION_SCORED", in: window) != nil)
+            #expect(Self.node("notifications.category.COACH_GUARDRAIL", in: window) == nil)
+            #expect(!window.nodes().contains { $0.label.contains("22:50") || $0.label.contains("82") })
         }
     }
 
@@ -3016,7 +3063,7 @@ struct DirectionLiveHostedTests {
             : ["Tonight", "Tomorrow", "After 7 nights", "Wear your device while you sleep.", "your scores here once", "daily HRV and resting heart rate"]
         let view = content.environment(\.locale, Locale(identifier: language)).directionPresented()
         try await withKeyWindow(rig, view) { window in
-            let today = try await gateControl("onboarding.allSet.openToday", in: window)
+            let today = try await pageControl("onboarding.allSet.openToday", in: window)
             try await window.wait("The All set timeline is accessible") {
                 let nodes = window.nodes()
                 return timelineCopy.allSatisfy { text in
@@ -3168,11 +3215,10 @@ struct DirectionLiveHostedTests {
         let offline = "Offline"
         let tabs = DirectionLiveTabs().directionPresented().environment(\.locale, locale)
         try await rig.withWindow(tabs) { window in
-            // Tabs the shell keeps alive off screen carry their own banner, and the shell's tree lists the visible page's
-            // banner twice at one place (since package C up to a point apart horizontally); a second indicator would sit
-            // at a second place, so the key is the banner's row.
+            // The Health header now has a different height. Count exposed banners on the active tab,
+            // excluding retained, accessibility-hidden stacks. The same row can occur twice in the tree.
             @MainActor func banners() -> [String] {
-                let visible = window.nodes().filter {
+                let visible = window.nodes(exposedOnly: true).filter {
                     $0.identifier == DirectionCatchUpBanner.identifier && window.window.bounds.intersects($0.frame)
                 }
                 return Dictionary(visible.map { (Int($0.frame.minY.rounded()), $0.label) }, uniquingKeysWith: { first, _ in first })

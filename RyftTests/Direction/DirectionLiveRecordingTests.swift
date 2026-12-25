@@ -162,6 +162,135 @@ struct DirectionLiveRecordingTests {
         #expect(rig.env.activities.allSnapshots().isEmpty)
     }
 
+    @Test func minimizeRequiresAStartedUnfinishedRecorderAndKeepsPausedTime() async throws {
+        let rig = try await ready(recording: true)
+        let session = try self.session(rig)
+        defer { session.close() }
+        let presentation = DirectionActivityPresentation()
+        presentation.recording = session
+        let now = rig.clock.now()
+        let start = now.addingTimeInterval(-120)
+        #expect(!presentation.minimize(session))
+        #expect(presentation.pill(locale: .current) == nil)
+        session.recorder.start(.pilates, gps: false, at: start)
+        session.recorder.pause(at: start.addingTimeInterval(30))
+        #expect(presentation.minimize(session))
+        #expect(!presentation.minimize(session))
+        #expect(presentation.recording == nil && presentation.minimized === session)
+        let pill = try #require(presentation.pill(locale: Locale(identifier: "de"), now: { now }))
+        #expect(pill.title.contains("Pausiert"))
+        #expect(pill.now().timeIntervalSince(pill.startedAt) == 30)
+        pill.resume()
+        pill.resume()
+        #expect(presentation.recording === session && presentation.minimized == nil)
+        #expect(session.recorder.paused && session.recorder.startedAt == start)
+        session.recorder.resume(at: now.addingTimeInterval(-5))
+        #expect(presentation.minimize(session))
+        let second = try #require(presentation.pill(locale: .current, now: { now }))
+        #expect(second.now().timeIntervalSince(second.startedAt) == 35)
+        second.resume()
+        session.recorder.finish(at: now)
+        #expect(!presentation.minimize(session))
+        #expect(session.recorder.snapshot(at: now)?.state == .finished)
+        #expect(rig.env.activities.allSnapshots().isEmpty && rig.train.live == nil)
+    }
+
+    @Test(arguments: [true, false])
+    func minimizedRecorderStopsOnAccountChangeOrConsentWithdrawal(switchAccount: Bool) async throws {
+        let rig = try await ready(recording: true)
+        let session = try self.session(rig)
+        let presentation = DirectionActivityPresentation()
+        presentation.recording = session
+        session.recorder.start(.pilates, gps: false, at: rig.clock.now())
+        #expect(presentation.minimize(session))
+        let pill = try #require(presentation.pill(locale: .current))
+        if switchAccount {
+            try await rig.switchToB()
+        } else {
+            rig.env.consent.withdrawalRequestStarted()
+        }
+        defer { if !switchAccount { rig.env.consent.withdrawalRequestEnded() } }
+        try #require(await eventually { presentation.minimized == nil && session.recorder.startedAt == nil })
+        pill.resume()
+        #expect(presentation.recording == nil && presentation.pill(locale: .current) == nil)
+        #expect(!session.isCurrent && rig.env.activities.allSnapshots().isEmpty)
+    }
+
+    @Test func externalStartReopensTheRecorderAndWipeReleasesIt() async throws {
+        let rig = try await ready(recording: true)
+        let session = try self.session(rig)
+        let presentation = DirectionActivityPresentation()
+        presentation.present(session, train: rig.train)
+        session.recorder.start(.pilates, gps: false, at: rig.clock.now())
+        for option in [TrainCoordinator.QuickStart.auto, .empty, .repeatLast] {
+            #expect(presentation.minimize(session))
+            let outcome = await rig.train.quickStart(option)
+            #expect(outcome == .resumed)
+            #expect(presentation.recording === session && presentation.minimized == nil)
+            #expect(rig.train.active == nil && rig.train.live == nil)
+        }
+        #expect(presentation.minimize(session))
+        rig.train.releaseRows()
+        #expect(presentation.minimized == nil && session.recorder.startedAt == nil)
+        #expect(rig.train.resumeRecording == nil && rig.train.endRecording == nil)
+    }
+
+    @Test func aStalePillCannotReopenANewerRecording() async throws {
+        let rig = try await ready(recording: true)
+        let first = try session(rig)
+        let presentation = DirectionActivityPresentation()
+        presentation.recording = first
+        first.recorder.start(.pilates, gps: false, at: rig.clock.now())
+        #expect(presentation.minimize(first))
+        let pill = try #require(presentation.pill(locale: .current))
+        pill.resume()
+        first.close()
+        presentation.recording = nil
+        let next = try session(rig)
+        defer { next.close() }
+        presentation.recording = next
+        next.recorder.start(.pilates, gps: false, at: rig.clock.now())
+        #expect(presentation.minimize(next))
+        pill.resume()
+        #expect(presentation.recording == nil && presentation.minimized === next)
+    }
+
+    @Test func pausedTimerReturnsThroughThePillAndQuickStartWithoutCreatingStrength() async throws {
+        let rig = try await ready(recording: true)
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        let root = rig.hosting(DirectionLiveTabs().directionPresented(), locale: Locale(identifier: "en"))
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, root) { window in
+            @MainActor func node(_ id: String) -> HostedWindow.Node? {
+                (window.presentedNodes() ?? window.nodes()).first { $0.identifier == id }
+            }
+            @MainActor func tap(_ id: String) async throws {
+                try await window.wait(id) { node(id)?.isEnabled == true }
+                try await window.waitForTransitions()
+                try #require(node(id)?.activate() == true)
+            }
+            try await tap("direction.quick-add")
+            try await tap("direction.quick.start")
+            try await tap("direction.activity.running")
+            try await window.wait("Timer available") { node("direction.recording.timer") != nil }
+            #expect(node("direction.recording.minimize") == nil)
+            try await tap("direction.recording.timer")
+            try await tap("direction.recording.pause")
+            try await window.wait("Paused") { node("direction.recording.resume") != nil }
+            try await tap("direction.recording.minimize")
+            try await tap("direction.workout.runningPill")
+            try await window.wait("Pill reopens the paused timer") { node("direction.recording.resume") != nil }
+            try await tap("direction.recording.minimize")
+            try await tap("direction.quick-add")
+            try await tap("direction.quick.start")
+            try await window.wait("Quick Start reopens the paused timer") { node("direction.recording.resume") != nil }
+            try await tap("direction.recording.minimize")
+            try await window.wait("Minimized again") { node("direction.workout.runningPill") != nil }
+            flags.overrides[.activitiesRecording] = false
+            try await window.wait("Revocation removes the pill") { node("direction.workout.runningPill") == nil }
+            #expect(rig.train.active == nil && rig.train.live == nil && rig.env.activities.allSnapshots().isEmpty)
+        }
+    }
+
     @Test func quickStartOpensThePickerThenTheRecorderAndRemoteOffClosesIt() async throws {
         let rig = try await ready(recording: true)
         let flags = try #require(rig.env.flags as? StaticFlags)

@@ -76,13 +76,21 @@ struct DirectionWearGate: View {
     private func card(_ row: DirectionWearRow) -> some View {
         let reduceMotion = motion.reduceMotion
         let shape = RoundedRectangle(cornerRadius: DirectionRadius.card, style: .circular)
-        let title = Text(row.choice.title, tableName: "Direction")
+        let title = Text(row.choice == .other ? "dawn_other_devices" : row.choice.title, tableName: "Direction")
         let path = Text(LocalizedStringKey(row.path.key), tableName: "Direction")
         return Button {
             chosen = row.choice
             select(row.choice)
         } label: {
-            DirectionWearCardLabel(title: title, detail: path, chevron: true, minHeight: DirectionWearMetrics.rowHeight)
+            HStack(spacing: 0) {
+                DirectionIconView(row.choice == .noDevice ? .pulse : (row.choice == .appleHealth ? .heart : .watch))
+                    .frame(width: 44, height: 44)
+                    .background((row.choice == .noDevice ? DirectionColor.volt : DirectionColor.sleep).opacity(0.25),
+                                in: RoundedRectangle(cornerRadius: 13))
+                    .padding(.leading, DirectionSpacing.cardGap)
+                    .accessibilityHidden(true)
+                DirectionWearCardLabel(title: title, detail: path, chevron: true, minHeight: DirectionWearMetrics.rowHeight)
+            }
                 .background(DirectionColor.pure, in: shape)
                 .overlay {
                     shape.strokeBorder(DirectionColor.carbon, lineWidth: DirectionWeekMetrics.choiceOutline)

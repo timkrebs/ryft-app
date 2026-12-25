@@ -125,7 +125,7 @@ final class DirectionActivityLocationBannerTests: XCTestCase {
         let textArea = pageScroll(in: window.host.view).map {
             viewport.intersection($0.convert($0.bounds, to: window.window))
         } ?? viewport
-        XCTAssertTrue(textArea.contains(title.frame))
+        XCTAssertTrue(textArea.contains(title.frame), "Heading \(title.frame) outside \(textArea)")
         XCTAssertGreaterThanOrEqual(body.frame.minX, textArea.minX)
         XCTAssertLessThanOrEqual(body.frame.maxX, textArea.maxX)
         let last = try node(bodyID, key: "onboarding_activity_location_body", in: window, locale: locale,

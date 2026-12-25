@@ -173,9 +173,11 @@ struct DirectionMotionATests {
 
     @Test(arguments: ["en", "de"])
     func inspectLiveLayout(language: String) async throws {
-        let data = DirectionHealthData(hrv: 52, hrvDelta: nil, restingHeartRate: 54, heartRateDelta: nil, comparisonDays: 4,
+        let week = try #require(HealthWeekPreview.data.trendDays)
+        let data = DirectionHealthData(hrv: 52, hrvDelta: nil, restingHeartRate: 54, heartRateDelta: nil, comparisonDays: 7,
                                        sleepScore: nil, sleepDuration: nil, oxygenPercent: nil, hrvMetric: "RMSSD",
-                                       hrvTrend: [41.25, nil, nil, 52], heartRateTrend: [51, 52, 53, 54], sleepBars: [], oxygenBars: [], trendDays: days)
+                                       hrvTrend: [41.25, nil, nil, nil, nil, nil, 52], heartRateTrend: [48, 49, 50, 51, 52, 53, 54],
+                                       sleepBars: [], oxygenBars: [], trendDays: week)
         let root = DirectionTabPage(.health, day: DirectionDeviceFixtures.device.day) {
             DirectionHealth(data: data, selected: .constant(.hrv))
         }
@@ -188,6 +190,8 @@ struct DirectionMotionATests {
                 window.nodes().first { $0.identifier == "direction.health.trend." + metric }
             }
             try await window.wait("two adjustable trends") { chart("hrv") != nil && chart("rhr") != nil }
+            let tile = try #require(window.nodes().first { $0.identifier == "direction.health.hrv" })
+            #expect(tile.traits.contains(.button) && tile.traits.contains(.selected))
             let hrv = try #require(chart("hrv"))
             #expect(hrv.traits.contains(.adjustable))
             #expect(hrv.frame.height >= 44)

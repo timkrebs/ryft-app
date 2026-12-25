@@ -563,7 +563,10 @@ struct DirectionLiveWorkoutTests {
             try await window.wait("Automatic opening respects the hold") { window.node("Try again") != nil }
             #expect(rig.api.count("sessions") == 0 && rig.train.live == nil)
             try #require(window.node("Try again")?.activate() == true)
-            try await window.wait("Explicit retry confirms empty history") { rig.train.live != nil }
+            try await window.wait("Explicit retry confirms empty history") { window.node("Try again") == nil }
+            #expect(rig.train.live == nil && rig.store.activeSession() == nil)
+            try await tap("direction.workout.startEmpty", in: window)
+            try #require(await eventually { rig.train.live != nil })
             #expect(rig.api.count("sessions") == 1)
         }
     }
@@ -816,14 +819,18 @@ struct DirectionLiveWorkoutTests {
         }
     }
 
-    @Test func confirmedEmptyPlanAndHistoryAutomaticallyStartAnEmptyWorkout() async throws {
+    @Test func confirmedEmptyPlanAndHistoryWaitForAnExplicitStart() async throws {
         let rig = Rig(api: MockPlatformAPI(train: MockTrainSource(start: .empty)))
         defer { rig.train.live?.stop() }
         let options = rig.startOptions()
         let page = LoadingStart(options: options).environment(\.locale, options.locale)
-        try await HostedWindow.run(width: 393, height: 852, page) { _ in
+        try await HostedWindow.run(width: 393, height: 852, page) { window in
+            try await window.wait("The plan and history were requested") {
+                rig.api.count("planToday") == 1 && rig.api.count("sessions") == 1
+            }
+            #expect(rig.train.live == nil && rig.store.activeSession() == nil)
+            try await tap("direction.workout.startEmpty", in: window)
             try #require(await eventually { rig.train.live != nil })
-            #expect(rig.api.count("planToday") == 1 && rig.api.count("sessions") == 1)
             #expect(rig.train.live?.exercises.isEmpty == true)
             #expect(try rig.store.context.fetchCount(FetchDescriptor<LocalSession>()) == 1)
         }
@@ -1027,7 +1034,7 @@ struct DirectionLiveWorkoutTests {
             try await window.wait("both reads are in flight and the empty start is available") {
                 reads.plan.waiting == 1 && reads.history.waiting == 1
                     && node("direction.workout.startEmpty", in: window)?.isEnabled == true
-                    && node("direction.workout.sheet.close", in: window)?.isEnabled == true
+                    && node("direction.workout.dismissStart", in: window)?.isEnabled == true
             }
             #expect(node("direction.workout.repeatLast", in: window) == nil)
             #expect(rig.train.live == nil)
@@ -1041,6 +1048,10 @@ struct DirectionLiveWorkoutTests {
                 try await tap("direction.workout.startEmpty", in: window)
             }
             reads.plan.open()
+            if !hasHistory {
+                #expect(rig.train.live == nil)
+                try await tap("direction.workout.startEmpty", in: window)
+            }
             try #require(await eventually { rig.train.live != nil })
             #expect(rig.train.live?.exercises.isEmpty == true)
         }

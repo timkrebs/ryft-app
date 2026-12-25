@@ -160,6 +160,29 @@ final class HydrationStore {
 
     var enabled: Bool { env.hydrationEnabled }
     var scanAvailable: Bool { enabled && hasActiveAccount }
+
+    /// The diary cannot infer rollout from a local flag. Reading, logging and undo have distinct gates.
+    var canReadFromDiary: Bool {
+        hasSignedInAccount && !env.auth.isDeletingAccount && api != nil && dataRouteAvailable
+    }
+
+    /// A failed local write may already be staged. Show only the last durable total until retry succeeds.
+    var diaryTotalMl: Int {
+        guard canReadFromDiary else { return 0 }
+        guard needsSave else { return todayTotalMl }
+        let day = today
+        return durableState.visibleLogs.values.reduce(todayHealthMl) { total, log in
+            guard log.localDate == day else { return total }
+            return total + HydrationGuide.effectiveMl(volumeMl: log.volumeMl ?? 0, drinkType: log.drinkType ?? "")
+        }
+    }
+
+    var canLogFromDiary: Bool { canReadFromDiary && env.hydrationWriteHold(.data) == nil }
+
+    var canUndoFromDiary: Bool {
+        hasSignedInAccount && !env.auth.isDeletingAccount && env.hydrationWriteHold(.erasure) == nil
+    }
+
     var scanConfigPending: Bool { hasActiveAccount && env.flags.known(.hydrationEnabled) == nil }
     var now: Date { env.clock.now() }
     var today: String { DayFormat.string(from: now) }

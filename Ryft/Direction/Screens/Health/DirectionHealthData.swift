@@ -23,6 +23,9 @@ struct DirectionHealthData: Equatable {
     let restingHeartRate: Int?
     let heartRateDelta: Int?
     let comparisonDays: Int
+    let hrvComparisonCount: Int?
+    let pulseComparisonCount: Int?
+    let pulseCarried: Bool
     let sleepScore: Int?
     let sleepEstimated: Bool
     let sleepDuration: Duration?
@@ -40,7 +43,11 @@ struct DirectionHealthData: Equatable {
     init(hrv: Int?, hrvDelta: Int?, restingHeartRate: Int?, heartRateDelta: Int?, comparisonDays: Int, sleepScore: Int?, sleepDuration: Duration?,
          oxygenPercent: Int?, hrvMetric: String? = nil, hrvTrend: [Double?], heartRateTrend: [Double?],
          sleepBars: [CGFloat], oxygenBars: [CGFloat], trendDays: DirectionTrendDays? = nil, sleepEstimated: Bool = false,
-         focus: DirectionFocusHistory = .init()) {
+         focus: DirectionFocusHistory = .init(), hrvComparisonCount: Int? = nil, pulseComparisonCount: Int? = nil,
+         pulseCarried: Bool = false) {
+        self.hrvComparisonCount = hrvComparisonCount
+        self.pulseComparisonCount = pulseComparisonCount
+        self.pulseCarried = pulseCarried
         self.focus = focus
         self.sleepEstimated = sleepEstimated
         self.trendDays = trendDays
@@ -66,6 +73,10 @@ struct DirectionHealthData: Equatable {
             let isHRV = metric == .hrv
             let value = (isHRV ? hrv : restingHeartRate).map { format.integer($0, locale: locale) }
             let unit = isHRV ? UnitDuration.milliseconds.symbol : format.text("unit_bpm", locale: locale)
+            if !isHRV, pulseCarried, value != nil {
+                let origin = format.text("health_week_carried", locale: locale)
+                return DirectionHealthReading(value: value, unit: unit, change: origin, changeLabel: origin)
+            }
             let change = if isHRV {
                 hrvDelta.map { format.percentChange($0, locale: locale) }
             } else {
