@@ -17,7 +17,7 @@ import UIKit
 struct DirectionPreviewWiringTests {
     private typealias Rig = DirectionLiveHostedTests.Rig
 
-    private static let finished = DirectionPreviewChoice(stage: .week, goal: .strength, rhythm: .thrice)
+    private static let finished = DirectionPreviewChoice(goal: .strength)
 
     private func signedOutRig() async throws -> Rig {
         let rig = Rig(signedIn: false, api: MockPlatformAPI(), reachedTabs: false)
@@ -35,17 +35,9 @@ struct DirectionPreviewWiringTests {
             try #require(node(id)?.activate() == true)
         }
         try await press("direction.welcome.getStarted")
-        try await press("direction.preview.goal.build_strength")
-        try await window.wait("goal held") { model.directionPreview?.goal == .strength }
-        try await press("direction.preview.continue")
-        try await window.wait("example") { model.directionPreview?.stage == .goalExample }
-        try await press("direction.preview.continue")
-        try await window.wait("rhythm") { model.directionPreview?.stage == .rhythm }
-        try await press("direction.preview.rhythm.thrice")
-        try await window.wait("rhythm held") { model.directionPreview?.rhythm == .thrice }
-        try await press("direction.preview.continue")
-        try await window.wait("week") { model.directionPreview?.stage == .week }
-        try await press("direction.preview.continue")
+        try await press("direction.dawn.goal.strength")
+        try await press("direction.dawn.goal.next")
+        try await press("direction.dawn.xp.signup")
         try await window.wait("the account page") { node("welcome.google") != nil }
     }
 
@@ -75,10 +67,10 @@ struct DirectionPreviewWiringTests {
             await rig.auth.complete(.failure(ASAuthorizationError(.failed)), directionEntry: true)
             try #require(rig.auth.errorMessage != nil)
             try #require(node("firstRun.back")?.activate() == true)
-            try await window.wait("Back returns to the week") {
-                node("direction.preview.changeRhythm") != nil && node("welcome.google") == nil
+            try await window.wait("Back returns to the lesson") {
+                node("direction.dawn.xp.task") != nil && node("welcome.google") == nil
             }
-            #expect(rig.auth.errorMessage == nil && model.directionPreview == Self.finished)
+            #expect(rig.auth.errorMessage == nil && model.directionPreview == nil)
             #expect(rig.api.count("me") == 0 && rig.api.count("patchMe") == 0 && rig.api.count("consent") == 0)
         }
     }
@@ -106,6 +98,16 @@ struct DirectionPreviewWiringTests {
     // MARK: sources
 
     private static let previewFiles = [
+        "Ryft/Direction/Screens/Onboarding/DawnAccount.swift",
+        "Ryft/Direction/Screens/Onboarding/DawnAttempt.swift",
+        "Ryft/Direction/Screens/Onboarding/DawnComponents.swift",
+        "Ryft/Direction/Screens/Onboarding/DawnGoalPage.swift",
+        "Ryft/Direction/Screens/Onboarding/DawnLesson.swift",
+        "Ryft/Direction/Screens/Onboarding/DawnPanorama.swift",
+        "Ryft/Direction/Screens/Onboarding/DawnStagesPage.swift",
+        "Ryft/Direction/Screens/Onboarding/DawnWelcome.swift",
+        "Ryft/Direction/Screens/Onboarding/DawnXPExercise.swift",
+        "Ryft/Direction/Screens/Onboarding/DawnXPPage.swift",
         "Ryft/Direction/Screens/Onboarding/DirectionPreview.swift",
         "Ryft/Direction/Screens/Onboarding/DirectionPreviewCopy.swift",
         "Ryft/Direction/Screens/Onboarding/DirectionPreviewExamples.swift",

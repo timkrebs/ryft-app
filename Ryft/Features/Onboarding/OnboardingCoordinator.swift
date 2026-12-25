@@ -221,6 +221,22 @@ final class OnboardingCoordinator {
     /// A restored completion page has already passed any local introduction.
     var hasShownDirectionAllSet: Bool { directionResume == .allSet }
 
+    /// Just an explanation, never an authorization result or a substitute for the system prompt.
+    private(set) var explainedDirectionRoute = false
+
+    func continueToDirectionNotifications(owner: AccountBinding) {
+        guard owner.isCurrent(in: env), ownsCurrentAccount, isFirstRun, firstRunScreen == .notifications,
+              directionMilestone == nil else { return }
+        explainedDirectionRoute = true
+    }
+
+    func finishFromDirectionSummary(owner: AccountBinding) {
+        guard owner.isCurrent(in: env), directionMilestone == .allSet, hasShownDirectionAllSet,
+              !env.auth.isDeletingAccount, !isWorking else { return }
+        state.selectedTab = .today
+        reachedTabs()
+    }
+
     private var reconcileHealthRequest = false
     @ObservationIgnored private var receiptStatus: Task<Void, Never>?
     @ObservationIgnored var uploadReceipt: @MainActor () -> SyncUploadReceipt? = { nil }
@@ -1423,6 +1439,7 @@ final class OnboardingCoordinator {
         revisitsDirectionGoal = false
         cancelReading()
         directionResume = nil
+        explainedDirectionRoute = false
         reconcileHealthRequest = false
         revisitsDirectionConnection = false
         returnsToDirectionMilestone = false

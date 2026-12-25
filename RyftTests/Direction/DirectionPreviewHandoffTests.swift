@@ -584,27 +584,29 @@ struct DirectionPreviewHandoffTests {
     // MARK: the sign-in view
 
     @Test func everyTapLeadsToItsPath() {
-        typealias Move = DirectionSignInMove
-        // Welcome.
-        #expect(Move.getStarted(holdsChoice: true).path(from: []) == [.preview])
-        #expect(Move.getStarted(holdsChoice: false).path(from: []) == [.account])
-        #expect(Move.existingAccount.path(from: []) == [.account])
-        // The preview: on to the account page, or back to Welcome.
-        #expect(Move.previewToAccount.path(from: [.preview]) == [.preview, .account])
-        #expect(Move.exitPreview.path(from: [.preview]) == [])
-        // Back on the account page returns to where it was opened from.
-        #expect(Move.backFromAccount.path(from: [.preview, .account]) == [.preview])
-        #expect(Move.backFromAccount.path(from: [.account]) == [])
-        // A tap that doesn't belong to the page on top does nothing (a double tap, a late callback).
-        let stale: [(Move, [DirectionSignInRoute])] = [
-            (.getStarted(holdsChoice: true), [.preview]), (.getStarted(holdsChoice: true), [.account]),
-            (.existingAccount, [.preview]), (.existingAccount, [.account]),
-            (.previewToAccount, []), (.previewToAccount, [.account]), (.previewToAccount, [.preview, .account]),
-            (.exitPreview, []), (.exitPreview, [.preview, .account]), (.exitPreview, [.account]),
-            (.backFromAccount, []), (.backFromAccount, [.preview]),
-        ]
-        for (move, path) in stale {
-            #expect(move.path(from: path) == nil, "\(move) on \(path)")
+        for kind in CompanionKind.allCases.map(Optional.some) + [nil] {
+            for goal in DawnGoal.allCases {
+                var draft = DawnAttempt()
+                draft.begin(kind)
+                draft.begin(.zip)
+                #expect(draft.kind == kind)
+                draft.goal = goal
+                draft.advance(from: .goal)
+                draft.advance(from: .goal)
+                if kind != nil {
+                    #expect(draft.path == [.goal, .lesson])
+                    draft.advance(from: .lesson)
+                    draft.advance(from: .forms)
+                    #expect(draft.path == [.goal, .lesson, .forms, .signup])
+                } else {
+                    #expect(draft.path == [.goal, .signup])
+                }
+                let expected: DirectionProfileGoal = goal == .strength ? .strength : goal == .fit ? .fitter : .sleep
+                #expect(draft.answer == DirectionPreviewChoice(goal: expected))
+                let id = draft.id
+                draft.switchEntry(existing: true)
+                #expect(draft.path == [.existing] && draft.kind == nil && draft.id != id)
+            }
         }
     }
 
@@ -622,7 +624,7 @@ struct DirectionPreviewHandoffTests {
             model.updateDirectionPreview(DirectionPreviewChoice(stage: .week, goal: .strength))
             try #require(node(start)?.activate() == true)
             try await window.wait("Get started opens the preview, not the account page") {
-                model.directionPreview == DirectionPreviewChoice(stage: .rhythm, goal: .strength) && node(start) == nil
+                model.directionPreview == nil && node("direction.dawn.goal.next") != nil
             }
             try await window.settle()
             #expect(!ids().contains("welcome.google") && !ids().contains("direction.signIn"))
@@ -634,7 +636,7 @@ struct DirectionPreviewHandoffTests {
             @MainActor func node(_ id: String) -> HostedWindow.Node? { window.nodes().first { $0.identifier == id } }
             let existing = "direction.welcome.existingAccount"
             try await window.wait("Welcome") { node(existing)?.isEnabled == true }
-            try #require(model.directionPreview?.goal == .strength)
+            model.updateDirectionPreview(.init(goal: .strength))
             try #require(node(existing)?.activate() == true)
             try await window.wait("The account page") { node("welcome.google") != nil }
             #expect(model.directionPreview == nil, "the choice is gone before any sign-in")
@@ -642,7 +644,7 @@ struct DirectionPreviewHandoffTests {
             try #require(node("firstRun.back")?.activate() == true)
             try await window.wait("Welcome again") { node("direction.welcome.getStarted")?.isEnabled == true }
             try #require(node("direction.welcome.getStarted")?.activate() == true)
-            try await window.wait("An empty choice") { model.directionPreview == DirectionPreviewChoice() }
+            try await window.wait("An empty choice") { model.directionPreview == nil && node("direction.dawn.goal.next") != nil }
         }
     }
 
@@ -657,55 +659,28 @@ struct DirectionPreviewHandoffTests {
                 try await window.wait(id) { node(id)?.isEnabled == true }
                 try #require(node(id)?.activate() == true)
             }
-            @MainActor func reach(_ stage: DirectionPreviewStage) async throws {
-                try await window.wait("stage \(stage)") { model.directionPreview?.stage == stage }
-            }
             try await press("direction.welcome.getStarted")
-            try await reach(.goal)
-            try await press("direction.preview.goal.build_strength")
-            try await window.wait("the goal is held by the coordinator") { model.directionPreview?.goal == .strength }
-            try await press("direction.preview.continue")
-            try await reach(.goalExample)
-            try await press("direction.preview.continue")
-            try await reach(.rhythm)
-            try await press("direction.preview.rhythm.thrice")
-            try await window.wait("the rhythm is held by the coordinator") { model.directionPreview?.rhythm == .thrice }
-            try await press("direction.preview.continue")
-            try await reach(.week)
-            try #require(model.directionPreview == Self.strength)
-
-            // "Sign in and start", then Back: the week again, not Welcome.
-            try await press("direction.preview.continue")
-            try await window.wait("the account page") { node("welcome.google") != nil }
-            #expect(model.directionPreview == Self.strength)
+            try await press("direction.dawn.goal.strength")
+            try await press("direction.dawn.goal.next")
+            try await press("direction.dawn.xp.stages")
+            try await press("direction.dawn.stages.level.30")
+            try await press("direction.dawn.stages.signup")
+            try await window.wait("account") { node("welcome.google") != nil }
+            #expect(model.directionPreview == DirectionPreviewChoice(goal: .strength))
             try await press("firstRun.back")
-            try await window.wait("Back returns to the week") {
-                node("direction.preview.changeRhythm") != nil && node("welcome.google") == nil
+            try await window.wait("forms") { node("direction.dawn.stages.signup") != nil && model.directionPreview == nil }
+            for target in ["direction.dawn.xp.task", "direction.dawn.goal.strength"] {
+                try await press("direction.dawn.back")
+                try await window.wait(target) { node(target) != nil }
+                try await window.waitForTransitions()
             }
-            #expect(model.directionPreview == Self.strength)
-
-            // Back through the stages keeps both answers.
-            for earlier in [DirectionPreviewStage.rhythm, .goalExample, .goal] {
-                try await press("direction.preview.back")
-                try await reach(earlier)
-            }
-            #expect(model.directionPreview?.goal == .strength && model.directionPreview?.rhythm == .thrice)
-
-            // "Choose later", then Back: the goal question again.
-            try await press("direction.preview.later")
-            try await window.wait("the account page after Choose later") { node("welcome.google") != nil }
-            #expect(model.directionPreview?.skippedGoal == true && model.directionPreview?.goal == nil)
-            try await press("firstRun.back")
-            try await window.wait("Back returns to the goal question") {
-                node("direction.preview.later") != nil && node("welcome.google") == nil
-            }
-            #expect(model.directionPreview?.stage == .goal && model.directionPreview?.skippedGoal == true)
-
-            // Back on the first stage: Welcome, with the choice kept for the next start.
-            try await press("direction.preview.back")
-            try await window.wait("Welcome") { node("direction.welcome.getStarted")?.isEnabled == true }
-            #expect(model.directionPreview?.skippedGoal == true)
-            #expect(rig.api.count("patchMe") == 0 && rig.api.count("consent") == 0 && rig.api.syncRequests.isEmpty)
+            #expect(node("direction.dawn.goal.strength")?.isSelected == true)
+            try await press("direction.dawn.goal.later")
+            try await window.wait("deferred") { model.directionPreview?.skippedGoal == true }
+            #expect(model.directionPreview?.goal == nil)
+            try await press("direction.dawn.switch")
+            try await window.wait("existing account") { model.directionPreview == nil && node("welcome.google") != nil }
+            #expect(rig.api.count("patchMe") == 0)
         }
     }
 

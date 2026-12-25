@@ -11,6 +11,8 @@ struct DirectionOnboardingCompletion: View {
     @State private var step: Step
     private let recordingAvailable: Bool
     private let title: Text?
+    private let summary: DirectionSetupSummary?
+    private let tour: (() -> Void)?
     private let timeline: [DirectionTimelineStep]
     private let onAllSet: () -> Void
     private let openToday: () -> Void
@@ -19,10 +21,13 @@ struct DirectionOnboardingCompletion: View {
     private let metrics = DirectionOnboardingMetrics.self
 
     init(recordingAvailable: Bool, alreadyShown: Bool = false, title: Text? = nil,
+         summary: DirectionSetupSummary? = nil, tour: (() -> Void)? = nil,
          timeline: [DirectionTimelineStep], onAllSet: @escaping () -> Void = {}, openToday: @escaping () -> Void) {
         _step = State(initialValue: recordingAvailable && !alreadyShown ? .location : .allSet(canGoBack: false))
         self.recordingAvailable = recordingAvailable
         self.title = title
+        self.summary = summary
+        self.tour = tour
         self.timeline = timeline
         self.onAllSet = onAllSet
         self.openToday = openToday
@@ -48,8 +53,12 @@ struct DirectionOnboardingCompletion: View {
             })
         case .allSet(let canGoBack):
             GeometryReader { viewport in
-                allSet(compact: viewport.size.height <= metrics.compactCompletionHeight,
-                       back: canGoBack && recordingAvailable ? showLocation : nil)
+                let back = canGoBack && recordingAvailable ? showLocation : nil
+                if let summary, let tour {
+                    DirectionSetupOverview(data: summary, title: title, back: back, timeline: timeline, tour: tour, openToday: openToday)
+                } else {
+                    allSet(compact: viewport.size.height <= metrics.compactCompletionHeight, back: back)
+                }
             }
             .onAppear(perform: onAllSet)
         }

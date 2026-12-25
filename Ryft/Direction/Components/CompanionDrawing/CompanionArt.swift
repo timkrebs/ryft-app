@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 /// Native contours from the supplied drawing study, in its 160 × 144 coordinate system.
@@ -512,6 +511,7 @@ enum CompanionArt {
 
 }
 
+#if DEBUG
 #Preview("Contours") {
     HStack {
         ForEach(CompanionKind.allCases) { kind in

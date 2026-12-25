@@ -14,6 +14,7 @@ enum DirectionMotion {
     }
     static let detailHeader = Animation.easeOut(duration: 0.215).delay(0.065)
     static let select = Animation.easeInOut(duration: 0.15)
+    static let setupRoute = Animation.easeOut(duration: 2.4)
     static let presentation = Animation.easeOut(duration: 0.28)
     static let overlay = Animation.easeOut(duration: 0.20)
     static let workoutSlide = Animation.easeOut(duration: 0.30)

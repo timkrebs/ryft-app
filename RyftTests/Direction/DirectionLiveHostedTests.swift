@@ -1148,8 +1148,10 @@ struct DirectionLiveHostedTests {
             let cards = try ["female", "male", "unspecified"].map { try #require(Self.node("aboutYou.sex." + $0, in: window)) }
             #expect(cards.map(\.label) == ["Female", "Male", "Prefer not to say"])
             #expect(cards.map(\.isSelected) == [true, false, false])
-            #expect(cards.allSatisfy { abs($0.frame.minX - 14) <= 1 && abs($0.frame.width - 365) <= 1 && abs($0.frame.height - 70) <= 1 })
-            #expect(abs(cards[1].frame.minY - cards[0].frame.maxY - 12) <= 1 && abs(cards[2].frame.minY - cards[1].frame.maxY - 12) <= 1)
+            #expect(cards.allSatisfy { abs($0.frame.width - 176.5) <= 1 && $0.frame.height >= 70 })
+            #expect(abs(cards[0].frame.minX - 14) <= 1 && abs(cards[1].frame.minX - cards[0].frame.maxX - 12) <= 1)
+            #expect(abs(cards[0].frame.minY - cards[1].frame.minY) <= 1)
+            #expect(abs(cards[2].frame.minY - max(cards[0].frame.maxY, cards[1].frame.maxY) - 12) <= 1)
             #expect(Self.liveNode("aboutYou.consent.allow", in: window) == nil, "A confirmed grant is not asked again")
 
             // S12: weight, with the account's value on the scale.
@@ -1978,11 +1980,11 @@ struct DirectionLiveHostedTests {
             try await tapGate("onboarding.connected.continue", in: window)
             try await tapGate("notifications.notNow", in: window)
 
-            _ = try await gateControl("direction.onboarding.all-set", in: window)
-            _ = try await gateControl("onboarding.allSet.openToday", in: window)
+            try await window.wait("All set is presented") { model.hasShownDirectionAllSet && model.directionMilestone == .allSet }
+            _ = try await pageControl("onboarding.allSet.openToday", in: window)
             try #require(model.directionMilestone == .allSet)
             try await window.settle()
-            let viewport = try #require(window.pageViewport())
+            let viewport = window.window.bounds
             // SwiftUI can retain the outgoing Notifications node after it slides offscreen.
             #expect(!window.nodes().contains { $0.identifier == "firstRun.back" && viewport.intersects($0.frame) })
             #expect(health.authorizationRequests == 1)
@@ -2463,7 +2465,7 @@ struct DirectionLiveHostedTests {
         let locale = Locale(identifier: language)
         let german = language == "de"
         let ids = ["apple_watch", "garmin", "suunto", "apple_health", "other", "no-device"]
-        let labels = ["Apple Watch", "Garmin", "Suunto", "Apple Health", Self.wearText("wear_other_device", locale),
+        let labels = ["Apple Watch", "Garmin", "Suunto", "Apple Health", Self.wearText("dawn_other_devices", locale),
                       Self.wearText("wear_no_watch", locale)]
         let viaAppleHealth = german ? "Über Apple Health" : "Via Apple Health"
         let lines = [viaAppleHealth, viaAppleHealth, viaAppleHealth, Self.wearText("wear_path_iphone", locale), viaAppleHealth,
@@ -2584,7 +2586,7 @@ struct DirectionLiveHostedTests {
                 try await tapGate("health.notNow", in: window)
             }
             try await tapGate("notifications.notNow", in: window)
-            _ = try await gateControl("onboarding.allSet.openToday", in: window)
+            _ = try await pageControl("onboarding.allSet.openToday", in: window)
             #expect(health.authorizationRequests == 0)
             #expect(model.devices.selection?.trackers == path.stored)
             #expect(api.calls == (path == .direct ? [.discover] : []))
@@ -2941,7 +2943,7 @@ struct DirectionLiveHostedTests {
 
             try await tapPage("wear.noDevice.continue", in: window)
             try await tapGate("notifications.notNow", in: window)
-            try await tapGate("onboarding.allSet.openToday", in: window)
+            try await tapPage("onboarding.allSet.tour", in: window)
             try #require(model.isFirstRun && model.directionMilestone == .intro)
             for page in DirectionIntroPage.allCases {
                 let id = "intro.next." + page.rawValue
@@ -3031,12 +3033,11 @@ struct DirectionLiveHostedTests {
     }
 
     @Test(arguments: ["en", "de"])
-    func directionNotificationsShowsTheTwoFrameExamples(language: String) async throws {
+    func directionNotificationsShowsOnlyServedCategoriesAndAnIllustrativePreview(language: String) async throws {
         let rig = Rig(reachedTabs: false, extraFlags: [.pushEnabled: true])
         let content = try await onboardingShot(.notifications, rig: rig)
         let german = language == "de"
-        let lead = german ? "Zum Beispiel ein Überblick am Morgen oder eine Erinnerung am Abend."
-            : "You can get a morning summary or a reminder to wind down."
+        let lead = Self.wearText("dawn_push_intro", Locale(identifier: language))
         let view = content.environment(\.locale, Locale(identifier: language)).directionPresented()
         try await rig.withWindow(view) { window in
             let enable = try await gateControl("notifications.continue", in: window)
@@ -3044,11 +3045,10 @@ struct DirectionLiveHostedTests {
             #expect(enable.label == (german ? "Mitteilungen aktivieren" : "Turn on notifications"))
             #expect(skip.label == (german ? "Nicht jetzt" : "Not now"))
             #expect(window.node(lead, exactly: true) != nil)
-            #expect(window.node(german ? "Dein Erholungswert ist da" : "Your recovery score is ready")?.label.contains("82") == true)
-            #expect(window.node(german ? "Zeit zum Abschalten" : "Time to wind down")?.label.contains("22:50") == true)
-            let labels = window.nodes().map(\.label)
-            #expect(!labels.contains { $0.contains(german ? "zuletzt synchronisiert" : "Check when your data last synced") })
-            #expect(!labels.contains { $0.contains(german ? "Was auf dem Sperrbildschirm erscheint" : "Your iOS preview settings") })
+            #expect(Self.node("notifications.category.MORNING_SCORE", in: window) != nil)
+            #expect(Self.node("notifications.category.SESSION_SCORED", in: window) != nil)
+            #expect(Self.node("notifications.category.COACH_GUARDRAIL", in: window) == nil)
+            #expect(!window.nodes().contains { $0.label.contains("22:50") || $0.label.contains("82") })
         }
     }
 
@@ -3063,7 +3063,7 @@ struct DirectionLiveHostedTests {
             : ["Tonight", "Tomorrow", "After 7 nights", "Wear your device while you sleep.", "your scores here once", "daily HRV and resting heart rate"]
         let view = content.environment(\.locale, Locale(identifier: language)).directionPresented()
         try await withKeyWindow(rig, view) { window in
-            let today = try await gateControl("onboarding.allSet.openToday", in: window)
+            let today = try await pageControl("onboarding.allSet.openToday", in: window)
             try await window.wait("The All set timeline is accessible") {
                 let nodes = window.nodes()
                 return timelineCopy.allSatisfy { text in

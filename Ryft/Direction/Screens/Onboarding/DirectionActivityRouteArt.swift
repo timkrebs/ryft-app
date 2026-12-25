@@ -42,7 +42,7 @@ struct DirectionActivityRouteArt: View {
 
     private func reveal(reduceMotion: Bool) {
         guard !revealed else { return }
-        withAnimation(reduceMotion ? nil : DirectionMotion.presentation.speed(0.42)) { revealed = true }
+        withAnimation(reduceMotion ? nil : DirectionMotion.setupRoute) { revealed = true }
     }
 }
 
@@ -203,49 +203,17 @@ extension RouteInk: View {
     var body: some View {
         Canvas { context, size in
             let plan = StreetPlan(size)
-            let fraction = CGFloat(DirectionMotion.Reveal.unit(progress / 0.84))
+            let fraction = CGFloat(DirectionMotion.Reveal.unit(progress))
             let path = plan.route.trimmedPath(from: 0, to: fraction)
-            let violet = DirectionColor.sleep
-            let orange = DirectionColor.strain
-            let gradient = Gradient(colors: [violet, violet.mix(with: orange, by: 0.35), violet.mix(with: orange, by: 0.78), orange])
-            let ink = GraphicsContext.Shading.linearGradient(gradient, startPoint: plan.start, endPoint: plan.finish)
-            context.stroke(path, with: ink, style: StrokeStyle(lineWidth: plan.stroke, lineCap: .round, lineJoin: .round))
-
-            let start = Path(ellipseIn: CGRect(origin: plan.start, size: .zero).insetBy(dx: -plan.stroke, dy: -plan.stroke))
-            context.fill(start, with: .color(DirectionColor.pure))
-            context.stroke(start, with: .color(DirectionColor.pure), lineWidth: 5)
-            context.stroke(start, with: .color(violet), lineWidth: 2.8)
-
-            let arrive = DirectionMotion.Reveal.step(0.80, 0.94, progress)
-            let settle = DirectionMotion.Reveal.step(0.94, 1, progress)
-            guard arrive > 0 else { return }
-            let scale = CGFloat(0.72 + 0.34 * arrive - 0.06 * settle) * (plan.stroke / 5.2)
-            context.opacity = arrive
-            context.translateBy(x: plan.finish.x, y: plan.finish.y)
-            context.rotate(by: .radians(atan2(plan.finish.y - plan.turn.y, plan.finish.x - plan.turn.x)))
-            context.scaleBy(x: scale, y: scale)
-            let pointer = Self.pointer
-            var shadow = context
-            shadow.translateBy(x: -1, y: 1.6)
-            shadow.stroke(pointer, with: .color(DirectionColor.shadowInk.opacity(0.14)), style: StrokeStyle(lineWidth: 6, lineJoin: .round))
-            context.stroke(pointer, with: .color(DirectionColor.pure), style: StrokeStyle(lineWidth: 5, lineJoin: .round))
-            context.fill(pointer, with: .color(orange))
+            context.stroke(path, with: .color(DirectionColor.carbon),
+                           style: StrokeStyle(lineWidth: plan.stroke, lineCap: .round, lineJoin: .round))
+            for (point, color) in [(plan.start, DirectionColor.volt), (plan.finish, DirectionColor.nightLit)] {
+                let radius = plan.stroke * 1.5
+                let disc = Path(ellipseIn: CGRect(origin: point, size: .zero).insetBy(dx: -radius, dy: -radius))
+                context.fill(disc, with: .color(color))
+                context.stroke(disc, with: .color(DirectionColor.carbon), lineWidth: 2.8)
+            }
         }
-    }
-
-    /// The notch sits behind the last bend's tangent so the route disappears under the pointer.
-    private static var pointer: Path {
-        var path = Path()
-        path.move(to: CGPoint(x: 13, y: -1.5))
-        path.addQuadCurve(to: CGPoint(x: 13, y: 1.5), control: CGPoint(x: 16.5, y: 0))
-        path.addLine(to: CGPoint(x: -9, y: 10))
-        path.addQuadCurve(to: CGPoint(x: -11, y: 8), control: CGPoint(x: -12.5, y: 11.5))
-        path.addLine(to: CGPoint(x: -7.5, y: 1.3))
-        path.addQuadCurve(to: CGPoint(x: -7.5, y: -1.3), control: CGPoint(x: -6.8, y: 0))
-        path.addLine(to: CGPoint(x: -11, y: -8))
-        path.addQuadCurve(to: CGPoint(x: -9, y: -10), control: CGPoint(x: -12.5, y: -11.5))
-        path.closeSubpath()
-        return path
     }
 }
 
