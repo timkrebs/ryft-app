@@ -68,6 +68,23 @@ struct TrailImportTests {
         #expect(view(engine).filled == 90 && !view(engine).complete)
     }
 
+    @Test func backfillDoesNotMaskFailuresOrOlderUnscoredDays() {
+        var engine = SyncEngineState()
+        engine.backfillDone = true
+        let date = view(engine).days[89].id
+        var stream = SyncEngineState.StreamProgress()
+        stream.days = [date]
+        engine.streams[HealthStream.sleep.anchorID] = stream
+        let scoring = DirectionLiveTrail.Facts(pendingDays: [date])
+        #expect(view(engine, scoring).phase == .analyzing)
+        #expect(view(engine, .init(online: false, pendingDays: [date])).phase == .offline)
+        #expect(view(engine, .init(failed: true)).phase == .failed)
+        #expect(view(engine, .init(waitingForUnlock: true)).phase == .locked)
+        #expect(view(engine, .init(pendingDays: ["2000-01-01"])).phase == .complete)
+        #expect(view(engine, .init(ledger: [date: .init(kind: .pending, at: now)])).phase == .analyzing)
+        #expect(view(engine, .init(pendingDays: [date], ledger: [date: .init(kind: .scored, at: now)])).phase == .complete)
+    }
+
     @Test(arguments: ["Europe/Berlin", "America/New_York", "Pacific/Auckland"])
     func window(_ zone: String) throws {
         var calendar = Calendar(identifier: .gregorian)
