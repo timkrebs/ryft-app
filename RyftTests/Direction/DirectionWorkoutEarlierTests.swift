@@ -216,7 +216,7 @@ struct DirectionWorkoutEarlierTests {
             try await window.wait("the earlier tiles") { node("direction.workout.earlier.2", in: window) != nil }
             try #require(node("direction.workout.earlier.2", in: window)?.activate() == true)
             let viewport = try #require(window.pageViewport())
-            let footer = try #require(node("direction.workout.finish", in: window)).frame.minY
+            let footer = try #require(node("direction.workout.exerciseNavigation", in: window)).frame.minY
             let shown = await (try? window.wait("the opened card's counter is on screen") {
                 guard node("direction.workout.earlier.1", in: window) != nil, node("direction.workout.earlier.2", in: window) == nil,
                       let counter = node("direction.workout.exerciseList", in: window) else { return false }

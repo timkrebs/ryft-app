@@ -65,6 +65,7 @@ struct DirectionAppShell: View {
         DirectionTabShell(content: content, state: state, sheet: $sheet, launchFinished: launchFinished, actions: actions,
                           selection: selection, profile: profile, train: train, workoutStart: workoutStart, runningWorkout: runningWorkout)
             .id(state.generation)
+            .trainingCompanionSelection()
             .environment(\.directionScorePlayback, scorePlayback ?? previewPlayback)
             .environment(\.directionScoresReleased, handoff == true || (launchFinished && !covered))
             .environment(\.directionQuietMotion, reduceMotion || voiceOver || lowPower)
@@ -103,6 +104,8 @@ private struct DirectionTabShell: View {
     private var showsTabBar: Bool { !profileShown && paths[active]?.last?.profilePage == nil }
     private var loading: DirectionLoading { state.loading }
     @Binding private var sheet: DirectionShellSheet?
+    @Namespace private var trainingSources
+    @State private var trainingOrigin: DirectionRoute?
     @Namespace private var scores
     @Environment(\.directionQuietMotion) private var quiet
     @State private var scoreOrigin: DirectionRoute?
@@ -135,6 +138,7 @@ private struct DirectionTabShell: View {
 
     private var profileShown: Bool { profile?.wrappedValue == true }
     @State private var paths: [DirectionTab: [DirectionRoute]] = [:]
+    @State private var focusReopens: [DirectionTab: [DirectionRoute: UUID]] = [:]
     @State private var expandedDetails: Set<DetailKey> = []
     @State private var cover: DirectionRoute?
     @State private var effortRowID: String?
@@ -481,6 +485,7 @@ private struct DirectionTabShell: View {
                             }
                         }
                     }
+                        .id(focusReopens[tab]?[route])
                         .environment(\.directionPageVisible, tab == active && paths[tab]?.last == route && !profileShown
                                      && cover == nil && pendingCover == nil && presentedSheet.wrappedValue == nil)
                         .environment(\.directionDetailRoute, route)
@@ -491,7 +496,8 @@ private struct DirectionTabShell: View {
                         .padding(.bottom, route.profilePage == nil ? 0 : max(bottomInset, profilePillClearance))
                         .background { DirectionBackSwipe().allowsHitTesting(false) }
                         .toolbar(.hidden, for: .navigationBar)
-                        .directionScoreDestination(tab == .today && scoreOrigin == route && scoreDay == sourceDay && !reduceMotion && !quiet, route: route, in: scores)
+                        .directionScoreDestination(!reduceMotion && !quiet && (tab == .train ? trainingOrigin == route :
+                            tab == .today && scoreOrigin == route && scoreDay == sourceDay), route: route, in: tab == .train ? trainingSources : scores)
                 }
         }
         .environment(\.directionScoreActivities, train?.data.scoreActivities ?? [])
@@ -503,16 +509,26 @@ private struct DirectionTabShell: View {
         if tab == .today, paths[tab, default: []].isEmpty {
             scoreDay = sourceDay
             scoreOrigin = !quiet && !reduceMotion && fromScore ? route : nil
+        } else if tab == .train, paths[tab, default: []].isEmpty {
+            trainingOrigin = !quiet && !reduceMotion && fromScore ? route : nil
         } else if fromScore {
             return
         } else if route.panoramaSource, let index = paths[tab]?.firstIndex(of: route) {
-            withTransaction(\.disablesAnimations, reduceMotion) { paths[tab] = Array(paths[tab, default: []].prefix(index + 1)) }
+            withTransaction(\.disablesAnimations, reduceMotion) {
+                // An explicit metric link starts a fresh local selection. Back keeps the existing destination.
+                if route.focusMetric != nil { focusReopens[tab, default: [:]][route] = UUID() }
+                paths[tab] = Array(paths[tab, default: []].prefix(index + 1))
+            }
             return
         }
         if route == .profile, let profile {
             profile.wrappedValue = true
         } else if route.isCover {
-            if route == .selectActivity { prepareActivityStart() }
+            if route == .selectActivity {
+                if let resume = train?.resume { resume(); return }
+                prepareActivityStart()
+                workoutStartPresentation = workoutStart == nil ? nil : UUID()
+            }
             presentCover(route)
         } else {
             withTransaction(\.disablesAnimations, reduceMotion) { paths[tab, default: []].append(route) }
@@ -584,10 +600,10 @@ private struct DirectionTabShell: View {
         let refresh = DirectionAppShell.refreshTarget(tab, fuelAvailable: fuelAccess != nil)
         let isVisible = tab == active && paths[tab, default: []].isEmpty && !profileShown
             && cover == nil && pendingCover == nil && presentedSheet.wrappedValue == nil
-        let zoom = DirectionScoreZoom(namespace: scores) { open($0, from: .today, fromScore: true) }
+        let zoom = DirectionScoreZoom(namespace: tab == .train ? trainingSources : scores) { open($0, from: tab, fromScore: true) }
         return pageContent(tab, isVisible: isVisible)
             .environment(\.directionPageVisible, isVisible)
-            .environment(\.directionScoreZoom, tab == .today ? zoom : nil)
+            .environment(\.directionScoreZoom, tab == .today || tab == .train ? zoom : nil)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("DirectionShell")) } action: { geometry.pages[tab] = $0 }
             .directionTabScroll(refresh: refresh)
             .task(id: busy ? loading.run : nil) {
@@ -682,7 +698,12 @@ private struct DirectionTabShell: View {
                     .accessibilityHidden(workoutStartPresentation != nil)
                     .allowsHitTesting(workoutStartPresentation == nil)
                 if let presentation = workoutStartPresentation, let workoutStart {
-                    DirectionWorkoutStart(data: workoutStart, leave: { start in
+                    DirectionWorkoutStart(data: workoutStart, sports: input.catalog?("", nil, false), chooseSport: { id in
+                        leaveActivityPicker { input.choose(id, false) }
+                    }, logActivity: input.catalog?("", nil, true)?.available == true ? {
+                        logsActivity = true
+                        setWorkoutStart(false)
+                    } : nil, dismissStart: { leaveActivityPicker() }, leave: { start in
                         guard cover == .selectActivity, workoutStartPresentation == presentation else { return }
                         leaveActivityPicker(start)
                     }, close: {
@@ -690,6 +711,7 @@ private struct DirectionTabShell: View {
                         setWorkoutStart(false)
                     })
                     // Reopening during the fade must get a fresh start decision and task.
+                    .environment(\.directionPageVisible, true)
                     .id(presentation)
                     .transition(.opacity)
                 }
@@ -711,24 +733,22 @@ private struct DirectionTabShell: View {
     private func trainTab(_ input: DirectionTrainInput) -> some View {
         let updating: DirectionSyncStatus = .liveUpdating(syncedTo: nil)
         return DirectionTabPage(.train, day: input.day, calendar: input.calendar, status: input.status == .loading ? updating : nil) {
+            TrainingHero(data: input.data, running: input.resume != nil).padding(.bottom, 10)
             switch input.status {
             case .loading:
                 DirectionSkeleton(screen: .train, status: updating)
-            case .loaded:
-                DirectionTrain(data: input.data, openEffort: openTrainEffort)
-            case .empty, .failed:
+            case .loaded, .empty:
+                DirectionTrain(data: input.data, includesHero: false, openEffort: openTrainEffort)
+            case .failed:
                 VStack(spacing: DirectionSpacing.cardGap) {
                     if let section = input.data.activitySection { section() }
-                    if input.status == .empty {
-                        DirectionEmptyTrain(data: input.data)
-                    } else {
-                        DirectionEmptyState(title: Text("couldn_t_load_this_page", tableName: "Direction"),
-                                            message: Text("live_sync_error", tableName: "Direction"), icon: .info,
-                                            layout: .error, action: ("try_again", input.retry))
-                    }
+                    DirectionEmptyState(title: Text("couldn_t_load_this_page", tableName: "Direction"),
+                                        message: Text("live_sync_error", tableName: "Direction"), icon: .info,
+                                        layout: .error, action: ("try_again", input.retry))
                 }
             }
         }
+        .trainingWeek(data: input.data)
     }
 
     @ViewBuilder private func screenPage(_ route: DirectionRoute, content: DirectionContent, visible: Bool,
@@ -817,7 +837,7 @@ private struct DirectionTabShell: View {
         } else {
             DirectionTabPage(tab, day: day) {
                 switch tab {
-                case .train: DirectionTrain(data: data.train, openEffort: openTrainEffort)
+                case .train: DirectionTrain(data: data.train, openEffort: openTrainEffort).trainingWeek(data: data.train)
                 case .fuel: DirectionFuel(data: data.fuel)
                 case .health:
                     if state.screen.usesNoDeviceFrames {

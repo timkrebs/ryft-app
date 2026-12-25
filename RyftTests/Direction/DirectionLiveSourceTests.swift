@@ -79,6 +79,7 @@ struct DirectionLiveSourceTests {
             // The preview's presentation only. The live recorder belongs to the host session.
             "DirectionRecordingPage+Recorder.swift": ["previewRecording"],
             // `navigation`: a counter of the screen's own selections, for Replace's late answer (owner round 2).
+            "DirectionLiveRecording.swift": ["transferred"],
             "DirectionLiveWorkout.swift": ["selected", "navigation", "refreshCatalog", "loadingCatalog", "showsEffort", "effort"],
             "DirectionLiveSignIn.swift": ["path", "page", "legal", "attempt"],
             "DirectionLiveGates.swift": ["legal", "addingMethod"],

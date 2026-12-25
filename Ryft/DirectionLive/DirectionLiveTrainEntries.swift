@@ -41,12 +41,14 @@ extension DirectionLiveTrain {
         return items.compactMap { item in
             var destination: DirectionTrainDestination?
             var minutes: Int? = StrainFormat.minutes(item.duration)
+            var sets: Int?
             var waiting = false
             let running = item.isRecording || item.end > now
             switch item.kind {
             case .workout(let id):
                 guard var workout = detail?.workouts.first(where: { $0.id == id }) else { return nil }
                 let linked = summaries.first { $0.id == workout.sessionId || $0.workoutId == id }
+                if linked?.status == .completed { sets = linked?.setCount }
                 waiting = linked?.status == .inProgress
                 // My Day also links a session whose workoutId arrived before the workout's sessionId.
                 workout.sessionId = showsSessions ? (workout.sessionId ?? linked?.id) : nil
@@ -56,6 +58,7 @@ extension DirectionLiveTrain {
                 // A locally finished session still has an in-progress wire status until complete succeeds.
                 waiting = session.status == .inProgress && library.store.session(id: id)?.pendingCompletion == true
                 guard waiting || session.status == .completed else { return nil }
+                sets = session.setCount
                 minutes = session.durationMin
                 if showsSessions && !running { destination = .session(id) }
             case .activity(let id):
@@ -65,6 +68,9 @@ extension DirectionLiveTrain {
             let status = item.start > now ? String(localized: "Pending", locale: locale)
                 : activityStatus(item, running: running, waiting: waiting)
             var row = activity(item, minutes: minutes, status: status)
+            if let sets, sets > 0 {
+                row.measurement = Self.localized("training_sets", locale: locale, sets)
+            }
             row.completed = status == nil
             row.canOpen = destination != nil
             return DirectionTrainEntry(row: row, destination: destination)
@@ -89,12 +95,10 @@ extension DirectionLiveTrain {
         let missing = DirectionUnwiredNotice.localized("train_duration_unavailable", locale: locale)
         let pace = icon == .run ? ActivityFormat.pace(movingSec: item.duration, distanceM: item.distanceM, locale: locale) : nil
         let detail = [time, duration ?? missing, effort, pace, status].compactMap { $0 }.joined(separator: " · ")
-        let title: String
-        if let distance = item.distanceM, distance > 0, icon == .run {
-            title = [item.title, Fmt.distance(meters: distance, locale: locale)].joined(separator: " · ")
-        } else {
-            title = item.title
+        var row = DirectionTrainActivity(id: item.id, title: item.title, detail: detail, icon: icon, strength: strength)
+        if let distance = item.distanceM, distance > 0, distance.isFinite {
+            row.measurement = Fmt.distance(meters: distance, locale: locale)
         }
-        return DirectionTrainActivity(id: item.id, title: title, detail: detail, icon: icon, strength: strength)
+        return row
     }
 }

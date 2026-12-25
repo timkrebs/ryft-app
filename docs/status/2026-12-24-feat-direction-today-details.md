@@ -9,6 +9,7 @@ Branch `feat/direction-today-details` on `feat/direction-day-panorama` (#284)
 - The DEBUG companion pilot uses the selected character, local clock and Train's existing step goal. XP is illustrative. Water entry, failure and undo are preview-only. See docs/API_REQUESTS.md.
 - Compared against the supplied detail references and the prototype in three motion modes. See docs/work/2026-12-24-direction-today-details/ABNAHME.csv. Captures are local, with demo data, outside Git.
 - 369 tests in 36 suites passed, then 57 targeted tests in eight suites on the revised layout and navigation. Checked the five pages on the iPhone 18 Pro simulator, narrow layouts and AX3 in hosted views, and real gestures on the 17e simulator. All nine UI tests and make lint passed.
+- PR #285 review. Reproduced the stale Sleep selection on the iPhone 18 Pro simulator at `c747c15c`. Explicit links to a focus metric already on the stack now renew only that destination in its tab. Ordinary Back keeps the local selection. The new UI regression and 14 tests across DirectionNightAndFocusDetailTests and DirectionMotionATests passed. The existing linked-details UI test initially timed out reopening Recovery, then passed in isolation on the same simulator and binary.
 
 ### Open
 

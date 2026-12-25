@@ -18,11 +18,12 @@ struct DirectionScoreSource<Content: View>: View {
     @AccessibilityFocusState private var focused: Bool
     @State private var returning = false
     let route: DirectionRoute
+    var trainingSource = false
     var fallback: (() -> Void)? = nil
     @ViewBuilder let content: (@escaping () -> Void) -> Content
 
     var body: some View {
-        if let zoom, !backdrop, route.panoramaSource {
+        if let zoom, !backdrop, route.panoramaSource || (trainingSource && route == .trainLoad) {
             content { returning = true; zoom.activate(route) }
                 .matchedTransitionSource(id: route, in: zoom.namespace)
                 .accessibilityFocused($focused)
