@@ -17,6 +17,7 @@ extension View {
 /// The three journal roots share this layout in the scroll view and behind the glass.
 struct DirectionTabPage<Content: View>: View {
     private let status: DirectionSyncStatus?
+    @Environment(\.trainingWeekOpen) private var showWeek
     @Environment(\.healthNavigation) private var navigation
     private let tab: DirectionTab
     @Environment(\.directionSyncHeader) private var syncHeader
@@ -92,7 +93,17 @@ struct DirectionTabPage<Content: View>: View {
             }
                 .padding(.top, DirectionTodayMetrics.headerGap)
                 .frame(minHeight: DirectionTodayMetrics.dateHeight, alignment: .topLeading)
-            tab.label.directionText(.titleScreen).accessibilityAddTraits(.isHeader).directionRefreshAccessibilityAction()
+            HStack {
+                tab.label.directionText(.titleScreen).accessibilityAddTraits(.isHeader).directionRefreshAccessibilityAction()
+                if tab == .train, let showWeek {
+                    Spacer()
+                    Button { showWeek(.minutes) } label: {
+                        DirectionIconView(.calendar, size: 20).frame(width: 44, height: 44).background(DirectionColor.pure, in: Circle())
+                    }
+                    .accessibilityLabel(Text("train_weekly_active_time", tableName: "Direction"))
+                    .accessibilityIdentifier("direction.train.calendar")
+                }
+            }
         }
         .padding(.leading, DirectionTodayMetrics.titleInset)
         .frame(minHeight: DirectionTodayMetrics.headerHeight, alignment: .topLeading)

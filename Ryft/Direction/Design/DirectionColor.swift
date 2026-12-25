@@ -50,6 +50,8 @@ enum DirectionColor {
     static let nightFooter = color(hex: 0xEFEFFF)
     static let nightLit = color(hex: 0xC5B6FF)
     static let nightUnlit = color(hex: 0x69658E)
+    static let trainingLavender = color(hex: 0xB39EFE)
+    static let trainingGreen = color(hex: 0xC3FA48)
     static let scoreSurface = color(hex: 0x141819)
     static let scoreSecondary = color(hex: 0xD8DCDD)
     static let scoreTrack = color(hex: 0x454A4B)
@@ -78,4 +80,30 @@ enum DirectionColor {
             opacity: 1
         )
     }
+}
+
+// Nutrition instruments and orchard illustration.
+extension DirectionColor {
+    static let fuelGreen = color(hex: 0xBCF64C)
+    static let fuelWater = color(hex: 0xB4A1FF)
+    static let fuelFat = color(hex: 0xFFAD73)
+    static let fuelSky = [color(hex: 0xFFF1CE), color(hex: 0xFFDCB6)]
+    static let fuelSun = color(hex: 0xFFFBD3)
+    static let fuelCloud = color(hex: 0xFFF9EF)
+    static let fuelHills = color(hex: 0xEBAF84)
+    static let fuelField = color(hex: 0xC6CE84)
+    static let fuelGrass = color(hex: 0x859F63)
+    static let fuelMeadow = color(hex: 0x435A39)
+    static let fuelBranch = color(hex: 0x424739)
+    static let fuelCrown = color(hex: 0x526F49)
+    static let fuelFruit = color(hex: 0xFF9364)
+    static let fuelBlanket = color(hex: 0xEFF3A2)
+    static let fuelStripe = color(hex: 0xEF9A63)
+    static let fuelBerry = color(hex: 0xF58879)
+    static let fuelLeaf = color(hex: 0x95D967)
+    static let fuelOats = color(hex: 0xFFDC98)
+    static let fuelBreakfast = color(hex: 0xEDE8FF)
+    static let fuelLunch = color(hex: 0xE8FBB5)
+    static let fuelDinner = color(hex: 0xFFEBCF)
+    static let fuelSnack = color(hex: 0xFFE1D8)
 }

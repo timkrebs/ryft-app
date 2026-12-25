@@ -30,7 +30,7 @@ struct DirectionRecordingPage: View {
                         DirectionRecordingRoute(trace: input.trace)
                     }
                 } else {
-                    DirectionRecordingClock(seconds: 0, paused: false)
+                    TrainingTimerScene(input: input, seconds: 0, paused: false)
                     if let showsLiveActivity = input.showsLiveActivity {
                         liveActivityOption(showsLiveActivity)
                     }
@@ -104,11 +104,14 @@ struct DirectionRecordingPage: View {
             .directionText(.button)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, started ? 0 : DirectionHeight.hitArea)
+            .padding(.horizontal, DirectionHeight.hitArea)
             .frame(maxWidth: .infinity, minHeight: DirectionHeight.hitArea)
             .accessibilityAddTraits(.isHeader)
             .overlay(alignment: .leading) {
-                if !started {
+                if started, let minimize = input.minimize {
+                    DirectionCircleButton(.left, label: "training_minimize", backdrop: DirectionColor.pure, action: minimize)
+                        .accessibilityIdentifier("direction.recording.minimize")
+                } else if !started {
                     DirectionCircleButton(closeLabel: "close") {
                         if input.startedAt() == nil { input.close() }
                     }
@@ -122,18 +125,18 @@ struct DirectionRecordingPage: View {
             let layout = size >= .xxLarge ? AnyLayout(VStackLayout(spacing: DirectionSpacing.cardGap))
                 : AnyLayout(HStackLayout(spacing: DirectionSpacing.controlPadding))
             layout {
-                DirectionSecondaryButton(paused ? "workout_resume" : "workout_pause") {
-                    guard reviewTime == nil, paused == input.paused() else { return }
-                    if paused { input.resume(.now) } else { input.pause(.now) }
-                }
-                .accessibilityIdentifier(paused ? "direction.recording.resume" : "direction.recording.pause")
-                DirectionPrimaryButton("workout_finish_short") {
+                DirectionSecondaryButton("workout_finish_short") {
                     guard reviewTime == nil, input.startedAt() != nil else { return }
                     let time = Date.now
                     if !input.paused() { input.pause(time) }
                     showReview(at: time)
                 }
                 .accessibilityIdentifier("direction.recording.finish")
+                DirectionPrimaryButton(paused ? "workout_resume" : "workout_pause") {
+                    guard reviewTime == nil, paused == input.paused() else { return }
+                    if paused { input.resume(.now) } else { input.pause(.now) }
+                }
+                .accessibilityIdentifier(paused ? "direction.recording.resume" : "direction.recording.pause")
             }
         } else if input.hasGPS {
             VStack(spacing: DirectionSpacing.cardGap) {
@@ -171,7 +174,7 @@ private struct DirectionRecordingFace: View {
 
     @ViewBuilder private func readings(at date: Date) -> some View {
         if let reading = input.reading(date) {
-            DirectionRecordingClock(seconds: reading.seconds, paused: paused)
+            TrainingTimerScene(input: input, seconds: reading.seconds, paused: paused)
             if let key = reading.signal.message {
                 let message = DirectionDetailFormat.text(key, locale: locale)
                 Text(String(message))
@@ -194,18 +197,30 @@ private struct DirectionRecordingFace: View {
                         .accessibilityIdentifier("direction.recording.rate")
                 }
             }
+            TrainingHeartRate(samples: [])
         }
     }
 
     private func metric(_ key: LocalizedStringKey, icon: DirectionIcon, value: DirectionRecordingReading.Metric?) -> some View {
-        DirectionMetricTile(key, icon: icon, value: value?.value ?? "—", unit: value?.unit ?? "", delta: "", state: nil)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(key, tableName: "Direction").directionText(.labelStrong)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(String(value?.value ?? "—")).directionText(.scoreM).monospacedDigit()
+                Text(String(value?.unit ?? "")).directionText(.labelStrong)
+            }
+            .foregroundStyle(icon == .gauge ? DirectionColor.pure : DirectionColor.trainingGreen)
+            .lineLimit(1).minimumScaleFactor(0.5)
+        }
+        .padding(16).frame(maxWidth: .infinity, minHeight: 103, alignment: .leading)
+        .foregroundStyle(DirectionColor.pure)
+        .background(DirectionColor.scoreSurface, in: RoundedRectangle(cornerRadius: 23))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(key, tableName: "Direction"))
             .accessibilityValue(value.map { Text(String($0.spoken)) } ?? Text("live_not_available", tableName: "Direction"))
     }
 }
 
-private struct DirectionRecordingClock: View {
+struct DirectionRecordingClock: View {
     let seconds: Double
     let paused: Bool
     @Environment(\.locale) private var locale
@@ -247,9 +262,9 @@ private struct DirectionRecordingFinish: View {
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityFocused($failureFocused)
                 if let result = input.reading(requestedAt) {
-                    let duration = Duration.seconds(Int(result.seconds)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide).locale(locale))
-                    let summary = [duration, result.length(locale)?.spoken].compactMap { $0 }.joined(separator: " · ")
-                    Text(String(summary)).directionText(.label).multilineTextAlignment(.center)
+                    TrainingTimerScene(input: input, seconds: result.seconds, paused: true, review: true)
+                    let metrics = [result.length(locale)?.spoken, result.rate(speed: input.usesSpeed, locale: locale)?.spoken]
+                    Text(String(metrics.compactMap { $0 }.joined(separator: " · "))).directionText(.label).multilineTextAlignment(.center)
                 }
                 DirectionPrimaryButton(failed ? "workout_try_again" : "workout_finish") {
                     review.confirm(input, at: requestedAt)

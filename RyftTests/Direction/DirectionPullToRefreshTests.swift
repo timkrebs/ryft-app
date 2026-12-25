@@ -56,6 +56,30 @@ struct DirectionPullToRefreshTests {
         }
     }
 
+    @Test func fuelPullAndTitleRefreshUseTheSameLiveTarget() async throws {
+        #expect(DirectionAppShell.refreshTarget(.fuel, fuelAvailable: false) == nil)
+        let target = try #require(DirectionAppShell.refreshTarget(.fuel, fuelAvailable: true))
+        let recorder = Recorder()
+        let page = DirectionFuelHome(data: .orchardPreview, actions: FuelHomeActions())
+            .directionTabScroll(refresh: target)
+            .environment(\.directionRefresh, { page, source, started in
+                #expect(page == .fuel)
+                recorder.sources.append(source)
+                started()
+            })
+            .environment(\.locale, Locale(identifier: "en"))
+            .directionPresented()
+        try await HostedWindow.run(width: 375, height: 840, page) { window in
+            try await window.wait("Fuel refresh control") { window.pageScrollView()?.refreshControl != nil }
+            let control = try #require(window.pageScrollView()?.refreshControl)
+            control.sendActions(for: .valueChanged)
+            try await window.wait("Fuel pulled") { recorder.sources == [.pull] && !control.isRefreshing }
+            let header = try #require(window.nodes().first { $0.traits.contains(.header) && $0.actionNames.contains("Refresh") })
+            #expect(header.perform(action: "Refresh"))
+            try await window.wait("Fuel refreshed from title") { recorder.sources == [.pull, .accessibility] }
+        }
+    }
+
     @Test func todayInstallsTheSystemRefreshControl() async throws {
         try await HostedWindow.run(width: 393, height: 852, Page()) { window in
             try await window.wait("Today scroll view") { window.pageScrollView() != nil }

@@ -3,6 +3,7 @@ import SwiftUI
 /// The only boundary between the recording screen and the app's in-memory recorder.
 extension DirectionRecordingPage {
     init(recorder: ActivityRouteRecorder, sport: Sport, showsLiveActivity: Binding<Bool>? = nil,
+         minimize: (() -> Void)? = nil, canControl: @escaping () -> Bool = { true },
          save: @escaping (Date, TrackSnapshot, Bool) -> Bool, close: @escaping () -> Void) {
         self.init(input: DirectionRecordingInput(
             title: { locale in
@@ -25,18 +26,24 @@ extension DirectionRecordingPage {
                 guard recorder.sport == sport else { return nil }
                 return DirectionRecordingTrace(recorder.route, latitude: \.latitude, longitude: \.longitude)
             },
-            start: { gps, date in recorder.start(sport, gps: gps && sport.hasGPS, at: date) },
-            pause: { date in if recorder.sport == sport { recorder.pause(at: date) } },
-            resume: { date in if recorder.sport == sport { recorder.resume(at: date) } },
-            finish: { date in if recorder.sport == sport { recorder.finish(at: date) } },
+            start: { gps, date in
+                guard canControl(), recorder.startedAt == nil else { return }
+                recorder.start(sport, gps: gps && sport.hasGPS, at: date)
+            },
+            pause: { date in if canControl(), recorder.sport == sport { recorder.pause(at: date) } },
+            resume: { date in if canControl(), recorder.sport == sport { recorder.resume(at: date) } },
+            finish: { date in if canControl(), recorder.sport == sport { recorder.finish(at: date) } },
             save: { date in
-                guard recorder.sport == sport, let start = recorder.startedAt,
+                guard canControl(), recorder.sport == sport, let start = recorder.startedAt,
                       let snapshot = recorder.snapshot(at: date), snapshot.state == .finished else { return false }
                 // The recorder bounds control times against the most recent fix, including after clock changes.
                 let end = date.timeIntervalSince(start) == snapshot.elapsedSec ? date : start.addingTimeInterval(snapshot.elapsedSec)
                 return save(end, snapshot, Self.measured(recorder, snapshot: snapshot))
             },
-            close: close
+            close: { if canControl() { close() } },
+            minimize: minimize,
+            walking: sport == .walking || sport == .hiking,
+            mobility: sport == .mobility || sport == .yoga || sport == .pilates
         ))
     }
 

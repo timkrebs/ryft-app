@@ -17,6 +17,9 @@ struct DirectionRecordingInput {
     let finish: (Date) -> Void
     let save: (Date) -> Bool
     let close: () -> Void
+    var minimize: (() -> Void)?
+    var walking = false
+    var mobility = false
 }
 
 struct DirectionRecordingReading {

@@ -129,10 +129,13 @@ final class TrainLibrary {
     // MARK: refresh
 
     /// Repeating a workout needs only the exercise catalog. Leave the Plans page's reads and error alone.
-    func refreshExercises(userInitiated: Bool) async {
+    @discardableResult
+    func refreshExercises(userInitiated: Bool) async -> Bool {
         let client = client()
         let result = await fetch("exercises", from: client, userInitiated: userInitiated) { try await $0.exercises() }
-        if case .answer(let list) = result { cacheExercises(list, from: client) }
+        guard case .answer(let list) = result else { return false }
+        cacheExercises(list, from: client)
+        return true
     }
 
     private func cacheExercises(_ list: [Exercise], from client: Client) {

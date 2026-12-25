@@ -151,10 +151,20 @@ private struct DirectionLiveShell: View {
         })
         let trainAdapter = DirectionLiveTrain(reads: reads, strain: screens.strain, library: train.library)
         let recordingAccess = trainAdapter.isCurrent ? DirectionRecordingAccess(env: env, train: train, onboarding: screens.onboarding) : nil
-        let picker = trainPages(trainAdapter, recordingAccess: recordingAccess)
+        let recordingPill = activity.pill(locale: locale)
+        let picker = trainPages(trainAdapter, recordingAccess: recordingAccess, recordingPill: recordingPill)
+        var startInput = workoutStart
+        startInput.liveSports = recordingAccess != nil
         let pending: Set<DirectionLoadingScreen> = picker.status == .loading ? [.train, .trainLoad] : []
         let loading = DirectionLoading(run: 0, pending: pending, animatesPlaceholders: !pending.isEmpty, repeatsShimmer: true)
         var comingSoon: Set<DirectionComingSoonArea> = [.fuel, .nutrition, .plus]
+        let fuelAvailable = env.showsNutritionTab && !env.isDemo && env.auth.accountID != nil
+            && env.auth.isSignedIn && !env.auth.isRestoring && !env.auth.isLeaving && !env.auth.isDeletingAccount
+        if fuelAvailable { comingSoon.remove(.fuel) }
+        let fuelAccess = fuelAvailable ? DirectionFuelAccess(meals: env.flags.nutritionAccess != .unavailable,
+                                                              water: screens.hydration.canLogFromDiary) { visible, request in
+            AnyView(DirectionLiveFuelHost(visible: visible, request: request, refresh: refresh.fuel).padding(.horizontal, 14))
+        } : nil
         // Garmin's direct connection follows its rollout (`connect.garmin`) for this account; off, it stays Coming soon.
         if !DirectionLiveDirectConnection.isEnabled(in: env) { comingSoon.insert(.garmin) }
         if age?.visibility != .available { comingSoon.insert(.ryftAge) }
@@ -173,15 +183,14 @@ private struct DirectionLiveShell: View {
         let showsWhatsNew = env.directionWhatsNew.shouldShow() && showsToday && !state.showsProfile
         let shellState = DirectionShellState(screen: screen, loading: loading, busySecondsRemaining: inputs.busySeconds,
                                              showsAnnouncement: false, showsWhatsNew: showsWhatsNew, generation: 0, comingSoon: comingSoon)
-        let runningWorkout = DirectionLiveWorkout.pill(train: train, owner: owner, env: env, locale: locale)
+        let runningWorkout = recordingPill ?? DirectionLiveWorkout.pill(train: train, owner: owner, env: env, locale: locale)
         let shell = DirectionAppShell(unwired: inputs.content, state: shellState, sheet: $sheet,
                                       selection: Binding(get: {
                                           onFuel ? .fuel : DirectionTab(appTab: state.selectedTab)
                                       }, set: select),
                                       profile: Binding(get: { state.showsProfile || state.selectedTab == .profile }, set: showProfile),
                                       actions: actions, liveProfile: profileInput, measurements: measurements, train: picker,
-                                      // With recording on, Quick Add opens the sport picker first. Strength still opens its start sheet.
-                                      workoutStart: recordingAccess == nil && env.flags.isOn(.trainEnabled) ? workoutStart : nil,
+                                      workoutStart: env.flags.isOn(.trainEnabled) && activity.minimized == nil ? startInput : nil,
                                       runningWorkout: runningWorkout)
         let refreshPage = refreshAction(owner: owner, reads: reads, trainAdapter: trainAdapter)
         // The banner's retry is a tap, not a pull: no spinner stands in for its "Updating", so the banner keeps it.
@@ -191,12 +200,13 @@ private struct DirectionLiveShell: View {
         let checkInRead = entries.statusReadID(owner: owner, hasTracker: hasTracker, today: screens.today, day: reads.key,
                                               online: connectivity.isOnline)
         let content = shell
+            .environment(\.directionFuelAccess, fuelAccess)
             #if DEBUG
             .environment(\.companionDay, CompanionDayContext(
                 interrupted: !owner.demo || updating || state.repository.latestScore(reads.key)?.energyPartialDay == true,
                 workout: runningWorkout, loadAvailable: trainAdapter.isCurrent, bedtimeAvailable: true,
                 movement: CompanionDetailGoals(steps: trainAdapter.isCurrent ? picker.data.steps : nil, target: picker.data.stepGoal)))
-            .environment(\.companionSample, owner.demo && ProcessInfo.processInfo.arguments.contains("-RyftCompanions") ? $demoCompanion : nil)
+
             #endif
             .onPreferenceChange(DirectionTodayTrainLoadMounted.self) { todayTrainLoadMounted = $0 }
             .onChange(of: state.selectedTab) { _, _ in fuelNavigationRevision = nil }
@@ -289,6 +299,11 @@ private struct DirectionLiveShell: View {
                 if presenting { sheet = nil }
             }
         return appPresentations(content)
+            #if DEBUG
+            .environment(\.companionSample, owner.demo && ProcessInfo.processInfo.arguments.contains("-RyftCompanions") ? $demoCompanion : nil)
+            .preference(key: TrainingDemoChoice.self, value: owner.demo && ProcessInfo.processInfo.arguments.contains("-RyftCompanions")
+                        ? TrainingDemoChoice.Selection(owner: owner, sample: demoCompanion) : nil)
+            #endif
             .onChange(of: sheet != nil || activity.isPresented || train.showsStart || (showsWhatsNew && profileInput.releaseNotes != nil),
                       initial: true) { _, presenting in
                 if presenting { launchInterrupt(.presentation) }
@@ -312,12 +327,14 @@ private struct DirectionLiveShell: View {
                 DirectionWorkoutStart(data: workoutStart, close: { train.showsStart = false })
                     .directionPresented().presentedRoot()
             }
-            .sheet(item: $activity.manual) { model in
+            .sheet(item: $activity.manual, onDismiss: { activity.manualDismissed() }) { model in
                 DirectionAddActivity { model.form(locale: locale) }
                     .directionPresented().presentedRoot()
             }
             .fullScreenCover(item: $activity.recording) { session in
-                DirectionRecordingHost(session: session, presented: $activity.recording)
+                DirectionRecordingHost(session: session, presented: $activity.recording, minimize: { activity.minimize(session) })
+                    .environment(\.directionPageVisible, true)
+                    .trainingCompanionSelection()
                     .directionPresented().presentedRoot()
             }
             .hydrationScanSurface()
@@ -359,11 +376,15 @@ private struct DirectionLiveShell: View {
         let binding = AccountBinding(env)
         return DirectionLiveWorkoutStart(coordinator: train, locale: locale, now: env.clock.now(), calendar: state.pickerDayBoundary.phoneCalendar) {
             binding.isCurrent(in: env) && !env.auth.isLeaving && !env.auth.isDeletingAccount && env.flags.isOn(.trainEnabled)
+                && activity.minimized == nil && activity.recording == nil
         }.data
     }
 
-    private func trainPages(_ adapter: DirectionLiveTrain, recordingAccess: DirectionRecordingAccess?) -> DirectionTrainInput {
-        let resume: (() -> Void)? = if train.active != nil {
+    private func trainPages(_ adapter: DirectionLiveTrain, recordingAccess: DirectionRecordingAccess?,
+                            recordingPill: DirectionWorkoutPill.Input?) -> DirectionTrainInput {
+        let resume: (() -> Void)? = if let recordingPill {
+            recordingPill.resume
+        } else if train.active != nil {
             { if adapter.isCurrent { train.resume() } }
         } else { nil }
         return adapter.pages(readState: trainReads, catalog: { query, filter, log in
@@ -375,6 +396,10 @@ private struct DirectionLiveShell: View {
                                               locale: locale, sports: sports)
         }, choose: { id, log in
             guard adapter.isCurrent, !activity.isPresented, let sport = Sport(rawValue: id) else { return }
+            if !log, let current = activity.minimized {
+                activity.restore(current.id)
+                return
+            }
             if sport == .strength, !log, env.flags.isOn(.trainEnabled) {
                 train.refreshActive()
                 if train.active != nil {
@@ -390,11 +415,21 @@ private struct DirectionLiveShell: View {
                 // workout started in the meantime, without falling through to manual logging.
                 train.refreshActive()
                 guard let session = DirectionLiveRecording(sport: sport, access: recordingAccess) else { return }
-                withTransaction(\.disablesAnimations, recordingMotion.reduceMotion) { activity.recording = session }
+                withTransaction(\.disablesAnimations, recordingMotion.reduceMotion) { activity.present(session, train: train) }
             } else if screens.myDay.isEnabled, screens.myDay.canAdd(on: adapter.reads.day) {
                 let model = screens.myDay.addActivityModel(on: adapter.reads.day)
                 model.sport = sport
-                activity.manual = DirectionLiveActivity(model: model, env: env) { await train.quickStart(.auto) }
+                let slot = activity
+                let coordinator = train
+                let minimizedID = slot.minimized?.id
+                slot.manual = DirectionLiveActivity(model: model, env: env) { [weak slot] in
+                    guard let slot else { return }
+                    if let minimizedID {
+                        slot.restoreAfterManual(minimizedID)
+                    } else if slot.minimized == nil && slot.recording == nil {
+                        await coordinator.quickStart(.auto)
+                    }
+                }
             }
         }, resume: resume, retry: { if adapter.isCurrent { trainRetry += 1 } })
     }
@@ -429,11 +464,16 @@ private struct DirectionLiveShell: View {
 
     private func refreshAction(owner: AccountBinding, reads: DirectionLiveMeasurements, trainAdapter: DirectionLiveTrain) -> DirectionRefreshAction {
         { target, source, started in
-            guard state.hasDataSource else { return }
-            await refresh.run(in: env, owner: owner, source: source, target: target, sync: { await screens.pullToRefresh() }, read: {
+            let diary = target == .fuel ? refresh.fuel.action() : nil
+            guard target == .fuel ? diary != nil : state.hasDataSource else { return }
+            await refresh.run(in: env, owner: owner, source: source, target: target, sync: {
+                if target != .fuel { await screens.pullToRefresh() }
+            }, read: {
                 switch target {
                 case .today, .recovery, .sleep, .effort:
                     _ = try? await state.dayDetail(for: reads.day)
+                case .fuel:
+                    await diary?()
                 case .health:
                     await loadHealth(userInitiated: true)
                 case .train:
