@@ -105,7 +105,7 @@ final class FirstReviewStore {
 
     func current(_ binding: AccountBinding) -> ReviewData? { owner == binding ? data : nil }
 
-    func prepare(_ binding: AccountBinding, env: AppEnvironment, trail: TrailSnapshot?, zone: TimeZone, online: Bool) async {
+    func capture(_ binding: AccountBinding, env: AppEnvironment, trail: TrailSnapshot?, zone: TimeZone) {
         guard valid(binding, env), let account = binding.account else { return }
         if owner != binding { forget(); owner = binding }
         if record == nil {
@@ -118,13 +118,16 @@ final class FirstReviewStore {
             }
             data = record?.model(kind: trail?.companion)
         }
-        guard let record else { return }
+    }
+
+    func prepare(_ binding: AccountBinding, env: AppEnvironment, online: Bool, scoring: Bool) async {
+        guard owner == binding, let record, valid(binding, env) else { return }
         if !online {
             attempted = false
             data?.asOf = record.fetched
             return
         }
-        guard trail?.phase != .analyzing, !attempted else { return }
+        guard !scoring, !attempted else { return }
         attempted = true
         await load(Set(ReviewMetric.allCases), binding: binding, env: env, manual: false)
     }

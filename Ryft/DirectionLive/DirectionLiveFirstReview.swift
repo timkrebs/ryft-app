@@ -10,10 +10,15 @@ struct DirectionLiveFirstReview: ViewModifier {
     @Environment(ScreenModels.self) private var screens
     @Environment(ConnectivityMonitor.self) private var connectivity
 
-    private struct Key: Equatable {
+    private struct CaptureKey: Equatable {
+        let eligible: Bool
+        let phase: TrailSnapshot.Phase?
+    }
+
+    struct LoadKey: Equatable {
         let eligible: Bool
         let online: Bool
-        let initial: Bool
+        let hasWindow: Bool
         let scoring: Bool
     }
 
@@ -30,8 +35,8 @@ struct DirectionLiveFirstReview: ViewModifier {
         let env = state.env
         let owner = AccountBinding(env)
         let model = screens.firstReview
-        let key = Key(eligible: allowed(owner), online: connectivity.isOnline, initial: trail?.complete == true,
-                      scoring: trail?.phase == .analyzing)
+        let key = LoadKey(eligible: allowed(owner), online: connectivity.isOnline, hasWindow: model.current(owner) != nil,
+                          scoring: trail.map { !$0.complete } ?? false)
         let review = model.current(owner).flatMap { snapshot -> ReviewPresentation? in
             guard key.eligible, !key.scoring else { return nil }
             var value = snapshot
@@ -47,9 +52,14 @@ struct DirectionLiveFirstReview: ViewModifier {
             })
         }
         content.modifier(ReviewHost(review: review, today: today))
+            .onChange(of: CaptureKey(eligible: key.eligible, phase: trail?.phase), initial: true) { _, change in
+                guard change.eligible else { model.forget(); return }
+                model.capture(owner, env: env, trail: trail, zone: state.pickerDayBoundary.phoneCalendar.timeZone)
+            }
+            // The import card can disappear while dated reads are in flight. Its lifetime does not own those reads.
             .task(id: key) {
-                guard key.eligible else { model.forget(); return }
-                await model.prepare(owner, env: env, trail: trail, zone: state.pickerDayBoundary.phoneCalendar.timeZone, online: key.online)
+                guard key.eligible, key.hasWindow else { return }
+                await model.prepare(owner, env: env, online: key.online, scoring: key.scoring)
             }
     }
 }

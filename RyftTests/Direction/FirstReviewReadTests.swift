@@ -44,13 +44,20 @@ struct FirstReviewReadTests {
         var engine = SyncEngineState()
         engine.backfillDone = true
         let trail = DirectionLiveTrail.snapshot(engine: engine, facts: .init(), now: now, calendar: calendar, companion: .pli)
-        await store.prepare(owner, env: rig.env, trail: nil, zone: zone, online: false)
+        store.capture(owner, env: rig.env, trail: nil, zone: zone)
         #expect(store.current(owner) == nil)
-        await store.prepare(owner, env: rig.env, trail: trail, zone: zone, online: false)
+        store.capture(owner, env: rig.env, trail: trail, zone: zone)
         let initial = try #require(store.current(owner))
+        func key() -> DirectionLiveFirstReview.LoadKey {
+            .init(eligible: true, online: true, hasWindow: store.current(owner) != nil, scoring: false)
+        }
+        let loading = key()
+        store.capture(owner, env: rig.env, trail: nil, zone: .gmt)
+        #expect(key() == loading && store.current(owner) == initial)
         #expect(initial.trail.companion == .pli && initial.workouts == nil && initial.highlight == nil)
         store.forget()
-        await store.prepare(owner, env: rig.env, trail: nil, zone: .gmt, online: false)
+        store.capture(owner, env: rig.env, trail: nil, zone: .gmt)
+        await store.prepare(owner, env: rig.env, online: false, scoring: false)
         let resumed = try #require(store.current(owner))
         #expect(initial.dates == resumed.dates && resumed.zone == zone && resumed.trail.companion == nil)
         let other = DirectionLiveHostedTests.Rig(signedIn: false)

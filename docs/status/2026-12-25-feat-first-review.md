@@ -20,3 +20,7 @@ Branch `feat/first-review` on `feat/first-import` (PR #300, 7078779c).
 ## Blocked on owner
 
 - On iPhone, verify actual HealthKit completion, permissions, a later daily sync, interruption and account changes during reads. Check VoiceOver announcements, system Reduce Motion and remaining Dynamic Type sizes. The local simulator used fixtures.
+
+## Review follow-up
+
+- Capturing a completed import and loading its dated reads now have separate lifetimes. Dismissing the import leaves the request identity unchanged. 22 local tests passed across five suites.
