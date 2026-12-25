@@ -7,6 +7,88 @@ final class DirectionActivityPresentation {
     var manual: DirectionLiveActivity?
     var recording: DirectionLiveRecording?
     var isPresented: Bool { manual != nil || recording != nil }
+    private(set) var minimized: DirectionLiveRecording?
+    @ObservationIgnored private var accessWatch: ObservationWatch?
+    @ObservationIgnored private var afterManual: UUID?
+
+    func present(_ session: DirectionLiveRecording, train: TrainCoordinator) {
+        guard !isPresented, minimized == nil, session.isCurrent else { return }
+        recording = session
+        train.resumeRecording = { [weak self, weak session] in
+            guard let self, let session, session.isCurrent else { return false }
+            if self.recording === session { return true }
+            guard self.minimized === session else { return false }
+            self.restoreAfterManual(session.id)
+            return true
+        }
+        train.endRecording = { [weak self, weak session] in
+            guard let session else { return }
+            if self?.minimized === session {
+                self?.dropMinimized()
+            } else {
+                session.close()
+                if self?.recording === session { self?.recording = nil }
+            }
+        }
+    }
+
+    /// Transfer the recorder, including its GPS subscription and Live Activity. No new start or resume event.
+    func minimize(_ session: DirectionLiveRecording) -> Bool {
+        guard recording === session, minimized == nil, session.isCurrent, session.recorder.startedAt != nil,
+              let snapshot = session.recorder.snapshot(at: .now), snapshot.state != .finished else { return false }
+        minimized = session
+        recording = nil
+        // The cover no longer observes consent and account changes. Watch even while another sheet is above the tabs.
+        accessWatch = ObservationWatch(read: { [weak session] in
+            _ = session?.isCurrent
+        }, changed: { [weak self, weak session] in
+            guard let self, let session, self.minimized === session, !session.isCurrent else { return }
+            self.dropMinimized()
+        })
+        return true
+    }
+
+    private func dropMinimized() {
+        accessWatch = nil
+        afterManual = nil
+        minimized?.close()
+        minimized = nil
+    }
+
+    func restore(_ id: UUID) {
+        guard let session = minimized, session.id == id, !isPresented else { return }
+        guard session.isCurrent else {
+            dropMinimized()
+            return
+        }
+        accessWatch = nil
+        afterManual = nil
+        minimized = nil
+        recording = session
+    }
+
+    func restoreAfterManual(_ id: UUID) {
+        guard minimized?.id == id else { return }
+        if manual != nil { afterManual = id } else { restore(id) }
+    }
+
+    func manualDismissed() {
+        guard let id = afterManual else { return }
+        afterManual = nil
+        restore(id)
+    }
+
+    func pill(locale: Locale, now: @escaping () -> Date = { .now }) -> DirectionWorkoutPill.Input? {
+        guard let session = minimized, session.isCurrent, let start = session.recorder.startedAt else { return nil }
+        let name = DirectionLiveTrain.activity(session.sport, locale: locale, changingSport: true).formattedTitle ?? session.sport.name
+        let title = session.recorder.paused ? DirectionDetailFormat.text("workout_paused", locale: locale) + " · " + name : name
+        let id = session.id
+        // The existing pill subtracts startedAt. Project active seconds onto that origin to exclude every pause.
+        return .init(title: title, startedAt: start, now: { [weak session] in
+            guard let session, session.isCurrent else { return start }
+            return start.addingTimeInterval(session.recorder.snapshot(at: now())?.movingSec ?? 0)
+        }, resume: { [weak self] in self?.restore(id) })
+    }
 }
 
 /// Capture the grant as well as the login generation. A delayed picker callback or a re-grant
@@ -60,7 +142,7 @@ struct DirectionRecordingAccess {
     }
 }
 
-/// One full-screen presentation, from choosing the sport until dismissal. The page alone
+/// One recording across full-screen and minimized presentations. The page alone
 /// starts and finishes the recorder. Only its frozen totals go through the local store.
 @MainActor
 @Observable
@@ -171,18 +253,22 @@ struct DirectionRecordingHost: View {
     @Binding var presented: DirectionLiveRecording?
     @Environment(\.locale) private var locale
     private var motion = DirectionInteractionMotion()
+    private let minimize: (() -> Bool)?
+    @State private var transferred = false
 
-    init(session: DirectionLiveRecording, presented: Binding<DirectionLiveRecording?>) {
+    init(session: DirectionLiveRecording, presented: Binding<DirectionLiveRecording?>, minimize: (() -> Bool)? = nil) {
+        self.minimize = minimize
         self.session = session
         _presented = presented
     }
 
     var body: some View {
-        let current = presented === session && session.isCurrent
+        let current = canControl()
         ZStack {
             if current {
                 DirectionRecordingPage(recorder: session.recorder, sport: session.sport,
                                        showsLiveActivity: session.canShowLiveActivity ? Bindable(session).showsLiveActivity : nil,
+                                       minimize: minimize == nil ? nil : minimizeRecording, canControl: canControl,
                                        save: { end, snapshot, gps in
                     guard presented === session else { return false }
                     return session.save(endedAt: end, snapshot: snapshot, gps: gps)
@@ -209,10 +295,23 @@ struct DirectionRecordingHost: View {
         .onChange(of: current, initial: true) { _, valid in
             if !valid { close() }
         }
-        .onDisappear { session.close() }
+        .onDisappear { if !transferred { session.close() } }
+    }
+
+    private func canControl() -> Bool {
+        !transferred && presented === session && session.isCurrent
+    }
+
+    private func minimizeRecording() {
+        guard canControl(), let minimize else { return }
+        withTransaction(\.disablesAnimations, motion.reduceMotion) {
+            transferred = true
+            if !minimize() { transferred = false }
+        }
     }
 
     private func close() {
+        guard !transferred else { return }
         session.close()
         guard presented === session else { return }
         withTransaction(\.disablesAnimations, motion.reduceMotion) { presented = nil }

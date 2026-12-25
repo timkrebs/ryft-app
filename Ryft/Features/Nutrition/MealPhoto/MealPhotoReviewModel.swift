@@ -132,7 +132,7 @@ final class MealPhotoReviewModel {
             amount = nil
         }
 
-        fileprivate var validSelection: NutritionMealSelection? {
+        var validSelection: NutritionMealSelection? {
             guard let foodID, let amount, amount.foodId == foodID, let quantity = amount.quantity, let unit = amount.unit,
                   NutritionCatalogSelection(portionId: amount.portionId, quantity: quantity, unit: unit).isSupported
             else { return nil }
@@ -175,6 +175,7 @@ final class MealPhotoReviewModel {
     }
 
     let draftID: UUID
+    let expiresAt: Date
     private(set) var language: String?
     private(set) var discardRequestID: String?
     private(set) var state: State
@@ -197,6 +198,7 @@ final class MealPhotoReviewModel {
         self.analytics = analytics
         self.analyticsSource = analyticsSource
         draftID = draft.id
+        expiresAt = draft.expiresAt
         language = draft.language
         originalContext = (draft.consumedAt, draft.timezone, draft.mealType)
         consumedAt = draft.consumedAt
@@ -234,6 +236,11 @@ final class MealPhotoReviewModel {
         case .editing, .saveFailed: saveBlocker == nil
         default: false
         }
+    }
+
+    /// A retry of an uncertain submission must keep its original bytes and draft ID.
+    func permitsDirectionSave(at now: Date) -> Bool {
+        canSave && (now < expiresAt || replayBody != nil)
     }
 
     var canDiscard: Bool {

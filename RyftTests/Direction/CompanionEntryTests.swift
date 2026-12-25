@@ -8,24 +8,16 @@ import UIKit
 @Suite(.serialized)
 struct CompanionEntryTests {
     @Test func aRetryKeepsItsOwnChoiceAndBackCanChangeAnExplicitSkip() {
-        typealias Move = DirectionSignInMove
-        let question: [DirectionSignInRoute] = [.companion]
-        let preview: [DirectionSignInRoute] = [.companion, .preview]
-        let account: [DirectionSignInRoute] = [.companion, .preview, .account]
-        var attempt = CompanionAttempt()
-        let id = attempt.id
-        attempt.confirm(nil)
-        #expect(Move.finishCompanion.path(from: question) == preview)
-        #expect(Move.previewToAccount.path(from: preview) == account)
-        #expect(Move.backFromAccount.path(from: account) == preview)
-        #expect(Move.exitPreview.path(from: preview) == question)
-        attempt.select(.moa)
-        #expect(attempt.id == id && attempt.selection == .moa && !attempt.declined)
-        #expect(Move.exitCompanion.path(from: question) == [])
-        for stale in [[], preview, account, [.account], [.preview]] {
-            #expect(Move.exitCompanion.path(from: stale) == nil)
-            #expect(Move.finishCompanion.path(from: stale) == nil)
-        }
+        var draft = DawnAttempt()
+        draft.begin(nil)
+        draft.advance(from: .goal)
+        #expect(draft.kind == nil && draft.path == [.goal, .signup])
+        draft.path = []
+        draft.begin(.moa)
+        draft.advance(from: .goal)
+        #expect(draft.kind == .moa && draft.path == [.goal, .lesson])
+        draft.advance(from: .forms)
+        #expect(draft.path.last == .lesson)
     }
 
     @Test(arguments: ["en_US", "de_DE"])

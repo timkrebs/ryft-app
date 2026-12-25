@@ -17,10 +17,11 @@ struct DirectionWorkoutSet: Identifiable {
     /// empty field). Summaries of done sets read these.
     let loggedWeight: Double?
     let loggedReps: Int?
+    let warmup: Bool
 
     /// `logged`: the recorded values when `weight`/`reps` carry suggestions; nil when they are the recorded values.
     init(id: UUID, weight: Double?, reps: Int?, checked: Bool, current: Bool, focus: DirectionWorkoutField? = nil,
-         buffer: String = "", storedValue: String? = nil, logged: (weight: Double?, reps: Int?)? = nil) {
+         buffer: String = "", storedValue: String? = nil, logged: (weight: Double?, reps: Int?)? = nil, warmup: Bool = false) {
         self.id = id
         self.weight = weight
         self.reps = reps
@@ -29,6 +30,7 @@ struct DirectionWorkoutSet: Identifiable {
         self.focus = focus
         self.buffer = buffer
         self.storedValue = storedValue
+        self.warmup = warmup
         if let logged {
             loggedWeight = logged.weight
             loggedReps = logged.reps
@@ -47,6 +49,7 @@ struct DirectionWorkoutExercise: Identifiable {
     let notes: String
     let restSeconds: Int
     let showsWeight: Bool
+    let optionalWeight: Bool
     let lastWeight: Double?
     let lastReps: Int?
     let sets: [DirectionWorkoutSet]
@@ -56,7 +59,7 @@ struct DirectionWorkoutExercise: Identifiable {
 
     init(id: UUID, catalogID: UUID, title: String, position: Int, notes: String, restSeconds: Int, showsWeight: Bool,
          lastWeight: Double?, lastReps: Int?, sets: [DirectionWorkoutSet], canReplace: Bool, canChangePlan: Bool,
-         target: DirectionExerciseTarget? = nil) {
+         target: DirectionExerciseTarget? = nil, optionalWeight: Bool = false) {
         self.id = id
         self.catalogID = catalogID
         self.title = title
@@ -64,6 +67,7 @@ struct DirectionWorkoutExercise: Identifiable {
         self.notes = notes
         self.restSeconds = restSeconds
         self.showsWeight = showsWeight
+        self.optionalWeight = optionalWeight
         self.lastWeight = lastWeight
         self.lastReps = lastReps
         self.sets = sets
@@ -96,7 +100,7 @@ struct DirectionWorkoutData {
     let currentID: UUID?
     let elapsed: (Date) -> TimeInterval
     let heartRate: Int?
-    let volume: Double
+    let volume: Double?
     let checked: Int
     let allDone: Bool
     let finishing: Bool
@@ -104,9 +108,27 @@ struct DirectionWorkoutData {
     let sync: DirectionWorkoutSync
     let undo: String?
     let timed: DirectionWorkoutTimed?
+    var restsEnded = 0
+    var initialOffset: CGFloat = 0
+    var initialUndo: UUID?
+
+    var openCount: Int { exercises.reduce(0) { count, row in count + row.sets.filter { !$0.checked }.count } }
+
+    var activeSet: DirectionWorkoutSet? {
+        current?.sets.first { $0.current && !$0.checked } ?? current?.sets.first { !$0.checked }
+    }
+
+    var nextOpen: DirectionWorkoutExercise? {
+        let open = exercises.filter { row in row.sets.contains { !$0.checked && !$0.warmup } }
+        return open.first { $0.position > (current?.position ?? 0) } ?? open.first
+    }
+
+    func completed(_ id: UUID) -> Bool {
+        exercises.contains { row in row.sets.contains { $0.id == id && $0.checked } }
+    }
 
     init(title: String, exercises: [DirectionWorkoutExercise], currentID: UUID?, elapsed: @escaping (Date) -> TimeInterval,
-         heartRate: Int?, volume: Double, checked: Int, allDone: Bool, finishing: Bool, rest: DirectionWorkoutRest?,
+         heartRate: Int?, volume: Double?, checked: Int, allDone: Bool, finishing: Bool, rest: DirectionWorkoutRest?,
          sync: DirectionWorkoutSync, undo: String? = nil, timed: DirectionWorkoutTimed? = nil) {
         self.title = title
         self.exercises = exercises
@@ -165,6 +187,8 @@ struct DirectionWorkoutActions {
     }
 
     var minimise: () -> Void = {}
+    var remember: (CGFloat, UUID?) -> Void = { _, _ in }
+    var undoSet: (UUID) -> Void = { _ in }
     var show: (UUID) -> Void = { _ in }
     var check: (UUID) -> Void = { _ in }
     var addSet: (UUID) -> Void = { _ in }
@@ -217,8 +241,18 @@ struct DirectionWorkoutChoice: Identifiable {
     let detail: String
     let recent: Bool
     let similarRank: Int?
+    let target: DirectionExerciseTarget?
+    let muscleIDs: [String]
+    let searchTerms: [String]
+    let history: (@MainActor (Bool) async -> DirectionExerciseHistory)?
 
-    init(id: UUID, title: String, detail: String, recent: Bool = false, similarRank: Int? = nil) {
+    init(id: UUID, title: String, detail: String, recent: Bool = false, similarRank: Int? = nil,
+         target: DirectionExerciseTarget? = nil, muscleIDs: [String] = [], searchTerms: [String] = [],
+         history: (@MainActor (Bool) async -> DirectionExerciseHistory)? = nil) {
+        self.target = target
+        self.muscleIDs = muscleIDs
+        self.searchTerms = searchTerms
+        self.history = history
         self.id = id
         self.title = title
         self.detail = detail
@@ -245,10 +279,12 @@ struct DirectionWorkoutCatalog {
 
     var showsLoading: Bool { loading && rows.isEmpty && !offline }
 
-    func matching(_ query: String, excluding id: UUID? = nil) -> [DirectionWorkoutChoice] {
+    func matching(_ query: String, excluding id: UUID? = nil, muscle: String? = nil) -> [DirectionWorkoutChoice] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return rows.filter {
-            $0.id != id && (term.isEmpty || $0.title.localizedStandardContains(term) || $0.detail.localizedStandardContains(term))
+        return rows.filter { row in
+            guard row.id != id, muscle.map(row.muscleIDs.contains) ?? true else { return false }
+            return term.isEmpty || row.title.localizedStandardContains(term) || row.detail.localizedStandardContains(term)
+                || row.searchTerms.contains { $0.localizedStandardContains(term) }
         }
     }
 
@@ -258,8 +294,8 @@ struct DirectionWorkoutCatalog {
         var isEmpty: Bool { featured.isEmpty && remaining.isEmpty }
     }
 
-    func pickerResults(_ query: String, replacing id: UUID?) -> PickerResults {
-        let matches = matching(query, excluding: id)
+    func pickerResults(_ query: String, replacing id: UUID?, muscle: String? = nil) -> PickerResults {
+        let matches = matching(query, excluding: id, muscle: muscle)
         let featured: [DirectionWorkoutChoice]
         if id != nil {
             featured = matches.compactMap { row in row.similarRank.map { ($0, row) } }
@@ -333,6 +369,12 @@ struct DirectionWorkoutStartData {
     let repeatLast: @MainActor () async -> RepeatResult
     let canRepeat: @MainActor () -> Bool
     let startEmpty: () -> Void
+
+    var library: DirectionExerciseLibraryInput?
+    var liveSports = false
+    var planName: String?
+    var planCounts: String?
+    var lastCounts: String?
 
     var hasChoices: Bool { plan != nil || last != nil }
 

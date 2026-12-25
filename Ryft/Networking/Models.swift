@@ -621,6 +621,11 @@ struct DailyScore: Codable, Identifiable, Hashable {
     var sleepConsistency: Int?
     var hrvMs: Double?
     var coverage: ScoreCoverage?
+    /// D339. Persist only the provenance flag alongside the cached pulse, never the free-form breakdown.
+    struct RestingPulseDetails: Codable, Hashable {
+        let rhrCarried: Bool?
+    }
+    var details: RestingPulseDetails?
     var rhr: Double?
     var respRate: Double?
     /// Omitted on the list route and on older servers. An empty array is a served comparison with no rows.
@@ -758,7 +763,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
              baselineDays, calibrating, computedAt, sleepNeedBaseMin, sleepNeedStrainMin, sleepNeedDebtMin,
              sleepNeedNapMin, napMin, sleepQuality, sleepEstimated, sleepConsistency, modelVersion, scoringState,
              baselineHrvDays, baselineRhrDays, calibratingReason, trainingLoad, vo2max, vo2maxDelta7D, hrrBpm, activeMin,
-             strainTarget, sleepRegularity, socialJetlagMin, coverage, energyPartialDay, drivers, recoveryMissing
+             strainTarget, sleepRegularity, socialJetlagMin, coverage, energyPartialDay, drivers, recoveryMissing, details
     }
 
     /// Decoded, never encoded: the synthesized encoder writes the day cache (`CachedDay`), and a withdrawal strips these
@@ -791,6 +796,9 @@ struct DailyScore: Codable, Identifiable, Hashable {
         sleepDebtMin = try c.decodeLenientInt(.sleepDebtMin)
         hrvMs = try c.decodeIfPresent(Double.self, forKey: .hrvMs)
         coverage = try? c.decodeIfPresent(ScoreCoverage.self, forKey: .coverage)
+        if let source = try? c.decodeIfPresent(RestingPulseDetails.self, forKey: .details), source.rhrCarried == true {
+            details = source
+        }
         rhr = try c.decodeIfPresent(Double.self, forKey: .rhr)
         respRate = try c.decodeIfPresent(Double.self, forKey: .respRate)
         drivers = try? c.decodeIfPresent([DayDriver].self, forKey: .drivers)

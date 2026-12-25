@@ -217,6 +217,26 @@ struct DirectionRecordingPageTests {
         }
     }
 
+    @Test func onlyCurrentControlsCanStartGpsOrResumeAPausedRecording() {
+        let rig = Rig()
+        let current = LiveActivityChoice()
+        let input = DirectionRecordingPage(recorder: rig.recorder, sport: .walking, canControl: { current.isOn },
+                                           save: { _, _, _ in true }, close: {}).input
+        #expect(input.walking && !input.mobility)
+        #expect(rig.page(.mobility).input.mobility)
+        input.start(true, start)
+        #expect(rig.source.requests == 0 && rig.recorder.startedAt == nil)
+        current.isOn = true
+        input.start(true, start)
+        input.start(true, start)
+        input.pause(start.addingTimeInterval(10))
+        current.isOn = false
+        input.resume(start.addingTimeInterval(15))
+        input.finish(start.addingTimeInterval(20))
+        #expect(rig.source.requests == 1 && rig.recorder.paused)
+        #expect(rig.recorder.snapshot(at: start.addingTimeInterval(20))?.state == .paused)
+    }
+
     @Test func noFixOrAuthorizationIsNeverMeasuredGPS() throws {
         for event in [ActivityLocationEvent.denied, .unavailable] {
             let rig = Rig()

@@ -50,7 +50,8 @@ struct DirectionLiveProfile {
             isCurrentAccount: { owner.isCurrent(in: env) },
             body: body.aboutYou, baselines: body.baselines, bodyNote: outbox.note([.year, .sex, .weight, .heart, .sleep], locale: locale)
                 ?? model.bodySettings.bodyDetailsMessage ?? model.bodySettings.rescoreStatus,
-            goals: goalOptions, goalSelection: goalID, goalSaving: accountSettings.isSaving,
+            goals: goalOptions, goalSelection: goalID, confirmedGoalID: confirmedGoalID(state.user),
+            goalSaving: accountSettings.isSaving,
             goalFailure: accountSettings.goalFailure?.saveMessage ?? outbox.note([.goal], locale: locale), retryGoal: retryGoal(owner),
             selectGoal: { chooseGoal($0, owner: owner) },
             timeZone: timeZone(owner),
@@ -88,6 +89,7 @@ struct DirectionLiveProfile {
     private func data(_ devices: DirectionLiveDevices, sourceCount: Int, showsBedtime: Bool) -> DirectionProfileData {
         let user = devices.user()
         let identity = user.map { _ in model.identity }
+        let goalTitle = confirmedGoalTitle(user)
         var seen = Set<String>()
         let names = (user?.sources ?? []).map(\.name).filter { !$0.isEmpty && seen.insert($0).inserted }
         let syncTime = devices.lastSyncAt.map { NotificationSettingsViewModel.minutes($0, calendar: planner.calendar) }
@@ -106,7 +108,8 @@ struct DirectionLiveProfile {
             windDownMinutes: planner.draft.windDownMin, syncTime: syncTime, sourceCount: Int64(sourceCount),
             name: identity?.title ?? "—", initials: identity?.initials ?? "—", syncSources: names.joined(separator: ", "),
             email: user == nil ? nil : model.accountEmail, timeZone: user == nil ? nil : accountSettings.zone,
-            signInProviders: model.isSignedIn ? signInProviders : nil)
+            signInProviders: model.isSignedIn ? signInProviders : nil, firstName: Self.givenName(identity),
+            goalTitle: goalTitle, week: profileWeek(user: user, goalTitle: goalTitle))
     }
 
     func isCurrent(_ owner: AccountBinding) -> Bool {
@@ -154,7 +157,8 @@ struct DirectionLiveProfile {
                                            where it failed in the code, the screens just before it (without their contents), \
                                            the app version, the device model and the iOS version. Never your health data, your account or your e-mail.
                                            """, locale: locale),
-            export: .init(title: model.exporting ? Text("Preparing export…") : Text("export_my_data", tableName: "Direction"), disabled: model.exporting || !model.canExport) {
+            export: .init(title: model.exporting ? Text("Preparing export…") : Text("export_my_data", tableName: "Direction"),
+                          disabled: model.exporting || !model.canExport) {
                 Task { if isCurrent() { await model.export() } }
             },
             delete: .init(title: Text("Delete account"), disabled: !model.isSignedIn || model.isWorking) {

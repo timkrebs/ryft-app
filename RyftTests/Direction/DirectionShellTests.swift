@@ -37,20 +37,19 @@ struct DirectionShellTests {
                 try await window.wait("dismiss back to \(name)") { window.presentedView == nil && tab(name)?.isSelected == true }
             }
 
-            let resting = String(localized: "rhr", table: "Direction")
-            @MainActor func chip() -> HostedWindow.Node? {
-                window.nodes().first { $0.label == resting && $0.traits.contains(.button) }
+            @MainActor func restingTile() -> HostedWindow.Node? {
+                window.nodes().first { $0.identifier == "direction.health.rhr" && $0.traits.contains(.button) }
             }
-            let target = try #require(chip())
+            let target = try #require(restingTile())
             #expect(target.frame.width >= 44 && target.frame.height >= 44)
             #expect(target.activate())
-            try await window.wait("resting heart rate selected") { chip()?.isSelected == true }
+            try await window.wait("resting heart rate selected") { restingTile()?.isSelected == true }
             let fuel = try #require(tab("fuel"))
             #expect(fuel.activate())
             try await window.wait("Fuel selected") { tab("fuel")?.isSelected == true }
             let health = try #require(tab("health"))
             #expect(health.activate())
-            try await window.wait("Health remembers the selected chip") { tab("health")?.isSelected == true && chip()?.isSelected == true }
+            try await window.wait("Health remembers the selected tile") { tab("health")?.isSelected == true && restingTile()?.isSelected == true }
         }
     }
 
@@ -199,9 +198,8 @@ struct DirectionShellTests {
         }
     }
 
-    private func metric(_ key: String.LocalizationValue, in window: HostedWindow) -> HostedWindow.Node? {
-        let name = String(localized: key, table: "Direction")
-        return window.nodes().first { $0.label == name && $0.traits.contains(.button) }
+    private func metric(_ key: String, in window: HostedWindow) -> HostedWindow.Node? {
+        window.nodes().first { $0.identifier == "direction.health." + key && $0.traits.contains(.button) }
     }
 
     private func selectRestingHeartRate(in window: HostedWindow) async throws {

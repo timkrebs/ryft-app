@@ -3,11 +3,110 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Direction training (open, 2026-12-24)
+
+Reviewed the D464 contract against the native training tab. These questions are for
+the platform and product owners. No new fields, grants or routes are assumed.
+
+1. **Manual pause during a strength session (T-30).** The session document in
+   `PUT /v1/sessions/{id}` and the completion request in
+   `POST /v1/sessions/{id}/complete` retain the actual start and end. A set's
+   `duration_sec` measures a timed exercise. How should the client persist and
+   reconcile explicit pause intervals, including an open pause after relaunch,
+   offline retries and concurrent edits? Please define which duration feeds load,
+   workout matching and the completed summary, and provide examples with and
+   without a pause. This determines how we can export matching times to Apple
+   Health. Until agreed, strength shows elapsed time. Set rest, minimizing the app
+   and backgrounding leave the session clock running.
+2. **Personal training goals.** The app reads steps and active minutes from daily
+   scores and uses fixed targets of 10,000 steps today and 150 minutes over seven
+   local days including today. If these become personal, define an authoritative
+   read and update contract, units, effective local day, treatment of historical
+   target changes and the difference between unset and disabled. A missing day
+   leaves the remaining minutes unknown. The strain chart stays on the 0–21 scale.
+3. **Concurrent rating changes during HealthKit matching (T-38).** Session RPE
+   already documents that a saved rating follows the session to its new workout.
+   It also treats a 404 for deleting a vanished workout's rating as success.
+   If a user edits or removes that rating while the ID changes, the old ID can
+   disappear before the request arrives. Please clarify how a client should
+   reconcile that intent with the moved rating when it reloads the same session.
+   An example covering a concurrent update on the replacement workout would help
+   avoid overwriting a newer choice.
+
+Device permissions, live heart-rate availability and background GPS require
+separate native verification. The existing exercise response already supplies
+equipment, so the app can filter a complete local catalog without assuming that
+the server's name search covers equipment.
+
+## Direction nutrition diary and scanner (open, 2026-12-24)
+
+- **Optional image regions.** A recognition draft's `NutritionRecognitionItem` has no
+  image coordinates. Before placing item labels over a photo, document how each item
+  maps to an optional region, the coordinate origin, axes, units, reference dimensions
+  and how EXIF orientation, preprocessing, mirroring, scaling and cropping affect that
+  reference. Include an example for a rotated upload and a draft with missing regions.
+  Please confirm whether a corrected match still refers to the same region. The app
+  uses the editable list and never guesses positions or retains an extra image.
+- **Hydration rollout and day boundary.** Confirm availability for the beta cohort
+  under D390–D395 and the authoritative day when the account and device time zones
+  differ. Existing writes have timestamps. The diary uses the current-day store only
+  when dates agree. Before offering historical water, confirm which source provides
+  a complete dated total including imports, deduplication and the applicable guide.
+  Read access never implies write or erasure access.
+- **Meal totals.** The RFT-173 F-46 question below still applies. An unavailable
+  day must remain distinct from an explicitly empty, complete day.
+
+## Direction profile and My week (open, 2026-12-24)
+
+- **Active days.** D304 and D311 document `DailyScore.active_min` on both day routes,
+  including overlap, missing measurements and consent. The app can show these
+  minutes, with a coverage count for partial totals. Please confirm the definition
+  of an active day or provide one classification per local day. Specify how today's
+  unfinished day, late syncs, rescoring, withdrawn consent, time zone changes and
+  missing rows affect the seven-day count. A workout count, an arbitrary minute
+  cutoff and a missing value are not reliable classifications. The five-day example
+  remains confined to DEBUG previews.
+- **Name and body information.** `GET /v1/me` returns the sign-in name as a full
+  string. Please confirm whether a preferred greeting name can be served and how
+  an account owner may edit the display name. Clarify the source, units, consent,
+  validation and erasure rules for a general profile height independent of a
+  coaching goal. Existing account settings remain the only supported edits.
+- **Companion preferences.** In addition to the request below, confirm that switching
+  characters or disabling display preserves earned progress. Specify confirmed
+  lower and upper thresholds per level, maximum-level behavior, and a stable event
+  identity for deduplicating level changes after reconnects. Define whether
+  reminders use the same local quiet hours as account notifications and how
+  device and server senders avoid duplicates. No existing notification category
+  is repurposed for these reminders.
+- **Settings and access.** Confirm which additional training, journal and display
+  preferences should sync across devices and which Plus entitlements apply.
+  Search indexes only available destinations and never performs a settings write.
+
+## Direction onboarding after sign-in (open, 2026-12-24)
+
+- **Goal mapping.** Sleep and recovery share the existing sleep_recovery choice. Both examples
+  disclose the shared profile goal. Specify separate supported values and fallback semantics if
+  these choices should ever generate different recommendations.
+- **New account handoff.** The signed-out character belongs to a single registration attempt.
+  Define the proof that a session belongs to a new setup and a conditional first-choice write that
+  cannot replace an existing choice or opt-out. The local exercise uses 400–500 XP for its illustrated
+  interval. No illustration, selection, authorization or signup grants account XP.
+- **Optional body details.** GET /v1/me and PATCH /v1/me do not define a profile height or a distinct
+  gender-diverse answer. Specify the data source, units, validity range, read and clear semantics, exact supported
+  values and policy coverage. Keep the existing age check until the minimum-age rule can be enforced without a
+  birth year. A gender-diverse choice cannot be mapped to an unspecified answer. Confirm the first policy
+  version covering sex and weight before enabling additional writes.
+- **Notification timing.** PATCH /v1/me/notifications supports listed categories and quiet hours.
+  Please clarify whether morning delivery can be scheduled in local time and whether hydration and wind-down
+  reminders have independent delivery contracts. Define time-zone changes, daylight saving, quiet hours,
+  offline retries and deduplication with existing local schedulers. System authorization alone cannot establish
+  that an alert will be delivered. Companion permissions and confirmed progress are tracked separately below.
+
 ## Optional Direction companions (open, 2026-12-23)
 
 The 23 December platform contract evaluates `GET /v1/config` for the caller. It provides
 no public companion rollout decision, companion profile, synchronized XP, unlock ledger
-or companion notification budget. The native experiment runs in DEBUG only. Nothing here
+or companion notification budget. Only the learning example is available before login. Account progress remains DEBUG-only. Nothing here
 defines a route, wire key, grant or approved reward schedule.
 
 - **Today panorama (24 December).** Local light and motion need no location or server

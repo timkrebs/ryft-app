@@ -52,7 +52,7 @@ struct DirectionLiveProfileResourceTests {
         await rig.ready()
         try seedProfile(rig)
         try await withPage(page, rig: rig) { window in
-            let title = DirectionUnwiredNotice.localized(page.rawValue, locale: rig.locale)
+            let title = DirectionUnwiredNotice.localized(page.titleKey, locale: rig.locale)
             try await window.wait("Profile page is visible") { window.node(title, exactly: true) != nil }
             #expect(node("direction.notConnected", in: window) == nil)
         }
@@ -222,6 +222,39 @@ struct DirectionLiveProfileResourceTests {
         }
     }
 
+    @Test(arguments: [ProfileSearchID.delete, .export, .logout])
+    func searchingForSensitiveActionsOnlyNavigates(_ action: ProfileSearchID) async throws {
+        let rig = DirectionProfileTestRig()
+        await rig.ready()
+        try seedProfile(rig)
+        rig.state.openProfile()
+        let root = rig.root(locale: Locale(identifier: "de")).environment(\.directionQuietMotion, true)
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, root) { window in
+            @MainActor func field(_ view: UIView) -> UITextField? {
+                if let input = view as? UITextField, input.accessibilityIdentifier == "direction.profile.search" { return input }
+                for child in view.subviews {
+                    if let input = field(child) { return input }
+                }
+                return nil
+            }
+            try await window.wait("profile input") { field(window.window) != nil }
+            let input = try #require(field(window.window))
+            input.text = action == .delete ? "Konto löschen" : action == .export ? "Export" : "Abmelden"
+            input.sendActions(for: .editingChanged)
+            let result = try await control("direction.profile.search.result." + action.rawValue, in: window)
+            if action == .delete {
+                _ = input.delegate?.textFieldShouldReturn?(input)
+            } else {
+                try #require(result.activate())
+            }
+            let id = try #require(action.controlID)
+            _ = try await control("direction.profile." + id, in: window)
+            try await window.waitForTransitions()
+            #expect(window.presentedView == nil)
+            #expect(rig.input().live?.isCurrentAccount() == true)
+        }
+    }
+
     @Test func profileControlsMeetHitSizeAndSpeakTheirReadouts() async throws {
         let rig = DirectionProfileTestRig()
         await rig.ready()
@@ -263,11 +296,11 @@ struct DirectionLiveProfileResourceTests {
         let root = rig.root(locale: locale).dynamicTypeSize(.accessibility2)
         try await HostedWindow.run(width: 320, height: 2400, usesPreviewEnvironment: false, root) { window in
             let more = try await control("direction.profile.more", in: window)
-            let label = DirectionUnwiredNotice.localized("profile_more_sections", locale: locale)
-            #expect(label == (language == "de" ? "Daten, Hilfe & Rechtliches" : "Data, help & legal"))
+            let label = DirectionUnwiredNotice.localized("profile_all", locale: locale)
+            #expect(label == (language == "de" ? "Alle Einstellungen" : "All settings"))
             #expect(more.label == label && more.traits.contains(.button) && more.isEnabled)
             #expect(more.frame.height >= 44 && more.frame.width >= 44)
-            let general = DirectionUnwiredNotice.localized("general", locale: locale)
+            let general = DirectionUnwiredNotice.localized("profile_settings", locale: locale)
             var hasGeneralHeading = false
             var hasGeneralButton = false
             for node in window.nodes() where node.label == general {
@@ -296,11 +329,11 @@ struct DirectionLiveProfileResourceTests {
             .environment(\.directionSyncHeader, header)
             .directionPresented()
         let back = DirectionUnwiredNotice.localized("back", locale: rig.locale)
-        let data = DirectionUnwiredNotice.localized("data", locale: rig.locale)
+        let data = DirectionUnwiredNotice.localized("profile_settings", locale: rig.locale)
         try await HostedWindow.run(width: 393, height: 1100, usesPreviewEnvironment: false, rig.hosting(profile)) { window in
             let more = try await control("direction.profile.more", in: window)
             try #require(more.activate())
-            _ = try await control("direction.profile.row.privacy_and_data", in: window)
+            _ = try await control("direction.profile.row.help_and_feedback", in: window)
             try await window.waitForTransitions()
             var hasDataHeading = false
             var hasDataButton = false
@@ -321,11 +354,11 @@ struct DirectionLiveProfileResourceTests {
             let button = try #require(buttons.first)
             #expect(button.isEnabled && button.frame.width >= 44 && button.frame.height >= 44)
             try #require(button.activate())
-            _ = try await control("direction.profile.row.goal", in: window)
+            _ = try await control("direction.profile.more", in: window)
             try await window.waitForTransitions()
             #expect(!closed)
             #expect(node("direction.profile.more", in: window) != nil)
-            #expect(node("direction.profile.row.privacy_and_data", in: window) == nil)
+            #expect(node("direction.profile.row.privacy_and_data", in: window) != nil)
         }
     }
 
@@ -338,7 +371,7 @@ struct DirectionLiveProfileResourceTests {
         rig.state.openProfile()
         let root = rig.root(at: direct ? .help : nil).environment(\.directionQuietMotion, true)
         let back = DirectionUnwiredNotice.localized("back", locale: rig.locale)
-        let title = DirectionUnwiredNotice.localized("profile_more_sections", locale: rig.locale)
+        let title = DirectionUnwiredNotice.localized("profile_settings", locale: rig.locale)
         try await HostedWindow.run(width: 393, height: 1100, usesPreviewEnvironment: false, root) { window in
             if !direct {
                 let more = try await control("direction.profile.more", in: window)
@@ -385,7 +418,7 @@ struct DirectionLiveProfileResourceTests {
             let version = try await control("direction.profile.row.what_s_new", in: window)
             let displayVersion = DirectionDetailFormat.releaseVersion(AppInfo.marketingVersion)
             #expect(version.value == displayVersion || version.label.hasSuffix(displayVersion))
-            #expect(node("direction.profile.row.advanced", in: window) == nil)
+            #expect(node("direction.profile.row.advanced", in: window) != nil)
         }
     }
 

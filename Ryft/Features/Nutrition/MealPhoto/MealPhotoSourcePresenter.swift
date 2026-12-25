@@ -113,7 +113,7 @@ struct MealPhotoSourcePresenter: ViewModifier {
     }
 }
 
-private struct MealPhotoLibraryPicker: UIViewControllerRepresentable {
+struct MealPhotoLibraryPicker: UIViewControllerRepresentable {
     let finished: (NSItemProvider?) -> Void
 
     func makeUIViewController(context: Context) -> PHPickerViewController {
@@ -139,7 +139,7 @@ private struct MealPhotoLibraryPicker: UIViewControllerRepresentable {
     }
 }
 
-private extension NSItemProvider {
+extension NSItemProvider {
     func loadImageData() async -> Data? {
         await withCheckedContinuation { continuation in
             _ = loadDataRepresentation(for: .image) { data, _ in continuation.resume(returning: data) }

@@ -165,35 +165,48 @@ struct DirectionLiveMeasurements {
         let days = recentDays(Self.historyDays + 1, endingAt: day)
         let history = weekRows(days)
         let nights = sleepNights
-        let entered = enteredStandIn(score: score, hasTracker: hasTracker, detail: dayDetail(key)?.sleep, rangeNight: nights[key])
         let hrv = hrvWeek(endingAt: score, days: days)
-        let resting = weekValues(.rhr, days: days, rows: history, value: \.rhr)
-        // Each day's bar reads that day's entered night under the same rule, so it stays after midnight.
-        let sleep = days.suffix(Self.historyDays).map { id in
-            nights[id]?.totalMin.map(Double.init) ?? history[id]?.sleepActualMin.map(Double.init)
-                ?? (id == key ? entered : enteredStandIn(score: history[id], hasTracker: hasTracker, detail: dayDetail(id)?.sleep,
-                                                         rangeNight: nights[id])).map { Double(Self.minutes($0)) }
+        let rawPulse = weekValues(.rhr, days: days, rows: history, value: \.rhr)
+        // D339 carries yesterday's pulse for display only. Do not plot or count it as a new observation.
+        let resting = zip(days, rawPulse).map { id, raw -> Double? in
+            guard history[id]?.details?.rhrCarried != true, let raw, raw.isFinite, raw > 0 else { return nil }
+            return raw
         }
-        let oxygen = days.suffix(Self.historyDays).map { history[$0]?.spo2 }
-        guard score != nil || nights[key] != nil || [hrv.values, resting, sleep, oxygen].contains(where: { $0.contains { $0 != nil } })
+        let visible = days.suffix(Self.historyDays)
+        // Apply Today's priority to every wake day. A cached range must not move the bar after midnight.
+        let sleepTrend = visible.map { id -> Double? in
+            let detail = dayDetail(id)?.sleep
+            let range = nights[id]
+            let entered = enteredStandIn(score: history[id], hasTracker: hasTracker, detail: detail, rangeNight: range)
+            let minutes = history[id]?.sleepActualMin ?? detail?.totalMin ?? range?.totalMin ?? entered.map(Self.minutes)
+            guard let minutes, minutes >= 0, minutes <= Int.max / 60 else { return nil }
+            return Double(minutes)
+        }
+        let oxygen = visible.map { id -> Double? in
+            guard let raw = history[id]?.spo2, (0...100).contains(raw) else { return nil }
+            return raw
+        }
+        guard score != nil || nights[key] != nil || [hrv.values, resting, sleepTrend, oxygen].contains(where: { $0.contains { $0 != nil } })
         else { return nil }
-        let rest = score?.rhr
-        let dates = days.suffix(Self.historyDays).compactMap { DayFormat.date(from: $0, calendar: calendar) }
-        let duration = score?.sleepActualMin ?? dayDetail(key)?.sleep?.totalMin ?? nights[key]?.totalMin ?? entered.map(Self.minutes)
-        var sleepTrend = sleep
-        if let index = sleepTrend.indices.last { sleepTrend[index] = duration.map(Double.init) }
+        let carried = score?.details?.rhrCarried == true
+        let currentPulse = resting.last.flatMap { $0 }
+        let rest = carried ? score?.rhr : currentPulse
+        let dates = visible.compactMap { DayFormat.date(from: $0, calendar: calendar) }
+        let duration = Self.whole(sleepTrend.last.flatMap { $0 })
         let focus = DirectionFocusHistory(sleepMinutes: sleepTrend, oxygen: oxygen, coverage: score?.sleepPerformance,
                                           recovery: score?.recovery, hrvMean: Self.whole(Self.mean(hrv.values.dropLast())),
                                           pulseMean: Self.whole(Self.mean(resting.dropLast())))
         return DirectionHealthData(hrv: Self.whole(hrv.values.last.flatMap { $0 }), hrvDelta: hrv.delta,
-                                   restingHeartRate: Self.whole(rest), heartRateDelta: Self.delta(rest, baseline: Self.mean(resting.dropLast())),
+                                   restingHeartRate: Self.whole(rest), heartRateDelta: Self.delta(currentPulse, baseline: Self.mean(resting.dropLast())),
                                    comparisonDays: Self.historyDays, sleepScore: score?.sleepQuality,
                                    sleepDuration: duration.map(Self.duration),
-                                   oxygenPercent: Self.whole(score?.spo2), hrvMetric: hrv.metric,
+                                   oxygenPercent: Self.whole(oxygen.last.flatMap { $0 }), hrvMetric: hrv.metric,
                                    hrvTrend: Array(hrv.values.suffix(Self.historyDays)), heartRateTrend: Array(resting.suffix(Self.historyDays)),
-                                   sleepBars: Self.bars(sleep, height: DirectionInstrumentMetrics.barsSize.height),
+                                   sleepBars: Self.bars(sleepTrend, height: DirectionInstrumentMetrics.barsSize.height),
                                    oxygenBars: Self.bars(oxygen, height: DirectionInstrumentMetrics.barsSize.height),
-                                   trendDays: DirectionTrendDays(dates: dates, calendar: calendar), sleepEstimated: score?.sleepEstimated == true, focus: focus)
+                                   trendDays: DirectionTrendDays(dates: dates, calendar: calendar), sleepEstimated: score?.sleepEstimated == true,
+                                   focus: focus, hrvComparisonCount: hrv.values.dropLast().compactMap { $0 }.count,
+                                   pulseComparisonCount: resting.dropLast().compactMap { $0 }.count, pulseCarried: carried)
     }
 
     static func focus(user: User?, health: DirectionHealthData?, locale: Locale, sleepPerformance: Int? = nil) -> DirectionTodayFocus? {
@@ -252,8 +265,9 @@ struct DirectionLiveMeasurements {
         let series = zip(days, values).map { id, value -> Double? in
             let isShownDay = id == days.last
             let row = isShownDay ? score : rows[id]
-            if let metric, Self.hrvName(row) != metric { return nil }
-            return isShownDay ? score?.hrvMs : value
+            guard let metric, Self.hrvName(row) == metric, let raw = isShownDay ? score?.hrvMs : value,
+                  raw.isFinite, raw >= 0 else { return nil }
+            return raw
         }
         let delta = scoreMetric.flatMap { _ in Self.relativeChange(score?.hrvMs, prior: series.dropLast()) }
         return (series, metric, delta)

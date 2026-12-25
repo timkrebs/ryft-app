@@ -22,8 +22,9 @@ struct DirectionProfileNavigationTests {
 
     @Test func rowsPushAndPop() async throws {
         let sections = [
-            ["body_and_baselines", "goal", "account", "notifications", "units_and_display", "training", "journal_tile", "bedtime_and_wake"],
-            ["devices_and_sync", "apple_health", "privacy_and_data", "what_s_new", "how_ryft_scores", "help_and_feedback",
+            ["goal", "account", "notifications", "devices_and_sync", "privacy_and_data"],
+            ["body_and_baselines", "goal", "account", "notifications", "units_and_display", "training", "journal_tile", "bedtime_and_wake",
+             "devices_and_sync", "apple_health", "privacy_and_data", "what_s_new", "how_ryft_scores", "help_and_feedback",
              "privacy_policy", "terms", "licences"],
         ]
         let details: [String: String.LocalizationValue] = [
@@ -39,37 +40,90 @@ struct DirectionProfileNavigationTests {
             for (index, rows) in sections.enumerated() {
                 if index == 1 {
                     try await tap("direction.profile.more", in: window)
-                    try await waitForData(in: window)
+                    try await waitForSettings(in: window)
                 }
                 for row in rows {
                     let id = "direction.profile.row." + row
                     try await tap(id, in: window)
                     let key = ["terms", "licences"].contains(row) ? "privacy_policy" : row
                     let detail = details[key].map { String(localized: $0, table: "Direction") }
-                    let title = String(localized: String.LocalizationValue(key), table: "Direction")
+                    let titleKey = try #require(DirectionProfileRoute(rawValue: key)).titleKey
+                    let title = String(localized: String.LocalizationValue(titleKey), table: "Direction")
                     try await window.wait("destination and system back swipe for " + row) {
                         let visible = window.nodes(in: window.presentedView)
                         return visible.contains { $0.label == title && $0.traits.contains(.header) }
                             && (detail.map { text in visible.contains { $0.label == text } } ?? true)
-                            && navigationReady(atDepth: 1, in: window.host.presentedViewController)
+                            && navigationReady(atDepth: index + 1, in: window.host.presentedViewController)
                     }
                     try await button("back", in: window)
                     try await window.wait("return to row") {
-                        node(id, in: window) != nil && navigationReady(atDepth: 0, in: window.host.presentedViewController)
+                        node(id, in: window) != nil && navigationReady(atDepth: index, in: window.host.presentedViewController)
                     }
                 }
             }
-            try await button("data", in: window)
-            try await window.wait("Data returns to the original scroll position") {
+            try await button("back", in: window)
+            try await window.wait("Settings returns to the original scroll position") {
                 guard let frame = node(banner, in: window)?.frame else { return false }
-                return abs(frame.midY - bannerAtTop) <= 1
+                return navigationReady(atDepth: 0, in: window.host.presentedViewController) && abs(frame.midY - bannerAtTop) <= 1
             }
             // AX can report the target frame while the scroll view is still animating back to the top.
             try await waitForProfileTop(in: window)
             let settledBanner = try #require(node(banner, in: window))
             try #require(abs(settledBanner.frame.midY - bannerAtTop) <= 1)
             try await tap("direction.profile.more", in: window)
-            try await waitForData(in: window)
+            try await waitForSettings(in: window)
+        }
+    }
+
+    @Test func searchAndSettingsStayIndependentAcrossPushes() async throws {
+        try await withShell { window, _ in
+            try await openProfile(in: window)
+            let profile = "direction.profile.search"
+            let settings = "direction.settings.search"
+            @MainActor func field(_ id: String) async throws -> UITextField {
+                @MainActor func find(_ view: UIView) -> UITextField? {
+                    if let input = view as? UITextField, input.accessibilityIdentifier == id { return input }
+                    return view.subviews.lazy.compactMap(find).first
+                }
+                let view = try #require(window.presentedView)
+                try await window.wait("search field") { find(view) != nil }
+                return try #require(find(view))
+            }
+            @MainActor func enter(_ value: String, in field: UITextField) {
+                field.text = value
+                field.sendActions(for: .editingChanged)
+            }
+            let first = try await field(profile)
+            enter("Apple Health", in: first)
+            try await window.wait("health and related results") {
+                node(profile + ".result.health", in: window) != nil && node(profile + ".result.training", in: window) != nil
+            }
+            _ = first.delegate?.textFieldShouldReturn?(first)
+            try await waitForPage(.appleHealth, depth: 1, in: window)
+            try await button("back", in: window)
+            try await window.wait("query restored") {
+                navigationReady(atDepth: 0, in: window.host.presentedViewController) && node(profile + ".result.health", in: window) != nil
+            }
+            let restored = try await field(profile)
+            #expect(restored.text == "Apple Health" && !restored.isFirstResponder)
+            enter("xyzzy", in: restored)
+            try await tap(profile + ".all", in: window)
+            try await waitForSettings(in: window)
+            let second = try await field(settings)
+            #expect(second.text?.isEmpty != false)
+            enter("xyzzy", in: second)
+            try await tap(settings + ".all", in: window)
+            try await waitForSettings(in: window)
+            #expect(second.text?.isEmpty != false)
+            try await button("back", in: window)
+            try await window.wait("original empty result restored") {
+                navigationReady(atDepth: 0, in: window.host.presentedViewController) && node(profile + ".all", in: window) != nil
+            }
+            let original = try await field(profile)
+            #expect(original.text == "xyzzy")
+            try await tap(profile + ".clear", in: window)
+            try await window.wait("overview restored") { node("direction.profile.more", in: window) != nil }
+            #expect(original.text?.isEmpty != false)
         }
     }
 
@@ -102,21 +156,29 @@ struct DirectionProfileNavigationTests {
             try await openProfile(in: window)
             try await tap("direction.profile.row.goal", in: window)
             try await tap("direction.profile.goal.build_strength", in: window)
-            try await window.wait("goal changed") { store.settings.goal == .strength }
-            try await button("back", in: window)
+            try await window.wait("goal changed and picker closed") {
+                store.settings.goal == .strength && navigationReady(atDepth: 0, in: window.host.presentedViewController)
+            }
             try await tap("direction.profile.row.notifications", in: window)
             try await button("wind_down_reminder", in: window)
             try await window.wait("reminder changed") { !store.settings.windDown }
             try await button("back", in: window)
+            try await tap("direction.profile.more", in: window)
+            try await waitForSettings(in: window)
             try await tap("direction.profile.row.bedtime_and_wake", in: window)
             let wake = String(localized: "wake", table: "Direction")
             try await window.wait("adjustable wake handle") { window.nodes(in: window.presentedView).contains { $0.label == wake && $0.isAdjustable } }
             try #require(window.nodes(in: window.presentedView).first { $0.label == wake && $0.isAdjustable }).increment()
             try await window.wait("wake time advanced") { store.settings.wake == 435 }
             try await button("back", in: window)
+            try await waitForSettings(in: window)
+            try await button("back", in: window)
+            try await window.wait("returned from Settings") { navigationReady(atDepth: 0, in: window.host.presentedViewController) }
             try await button("close", in: window)
             try await openProfile(in: window)
-            try await window.wait("edited clock range on Profile") {
+            try await tap("direction.profile.more", in: window)
+            try await waitForSettings(in: window)
+            try await window.wait("edited clock range in Settings") {
                 node("direction.profile.row.bedtime_and_wake", in: window)?.label.contains("07:15") == true
             }
             try await tap("direction.profile.row.goal", in: window)
@@ -152,10 +214,10 @@ struct DirectionProfileNavigationTests {
         try await withShell { window, store in
             try await openProfile(in: window)
             try await tap("direction.profile.more", in: window)
-            try await waitForData(in: window)
+            try await waitForSettings(in: window)
             try await tap("direction.profile.row.devices_and_sync", in: window)
 
-            try await waitForPage(.devices, depth: 1, in: window)
+            try await waitForPage(.devices, depth: 2, in: window)
             try await checkSwitch("demo_data", path: [.devices, .advanced], row: "direction.devices.advanced", key: \.demoData, store: store, in: window)
             try await checkSwitch("strength_workouts", path: [.devices, .appleHealth], row: "direction.devices.appleHealth",
                                   key: \.saveWorkouts, store: store, in: window)
@@ -172,12 +234,12 @@ struct DirectionProfileNavigationTests {
         func control() -> HostedWindow.Node? { window.nodes(in: window.presentedView).first { $0.label == label } }
         func waitForParent() async throws {
             try await window.wait("returned to " + row) {
-                node(row, in: window) != nil && navigationReady(atDepth: path.count - 1, in: window.host.presentedViewController)
+                node(row, in: window) != nil && navigationReady(atDepth: path.count, in: window.host.presentedViewController)
             }
         }
         try await waitForParent()
         try await tap(row, in: window)
-        try await waitForPage(page, depth: path.count, in: window)
+        try await waitForPage(page, depth: path.count + 1, in: window)
         try await window.wait("switch labelled " + label) { control()?.value != nil }
         let initialValue = try #require(control()?.value)
         let initialSetting = store.settings[keyPath: setting]
@@ -187,7 +249,7 @@ struct DirectionProfileNavigationTests {
         try await button("back", in: window)
         try await waitForParent()
         try await tap(row, in: window)
-        try await waitForPage(page, depth: path.count, in: window)
+        try await waitForPage(page, depth: path.count + 1, in: window)
         try await window.wait("switch survived pop") { control()?.value == editedValue }
         try await button("back", in: window)
         try await waitForParent()
@@ -254,10 +316,9 @@ struct DirectionProfileNavigationTests {
         return bounds.equalTo(window.window.bounds.integral)
     }
 
-    private func waitForData(in window: HostedWindow) async throws {
-        try await window.wait("Data aligned below the pinned Profile header") {
-            guard let y = window.profileDataHeadingY, let top = window.presentedView?.safeAreaInsets.top else { return false }
-            return abs(y - (top + 104 - 59)) <= 1 // Frame 134:1384 at the host's safe area.
+    private func waitForSettings(in window: HostedWindow) async throws {
+        try await window.wait("Settings pushed with back swipe") {
+            window.profileSettingsHeading != nil && navigationReady(atDepth: 1, in: window.host.presentedViewController)
         }
     }
 
@@ -265,7 +326,7 @@ struct DirectionProfileNavigationTests {
         let cover = try #require(window.presentedView)
         try #require(cover.window === window.window)
         @MainActor func scrollView(in view: UIView) -> UIScrollView? {
-            if let scroll = view as? UIScrollView, scroll.contentSize.height > scroll.bounds.height { return scroll }
+            if let scroll = view as? UIScrollView, scroll.bounds.height > 100 { return scroll }
             for child in view.subviews {
                 if let scroll = scrollView(in: child) { return scroll }
             }
@@ -285,7 +346,7 @@ struct DirectionProfileNavigationTests {
     }
 
     private func waitForPage(_ route: DirectionProfileRoute, depth: Int, in window: HostedWindow) async throws {
-        let title = String(localized: String.LocalizationValue(route.rawValue), table: "Direction")
+        let title = String(localized: String.LocalizationValue(route.titleKey), table: "Direction")
         try await window.wait(title + " push and back swipe") {
             navigationReady(atDepth: depth, in: window.host.presentedViewController)
                 && window.nodes(in: window.presentedView).contains { $0.label == title && $0.traits.contains(.header) }

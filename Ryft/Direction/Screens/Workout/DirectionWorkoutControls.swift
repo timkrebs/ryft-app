@@ -3,6 +3,9 @@ import SwiftUI
 struct DirectionWorkoutSetCard: View {
     private let exercise: DirectionWorkoutExercise
     private let total: Int
+    private let choice: DirectionWorkoutChoice?
+    @State private var guide = false
+    @State private var entryOffset: CGFloat = 0
     private let sync: DirectionWorkoutSync
     private let actions: DirectionWorkoutActions
     private let exerciseList: () -> Void
@@ -12,7 +15,8 @@ struct DirectionWorkoutSetCard: View {
     @Environment(\.locale) private var locale
 
     init(exercise: DirectionWorkoutExercise, total: Int, sync: DirectionWorkoutSync, actions: DirectionWorkoutActions,
-         exerciseList: @escaping () -> Void, more: @escaping () -> Void) {
+         exerciseList: @escaping () -> Void, more: @escaping () -> Void, choice: DirectionWorkoutChoice? = nil) {
+        self.choice = choice
         self.exercise = exercise
         self.total = total
         self.sync = sync
@@ -22,19 +26,62 @@ struct DirectionWorkoutSetCard: View {
     }
 
     var body: some View {
+        VStack(spacing: 10) {
+            header
+            VStack(spacing: 10) {
+                guideButton
+                table
+            }
+            .offset(x: motion.reduceMotion ? 0 : entryOffset)
+            .opacity(motion.reduceMotion ? 1 : 1 - abs(entryOffset) / 36)
+            .onChange(of: exercise.position) { old, new in
+                guard !motion.shouldReduce(lowPower: lowPower) else { return }
+                withTransaction(\.disablesAnimations, true) { entryOffset = new > old ? 12 : -12 }
+                Task { @MainActor in
+                    await Task.yield()
+                    let reduceMotion = motion.shouldReduce(lowPower: lowPower)
+                    withAnimation(reduceMotion ? nil : DirectionMotion.stateSwap) { entryOffset = 0 }
+                }
+            }
+        }
+    }
+
+    private var guideButton: some View {
+        Button { guide = true } label: {
+            HStack(spacing: 12) {
+                DirectionExerciseThumbnail(target: exercise.target)
+                    .background(DirectionColor.pure, in: RoundedRectangle(cornerRadius: 14))
+                VStack(alignment: .leading, spacing: 4) {
+                    if let target = exercise.target {
+                        Text(String(target.name)).directionText(.caption)
+                    }
+                    Text(String(exercise.title)).directionText(.headline).accessibilityAddTraits(.isHeader)
+                    Text("strength_guide", tableName: "Direction").directionText(.captionMedium)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                DirectionIconView(.right, size: 15)
+            }
+            .padding(16)
+            .background(DirectionColor.trainingLavender, in: RoundedRectangle(cornerRadius: 22))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("direction.workout.guide")
+        .sheet(isPresented: $guide) {
+            let item = choice ?? DirectionWorkoutChoice(id: exercise.catalogID, title: exercise.title,
+                                                       detail: exercise.target?.name ?? "", target: exercise.target)
+            DirectionExerciseDetail(choice: item, actionTitle: "training_guide_back") { guide = false }
+                .directionPresented()
+        }
+    }
+
+    private var table: some View {
         DirectionCard {
             VStack(alignment: .leading, spacing: 0) {
-                header
-                if let target = exercise.target {
-                    DirectionExerciseTargetRow(target: target, title: exercise.title)
-                        .id(exercise.catalogID)
-                        .padding(.top, 6)
-                }
                 columns
                     .padding(.top, 14)
                     .padding(.bottom, 7)
                 ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in
-                    row(set, index: index + 1)
+                    row(set, index: index + 1).id(set.id)
                     if failedSet == set.id {
                         DirectionWorkoutSyncLine(sync: sync, retry: actions.retry)
                     }
@@ -64,15 +111,12 @@ struct DirectionWorkoutSetCard: View {
     private var header: some View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(String(exercise.title)).directionText(.headline).accessibilityAddTraits(.isHeader)
                 // A tap gesture, not a Button: the card's swipe often starts on this line, and a Button that tracked that
                 // press stayed dead to taps after the swipe (owner round 2, UI test).
                 Text(String(subtitle)).directionText(.caption).foregroundStyle(DirectionColor.muted)
-                    .padding(.vertical, 16)
                     .frame(minHeight: DirectionHeight.hitArea)
                     .contentShape(Rectangle())
                     .onTapGesture(perform: exerciseList)
-                    .padding(.vertical, -16)
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction(.default, exerciseList)
                     .accessibilityIdentifier("direction.workout.exerciseList")
@@ -80,10 +124,19 @@ struct DirectionWorkoutSetCard: View {
             }
             .padding(.top, 2)
             .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: actions.picker) {
+                HStack(spacing: 5) {
+                    DirectionIconView(.plus, size: 16)
+                    Text("strength_exercise", tableName: "Direction").directionText(.labelStrong)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("direction.workout.addExercise")
             Button(action: more) {
                 DirectionIconView(.more, size: 20)
-                    .padding(.top, 4)
-                    .frame(width: 44, height: 44, alignment: .topTrailing)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -101,15 +154,15 @@ struct DirectionWorkoutSetCard: View {
     }
 
     private var columns: some View {
-        HStack(spacing: 16) {
-            Text("workout_set", tableName: "Direction").frame(width: 50, alignment: .leading)
+        HStack(spacing: 8) {
+            Text("workout_set", tableName: "Direction").frame(width: 44, alignment: .leading)
             if exercise.showsWeight { Text("workout_kg", tableName: "Direction").frame(maxWidth: .infinity) }
             if !exercise.sets.contains(where: { $0.storedValue != nil }) {
                 Text("workout_reps", tableName: "Direction").frame(maxWidth: .infinity)
             } else {
                 Spacer()
             }
-            Color.clear.frame(width: 63, height: 1)
+            Text("workout_done", tableName: "Direction").frame(width: 52)
         }
         .directionText(.smallMedium)
         .foregroundStyle(DirectionColor.muted)
@@ -117,20 +170,22 @@ struct DirectionWorkoutSetCard: View {
     }
 
     private func row(_ set: DirectionWorkoutSet, index: Int) -> some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 8) {
             Menu {
                 Button(role: .destructive) { actions.deleteSet(set.id) } label: {
                     Text("workout_delete_set", tableName: "Direction")
                 }
             } label: {
-                Text(String(index)).directionText(.labelStrong)
+                Text(String(set.warmup ? "W" : String(index))).directionText(.labelStrong)
                     .frame(width: 32, height: 32)
                     .background(DirectionColor.cloud, in: Circle())
-                    .frame(width: 50, height: 44, alignment: .leading)
+                    .frame(width: 44, height: 44, alignment: .leading)
                     .contentShape(Rectangle())
             }
-            .accessibilityLabel(Text(String(DirectionWorkoutFormat.text("workout_set_index", locale: locale, index))))
-            if exercise.showsWeight { field(set, .weight, label: "workout_weight") }
+            .accessibilityLabel(Text(String(DirectionWorkoutFormat.text(set.warmup ? "strength_warmup" : "workout_set_index", locale: locale, index))))
+            if exercise.showsWeight {
+                field(set, .weight, label: exercise.optionalWeight ? "strength_optional" : "workout_weight")
+            }
             if let stored = set.storedValue {
                 Text(String(stored)).directionText(.cardTitle).frame(maxWidth: .infinity, minHeight: 36)
                     .background(DirectionColor.cloud, in: RoundedRectangle(cornerRadius: 12))
@@ -147,11 +202,13 @@ struct DirectionWorkoutSetCard: View {
         let formatted = field == .weight ? set.weight.map { DirectionWorkoutFormat.number($0, locale: locale) }
             : set.reps.map { DirectionWorkoutFormat.count($0, locale: locale) }
         let value = active && !set.buffer.isEmpty ? set.buffer : formatted ?? "—"
+        let suggested = formatted != nil && (field == .weight ? set.loggedWeight == nil : set.loggedReps == nil)
+        let spoken = suggested ? DirectionWorkoutFormat.text("strength_suggestion", locale: locale, value) : value
         return Button { actions.edit(set.id, field) } label: {
             Text(String(value)).directionText(.cardTitle)
-                .foregroundStyle(set.current || set.checked || active ? DirectionColor.carbon : DirectionColor.muted)
+                .foregroundStyle(suggested ? DirectionColor.muted : DirectionColor.carbon)
                 .frame(maxWidth: .infinity, minHeight: 36)
-                .background(active ? DirectionColor.volt.opacity(0.30) : set.current ? DirectionColor.pure : DirectionColor.cloud,
+                .background(active || set.checked ? DirectionColor.volt.opacity(0.22) : DirectionColor.cloud,
                             in: RoundedRectangle(cornerRadius: 12))
                 .overlay {
                     if set.current || active { RoundedRectangle(cornerRadius: 12).strokeBorder(DirectionColor.carbon, lineWidth: 1.5) }
@@ -161,7 +218,7 @@ struct DirectionWorkoutSetCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(label, tableName: "Direction"))
-        .accessibilityValue(Text(String(value)))
+        .accessibilityValue(Text(String(spoken)))
         .accessibilityAddTraits(active ? .isSelected : [])
         .accessibilityIdentifier("direction.workout.set.\(field)")
     }
@@ -169,6 +226,10 @@ struct DirectionWorkoutSetCard: View {
     private var failedSet: UUID? {
         guard sync == .failed else { return nil }
         return exercise.sets.first(where: \.checked)?.id ?? exercise.sets.first?.id
+    }
+
+    private func indexOf(_ set: DirectionWorkoutSet) -> Int {
+        (exercise.sets.firstIndex { $0.id == set.id } ?? 0) + 1
     }
 
     private func check(_ set: DirectionWorkoutSet) -> some View {
@@ -198,11 +259,12 @@ struct DirectionWorkoutSetCard: View {
                 if !set.checked && !set.current { Circle().strokeBorder(DirectionColor.hairline, lineWidth: 1.5) }
             }
             .padding(.trailing, 6)
-            .frame(width: 63, height: 44, alignment: .trailing)
+            .frame(width: 52, height: 44, alignment: .trailing)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(set.checked ? "workout_uncheck" : "workout_check", tableName: "Direction"))
+        .accessibilityValue(Text(String(DirectionWorkoutFormat.text("workout_set_index", locale: locale, indexOf(set)))))
         .accessibilityAddTraits(set.checked ? .isSelected : [])
         .accessibilityIdentifier("direction.workout.checkSet")
     }
@@ -260,7 +322,8 @@ struct DirectionWorkoutRestBar: View {
     var body: some View {
         let time = rest.remaining(at: date)
         VStack(spacing: 10) {
-            HStack(spacing: 8) {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 8))
+            layout {
                 Button(action: open) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text("workout_rest", tableName: "Direction").directionText(.caption, lineHeight: 14)
@@ -271,10 +334,12 @@ struct DirectionWorkoutRestBar: View {
                     .contentShape(Rectangle())
                 }
                 .accessibilityElement(children: .combine)
-                pill(Text(String("−15")), label: "workout_rest_subtract") { actions.adjustRest(-15) }
-                pill(Text(String("+15")), label: "workout_rest_add") { actions.adjustRest(15) }
-                pill(Text("workout_skip", tableName: "Direction"), label: "workout_skip", primary: true, action: actions.skipRest)
-                    .accessibilityIdentifier("direction.workout.skipRest")
+                HStack(spacing: 8) {
+                    pill(Text("strength_rest_more", tableName: "Direction"), label: "strength_rest_extend") { actions.adjustRest(30) }
+                        .accessibilityIdentifier("direction.workout.extendRest")
+                    pill(Text("workout_skip", tableName: "Direction"), label: "workout_skip", primary: true, action: actions.skipRest)
+                        .accessibilityIdentifier("direction.workout.skipRest")
+                }
             }
             .buttonStyle(.plain)
             GeometryReader { proxy in
@@ -324,7 +389,11 @@ struct DirectionWorkoutKeypad: View {
             HStack(spacing: 8) {
                 cap(Text(String("−" + DirectionWorkoutFormat.number(step, locale: locale)))) { actions.step(-1) }
                 cap(Text(String("+" + DirectionWorkoutFormat.number(step, locale: locale)))) { actions.step(1) }
-                Spacer()
+                Button(action: actions.closeKeypad) {
+                    DirectionIconView(.down, size: 18).frame(width: 44, height: 44)
+                }
+                .accessibilityLabel(Text("close", tableName: "Direction"))
+                .accessibilityIdentifier("direction.workout.keypad.close")
                 cap(Text("workout_next", tableName: "Direction"), primary: true, action: actions.nextField)
                     .accessibilityIdentifier("direction.workout.keypad.next")
             }
@@ -354,7 +423,7 @@ struct DirectionWorkoutKeypad: View {
     private func cap(_ title: Text, primary: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             title.directionText(.button)
-                .frame(minWidth: primary ? 104 : 76, minHeight: 40)
+                .frame(minWidth: 44, maxWidth: .infinity, minHeight: 40)
                 .background(primary ? DirectionColor.volt : DirectionColor.cloud, in: Capsule())
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())

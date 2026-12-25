@@ -597,3 +597,30 @@ final class NutritionDiaryModel {
     }
 
 }
+extension NutritionDiaryModel {
+    /// Shares the signed-in diary, consent checks and outbox with the existing nutrition entry points.
+    static func forAccount(in env: AppEnvironment, timezone: String, coach: CoachBriefModel, repository: Repository) -> NutritionDiaryModel? {
+        guard env.showsNutritionEntry, !env.auth.isLeaving, !env.auth.isDeletingAccount,
+              let account = env.auth.accountID, let api = env.api as? APIClient else { return nil }
+        return NutritionDiaryModel(env: env, api: api, account: account, timezone: timezone, coachBrief: coach, repository: repository)
+    }
+
+    func readTargets() async throws -> NutritionGoals {
+        try needsCurrentAccount()
+        guard online, let env, let binding, let api else { throw NutritionInputError.offline }
+        let goals = try await env.auth.withBoundAccount(binding) { try await api.nutritionGoals() }
+        try needsCurrentAccount()
+        return goals
+    }
+
+    func changeTargets(_ goals: NutritionGoals) async throws -> NutritionGoals {
+        try needsCurrentAccount()
+        guard online, let env, let binding, let api else { throw NutritionInputError.offline }
+        guard !env.auth.isLeaving, !env.auth.isDeletingAccount, env.nutritionDiaryGate() == nil else {
+            throw NutritionInputError.mealConsent
+        }
+        let result = try await env.auth.withBoundAccount(binding) { try await api.saveNutritionGoals(goals) }
+        try needsCurrentAccount()
+        return result
+    }
+}

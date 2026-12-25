@@ -125,7 +125,8 @@ extension DirectionShot.Screen {
         let profile = ["profile.avatar"]
         if let route = profileRoute {
             if case .path = profileEntry { return profile }
-            return profile + ["profile.row." + route.rawValue]
+            let settings: Set<DirectionProfileRoute> = [.body, .units, .training, .journal, .bedtime]
+            return profile + (settings.contains(route) ? ["profile.more"] : []) + ["profile.row." + route.rawValue]
         }
         return switch self {
         case .specimen, .today, .quickAdd: []
@@ -151,7 +152,7 @@ extension DirectionShot.Screen {
 
     private var heading: String.LocalizationValue? {
         if let baseScreen { return baseScreen.heading }
-        if let profileRoute { return String.LocalizationValue(profileRoute.rawValue) }
+        if let profileRoute { return String.LocalizationValue(profileRoute.titleKey) }
         return switch self {
         case .morningCheckIn: "morning_check_in"
         case .addSleep: "add_sleep"
@@ -165,7 +166,8 @@ extension DirectionShot.Screen {
         case .nutritionScore: "nutrition"
         case .nutritionQuality: "food_quality"
         case .ryftAge: "ryft_age"
-        case .profile, .profileMore: "profile"
+        case .profile: "profile"
+        case .profileMore: "profile_settings"
         default: nil
         }
     }
@@ -188,6 +190,9 @@ extension DirectionShot.Screen {
                     guard let controller = window.host.presentedViewController else { return false }
                     return controller.viewIfLoaded?.window === window.window && !controller.isBeingPresented && controller.transitionCoordinator == nil
                 }
+            } else if step == "profile.more" {
+                try await window.wait("Settings push") { window.profileSettingsHeading != nil }
+                try await window.waitForTransitions()
             } else if step == "profile.plus" {
                 try await window.wait("Plus cover") {
                     nodes().contains { node in
@@ -208,9 +213,11 @@ extension DirectionShot.Screen {
 }
 
 extension HostedWindow {
-    var profileDataHeadingY: CGFloat? {
-        let data = String(localized: "data", table: "Direction")
-        return nodes(in: presentedView).first { $0.label == data && $0.traits.contains(.button) }?.frame.minY
+    var profileSettingsHeading: HostedWindow.Node? {
+        let title = String(localized: "profile_settings", table: "Direction")
+        let visible = nodes(in: presentedView)
+        guard visible.contains(where: { $0.identifier == "direction.profile.row.bedtime_and_wake" }) else { return nil }
+        return visible.first { $0.label == title && $0.traits.contains(.header) }
     }
 }
 #endif

@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 enum CompanionKind: String, CaseIterable, Identifiable {
@@ -229,6 +228,7 @@ struct CompanionDrawing {
     }
 }
 
+#if DEBUG
 #Preview {
     CompanionFigure(kind: .pli, level: 10, pose: .water, seconds: 3.8).frame(width: 240).directionPresented()
 }

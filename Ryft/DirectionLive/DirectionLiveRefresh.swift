@@ -5,6 +5,7 @@ import Observation
 @MainActor
 @Observable
 final class DirectionLiveRefresh {
+    let fuel = DirectionLiveFuelRefresh()
     private(set) var isRunning = false
     /// The page whose system spinner shows this run (a pull, not VoiceOver's "Refresh"); nil when none does.
     private(set) var pullTarget: DirectionRefreshTarget?

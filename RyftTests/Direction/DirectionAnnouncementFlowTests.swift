@@ -41,7 +41,7 @@ struct DirectionAnnouncementFlowTests {
                 #expect(abs(scores.frame.minY - card.frame.maxY - 10) <= 1)
                 guard run == 1 else { return }
                 try #require(card.activate())
-                let heading = String(localized: "bedtime_and_wake", table: "Direction")
+                let heading = String(localized: "profile_my_sleep", table: "Direction")
                 try await window.wait("Bedtime and wake pushed") {
                     window.presentedView == nil && window.nodes().contains { $0.label == heading && $0.traits.contains(.header) }
                 }

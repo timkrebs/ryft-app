@@ -14,7 +14,7 @@ struct DirectionDetailNavigationTests {
                 ("today", ["today.recovery"], "recovery", "back"),
                 ("today", ["today.strain"], "strain", "back"),
                 ("today", ["today.sleep"], "sleep", "back"),
-                ("health", ["health.sleep"], "sleep", "back"),
+                ("health", ["health.timeline.sleep"], "sleep", "back"),
                 ("health", ["health.trends"], "ryft_age", "back"),
                 ("train", ["train.strain"], "training_load", "back"),
                 ("fuel", ["fuel.balance"], "nutrition", "back"),
@@ -72,7 +72,7 @@ struct DirectionDetailNavigationTests {
             try await tap(row, in: window)
             try await window.wait("Today expanded") { node(row, in: window)?.value == open }
             try await tap("tab.health", in: window)
-            try await tap("health.sleep", in: window)
+            try await tap("health.timeline.sleep", in: window)
             try await window.wait("Health is independent") { node(row, in: window)?.value == closed }
             try await tap("tab.today", in: window)
             try await window.wait("Today still expanded") { node(row, in: window)?.value == open }
