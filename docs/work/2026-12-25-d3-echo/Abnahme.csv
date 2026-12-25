@@ -1,0 +1,31 @@
+ID;Fall;Sollbild;Native Prüfung
+1;AppIcon Light;1024 × 1024 sRGB ohne Alpha und ohne eingebaute Maske;Generator + Ressourcentests
+2;Systemdarstellung;Schwarzes R in 20, 40 und 60 pt lesbar;Bildvergleich, Gerät offen
+3;App-Icon-Auswahl;Alle Optionen und Vorschauen entsprechen der gewählten Quelle;Katalogtests + Bildvergleich
+4;Generator;make icon und make direction-icons wiederholbar;Zwei Läufe identisch
+5;Wortmarke;263 × 60, Aussparung transparent, Schenkel verbunden;Vektor- und Bildtests
+6;Zeit 0;Ein einziges schwarzes R, 108 pt Referenzbreite;Timeline + Simulator-Stichproben
+7;1280 ms;R bleibt schwarz, YFT in Bewegung, Konturen symmetrisch;Timeline + Simulator-Stichproben
+8;1470 ms;Alle Zeichen angekommen;Timeline + Simulator-Stichproben
+9;2474 ms;Alle Echos weg, komplett schwarze Wortmarke;Timeline + Simulator-Stichproben
+10;2740 ms;Flug startet einmal;Timeline + Simulator-Stichproben
+11;3570 ms;Halbe Flugstrecke auf realen Zielrahmen bezogen;Timeline + Simulator-Stichproben
+12;4240 ms;Deckfläche transparent;Timeline + Simulator-Stichproben
+13;4400 ms;Header übernimmt ohne Sprung;Headervergleich bei 2x und 3x
+14;Folgeframe;Ein Logo, kein Overlay, App bedienbar;Simulatoraufnahme
+15;Anmeldung und Welcome;Kein falsches Ziel;Startpfadtests
+16;Offline;Echter Zustand ohne Netzwartezeit;Root entkoppelt, Flugmodus am Gerät offen
+17;Ohne Begleiter;Vorhandenes Briefing erscheint;Bestandsweg, Gerät offen
+18;Aktives Workout;Direkter Vorrang;Startpfadtests
+19;Push und Deep Link;Richtiges Ziel auch während Landung;Routingtests, echte Push-Zustellung offen
+20;Hintergrundstart;Keine Animation;Startpfadtests
+21;Resume;Kein Neustart;Startpfadtests
+22;Tap vor Flug;Schneller Exit ohne Durchgriff;UI-Test
+23;Tap im Flug;Keine doppelte Marke;UI-Test
+24;Fehlender Anchor;Saubere Blende;Fallbacktests
+25;Größenwechsel;Kein Sprung nach links oben;Geometrietests, Rotation am Gerät offen
+26;VoiceOver;Skip und Fokus stimmen;Semantik, manuelle Fokusprüfung offen
+27;Reduce Motion;Kurze statische Darstellung;UI-Test mit explizitem reduziertem Pfad
+28;Low Power;Reduzierter Pfad;Logiktest, Gerät offen
+29;DE und EN sowie große Textgrößen;Header und Gruppen bleiben intakt;Simulator DE/EN/AX5
+30;Geräteprofil;Framezeiten und Startup-Messwerte dokumentieren;Offen am Gerät

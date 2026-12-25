@@ -37,6 +37,11 @@ final class LaunchSequenceModel {
     /// whether a mark is there until the hand-off starts.
     func register(_ role: LaunchHandOffRole, _ frame: CGRect?) {
         guard isOnScreen else { return }
+        if sequence.isReveal {
+            guard sequence.variant == .reveal, role == .wordmark else { return }
+            registerWordmark(frame)
+            return
+        }
         if let frame {
             if targets[role] != frame { targets[role] = frame }
         } else if !(phase == .handingOff && movesMark), targets[role] != nil {
@@ -47,6 +52,30 @@ final class LaunchSequenceModel {
         let before = sequence
         sequence.setMarkTarget(targets[.mark] != nil, at: now)
         // The hand-off's length (and so the deadline after it) follows the decision.
+        if sequence != before { refresh(at: now) }
+    }
+
+    /// The host checks window visibility. Only a finite, nonempty frame present before lift-off
+    /// can be used. In flight, never retarget the art or restart a fade on repeated layout callbacks.
+    private func registerWordmark(_ frame: CGRect?) {
+        let target = frame.flatMap { rect -> CGRect? in
+            guard rect.origin.x.isFinite, rect.origin.y.isFinite, rect.size.width.isFinite, rect.size.height.isFinite,
+                  rect.size.width > 0, rect.size.height > 0, rect.maxX.isFinite, rect.maxY.isFinite else { return nil }
+            return rect
+        }
+        guard target != targets[.wordmark] else { return }
+        let now = clock.now()
+        let before = sequence
+        switch sequence.phase(at: now) {
+        case .armed, .playing:
+            targets[.wordmark] = target
+            sequence.setMarkTarget(target != nil, at: now)
+        case .handingOff:
+            guard sequence.movesMark, sequence.landingLostAt == nil else { return }
+            sequence.setMarkTarget(false, at: now)
+        case .done, .skipped:
+            return
+        }
         if sequence != before { refresh(at: now) }
     }
 
@@ -66,10 +95,10 @@ final class LaunchSequenceModel {
         /// The `launch-sequence` interval begins: the first `.active`, `armed -> playing`. It covers what the user waits
         /// through, the wait for the overlay's first frame included.
         case began
-        /// `launch-first-frame`: the overlay's first frame, the timeline's t = 0 (a natural end hands off 5.2 s later).
+        /// `launch-first-frame`: the overlay's first frame and time origin for the selected artwork.
         case firstFrame
-        /// `launch-handoff`: the root is interactive again, M2's end. Once per run, when `playing` ends: into the fade,
-        /// or straight to done when the natural end's wake-up came after the fade too; never when the background ended it.
+        /// `launch-handoff`: emitted once as playing ends. Direction stays modal throughout this transition,
+        /// including when the deadline task wakes late. Background dismissal does not emit it.
         case handOff
         /// The `launch-sequence` interval ends, with `Ending.signpostName`.
         case ended(String)
@@ -108,8 +137,9 @@ final class LaunchSequenceModel {
         let args = arguments ?? ProcessInfo.processInfo.arguments
         if case .play(let variant) = decision, variant.isReveal, context.override == .play,
            zip(args, args.dropFirst()).contains(where: { $0 == "-\(LaunchContext.overrideKey)" && $1 == "play" }) {
-            self.init(decision: decision, clock: clock, signposts: false, processStart: variant == .reveal ? processStart : nil)
-            if variant == .revealReduced {
+            let playback: LaunchSequence.Variant = args.contains("-RyftPreviewReducedLaunch") ? .revealReduced : variant
+            self.init(decision: .play(playback), clock: clock, signposts: false, processStart: playback == .reveal ? processStart : nil)
+            if playback == .revealReduced {
                 sequence.previewsFromFirstFrame = true
                 refresh(at: clock.now())
             }

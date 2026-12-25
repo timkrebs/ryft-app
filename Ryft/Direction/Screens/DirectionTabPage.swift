@@ -76,6 +76,7 @@ struct DirectionTabPage<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 DirectionWordmarkView()
+                    .modifier(D3HeaderInk(today: tab == .today))
                     .overlay(alignment: .bottomLeading) { DirectionPullStroke().offset(y: 5) }
                     .accessibilityHidden(true)
                 Spacer()

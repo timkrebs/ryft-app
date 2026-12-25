@@ -21,8 +21,9 @@ struct LaunchRevealTests {
         var sequence = LaunchSequence(decision: decision, createdAt: origin, processStart: start)
         sequence.send(.scene(.active), at: at(0.1))
         sequence.send(.firstFrame, at: at(2.04))
+        sequence.setMarkTarget(true, at: at(2.1))
         #expect(sequence.processStart == start && sequence.phase(at: at(2.04)) == .playing)
-        #expect(sequence.phase(at: at(4.999)) == .handingOff && sequence.phase(at: at(5.001)) == .done)
+        #expect(sequence.phase(at: at(6.439)) == .handingOff && sequence.phase(at: at(6.441)) == .done)
     }
 
     private func active(_ variant: LaunchSequence.Variant, frame: Double? = 0.1) -> LaunchSequence {
@@ -36,12 +37,12 @@ struct LaunchRevealTests {
     func exitAndCoverage(_ variant: LaunchSequence.Variant) throws {
         let full = variant == .reveal
         for ready: Double? in [0.2, 1.2, 1.48, 1.5, nil, 1.99, 2.8, 3.5] {
-            let exit = full ? 2.46 : min(1.6, max(0.85, ready ?? 1.6))
-            let duration = full ? 0.60 : 0.20
+            let exit = full ? 2.84 : min(1.6, max(0.85, ready ?? 1.6))
+            let duration = full ? 1.66 : 0.20
             var sequence = active(variant)
             sequence.setMarkTarget(true, at: at(0.2))
             if let ready { sequence.send(.contentReady, at: at(ready)) }
-            #expect(!sequence.movesMark)
+            #expect(sequence.movesMark == full)
             #expect(abs(sequence.handOffDuration - duration) < 0.0001)
             #expect(abs(try #require(sequence.handOffStart).timeIntervalSince(at(exit))) < 0.0001)
             #expect(sequence.phase(at: at(exit - 0.001)) == .playing)
@@ -52,19 +53,16 @@ struct LaunchRevealTests {
         }
     }
 
-    @Test func fullBudgetKeepsTheRingsMorphAndHold() throws {
+    @Test func missingTargetFreezesTheFinishedWordAndFadesWithoutASecondFlight() throws {
         var sequence = active(.reveal, frame: 0.3)
         sequence.send(.contentReady, at: at(0.6))
-        #expect(sequence.revealFrame(at: at(0.60)).arcOpacity > 0)
-        #expect((0.01...0.99).contains(sequence.revealFrame(at: at(1.15)).fold))
         let exit = try #require(sequence.handOffStart)
-        #expect(abs(exit.timeIntervalSince(at(1.90)) - 0.76) < 0.0001)
-        for t in [1.901, 2.28, 2.659] {
-            let frame = sequence.revealFrame(at: at(t))
-            #expect(sequence.phase(at: at(t)) == .playing)
-            #expect(frame.fold == 1 && frame.spread == 1 && (0..<3).map(frame.letter) == [1, 1, 1])
-        }
-        #expect(abs(try #require(sequence.doneAt).timeIntervalSince(at(3.26))) < 0.0001)
+        #expect(abs(exit.timeIntervalSince(at(3.04))) < 0.0001)
+        sequence.setMarkTarget(true, at: at(3.05))
+        #expect(!sequence.movesMark && sequence.handOffDuration == 0.20)
+        #expect(abs(sequence.d3Elapsed(at: at(3.20)) - 2.74) < 0.0001)
+        #expect((0.01...0.99).contains(sequence.d3Opacity(at: at(3.14))))
+        #expect(abs(try #require(sequence.doneAt).timeIntervalSince(at(3.24))) < 0.0001)
     }
 
     @Test(arguments: [0.1, 0.321, 0.5, 0.70, 0.75, 0.751, 0.95, 1.05, 1.3, 1.65, 2.04, 4.99])
@@ -73,31 +71,32 @@ struct LaunchRevealTests {
         sequence.send(.contentReady, at: at(0.1))
         sequence.send(.firstFrame, at: at(start))
         sequence.send(.firstFrame, at: at(start + 0.025))
-        #expect(sequence.firstFrameAt == at(start) && sequence.rootScale(for: .playing) == 0.97)
-        for sample in [0.0, 0.125, 0.25, 0.30, 0.425, 0.51, 0.62, 0.73, 0.801, 1.18, 1.33, 1.48] {
-            let actual = sequence.revealFrame(at: at(start + 2 * sample))
-            let original = DirectionRevealFrame(elapsed: sample, reduced: false)
-            #expect(!actual.reduced && abs(actual.elapsed - sample) < 0.000001)
-            #expect(abs(actual.arcOpacity - original.arcOpacity) < 0.000001 && abs(actual.entrance - original.entrance) < 0.000001)
-            #expect(abs(actual.fold - original.fold) < 0.000001 && abs(actual.spread - original.spread) < 0.000001)
-            for letter in 0..<3 { #expect(abs(actual.letter(letter) - original.letter(letter)) < 0.000001) }
+        sequence.setMarkTarget(true, at: at(start + 0.1))
+        #expect(sequence.firstFrameAt == at(start))
+        for sample in [0.0, 0.64, 1.28, 1.47, 2.474, 2.74, 3.57, 4.24, 4.4] {
+            let elapsed = sequence.d3Elapsed(at: at(start + sample))
+            #expect(abs(elapsed - sample) < 0.000001)
+            let timeline = D3Timeline(ms: elapsed * 1000)
+            let expected = D3Timeline(ms: sample * 1000)
+            #expect(abs(timeline.flight - expected.flight) < 0.000001)
+            #expect(abs(timeline.coverOpacity - expected.coverOpacity) < 0.000001)
+            #expect(abs(timeline.homeOpacity - expected.homeOpacity) < 0.000001)
         }
         let exit = try #require(sequence.nextChange(after: at(start)))
-        #expect(abs(exit.timeIntervalSince(at(start)) - 2.36) < 0.000001)
-        #expect(sequence.handOffDuration == 0.60)
-        #expect(abs(sequence.moveTime(at: at(start + 2.66)) - 0.5) < 0.000001)
-        #expect(sequence.covers(at: at(start + 2.959)) && !sequence.covers(at: at(start + 2.961)))
+        #expect(abs(exit.timeIntervalSince(at(start)) - 2.74) < 0.000001)
+        #expect(sequence.handOffDuration == 1.66)
+        #expect(abs(sequence.moveTime(at: at(start + 3.57)) - 0.5) < 0.000001)
+        #expect(sequence.covers(at: at(start + 4.399)) && !sequence.covers(at: at(start + 4.401)))
     }
 
     @Test(arguments: [0.321, 0.5, 0.70, 0.75, 0.751, 0.85, 0.95, 1.0, 1.05])
     func reducedTimingStillUsesTheProcessBudget(_ start: Double) {
         var reduced = active(.revealReduced, frame: start)
         reduced.send(.contentReady, at: at(start))
-        let still = reduced.revealFrame(at: at(start + 0.1))
-        #expect(still.arcOpacity == 0 && still.fold == 1 && still.letter(2) == 1)
-        #expect(abs(still.entrance - 0.5) < 0.0001)
+        #expect(!reduced.movesMark)
+        #expect(abs(reduced.contentOpacity(at: at(start + 0.1)) - 0.5) < 0.0001)
         #expect(abs(reduced.timing.duration - (start <= 0.85 ? 0.75 : 0.35)) < 0.0001)
-        #expect(reduced.timing.handOff == 0.2 && reduced.rootScale(for: .playing) == 1)
+        #expect(reduced.timing.handOff == 0.2 && reduced.d3Opacity(at: at(start)) == 1)
     }
 
     @Test func shortReducedBudgetFadesTheCompleteLockup() throws {
@@ -111,18 +110,16 @@ struct LaunchRevealTests {
             if ready >= start { sequence.send(.contentReady, at: at(ready)) }
             #expect(sequence.firstFrameAt == at(start))
             #expect(sequence.variant == variant)
-            #expect(sequence.rootScale(for: .playing) == 1)
+            #expect(!sequence.movesMark)
             let fade = try #require(sequence.nextChange(after: at(start)))
             let removal = try #require(sequence.nextChange(after: fade))
             #expect(abs(fade.timeIntervalSince(at(exit))) < 0.0001)
             #expect(abs(removal.timeIntervalSince(at(end))) < 0.0001)
             #expect(removal <= at(1.8) && removal < at(2))
-            #expect(sequence.revealFrame(at: at(start)).entrance == 0)
-            let frame = sequence.revealFrame(at: at(start + 0.025))
-            #expect(frame.arcOpacity == 0 && frame.fold == 1 && frame.spread == 1)
-            #expect((0..<3).map(frame.letter) == [1, 1, 1])
-            #expect((0.01...0.99).contains(frame.opacities(exit: 0, overSplash: false).word))
-            #expect(sequence.revealFrame(at: fade).entrance == 1)
+            #expect(sequence.contentOpacity(at: at(start)) == 0)
+            #expect((0.01...0.99).contains(sequence.contentOpacity(at: at(start + 0.025))))
+            #expect(sequence.contentOpacity(at: fade) == 1)
+            #expect(sequence.d3Opacity(at: removal.addingTimeInterval(0.001)) == 0)
             #expect(sequence.covers(at: fade) && !sequence.covers(at: removal))
         }
     }
@@ -148,12 +145,13 @@ struct LaunchRevealTests {
             var waiting = active(variant, frame: nil)
             waiting.send(event, at: at(1.62))
             #expect(waiting.phase(at: at(1.62)) == .done && waiting.ending(at: at(2)) == reason)
-            for time in variant == .reveal ? [1.62, 1.77, 3.95, 4.1] : [1.62, 1.77] {
+            for time in variant == .reveal ? [1.62, 1.77, 4.33, 4.40, 5.99] : [1.62, 1.77] {
                 var sequence = active(variant, frame: 1.6)
+                sequence.setMarkTarget(true, at: at(1.61))
                 sequence.send(event, at: at(time))
                 #expect(sequence.ending(at: at(time)) == reason)
                 let removal = try #require(sequence.doneAt)
-                let expected = variant == .reveal ? (time < 3.96 ? time + 0.25 : time) : (time < 1.7 ? time + 0.2 / 3 : time)
+                let expected = variant == .reveal ? (time < 4.34 ? time + 0.25 : time) : (time < 1.7 ? time + 0.2 / 3 : time)
                 #expect(abs(removal.timeIntervalSince(at(expected))) < 0.0001)
                 #expect(!sequence.covers(at: at(variant == .reveal ? expected + 0.001 : 1.8)))
             }
@@ -166,7 +164,7 @@ struct LaunchRevealTests {
         sequence.send(.scene(.active), at: at(0.2))
         sequence.send(.firstFrame, at: at(0.3))
         sequence.send(.contentReady, at: at(0.9))
-        #expect(sequence.handOffStart == at(0.3).addingTimeInterval(2.36))
+        #expect(sequence.handOffStart == at(0.3).addingTimeInterval(2.74))
         #expect(sequence.variant == .reveal)
         #expect(!sequence.movesMark)
     }
@@ -179,11 +177,11 @@ struct LaunchRevealTests {
         #expect(late.ending(at: at(5.1)) == .skipped(.lateActivation))
         armed.send(.scene(.background), at: at(0.05))
         #expect(armed.ending(at: at(0.1)) == .skipped(.backgrounded))
-        for time in [0.2, 1.7, 2.6] {
+        for time in [0.2, 1.7, 2.6, 2.9] {
             var sequence = active(variant)
             sequence.send(.scene(.background), at: at(time))
             #expect(sequence.phase(at: at(time)) == .done)
-            #expect(sequence.ending(at: at(time)) == (time < (variant == .reveal ? 2.46 : 1.7) ? .backgrounded : .finished))
+            #expect(sequence.ending(at: at(time)) == (time < (variant == .reveal ? 2.84 : 1.7) ? .backgrounded : .finished))
             sequence.send(.scene(.active), at: at(3))
             #expect(sequence.phase(at: at(3)) == .done)
         }
@@ -201,11 +199,12 @@ struct LaunchRevealTests {
         #expect(playing.phase(at: at(0.5)) == .done)
     }
 
-    @Test func tapDoesNotFreezeTheDrawingOrStartAMatchedMove() {
+    @Test func tapFreezesTheDrawingAndDoesNotStartAMatchedMove() {
         var sequence = active(.reveal)
+        sequence.setMarkTarget(true, at: at(0.15))
         sequence.send(.tap, at: at(0.2))
         #expect(sequence.ending(at: at(0.2)) == .tapped)
-        #expect(sequence.progress(at: at(0.3)) > sequence.progress(at: at(0.2)))
+        #expect(sequence.d3Elapsed(at: at(0.3)) == sequence.d3Elapsed(at: at(0.2)))
         #expect(sequence.phase(at: at(0.451)) == .done)
         #expect(!sequence.movesMark)
     }
@@ -215,16 +214,10 @@ struct LaunchRevealTests {
         #expect(reduced.contentOpacity(at: at(0.1)) == 0)
         #expect((0.01...0.99).contains(reduced.contentOpacity(at: at(0.2))))
         #expect(reduced.contentOpacity(at: at(0.301)) == 1)
-        for variant in [LaunchSequence.Variant.full, .reduced, .revealReduced, .reveal] {
-            let sequence = active(variant)
-            for phase in [LaunchSequence.Phase.armed, .playing, .handingOff, .done, .skipped] {
-                let scaled = variant == .reveal && (phase == .armed || phase == .playing)
-                #expect(sequence.rootScale(for: phase) == (scaled ? 0.97 : 1))
-            }
-        }
         var full = active(.reveal)
+        full.setMarkTarget(true, at: at(0.15))
         full.send(.contentReady, at: at(0.2))
-        #expect(full.handOffDuration == 0.60)
+        #expect(full.handOffDuration == 1.66)
         full.send(.tap, at: at(0.25))
         #expect(full.handOffDuration == 0.25)
     }
@@ -292,12 +285,74 @@ struct LaunchRevealModelTests {
         model.send(.contentReady)
         await advance(0.2)
         model.send(.firstFrame)
-        await advance(2.361)
+        await advance(2.741)
         #expect(model.phase == .handingOff && model.coversRoot && !model.movesFocusToRoot)
-        await advance(0.60)
+        await advance(0.20)
         #expect(model.phase == .done && model.movesFocusToRoot)
         model.send(.scene(.active))
         #expect(!model.isOnScreen)
+    }
+
+    @Test func matchedWordmarkStaysModalForOneFlightAndReportsLandingOnce() async {
+        var samples = [LaunchMeasurement]()
+        let model = LaunchSequenceModel(decision: .play(.reveal), clock: clock, signposts: false, report: { samples.append($0) })
+        let frame = CGRect(x: 18, y: 58, width: 54.57, height: 12.45)
+        model.register(.mark, frame)
+        model.register(.wordmark, .zero)
+        model.register(.wordmark, CGRect(x: CGFloat.nan, y: 4, width: 20, height: 7))
+        model.register(.wordmark, CGRect(x: 18, y: 58, width: -1, height: 12))
+        #expect(model.targets.isEmpty)
+        model.send(.scene(.active))
+        model.send(.firstFrame)
+        model.send(.contentReady)
+        model.register(.wordmark, frame)
+        await advance(2.739)
+        #expect(model.phase == .playing && !model.hidesHandOffTargets)
+        await advance(0.002)
+        model.register(.wordmark, frame)
+        #expect(model.hidesHandOffTargets && model.movesMark && model.coversRoot)
+        await advance(1.658)
+        #expect(model.phase == .handingOff && model.sequence.d3Opacity(at: clock.now()) == 1)
+        await advance(0.002)
+        #expect(model.phase == .done && model.movesFocusToRoot && !model.hidesHandOffTargets)
+        #expect(samples == [.init(content: 0, removal: 4401)])
+    }
+
+    @Test(arguments: [false, true])
+    func lostOrDisplacedDestinationFadesWithoutRetargeting(lost: Bool) async throws {
+        let model = LaunchSequenceModel(decision: .play(.reveal), clock: clock, signposts: false)
+        let frame = CGRect(x: 18, y: 58, width: 54.57, height: 12.45)
+        model.send(.scene(.active))
+        model.send(.firstFrame)
+        model.register(.wordmark, frame)
+        await advance(3.57)
+        let frozen = model.sequence.d3Elapsed(at: clock.now())
+        model.register(.wordmark, lost ? nil : frame.offsetBy(dx: 4, dy: 12))
+        let deadline = try #require(model.sequence.doneAt)
+        #expect(abs(deadline.timeIntervalSince(clock.now()) - 0.2) < 0.00001)
+        await advance(0.1)
+        model.register(.wordmark, frame.offsetBy(dx: 10, dy: 10))
+        #expect(model.targets[.wordmark] == frame && model.sequence.doneAt == deadline)
+        #expect(model.sequence.d3Elapsed(at: clock.now()) == frozen)
+        #expect((0.01...0.99).contains(model.sequence.d3Opacity(at: clock.now())))
+        await advance(0.101)
+        #expect(!model.isOnScreen && !model.hidesHandOffTargets)
+    }
+
+    @Test func lateLossAndTapCannotExtendLandingOrRestartTheSequence() async throws {
+        let model = LaunchSequenceModel(decision: .play(.reveal), clock: clock, signposts: false)
+        model.send(.scene(.active))
+        model.send(.firstFrame)
+        model.register(.wordmark, CGRect(x: 16, y: 55, width: 53, height: 12))
+        let deadline = try #require(model.sequence.doneAt)
+        await advance(4.35)
+        model.register(.wordmark, nil)
+        #expect(model.sequence.doneAt == deadline)
+        model.send(.tap)
+        #expect(model.ending == .tapped && !model.isOnScreen && !model.hidesHandOffTargets)
+        model.send(.scene(.active))
+        model.register(.wordmark, CGRect(x: 16, y: 60, width: 53, height: 12))
+        #expect(model.phase == .done)
     }
 
     @Test func armedDeadlineWithoutAnyEvents() async {
@@ -320,9 +375,9 @@ struct LaunchRevealModelTests {
         if explicit { await advance(2.1) }
         model.send(.firstFrame)
         model.readyAction.signal()
-        #expect(abs(model.sequence.timing.duration - 2.36) < 0.0001 && model.sequence.handOffDuration == 0.60)
-        #expect(model.phase == .playing && model.sequence.revealFrame(at: clock.now().addingTimeInterval(0.25)).arcOpacity > 0)
-        await advance(2.961)
+        #expect(abs(model.sequence.timing.duration - 2.74) < 0.0001 && model.sequence.handOffDuration == 0.20)
+        #expect(model.phase == .playing && model.sequence.d3Elapsed(at: clock.now().addingTimeInterval(0.25)) == 0.25)
+        await advance(2.941)
         #expect(model.phase == .done && model.movesFocusToRoot)
         model.send(.scene(.active))
         #expect(!model.isOnScreen && clock.pendingDeadlines.isEmpty)
@@ -333,7 +388,7 @@ struct LaunchRevealModelTests {
         }
         #endif
         #expect(model.sequence.processStart == start)
-        #expect(samples == [.init(content: explicit ? 4100 : 2000, removal: explicit ? 7061 : 4961)])
+        #expect(samples == [.init(content: explicit ? 4100 : 2000, removal: explicit ? 7041 : 4941)])
     }
 
     #if DEBUG
@@ -348,7 +403,7 @@ struct LaunchRevealModelTests {
         model.send(.firstFrame)
         model.readyAction.signal()
         #expect(model.sequence.variant == .revealReduced && model.sequence.timing.duration == 0.75)
-        #expect(model.sequence.revealFrame(at: clock.now()).reduced)
+        #expect(model.sequence.contentOpacity(at: clock.now()) == 0 && !model.movesMark)
         model.send(.tap)
         await advance(0.201)
         #expect(!model.isOnScreen && model.ending == .tapped && samples.isEmpty)
@@ -368,11 +423,11 @@ struct LaunchRevealModelTests {
         await advance(1.5)
         model.readyAction.signal()
         #expect(model.sequence.contentReadyAt == start.addingTimeInterval(1.5))
-        #expect(model.phase == .playing && model.sequence.handOffStart == start.addingTimeInterval(2.36))
-        await advance(0.861)
+        #expect(model.phase == .playing && model.sequence.handOffStart == start.addingTimeInterval(2.74))
+        await advance(1.241)
         #expect(model.phase == .handingOff && model.coversRoot && !model.movesFocusToRoot)
-        #expect(model.sequence.handOffDuration == 0.60)
-        await advance(0.60)
+        #expect(model.sequence.handOffDuration == 0.20)
+        await advance(0.20)
         #expect(!model.coversRoot && model.movesFocusToRoot)
     }
 
@@ -405,12 +460,12 @@ struct LaunchRevealModelTests {
         model.readyAction.signal()
         await advance(1.1)
         model.send(.firstFrame)
-        await advance(2.361)
+        await advance(2.741)
         #expect(model.phase == .handingOff && samples.isEmpty)
         let deadline = try #require(clock.pendingDeadlines.first)
-        #expect(clock.pendingDeadlines.count == 1 && abs(deadline.timeIntervalSince(start) - 5.56) < 0.000001)
-        await advance(0.68)
-        #expect(model.phase == .done && samples == [.init(content: 1500, removal: 5641)])
+        #expect(clock.pendingDeadlines.count == 1 && abs(deadline.timeIntervalSince(start) - 5.54) < 0.000001)
+        await advance(0.28)
+        #expect(model.phase == .done && samples == [.init(content: 1500, removal: 5621)])
     }
 
     @Test(arguments: [true, false])
