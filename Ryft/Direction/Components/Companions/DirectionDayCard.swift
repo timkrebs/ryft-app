@@ -143,13 +143,8 @@ struct DirectionDayCard: View {
                 let seconds: Double = running ? CompanionDayTime.seconds : 0
                 ZStack(alignment: .topLeading) {
                     DirectionDayLandscape(palette: palette, seconds: seconds, quiet: !running)
-                    ZStack {
-                        CompanionPanoramaFigure(kind: kind, level: level, pose: pose, seconds: seconds)
-                            .id(pose)
-                            .transition(.opacity)
-                    }
-                    .animation(reduceMotion ? nil : (running ? DirectionMotion.stateSwap : nil), value: pose)
-                    .frame(width: box.width, height: box.height)
+                    CrewMotionView(kind: kind, level: level, pose: pose, visible: running, quiet: !running, panorama: true)
+                        .frame(width: box.width, height: box.height)
                     .position(x: box.midX, y: box.midY)
                 }
             }

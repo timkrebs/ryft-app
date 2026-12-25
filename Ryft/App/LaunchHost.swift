@@ -76,7 +76,9 @@ struct AppLaunchRoot: View {
                 .accessibilityHidden(true)
         } else if flags.designDirectionLatched {
             #if DEBUG
-            if DirectionSwitch.requestsFixtures(ProcessInfo.processInfo.arguments) {
+            if ProcessInfo.processInfo.arguments.contains("-DirectionCrewStudio") {
+                CrewMotionStudio().directionPresented()
+            } else if DirectionSwitch.requestsFixtures(ProcessInfo.processInfo.arguments) {
                 DirectionRoot()
                     .environment(\.directionOnboardingRecordingAvailable, DirectionLiveMilestone.fixtureRecordingAvailable(flags: flags))
                     .onAppear { LaunchSignpost.firstScreen.screenAppeared(ready: launchContentReady) }

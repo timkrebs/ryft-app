@@ -169,7 +169,8 @@ struct HealthLakeFrame: View {
             context.scaleBy(x: scale, y: scale)
             context.fill(Path(ellipseIn: CGRect(x: -48, y: -7, width: 96, height: 8)),
                          with: .color(DirectionColor.carbon.opacity(0.19)))
-            CompanionDrawing(kind: actor.kind, level: actor.level, pose: .review, seconds: seconds, panorama: true).paint(context)
+            let scene = CrewScene(kind: actor.kind, level: actor.level, pose: .review)
+            CrewFrame.sample(scene.kind, scene.level, scene.pose, seconds * scene.speed).drawGrounded(context)
         }
         .accessibilityHidden(true)
     }

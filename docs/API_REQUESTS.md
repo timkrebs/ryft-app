@@ -89,6 +89,12 @@ no public companion rollout decision, companion profile, synchronized XP, unlock
 or companion notification budget. The native experiment runs in DEBUG only. Nothing here
 defines a route, wire key, grant or approved reward schedule.
 
+- **Motion (25 December).** Rechecked the platform main contract. No companion
+  profile or unlock event is defined. The renderer needs no new endpoint for poses,
+  local time or spontaneous gestures. Before showing a real evolution, confirm a
+  stable account-scoped unlock identity, the previous and current confirmed form,
+  and replay semantics after restore or offline sync. A locally replayed animation
+  must not change progress or acknowledge an event on its own.
 - **Today panorama (24 December).** Local light and motion need no location or server
   clock. Before enabling for real accounts, confirm the preference, progress and rollout
   contracts below. The movement and water scenes are informational. Do not expose a

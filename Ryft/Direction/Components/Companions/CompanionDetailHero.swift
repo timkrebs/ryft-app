@@ -70,13 +70,8 @@ struct CompanionDetailHero: View {
                     ZStack(alignment: .topTrailing) {
                         DirectionDayLandscape(palette: palette, seconds: seconds, quiet: !running, detail: true)
                             .frame(width: width * 1.25, height: height)
-                        ZStack {
-                            CompanionPanoramaFigure(kind: kind, level: level, pose: pose, seconds: seconds)
-                                .id(kind)
-                                .transition(.opacity)
-                        }
-                        .animation(reduceMotion ? nil : (running ? DirectionMotion.stateSwap : nil), value: kind)
-                        .frame(width: figure, height: figure * 112 / 122)
+                        CrewMotionView(kind: kind, level: level, pose: pose, visible: running, quiet: !running, panorama: true)
+                            .frame(width: figure, height: figure * 112 / 122)
                         .offset(x: figure / 2 - width * 61 / 280, y: height * 98 / 112 - figure * 98 / 122)
                     }
                     .frame(width: width, height: height, alignment: .trailing)

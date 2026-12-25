@@ -42,7 +42,7 @@ struct CompanionPanel: View {
     private func progress(_ kind: CompanionKind) -> some View {
         VStack(spacing: DirectionSpacing.cardGap) {
             Text("companion_demo", tableName: "Direction").directionText(.labelStrong)
-            CompanionGesture(kind: kind, level: sample.level, trigger: sample.level, enabled: sample.motion)
+            CompanionGesture(kind: kind, level: sample.level, trigger: sample.level, enabled: sample.motion, progression: true)
                 .frame(maxWidth: 200)
             Text(String(kind.name)).directionText(.titleLarge)
             DirectionCard {

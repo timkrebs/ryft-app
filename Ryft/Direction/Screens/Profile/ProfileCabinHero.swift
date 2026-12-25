@@ -222,7 +222,8 @@ struct ProfileCabinFigure: View {
             let scale = min(size.width * 0.42 / 160, size.height / 163)
             context.translateBy(x: size.width * 0.79 - 4, y: size.height * 151 / 163)
             context.scaleBy(x: scale, y: scale)
-            CompanionDrawing(kind: kind, level: level, pose: .review, seconds: seconds, panorama: true).paint(context)
+            let scene = CrewScene(kind: kind, level: level, pose: .review)
+            CrewFrame.sample(scene.kind, scene.level, scene.pose, seconds * scene.speed).drawGrounded(context)
         }
         .accessibilityHidden(true)
     }

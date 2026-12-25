@@ -56,15 +56,18 @@ struct CompanionGesture: View {
     let level: Int
     let trigger: Int
     let enabled: Bool
+    var progression: Bool
     private var interaction = DirectionInteractionMotion()
     @Environment(\.scenePhase) private var scene
     @State private var power = ProcessInfo.processInfo.isLowPowerModeEnabled
     @State private var start: Date?
+    @State private var previousLevel: Int?
 
-    init(kind: CompanionKind, level: Int, trigger: Int, enabled: Bool = true) {
+    init(kind: CompanionKind, level: Int, trigger: Int, enabled: Bool = true, progression: Bool = false) {
         self.kind = kind
         self.level = level
         self.trigger = trigger
+        self.progression = progression
         self.enabled = enabled
     }
 
@@ -74,18 +77,27 @@ struct CompanionGesture: View {
         Group {
             if let start, !reduceMotion {
                 TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { tick in
-                    let phase = min(1, max(0, tick.date.timeIntervalSince(start) / 1.6))
-                    CompanionFigure(kind: kind, level: level, pose: .celebrate, seconds: phase * 6)
+                    let elapsed = max(0, tick.date.timeIntervalSince(start))
+                    if let previousLevel {
+                        CrewEvolution(kind: kind, from: previousLevel, to: level, elapsed: elapsed)
+                    } else {
+                        CompanionFigure(kind: kind, level: level, pose: .celebrate, seconds: min(1.82, elapsed * 1.14))
+                    }
                 }
                 .task(id: start) {
-                    try? await Task.sleep(for: .milliseconds(1600))
+                    try? await Task.sleep(for: .milliseconds(previousLevel == nil ? 1600 : 1900))
                     if !Task.isCancelled { self.start = nil }
                 }
             } else {
                 CompanionFigure(kind: kind, level: level)
             }
         }
-        .onChange(of: trigger) { if !reduceMotion { start = Date() } }
+        .onChange(of: trigger) { old, next in
+            guard !reduceMotion else { return }
+            previousLevel = progression && next == level && CrewEvolution.crossesStage(from: old, to: next) ? old : nil
+            start = Date()
+        }
+        .onChange(of: kind) { start = nil }
         .onChange(of: reduceMotion) { if reduceMotion { start = nil } }
         .onDisappear { start = nil }
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
