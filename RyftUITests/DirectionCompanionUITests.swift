@@ -18,10 +18,10 @@ final class DirectionCompanionUITests: XCTestCase {
         XCTAssertTrue(button.waitForExistence(timeout: 24), id)
         // The glass tab bar's copy can report an unobstructed control as not hittable.
         // Use the same on-screen touch as the Direction week and training tests.
-        let viewport = app.frame
+        // The profile preview control follows the entire overview, above the bottom safe area.
+        let viewport = id == "companion.profile" ? app.frame.insetBy(dx: 0, dy: 44) : app.frame
         for _ in 0..<4 where !viewport.contains(CGPoint(x: button.frame.midX, y: button.frame.midY)) {
-            if button.frame.midY < viewport.minY { app.swipeDown(velocity: .slow) }
-            else { app.swipeUp(velocity: .slow) }
+            if button.frame.midY < viewport.minY { app.swipeDown(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
         }
         XCTAssertFalse(button.frame.isEmpty)
         XCTAssertTrue(viewport.contains(CGPoint(x: button.frame.midX, y: button.frame.midY)), id)
