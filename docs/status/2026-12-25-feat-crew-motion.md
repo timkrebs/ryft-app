@@ -10,6 +10,8 @@ PR #295
 
 - The combined branch check caught the component inventory, numeric gesture names and a collision between drawing helpers and the icon action scan. Moved non-view drawing code to Design, kept the SwiftUI previews with Components and verified all 50 numbered gestures against the scene matrix. Lint and 96 tests in 12 suites passed, including the isolation and catalog scans.
 
+- Updated both lake and profile seam checks for each scene’s actual speed and used the Direction light preview wrapper. The 50 catalog, isolation, motion and legacy checks and 14 profile, training and panorama tests passed.
+
 ## Open
 - CI, independent browser playback and sustained review at both speeds. Recheck Plus when integrated. The lighter account-free drawing layer follows the Onboarding folder split.
 

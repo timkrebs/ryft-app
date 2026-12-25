@@ -127,6 +127,6 @@ private struct CrewPlayer: View {
 #if DEBUG
 #Preview {
     CrewMotionView(kind: .pli, level: 12, pose: .training)
-        .preferredColorScheme(.light)
+        .directionPresented()
 }
 #endif

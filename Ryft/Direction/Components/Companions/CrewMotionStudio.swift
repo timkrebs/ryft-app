@@ -163,6 +163,6 @@ struct CrewMotionStudio: View {
 }
 
 #Preview {
-    CrewMotionStudio().directionPresented().preferredColorScheme(.light)
+    CrewMotionStudio().directionPresented()
 }
 #endif
