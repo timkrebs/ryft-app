@@ -59,7 +59,8 @@ struct DirectionLiveMeasurements {
         // A check-in can supply the tile's Recovery before the day has a score row.
         let estimateDay = tiles.recoveryConfidence.map { _ in DailyScore.empty(day: todayKey) }
         guard let score = current.presentation.tiles.source ?? estimateDay else { return nil }
-        let focus = Self.focus(user: state.user, health: health ?? self.health(hasTracker: hasTracker), locale: locale)
+        let focus = Self.focus(user: state.user, health: health ?? self.health(hasTracker: hasTracker), locale: locale,
+                               sleepPerformance: score.day == key ? score.sleepPerformance : nil)
         let todayDate = day
         let measurementDetail = state.todayScenario == nil ? dayDetail(score.day) : nil
         let detail = measurementDetail?.sleep
@@ -191,12 +192,27 @@ struct DirectionLiveMeasurements {
                                    trendDays: DirectionTrendDays(dates: dates, calendar: calendar), sleepEstimated: score?.sleepEstimated == true)
     }
 
-    static func focus(user: User?, health: DirectionHealthData?, locale: Locale) -> DirectionTodayFocus? {
+    static func focus(user: User?, health: DirectionHealthData?, locale: Locale, sleepPerformance: Int? = nil) -> DirectionTodayFocus? {
+        guard let health else { return nil }
         let hasGoal = user?.goalDetail != nil || user?.goal != nil
         let recognised = hasGoal ? user?.focusMetrics?.lazy.compactMap(DirectionFocusMetric.init(rawValue:)).first : nil
         let metric = recognised ?? .hrv
-        guard let reading = health?.reading(for: metric, locale: locale), reading.value != nil else { return nil }
-        return DirectionTodayFocus(metric: metric, reading: reading, basedOnGoals: recognised != nil)
+        let reading = health.reading(for: metric, locale: locale)
+        guard reading.value != nil else { return nil }
+        let basedOnGoals = recognised != nil
+        switch metric {
+        case .hrv, .rhr:
+            let delta = metric == .hrv ? health.hrvDelta : health.heartRateDelta
+            let days = health.comparisonDays
+            return DirectionTodayFocus(metric: metric, reading: reading, basedOnGoals: basedOnGoals,
+                                       delta: days > 0 ? delta : nil, comparisonDays: delta != nil && days > 0 ? days : nil)
+        case .sleep:
+            let coverage = sleepPerformance.flatMap { (0...100).contains($0) ? $0 : nil }
+            return DirectionTodayFocus(metric: metric, reading: reading, basedOnGoals: basedOnGoals,
+                                       sleepCoverage: coverage, sleepEstimated: health.sleepEstimated, sleepDuration: health.sleepDuration)
+        case .spo2:
+            return DirectionTodayFocus(metric: metric, reading: reading, basedOnGoals: basedOnGoals)
+        }
     }
 
     private func recentDays(_ count: Int, endingAt day: Date) -> [String] {

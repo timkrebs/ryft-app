@@ -1,5 +1,25 @@
 {
   "strings": {
+    "signal_average": {
+      "en": "vs. %@-day avg.",
+      "de": "vs. %@-Tage-Ø"
+    },
+    "signal_average_one": {
+      "en": "vs. previous day",
+      "de": "vs. Vortag"
+    },
+    "signal_average_spoken": {
+      "en": "compared with the %@-day average",
+      "de": "im Vergleich zum Durchschnitt der letzten %@ Tage"
+    },
+    "signal_oxygen": {
+      "en": "Blood oxygen",
+      "de": "Blutsauerstoff"
+    },
+    "signal_sleep": {
+      "en": "Sleep score",
+      "de": "Schlafscore"
+    },
     "night_empty": {
       "en": "No sleep recorded",
       "de": "Kein Schlaf erfasst"
