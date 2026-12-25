@@ -40,7 +40,7 @@ struct CompanionPanel: View {
         }
         .background(DirectionColor.cloud.ignoresSafeArea())
         .sheet(item: $ascent) { change in
-            AscentSheet(change: change, motion: sample.motion)
+            AscentSheet(change: change, motion: sample.motion).directionPresented()
         }
         .onChange(of: sample.kind) { ascent = nil; replaying = false }
         .onChange(of: sample.mode) { ascent = nil; replaying = false }

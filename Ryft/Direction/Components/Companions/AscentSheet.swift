@@ -51,13 +51,12 @@ struct AscentSheet: View {
             DirectionPrimaryButton("ascent_next") { dismiss() }
                 .accessibilityIdentifier("ascent.done").padding(DirectionSpacing.cardPadding)
         }
-        .directionPresented()
     }
 }
 
 #Preview("Highest level") {
     if let change = CrewAscent(.pip, from: 29, to: 30) {
-        AscentSheet(change: change, motion: true)
+        AscentSheet(change: change, motion: true).directionPresented()
     }
 }
 #endif
