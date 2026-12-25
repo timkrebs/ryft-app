@@ -38,24 +38,24 @@ final class DirectionCompanionUITests: XCTestCase {
 
     func testChoiceAndBypass() throws {
         let app = launch(demo: false)
-        tap("direction.welcome.getStarted", app)
-        XCTAssertTrue(app.buttons["companion.skip"].waitForExistence(timeout: 20))
-        XCTAssertFalse(app.buttons["companion.continue"].exists)
         for id in ["zip", "pli", "loop", "bloc", "pip", "moa"] {
-            tap("companion." + id, app)
-            XCTAssertTrue(app.buttons["companion." + id].isSelected)
+            tap("direction.welcome." + id, app)
+            XCTAssertTrue(app.buttons["direction.welcome." + id].isSelected)
         }
         try capture("welcome")
-        tap("companion.continue", app)
-        tap("direction.preview.back", app)
-        XCTAssertTrue(app.buttons["companion.moa"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["companion.moa"].isSelected)
-        tap("companion.skip", app)
-        tap("direction.preview.back", app)
-        tap("companion.back", app)
+        tap("direction.welcome.getStarted", app)
+        tap("direction.dawn.back", app)
+        XCTAssertTrue(app.buttons["direction.welcome.moa"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["direction.welcome.moa"].isSelected)
+        tap("direction.welcome.skip", app)
+        tap("direction.dawn.goal.next", app)
+        XCTAssertTrue(app.buttons["welcome.apple"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["direction.dawn.xp.task"].exists)
+        tap("firstRun.back", app)
+        tap("direction.dawn.back", app)
         tap("direction.welcome.existingAccount", app)
         XCTAssertTrue(app.buttons["welcome.apple"].waitForExistence(timeout: 20))
-        XCTAssertFalse(app.buttons["companion.skip"].exists)
+        XCTAssertFalse(app.buttons["direction.welcome.skip"].exists)
     }
 
     func testDemoProfileToToday() throws {

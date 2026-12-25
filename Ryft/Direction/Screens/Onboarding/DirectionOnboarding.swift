@@ -201,7 +201,25 @@ struct DirectionOnboardingFrame<Details: View, Actions: View>: View {
         .frame(minHeight: DirectionHeight.hitArea)
     }
 
-    private var intro: some View {
+    @ViewBuilder private var intro: some View {
+        if route == .consent || route == .notifications {
+            VStack(alignment: .leading, spacing: metrics.titleSubtitleGap) {
+                (title ?? Text(LocalizedStringKey(route.heading), tableName: "Direction"))
+                    .dawnHeading()
+                    .accessibilityIdentifier(headingID ?? "direction.onboarding." + route.rawValue)
+                (lead ?? Text(LocalizedStringKey(route.subtitle), tableName: "Direction"))
+                    .directionText(.bodyLParagraph)
+                    .foregroundStyle(DirectionColor.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, DirectionSpacing.controlPadding)
+            .padding(.vertical, DirectionSpacing.cardPadding)
+        } else {
+            standardIntro
+        }
+    }
+
+    private var standardIntro: some View {
         let layout = metrics.intro(route)
         return VStack(spacing: 0) {
             hero.frame(minHeight: compactCompletion ? metrics.compactHero : layout.title - metrics.headerBottom, alignment: .top)

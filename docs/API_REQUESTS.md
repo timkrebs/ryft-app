@@ -82,11 +82,31 @@ the server's name search covers equipment.
   preferences should sync across devices and which Plus entitlements apply.
   Search indexes only available destinations and never performs a settings write.
 
+## Direction onboarding after sign-in (open, 2026-12-24)
+
+- **Goal mapping.** Sleep and recovery share the existing sleep_recovery choice. Both examples
+  disclose the shared profile goal. Specify separate supported values and fallback semantics if
+  these choices should ever generate different recommendations.
+- **New account handoff.** The signed-out character belongs to a single registration attempt.
+  Define the proof that a session belongs to a new setup and a conditional first-choice write that
+  cannot replace an existing choice or opt-out. The local exercise uses 400–500 XP for its illustrated
+  interval. No illustration, selection, authorization or signup grants account XP.
+- **Optional body details.** GET /v1/me and PATCH /v1/me do not define a profile height or a distinct
+  gender-diverse answer. Specify the data source, units, validity range, read and clear semantics, exact supported
+  values and policy coverage. Keep the existing age check until the minimum-age rule can be enforced without a
+  birth year. A gender-diverse choice cannot be mapped to an unspecified answer. Confirm the first policy
+  version covering sex and weight before enabling additional writes.
+- **Notification timing.** PATCH /v1/me/notifications supports listed categories and quiet hours.
+  Please clarify whether morning delivery can be scheduled in local time and whether hydration and wind-down
+  reminders have independent delivery contracts. Define time-zone changes, daylight saving, quiet hours,
+  offline retries and deduplication with existing local schedulers. System authorization alone cannot establish
+  that an alert will be delivered. Companion permissions and confirmed progress are tracked separately below.
+
 ## Optional Direction companions (open, 2026-12-23)
 
 The 23 December platform contract evaluates `GET /v1/config` for the caller. It provides
 no public companion rollout decision, companion profile, synchronized XP, unlock ledger
-or companion notification budget. The native experiment runs in DEBUG only. Nothing here
+or companion notification budget. Only the learning example is available before login. Account progress remains DEBUG-only. Nothing here
 defines a route, wire key, grant or approved reward schedule.
 
 - **Motion (25 December).** Rechecked the platform main contract. No companion
