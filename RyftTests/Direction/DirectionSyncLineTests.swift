@@ -591,7 +591,7 @@ struct DirectionSyncLineTests {
             let banners = window.nodes().filter { $0.identifier == DirectionCatchUpBanner.identifier }
             #expect(banners.count == 1)
             let label = try #require(banners.first?.label)
-            #expect(label.contains("19:10") == (line.kind == .offline))
+            #expect(label.contains("19:10") == (line.syncedTo != nil))
             #expect(!label.contains("Aug"))
             let spoken = window.nodes().map(\.label)
             for word in ["Updating", "Offline", "Couldn’t update", "Catching up"] {

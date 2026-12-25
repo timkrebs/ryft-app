@@ -170,3 +170,15 @@ struct DirectionLiveSyncPresentation {
         return line
     }
 }
+
+extension SyncSignal.Phase {
+    static func live(_ phase: SyncPhase) -> Self? {
+        switch phase {
+        case .reading: .read
+        case .uploading: .upload
+        case .awaitingScores: .score
+        case .refreshing: .refresh
+        case .idle, .done, .failed, .offline: nil
+        }
+    }
+}

@@ -6,10 +6,10 @@ struct DirectionSleepIntroStore {
     private let defaults: UserDefaults
     private let key: String?
 
-    init(accountID: String?, isDemo: Bool, defaults: UserDefaults) {
+    init(accountID: String?, isDemo: Bool, defaults: UserDefaults, sync: Bool = false) {
         self.defaults = defaults
         let profile = isDemo ? "demo" : accountID
-        key = profile.flatMap { $0.isEmpty ? nil : "direction.sleepIntro." + $0 }
+        key = profile.flatMap { $0.isEmpty ? nil : (sync ? "direction.syncIntro." : "direction.sleepIntro.") + $0 }
     }
 
     func claim(day: Date, now: Date, calendar: Calendar) -> Bool {

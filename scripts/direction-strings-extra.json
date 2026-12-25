@@ -5207,6 +5207,90 @@
     "dawn_push_coach_guardrail": {
       "en": "Plan changes",
       "de": "Planänderungen"
+    },
+    "pulse_running": {
+      "en": "Syncing",
+      "de": "Sync läuft"
+    },
+    "pulse_read": {
+      "en": "Reading data",
+      "de": "Daten lesen"
+    },
+    "pulse_upload": {
+      "en": "Uploading data",
+      "de": "Daten übertragen"
+    },
+    "pulse_score": {
+      "en": "Calculating daily scores",
+      "de": "Tageswerte berechnen"
+    },
+    "pulse_refresh": {
+      "en": "Updating daily scores",
+      "de": "Tageswerte aktualisieren"
+    },
+    "pulse_history": {
+      "en": "Import",
+      "de": "Import"
+    },
+    "pulse_importing": {
+      "en": "Importing history",
+      "de": "Verlauf importieren"
+    },
+    "pulse_coverage": {
+      "en": "%lld of 90 days with data",
+      "de": "%lld von 90 Tagen mit Daten"
+    },
+    "pulse_pending": {
+      "en": "Calculating",
+      "de": "In Berechnung"
+    },
+    "pulse_done": {
+      "en": "Up to date",
+      "de": "Aktuell"
+    },
+    "pulse_success": {
+      "en": "All up to date",
+      "de": "Alles aktuell"
+    },
+    "pulse_offline": {
+      "en": "You’re offline",
+      "de": "Du bist offline"
+    },
+    "pulse_lost": {
+      "en": "Connection lost",
+      "de": "Verbindung unterbrochen"
+    },
+    "pulse_paused": {
+      "en": "Sync paused",
+      "de": "Sync pausiert"
+    },
+    "pulse_failed": {
+      "en": "Couldn’t refresh",
+      "de": "Aktualisierung fehlgeschlagen"
+    },
+    "pulse_open": {
+      "en": "Show sync details",
+      "de": "Sync-Details anzeigen"
+    },
+    "pulse_close": {
+      "en": "Minimize sync",
+      "de": "Sync minimieren"
+    },
+    "pulse_retry": {
+      "en": "Try again",
+      "de": "Erneut versuchen"
+    },
+    "pulse_last": {
+      "en": "Last sync",
+      "de": "Letzter Sync"
+    },
+    "pulse_none": {
+      "en": "No sync yet",
+      "de": "Noch kein Sync"
+    },
+    "pulse_record": {
+      "en": "Latest record",
+      "de": "Letzter Datensatz"
     }
   }
 }

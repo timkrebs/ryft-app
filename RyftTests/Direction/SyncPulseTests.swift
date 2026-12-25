@@ -1,0 +1,101 @@
+import Foundation
+import Testing
+@testable import Ryft
+
+@MainActor
+struct SyncPulseTests {
+    private let now = Date(timeIntervalSince1970: 1_798_000_000)
+
+    @Test func coverageIsHistoryOnly() {
+        #expect(SyncSignal(line: .updating(lastSynced: now)).coverage == nil)
+        for part: Double? in [nil, .nan, -.infinity, -1, 0.123, 1.1] {
+            #expect(SyncSignal(line: .catchingUp(syncedTo: nil, fraction: part)).coverage == nil)
+        }
+        let measured = SyncSignal(line: .catchingUp(syncedTo: nil, fraction: 61.0 / 90))
+        #expect(measured.coverage == 61.0 / 90)
+        #expect(SyncSignal.Phase.live(.done) == nil)
+        #expect(SyncSignal.Phase.live(.awaitingScores) == .score)
+    }
+
+    @Test func oneDisclosurePerOwnerAndDay() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        func claim(_ owner: String, _ date: Date) -> Bool {
+            DirectionSleepIntroStore(accountID: owner, isDemo: false, defaults: defaults, sync: true)
+                .claim(day: date, now: date, calendar: .current)
+        }
+        #expect(claim("a", now))
+        #expect(!claim("a", now))
+        #expect(claim("b", now))
+        #expect(claim("a", now.addingTimeInterval(86400)))
+        #expect(!claim("", now))
+    }
+
+    @Test func togglesAndLateClose() {
+        var state = SyncDisclosure()
+        var claims = 0
+        func show(_ kind: DirectionSyncLine.Kind?, _ visible: Bool = true) {
+            state.receive(kind, visible: visible, now: now) { claims += 1; return claims == 1 }
+        }
+        show(.updating, false)
+        #expect(claims == 0)
+        show(.updating)
+        #expect(state.expanded)
+        for _ in 0..<21 { state.toggle() }
+        show(.catchingUp)
+        #expect(!state.expanded)
+        show(.offline)
+        #expect(state.interrupted && state.expanded)
+        state.toggle()
+        show(.offline)
+        #expect(!state.expanded)
+        show(.updating)
+        #expect(!state.expanded)
+        show(.error)
+        show(.synced)
+        #expect(state.completion == nil)
+        show(nil)
+        show(.offline)
+        #expect(!state.interrupted)
+    }
+
+    @Test func staleClosureCannotCloseAnotherRun() {
+        var state = SyncDisclosure()
+        state.receive(.updating, visible: true, now: now) { true }
+        state.receive(.scoresPending, visible: true, now: now) { false }
+        #expect(state.completion == nil)
+        state.receive(.synced, visible: true, now: now) { false }
+        #expect(state.completion == now)
+        state.receive(.updating, visible: true, now: now) { true }
+        state.close(now)
+        #expect(state.expanded)
+        state.receive(.synced, visible: true, now: now) { false }
+        state.toggle()
+        state.toggle()
+        state.close(now)
+        #expect(state.expanded)
+        state.receive(nil, visible: true, now: now) { false }
+        #expect(!state.expanded)
+    }
+
+    @Test func timestampAndPull() {
+        let locale = Locale(identifier: "de_DE")
+        let zone = TimeZone.current
+        #expect(SyncSignal(line: .upToDate).stamp(locale, zone, now) == nil)
+        let signal = SyncSignal(line: .synced(now))
+        #expect(signal.stamp(locale, zone, now) != signal.stamp(locale, zone, now.addingTimeInterval(86400)))
+        #expect(DirectionSyncHeader(line: .updating(lastSynced: now), hidesUpdatingOn: .today).todayLine == nil)
+        #expect(DirectionSyncHeader(line: .scoresPending(lastSynced: now), hidesUpdatingOn: .today).todayLine != nil)
+    }
+
+    @Test func signalStops() {
+        for index in 0..<45 {
+            let error = SyncSignal(line: .offline(lastSynced: nil))
+            #expect(error.bar(index, elapsed: 10, settling: 0).0 == 9)
+            let success = SyncSignal(line: .upToDate)
+            #expect(success.bar(index, elapsed: 0, settling: 0).0 == 24)
+            #expect(success.bar(index, elapsed: 0, settling: 0.7).0 == 8)
+        }
+    }
+}
