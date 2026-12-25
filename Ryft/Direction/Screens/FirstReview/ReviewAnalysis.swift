@@ -15,6 +15,7 @@ extension ReviewScreen {
                 }
             }.padding(3).background(Ink.hairline, in: RoundedRectangle(cornerRadius: 16))
             ReviewChart(copy: copy) { index in session.select(metric, part: index) }.id(metric)
+                .matchedGeometryEffect(id: "insight", in: shared)
             if data.refreshing.contains(metric) {
                 Text(String(copy("wait")))
             } else if data.failures.contains(metric) {
@@ -51,12 +52,12 @@ extension ReviewScreen {
                 HStack {
                     VStack(alignment: .leading) {
                         Text(String(copy.period(slot) + " · " + copy.sample(slot))).font(.caption.bold())
-                        Text(String(copy.value(slot) + " · " + copy("metric\(metric.rawValue)"))).font(.subheadline.bold())
+                        Text(String(copy.value(slot) + " · " + copy("metric\(metric.suffix)"))).font(.subheadline.bold())
                     }.foregroundStyle(white)
                     Spacer()
                     Text(String(copy("analysis") + " ›")).foregroundStyle(lime).bold()
                 }.padding().background(panel, in: RoundedRectangle(cornerRadius: 18))
-            }.accessibilityIdentifier("review.context")
+            }.matchedGeometryEffect(id: "insight", in: shared).accessibilityIdentifier("review.context")
             message(copy.explanation)
             ForEach(session.history, id: \.self) { i in
                 message(copy.question(i), user: true)
@@ -81,7 +82,7 @@ extension ReviewScreen {
             if size.isAccessibilitySize { action(copy("suggest"), "suggest") { session.choose() } }
         }.onChange(of: session.history) { old, next in
             if next.count > old.count, let i = next.last {
-                withAnimation(motion.paused ? nil : .easeOut(duration: 0.3)) { reader.scrollTo(i, anchor: .bottom) }
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) { reader.scrollTo(i, anchor: .bottom) }
             }
         }
     }
@@ -101,9 +102,10 @@ struct ReviewChart: View {
     @State private var entered = false
     @Environment(\.dynamicTypeSize) private var size
     private var motion = DirectionLoadingMotion()
+    var reduceMotion: Bool { motion.paused }
     private var metric: ReviewMetric { copy.metric }
     private var values: [Double?] { (0..<3).map { copy.data.sample(metric, $0).value } }
-    private var label: String { copy("metric\(metric.rawValue)") }
+    private var label: String { copy("metric\(metric.suffix)") }
 
     var body: some View {
         let layout = size >= .xxLarge ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 6))
@@ -120,7 +122,7 @@ struct ReviewChart: View {
             Text(String(copy.period(copy.slot) + " · " + copy.sample(copy.slot) + "\n" + copy.dates(copy.slot))).font(.caption)
         }.padding(16).foregroundStyle(DirectionColor.pure)
             .background(DirectionColor.trailPanel, in: RoundedRectangle(cornerRadius: 22))
-            .onAppear { withAnimation(motion.paused ? nil : .easeOut(duration: 0.55)) { entered = true } }
+            .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.55)) { entered = true } }
     }
 
     private func column(_ i: Int) -> some View {
@@ -129,13 +131,13 @@ struct ReviewChart: View {
         let ratio = peak > 0 ? (values[i] ?? 0) / peak : 0
         let spoken = [label, copy.dates(i), copy.value(i), copy.sample(i)].joined(separator: ", ")
         return Button {
-            withAnimation(motion.paused ? nil : .easeOut(duration: 0.18)) { choose(i) }
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { choose(i) }
         } label: {
             VStack(spacing: 6) {
                 Text(String(copy.value(i, compact: true))).underline(selected)
                 UnevenRoundedRectangle(topLeadingRadius: 9, topTrailingRadius: 9)
                     .fill(selected ? DirectionColor.trailLime : DirectionColor.trailTrack)
-                    .frame(maxWidth: 62).frame(height: (motion.paused || entered) ? 86 * ratio : 0)
+                    .frame(maxWidth: 62).frame(height: (reduceMotion || entered) ? 86 * ratio : 0)
                 Text(String(copy.period(i))).underline(selected)
             }.font(.caption.bold()).frame(maxWidth: .infinity, minHeight: 134, alignment: .bottom).contentShape(Rectangle())
         }.accessibilityIdentifier("review.period.\(i)").accessibilityLabel(Text(String(spoken)))

@@ -9,18 +9,19 @@ extension ReviewScreen {
             ForEach(ReviewMetric.allCases, id: \.self) { choice in
                 let selected = session.draft == choice
                 Button {
-                    withAnimation(motion.paused ? nil : .easeInOut(duration: 0.16)) { session.draft = choice }
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) { session.draft = choice }
                 } label: {
                     HStack(spacing: 12) {
                         DirectionIconView(.check, size: 14).font(.caption.bold()).opacity(selected ? 1 : 0)
                             .frame(width: 24, height: 24).background(selected ? lime : Ink.hairline, in: Circle())
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(String(copy("goal\(choice.rawValue)"))).font(.subheadline.weight(.heavy))
-                            Text(String(copy("task\(choice.rawValue)"))).font(.caption.weight(.medium))
+                            Text(String(copy("goal\(choice.suffix)"))).font(.subheadline.weight(.heavy))
+                            Text(String(copy("task\(choice.suffix)"))).font(.caption.weight(.medium))
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }.padding(15).background(white, in: RoundedRectangle(cornerRadius: 20))
                         .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(selected ? panel : Color.clear, lineWidth: 2) }
-                }.accessibilityIdentifier("review.goal.\(choice.rawValue)").accessibilityAddTraits(selected ? .isSelected : [])
+                }.matchedGeometryEffect(id: choice, in: shared)
+                    .accessibilityIdentifier("review.goal.\(choice.rawValue)").accessibilityAddTraits(selected ? .isSelected : [])
             }
             if data.trail.example {
                 if session.failed { Text(String(copy("error"))).font(.subheadline) }
@@ -42,10 +43,10 @@ extension ReviewScreen {
             ReviewHero(data: data, text: data.firstName.map { copy("welcome", $0) } ?? copy("hello"), footer: copy("heroToday"))
             VStack(alignment: .leading, spacing: 12) {
                 HStack { Text(String(copy("mine"))).bold(); Spacer(); Text(String(copy("week"))) }
-                Text(String(copy("goal\(saved.rawValue)"))).font(.headline)
-                Text(String(copy("task\(saved.rawValue)")))
+                Text(String(copy("goal\(saved.suffix)"))).font(.headline)
+                Text(String(copy("task\(saved.suffix)")))
                 HStack {
-                    Text(String(copy("progress\(saved.rawValue)")))
+                    Text(String(copy("progress\(saved.suffix)")))
                     Spacer()
                     Button { session.choose() } label: {
                         Text(String(copy("change"))).bold().padding(.horizontal, 12).frame(minHeight: 44)
@@ -53,6 +54,7 @@ extension ReviewScreen {
                     }.accessibilityIdentifier("review.change")
                 }
             }.font(.subheadline).padding().background(white, in: RoundedRectangle(cornerRadius: 22))
+                .matchedGeometryEffect(id: saved, in: shared)
             HStack {
                 ForEach([82, 24], id: \.self) { value in
                     VStack(alignment: .leading, spacing: 8) {
@@ -79,7 +81,7 @@ struct ReviewStudio: View {
     var simulateError = false
 
     var body: some View {
-        ReviewScreen(data: data, session: $session, simulateError: simulateError).directionPresented()
+        ReviewScreen(data: data, session: $session, simulateError: simulateError, canExit: false).directionPresented()
     }
 }
 #Preview { ReviewStudio() }

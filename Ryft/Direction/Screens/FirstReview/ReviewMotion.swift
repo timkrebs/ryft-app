@@ -5,11 +5,12 @@ struct ReviewEntrance: ViewModifier {
     let duration: Double
     @State private var entered = false
     private var motion = DirectionLoadingMotion()
+    var reduceMotion: Bool { motion.paused }
     func body(content: Content) -> some View {
-        let ready = motion.paused || entered
+        let ready = reduceMotion || entered
         content.opacity(ready ? 1 : 0).offset(y: ready ? 0 : 6)
             .onAppear {
-                withAnimation(motion.paused ? nil : .easeOut(duration: duration).delay(delay)) { entered = true }
+                withAnimation(reduceMotion ? nil : .easeOut(duration: duration).delay(delay)) { entered = true }
             }
     }
 }
@@ -20,19 +21,20 @@ struct ReviewFigure: View {
     @State private var start = Date.now
     @State private var finished = false
     private var motion = DirectionLoadingMotion()
+    var reduceMotion: Bool { motion.paused }
 
     var body: some View {
         let length = hero ? 1.6 : 4.7
-        let still = motion.paused || finished
+        let still = reduceMotion || finished
         if let kind = trail.companion {
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { tick in
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || finished)) { tick in
                 let t = still ? 1 : min(1, max(0, tick.date.timeIntervalSince(start) / length))
                 let jump = hero ? pow(sin(.pi * t), 4) : 0
                 CompanionFigure(kind: kind, level: trail.level ?? 1, pose: hero ? .celebrate : .idle, seconds: t * 6)
                     .rotationEffect(.degrees((kind == .loop ? 9 : 2) * sin(t * 2 * .pi)))
                     .offset(x: kind == .zip ? 10 * jump : 0, y: -(kind == .bloc ? 3 : kind == .moa ? 15 : 10) * jump)
-            }.task(id: motion.paused) {
-                guard !motion.paused else { return }
+            }.task(id: reduceMotion) {
+                guard !reduceMotion else { return }
                 do { try await Task.sleep(for: .seconds(length)) } catch { return }
                 finished = true
             }
@@ -48,6 +50,7 @@ struct ReviewHero: View {
     @Environment(\.dynamicTypeSize) private var size
     @State private var settled = false
     private var motion = DirectionLoadingMotion()
+    var reduceMotion: Bool { motion.paused }
     var body: some View {
         let large = size >= .xxLarge
         VStack(alignment: .leading, spacing: 10) {
@@ -67,8 +70,8 @@ struct ReviewHero: View {
                 ReviewFigure(trail: data.trail, hero: true).frame(width: 154, height: 139).padding(.trailing, 12)
             }
             .background {
-                TrailPanorama.landscape.scaleEffect(settled || motion.paused ? 1 : 1.09)
-                    .onAppear { withAnimation(motion.paused ? nil : .easeOut(duration: 4)) { settled = true } }
+                TrailPanorama.landscape.scaleEffect(settled || reduceMotion ? 1 : 1.09)
+                    .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 4)) { settled = true } }
             }.clipShape(RoundedRectangle(cornerRadius: 24))
     }
 }
@@ -77,6 +80,7 @@ struct ReviewLine: View {
     let values: [Double?]
     @State private var drawn = false
     private var motion = DirectionLoadingMotion()
+    var reduceMotion: Bool { motion.paused }
     var body: some View {
         let points = values.compactMap { $0 }
         let base = points.min() ?? 0
@@ -91,12 +95,12 @@ struct ReviewLine: View {
                     guard let point = coords[i] else { continue }
                     if i == 0 || coords[i - 1] == nil { p.move(to: point) } else { p.addLine(to: point) }
                 }
-            }.trim(from: 0, to: motion.paused || drawn ? 1 : 0).stroke(lineWidth: 2)
+            }.trim(from: 0, to: reduceMotion || drawn ? 1 : 0).stroke(lineWidth: 2)
             ForEach(coords.indices, id: \.self) { i in
                 if let point = coords[i] { Circle().frame(width: 7, height: 7).position(point) }
             }
         }.foregroundStyle(DirectionColor.trailLime)
-            .onAppear { withAnimation(motion.paused ? nil : .linear(duration: 1.1)) { drawn = true } }
+            .onAppear { withAnimation(reduceMotion ? nil : .linear(duration: 1.1)) { drawn = true } }
             .accessibilityHidden(true)
     }
 }

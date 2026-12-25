@@ -6,22 +6,26 @@ struct ReviewScreen: View {
     var retry: (ReviewMetric?) -> Void = { _ in }
     var checkSource: (() -> Void)?
     var simulateError = false
+    var canExit = true
     @Binding var session: ReviewSession
+    @Namespace var shared
     @State private var info = false
     @Environment(\.locale) var locale
     @Environment(\.dynamicTypeSize) var size
     @AccessibilityFocusState private var heading: Bool
     var motion = DirectionLoadingMotion()
+    var reduceMotion: Bool { motion.paused }
     typealias Ink = DirectionColor
 
     init(data: ReviewData, session: Binding<ReviewSession>, exit: @escaping () -> Void = {},
-         retry: @escaping (ReviewMetric?) -> Void = { _ in }, checkSource: (() -> Void)? = nil, simulateError: Bool = false) {
+         retry: @escaping (ReviewMetric?) -> Void = { _ in }, checkSource: (() -> Void)? = nil, simulateError: Bool = false, canExit: Bool = true) {
         self.data = data
         _session = session
         self.exit = exit
         self.retry = retry
         self.checkSource = checkSource
         self.simulateError = simulateError
+        self.canExit = canExit
     }
 
     var copy: ReviewCopy { ReviewCopy(data: data, session: session, locale: locale) }
@@ -63,10 +67,11 @@ struct ReviewScreen: View {
             }
             .opacity(info ? 0 : 1)
             .accessibilityHidden(info)
+            .allowsHitTesting(!info)
             .overlay {
                 if info { source }
             }
-            if !info && page != .today && (!data.trail.example || page == .focus || page == .chat) {
+            if !info && page != .today && (canExit || page == .focus || page == .chat) {
                 if page == .chat && !size.isAccessibilitySize {
                     action(copy("suggest"), "suggest") { session.choose() }
                 }
@@ -82,7 +87,7 @@ struct ReviewScreen: View {
         .padding(.horizontal, 16)
         .buttonStyle(.plain)
         .background(Ink.cloud.ignoresSafeArea()).foregroundStyle(Ink.carbon)
-        .animation(motion.paused ? nil : .easeInOut(duration: page == .today ? 0.38 : 0.3), value: page)
+        .animation(reduceMotion ? nil : .easeInOut(duration: page == .today ? 0.38 : 0.3), value: page)
         .onAppear { heading = true }
         .onChange(of: info) { _, _ in heading = true }
     }
@@ -163,7 +168,7 @@ struct ReviewScreen: View {
                         DirectionIconView(.right, size: 16).foregroundStyle(lime)
                     }.padding(15).frame(minHeight: 84).foregroundStyle(white)
                         .background(panel, in: RoundedRectangle(cornerRadius: 20))
-                }.accessibilityIdentifier("review.highlight")
+                }.matchedGeometryEffect(id: "insight", in: shared).accessibilityIdentifier("review.highlight")
             } else {
                 Text(String(copy(data.refreshing.isEmpty ? "empty" : "wait")))
                 if let checkSource { action(copy("check"), "source", perform: checkSource) }
@@ -194,7 +199,7 @@ struct ReviewScreen: View {
                 }.padding().foregroundStyle(white).background(panel, in: RoundedRectangle(cornerRadius: 22))
                     .accessibilityElement(children: .combine)
                 counts
-                bubble(copy("a0") + " " + copy("a2"))
+                bubble(copy("a_sleep") + " " + copy("a_steps"))
                 VStack(alignment: .leading, spacing: 6) {
                     Text(String(copy("method"))).bold()
                     Text(String(copy("explain")))

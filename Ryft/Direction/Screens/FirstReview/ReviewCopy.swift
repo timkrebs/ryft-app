@@ -40,7 +40,7 @@ struct ReviewCopy {
     func sample(_ i: Int) -> String {
         let n = metric == .workouts ? data.trail.days.reversed().dropFirst(i * 30).prefix(30).filter { $0.status == .filled }.count
             : data.sample(metric, i).count
-        let key = (n == 1 ? "single" : "count") + String(metric.rawValue)
+        let key = (n == 1 ? "single" : "count") + metric.suffix
         return self(key, n)
     }
 
@@ -49,31 +49,31 @@ struct ReviewCopy {
         if delta == 0 { return self("equal") }
         let magnitude = abs(delta)
         let digits = magnitude < 0.5 ? "<1" : number(magnitude)
-        let key = (digits == "1" ? "one" : "unit") + String(choice.rawValue)
+        let key = (digits == "1" ? "one" : "unit") + choice.suffix
         return self(key, (delta < 0 ? "−" : "+") + digits)
     }
 
     var explanation: String {
         guard data.sample(metric, slot).value != nil else { return self("empty") }
         let title = metric == .workouts && data.sample(metric, slot).value == 1
-            ? self("singleWorkout") : self("line\(metric.rawValue)", value(slot), sample(slot))
+            ? self("singleWorkout") : self("line\(metric.suffix)", value(slot), sample(slot))
         guard data.difference(metric, slot) != nil else { return title + "\n" + self("missing") }
         let sparse = [0, slot == 0 ? 2 : slot].contains { data.sample(metric, $0).count == 1 }
         let comparison = self(slot == 0 ? "base" : "diff") + " · " + change(metric, slot)
         return title + "\n" + comparison + (sparse ? "\n" + self("sparse") : "")
     }
 
-    func question(_ i: Int) -> String { self(["q\(metric.rawValue)", "calc", "idea"][i]) }
+    func question(_ i: Int) -> String { self(["q\(metric.suffix)", "calc", "idea"][i]) }
 
     func answer(_ i: Int) -> String {
-        let key = String(metric.rawValue)
+        let key = metric.suffix
         let sample = data.sample(metric)
         let times = (0..<3).map { metric == .workouts ? value($0) : self.sample($0) }
         switch i {
         case 0: return times.joined(separator: " · ") + "\n" + self("a" + key)
         case 1:
             guard sample.value != nil else { return self("empty") }
-            if metric == .workouts { return self("math1") + "\n" + times.joined(separator: " + ") + " = " + value() }
+            if metric == .workouts { return self("math_training") + "\n" + times.joined(separator: " + ") + " = " + value() }
             if sample.count == 1 { return self(metric == .sleep ? "oneNight" : "oneDay", number(sample.sum)) }
             return self("math" + key, number(sample.sum), sample.count, value())
         default: return self("task" + key)

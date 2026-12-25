@@ -5572,15 +5572,15 @@
       "en": "Three periods compared · Apple Health",
       "de": "Drei Zeiträume im Vergleich · Apple Health"
     },
-    "recap_metric0": {
+    "recap_metric_sleep": {
       "en": "Sleep per night",
       "de": "Schlaf pro Nacht"
     },
-    "recap_metric1": {
+    "recap_metric_training": {
       "en": "Recorded workouts",
       "de": "Erfasste Trainings"
     },
-    "recap_metric2": {
+    "recap_metric_steps": {
       "en": "Steps per day",
       "de": "Schritte pro Tag"
     },
@@ -5600,15 +5600,15 @@
       "en": "%1$lld h %2$@ min",
       "de": "%1$lld h %2$@ min"
     },
-    "recap_unit0": {
+    "recap_unit_sleep": {
       "en": "%@ min per night",
       "de": "%@ Minuten pro Nacht"
     },
-    "recap_unit1": {
+    "recap_unit_training": {
       "en": "%@ workouts",
       "de": "%@ Trainings"
     },
-    "recap_unit2": {
+    "recap_unit_steps": {
       "en": "%@ steps per day",
       "de": "%@ Schritte pro Tag"
     },
@@ -5624,39 +5624,39 @@
       "en": "Heart rate readings",
       "de": "Pulswerte"
     },
-    "recap_count0": {
+    "recap_count_sleep": {
       "en": "%lld nights",
       "de": "%lld Nächte"
     },
-    "recap_count1": {
+    "recap_count_training": {
       "en": "%lld days with import data",
       "de": "%lld Tage mit Importdaten"
     },
-    "recap_count2": {
+    "recap_count_steps": {
       "en": "%lld days",
       "de": "%lld Tage"
     },
-    "recap_single0": {
+    "recap_single_sleep": {
       "en": "1 night",
       "de": "1 Nacht"
     },
-    "recap_single1": {
+    "recap_single_training": {
       "en": "1 day with import data",
       "de": "1 Tag mit Importdaten"
     },
-    "recap_single2": {
+    "recap_single_steps": {
       "en": "1 day",
       "de": "1 Tag"
     },
-    "recap_one0": {
+    "recap_one_sleep": {
       "en": "%@ min per night",
       "de": "%@ Minute pro Nacht"
     },
-    "recap_one1": {
+    "recap_one_training": {
       "en": "%@ workout",
       "de": "%@ Training"
     },
-    "recap_one2": {
+    "recap_one_steps": {
       "en": "%@ step per day",
       "de": "%@ Schritt pro Tag"
     },
@@ -5692,15 +5692,15 @@
       "en": "Questions about your review",
       "de": "Fragen zur Auswertung"
     },
-    "recap_q0": {
+    "recap_q_sleep": {
       "en": "How reliable is this comparison?",
       "de": "Wie verlässlich ist der Vergleich?"
     },
-    "recap_q1": {
+    "recap_q_training": {
       "en": "What does the count tell me?",
       "de": "Was sagt die Anzahl aus?"
     },
-    "recap_q2": {
+    "recap_q_steps": {
       "en": "Do days without measurements count?",
       "de": "Zählen Tage ohne Messung mit?"
     },
@@ -5712,27 +5712,27 @@
       "en": "What could I try this week?",
       "de": "Was könnte ich diese Woche ausprobieren?"
     },
-    "recap_a0": {
+    "recap_a_sleep": {
       "en": "Only recorded nights count. Missing nights can affect the comparison. Duration alone does not measure sleep quality.",
       "de": "Nur erfasste Nächte zählen. Lücken können den Vergleich beeinflussen. Die Dauer allein beschreibt keine Schlafqualität."
     },
-    "recap_a1": {
+    "recap_a_training": {
       "en": "Each visible workout counts once, even on the same day. The count does not measure intensity, duration or strain.",
       "de": "Jedes sichtbare Training zählt einmal, auch am selben Tag. Die Zahl sagt nichts über Intensität, Dauer oder Belastung aus."
     },
-    "recap_a2": {
+    "recap_a_steps": {
       "en": "Only measured days count, including measured zeros. Missing days do not imply inactivity.",
       "de": "Nur gemessene Tage zählen, auch bei gemessener Null. Fehlende Tage bedeuten keine Inaktivität."
     },
-    "recap_math0": {
+    "recap_math_sleep": {
       "en": "%1$@ minutes across %2$lld nights yield %3$@ per night. Each night has the same weight.",
       "de": "%1$@ Minuten geteilt durch %2$lld Nächte ergeben %3$@ pro Nacht. Jede Nacht zählt gleich."
     },
-    "recap_math2": {
+    "recap_math_steps": {
       "en": "%1$@ steps divided by %2$lld recorded days give %3$@ per day.",
       "de": "%1$@ Schritte geteilt durch %2$lld erfasste Tage ergeben %3$@ pro Tag."
     },
-    "recap_math1": {
+    "recap_math_training": {
       "en": "Visible workouts by start date, counted once each",
       "de": "Sichtbare Trainings nach Startdatum, jeweils einmal gezählt"
     },
@@ -5776,27 +5776,27 @@
       "en": "Choose a focus for Today.",
       "de": "Wähle einen Fokus für deinen Homescreen."
     },
-    "recap_goal0": {
+    "recap_goal_sleep": {
       "en": "Wind down",
       "de": "Abends abschalten"
     },
-    "recap_goal1": {
+    "recap_goal_training": {
       "en": "Plan workouts",
       "de": "Training einplanen"
     },
-    "recap_goal2": {
+    "recap_goal_steps": {
       "en": "Go for a walk",
       "de": "Eine Runde rausgehen"
     },
-    "recap_task0": {
+    "recap_task_sleep": {
       "en": "On three evenings, put your phone away 15 minutes before bed.",
       "de": "An drei Abenden 15 Minuten vor dem Schlafengehen das Handy weglegen."
     },
-    "recap_task1": {
+    "recap_task_training": {
       "en": "Reserve time in your calendar for two workouts.",
       "de": "Für zwei Einheiten feste Termine im Kalender reservieren."
     },
-    "recap_task2": {
+    "recap_task_steps": {
       "en": "On three days, walk for ten minutes after lunch.",
       "de": "An drei Tagen nach dem Mittagessen zehn Minuten spazieren gehen."
     },
@@ -5836,15 +5836,15 @@
       "en": "7 days",
       "de": "7 Tage"
     },
-    "recap_progress0": {
+    "recap_progress_sleep": {
       "en": "0 of 3 evenings",
       "de": "0 von 3 Abenden"
     },
-    "recap_progress1": {
+    "recap_progress_training": {
       "en": "0 of 2 planned workouts",
       "de": "0 von 2 geplanten Einheiten"
     },
-    "recap_progress2": {
+    "recap_progress_steps": {
       "en": "0 of 3 walks",
       "de": "0 von 3 Spaziergängen"
     },
@@ -5896,15 +5896,15 @@
       "en": "Your personal start",
       "de": "Dein persönlicher Start"
     },
-    "recap_line0": {
+    "recap_line_sleep": {
       "en": "Your average sleep was %1$@ per night (%2$@).",
       "de": "Du hast im Schnitt %1$@ pro Nacht geschlafen (%2$@)."
     },
-    "recap_line1": {
+    "recap_line_training": {
       "en": "You recorded %@ workouts in this period.",
       "de": "Du hast in diesem Zeitraum %@ Trainings aufgezeichnet."
     },
-    "recap_line2": {
+    "recap_line_steps": {
       "en": "You averaged %1$@ steps per day (%2$@).",
       "de": "Du bist im Schnitt %1$@ Schritte pro Tag gegangen (%2$@)."
     },

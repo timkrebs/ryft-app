@@ -2,6 +2,7 @@ import Foundation
 
 enum ReviewMetric: Int, CaseIterable {
     case sleep, workouts, steps
+    var suffix: String { ["_sleep", "_training", "_steps"][rawValue] }
 }
 
 struct ReviewSample: Equatable {

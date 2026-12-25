@@ -20358,7 +20358,7 @@
         }
       }
     },
-    "recap_a0" : {
+    "recap_a_sleep" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -20375,24 +20375,7 @@
         }
       }
     },
-    "recap_a1" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jedes sichtbare Training zählt einmal, auch am selben Tag. Die Zahl sagt nichts über Intensität, Dauer oder Belastung aus."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Each visible workout counts once, even on the same day. The count does not measure intensity, duration or strain."
-          }
-        }
-      }
-    },
-    "recap_a2" : {
+    "recap_a_steps" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -20405,6 +20388,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Only measured days count, including measured zeros. Missing days do not imply inactivity."
+          }
+        }
+      }
+    },
+    "recap_a_training" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jedes sichtbare Training zählt einmal, auch am selben Tag. Die Zahl sagt nichts über Intensität, Dauer oder Belastung aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each visible workout counts once, even on the same day. The count does not measure intensity, duration or strain."
           }
         }
       }
@@ -20698,7 +20698,7 @@
         }
       }
     },
-    "recap_count0" : {
+    "recap_count_sleep" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -20715,24 +20715,7 @@
         }
       }
     },
-    "recap_count1" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Tage mit Importdaten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld days with import data"
-          }
-        }
-      }
-    },
-    "recap_count2" : {
+    "recap_count_steps" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -20745,6 +20728,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld days"
+          }
+        }
+      }
+    },
+    "recap_count_training" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Tage mit Importdaten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld days with import data"
           }
         }
       }
@@ -20953,7 +20953,7 @@
         }
       }
     },
-    "recap_goal0" : {
+    "recap_goal_sleep" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -20970,24 +20970,7 @@
         }
       }
     },
-    "recap_goal1" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Training einplanen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plan workouts"
-          }
-        }
-      }
-    },
-    "recap_goal2" : {
+    "recap_goal_steps" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -21000,6 +20983,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Go for a walk"
+          }
+        }
+      }
+    },
+    "recap_goal_training" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training einplanen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan workouts"
           }
         }
       }
@@ -21106,7 +21106,7 @@
         }
       }
     },
-    "recap_line0" : {
+    "recap_line_sleep" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -21123,24 +21123,7 @@
         }
       }
     },
-    "recap_line1" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Du hast in diesem Zeitraum %@ Trainings aufgezeichnet."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You recorded %@ workouts in this period."
-          }
-        }
-      }
-    },
-    "recap_line2" : {
+    "recap_line_steps" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -21157,7 +21140,24 @@
         }
       }
     },
-    "recap_math0" : {
+    "recap_line_training" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast in diesem Zeitraum %@ Trainings aufgezeichnet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You recorded %@ workouts in this period."
+          }
+        }
+      }
+    },
+    "recap_math_sleep" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -21174,24 +21174,7 @@
         }
       }
     },
-    "recap_math1" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sichtbare Trainings nach Startdatum, jeweils einmal gezählt"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Visible workouts by start date, counted once each"
-          }
-        }
-      }
-    },
-    "recap_math2" : {
+    "recap_math_steps" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -21204,6 +21187,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ steps divided by %2$lld recorded days give %3$@ per day."
+          }
+        }
+      }
+    },
+    "recap_math_training" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sichtbare Trainings nach Startdatum, jeweils einmal gezählt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visible workouts by start date, counted once each"
           }
         }
       }
@@ -21225,7 +21225,7 @@
         }
       }
     },
-    "recap_metric0" : {
+    "recap_metric_sleep" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -21242,24 +21242,7 @@
         }
       }
     },
-    "recap_metric1" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erfasste Trainings"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recorded workouts"
-          }
-        }
-      }
-    },
-    "recap_metric2" : {
+    "recap_metric_steps" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -21272,6 +21255,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Steps per day"
+          }
+        }
+      }
+    },
+    "recap_metric_training" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfasste Trainings"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorded workouts"
           }
         }
       }
@@ -21395,57 +21395,6 @@
         }
       }
     },
-    "recap_one0" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Minute pro Nacht"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ min per night"
-          }
-        }
-      }
-    },
-    "recap_one1" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Training"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ workout"
-          }
-        }
-      }
-    },
-    "recap_one2" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Schritt pro Tag"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ step per day"
-          }
-        }
-      }
-    },
     "recap_oneDay" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21476,6 +21425,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ minutes for one recorded night."
+          }
+        }
+      }
+    },
+    "recap_one_sleep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Minute pro Nacht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ min per night"
+          }
+        }
+      }
+    },
+    "recap_one_steps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Schritt pro Tag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ step per day"
+          }
+        }
+      }
+    },
+    "recap_one_training" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Training"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ workout"
           }
         }
       }
@@ -21599,7 +21599,7 @@
         }
       }
     },
-    "recap_progress0" : {
+    "recap_progress_sleep" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -21616,24 +21616,7 @@
         }
       }
     },
-    "recap_progress1" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "0 von 2 geplanten Einheiten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "0 of 2 planned workouts"
-          }
-        }
-      }
-    },
-    "recap_progress2" : {
+    "recap_progress_steps" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -21646,6 +21629,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "0 of 3 walks"
+          }
+        }
+      }
+    },
+    "recap_progress_training" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 von 2 geplanten Einheiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 of 2 planned workouts"
           }
         }
       }
@@ -21667,7 +21667,7 @@
         }
       }
     },
-    "recap_q0" : {
+    "recap_q_sleep" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -21684,24 +21684,7 @@
         }
       }
     },
-    "recap_q1" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Was sagt die Anzahl aus?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What does the count tell me?"
-          }
-        }
-      }
-    },
-    "recap_q2" : {
+    "recap_q_steps" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -21714,6 +21697,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Do days without measurements count?"
+          }
+        }
+      }
+    },
+    "recap_q_training" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was sagt die Anzahl aus?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What does the count tell me?"
           }
         }
       }
@@ -21803,7 +21803,24 @@
         }
       }
     },
-    "recap_single0" : {
+    "recap_singleWorkout" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast in diesem Zeitraum ein Training aufgezeichnet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You recorded one workout in this period."
+          }
+        }
+      }
+    },
+    "recap_single_sleep" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -21820,24 +21837,7 @@
         }
       }
     },
-    "recap_single1" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 Tag mit Importdaten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 day with import data"
-          }
-        }
-      }
-    },
-    "recap_single2" : {
+    "recap_single_steps" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -21854,19 +21854,19 @@
         }
       }
     },
-    "recap_singleWorkout" : {
+    "recap_single_training" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du hast in diesem Zeitraum ein Training aufgezeichnet."
+            "value" : "1 Tag mit Importdaten"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You recorded one workout in this period."
+            "value" : "1 day with import data"
           }
         }
       }
@@ -21990,7 +21990,7 @@
         }
       }
     },
-    "recap_task0" : {
+    "recap_task_sleep" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -22007,24 +22007,7 @@
         }
       }
     },
-    "recap_task1" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Für zwei Einheiten feste Termine im Kalender reservieren."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reserve time in your calendar for two workouts."
-          }
-        }
-      }
-    },
-    "recap_task2" : {
+    "recap_task_steps" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -22037,6 +22020,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "On three days, walk for ten minutes after lunch."
+          }
+        }
+      }
+    },
+    "recap_task_training" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für zwei Einheiten feste Termine im Kalender reservieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reserve time in your calendar for two workouts."
           }
         }
       }
@@ -22126,7 +22126,7 @@
         }
       }
     },
-    "recap_unit0" : {
+    "recap_unit_sleep" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -22143,24 +22143,7 @@
         }
       }
     },
-    "recap_unit1" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Trainings"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ workouts"
-          }
-        }
-      }
-    },
-    "recap_unit2" : {
+    "recap_unit_steps" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -22173,6 +22156,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ steps per day"
+          }
+        }
+      }
+    },
+    "recap_unit_training" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Trainings"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ workouts"
           }
         }
       }

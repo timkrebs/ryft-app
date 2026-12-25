@@ -116,3 +116,46 @@ extension ReviewData {
 #Preview("DE") { ReviewStudio(data: .fixture()).environment(\.locale, Locale(identifier: "de")).directionPresented() }
 #Preview("EN") { ReviewStudio(data: .fixture(kind: nil, partial: true)).environment(\.locale, Locale(identifier: "en")).directionPresented() }
 #endif
+
+#if DEBUG
+/// Uses the same 90 fixture rows for the final import frame and the first analysis.
+struct ReviewJourney: View {
+    @State private var automatic = true
+    let data: ReviewData
+
+    var body: some View {
+        let device = DirectionDeviceFixtures.device
+        let calendar = DirectionDetailFormat.utcCalendar
+        let content = DirectionUnwiredContent(day: device.day, calendar: calendar, staleSince: nil, requestID: nil)
+        let importState = TrailPresentation(model: data.trail, automatic: automatic, received: { automatic = false })
+        DirectionToday(data: device.today, calendar: calendar,
+                       readStatus: DirectionReadStatus(state: .device, data: content, seconds: 0) {}, showsEffort: false)
+            .directionTabScroll()
+            .modifier(TrailHost(presentation: importState, today: true))
+            .modifier(ReviewHost(review: ReviewPresentation(data: data, revision: 1), today: true))
+            .directionPresented()
+    }
+}
+
+#Preview("Import") { ReviewJourney(data: .fixture()) }
+#endif
+
+#if DEBUG
+struct ReviewCast: View {
+    private let choices: [CompanionKind?] = CompanionKind.allCases + [nil]
+    var body: some View {
+        VStack {
+            ForEach(choices.indices, id: \.self) { i in
+                let sample = ReviewData.fixture(kind: choices[i])
+                HStack {
+                    Text(String(choices[i]?.name ?? "–")).font(.caption.bold()).frame(width: 50)
+                    ReviewFigure(trail: sample.trail, hero: true)
+                    ReviewFigure(trail: sample.trail)
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background { TrailPanorama.landscape.clipShape(RoundedRectangle(cornerRadius: 16)) }
+            }
+        }.padding().directionPresented()
+    }
+}
+#Preview("Companions") { ReviewCast() }
+#endif

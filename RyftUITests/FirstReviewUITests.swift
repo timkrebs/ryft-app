@@ -31,6 +31,33 @@ final class FirstReviewUITests: XCTestCase {
         }
     }
 
+    func testCompanionPoses() async throws {
+        let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
+        app.launchArguments = ["-RyftDirection", "1", "-ReviewCast", "-demoMode", "YES"]
+        app.launch()
+        for name in ["Zip", "Pli", "Loop", "Bloc", "Moa", "Pip"] {
+            XCTAssertTrue(app.staticTexts[name].firstMatch.waitForExistence(timeout: 12))
+        }
+        try await shot("companions")
+    }
+
+    func testImportAndReturn() async throws {
+        let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
+        app.launchArguments = ["-RyftDirection", "1", "-ReviewJourney", "-demoMode", "YES", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+        app.launch()
+        XCTAssertTrue(app.buttons["review.open"].firstMatch.waitForExistence(timeout: 20))
+        try await shot("import")
+        tap("open", app)
+        tap("tab.1", app)
+        tap("metric.2", app)
+        tap("period.1", app)
+        tap("back", app)
+        try await shot("return")
+        tap("invitation", app)
+        XCTAssertTrue(app.buttons["review.period.1"].firstMatch.waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["review.period.1"].firstMatch.isSelected)
+    }
+
     func testStepsAndFocus() async throws {
         let app = start(false)
         XCTAssertTrue(app.buttons["review.tab.1"].firstMatch.waitForExistence(timeout: 20))
