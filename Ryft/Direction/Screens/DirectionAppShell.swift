@@ -8,6 +8,15 @@ enum DirectionShellSheet: Hashable, Identifiable {
 /// The four tabs, their stacks, Quick Add and the covers. It renders `state` with `content` and reports through
 /// `actions`; it keeps only its own navigation.
 struct DirectionAppShell: View {
+    static func refreshTarget(_ tab: DirectionTab, fuelAvailable: Bool) -> DirectionRefreshTarget? {
+        switch tab {
+        case .today: .today
+        case .health: .health
+        case .train: .train
+        case .fuel: fuelAvailable ? .fuel : nil
+        }
+    }
+
     let content: DirectionShellContent
     let state: DirectionShellState
     @Binding var sheet: DirectionShellSheet?
@@ -110,6 +119,9 @@ private struct DirectionTabShell: View {
     }
     @State private var shakeRearm = 0
     @State private var localSelection = DirectionTab.today
+    @Environment(\.directionFuelAccess) private var fuelAccess
+    @State private var fuelRequest: FuelEntryPoint?
+    @State private var pendingFuel: FuelEntryPoint?
     @State private var startsWorkoutOnDismiss = false
     @State private var logsActivity = false
     // Keep the host callback that owns this Start intent. A changed grant while the picker
@@ -404,6 +416,10 @@ private struct DirectionTabShell: View {
 
     private func sheetDismissed() {
         shakeRearm += 1
+        if let pendingFuel {
+            self.pendingFuel = nil
+            if active == .fuel, fuelAccess != nil { fuelRequest = pendingFuel }
+        }
         if startsWorkoutOnDismiss {
             startsWorkoutOnDismiss = false
             (train?.resume ?? actions.startWorkout)?()
@@ -519,12 +535,22 @@ private struct DirectionTabShell: View {
         }
     }
 
+    private func openFuel(_ entry: FuelEntryPoint) {
+        guard pendingFuel == nil else { return }
+        withTransaction(\.disablesAnimations, reduceMotion) {
+            pendingFuel = entry
+            active = .fuel
+            paths[.fuel] = []
+            sheet = nil
+        }
+    }
+
     private var quickAdd: some View {
         DirectionQuickAdd(data: content.quickAdd, startWorkout: quickStart, addActivity: train == nil ? nil : {
             logsActivity = true
             pendingCover = .selectActivity
             sheet = nil
-        }) {
+        }, fuel: fuelAccess == nil ? nil : openFuel) {
             withTransaction(\.disablesAnimations, reduceMotion) {
                 active = .fuel
                 paths[.fuel] = []
@@ -571,7 +597,7 @@ private struct DirectionTabShell: View {
     private func page(_ tab: DirectionTab) -> some View {
         let busy = tab == active && tab == .today && state.screen == .busy
         let loadingTab = loadingTab(tab)
-        let refresh = Self.refreshTarget(tab)
+        let refresh = DirectionAppShell.refreshTarget(tab, fuelAvailable: fuelAccess != nil)
         let isVisible = tab == active && paths[tab, default: []].isEmpty && !profileShown
             && cover == nil && pendingCover == nil && presentedSheet.wrappedValue == nil
         let zoom = DirectionScoreZoom(namespace: tab == .train ? trainingSources : scores) { open($0, from: tab, fromScore: true) }
@@ -771,7 +797,9 @@ private struct DirectionTabShell: View {
     @ViewBuilder private func liveOrPrototypeTab(_ tab: DirectionTab, isVisible: Bool) -> some View {
         switch content {
         case .unwired(let read, _, let measurements):
-            if tab == .fuel {
+            if tab == .fuel, let fuelAccess {
+                fuelAccess.host(isVisible, $fuelRequest)
+            } else if tab == .fuel {
                 DirectionTabPage(.fuel, day: read.day, calendar: read.calendar) {
                     DirectionFuel(data: .comingSoon, isComingSoon: true)
                 }
@@ -859,15 +887,6 @@ private struct DirectionTabShell: View {
         }
     }
 
-    private static func refreshTarget(_ tab: DirectionTab) -> DirectionRefreshTarget? {
-        switch tab {
-        case .today: .today
-        case .health: .health
-        case .train: .train
-        case .fuel: nil
-        }
-    }
-
     private func glassBackdrop(width: CGFloat) -> some View {
         GeometryReader { surface in
             let origin = surface.frame(in: .named("DirectionShell")).origin
@@ -886,7 +905,7 @@ private struct DirectionTabShell: View {
         DirectionColor.cloud.overlay(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
                 DirectionPageSample(geometry: geometry, tab: active, origin: origin, content: pageContent(active))
-                    .environment(\.directionPullTarget, Self.refreshTarget(active))
+                    .environment(\.directionPullTarget, DirectionAppShell.refreshTarget(active, fuelAvailable: fuelAccess != nil))
                     .environment(\.directionDetailBackdrop, true)
                 DirectionDetailSamples(geometry: geometry, tab: active, origin: origin, width: width) { route in
                     statePage(route, visible: false)

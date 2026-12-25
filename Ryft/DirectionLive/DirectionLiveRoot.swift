@@ -158,6 +158,13 @@ private struct DirectionLiveShell: View {
         let pending: Set<DirectionLoadingScreen> = picker.status == .loading ? [.train, .trainLoad] : []
         let loading = DirectionLoading(run: 0, pending: pending, animatesPlaceholders: !pending.isEmpty, repeatsShimmer: true)
         var comingSoon: Set<DirectionComingSoonArea> = [.fuel, .nutrition, .plus]
+        let fuelAvailable = env.showsNutritionTab && !env.isDemo && env.auth.accountID != nil
+            && env.auth.isSignedIn && !env.auth.isRestoring && !env.auth.isLeaving && !env.auth.isDeletingAccount
+        if fuelAvailable { comingSoon.remove(.fuel) }
+        let fuelAccess = fuelAvailable ? DirectionFuelAccess(meals: env.flags.nutritionAccess != .unavailable,
+                                                              water: screens.hydration.canLogFromDiary) { visible, request in
+            AnyView(DirectionLiveFuelHost(visible: visible, request: request, refresh: refresh.fuel).padding(.horizontal, 14))
+        } : nil
         // Garmin's direct connection follows its rollout (`connect.garmin`) for this account; off, it stays Coming soon.
         if !DirectionLiveDirectConnection.isEnabled(in: env) { comingSoon.insert(.garmin) }
         if age?.visibility != .available { comingSoon.insert(.ryftAge) }
@@ -193,6 +200,7 @@ private struct DirectionLiveShell: View {
         let checkInRead = entries.statusReadID(owner: owner, hasTracker: hasTracker, today: screens.today, day: reads.key,
                                               online: connectivity.isOnline)
         let content = shell
+            .environment(\.directionFuelAccess, fuelAccess)
             #if DEBUG
             .environment(\.companionDay, CompanionDayContext(
                 interrupted: !owner.demo || updating || state.repository.latestScore(reads.key)?.energyPartialDay == true,
@@ -456,11 +464,16 @@ private struct DirectionLiveShell: View {
 
     private func refreshAction(owner: AccountBinding, reads: DirectionLiveMeasurements, trainAdapter: DirectionLiveTrain) -> DirectionRefreshAction {
         { target, source, started in
-            guard state.hasDataSource else { return }
-            await refresh.run(in: env, owner: owner, source: source, target: target, sync: { await screens.pullToRefresh() }, read: {
+            let diary = target == .fuel ? refresh.fuel.action() : nil
+            guard target == .fuel ? diary != nil : state.hasDataSource else { return }
+            await refresh.run(in: env, owner: owner, source: source, target: target, sync: {
+                if target != .fuel { await screens.pullToRefresh() }
+            }, read: {
                 switch target {
                 case .today, .recovery, .sleep, .effort:
                     _ = try? await state.dayDetail(for: reads.day)
+                case .fuel:
+                    await diary?()
                 case .health:
                     await loadHealth(userInitiated: true)
                 case .train:

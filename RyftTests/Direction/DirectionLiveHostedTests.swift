@@ -10,7 +10,16 @@ import UIKit
 struct DirectionLiveHostedTests {
     @Test(arguments: DirectionTab.allCases)
     func accountSwitchRemovesThePreviousAccountFromEveryTab(tab: DirectionTab) async throws {
-        let rig = Rig()
+        try await checkAccountSwitch(tab: tab, diary: true)
+    }
+
+    @Test func accountSwitchKeepsFuelClosedWithoutDiaryAccess() async throws {
+        try await checkAccountSwitch(tab: .fuel, diary: false)
+    }
+
+    private func checkAccountSwitch(tab: DirectionTab, diary: Bool) async throws {
+        let rig = Rig(nutritionDiary: diary)
+        let fallback = tab == .fuel && !diary
         rig.state.selectedTab = tab.appTab
         let requestID = "account-a-request"
         await recordBusyRead(in: rig.state, id: requestID)
@@ -18,9 +27,14 @@ struct DirectionLiveHostedTests {
         try #require(before.scenario == .tabs(.busy) && before.content.requestID == requestID)
         let requestLabel = DirectionDetailFormat.text("request_id_value", requestID)
         try await rig.withWindow(DirectionLiveTabs().directionPresented()) { window in
+            if fallback {
+                // AppState maps hidden Nutrition to Today. Its Direction fallback opens from the tab bar.
+                try #require(rig.state.selectedTab == .today)
+                try await tapLive("direction.tab.fuel", in: window)
+            }
             try await window.wait("Direction opens the requested tab") { Self.selected(tab, in: window) }
             if tab == .fuel {
-                try await window.wait("Fuel shows the account-independent page") { Self.node("direction.fuel.comingSoon", in: window) != nil }
+                try await checkFuel(in: window, rig: rig, diary: diary)
                 #expect(window.node(requestLabel, exactly: true) == nil)
                 let busy = DirectionUnwiredNotice.localized("ryft_is_busy_right_now", locale: .current)
                 #expect(window.node(busy, exactly: true) == nil)
@@ -29,6 +43,16 @@ struct DirectionLiveHostedTests {
             }
             let next = Session.preview(id: UUID())
             rig.client.emit(.signedIn, next)
+            if fallback {
+                // The fallback belongs to the old shell. The new owner starts on the underlying Today tab.
+                try await window.wait("the new account owns the Today tab") {
+                    rig.auth.accountID == next.user.id.uuidString && Self.selected(.today, in: window)
+                        && !window.nodes().contains { $0.label.contains(requestID) || $0.value == requestID }
+                }
+                // Inactive tab stacks stay mounted. Verify the selected tab, not absence from the view tree.
+                try #require(!Self.selected(.fuel, in: window))
+                try await tapLive("direction.tab.fuel", in: window)
+            }
             try await window.wait("the other account owns the same tab") {
                 rig.auth.accountID == next.user.id.uuidString && Self.selected(tab, in: window)
                     && !window.nodes().contains { $0.label.contains(requestID) || $0.value == requestID }
@@ -36,10 +60,28 @@ struct DirectionLiveHostedTests {
             let inputs = DirectionLiveInputs(state: rig.state, trackers: rig.screens.devices.trackers, online: true)
             #expect(inputs.content.requestID == nil && inputs.content.staleSince == nil)
             if tab == .fuel {
-                try await window.wait("Fuel returns for the other account") { Self.node("direction.fuel.comingSoon", in: window) != nil }
-                #expect(rig.api.calls.filter(Self.fuelOrPlusCall).isEmpty)
+                try await checkFuel(in: window, rig: rig, diary: diary)
             }
         }
+    }
+
+    private func checkFuel(in window: HostedWindow, rig: Rig, diary: Bool) async throws {
+        try #require(rig.env.showsNutritionTab == diary)
+        if diary {
+            // MockPlatformAPI has no diary transport. The live page must show its own error and retry,
+            // never account data from another tab, the prototype balance or the disabled-feature fallback.
+            let failure = DirectionDetailFormat.text("fuel_home_failed", locale: .current)
+            let retry = DirectionDetailFormat.text("fuel_home_retry", locale: .current)
+            try await window.wait("Fuel shows the unavailable diary for the current account") {
+                window.node(failure, exactly: true) != nil && window.node(retry, exactly: true)?.isEnabled == true
+            }
+            #expect(Self.node("direction.fuel.comingSoon", in: window) == nil)
+        } else {
+            try await window.wait("Fuel shows the account-independent page") { Self.node("direction.fuel.comingSoon", in: window) != nil }
+        }
+        #expect(Self.node("direction.fuel.balance", in: window) == nil)
+        #expect(Self.node("fuel.energy", in: window) == nil)
+        #expect(rig.api.calls.filter(Self.fuelOrPlusCall).isEmpty)
     }
 
     @Test(arguments: [false, nil] as [Bool?])

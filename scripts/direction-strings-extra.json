@@ -3655,6 +3655,594 @@
     "training_sets": {
       "en": "%lld sets",
       "de": "%lld Sätze"
+    },
+    "fuel_live_partial": {
+      "en": "Some nutrient totals are incomplete.",
+      "de": "Einige Nährwertsummen sind unvollständig."
+    },
+    "fuel_live_water_error": {
+      "en": "Water change not yet saved on this device. Retry the same change.",
+      "de": "Die Wasseränderung ist noch nicht auf diesem Gerät gespeichert. Versuche es erneut."
+    },
+    "fuel_live_water_logged": {
+      "en": "%d ml of water saved on this device.",
+      "de": "%d ml Wasser auf diesem Gerät gespeichert."
+    },
+    "fuel_live_water_consent": {
+      "en": "You can view water here. Logging requires health data access.",
+      "de": "Du kannst Wasser ansehen. Zum Eintragen ist die Freigabe für Gesundheitsdaten nötig."
+    },
+    "fuel_live_goal_conflict": {
+      "en": "Your targets changed elsewhere. Reload before editing.",
+      "de": "Deine Ziele haben sich geändert. Lade sie vor der Bearbeitung neu."
+    },
+    "fuel_live_add": {
+      "en": "Add food",
+      "de": "Lebensmittel hinzufügen"
+    },
+    "fuel_live_edit": {
+      "en": "Edit meal",
+      "de": "Mahlzeit bearbeiten"
+    },
+    "fuel_live_pending": {
+      "en": "Pending meal",
+      "de": "Ausstehende Mahlzeit"
+    },
+    "fuel_live_resubmit": {
+      "en": "Save this draft again to log the meal.",
+      "de": "Speichere diesen Entwurf erneut, um die Mahlzeit einzutragen."
+    },
+    "fuel_live_pending_detail": {
+      "en": "Your draft is on this device. Retry to finish saving the meal.",
+      "de": "Dein Entwurf ist auf diesem Gerät gespeichert. Versuche erneut, die Mahlzeit einzutragen."
+    },
+    "fuel_live_discard": {
+      "en": "Discard draft",
+      "de": "Entwurf verwerfen"
+    },
+    "fuel_live_confirm": {
+      "en": "Discard this pending meal?",
+      "de": "Ausstehende Mahlzeit verwerfen?"
+    },
+    "fuel_live_retry_discard": {
+      "en": "Retry discarding",
+      "de": "Erneut verwerfen"
+    },
+    "fuel_live_not_discarded": {
+      "en": "This draft could not be discarded. It won't be sent.",
+      "de": "Der Entwurf ließ sich nicht verwerfen. Er wird nicht gesendet."
+    },
+    "fuel_live_goals": {
+      "en": "Daily targets",
+      "de": "Tagesziele"
+    },
+    "fuel_live_goals_help": {
+      "en": "Clear a field to remove that target.",
+      "de": "Leere ein Feld, um dieses Ziel zu entfernen."
+    },
+    "fuel_live_carbs": {
+      "en": "Carbohydrates",
+      "de": "Kohlenhydrate"
+    },
+    "fuel_live_fat": {
+      "en": "Fat",
+      "de": "Fett"
+    },
+    "fuel_live_protein": {
+      "en": "Protein",
+      "de": "Protein"
+    },
+    "fuel_live_energy": {
+      "en": "Energy",
+      "de": "Energie"
+    },
+    "fuel_live_score": {
+      "en": "Nutrition score",
+      "de": "Ernährungsscore"
+    },
+    "fuel_live_quality": {
+      "en": "Food quality",
+      "de": "Lebensmittelqualität"
+    },
+    "fuel_live_glucose": {
+      "en": "Glucose impact",
+      "de": "Glukosewirkung"
+    },
+    "fuel_live_late": {
+      "en": "Late eating adjustment",
+      "de": "Anpassung für spätes Essen"
+    },
+    "fuel_live_recovery": {
+      "en": "Nutrition and recovery",
+      "de": "Ernährung und Erholung"
+    },
+    "fuel_live_score_note": {
+      "en": "Food quality reflects nutrients in your food log. A dash means no score is available.",
+      "de": "Die Lebensmittelqualität basiert auf erfassten Nährwerten. Ein Strich bedeutet, dass kein Wert vorliegt."
+    },
+    "fuel_live_veg": {
+      "en": "Non-starchy vegetables",
+      "de": "Stärkearmes Gemüse"
+    },
+    "fuel_live_fruit": {
+      "en": "Whole fruit",
+      "de": "Ganzes Obst"
+    },
+    "fuel_live_fiber": {
+      "en": "Fiber",
+      "de": "Ballaststoffe"
+    },
+    "fuel_live_nuts": {
+      "en": "Nuts and legumes",
+      "de": "Nüsse und Hülsenfrüchte"
+    },
+    "fuel_live_omega": {
+      "en": "Omega-3 EPA and DHA",
+      "de": "Omega-3 EPA und DHA"
+    },
+    "fuel_live_unsaturated": {
+      "en": "Unsaturated fat",
+      "de": "Ungesättigte Fette"
+    },
+    "fuel_live_sugar": {
+      "en": "Added sugar",
+      "de": "Zugesetzter Zucker"
+    },
+    "fuel_live_meat": {
+      "en": "Red and processed meat",
+      "de": "Rotes und verarbeitetes Fleisch"
+    },
+    "fuel_live_sodium": {
+      "en": "Sodium",
+      "de": "Natrium"
+    },
+    "fuel_live_trans": {
+      "en": "Trans fat",
+      "de": "Transfette"
+    },
+    "fuel_live_unavailable": {
+      "en": "No score available for this day.",
+      "de": "Für diesen Tag liegt kein Score vor."
+    },
+    "fuel_live_unknown": {
+      "en": "Energy unknown",
+      "de": "Energie unbekannt"
+    },
+    "fuel_live_snapshot": {
+      "en": "Portion",
+      "de": "Portion"
+    },
+    "fuel_live_serving": {
+      "en": "Serving",
+      "de": "Einheit"
+    },
+    "fuel_quick_water": {
+      "en": "Log water",
+      "de": "Wasser eintragen"
+    },
+    "fuel_reload": {
+      "en": "Load latest meal",
+      "de": "Aktuelle Mahlzeit laden"
+    },
+    "fuel_save": {
+      "en": "Save meal",
+      "de": "Mahlzeit speichern"
+    },
+    "fuel_review": {
+      "en": "Review meal",
+      "de": "Mahlzeit prüfen"
+    },
+    "fuel_scan_action": {
+      "en": "Scan",
+      "de": "Scannen"
+    },
+    "fuel_product": {
+      "en": "Review product",
+      "de": "Produkt prüfen"
+    },
+    "fuel_check_pack": {
+      "en": "Please check the packaging.",
+      "de": "Bitte prüfe die Packungsangaben."
+    },
+    "fuel_portion": {
+      "en": "Choose portion",
+      "de": "Portion wählen"
+    },
+    "fuel_add_food": {
+      "en": "Add to meal",
+      "de": "Zur Mahlzeit hinzufügen"
+    },
+    "fuel_apply_food": {
+      "en": "Apply amount",
+      "de": "Menge übernehmen"
+    },
+    "fuel_leave_question": {
+      "en": "Close this meal and leave your changes?",
+      "de": "Mahlzeit schließen und Änderungen verwerfen?"
+    },
+    "fuel_leave": {
+      "en": "Close meal",
+      "de": "Mahlzeit schließen"
+    },
+    "scan_photo_title": {
+      "en": "Scan food",
+      "de": "Essen scannen"
+    },
+    "scan_code_title": {
+      "en": "Scan barcode",
+      "de": "Barcode scannen"
+    },
+    "scan_photo": {
+      "en": "AI photo",
+      "de": "KI-Foto"
+    },
+    "scan_code": {
+      "en": "Barcode",
+      "de": "Barcode"
+    },
+    "scan_close": {
+      "en": "Close scanner",
+      "de": "Scanner schließen"
+    },
+    "scan_help": {
+      "en": "Scanning tips",
+      "de": "Tipps zum Scannen"
+    },
+    "scan_code_help": {
+      "en": "Hold the package still in good light. Tilt it to avoid glare and keep one barcode in the frame. You can also enter the digits.",
+      "de": "Halte die Packung ruhig und achte auf gutes Licht. Neige sie bei Spiegelungen. Halte nur einen Barcode in den Rahmen oder gib die Ziffern ein."
+    },
+    "scan_photo_help": {
+      "en": "Use even light and hold the camera directly above the plate. You can also import a photo or search for food.",
+      "de": "Achte auf gleichmäßiges Licht und halte die Kamera direkt über den Teller. Du kannst auch ein Foto auswählen oder Lebensmittel suchen."
+    },
+    "scan_photo_aim": {
+      "en": "Fit the whole plate in the frame",
+      "de": "Den ganzen Teller im Rahmen platzieren"
+    },
+    "scan_code_aim": {
+      "en": "Line up the barcode in the frame",
+      "de": "Barcode im Rahmen ausrichten"
+    },
+    "scan_photo_tap": {
+      "en": "Tap to take a photo",
+      "de": "Zum Fotografieren tippen"
+    },
+    "scan_code_tap": {
+      "en": "Tap to scan",
+      "de": "Zum Scannen tippen"
+    },
+    "scan_denied": {
+      "en": "Allow camera access in Settings or choose another method.",
+      "de": "Erlaube den Kamerazugriff in den Einstellungen oder wähle eine andere Methode."
+    },
+    "scan_unavailable": {
+      "en": "The camera is unavailable. Choose another method.",
+      "de": "Die Kamera ist nicht verfügbar. Wähle eine andere Methode."
+    },
+    "scan_settings": {
+      "en": "Open Settings",
+      "de": "Einstellungen öffnen"
+    },
+    "scan_manual": {
+      "en": "Enter barcode digits",
+      "de": "Barcode-Ziffern eingeben"
+    },
+    "scan_import": {
+      "en": "Choose a photo",
+      "de": "Foto auswählen"
+    },
+    "scan_search": {
+      "en": "Search for food",
+      "de": "Lebensmittel suchen"
+    },
+    "scan_multiple": {
+      "en": "Several codes detected. Frame just one and try again.",
+      "de": "Mehrere Codes erkannt. Richte den Rahmen auf einen einzelnen Code und versuche es erneut."
+    },
+    "scan_unreadable": {
+      "en": "No readable barcode. Try again or enter the digits.",
+      "de": "Kein lesbarer Barcode. Versuche es erneut oder gib die Ziffern ein."
+    },
+    "scan_reading": {
+      "en": "Analysing…",
+      "de": "Wird analysiert …"
+    },
+    "scan_analysing": {
+      "en": "Identifying ingredients…",
+      "de": "Zutaten werden erkannt …"
+    },
+    "scan_review": {
+      "en": "Review meal",
+      "de": "Mahlzeit prüfen"
+    },
+    "scan_ingredients": {
+      "en": "Detected ingredients",
+      "de": "Erkannte Zutaten"
+    },
+    "scan_estimate": {
+      "en": "AI estimate",
+      "de": "KI-Schätzung"
+    },
+    "scan_incomplete": {
+      "en": "Only totals available for all ingredients are shown. A dash means some information is missing.",
+      "de": "Nur Summen für alle Zutaten werden angezeigt. Ein Strich bedeutet, dass Angaben fehlen."
+    },
+    "scan_check": {
+      "en": "Please check",
+      "de": "Bitte prüfen"
+    },
+    "scan_edit": {
+      "en": "Edit amount, unit or food",
+      "de": "Menge, Einheit oder Lebensmittel ändern"
+    },
+    "scan_choose": {
+      "en": "Choose a food",
+      "de": "Lebensmittel wählen"
+    },
+    "scan_amount": {
+      "en": "Set amount",
+      "de": "Menge angeben"
+    },
+    "scan_more": {
+      "en": "Increase amount",
+      "de": "Menge erhöhen"
+    },
+    "scan_less": {
+      "en": "Decrease amount",
+      "de": "Menge verringern"
+    },
+    "scan_date": {
+      "en": "Date",
+      "de": "Datum"
+    },
+    "scan_time": {
+      "en": "Time",
+      "de": "Uhrzeit"
+    },
+    "scan_hint": {
+      "en": "Amounts and nutrients are estimates. Check for hidden ingredients such as oil.",
+      "de": "Mengen und Nährwerte sind geschätzt. Prüfe auch nicht sichtbare Zutaten wie Öl."
+    },
+    "scan_log": {
+      "en": "Log meal",
+      "de": "Eintragen"
+    },
+    "scan_log_kcal": {
+      "en": "Log meal · %@ kcal",
+      "de": "Eintragen · %@ kcal"
+    },
+    "fuel_home_title": {
+      "en": "Nutrition",
+      "de": "Ernährung"
+    },
+    "fuel_home_level": {
+      "en": "%1$@ · Level %2$lld",
+      "de": "%1$@ · Level %2$lld"
+    },
+    "fuel_home_day": {
+      "en": "Daily overview",
+      "de": "Tagesübersicht"
+    },
+    "fuel_home_calendar": {
+      "en": "Choose a date",
+      "de": "Datum wählen"
+    },
+    "fuel_home_select": {
+      "en": "Show day",
+      "de": "Tag anzeigen"
+    },
+    "fuel_home_today": {
+      "en": "Today",
+      "de": "Heute"
+    },
+    "fuel_home_close": {
+      "en": "Close",
+      "de": "Schließen"
+    },
+    "fuel_home_loading": {
+      "en": "Loading your day…",
+      "de": "Tag wird geladen …"
+    },
+    "fuel_home_failed": {
+      "en": "Couldn’t load this day.",
+      "de": "Dieser Tag konnte nicht geladen werden."
+    },
+    "fuel_home_retry": {
+      "en": "Try again",
+      "de": "Erneut versuchen"
+    },
+    "fuel_home_pending": {
+      "en": "Review pending entry",
+      "de": "Offenen Eintrag prüfen"
+    },
+    "fuel_home_undo": {
+      "en": "Undo",
+      "de": "Rückgängig"
+    },
+    "fuel_home_balance": {
+      "en": "Daily balance",
+      "de": "Tagesbilanz"
+    },
+    "fuel_home_energy": {
+      "en": "Calories",
+      "de": "Kalorien"
+    },
+    "fuel_home_eaten": {
+      "en": "Eaten",
+      "de": "Gegessen"
+    },
+    "fuel_home_met": {
+      "en": "Goal of %@ reached",
+      "de": "Ziel erreicht · %@"
+    },
+    "fuel_home_reached": {
+      "en": "Goal reached",
+      "de": "Ziel erreicht"
+    },
+    "fuel_home_remaining": {
+      "en": "%@ kcal left",
+      "de": "%@ kcal noch offen"
+    },
+    "fuel_home_above": {
+      "en": "%@ kcal over goal",
+      "de": "%@ kcal über dem Ziel"
+    },
+    "fuel_home_over": {
+      "en": "over goal · %@",
+      "de": "über dem Ziel · %@"
+    },
+    "fuel_home_left": {
+      "en": "left · Goal %@",
+      "de": "noch offen · Ziel %@"
+    },
+    "fuel_home_target": {
+      "en": "Goal · %@ kcal",
+      "de": "Ziel · %@ kcal"
+    },
+    "fuel_home_kcal": {
+      "en": "kcal",
+      "de": "kcal"
+    },
+    "fuel_home_macros": {
+      "en": "Macronutrients",
+      "de": "Makronährstoffe"
+    },
+    "fuel_home_protein": {
+      "en": "Protein",
+      "de": "Protein"
+    },
+    "fuel_home_carbs": {
+      "en": "Carbs",
+      "de": "Kohlenhydrate"
+    },
+    "fuel_home_fat": {
+      "en": "Fat",
+      "de": "Fett"
+    },
+    "fuel_home_grams": {
+      "en": "%1$@ / %2$@ g",
+      "de": "%1$@ / %2$@ g"
+    },
+    "fuel_home_active": {
+      "en": "Active energy · %@ kcal (shown separately)",
+      "de": "Aktive Energie · %@ kcal (separat ausgewiesen)"
+    },
+    "fuel_home_goals": {
+      "en": "Set goals",
+      "de": "Ziele festlegen"
+    },
+    "fuel_home_quality": {
+      "en": "Food quality",
+      "de": "Ernährungsqualität"
+    },
+    "fuel_home_score": {
+      "en": "Nutrition score",
+      "de": "Nutrition Score"
+    },
+    "fuel_home_water": {
+      "en": "Water",
+      "de": "Wasser"
+    },
+    "fuel_home_water_goal": {
+      "en": "of %@ l",
+      "de": "von %@ l"
+    },
+    "fuel_home_drank": {
+      "en": "Logged",
+      "de": "Getrunken"
+    },
+    "fuel_home_litre": {
+      "en": "l",
+      "de": "l"
+    },
+    "fuel_home_glass": {
+      "en": "+ 250 ml water",
+      "de": "+ 250 ml Wasser"
+    },
+    "fuel_home_hydrated": {
+      "en": "Hydration goal reached!",
+      "de": "Trinkziel erreicht!"
+    },
+    "fuel_home_break": {
+      "en": "Time for a water break?",
+      "de": "Zeit für eine Trinkpause?"
+    },
+    "fuel_home_add_water": {
+      "en": "Log water",
+      "de": "Wasser eintragen"
+    },
+    "fuel_home_amount": {
+      "en": "Amount in ml",
+      "de": "Menge in ml"
+    },
+    "fuel_home_less": {
+      "en": "Reduce amount",
+      "de": "Menge verringern"
+    },
+    "fuel_home_more": {
+      "en": "Increase amount",
+      "de": "Menge erhöhen"
+    },
+    "fuel_home_range": {
+      "en": "Enter 1 to 5,000 ml.",
+      "de": "Gib 1 bis 5.000 ml ein."
+    },
+    "fuel_home_save": {
+      "en": "Log water",
+      "de": "Eintragen"
+    },
+    "fuel_home_scan": {
+      "en": "Scan",
+      "de": "Scannen"
+    },
+    "fuel_home_search": {
+      "en": "Search",
+      "de": "Suchen"
+    },
+    "fuel_home_entry": {
+      "en": "Add entry",
+      "de": "Eintrag"
+    },
+    "fuel_home_add_meal": {
+      "en": "Log a meal",
+      "de": "Mahlzeit eintragen"
+    },
+    "fuel_home_breakfast": {
+      "en": "Breakfast",
+      "de": "Frühstück"
+    },
+    "fuel_home_lunch": {
+      "en": "Lunch",
+      "de": "Mittagessen"
+    },
+    "fuel_home_dinner": {
+      "en": "Dinner",
+      "de": "Abendessen"
+    },
+    "fuel_home_snack": {
+      "en": "Snacks",
+      "de": "Snacks"
+    },
+    "fuel_home_other": {
+      "en": "Other entries",
+      "de": "Weitere Einträge"
+    },
+    "fuel_home_log": {
+      "en": "Log now",
+      "de": "Jetzt eintragen"
+    },
+    "fuel_home_empty": {
+      "en": "No entries",
+      "de": "Keine Einträge"
+    },
+    "fuel_home_single": {
+      "en": "%@ kcal · 1 entry",
+      "de": "%@ kcal · 1 Eintrag"
+    },
+    "fuel_home_many": {
+      "en": "%1$@ kcal · %2$lld entries",
+      "de": "%1$@ kcal · %2$lld Einträge"
     }
   }
 }
