@@ -60,6 +60,26 @@ struct SyncPulseTests {
         #expect(!state.interrupted)
     }
 
+    @Test func failureWhileCoveredOpensOnceOnReturn() {
+        for kind in [DirectionSyncLine.Kind.offline, .error] {
+            var state = SyncDisclosure()
+            state.receive(kind, visible: false, now: now) { false }
+            state.receive(kind, visible: false, now: now) { false }
+            #expect(!state.expanded)
+            state.receive(kind, visible: true, now: now) { false }
+            #expect(state.expanded)
+            state.toggle()
+            state.receive(kind, visible: false, now: now) { false }
+            state.receive(kind, visible: true, now: now) { false }
+            #expect(!state.expanded)
+        }
+        var state = SyncDisclosure()
+        state.receive(.updating, visible: true, now: now) { false }
+        state.receive(.offline, visible: false, now: now) { false }
+        state.receive(.offline, visible: true, now: now) { false }
+        #expect(state.expanded && state.interrupted)
+    }
+
     @Test func staleClosureCannotCloseAnotherRun() {
         var state = SyncDisclosure()
         state.receive(.updating, visible: true, now: now) { true }

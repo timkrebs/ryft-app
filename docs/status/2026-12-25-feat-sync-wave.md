@@ -15,3 +15,7 @@ Branch `feat/sync-wave` from `7932cdbf`
 
 ## Blocked on owner
 - Physical device verification, rollout and merge.
+
+## Review follow-up
+
+- A failure first seen while covered now opens recovery once on return. A manual dismissal stays closed. 52 local tests passed across four suites.
