@@ -56,18 +56,15 @@ struct CompanionGesture: View {
     let level: Int
     let trigger: Int
     let enabled: Bool
-    var progression: Bool
     private var interaction = DirectionInteractionMotion()
     @Environment(\.scenePhase) private var scene
     @State private var power = ProcessInfo.processInfo.isLowPowerModeEnabled
     @State private var start: Date?
-    @State private var previousLevel: Int?
 
-    init(kind: CompanionKind, level: Int, trigger: Int, enabled: Bool = true, progression: Bool = false) {
+    init(kind: CompanionKind, level: Int, trigger: Int, enabled: Bool = true) {
         self.kind = kind
         self.level = level
         self.trigger = trigger
-        self.progression = progression
         self.enabled = enabled
     }
 
@@ -78,23 +75,18 @@ struct CompanionGesture: View {
             if let start, !reduceMotion {
                 TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { tick in
                     let elapsed = max(0, tick.date.timeIntervalSince(start))
-                    if let previousLevel {
-                        CrewEvolution(kind: kind, from: previousLevel, to: level, elapsed: elapsed)
-                    } else {
-                        CompanionFigure(kind: kind, level: level, pose: .celebrate, seconds: min(1.82, elapsed * 1.14))
-                    }
+                    CompanionFigure(kind: kind, level: level, pose: .celebrate, seconds: min(1.82, elapsed * 1.14))
                 }
                 .task(id: start) {
-                    try? await Task.sleep(for: .milliseconds(previousLevel == nil ? 1600 : 1900))
+                    try? await Task.sleep(for: .milliseconds(1600))
                     if !Task.isCancelled { self.start = nil }
                 }
             } else {
                 CompanionFigure(kind: kind, level: level)
             }
         }
-        .onChange(of: trigger) { old, next in
+        .onChange(of: trigger) { _, _ in
             guard !reduceMotion else { return }
-            previousLevel = progression && next == level && CrewEvolution.crossesStage(from: old, to: next) ? old : nil
             start = Date()
         }
         .onChange(of: kind) { start = nil }

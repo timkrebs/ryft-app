@@ -12,10 +12,10 @@ extension CrewEnsemble {
         path.addLine(to: CGPoint(x: a.x * 0.28 + 0.72 * m, y: a.y * 0.28 + 0.72 * z))
         path.addQuadCurve(to: CGPoint(x: m * 0.72 + 0.28 * b.x, y: z * 0.72 + 0.28 * b.y), control: CGPoint(x: m, y: z))
         path.addLine(to: CGPoint(x: b.x, y: b.y))
-        c.context.stroke(path, with: .color(k), style: StrokeStyle(lineWidth: weight, lineCap: .round, lineJoin: .round))
+        c.context.stroke(path, with: .color(k), style: c.style(weight))
     }
 
-    private func trainer(_ x: Double, _ y: Double, _ angle: Double, _ d: Double, _ sole: Bool) {
+    func trainer(_ x: Double, _ y: Double, _ angle: Double, _ d: Double, _ sole: Bool) {
         let size = q == 0 ? 0.85 : 1
         c.at(x, y, angle, d * size, size) {
             if sole {

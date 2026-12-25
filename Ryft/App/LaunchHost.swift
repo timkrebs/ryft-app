@@ -76,7 +76,9 @@ struct AppLaunchRoot: View {
                 .accessibilityHidden(true)
         } else if flags.designDirectionLatched {
             #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-DirectionCrewStudio") {
+            if ProcessInfo.processInfo.arguments.contains("-DirectionAscentStudio") {
+                AscentStudio().directionPresented()
+            } else if ProcessInfo.processInfo.arguments.contains("-DirectionCrewStudio") {
                 CrewMotionStudio().directionPresented()
             } else if DirectionSwitch.requestsFixtures(ProcessInfo.processInfo.arguments) {
                 DirectionRoot()

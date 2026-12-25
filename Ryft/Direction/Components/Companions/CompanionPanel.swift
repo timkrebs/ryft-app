@@ -5,6 +5,9 @@ struct CompanionPanel: View {
     @Binding var sample: CompanionSample
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+    @State private var ascent: CrewAscent?
+    @State private var inline = AscentClock()
+    @State private var replaying = false
     @State private var changing = false
     @State private var draft: CompanionKind?
 
@@ -36,14 +39,24 @@ struct CompanionPanel: View {
             }
         }
         .background(DirectionColor.cloud.ignoresSafeArea())
+        .sheet(item: $ascent) { change in
+            AscentSheet(change: change, motion: sample.motion)
+        }
+        .onChange(of: sample.kind) { ascent = nil; replaying = false }
+        .onChange(of: sample.mode) { ascent = nil; replaying = false }
         .directionPresented()
     }
 
     private func progress(_ kind: CompanionKind) -> some View {
         VStack(spacing: DirectionSpacing.cardGap) {
             Text("companion_demo", tableName: "Direction").directionText(.labelStrong)
-            CompanionGesture(kind: kind, level: sample.level, trigger: sample.level, enabled: sample.motion, progression: true)
-                .frame(maxWidth: 200)
+            if replaying, let change = CrewAscent(kind, from: sample.level - 1, to: sample.level) {
+                AscentPlayback(change: change, clock: $inline, quiet: !sample.motion) { phase in
+                    CrewEvolution(change: change, phase: phase)
+                }.frame(height: 164)
+            } else {
+                CompanionFigure(kind: kind, level: sample.level).frame(height: 164)
+            }
             Text(String(kind.name)).directionText(.titleLarge)
             DirectionCard {
                 VStack(alignment: .leading, spacing: DirectionSpacing.cardGap) {
@@ -56,12 +69,27 @@ struct CompanionPanel: View {
                 }.padding(DirectionSpacing.cardPadding)
             }
             if sample.level == 9 {
-                DirectionPrimaryButton("companion_simulate") { sample.advance() }
+                DirectionPrimaryButton("companion_simulate") {
+                    let before = sample.level
+                    sample.advance()
+                    replaying = false
+                    ascent = CrewAscent(kind, from: before, to: sample.level)
+                }
                     .accessibilityIdentifier("companion.advance")
             } else {
                 Text("companion_unlocked", tableName: "Direction").directionText(.cardTitle)
                     .accessibilityIdentifier("companion.unlocked")
             }
+            Button {
+                if CrewEvolution.crossesStage(from: sample.level - 1, to: sample.level) {
+                    ascent = CrewAscent(kind, from: sample.level - 1, to: sample.level)
+                } else {
+                    inline.seek(0, play: true)
+                    replaying = true
+                }
+            } label: {
+                Text("ascent_preview", tableName: "Direction").frame(minHeight: 44)
+            }.accessibilityIdentifier("ascent.preview")
         }
     }
 }

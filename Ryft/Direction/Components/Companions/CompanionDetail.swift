@@ -72,7 +72,7 @@ struct CompanionDetail: View {
                         .directionPresented()
                     }
                     .sheet(item: $preview) { form in
-                        CompanionFormPreview(kind: kind, progress: progress, form: form)
+                        CompanionFormPreview(kind: kind, progress: progress, motion: sample.wrappedValue.motion, form: form)
                             .presentationDetents(size.isAccessibilitySize ? [.large] : [.medium, .large])
                             .presentationDragIndicator(.visible)
                             .directionPresented()
@@ -171,7 +171,20 @@ struct CompanionDetail: View {
 private struct CompanionFormPreview: View {
     let kind: CompanionKind
     let progress: CompanionDetailProgress
+    let motion: Bool
     @State var form: CompanionDetail.Form
+    @State private var playback = AscentClock()
+
+    private func caption(_ number: Int) -> some View {
+        let stage = CrewFrame.stages.last { $0 <= number } ?? 1
+        let key = "companion_detail_\(kind.rawValue)_\(stage)"
+        let level = DirectionDetailFormat.text("companion_progress", locale: locale, number)
+        return VStack {
+            Text(String(DirectionDetailFormat.text(key, locale: locale))).directionText(.titleSheet)
+            Text(String(kind.name + " · " + level)).directionText(.bodyMStrong)
+        }
+    }
+
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
 
@@ -179,14 +192,24 @@ private struct CompanionFormPreview: View {
         ScrollView {
             VStack(spacing: DirectionSpacing.cardGap) {
                 Text("companion_detail_preview", tableName: "Direction").directionText(.labelStrong)
-                CompanionFigure(kind: kind, level: form.id).frame(maxWidth: 200)
-                Text(String(DirectionDetailFormat.text(form.key(kind), locale: locale))).directionText(.titleSheet)
-                let level = DirectionDetailFormat.text("companion_progress", locale: locale, form.id)
-                Text(String(kind.name + " · " + level)).directionText(.bodyMStrong)
+                if let change = CrewAscent(kind, from: form.id - 1, to: form.id) {
+                    AscentPlayback(change: change, clock: $playback, quiet: !motion) { phase in
+                        VStack {
+                            CrewEvolution(change: change, phase: phase).frame(maxWidth: 224)
+                            caption(change.level(at: phase))
+                        }
+                    }
+                } else {
+                    CompanionFigure(kind: kind, level: form.id).frame(maxWidth: 200)
+                    caption(form.id)
+                }
                 Text(progress.unlocked(form.id) ? "companion_detail_available" : "companion_detail_locked", tableName: "Direction")
                     .directionText(.bodyM)
                 if let next = form.next {
-                    DirectionPrimaryButton("companion_detail_next") { form = next }
+                    DirectionPrimaryButton("companion_detail_next") {
+                        playback.seek(0, play: true)
+                        form = next
+                    }
                         .accessibilityIdentifier("companion.detail.next")
                 }
                 Button { dismiss() } label: {
