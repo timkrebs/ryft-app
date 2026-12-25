@@ -93,7 +93,7 @@ struct DirectionRevealHostedTests {
             try #require(flags.designDirectionResolved && !flags.designDirectionLatched)
             try await window.wait("legacy Welcome committed under the mark") { model.sequence.contentReadyAt != nil }
             #expect(model.sequence.contentReadyAt == rig.clock.now() && model.phase == .playing)
-            #expect(model.sequence.handOffStart == start?.addingTimeInterval(2.36))
+            #expect(model.sequence.handOffStart == start?.addingTimeInterval(2.74))
             try await advanceToDeadline(model, clock: rig.clock, window: window)
             try await window.wait("fixed exit") { model.phase == .handingOff }
             try await advanceToDeadline(model, clock: rig.clock, window: window)
@@ -103,7 +103,7 @@ struct DirectionRevealHostedTests {
             model.send(.scene(.inactive))
             model.send(.scene(.active))
             #expect(model.phase == .done && model.sequence.firstFrameAt == start && model.sequence.variant == .reveal)
-            #expect(reports == [.init(content: 1250, removal: 2961)])
+            #expect(reports == [.init(content: 1250, removal: 2941)])
         }
     }
 
@@ -206,10 +206,13 @@ struct DirectionRevealHostedTests {
             } else {
                 try await window.wait("lasting content committed under the mark") { model.sequence.contentReadyAt != nil }
             }
-            #expect(model.sequence.handOffStart == clock.now().addingTimeInterval(2.36))
+            #expect(model.sequence.handOffStart == clock.now().addingTimeInterval(2.74))
+            let landsOnToday = route == .offline || route == .noCache
+            if landsOnToday { try await window.wait("Today measured its wordmark") { model.targets[.wordmark] != nil } }
             let removal = try #require(model.sequence.doneAt)
-            #expect(abs(removal.timeIntervalSince(clock.now()) - 2.96) < 0.000001)
-            try await advancePastModelDeadline(by: .milliseconds(2361))
+            #expect(model.movesMark == landsOnToday)
+            #expect(abs(removal.timeIntervalSince(clock.now()) - (landsOnToday ? 4.4 : 2.94)) < 0.000001)
+            try await advancePastModelDeadline(by: .milliseconds(2741))
             try await window.wait("fixed exit") { model.phase == .handingOff }
             if route == .checking { #expect(model.sequence.contentReadyAt == nil) }
             // Through the exit fade the root is covered: VoiceOver reaches only the overlay. `exposedOnly` stops at the
@@ -292,7 +295,7 @@ struct DirectionRevealHostedTests {
     }
 
     @Test(arguments: [false, true])
-    func wordClearsBeforeWelcomeHeaderAppears(prototype: Bool) async throws {
+    func welcomeUsesAShortFadeWithoutLanding(prototype: Bool) async throws {
         let clock = TestClock()
         let model = LaunchSequenceModel(decision: .play(.reveal), clock: clock, signposts: false)
         let auth = AuthService.preview(signedIn: false)
@@ -305,17 +308,18 @@ struct DirectionRevealHostedTests {
             }
         }
         .environment(\.scenePhase, .active)
-        // The crossover at 42% of the exit should show only the common cloud surface.
-        .environment(\.launchOverlayMoment, clock.now().addingTimeInterval(2.36 + 0.60 * 0.42))
+        .environment(\.launchOverlayMoment, clock.now().addingTimeInterval(2.84))
         try await HostedWindow.run(width: 393, height: 852, root) { window in
             try await window.wait("cover mounted") { model.sequence.firstFrameAt != nil }
             model.send(.contentReady)
             try await advanceToDeadline(model, clock: clock, window: window)
             try await window.wait("exit") { model.phase == .handingOff }
             try await window.settle()
-            let pixels = try WindowPixels(window)
-            let content = CGRect(x: 12, y: 20, width: 369, height: 500)
-            #expect(pixels.count(in: content) { min($0.r, $0.g, $0.b) < 0.90 } == 0)
+            let start = try #require(model.sequence.firstFrameAt)
+            #expect(!model.movesMark && !model.hidesHandOffTargets)
+            #expect(model.sequence.handOffDuration == 0.2)
+            #expect((0.01...0.99).contains(model.sequence.d3Opacity(at: start.addingTimeInterval(2.84))))
+            #expect(model.coversRoot && window.nodes(exposedOnly: true).map(\.identifier) == [LaunchOverlay.identifier])
             #expect(!model.welcomePlayback.claimed)
             try await advanceToDeadline(model, clock: clock, window: window)
             try await window.wait("Welcome is reachable") {
@@ -324,9 +328,51 @@ struct DirectionRevealHostedTests {
         }
     }
 
+    @Test(arguments: [CGSize(width: 375, height: 667), CGSize(width: 440, height: 956)])
+    func d3LandingMatchesVisibleTodayInkWithinOnePixel(_ size: CGSize) async throws {
+        let clock = TestClock()
+        let start = clock.now()
+        let model = LaunchSequenceModel(decision: .play(.reveal), clock: clock, signposts: false)
+        let host = LaunchHost(model: model) {
+            DirectionTabPage(.today, day: start) { Spacer() }
+                .environment(\.d3TodayVisible, true)
+                .background(DirectionColor.cloud.ignoresSafeArea())
+        }
+        .environment(\.scenePhase, .active)
+        .environment(\.launchOverlayMoment, start.addingTimeInterval(4.4))
+        .directionPresented()
+        let small = size.width < 400
+        let insets = UIEdgeInsets(top: small ? 20 : 62, left: 0, bottom: small ? 0 : 34, right: 0)
+        try await HostedWindow.run(width: size.width, height: size.height, deviceInsets: insets, host) { window in
+            try await window.wait("Today has a measured destination") {
+                model.sequence.firstFrameAt == start && model.targets[.wordmark] != nil
+            }
+            let target = try #require(model.targets[.wordmark])
+            let region = target.insetBy(dx: -4, dy: -4)
+            let scale: CGFloat = small ? 2 : 3
+            @MainActor func ink() throws -> CGRect {
+                let pixels = try WindowPixels(window, scale: scale)
+                return try #require(pixels.box(in: region) { max($0.r, $0.g, $0.b) < 0.30 })
+            }
+            try await advanceToDeadline(model, clock: clock, window: window)
+            try await window.wait("only the overlay owns the mark") { model.hidesHandOffTargets }
+            try await window.settle()
+            let landing = try ink()
+            #expect(model.sequence.landingLostAt == nil && model.coversRoot)
+            try await advanceToDeadline(model, clock: clock, window: window)
+            try await window.wait("the real header owns the mark") { !model.isOnScreen && !model.hidesHandOffTargets }
+            try await window.settle()
+            let header = try ink()
+            #expect(header.width > 50 && header.height > 10)
+            for edge in [\CGRect.minX, \CGRect.minY, \CGRect.maxX, \CGRect.maxY] {
+                #expect(abs(landing[keyPath: edge] - header[keyPath: edge]) * scale <= 1.0001)
+            }
+        }
+    }
+
     @Test func launchCloudAndInkStayLightSchemeInADarkWindow() async throws {
         for (variant, time) in [(LaunchSequence.Variant.reveal, 0.0), (.reveal, 0.30), (.reveal, 0.85),
-                                (.reveal, 1.92), (.revealReduced, 0.30)] {
+                                (.reveal, 2.55), (.revealReduced, 0.30)] {
             let clock = TestClock()
             let model = LaunchSequenceModel(decision: .play(variant), clock: clock, signposts: false)
             let root = LaunchHost(model: model) { Color.black }
@@ -339,18 +385,16 @@ struct DirectionRevealHostedTests {
                 let pixels = try WindowPixels(window)
                 for y in [10.0, 426.0, 842.0] {
                     let ground = pixels.at(10, y)
-                    #expect(abs(ground.r * 255 - 242) < 1.1 && abs(ground.g * 255 - 242) < 1.1 && abs(ground.b * 255 - 244) < 1.1)
+                    #expect(abs(ground.r * 255 - 250) < 1.1 && abs(ground.g * 255 - 250) < 1.1 && abs(ground.b * 255 - 247) < 1.1)
                 }
                 let art = CGRect(x: 35, y: 310, width: 323, height: 220)
                 let ink = pixels.box(in: art) { max($0.r, $0.g, $0.b) < 0.15 }
-                if time == 0 {
-                    #expect(ink == nil)
-                } else {
-                    let box = try #require(ink)
-                    #expect(box.width > 40 && box.height > 35)
-                    if time == 1.92 || variant == .revealReduced {
-                        #expect(abs(box.width - 284 * 393.0 / 430) < 2)
-                    }
+                let box = try #require(ink)
+                #expect(box.width > 40 && box.height > 35)
+                if time == 2.55 || variant == .revealReduced {
+                    #expect(abs(box.width - 256 * 393.0 / 390) < 2)
+                } else if time == 0 {
+                    #expect(abs(box.width - 108 * 393.0 / 390) < 2)
                 }
             }
         }
@@ -370,8 +414,9 @@ struct DirectionRevealHostedTests {
             return
         }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        for (name, time) in [("rings", 0.30), ("morph", 0.85), ("stagger", 1.24), ("lockup", 1.92), ("exit", 2.66),
-                             ("welcomeExit", 2.66), ("reduced", 0.1), ("today", 2.98), ("welcome", 2.98), ("splash", 2.98)] {
+        for (name, time) in [("initial", 0.0), ("shift", 0.64), ("echo", 1.28), ("letters", 1.47), ("lockup", 2.474),
+                             ("lift", 2.74), ("flight", 3.57), ("exit", 4.24), ("landing", 4.4), ("today", 4.42),
+                             ("welcomeExit", 2.84), ("reduced", 0.1), ("welcome", 2.98), ("splash", 2.98)] {
             let clock = TestClock()
             let origin = clock.now()
             let model = LaunchSequenceModel(decision: .play(name == "reduced" ? .revealReduced : .reveal), clock: clock, signposts: false)
@@ -397,8 +442,14 @@ struct DirectionRevealHostedTests {
                 } else {
                     model.send(.contentReady)
                 }
-                clock.advance(by: .seconds(time))
+                if start == "app" && name != "reduced" && name != "splash" {
+                    try await window.wait("Today ready for flight") { model.targets[.wordmark] != nil }
+                }
+                // Keep the modal overlay mounted while its drawing is pinned at the exact end of the flight.
+                clock.advance(by: .seconds(name == "landing" ? 4.399 : time))
                 try await window.wait("pinned phase") { model.phase == model.sequence.phase(at: clock.now()) }
+                if name == "landing" { try #require(model.hidesHandOffTargets && model.sequence.landingLostAt == nil) }
+                if name == "today" { try #require(!model.isOnScreen) }
                 if name == "splash" {
                     try await window.wait("caption visible") { window.nodes().contains { $0.identifier == "splash.caption" } }
                 }

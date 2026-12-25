@@ -239,6 +239,7 @@ struct LaunchSequence: Equatable, Sendable {
         static let moveHandOff: TimeInterval = 0.5
         /// During the move the background and the tagline fade over this long, so Today shows while the lock-up travels.
         static let moveFade: TimeInterval = 0.25
+        static let fallbackFade: TimeInterval = 0.20
 
         /// The first `.active` must come within this long after init, or it is a background launch opened later.
         static let coldStartWindow: TimeInterval = 5
@@ -265,9 +266,10 @@ struct LaunchSequence: Equatable, Sendable {
     private(set) var recordedEnding: Ending?
     /// Armed and then skipped by an event.
     private(set) var skippedBy: LaunchSkip?
-    /// Today's header has a `.mark` hand-off target on screen (`setMarkTarget`). Recorded only while armed or playing,
-    /// so from the hand-off on it is fixed and `movesMark` is decided once.
+    /// Today reported the destination before hand-off. Direction uses the wordmark and legacy uses the mark.
     private(set) var hasMarkTarget = false
+    /// The original destination remains fixed. A lost or displaced destination ends the flight with one short fade.
+    private(set) var landingLostAt: Date?
 
     init(decision: LaunchDecision, createdAt: Date, holdForTapTest: Bool = false, processStart: Date? = nil) {
         self.decision = decision
@@ -283,7 +285,7 @@ struct LaunchSequence: Equatable, Sendable {
 
     var timing: Timing {
         if variant == .reveal {
-            return Timing(duration: Reveal.minimum * Reveal.timeScale, handOff: Reveal.exit * Reveal.timeScale,
+            return Timing(duration: D3Timeline.flightStartMS / 1000, handOff: D3Timeline.flightMS / 1000,
                           quickHandOff: Timing.full.quickHandOff, fadeIn: 0)
         }
         if variant == .revealReduced {
@@ -355,11 +357,14 @@ struct LaunchSequence: Equatable, Sendable {
         }
     }
 
-    /// Whether a `.mark` target (Today's header lock-up) is on screen; taken only while armed or playing.
+    /// A target can be acquired only before hand-off. Losing it mid-flight shortens the remaining D3 budget.
     mutating func setMarkTarget(_ present: Bool, at date: Date) {
         let phase = phase(at: date)
-        guard phase == .armed || phase == .playing else { return }
-        hasMarkTarget = present
+        if phase == .handingOff, variant == .reveal, movesMark, !present, landingLostAt == nil {
+            landingLostAt = date
+        } else if phase == .armed || phase == .playing {
+            hasMarkTarget = present
+        }
     }
 
     private mutating func handOff(at date: Date, ending: Ending) {
@@ -426,11 +431,18 @@ struct LaunchSequence: Equatable, Sendable {
         return variant == .revealReduced ? min(end, removalDeadline) : end
     }
 
-    /// The hand-off's length: an event's quick fade, else 0.5 s when the mark moves (L25), else the variant's fade.
+    /// Interruptions take precedence. D3 lands over 1.66 seconds or uses a short fallback if Today is absent.
     var handOffDuration: TimeInterval {
         if let handOffFade { return handOffFade }
         if variant == .revealReduced, let start = handOffStart {
             return min(timing.handOff, removalDeadline.timeIntervalSince(start))
+        }
+        if variant == .reveal {
+            guard movesMark else { return Timing.fallbackFade }
+            if let landingLostAt, let start = handOffStart {
+                return min(timing.handOff, landingLostAt.timeIntervalSince(start) + Timing.fallbackFade)
+            }
+            return timing.handOff
         }
         return movesMark ? Timing.moveHandOff : timing.handOff
     }
@@ -441,11 +453,10 @@ struct LaunchSequence: Equatable, Sendable {
     /// may move it.
     static let markFormed = LaunchFrame.Key.wordmarkTo
 
-    /// The mark and "RYFT" fly into Today's header lock-up instead of fading: the full variant, a `.mark` target on
-    /// screen, the mark formed when the hand-off starts, and a hand-off the person chose or the timeline's end (a tap or
-    /// the natural end). Anything else (the reduced variant, a skip before 0.86, another root, system UI or an
-    /// interruption, which take the screen) keeps the cross-fade. Fixed from the hand-off on (`setMarkTarget`).
+    /// D3 flies only at the natural hand-off with a measured destination. Legacy can also move an
+    /// already formed mark on tap. Both use a fixed target for the entire hand-off.
     var movesMark: Bool {
+        if variant == .reveal { return hasMarkTarget && firstFrameAt != nil && recordedEnding == nil }
         guard variant == .full, hasMarkTarget, Self.endingMovesMark(recordedEnding), let start = handOffStart else { return false }
         return progress(at: start) >= Self.markFormed
     }
@@ -507,18 +518,22 @@ struct LaunchSequence: Equatable, Sendable {
         return LaunchFrame.Easing.easeOut(date.timeIntervalSince(handOffStart) / fade)
     }
 
-    /// All artwork, including the rings, fold, spread and glyph wipes, shares this one time conversion.
-    func revealFrame(at date: Date) -> DirectionRevealFrame {
-        let elapsed = firstFrameAt.map { max(0, date.timeIntervalSince($0)) } ?? 0
-        let plan = timing
-        let still = variant == .revealReduced
-        let rate = still ? Reveal.reducedFade / plan.fadeIn : Reveal.minimum / plan.duration
-        return DirectionRevealFrame(elapsed: elapsed * rate, reduced: still)
+    /// Seconds since the first visible frame. D3Timeline alone converts real time to design time.
+    /// Freeze the last valid pose while fading to an unanchored root, including a rotation in flight.
+    func d3Elapsed(at date: Date) -> TimeInterval {
+        guard let firstFrameAt else { return 0 }
+        let stop = landingLostAt ?? (movesMark ? nil : handOffStart)
+        return min(D3Timeline.durationMS / 1000, max(0, min(stop ?? date, date).timeIntervalSince(firstFrameAt)))
     }
 
-    /// SwiftUI interpolates to the hand-off target once when the phase changes.
-    func rootScale(for phase: Phase) -> Double {
-        variant == .reveal && (phase == .armed || phase == .playing) ? 0.97 : 1
+    /// During a matched landing only D3's background fades, leaving one opaque mark until the overlay is removed.
+    func d3Opacity(at date: Date) -> Double {
+        if let endedAt, date >= endedAt { return 0 }
+        guard movesMark else { return 1 - handOff(at: date) }
+        guard let landingLostAt, let doneAt, date >= landingLostAt else { return 1 }
+        let duration = doneAt.timeIntervalSince(landingLostAt)
+        guard duration > 0 else { return 0 }
+        return 1 - LaunchFrame.Easing.easeOut(date.timeIntervalSince(landingLostAt) / duration)
     }
 
     /// The t `LaunchFrame` draws: the timeline's progress, or the last frame throughout in the reduced variant (L11).
@@ -529,7 +544,10 @@ struct LaunchSequence: Equatable, Sendable {
     /// The frame's own fade-in from the start (the reduced variant's 0.25 s); 1 when there is none.
     func contentOpacity(at date: Date) -> Double {
         guard let startedAt else { return 0 }
-        if isReveal { return revealFrame(at: date).entrance }
+        if variant == .revealReduced {
+            let t = min(1, max(0, date.timeIntervalSince(startedAt) / timing.fadeIn))
+            return t * t * (3 - 2 * t)
+        }
         guard timing.fadeIn > 0 else { return 1 }
         return LaunchFrame.Easing.easeOut(date.timeIntervalSince(startedAt) / timing.fadeIn)
     }

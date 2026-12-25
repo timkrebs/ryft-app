@@ -140,6 +140,9 @@ struct DirectionSignalCard: View {
         guard let delta = focus.delta, let days = focus.comparisonDays, days > 0 else { return nil }
         let change = focus.metric == .hrv ? Format.percentChange(delta, locale: locale)
             : Format.text("heart_rate_bpm", locale: locale, Format.signed(delta, locale: locale))
+        if days == 7, let count = focus.observationCount, (1..<days).contains(count) {
+            return (change, Format.text("health_week_partial", locale: locale, Format.integer(count, locale: locale)))
+        }
         let key = spoken ? "signal_average_spoken" : "signal_average"
         let period = days == 1 ? Format.text("signal_average_one", locale: locale)
             : Format.text(key, locale: locale, Format.integer(days, locale: locale))
@@ -152,7 +155,9 @@ struct DirectionSignalCard: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: DirectionSurfaceMetrics.unitGap))
         switch focus.metric {
         case .hrv, .rhr:
-            if let pair = comparison(spoken: false) {
+            if focus.pulseCarried {
+                Text("health_week_carried", tableName: "Direction").directionText(.captionMedium)
+            } else if let pair = comparison(spoken: false) {
                 row {
                     Text(String(pair.change)).directionText(.captionStrong).layoutPriority(1)
                     Text(String(pair.period)).directionText(.captionMedium)
@@ -177,7 +182,11 @@ struct DirectionSignalCard: View {
             parts.append([value, focus.reading.unit].compactMap { $0 }.joined(separator: " "))
             switch focus.metric {
             case .hrv, .rhr:
-                if let pair = comparison(spoken: true) { parts.append(pair.change + " " + pair.period) }
+                if focus.pulseCarried {
+                    parts.append(Format.text("health_week_carried", locale: locale))
+                } else if let pair = comparison(spoken: true) {
+                    parts.append(pair.change + " " + pair.period)
+                }
             case .sleep:
                 if let coverage = focus.sleepCoverage {
                     parts.append(Format.text("sleep_coverage_value", locale: locale, Format.percent(coverage, locale: locale)))

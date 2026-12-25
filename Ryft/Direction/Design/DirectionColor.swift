@@ -27,6 +27,7 @@ enum DirectionColorToken: String, CaseIterable {
 }
 
 enum DirectionColor {
+    static let d3Ink = color(hex: 0x101114)
     static let cloud = DirectionColorToken.cloud.color
     static let pure = DirectionColorToken.pure.color
     static let carbon = DirectionColorToken.carbon.color

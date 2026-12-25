@@ -127,22 +127,50 @@ final class DirectionMotionUITests: XCTestCase {
         XCTAssertTrue(button("direction.recovery.rhr").waitForExistence(timeout: 8))
     }
 
-    func testDailyStrainLinksToWeeklyLoadAndReturns() {
+    func testDailyStrainLinksToWeeklyLoadAndReturns() throws {
         continueAfterFailure = false
         let app = launchDemo(extra: ["-RyftDirection", "1", "-RyftFlags", "train.enabled,today.my_day"])
         let tile = app.buttons["direction.today.strain"].firstMatch
-        XCTAssertTrue(tile.waitForExistence(timeout: 20))
-        tile.tap()
         let more = app.buttons["direction.strain.more"].firstMatch
+        let muscular = app.buttons["direction.load.muscular"].firstMatch
+        let back = app.buttons["direction.load.back"].firstMatch
+        let tab = app.buttons["direction.tab.today"].firstMatch
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("build/NavReview")
+        func capture(_ name: String) throws {
+            if FileManager.default.fileExists(atPath: folder.path) {
+                try app.screenshot().pngRepresentation.write(to: folder.appendingPathComponent("\(Int(app.frame.width))-\(name).png"))
+            }
+        }
+
+        XCTAssertTrue(tile.waitForExistence(timeout: 20))
+        tapVisible(tile, in: app)
         XCTAssertTrue(more.waitForExistence(timeout: 10))
-        for _ in 0..<3 where !more.isHittable { app.swipeUp(velocity: .slow) }
-        more.tap()
-        XCTAssertTrue(app.buttons["direction.load.muscular"].firstMatch.waitForExistence(timeout: 10))
-        app.buttons["direction.load.back"].firstMatch.tap()
+        // The zoom host can report a hittable row even when the floating dock covers the tap.
+        // Scroll the entire row clear of the dock, then tap its centre on the actual screen.
+        XCTAssertTrue(tab.waitForExistence(timeout: 8))
+        let pill = app.buttons["direction.workout.runningPill"].firstMatch
+        let bottom = pill.exists ? pill.frame.minY : tab.frame.minY - 12
+        for _ in 0..<3 where more.frame.maxY > bottom { app.swipeUp(velocity: .slow) }
+        XCTAssertLessThanOrEqual(more.frame.maxY, bottom)
+        XCTAssertTrue(app.frame.contains(more.frame))
+        try capture("strain-link")
+        tapVisible(more, in: app)
+        XCTAssertTrue(muscular.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.frame.contains(muscular.frame))
+        try capture("weekly-load")
+        tapVisible(back, in: app)
+        XCTAssertTrue(muscular.waitForNonExistence(timeout: 8))
         XCTAssertTrue(more.waitForExistence(timeout: 10))
-        app.swipeDown(velocity: .fast)
-        app.buttons["direction.load.back"].firstMatch.tap()
+        XCTAssertTrue(back.waitForExistence(timeout: 10))
+        for _ in 0..<3 where back.frame.minY < 44 { app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(app.frame.contains(back.frame))
+        try capture("strain-return")
+        tapVisible(back, in: app)
+        XCTAssertTrue(more.waitForNonExistence(timeout: 8))
         XCTAssertTrue(tile.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.frame.contains(tile.frame))
+        try capture("today-return")
     }
 
     func testDemoTabsAndTrainScroll() throws {

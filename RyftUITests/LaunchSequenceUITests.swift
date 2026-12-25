@@ -11,6 +11,26 @@ final class LaunchSequenceUITests: XCTestCase {
         app.descendants(matching: .any)["launch.sequence"]
     }
 
+    @MainActor
+    func testD3TapSkipsWithoutOpeningUnderlyingTile() throws {
+        let app = launchDemo(extra: ["-RyftResetTrain", "YES", "-RyftDirection", "1", "-RyftLaunchSequence", "play"])
+        let cover = overlay(in: app).firstMatch
+        XCTAssertTrue(cover.waitForExistence(timeout: 8))
+        XCTAssertEqual(cover.label, "Loading RYFT")
+        cover.tap()
+        XCTAssertTrue(cover.waitForNonExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["direction.today.strain"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["direction.strain.more"].firstMatch.exists)
+    }
+
+    @MainActor
+    func testD3ReducedLaunchHandsOffToToday() throws {
+        let app = launchDemo(extra: ["-RyftResetTrain", "YES", "-RyftDirection", "1", "-RyftLaunchSequence", "play",
+                                     "-RyftPreviewReducedLaunch"])
+        XCTAssertTrue(app.buttons["direction.today.strain"].firstMatch.waitForExistence(timeout: 6))
+        XCTAssertFalse(overlay(in: app).exists)
+    }
+
     private func gauge(in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any)["today.readinessGauge"]
     }

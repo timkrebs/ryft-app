@@ -18,7 +18,7 @@ struct AppIconTests {
                                 digest: "93d2ca9b5f46f26ef117c4f28e8e3a4fc1e8262ab4b41850636c1d8e5766099e")
     static let artwork = [
         Artwork(setName: "AppIcon", export: "Light", preview: "DirectionIconDefault",
-                digest: "544391ca1aaaf2105a4e1c09a80f5377d272869de0f341e5eb8f68c4ae98d611"),
+                digest: "2793a927fbe342a59d44b940107a3de4f78c36fef5eef04cbb3d60f1c89cd412"),
         Artwork(setName: "AppIconDark", export: "Dark", preview: "DirectionIconDark",
                 digest: "42e86fd29a9aeb4ded6550a6f35e0d870b5dfa0efaf664ea2b3f3b7a9af7e7b4"),
         tinted,

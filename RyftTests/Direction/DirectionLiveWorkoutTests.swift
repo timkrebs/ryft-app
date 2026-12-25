@@ -683,6 +683,29 @@ struct DirectionLiveWorkoutTests {
         }
     }
 
+    @Test func consecutiveImmediateRepeatRetriesStartExactlyOnce() async throws {
+        var attempts = 0
+        var starts = 0
+        let data = DirectionWorkoutStartData(plan: nil, last: "Workout A", startPlan: {}, repeatLast: {
+            attempts += 1
+            if attempts < 4 { return .unavailable }
+            return .ready(start: { starts += 1 })
+        }, startEmpty: {}, onOpen: { _ in .choices })
+        let page = DirectionWorkoutStart(data: data, close: {}).directionPresented().environment(\.locale, Locale(identifier: "en_US"))
+        try await HostedWindow.run(width: 393, height: 852, page) { window in
+            try await tap("direction.workout.repeatLast", in: window)
+            for attempt in 1 ... 3 {
+                try await window.wait("Each failed attempt enables its own retry") {
+                    attempts == attempt && window.node("Try again")?.isEnabled == true
+                }
+                #expect(starts == 0)
+                try #require(window.node("Try again")?.activate() == true)
+            }
+            try await window.wait("The last retry starts the workout") { starts == 1 }
+            #expect(attempts == 4)
+        }
+    }
+
     enum RepeatDecision: CaseIterable {
         case retryMissing, retryUnavailable, startWithout, removedBeforeRetry, removedBeforeStartWithout, historyBeforeDetail
     }

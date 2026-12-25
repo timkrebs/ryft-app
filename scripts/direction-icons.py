@@ -222,7 +222,7 @@ def wordmark_geometry(root):
     width, height = float(root.attrib["width"]), float(root.attrib["height"])
     if min(w, h, width, height) <= 0 or not math.isclose(width * h, height * w):
         raise ValueError("Wordmark dimensions must match the viewBox aspect")
-    commands = []
+    paths = []
     for el in root.iter():
         if tag(el) in ("svg", "g") and "transform" not in el.attrib:
             continue
@@ -234,23 +234,32 @@ def wordmark_geometry(root):
             if not match:
                 raise ValueError(f"Unsupported wordmark transform: {el.attrib['transform']}")
             offset += complex(float(match[1]), float(match[2] or 0))
-        commands.extend(path_commands(el.attrib["d"], offset))
-    return num(w), num(h), commands
+        paths.append(path_commands(el.attrib["d"], offset))
+    return num(w), num(h), paths
 
 
 def wordmark():
     root = ET.parse(ROOT / "docs/brand/ryft/RYFT-Ink.svg").getroot()
-    w, h, commands = wordmark_geometry(root)
-    return ["struct DirectionWordmark: Shape {", f"    static let size = CGSize(width: {w}, height: {h})", "",
-            "    func path(in rect: CGRect) -> Path {", "        var path = Path()"] + indent(
-                commands + transform(w, h), 8) + ["    }", "}"]
+    w, h, paths = wordmark_geometry(root)
+    if [p.count("path.closeSubpath()") for p in paths] != [2, 1, 1, 1, 1]:
+        raise ValueError("Expected five D3 paths: R with a counter, Y, F, T and the R leg")
+    lines = ["struct DirectionWordmark: Shape {", f"    static let size = CGSize(width: {w}, height: {h})", "",
+             "    // SVG order. The counter winds opposite to the bowl, the leg overlaps it in the same direction.",
+             "    static let paths: [Path] = ["]
+    for path in paths:
+        lines += ["        Path { path in"] + indent(path, 12) + ["        },"]
+    lines += ["    ]", "", "    static let letters: [Path] = {", "        var r = paths[0]",
+              "        r.addPath(paths[4])", "        return [r, paths[1], paths[2], paths[3]]", "    }()", "",
+              "    func path(in rect: CGRect) -> Path {", "        var path = Path()",
+              "        for part in Self.paths { path.addPath(part) }"]
+    return lines + indent(transform(w, h), 8) + ["    }", "}"]
 
 
 def check_wordmark():
     sample = ('<svg width="80" height="40" viewBox="9 15 20 10"><g>'
               '<path d="M9 15H11V18z"/><path transform="translate(12 17)" d="m0 0l1 2Q3 4 5 6z"/>'
               '</g></svg>')
-    expected = path_commands("M0 0H2V3zM3 2L4 4Q6 6 8 8z")
+    expected = [path_commands("M0 0H2V3z"), path_commands("M3 2L4 4Q6 6 8 8z")]
     if wordmark_geometry(ET.fromstring(sample)) != ("20", "10", expected):
         raise ValueError("Incorrect wordmark viewBox offset or path translation")
     for old, new in [("translate(12 17)", "scale(2)"), ("<g>", '<g transform="translate(1)">'), ('width="80"', 'width="81"')]:

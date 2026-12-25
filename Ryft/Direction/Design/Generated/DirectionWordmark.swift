@@ -2,58 +2,83 @@
 import SwiftUI
 
 struct DirectionWordmark: Shape {
-    static let size = CGSize(width: 284, height: 67)
+    static let size = CGSize(width: 263, height: 60)
+
+    // SVG order. The counter winds opposite to the bowl, the leg overlaps it in the same direction.
+    static let paths: [Path] = [
+        Path { path in
+            path.move(to: CGPoint(x: 0, y: 60))
+            path.addLine(to: CGPoint(x: 13, y: 0))
+            path.addLine(to: CGPoint(x: 52, y: 0))
+            path.addCurve(to: CGPoint(x: 72, y: 24), control1: CGPoint(x: 68, y: 0), control2: CGPoint(x: 76, y: 10))
+            path.addCurve(to: CGPoint(x: 44, y: 42), control1: CGPoint(x: 69, y: 37), control2: CGPoint(x: 58, y: 42))
+            path.addLine(to: CGPoint(x: 32, y: 42))
+            path.addLine(to: CGPoint(x: 20, y: 60))
+            path.closeSubpath()
+            path.move(to: CGPoint(x: 24, y: 34))
+            path.addLine(to: CGPoint(x: 31, y: 25))
+            path.addLine(to: CGPoint(x: 47, y: 25))
+            path.addCurve(to: CGPoint(x: 49, y: 15), control1: CGPoint(x: 56, y: 25), control2: CGPoint(x: 58, y: 15))
+            path.addLine(to: CGPoint(x: 28, y: 15))
+            path.closeSubpath()
+        },
+        Path { path in
+            path.move(to: CGPoint(x: 75, y: 0))
+            path.addLine(to: CGPoint(x: 96, y: 0))
+            path.addLine(to: CGPoint(x: 103, y: 21))
+            path.addLine(to: CGPoint(x: 120, y: 0))
+            path.addLine(to: CGPoint(x: 143, y: 0))
+            path.addLine(to: CGPoint(x: 110, y: 39))
+            path.addLine(to: CGPoint(x: 105.45, y: 60))
+            path.addLine(to: CGPoint(x: 86, y: 60))
+            path.addLine(to: CGPoint(x: 90.55, y: 39))
+            path.closeSubpath()
+        },
+        Path { path in
+            path.move(to: CGPoint(x: 146, y: 0))
+            path.addLine(to: CGPoint(x: 201, y: 0))
+            path.addLine(to: CGPoint(x: 197.75, y: 15))
+            path.addLine(to: CGPoint(x: 162, y: 15))
+            path.addLine(to: CGPoint(x: 160.05, y: 24))
+            path.addLine(to: CGPoint(x: 190, y: 24))
+            path.addLine(to: CGPoint(x: 186.8, y: 39))
+            path.addLine(to: CGPoint(x: 156.8, y: 39))
+            path.addLine(to: CGPoint(x: 152.25, y: 60))
+            path.addLine(to: CGPoint(x: 133, y: 60))
+            path.closeSubpath()
+        },
+        Path { path in
+            path.move(to: CGPoint(x: 205, y: 0))
+            path.addLine(to: CGPoint(x: 263, y: 0))
+            path.addLine(to: CGPoint(x: 259.75, y: 15))
+            path.addLine(to: CGPoint(x: 240.5, y: 15))
+            path.addLine(to: CGPoint(x: 230.75, y: 60))
+            path.addLine(to: CGPoint(x: 211.25, y: 60))
+            path.addLine(to: CGPoint(x: 221, y: 15))
+            path.addLine(to: CGPoint(x: 201.75, y: 15))
+            path.closeSubpath()
+        },
+        Path { path in
+            path.move(to: CGPoint(x: 31, y: 25))
+            path.addLine(to: CGPoint(x: 49, y: 25))
+            path.addLine(to: CGPoint(x: 71, y: 60))
+            path.addLine(to: CGPoint(x: 49, y: 60))
+            path.addLine(to: CGPoint(x: 35, y: 37))
+            path.addQuadCurve(to: CGPoint(x: 24, y: 34), control: CGPoint(x: 29, y: 29))
+            path.closeSubpath()
+        },
+    ]
+
+    static let letters: [Path] = {
+        var r = paths[0]
+        r.addPath(paths[4])
+        return [r, paths[1], paths[2], paths[3]]
+    }()
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        path.move(to: CGPoint(x: 0, y: 67))
-        path.addLine(to: CGPoint(x: 15, y: 27))
-        path.addCurve(to: CGPoint(x: 52, y: 0), control1: CGPoint(x: 21.5, y: 9), control2: CGPoint(x: 34, y: 0))
-        path.addCurve(to: CGPoint(x: 79, y: 21), control1: CGPoint(x: 68, y: 0), control2: CGPoint(x: 79, y: 9))
-        path.addCurve(to: CGPoint(x: 56, y: 46), control1: CGPoint(x: 79, y: 34), control2: CGPoint(x: 70, y: 43))
-        path.addLine(to: CGPoint(x: 74, y: 67))
-        path.addLine(to: CGPoint(x: 51, y: 67))
-        path.addLine(to: CGPoint(x: 36, y: 47))
-        path.addCurve(to: CGPoint(x: 43, y: 31.5), control1: CGPoint(x: 30, y: 39), control2: CGPoint(x: 34, y: 31.5))
-        path.addLine(to: CGPoint(x: 48, y: 31.5))
-        path.addCurve(to: CGPoint(x: 60, y: 23), control1: CGPoint(x: 56, y: 31.5), control2: CGPoint(x: 60, y: 28))
-        path.addCurve(to: CGPoint(x: 50, y: 16), control1: CGPoint(x: 60, y: 18.5), control2: CGPoint(x: 56, y: 16))
-        path.addCurve(to: CGPoint(x: 32, y: 30), control1: CGPoint(x: 41, y: 16), control2: CGPoint(x: 35, y: 21))
-        path.addLine(to: CGPoint(x: 18, y: 67))
-        path.closeSubpath()
-        path.move(to: CGPoint(x: 84, y: 1))
-        path.addLine(to: CGPoint(x: 104, y: 1))
-        path.addLine(to: CGPoint(x: 110, y: 25))
-        path.addLine(to: CGPoint(x: 133, y: 1))
-        path.addLine(to: CGPoint(x: 156, y: 1))
-        path.addLine(to: CGPoint(x: 116, y: 43))
-        path.addLine(to: CGPoint(x: 107, y: 67))
-        path.addLine(to: CGPoint(x: 88, y: 67))
-        path.addLine(to: CGPoint(x: 97, y: 42))
-        path.closeSubpath()
-        path.move(to: CGPoint(x: 134, y: 67))
-        path.addLine(to: CGPoint(x: 154, y: 13))
-        path.addQuadCurve(to: CGPoint(x: 171, y: 1), control: CGPoint(x: 158, y: 1))
-        path.addLine(to: CGPoint(x: 212, y: 1))
-        path.addLine(to: CGPoint(x: 206, y: 17))
-        path.addLine(to: CGPoint(x: 175, y: 17))
-        path.addQuadCurve(to: CGPoint(x: 170, y: 21), control: CGPoint(x: 171, y: 17))
-        path.addLine(to: CGPoint(x: 167, y: 29))
-        path.addLine(to: CGPoint(x: 199, y: 29))
-        path.addLine(to: CGPoint(x: 193, y: 44))
-        path.addLine(to: CGPoint(x: 161, y: 44))
-        path.addLine(to: CGPoint(x: 153, y: 67))
-        path.closeSubpath()
-        path.move(to: CGPoint(x: 212, y: 17))
-        path.addLine(to: CGPoint(x: 218, y: 1))
-        path.addLine(to: CGPoint(x: 284, y: 1))
-        path.addLine(to: CGPoint(x: 278, y: 17))
-        path.addLine(to: CGPoint(x: 255, y: 17))
-        path.addLine(to: CGPoint(x: 236, y: 67))
-        path.addLine(to: CGPoint(x: 217, y: 67))
-        path.addLine(to: CGPoint(x: 236, y: 17))
-        path.closeSubpath()
-        let transform = CGAffineTransform(a: rect.width / 284, b: 0, c: 0, d: rect.height / 67,
+        for part in Self.paths { path.addPath(part) }
+        let transform = CGAffineTransform(a: rect.width / 263, b: 0, c: 0, d: rect.height / 60,
                                           tx: rect.minX, ty: rect.minY)
         return path.applying(transform)
     }

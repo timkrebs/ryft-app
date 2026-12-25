@@ -1,0 +1,247 @@
+#if DEBUG
+import SwiftUI
+import Testing
+import UIKit
+@testable import Ryft
+
+@MainActor
+@Suite(.serialized)
+struct NutritionDiaryCacheTests {
+    private let now = Date(timeIntervalSince1970: 1_795_533_600)
+    private let zone = "Europe/Berlin"
+
+    private func environment(reopening original: AppEnvironment? = nil) -> AppEnvironment {
+        let env = AppEnvironment.test(clock: TestClock(now: now), auth: original?.auth, flags: [.nutritionDiaryEnabled: true],
+                                      online: original == nil, persistence: original?.persistence, defaults: original?.defaults)
+        if original == nil {
+            let grant = Consent(policyVersion: MockData.policyVersion, grantedAt: now)
+            env.persistence.saveDocument(Repository.ConfirmedConsent(consent: grant, askedAt: now),
+                                         key: Repository.confirmedConsentKey, at: now)
+        }
+        env.confirmedConsent = { [weak env] in
+            guard let env else { return nil }
+            return Repository(env: env).confirmedConsent()
+        }
+        #expect(env.confirmedConsent() != nil)
+        return env
+    }
+
+    private func model(_ env: AppEnvironment, zone: String? = nil, account: String? = nil) throws -> NutritionDiaryModel {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DiaryCacheProtocol.self]
+        let api = APIClient(session: URLSession(configuration: config), tokens: FakeTokens(),
+                            baseURL: URL(string: "https://diary-cache.test"))
+        let owner = try #require(account ?? env.auth.accountID)
+        return NutritionDiaryModel(env: env, api: api, account: owner, timezone: zone ?? self.zone)
+    }
+
+    private func saved() async throws -> AppEnvironment {
+        let env = environment()
+        let live = try model(env)
+        await live.load()
+        try #require(live.daily?.glucoseScore == 92)
+        try #require(live.meals.count == 1)
+        return environment(reopening: env)
+    }
+
+    @Test func savedDaySurvivesRelaunchWithoutScoresAndRevalidatesWhenOnline() async throws {
+        let env = try await saved()
+        let diary = try model(env)
+        env.nutritionDiaryGate = { .policyUnknown }
+        await diary.load(allowOffline: true)
+        #expect(diary.isOfflineSnapshot && diary.dailyIsStale)
+        #expect(diary.savedAt == now)
+        #expect(diary.meals.first?.items.first?.foodName == "Apple")
+        #expect(diary.meals.first?.items.first?.nutrients["energy_kcal"]?.amount == 78)
+        let daily = try #require(diary.daily)
+        #expect(daily.nutrients["energy_kcal"]?.knownSubtotal == 78)
+        #expect(daily.glucoseScore == nil && daily.n2r == nil && daily.mealGlucoseScores.isEmpty)
+        env.connectivityMonitor.update(true)
+        #expect(diary.daily == nil && diary.meals.isEmpty)
+        await diary.load(allowOffline: true)
+        #expect(!diary.isOfflineSnapshot && !diary.dailyIsStale)
+        #expect(diary.daily?.glucoseScore == 92)
+        env.connectivityMonitor.update(false)
+        await diary.load(allowOffline: true)
+        #expect(diary.daily?.glucoseScore == nil && diary.isOfflineSnapshot)
+    }
+
+    @Test func missingDayWrongZoneWrongOwnerAndNoGrantFailClosed() async throws {
+        let env = try await saved()
+        for candidate in try [model(env, zone: "UTC"), model(env, zone: "Missing/Zone"), model(env, account: UUID().uuidString)] {
+            await candidate.load(allowOffline: true)
+            #expect(candidate.daily == nil && candidate.meals.isEmpty)
+        }
+        let diary = try model(env)
+        await diary.load()
+        #expect(diary.daily == nil)
+        await diary.load(allowOffline: true)
+        try #require(diary.isOfflineSnapshot)
+        diary.move(-1)
+        await diary.load(allowOffline: true)
+        #expect(diary.daily == nil && diary.meals.isEmpty)
+        diary.move(1)
+        await diary.load(allowOffline: true)
+        try #require(diary.isOfflineSnapshot)
+        env.nutritionDiaryGate = { .gate(.inviteRequired) }
+        #expect(!diary.isOfflineSnapshot)
+        env.nutritionDiaryGate = { nil }
+        env.confirmedConsent = { nil }
+        #expect(diary.daily == nil && diary.meals.isEmpty)
+        await diary.load(allowOffline: true)
+        #expect(!diary.isOfflineSnapshot)
+        env.confirmedConsent = { Consent(policyVersion: MockData.policyVersion, grantedAt: self.now.addingTimeInterval(1)) }
+        await diary.load(allowOffline: true)
+        #expect(diary.daily == nil)
+    }
+
+    @Test func withdrawalAndWipeHideAnAlreadyOpenSnapshot() async throws {
+        for withdraw in [true, false] {
+            let env = try await saved()
+            let diary = try model(env)
+            await diary.load(allowOffline: true)
+            try #require(diary.isOfflineSnapshot)
+            if withdraw {
+                let previous = env.consent.withdrawalRevision
+                env.consent.withdrawalUnresolved(since: now)
+                let grant = Consent(policyVersion: MockData.policyVersion, grantedAt: now.addingTimeInterval(1))
+                env.persistence.saveDocument(Repository.ConfirmedConsent(consent: grant, askedAt: now),
+                                             key: Repository.confirmedConsentKey, at: now)
+                let config = RemoteConfig(flags: [:], evaluatedAt: now, ttlSec: 60, privacyPolicyVersion: grant.policyVersion)
+                env.consent.received(config, at: now, binding: AccountBinding(env))
+                var user = MockData.user
+                user.consent = grant
+                env.consent.heard(user, askedAt: now)
+                let relaunched = environment(reopening: env)
+                #expect(!relaunched.consentWithdrawn)
+                #expect(relaunched.consent.withdrawalRevision == previous + 1)
+                #expect(relaunched.confirmedConsent() == grant)
+                let next = try model(relaunched)
+                await next.load(allowOffline: true)
+                #expect(next.daily == nil && next.meals.isEmpty)
+                relaunched.connectivityMonitor.update(true)
+                await next.load(allowOffline: true)
+                let reopened = environment(reopening: relaunched)
+                let fresh = try model(reopened)
+                await fresh.load(allowOffline: true)
+                #expect(fresh.isOfflineSnapshot)
+            } else {
+                #expect(env.persistence.wipe())
+            }
+            #expect(diary.daily == nil && diary.meals.isEmpty)
+        }
+    }
+
+    @Test func partialAndMismatchedPagesNeverBecomeAnOfflineDay() async throws {
+        let env = environment()
+        let cache = env.mealOutbox.diaryCache
+        let owner = try #require(env.auth.accountID)
+        let scope = try #require(cache.scope(env, account: owner, timezone: zone))
+        let meal = try APIClient.jsonDecoder.decode(NutritionMeal.self, from: Data(NutritionDiaryFixtures.meal.utf8))
+        let daily = try APIClient.jsonDecoder.decode(NutritionDaily.self, from: Data(DiaryCacheProtocol.daily.utf8))
+        cache.save(daily, meals: [meal], day: daily.localDate, offset: 1, for: scope, in: env)
+        cache.save(daily, meals: [], day: daily.localDate, offset: nil, for: scope, in: env)
+        cache.save(daily, meals: [meal], day: "", offset: nil, for: scope, in: env)
+        #expect(cache.read(daily.localDate, for: scope, in: env) == nil)
+        cache.invalidate(env, account: owner)
+        cache.save(daily, meals: [meal], day: daily.localDate, offset: nil, for: scope, in: env)
+        let newScope = try #require(cache.scope(env, account: owner, timezone: zone))
+        #expect(newScope != scope)
+        #expect(cache.read(daily.localDate, for: newScope, in: env) == nil)
+    }
+
+    @Test func onlySevenDistinctDaysRemainAndLogoutHidesTheOpenDay() async throws {
+        let env = environment()
+        let cache = env.mealOutbox.diaryCache
+        let owner = try #require(env.auth.accountID)
+        let scope = try #require(cache.scope(env, account: owner, timezone: zone))
+        for number in 17 ... 24 {
+            let day = "2026-11-\(number)"
+            let json = DiaryCacheProtocol.daily.replacingOccurrences(of: "2026-11-24", with: day)
+            let mealJSON = NutritionDiaryFixtures.meal.replacingOccurrences(of: "2026-11-24", with: day)
+            let daily = try APIClient.jsonDecoder.decode(NutritionDaily.self, from: Data(json.utf8))
+            let meal = try APIClient.jsonDecoder.decode(NutritionMeal.self, from: Data(mealJSON.utf8))
+            cache.save(daily, meals: [meal], day: day, offset: nil, for: scope, in: env)
+        }
+        #expect(cache.read("2026-11-17", for: scope, in: env) == nil)
+        #expect(cache.read("2026-11-18", for: scope, in: env) != nil)
+        env.connectivityMonitor.update(false)
+        let diary = try model(env)
+        await diary.load(allowOffline: true)
+        try #require(diary.isOfflineSnapshot)
+        await env.auth.signOut()
+        #expect(diary.daily == nil && diary.meals.isEmpty)
+    }
+
+    @Test func successfulMealPostAndFailedRefreshAfterWriteBothInvalidate() async throws {
+        for post in [true, false] {
+            let env = try await saved()
+            let diary = try model(env)
+            await diary.load(allowOffline: true)
+            try #require(diary.isOfflineSnapshot)
+            if post {
+                let id = try #require(diary.meals.first?.clientRequestId)
+                env.connectivityMonitor.update(true)
+                let write = NutritionMealWrite(clientRequestId: id, consumedAt: now, timezone: zone, mealType: "dinner",
+                                               inputMethod: "manual_search", name: "", notes: "",
+                                               items: [.init(foodId: NutritionDiaryFixtures.foodID, quantity: 150, unit: "g")])
+                _ = try await diary.create(write)
+                env.connectivityMonitor.update(false)
+            } else {
+                await diary.reload()
+            }
+            let next = try model(env)
+            await next.load(allowOffline: true)
+            #expect(next.meals.isEmpty && next.daily == nil)
+        }
+    }
+
+    @Test func cachedMealsAreReadableWithoutEditButton() async throws {
+        let env = try await saved()
+        let diary = try model(env)
+        await diary.load(allowOffline: true)
+        try #require(diary.isOfflineSnapshot)
+        let locale = Locale(identifier: "de_DE")
+        let rows = diary.meals.map { DirectionLiveFuelModel.mealRow($0, locale: locale) }
+        let view = DirectionFuelMeals(slot: .dinner, day: diary.day, rows: rows, savedAt: diary.savedAt,
+                                      add: {}, edit: { _ in Issue.record("Unexpected edit") }, close: {})
+            .directionPresented().environment(\.locale, locale)
+        try await HostedWindow.run(width: 393, height: 852, view) { host in
+            try await host.wait("cached") { host.nodes().contains { $0.identifier == "direction.fuel.meal.cached" } }
+            #expect(host.nodes().contains { $0.label.contains("Apple") })
+            #expect(!host.nodes().contains { $0.identifier == "direction.fuel.meal.edit" })
+            #expect(host.nodes().contains { $0.identifier == "direction.fuel.meal.add" })
+            let folder = DirectionSources.repo.appendingPathComponent("build/Beta19Review")
+            guard FileManager.default.fileExists(atPath: folder.path) else { return }
+            try await host.waitForTransitions()
+            let image = UIGraphicsImageRenderer(bounds: host.window.bounds).image { _ in
+                host.window.drawHierarchy(in: host.window.bounds, afterScreenUpdates: true)
+            }
+            try #require(image.pngData()).write(to: folder.appendingPathComponent("diary-offline.png"))
+        }
+    }
+}
+
+private final class DiaryCacheProtocol: URLProtocol {
+    static let daily = NutritionDiaryFixtures.daily.replacingOccurrences(of: "\"item_count\":2", with: "\"item_count\":1")
+        .replacingOccurrences(of: "\"complete_for_logged_items\":false", with: "\"complete_for_logged_items\":true")
+
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "diary-cache.test" }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+    override func startLoading() {
+        guard let url = request.url, let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil,
+                                                                    headerFields: ["Content-Type": "application/json"]) else { return }
+        let body = if request.httpMethod == "POST" {
+            NutritionDiaryFixtures.meal
+        } else if url.lastPathComponent == "daily" {
+            Self.daily
+        } else {
+            "{\"meals\":[\(NutritionDiaryFixtures.meal)],\"next_offset\":null}"
+        }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
+#endif

@@ -12,7 +12,7 @@ struct DirectionWordmarkView: View {
     }
 
     var body: some View {
-        DirectionWordmark().frame(width: size.width, height: size.height)
+        DirectionWordmark().fill(DirectionColor.d3Ink).frame(width: size.width, height: size.height)
     }
 }
 

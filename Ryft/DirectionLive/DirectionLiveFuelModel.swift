@@ -95,14 +95,13 @@ final class DirectionLiveFuelModel {
 
     var dayReady: Bool {
         guard let diary else { return false }
-        return measured && !pageFailure && !diary.dailyIsStale && !diary.diaryUnavailable
+        return measured && !pageFailure && !diary.diaryUnavailable
+            && (diary.isOfflineSnapshot || (diary.online && !diary.dailyIsStale))
             && Self.matches(diary.daily, day: day, meals: diary.meals, offset: diary.nextOffset)
     }
 
     static func matches(_ daily: NutritionDaily?, day: String, meals: [NutritionMeal], offset: Int?) -> Bool {
-        guard let daily, daily.localDate == day, offset == nil, daily.mealCount == meals.count,
-              Set(meals.map(\.id)).count == meals.count, meals.allSatisfy({ $0.localDate == day }) else { return false }
-        return daily.itemCount == meals.reduce(0) { $0 + $1.items.count }
+        NutritionDiaryCache.matches(daily, day: day, meals: meals, offset: offset)
     }
 
     func move(_ date: Date) {
@@ -137,7 +136,7 @@ final class DirectionLiveFuelModel {
     }
 
     func load(force: Bool = false, afterWrite: Bool = false, savedGoals: NutritionGoals? = nil) async {
-        guard current, !Task.isCancelled, !refreshing || afterWrite else { return }
+        guard current, !Task.isCancelled, !refreshing || afterWrite || !env.connectivity.isOnline else { return }
         let id = UUID()
         let key = day
         readID = id
@@ -147,20 +146,20 @@ final class DirectionLiveFuelModel {
         if afterWrite {
             await diary?.reload(savedGoals: savedGoals)
         } else {
-            await diary?.load(force: force)
+            await diary?.load(force: force, allowOffline: true)
         }
         guard current, readID == id, key == day, !Task.isCancelled else { return }
         if let diary {
             revision = diary.writes
             var seen = Set<Int>()
             while let next = diary.nextOffset, diary.error == nil, !diary.loading, seen.insert(next).inserted {
-                await diary.load(more: true)
+                await diary.load(more: true, allowOffline: true)
                 guard current, readID == id, key == day, !Task.isCancelled else { return }
             }
             pageFailure = !Self.matches(diary.daily, day: key, meals: diary.meals, offset: diary.nextOffset)
         }
         measured = true
-        await overview?.load(force: force)
+        if env.connectivity.isOnline { await overview?.load(force: force) }
     }
 
     func refreshWater() async {
@@ -207,21 +206,29 @@ final class DirectionLiveFuelModel {
         result.entryRequest = entryRequest
         if ready, let diary, let daily = diary.daily {
             func amount(_ key: NutritionNutrient) -> FuelAmount {
-                Self.nutrient(key, daily: daily, target: overview?.target(for: key))
+                Self.nutrient(key, daily: daily, target: diary.isOfflineSnapshot ? nil : overview?.target(for: key))
             }
             result.energy = amount(.energy)
             result.carbs = amount(.carbs)
             result.protein = amount(.protein)
             result.fat = amount(.fat)
             result.meals = Self.groups(diary.meals)
-            if env.reads.ownsRecord { result.activeEnergy = repository.newestScore(day)?.activeKcal.map(Double.init) }
+            if !diary.isOfflineSnapshot, env.reads.ownsRecord, let score = repository.latestScore(day),
+               score.day == day, let kcal = score.activeKcal, kcal >= 0 {
+                result.activeEnergy = Double(kcal)
+            }
             if daily.itemCount > 0, [result.energy, result.carbs, result.protein, result.fat].contains(where: { $0.actual == nil }) {
                 result.notice = DirectionUnwiredNotice.localized("fuel_live_partial", locale: locale)
             }
         }
         if pageFailure { result.notice = DirectionUnwiredNotice.localized("fuel_home_failed", locale: locale) }
-        if let error = diary?.error { result.notice = error }
+        if let error = diary?.error, diary?.isOfflineSnapshot != true { result.notice = error }
         if let message = waterNotice(locale: locale) { result.notice = message }
+        if ready, let date = diary?.savedAt {
+            let notice = DirectionUnwiredNotice.localized("fuel_live_cached", locale: locale)
+            let stamp = date.formatted(.dateTime.day().month().year().hour().minute().locale(locale))
+            result.notice = [notice + " " + stamp, result.notice].compactMap { $0 }.joined(separator: " · ")
+        }
         if waterToday, hydration.canReadFromDiary {
             let guide = HydrationDashboardPresentation(totalMl: hydration.diaryTotalMl, healthMl: hydration.todayHealthMl,
                                                         goal: hydration.goal(for: day))
