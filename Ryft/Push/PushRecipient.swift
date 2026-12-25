@@ -46,7 +46,10 @@ enum PushRecipient {
     }
 
     static func store(_ account: String?, in defaults: UserDefaults?) {
-        defaults?.set(account ?? "", forKey: key)
+        guard let defaults else { return }
+        PushRotationStore.changeRecipient(to: account, in: defaults) {
+            defaults.set(account ?? "", forKey: key)
+        }
     }
 
     static func read(from defaults: UserDefaults?) -> SharedRecipient {
@@ -175,6 +178,50 @@ enum PushRecipient {
             self.handler = handler
         }
 
+        /// Timeout can win until the final hand-off. Only the winner commits, taking the delivery lock
+        /// before the store lock. Never call the system handler while either lock is held.
+        func finish(for original: UNNotificationContent, shared: UserDefaults?, ring: () -> UNNotificationAttachment?,
+                    stage: () -> PushRotation.Staged?) {
+            let (treatment, content) = PushRecipient.content(
+                for: original, sharedAccount: PushRecipient.read(from: shared), isDemo: PushRecipient.readDemo(from: shared),
+                ring: ring)
+            func mayShow() -> Bool {
+                PushRecipient.lockScreen(userInfo: original.userInfo, sharedAccount: PushRecipient.read(from: shared),
+                                         isDemo: PushRecipient.readDemo(from: shared)) == .asSent
+            }
+            while true {
+                let staged = treatment == .asSent ? stage() : nil
+                var redact = treatment == .asSent && !mayShow()
+                lock.lock()
+                guard let handler else {
+                    lock.unlock()
+                    return
+                }
+                if !redact, let staged {
+                    switch staged.draw.commit() {
+                    case .committed(let rollback):
+                        if mayShow() {
+                            content.title = staged.title
+                            content.body = staged.body
+                        } else {
+                            rollback()
+                            redact = true
+                        }
+                    case .recipientChanged:
+                        redact = true
+                    case .retry:
+                        // A parallel delivery won this slot. Stage again and repeat the privacy check.
+                        lock.unlock()
+                        continue
+                    }
+                }
+                self.handler = nil
+                lock.unlock()
+                handler(redact ? fallback : content)
+                return
+            }
+        }
+
         /// `nil`: the generic text. Only the first call delivers.
         func finish(_ content: UNNotificationContent?) {
             let deliver = lock.withLock {
@@ -187,7 +234,7 @@ enum PushRecipient {
 
     /// What the lock screen shows of `original`, read against the App Group now. `.asSent` gets its ring from `ring`.
     static func content(for original: UNNotificationContent, sharedAccount: SharedRecipient, isDemo: Bool,
-                        ring: () -> UNNotificationAttachment? = { nil }) -> (LockScreen, UNNotificationContent) {
+                        ring: () -> UNNotificationAttachment? = { nil }) -> (LockScreen, UNMutableNotificationContent) {
         let content = copy(original)
         let treatment = lockScreen(userInfo: original.userInfo, sharedAccount: sharedAccount, isDemo: isDemo)
         switch treatment {

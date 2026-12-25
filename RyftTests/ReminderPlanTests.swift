@@ -141,14 +141,17 @@ struct JournalReminderPlanTests {
     }
 
     @Test("Three mornings at 09:00, floating, each asking about the day before: journal.<D−1>")
-    func threeMornings() {
+    func threeMornings() throws {
         let list = reminders(wish(now: Berlin.at(2026, 11, 22, 8)))
         #expect(list.map(\.id) == ["journal.2026-11-21", "journal.2026-11-22", "journal.2026-11-23"])
         #expect(list.map(\.fire) == [Berlin.wall(2026, 11, 22, 9), Berlin.wall(2026, 11, 23, 9), Berlin.wall(2026, 11, 24, 9)])
         #expect(list.allSatisfy { $0.kind == .journal && $0.category == "JOURNAL_REMINDER" && $0.account == "acct-a" })
         #expect(list.map(\.day) == ["2026-11-21", "2026-11-22", "2026-11-23"])
         #expect(list.first?.route == "https://ryftlab.de/journal/2026-11-21")
-        #expect(list.allSatisfy { $0.title == ReminderCopy.journalTitle && $0.body == ReminderCopy.journalBody })
+        for (request, slot) in zip(list, [PushVariantSlot.e, .a, .d]) {
+            let pair = try #require(PushVariants.localText(.journalReminderTitle, .journalReminderBody, slot: slot))
+            #expect(request.title == pair.title && request.body == pair.body)
+        }
     }
 
     @Test("Today's 09:00 gone: the next three, from tomorrow")
@@ -228,14 +231,16 @@ struct SyncStalePlanTests {
     }
 
     @Test("20 h and 72 h after the last sync, each in 09:00–21:00")
-    func twentyAndSeventyTwo() {
+    func twentyAndSeventyTwo() throws {
         let sync = Berlin.at(2026, 11, 22, 14)
         let list = reminders(wish(lastSync: sync, now: sync))
         #expect(list.map(\.id) == ["sync.stale.1", "sync.stale.2"])
         #expect(list.map(\.fire) == [Berlin.wall(2026, 11, 23, 10), Berlin.wall(2026, 11, 25, 14)])
         #expect(list.allSatisfy { $0.category == "SYNC_STALE" && $0.kind == .syncStale && $0.route == nil })
-        #expect(list.map(\.title) == [ReminderCopy.syncStaleTitle, ReminderCopy.syncStaleLaterTitle])
-        #expect(list.map(\.body) == [ReminderCopy.syncStaleBody, ReminderCopy.syncStaleLaterBody])
+        let first = try #require(PushVariants.localText(.syncStaleLocal1Title, .syncStaleLocal1Body, slot: .c))
+        let second = try #require(PushVariants.localText(.syncStaleLocal2Title, .syncStaleLocal2Body, slot: .e))
+        #expect(list.map(\.title) == [first.title, second.title])
+        #expect(list.map(\.body) == [first.body, second.body])
         // 10:00 + 20 h is 06:00: held to 09:00. 01:00 + 20 h is 21:00: inside. 02:00 + 20 h is 22:00: tomorrow's 09:00.
         #expect(reminders(wish(lastSync: Berlin.at(2026, 11, 22, 10), now: sync)).first?.fire == Berlin.wall(2026, 11, 23, 9))
         #expect(reminders(wish(lastSync: Berlin.at(2026, 11, 22, 1), now: sync)).first?.fire == Berlin.wall(2026, 11, 22, 21))

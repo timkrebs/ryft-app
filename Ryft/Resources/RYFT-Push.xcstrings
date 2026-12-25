@@ -1,0 +1,4171 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "RYFT_COPY_MORNING_SCORE_TITLE_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your recovery is %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Erholung liegt bei %@"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_TITLE_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your recovery score is %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Erholungswert liegt bei %@"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_TITLE_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ recovery today"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Erholung für heute"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_TITLE_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today’s recovery score is %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute liegt deine Erholung bei %@"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_TITLE_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your recovery at a glance · %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholung im Überblick · %@"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_TITLE_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today’s recovery · %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholung heute · %@"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_TITLE_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your recovery for today · %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Erholungswert für heute · %@"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_BALANCED_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readiness %@. Feeling good? Try a slightly harder workout today."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesform %@. Wenn du dich gut fühlst, kannst du heute etwas intensiver trainieren."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_BALANCED_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readiness %@. Up for a challenge? Today could be a good fit."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesform %@. Lust auf eine Herausforderung? Heute könnte der richtige Tag dafür sein."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_BALANCED_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your readiness is %@. You’ve got room to pick up the pace if you feel like it."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Tagesform liegt bei %@. Wenn du magst, leg beim Training etwas zu."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_BALANCED_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readiness %@. How about a slightly tougher workout today?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesform %@. Wie wäre es heute mit einer etwas anspruchsvolleren Einheit?"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_BALANCED_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readiness %@. Check in with yourself. If you feel good, you can push a little today."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesform %@. Wie fühlst du dich? Wenn alles passt, kannst du heute mehr geben."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_BALANCED_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With a readiness score of %@, you have room for a little more intensity today."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit einer Tagesform von %@ hast du heute Spielraum für mehr Intensität."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_BALANCED_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readiness %@. In the mood for a harder session? Today looks promising."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesform %@. Wenn dir nach einem intensiven Training ist, spricht heute viel dafür."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_STRAINED_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readiness %@. Keep a steady pace and save a little energy for later."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesform %@. Ein moderates Training passt heute gut."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_STRAINED_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readiness %@. Try finishing today’s workout with a little energy to spare."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesform %@. Heute darf am Ende des Trainings noch etwas Energie übrig sein."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_STRAINED_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your readiness is %@. How about an easier session today?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Tagesform liegt bei %@. Wie wäre es heute mit einer lockeren Einheit?"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_STRAINED_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readiness %@. Find a pace you can comfortably keep up today."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesform %@. Such dir für heute ein Tempo, das du gut durchhalten kannst."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_STRAINED_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readiness %@. If you train today, leave a little in the tank."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesform %@. Wenn du trainierst, lass dir noch ein bisschen Luft."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_STRAINED_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With a readiness score of %@, a moderate workout could be a good fit."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei einer Tagesform von %@ passt heute eine Einheit mit mittlerer Intensität."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_STRAINED_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readiness %@. No need to go all out today. A steady effort is plenty."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesform %@. Du musst heute nicht ans Limit gehen. Ein ruhiges Tempo reicht."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_DEPLETED_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readiness %@. Take it easy today and give yourself time for a good night’s sleep."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesform %@. Lass es heute ruhig angehen und nimm dir Zeit für eine erholsame Nacht."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_DEPLETED_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readiness %@. How about a rest day and a quiet evening?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesform %@. Wie wäre es heute mit einer Pause und einem ruhigen Abend?"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_DEPLETED_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your readiness is %@. Give yourself a little extra rest today."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Tagesform liegt bei %@. Gönn dir heute etwas mehr Ruhe."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_DEPLETED_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readiness %@. Today’s a good day to put rest first."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesform %@. Heute darf Erholung auf deinem Plan ganz oben stehen."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_DEPLETED_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readiness %@. If you feel like moving, keep it gentle today."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesform %@. Wenn dir nach Bewegung ist, geh es heute locker an."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_DEPLETED_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With a readiness score of %@, it’s okay to take things a little easier today."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei einer Tagesform von %@ kannst du es dir heute ruhig etwas leichter machen."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_DEPLETED_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readiness %@. Make some time to unwind today if you can."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesform %@. Plane heute Zeit zum Abschalten ein, wenn du kannst."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_CALIBRATING_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readiness %@. RYFT is still learning what’s typical for you."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesform %@. RYFT lernt noch, welche Werte für dich typisch sind."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_CALIBRATING_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readiness %@. Each night helps RYFT get to know your usual patterns."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesform %@. Mit jeder weiteren Nacht lernt RYFT deinen Rhythmus besser kennen."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_CALIBRATING_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your readiness is %@. RYFT is still establishing your personal baseline."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Tagesform liegt bei %@. RYFT ermittelt noch deine persönlichen Basiswerte."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_CALIBRATING_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readiness %@. RYFT needs a little more overnight data to put your scores in context."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesform %@. RYFT sammelt noch Schlafdaten, um deine Werte einzuordnen."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_CALIBRATING_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readiness %@. RYFT is using your readings to learn your usual range."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesform %@. Deine bisherigen Messungen helfen RYFT, deinen üblichen Bereich zu erkennen."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_CALIBRATING_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your readiness is %@. RYFT is still working out your baseline."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Tagesform liegt bei %@. Dein persönlicher Vergleichswert entsteht noch."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_CALIBRATING_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readiness %@. More nights of data will help RYFT put your scores in context."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesform %@. Mit mehr Schlafdaten kann RYFT deine Werte besser einordnen."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_BRIEF_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your daily brief is ready whenever you are."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Tagesüberblick ist da. Schau rein, wenn du magst."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_BRIEF_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What feels right for today? Your daily brief is here."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was passt heute zu dir? Dein Tagesüberblick ist fertig."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_BRIEF_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your daily brief is waiting for you in RYFT."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Überblick für heute wartet in RYFT auf dich."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_BRIEF_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Got a moment? Your daily brief is here."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hast du kurz Zeit? Dein Tagesüberblick ist da."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_BRIEF_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can now read today’s brief in RYFT."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In RYFT findest du jetzt deinen Überblick für heute."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_BRIEF_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How would you like to spend your day? Today’s brief is ready."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie möchtest du deinen Tag gestalten? Dein Tagesüberblick ist da."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_SCORE_BODY_BRIEF_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today’s brief is ready. Take a look when you have a moment."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Tagesüberblick ist fertig. Lies ihn in Ruhe, wenn du Zeit hast."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_NO_NIGHT_TITLE_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No recovery score yet"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch kein Erholungswert"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_NO_NIGHT_TITLE_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your day in RYFT"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Tag in RYFT"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_NO_NIGHT_TITLE_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A look at today"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Blick auf heute"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_NO_NIGHT_TITLE_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today’s overview"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Übersicht für heute"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_NO_NIGHT_TITLE_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today in RYFT"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute in RYFT"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_NO_NIGHT_TITLE_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your day at a glance"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Tag auf einen Blick"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_NO_NIGHT_TITLE_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An update on your day"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Hinweis zu deinem Tag"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_NO_NIGHT_BODY_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We need last night’s sleep data before we can show your recovery score."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für deinen Erholungswert fehlen noch die Schlafdaten der letzten Nacht."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_NO_NIGHT_BODY_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last night’s sleep data is still missing, so there’s no recovery score yet."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Schlafdaten der letzten Nacht fehlen noch. Deshalb siehst du noch keinen Erholungswert."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_NO_NIGHT_BODY_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT can calculate your recovery once it has last night’s sleep data."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobald deine Schlafdaten für letzte Nacht da sind, kann RYFT deine Erholung berechnen."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_NO_NIGHT_BODY_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There’s no sleep data for last night yet. That’s why your recovery score is missing."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für letzte Nacht gibt es noch keine Schlafdaten. Daher fehlt auch dein Erholungswert."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_NO_NIGHT_BODY_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT is waiting for your sleep data to calculate your recovery score."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT wartet noch auf deine Schlafdaten, um deinen Erholungswert zu berechnen."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_NO_NIGHT_BODY_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No recovery score yet. RYFT needs last night’s sleep data first."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Erholungswert fehlt noch. Dafür braucht RYFT die Schlafdaten der letzten Nacht."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_MORNING_NO_NIGHT_BODY_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT can’t calculate your recovery just yet. Last night’s sleep data hasn’t come through."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne die Schlafdaten der letzten Nacht kann RYFT deine Erholung noch nicht berechnen."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_COACH_GUARDRAIL_TITLE_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your plan for today has changed"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Tagesplan hat sich geändert"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_COACH_GUARDRAIL_TITLE_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your plan for today has been updated"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Plan für heute wurde angepasst"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_COACH_GUARDRAIL_TITLE_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There’s a change to today’s plan"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es gibt eine Änderung für heute"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_COACH_GUARDRAIL_TITLE_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your updated plan for today"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein aktualisierter Tagesplan"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_COACH_GUARDRAIL_TITLE_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today’s plan has changed"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Anpassung für heute"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_COACH_GUARDRAIL_TITLE_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A change to your daily plan"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Änderung in deinem Tagesplan"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_COACH_GUARDRAIL_TITLE_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT has updated today’s plan"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT hat deinen Tagesplan angepasst"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_COACH_GUARDRAIL_BODY_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See what’s changed and why in RYFT."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In RYFT siehst du, was neu ist und warum."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_COACH_GUARDRAIL_BODY_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open RYFT to see what’s different and why."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schau in RYFT nach, was sich geändert hat und warum."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_COACH_GUARDRAIL_BODY_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’ll find the change and the reason for it in RYFT."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In RYFT findest du die Änderung und den Grund dafür."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_COACH_GUARDRAIL_BODY_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What’s new and why? See the details in RYFT."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was ist neu und warum? Die Antwort findest du in RYFT."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_COACH_GUARDRAIL_BODY_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take a look in RYFT to see what’s changed and why."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sieh dir in RYFT an, was sich geändert hat und warum."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_COACH_GUARDRAIL_BODY_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See what prompted the change in RYFT when you have a moment."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du magst, schau in RYFT nach, was dahintersteckt."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_COACH_GUARDRAIL_BODY_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open RYFT to learn more about the update."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne RYFT, wenn du mehr über die Änderung erfahren möchtest."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_ACTIVITY_SCORED_TITLE_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your activity summary"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Aktivität im Überblick"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_ACTIVITY_SCORED_TITLE_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your activity summary is ready"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Aktivität ist ausgewertet"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_ACTIVITY_SCORED_TITLE_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A look at your activity"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Blick auf deine Aktivität"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_ACTIVITY_SCORED_TITLE_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your strain score is ready"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Belastungswert ist da"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_ACTIVITY_SCORED_TITLE_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your activity in RYFT"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Aktivität in RYFT"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_ACTIVITY_SCORED_TITLE_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your activity overview is ready"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Aktivitätsübersicht ist da"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_ACTIVITY_SCORED_TITLE_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your activity at a glance"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Aktivität auf einen Blick"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_ACTIVITY_SCORED_BODY_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your strain was %@. See the details in RYFT."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Belastung lag bei %@. In RYFT siehst du die Details."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_ACTIVITY_SCORED_BODY_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your strain for this activity was %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diese Aktivität liegt deine Belastung bei %@."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_ACTIVITY_SCORED_BODY_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your strain score was %@. See how it fits into your day in RYFT."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Belastungswert beträgt %@. Schau dir den Tag in RYFT an."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_ACTIVITY_SCORED_BODY_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your strain was %@. How did that feel?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Belastung lag bei %@. Wie hat es sich angefühlt?"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_ACTIVITY_SCORED_BODY_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your strain was %@. Take a closer look at your day in RYFT."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Belastung lag bei %@. In RYFT kannst du dir den Tag genauer ansehen."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_ACTIVITY_SCORED_BODY_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT calculated a strain score of %@ for this activity."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT hat für deine Aktivität eine Belastung von %@ berechnet."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_ACTIVITY_SCORED_BODY_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your strain score is %@. See the rest of your day in RYFT."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Belastungswert liegt bei %@. In RYFT siehst du auch deine anderen Tageswerte."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_TITLE_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Workout summary"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Trainingsübersicht"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_TITLE_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Your workout"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Dein Training"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_TITLE_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your workout · %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Training · %@"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_TITLE_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Done!"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Geschafft!"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_TITLE_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workout recap · %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Rückblick · %@"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_TITLE_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Your results"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Deine Auswertung"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_TITLE_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workout complete · %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training abgeschlossen · %@"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_TITLE_UNTITLED_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your workout summary"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Training im Überblick"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_TITLE_UNTITLED_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workout complete!"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training geschafft!"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_TITLE_UNTITLED_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your workout summary is ready"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Trainingsübersicht ist da"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_TITLE_UNTITLED_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You finished your workout"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast dein Training abgeschlossen"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_TITLE_UNTITLED_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your workout at a glance"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Training auf einen Blick"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_TITLE_UNTITLED_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A quick look back at your workout"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit für einen kurzen Rückblick"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_TITLE_UNTITLED_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your workout results are in"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Training ist ausgewertet"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_BODY_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nice work! Your strain was %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gut gemacht! Deine Belastung lag bei %@."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_BODY_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your strain was %@. How did the session feel?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Belastung lag bei %@. Wie hat sich die Einheit angefühlt?"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_BODY_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nice job making time to train. Your strain was %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stark, dass du dir Zeit fürs Training genommen hast. Deine Belastung lag bei %@."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_BODY_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your strain score is %@. See your workout details in RYFT."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Belastungswert liegt bei %@. Deine Trainingsdetails findest du in RYFT."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_BODY_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your strain score is %@. You can revisit the session in RYFT."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Belastungswert liegt bei %@. In RYFT kannst du dir die Einheit noch einmal ansehen."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_BODY_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your strain was %@. What felt especially good in this workout?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Belastung lag bei %@. Was lief besonders gut?"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_BODY_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You put in the work. Your strain was %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wieder eine Einheit geschafft. Deine Belastung lag bei %@."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_BODY_PR_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You set a new personal record! Your strain was %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast eine neue Bestleistung aufgestellt! Deine Belastung lag bei %@."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_BODY_PR_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A new personal best! Your strain was %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine neue Bestleistung für dich! Deine Belastung lag bei %@."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_BODY_PR_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your strain was %@, and you set a personal record!"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Belastung lag bei %@. Und du hast einen persönlichen Rekord aufgestellt!"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_BODY_PR_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You hit a new personal best this session. Your strain was %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In dieser Einheit hast du eine neue Bestleistung erreicht. Deine Belastung lag bei %@."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_BODY_PR_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Congrats on your personal best! Your strain score is %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glückwunsch zur neuen Bestleistung! Dein Belastungswert liegt bei %@."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_BODY_PR_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’ve got a new personal record. Your strain was %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein persönlicher Rekord ist dazugekommen. Deine Belastung lag bei %@."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_BODY_PR_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your strain score is %@. The highlight? A new personal best!"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Belastungswert liegt bei %@. Und du hast eine neue Bestleistung geschafft!"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_BODY_PRS_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You set %2$@ new personal records! Your strain was %1$@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast %2$@ neue Bestleistungen aufgestellt! Deine Belastung lag bei %1$@."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_BODY_PRS_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ personal bests in one workout! Your strain was %1$@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ neue Bestleistungen in einer Einheit! Deine Belastung lag bei %1$@."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_BODY_PRS_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your strain was %1$@, and you set %2$@ new personal records!"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Belastung lag bei %1$@. Dazu kommen %2$@ neue persönliche Rekorde!"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_BODY_PRS_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You hit %2$@ personal bests this session. Your strain was %1$@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In dieser Einheit hast du %2$@ neue Bestleistungen erreicht. Deine Belastung lag bei %1$@."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_BODY_PRS_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Congrats on %2$@ personal bests! Your strain score is %1$@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glückwunsch zu %2$@ neuen Bestleistungen! Dein Belastungswert liegt bei %1$@."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_BODY_PRS_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You came away with %2$@ new personal records! Your strain was %1$@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gleich %2$@ neue persönliche Rekorde! Deine Belastung lag bei %1$@."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SESSION_SCORED_BODY_PRS_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your strain score is %1$@. You’ve got %2$@ personal bests to celebrate!"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Belastungswert liegt bei %1$@. Und du kannst %2$@ neue Bestleistungen feiern!"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_TITLE_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New personal record · %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Bestleistung · %@"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_TITLE_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personal best · %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Persönlicher Rekord · %@"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_TITLE_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · New personal best"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Neue Bestleistung"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_TITLE_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Personal record"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Persönlicher Rekord"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_TITLE_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your new record · %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein neuer Rekord · %@"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_TITLE_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Your new personal best"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Deine neue Bestmarke"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_TITLE_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New personal best · %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Bestmarke · %@"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_E1RM_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your estimated one-rep max is now %@ kg."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein geschätztes Maximalgewicht für eine Wiederholung liegt jetzt bei %@ kg."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_E1RM_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT now estimates your one-rep max at %@ kg."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT schätzt dein Maximum für eine Wiederholung jetzt auf %@ kg."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_E1RM_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your estimated max for a single rep has reached %@ kg."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für eine Wiederholung liegt dein geschätztes Maximum jetzt bei %@ kg."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_E1RM_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your estimated one-rep max has gone up to %@ kg."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein geschätztes Maximum ist gestiegen. Für eine Wiederholung liegt es jetzt bei %@ kg."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_E1RM_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kg is your highest estimated one-rep max yet."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine neue Bestmarke beim geschätzten Maximalgewicht für eine Wiederholung liegt bei %@ kg."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_E1RM_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Based on this workout, your estimated one-rep max is %@ kg."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus deinem Training ergibt sich ein geschätztes Maximum von %@ kg für eine Wiederholung."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_E1RM_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kg is your new estimated one-rep max."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kg für eine Wiederholung – das ist dein neues geschätztes Maximum."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_MAX_REPS_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’ve set a new single-set rep record of %@!"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein neuer Rekord für Wiederholungen in einem Satz liegt bei %@!"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_MAX_REPS_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your most reps in a single set yet – %@!"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So viele Wiederholungen in einem Satz wie noch nie – %@!"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_MAX_REPS_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your new record for reps in one set is %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine neue Bestmarke für Wiederholungen in einem Satz liegt bei %@."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_MAX_REPS_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’ve raised your record for reps in one set to %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit %@ hast du deinen Rekord für Wiederholungen in einem Satz verbessert."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_MAX_REPS_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your record for reps in a single set is now %@!"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Rekord für Wiederholungen in einem Satz liegt jetzt bei %@!"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_MAX_REPS_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How many reps in one set? Your new best is %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie viele Wiederholungen in einem Satz? Dein neuer Rekord liegt bei %@."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_MAX_REPS_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’ve set a new record for reps in one set – %@!"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast einen neuen Rekord für Wiederholungen in einem Satz aufgestellt – %@!"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_MAX_VOLUME_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kg of volume in one set! That’s a new personal best."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kg Trainingsvolumen in einem Satz! Das ist deine neue Bestleistung."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_MAX_VOLUME_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You reached %@ kg of volume in a single set, your best yet."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit %@ kg hast du dein bisher höchstes Trainingsvolumen in einem Satz erreicht."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_MAX_VOLUME_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your new record for volume in a single set is %@ kg."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein neuer Rekord beim Trainingsvolumen pro Satz liegt bei %@ kg."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_MAX_VOLUME_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weight times reps came to %@ kg. That’s your highest volume in one set!"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gewicht mal Wiederholungen ergibt %@ kg. Dein bisher höchstes Volumen in einem Satz!"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_MAX_VOLUME_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You logged %@ kg of training volume in just one set."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In einem einzigen Satz hast du ein Trainingsvolumen von %@ kg erreicht."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_MAX_VOLUME_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your best single-set volume is now %@ kg. Nice work!"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein bestes Satzvolumen liegt jetzt bei %@ kg. Glückwunsch!"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_MAX_VOLUME_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kg of volume in one set is your new personal best."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kg Volumen in einem Satz – deine neue Bestmarke."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_MAX_WEIGHT_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kg! That’s your heaviest set yet."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kg! Das ist dein bisher schwerster Satz."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_MAX_WEIGHT_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You lifted %@ kg. That’s your heaviest set so far!"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast %@ kg bewegt. So schwer war bisher noch keiner deiner Sätze!"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_MAX_WEIGHT_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At %@ kg, that’s the most weight you’ve lifted in a set."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit %@ kg hast du in einem Satz so viel Gewicht bewegt wie nie zuvor."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_MAX_WEIGHT_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your new weight record is %@ kg. Nice work!"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein neuer Gewichtsrekord liegt bei %@ kg. Stark!"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_MAX_WEIGHT_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kg in one set – the most weight you’ve lifted yet."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kg in einem Satz – so viel Gewicht hast du bisher noch nie bewegt."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_MAX_WEIGHT_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your heaviest set is now %@ kg."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein schwerster Satz liegt jetzt bei %@ kg."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_PR_BODY_MAX_WEIGHT_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You completed a set at %@ kg. That’s a new personal best!"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast einen Satz mit %@ kg geschafft. Das ist deine neue Bestmarke!"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_TITLE_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time to sync"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daten aktualisieren"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_TITLE_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your data in RYFT"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Daten in RYFT"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_TITLE_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time for a quick sync"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit für einen kurzen Sync"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_TITLE_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for new data"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Daten stehen noch aus"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_TITLE_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A note about syncing"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Hinweis zum Sync"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_TITLE_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your data may be out of date"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Daten sind noch nicht aktuell"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_TITLE_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your last data update"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzter Datenstand"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_BODY_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No new data has come through for %@ hours. Open RYFT to sync."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seit %@ Stunden sind keine neuen Daten angekommen. Öffne RYFT für den nächsten Sync."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_BODY_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT hasn’t received new data for %@ hours. Open the app to sync."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT hat seit %@ Stunden keine neuen Daten erhalten. Öffne die App, um sie zu aktualisieren."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_BODY_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s been %@ hours since the last update. Open RYFT to sync when you have a moment."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die letzten Daten sind vor %@ Stunden angekommen. Öffne RYFT, wenn du kurz Zeit hast."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_BODY_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No new data has arrived in %@ hours. Open RYFT to start a sync."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seit %@ Stunden ist nichts Neues angekommen. Öffne RYFT, um den Sync zu starten."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_BODY_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open RYFT to update your data. The last readings came in %@ hours ago."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne RYFT, um deine Daten zu aktualisieren. Die letzten Messwerte sind %@ Stunden alt."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_BODY_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your latest data is %@ hours old. Open RYFT to sync."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die neuesten Daten sind %@ Stunden alt. Öffne RYFT für einen Sync."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_BODY_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your last update was %@ hours ago. Open RYFT to check for new data."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die letzten Messwerte sind %@ Stunden alt. Öffne RYFT, um nach neuen Daten zu suchen."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_JOURNAL_REMINDER_TITLE_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How did yesterday go?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie war dein Tag gestern?"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_JOURNAL_REMINDER_TITLE_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How was your day yesterday?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie lief dein Tag gestern?"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_JOURNAL_REMINDER_TITLE_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A look back at yesterday"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Blick auf gestern"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_JOURNAL_REMINDER_TITLE_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A moment for your journal?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit für dein Journal?"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_JOURNAL_REMINDER_TITLE_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What stands out from yesterday?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was ist dir von gestern in Erinnerung geblieben?"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_JOURNAL_REMINDER_TITLE_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yesterday’s journal"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Journal für gestern"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_JOURNAL_REMINDER_TITLE_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your look back at yesterday"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Rückblick auf gestern"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_JOURNAL_REMINDER_BODY_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take a moment to fill in your journal. Over time, you may start to spot patterns."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nimm dir einen Moment für dein Journal. Mit der Zeit erkennst du vielleicht ein Muster."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_JOURNAL_REMINDER_BODY_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you have a moment, log your habits in your journal."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du kurz Zeit hast, trag deine Gewohnheiten ins Journal ein."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_JOURNAL_REMINDER_BODY_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which habits were part of your day? Add them to your journal."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welche Gewohnheiten gehörten zu deinem Tag? Halte sie im Journal fest."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_JOURNAL_REMINDER_BODY_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A few taps are all it takes to log yesterday’s habits."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit ein paar Eingaben hältst du fest, wie dein Tag gestern war."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_JOURNAL_REMINDER_BODY_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update your journal whenever you have a moment."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nimm dir in Ruhe Zeit für deine Einträge, wenn es dir passt."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_JOURNAL_REMINDER_BODY_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use your journal to note which habits were part of your day yesterday."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welche Gewohnheiten gehörten gestern zu deinem Tag? Trag sie im Journal ein."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_JOURNAL_REMINDER_BODY_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each entry can help you get to know your habits a little better."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeder Eintrag kann dir helfen, deine Gewohnheiten besser zu verstehen."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_1_TITLE_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s been a while since your last sync"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der letzte Sync ist eine Weile her"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_1_TITLE_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A quick note about syncing"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein kurzer Hinweis zum Sync"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_1_TITLE_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your data in RYFT"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Daten in RYFT"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_1_TITLE_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time to sync"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit für einen Sync"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_1_TITLE_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your last update"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein letzter Datenstand"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_1_TITLE_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Is RYFT up to date?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ist RYFT noch aktuell?"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_1_TITLE_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting to sync"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync steht aus"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_1_BODY_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open RYFT to update your data. Leave it running in the background so it can keep syncing."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne RYFT, um deine Daten zu aktualisieren. Lass die App danach im Hintergrund laufen."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_1_BODY_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open RYFT when you have a moment so it can sync your data."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne RYFT, wenn du Zeit hast. So kann die App deine Daten wieder synchronisieren."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_1_BODY_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s been a while since the last sync. Open RYFT to check for new data."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der letzte Sync ist schon etwas her. Öffne RYFT, um nach neuen Daten zu suchen."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_1_BODY_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open RYFT for a moment so your latest data can come through."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne RYFT kurz, damit deine neuesten Daten ankommen können."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_1_BODY_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT hasn’t synced in a while. Open the app to try again."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT hat sich länger nicht synchronisiert. Öffne die App für einen neuen Versuch."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_1_BODY_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the app to sync your data. You can leave RYFT running in the background afterwards."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne die App, um deine Daten zu synchronisieren. Danach kann RYFT im Hintergrund weiterlaufen."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_1_BODY_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your data may be out of date. Open RYFT to sync."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Daten sind vielleicht nicht mehr aktuell. Öffne RYFT, um sie abzugleichen."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_2_TITLE_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ready to catch up on your data?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Möchtest du deine Daten aktualisieren?"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_2_TITLE_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A look at your data"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Blick auf deine Daten"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_2_TITLE_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time to update your data"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Daten aktualisieren"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_2_TITLE_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A quick sync update"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein kurzer Blick auf den Sync"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_2_TITLE_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A note about your data"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Hinweis zu deinen Daten"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_2_TITLE_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Syncing with RYFT"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Sync in RYFT"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_2_TITLE_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Catch up on your data"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit für einen neuen Sync"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_2_BODY_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s been about three days since your last sync. Open RYFT to update your data."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein letzter Sync ist etwa drei Tage her. Öffne RYFT, um deine Daten zu aktualisieren."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_2_BODY_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT hasn’t synced for about three days. Open the app when you have a moment."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seit etwa drei Tagen gab es keinen Sync. Öffne RYFT, wenn du kurz Zeit hast."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_2_BODY_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open RYFT to sync your data. It’s been about three days since your last sync."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne RYFT, um deine Daten zu synchronisieren. Der letzte Sync ist rund drei Tage her."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_2_BODY_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT last synced about three days ago. Open the app to sync again."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seit dem letzten Sync sind etwa drei Tage vergangen. Öffne RYFT für einen neuen Versuch."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_2_BODY_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s been around three days since your last sync. Open RYFT to check for new data."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seit rund drei Tagen gab es keinen Sync. Öffne RYFT, um nach neuen Daten zu suchen."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_2_BODY_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the app to try again. Your data hasn’t synced for about three days."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne die App für einen neuen Versuch. Deine Daten wurden seit etwa drei Tagen nicht synchronisiert."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_SYNC_STALE_LOCAL_2_BODY_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The last sync was about three days ago. Open RYFT to bring your data up to date."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vor etwa drei Tagen hat RYFT zuletzt synchronisiert. Öffne die App, um deine Daten zu aktualisieren."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_BEDTIME_WIND_DOWN_TITLE_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time to wind down"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit zum Abschalten"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_BEDTIME_WIND_DOWN_TITLE_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time to settle in"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit, zur Ruhe zu kommen"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_BEDTIME_WIND_DOWN_TITLE_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Let the day wind down"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lass den Tag ausklingen"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_BEDTIME_WIND_DOWN_TITLE_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tonight’s sleep plan"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Schlafplan für heute"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_BEDTIME_WIND_DOWN_TITLE_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A moment to unwind"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Moment zum Abschalten"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_BEDTIME_WIND_DOWN_TITLE_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bedtime is coming up"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Schlafenszeit rückt näher"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_BEDTIME_WIND_DOWN_TITLE_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Almost time for bed"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bald ist Schlafenszeit"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_BEDTIME_FULL_BODY_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Head to bed by %@ to give yourself time for %@ of sleep."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du um %@ ins Bett gehst, bleibt Zeit für %@ Schlaf."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_BEDTIME_FULL_BODY_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A bedtime of %@ gives you time for %@ of sleep."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gehst du bis %@ ins Bett, hast du Zeit für %@ Schlaf."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_BEDTIME_FULL_BODY_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Being in bed by %@ leaves room for %@ of sleep."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du um %@ im Bett bist, bleibt dir Zeit für %@ Schlaf."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_BEDTIME_FULL_BODY_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your suggested bedtime is %@. That leaves time for %@ of sleep."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine vorgeschlagene Schlafenszeit ist %@. So bleibt Zeit für %@ Schlaf."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_BEDTIME_FULL_BODY_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How about heading to bed by %@? That gives you time for %@ of sleep."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie wäre es, um %@ ins Bett zu gehen? Dann bleibt Zeit für %@ Schlaf."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_BEDTIME_FULL_BODY_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aim to be in bed by %@ to make time for %@ of sleep."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du bis %@ im Bett bist, hast du noch Zeit für %@ Schlaf."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_BEDTIME_FULL_BODY_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Going to bed at %@ allows time for %@ of sleep."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit einer Schlafenszeit um %@ hast du Zeit für %@ Schlaf."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_BEDTIME_GOAL_BODY_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Going to bed by %@ gives you time for %lld %% of the sleep you need. That’s %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du um %@ ins Bett gehst, bleibt Zeit für %lld %% deines Schlafbedarfs. Das sind %@."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_BEDTIME_GOAL_BODY_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A %@ bedtime leaves room for %lld %% of the sleep you need. That’s %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gehst du um %@ ins Bett, bleibt Zeit für %lld %% deines Schlafbedarfs. Das entspricht %@."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_BEDTIME_GOAL_BODY_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heading to bed by %@ gives you time for %lld %% of your sleep need, or %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ab %@ bleibt Zeit für %lld %% deines Schlafbedarfs, also %@."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_BEDTIME_GOAL_BODY_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your planned bedtime is %@. That leaves time for %lld %% of the sleep you need, or %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine geplante Schlafenszeit ist %@. So bleibt Zeit für %lld %% deines Schlafbedarfs, also %@."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_BEDTIME_GOAL_BODY_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How about a %@ bedtime? That allows for %lld %% of your sleep need, or %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie wäre es mit %@ als Schlafenszeit? So bleibt Zeit für %lld %% deines Schlafbedarfs, also %@."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_BEDTIME_GOAL_BODY_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Being in bed by %@ allows for %lld %% of the sleep you need. That’s %@ of sleep."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du bis %@ im Bett bist, hast du Zeit für %lld %% deines Schlafbedarfs. Das sind %@ Schlaf."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_BEDTIME_GOAL_BODY_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aiming for %@ gives you time for %lld %% of your sleep need. That works out to %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit einer Schlafenszeit um %@ planst du %lld %% deines Schlafbedarfs ein. Das entspricht %@."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_WAKE_NOTIFICATION_TITLE_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time to wake up"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit zum Aufstehen"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_WAKE_NOTIFICATION_TITLE_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s time to get up"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Aufstehzeit ist da"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_WAKE_NOTIFICATION_TITLE_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time to get moving"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit zum Wachwerden"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_WAKE_NOTIFICATION_TITLE_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time to start your day"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Tag beginnt"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_WAKE_NOTIFICATION_TITLE_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start at your own pace"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufstehen in deinem Tempo"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_WAKE_NOTIFICATION_TITLE_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ready to start your day?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit für den Start in den Tag"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_WAKE_NOTIFICATION_TITLE_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s your wake-up time"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt ist Aufstehzeit"
+          }
+        }
+      }
+    },
+    "RYFT_COPY_WAKE_NOTIFICATION_BODY_A" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is the wake-up time you set in RYFT."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast diese Aufstehzeit in RYFT gewählt."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_WAKE_NOTIFICATION_BODY_B" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hope your day gets off to a good start."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hab einen guten Start in den Tag."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_WAKE_NOTIFICATION_BODY_C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take a moment to stretch if you like."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nimm dir einen Moment zum Strecken, wenn du magst."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_WAKE_NOTIFICATION_BODY_D" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Here’s your reminder to get up."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist deine Erinnerung ans Aufstehen."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_WAKE_NOTIFICATION_BODY_E" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s the time you chose to wake up."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast diese Zeit zum Aufstehen gewählt."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_WAKE_NOTIFICATION_BODY_F" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is your wake-up reminder."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Erinnerung ans Aufstehen ist da."
+          }
+        }
+      }
+    },
+    "RYFT_COPY_WAKE_NOTIFICATION_BODY_G" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ease into the day at your own pace."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starte in deinem eigenen Tempo."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

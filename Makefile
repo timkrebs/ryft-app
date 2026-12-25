@@ -204,6 +204,8 @@ check-entitlements:
 	python3 scripts/check-entitlements.py --self-test
 	python3 scripts/check-entitlements-signed.py --self-test
 	python3 scripts/test_check_entitlements_signed.py
+	python3 scripts/check-embedded-extensions.py
+	python3 scripts/check-embedded-extensions.py --self-test
 
 # Release resolves to RYFT_AUTH_ENTRY = social even with a stale local Config/Release.xcconfig, and the compile guard
 # fails any other Release build (RFT-195, docs/AUTH_ROLLOUT.md).

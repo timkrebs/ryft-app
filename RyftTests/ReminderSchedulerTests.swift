@@ -759,7 +759,7 @@ struct ReminderBedtimeTests {
                              bedtime100: Berlin.at(2026, 11, 22, 22, 40), bedtime85: Berlin.at(2026, 11, 22, 23, 52),
                              bedtime70: Berlin.at(2026, 11, 23, 1, 4),
                              basis: SleepPlanBasis(base: 480, strainTopup: 0, debtTopup: 0, napCredit: 0, efficiency: 100))
-        let previous = bedtimeReminder(DayFormat.string(from: plan.wake), fire: Berlin.wall(2026, 11, 22, 22, 10))
+        let previous = bedtimeReminder(DayFormat.string(from: plan.wake, calendar: rig.calendar), fire: Berlin.wall(2026, 11, 22, 22, 10))
         try await rig.seed([previous], owner: accountA.uuidString)
         for language in ["en", "de"] {
             let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
@@ -769,7 +769,8 @@ struct ReminderBedtimeTests {
             let adds = rig.notifier.adds
             for _ in 0..<2 {
                 let requests = BedtimePlanner.reminders(schedule: schedule, plan: plan, now: rig.clock.now(),
-                                                        calendar: rig.calendar, bundle: bundle, locale: locale, timeZone: rig.calendar.timeZone)
+                                                        account: accountA.uuidString, calendar: rig.calendar, bundle: bundle,
+                                                        locale: locale, timeZone: rig.calendar.timeZone)
                 let tonight = try #require(requests.first)
                 let next = try #require(LocalReminder.bedtime(tonight, account: accountA.uuidString))
                 #expect(next.id == previous.id && next.fire == previous.fire)
@@ -778,9 +779,9 @@ struct ReminderBedtimeTests {
                 #expect(rig.ids(.bedtime) == [previous.id])
                 let pending = try #require(rig.reminder(previous.id))
                 #expect(pending == next)
-                #expect(pending.title == (german ? "Zeit zum Abschalten" : "Time to wind down"))
-                #expect(pending.body == (german ? "Wenn du um 22:40 ins Bett gehst, bleibt Zeit für 8h 00m Schlaf."
-                    : "Head to bed by 22:40 to give yourself time for 8h 00m of sleep."))
+                #expect(pending.title == (german ? "Bald ist Schlafenszeit" : "Almost time for bed"))
+                #expect(pending.body == (german ? "Mit einer Schlafenszeit um 22:40 hast du Zeit für 8h 00m Schlaf."
+                    : "Going to bed at 22:40 allows time for 8h 00m of sleep."))
             }
         }
     }

@@ -18,6 +18,7 @@ entitlements_for() {
     case "$(basename "$1")" in
         Ryft.app) echo Ryft/Ryft.entitlements ;;
         RyftWidgetsExtension.appex) echo RyftWidgetsExtension.entitlements ;;
+        RyftNotificationService.appex) echo RyftNotificationService/RyftNotificationService.entitlements ;;
         *) return 1 ;;
     esac
 }
