@@ -7766,6 +7766,23 @@
         }
       }
     },
+    "fuel_live_cached" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline · Letzter gespeicherter Stand. Die Werte können sich geändert haben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline · Showing the last saved diary. Values may have changed."
+          }
+        }
+      }
+    },
     "fuel_live_carbs" : {
       "extractionState" : "manual",
       "localizations" : {

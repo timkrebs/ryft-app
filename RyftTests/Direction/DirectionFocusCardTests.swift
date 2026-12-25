@@ -7,6 +7,37 @@ import UIKit
 @MainActor
 @Suite(.serialized)
 struct DirectionFocusCardTests {
+    @Test(arguments: ["de_DE", "en_US"], [false, true])
+    func previousDayAndPartialAverage(language: String, large: Bool) async throws {
+        let locale = Locale(identifier: language)
+        let pulse = DirectionTodayFocus(metric: .rhr, reading: .init(value: "70", unit: "bpm"),
+                                        basedOnGoals: true, pulseCarried: true)
+        let hrv = DirectionTodayFocus(metric: .hrv, reading: .init(value: "46", unit: "ms"),
+                                      basedOnGoals: true, delta: 5, comparisonDays: 7, observationCount: 2)
+        let cards = VStack {
+            DirectionSignalCard(focus: pulse, visible: true)
+            DirectionSignalCard(focus: hrv, visible: true)
+        }.environment(\.directionQuietMotion, true).environment(\.locale, locale)
+        let width: CGFloat = large ? 320 : 350
+        try await HostedWindow.run(width: width, height: large ? 1250 : 360, typeSize: large ? .accessibility3 : .large,
+                                   category: large ? .accessibilityExtraLarge : .large, cards) { window in
+            try await window.settle()
+            for (metric, caption) in [("rhr", language == "de_DE" ? "Vom Vortag" : "Previous day"),
+                                      ("hrv", language == "de_DE" ? "2 von 7" : "2 of 7")] {
+                let tile = try #require(window.nodes().first { $0.identifier == "direction.today.focus." + metric })
+                #expect(tile.label.contains(caption))
+                #expect(tile.frame.minX >= -1 && tile.frame.maxX <= width + 1)
+            }
+            let folder = DirectionSources.repo.appendingPathComponent("build/FocusReview")
+            if FileManager.default.fileExists(atPath: folder.path) {
+                let image = UIGraphicsImageRenderer(bounds: window.window.bounds).image { _ in
+                    window.window.drawHierarchy(in: window.window.bounds, afterScreenUpdates: true)
+                }
+                try #require(image.pngData()).write(to: folder.appendingPathComponent("history-\(language)-\(large).png"))
+            }
+        }
+    }
+
     @Test(arguments: DirectionFocusMetric.allCases)
     func opensTemporaryDetailWithoutChangingThePersonalFocus(metric: DirectionFocusMetric) async throws {
         let rig = DirectionLiveHostedTests.Rig(online: false)

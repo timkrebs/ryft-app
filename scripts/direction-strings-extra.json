@@ -3656,6 +3656,10 @@
       "en": "%lld sets",
       "de": "%lld Sätze"
     },
+    "fuel_live_cached": {
+      "en": "Offline · Showing the last saved diary. Values may have changed.",
+      "de": "Offline · Letzter gespeicherter Stand. Die Werte können sich geändert haben."
+    },
     "fuel_live_partial": {
       "en": "Some nutrient totals are incomplete.",
       "de": "Einige Nährwertsummen sind unvollständig."

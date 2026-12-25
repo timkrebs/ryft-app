@@ -86,6 +86,8 @@ struct DirectionTodayFocus {
     /// Relative percent for HRV, absolute beats per minute for resting heart rate.
     let delta: Int?
     let comparisonDays: Int?
+    let observationCount: Int?
+    let pulseCarried: Bool
     /// Percentage of sleep need met. Health's reading.change describes quality in points.
     let sleepCoverage: Int?
     let sleepEstimated: Bool
@@ -93,12 +95,14 @@ struct DirectionTodayFocus {
 
     init(metric: DirectionFocusMetric, reading: DirectionHealthReading, basedOnGoals: Bool,
          delta: Int? = nil, comparisonDays: Int? = nil, sleepCoverage: Int? = nil, sleepEstimated: Bool = false,
-         sleepDuration: Duration? = nil) {
+         sleepDuration: Duration? = nil, observationCount: Int? = nil, pulseCarried: Bool = false) {
         self.metric = metric
         self.reading = reading
         self.basedOnGoals = basedOnGoals
         self.delta = delta
         self.comparisonDays = comparisonDays
+        self.observationCount = observationCount
+        self.pulseCarried = pulseCarried
         self.sleepCoverage = sleepCoverage
         self.sleepEstimated = sleepEstimated
         self.sleepDuration = sleepDuration

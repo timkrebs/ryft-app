@@ -129,7 +129,7 @@ struct DirectionRecoveryDetail: View {
                         .directionRoute(.focusDetail(.hrv), id: "direction.recovery.hrv")
                     Divider()
                     metric("resting_hr", icon: .heart, value: data.restingHeartRate, delta: data.restingDelta,
-                           unit: format.text("unit_bpm", locale: locale), series: week.map(\.pulse))
+                           unit: format.text("unit_bpm", locale: locale), series: week.map(\.pulse), carried: data.pulseCarried)
                         .directionRoute(.focusDetail(.rhr), id: "direction.recovery.rhr")
                     Divider()
                     DirectionScoreRow(icon: .moon, title: format.text("sleep", locale: locale), note: sleepNote.isEmpty ? nil : sleepNote,
@@ -148,10 +148,11 @@ struct DirectionRecoveryDetail: View {
 
     private var missing: String { format.text("score_no_day", locale: locale) }
 
-    private func metric(_ key: String, icon: DirectionIcon, value: Int?, delta: Int?, unit: String, series: [Double?]) -> some View {
+    private func metric(_ key: String, icon: DirectionIcon, value: Int?, delta: Int?, unit: String, series: [Double?], carried: Bool = false) -> some View {
         let reading = value.map { format.integer($0, locale: locale) + " " + unit }
         let change = delta.map { format.text("live_baseline_delta", locale: locale, format.signed($0, locale: locale) + " " + unit) }
-        return DirectionScoreRow(icon: icon, title: format.text(key, locale: locale), note: change, value: reading ?? missing, series: series, link: true)
+        return DirectionScoreRow(icon: icon, title: format.text(key, locale: locale), note: carried ? format.text("health_week_carried", locale: locale) : change,
+                                 value: reading ?? missing, series: series, link: true)
     }
 
     @ViewBuilder private var driverRows: some View {
@@ -179,7 +180,7 @@ struct DirectionRecoveryDetail: View {
                 .frame(minHeight: DirectionDetailMetrics.baselineHeader, alignment: .top)
             driver("hrv", value: data.hrv, delta: data.hrvDelta, unit: UnitDuration.milliseconds.symbol, metric: data.hrvMetric)
                 .overlay(alignment: .bottom) { DirectionColor.hairline.frame(height: DirectionStroke.hairline) }
-            driver("resting_hr", value: data.restingHeartRate, delta: data.restingDelta,
+            driver("resting_hr", value: data.pulseCarried ? nil : data.restingHeartRate, delta: data.restingDelta,
                    unit: format.text("unit_bpm", locale: locale))
         }
     }
