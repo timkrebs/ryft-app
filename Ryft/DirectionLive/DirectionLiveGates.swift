@@ -3,6 +3,7 @@ import SwiftUI
 struct DirectionLiveGate: View {
     @Environment(\.appEnvironment) private var env
     @Environment(ScreenModels.self) private var screens
+    @Environment(TrainCoordinator.self) private var train: TrainCoordinator?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     let gate: AppRootGate
@@ -46,9 +47,18 @@ struct DirectionLiveGate: View {
             DirectionLiveHealth(env: env, back: guarded(back, isCurrent), isCurrent: isCurrent, answer: answer)
         case .notifications(let push, _, let back):
             let model = screens.onboarding
-            DirectionLiveNotifications(push: push, back: guarded(back, isCurrent), isCurrent: {
+            let current = {
                 isCurrent() && model.directionMilestone == nil && model.firstRunScreen == .notifications
-            })
+            }
+            if !model.explainedDirectionRoute, model.isFirstRun, let train,
+               DirectionRecordingAccess(env: env, train: train, onboarding: model) != nil {
+                DirectionActivityLocationPage(back: guarded(back, current), step: 5) {
+                    if current() { model.continueToDirectionNotifications(owner: account) }
+                }
+            } else {
+                DirectionLiveNotifications(push: push, back: guarded(back, isCurrent), isCurrent: current,
+                                           preferences: screens.profileNotifications)
+            }
         case .trackerSetup:
             // Only the flag-off coordinator routes here.
             EmptyView()

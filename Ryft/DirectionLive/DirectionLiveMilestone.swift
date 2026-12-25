@@ -172,6 +172,24 @@ struct DirectionLiveMilestone: View {
     }
     #endif
 
+    private func summary(wearable: Bool) -> DirectionSetupSummary {
+        let trackers = screens.devices.directionTrackerIDs
+        let live = model.directionWearConnections
+        let held = live.account == env.auth.accountID ? live.current?.connections ?? [] : []
+        let direct = DirectionWearable.directProviders.first { device in
+            trackers.contains(device.rawValue) && DirectionLiveInputs.confirmedDirect(
+                trackers: [device.rawValue], connections: held, sources: model.syncStatus?.sources ?? []
+            )
+        }
+        let source: DirectionSetupSummary.Source
+        if let direct, model.pendingGate == nil { source = .connected(direct) }
+        else if wearable && model.syncStatus?.latest.isEmpty == false { source = .received }
+        else { source = wearable ? .waiting : .later }
+        let canNotify = env.flags.isOn(.pushEnabled) && env.flags.newest(.pushEnabled)
+        return DirectionSetupSummary(goal: DirectionLiveProfile.goalChoice(for: model.user), source: source,
+                                     recordings: recordingAvailable, notificationsAllowed: canNotify ? screens.push.isAllowed : nil)
+    }
+
     private func completion(owner: AccountBinding) -> some View {
         let wearable = model.pendingGate == nil && DirectionLiveInputs.hasDataSource(state: state, screens: screens)
         func title(_ key: String) -> String {
@@ -179,8 +197,12 @@ struct DirectionLiveMilestone: View {
         }
         return DirectionOnboardingCompletion(
             recordingAvailable: recordingAvailable,
-            alreadyShown: model.hasShownDirectionAllSet,
+            alreadyShown: model.hasShownDirectionAllSet || model.explainedDirectionRoute,
             title: model.pendingGate == nil ? nil : Text("Finish setup for now"),
+            summary: summary(wearable: wearable),
+            tour: {
+                if isCurrent(), owner.isCurrent(in: env) { model.openDirectionIntro(owner: owner) }
+            },
             timeline: wearable ? DirectionOnboardingCopy.wearableTimeline(locale: locale) : [
                 .init(title: title("Today"), detail: "onboarding_all_set_today"),
                 .init(title: title("As data arrives"), detail: "onboarding_all_set_data"),
@@ -189,9 +211,16 @@ struct DirectionLiveMilestone: View {
                 if isCurrent(), owner.isCurrent(in: env) { model.showDirectionAllSet(owner: owner) }
             },
             openToday: {
-                if isCurrent(), owner.isCurrent(in: env) { model.openDirectionIntro(owner: owner) }
+                guard isCurrent(), owner.isCurrent(in: env) else { return }
+                model.showDirectionAllSet(owner: owner)
+                model.finishFromDirectionSummary(owner: owner)
             }
         )
+        .task {
+            if isCurrent(), owner.isCurrent(in: env), env.flags.isOn(.pushEnabled) {
+                await screens.push.readAuthorizationStatus()
+            }
+        }
     }
 
     private var back: (() -> Void)? {
