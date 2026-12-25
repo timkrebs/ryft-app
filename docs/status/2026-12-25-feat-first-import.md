@@ -13,6 +13,8 @@ Branch `feat/first-import` on `feat/sync-wave` (PR #298, 1f7f1def).
 
 - Local verification passed with 344 tests across 23 suites, two UI tests, make lint and SwiftFormat. SwiftLint reports five unchanged lines in OnboardingCoordinator. The acceptance matrix records 19 local passes, 15 partial checks and one device-only case.
 
+- The first CI run caught the location of the palette. Moved the identical tokens into Direction/Design and verified 31 tests including DirectionLiteralScanTests locally.
+
 ## Open
 
 - Validate the stack against main again after #298. The upstream CI previously reported TestGraphReleaseTests despite local passes.
