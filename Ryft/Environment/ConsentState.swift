@@ -227,6 +227,7 @@ final class ConsentState {
     private static func withdrawalGenerationKey(_ account: String) -> String { "consent.withdrawal.generation.\(account)" }
 
     private func advanceWithdrawalGeneration(in env: AppEnvironment, account: String) {
+        env.mealOutbox.diaryCache.invalidate(env, account: account)
         env.defaults.set(withdrawalRevision + 1, forKey: Self.withdrawalGenerationKey(account))
     }
 

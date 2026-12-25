@@ -145,6 +145,7 @@ extension DirectionLiveFuelModel {
 
     func openEditor(slot: FuelSlot?, source: FuelEntryPoint, meal: NutritionMeal? = nil) {
         guard current, !busy, editor == nil, let diary, diary.hasCurrentAccount, !diary.diaryUnavailable else { return }
+        guard meal == nil || (diary.online && !diary.dailyIsStale && dayReady) else { return }
         if pending, meal == nil {
             page = .pending
             return

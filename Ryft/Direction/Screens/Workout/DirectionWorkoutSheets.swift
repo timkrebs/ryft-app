@@ -284,6 +284,7 @@ struct DirectionWorkoutStart: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var resolved = false
     @State private var request: Request?
+    @State private var loading: Task<Void, Never>?
     // Keep the actions bound to the session the user tapped while new history rebuilds the choices.
     @State private var selectedRepeat: DirectionWorkoutStartData?
     @State private var issue: Issue?
@@ -337,9 +338,12 @@ struct DirectionWorkoutStart: View {
         }
         .allowsHitTesting(!resolved)
         .accessibilityHidden(resolved)
-        .task(id: request) { [request] in
-            guard let request, !resolved, !Task.isCancelled else { return }
-            await load(request)
+        .onAppear {
+            if let request, loading == nil, !resolved { begin(request) }
+        }
+        .onDisappear {
+            loading?.cancel()
+            loading = nil
         }
     }
 
@@ -430,7 +434,7 @@ struct DirectionWorkoutStart: View {
     private func repeatWorkout() {
         guard !resolved, request != .repeatLast else { return }
         selectedRepeat = data
-        request = .repeatLast
+        begin(.repeatLast)
     }
 
     private func sport(_ title: LocalizedStringKey, icon: DirectionIcon, subtitle: LocalizedStringKey, action: @escaping () -> Void) -> some View {
@@ -499,9 +503,20 @@ struct DirectionWorkoutStart: View {
                               busy: request != nil) {
             guard !resolved, request == nil else { return }
             issueFocused = false
-            request = failed
+            begin(failed)
         }
         .accessibilityValue(Text("workout_loading", tableName: "Direction"), isEnabled: request != nil)
+    }
+
+    // A fast retry can pass through repeatLast → nil → repeatLast in one frame.
+    // Start each accepted tap directly instead of using the rendered request as a task ID.
+    private func begin(_ pending: Request) {
+        loading?.cancel()
+        request = pending
+        loading = Task { @MainActor in
+            guard !Task.isCancelled else { return }
+            await load(pending)
+        }
     }
 
     private func load(_ pending: Request) async {
@@ -509,6 +524,7 @@ struct DirectionWorkoutStart: View {
         case .open:
             let result = await data.onOpen(issue != nil)
             guard !Task.isCancelled, !resolved, request == pending else { return }
+            loading = nil
             request = nil
             switch result {
             case .resume(let action): start(action)
@@ -519,6 +535,7 @@ struct DirectionWorkoutStart: View {
         case .repeatLast:
             let result = await selectedRepeat?.repeatLast() ?? .gone
             guard !Task.isCancelled, !resolved, request == pending else { return }
+            loading = nil
             request = nil
             switch result {
             case .ready(let action): start(action)
@@ -548,6 +565,8 @@ struct DirectionWorkoutStart: View {
     private func resolve(_ action: () -> Void) {
         guard !resolved else { return }
         resolved = true
+        loading?.cancel()
+        loading = nil
         request = nil
         action()
     }
