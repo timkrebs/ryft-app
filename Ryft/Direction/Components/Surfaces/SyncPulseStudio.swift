@@ -28,7 +28,7 @@ struct SyncPulseStudio: View {
                     }
                 }
             }
-        }.padding().background(DirectionColor.cloud).preferredColorScheme(.light)
+        }.padding().background(DirectionColor.cloud).directionPresented()
     }
 }
 
@@ -97,5 +97,5 @@ struct SyncPulseReplay: View {
     }
 }
 
-#Preview("Sync replay") { SyncPulseReplay(interrupt: true).preferredColorScheme(.light) }
+#Preview("Sync replay") { SyncPulseReplay(interrupt: true).directionPresented() }
 #endif

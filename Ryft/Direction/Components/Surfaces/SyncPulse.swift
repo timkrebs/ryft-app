@@ -29,6 +29,9 @@ struct SyncPulse: View {
     }
 
     private var spoken: String {
+        if signal.line.kind == .offline && !signal.interrupted {
+            return [copy("sync_banner_offline"), detail].filter { !$0.isEmpty }.joined(separator: ", ")
+        }
         if signal.line.kind == .stale || signal.line.kind == .scoresPending {
             return signal.line.text(locale: locale, timeZone: zone, now: now)
         }
@@ -188,3 +191,13 @@ struct SyncFold: Layout {
         subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: .init(width: bounds.width, height: nil))
     }
 }
+
+#if DEBUG
+#Preview("Sync details") {
+    let signal = SyncSignal(line: .catchingUp(syncedTo: nil, fraction: 61.0 / 90))
+    VStack {
+        SyncPulse(signal: signal, now: .now, compact: true)
+        SyncPulse(signal: signal, now: .now)
+    }.padding().directionPresented()
+}
+#endif

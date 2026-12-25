@@ -68,8 +68,6 @@ private struct DirectionLiveShell: View {
     private var recordingMotion = DirectionInteractionMotion()
     @State private var checkInHistory: [RecoveryCheckin] = []
     @State private var refresh = DirectionLiveRefresh()
-    @State private var pulseRevision: Date?
-    @State private var retryingPulse = false
     @State private var syncPresentation = DirectionLiveSyncPresentation()
     /// The page whose pull spinner stands in for the banner's "Updating" (`DirectionLiveSyncLine.pullHide`).
     @State private var pullHide: DirectionRefreshTarget?
@@ -197,16 +195,16 @@ private struct DirectionLiveShell: View {
         let refreshPage = refreshAction(owner: owner, reads: reads, trainAdapter: trainAdapter)
         // The banner's retry is a tap, not a pull: no spinner stands in for its "Updating", so the banner keeps it.
         var syncHeader = DirectionSyncHeader(line: reads.canRead ? syncPresentation.line : nil, retry: {
-            guard owner.isCurrent(in: env), !retryingPulse else { return }
-            retryingPulse = true
+            guard owner.isCurrent(in: env), !refresh.retryingPulse else { return }
+            refresh.retryingPulse = true
             Task {
-                defer { retryingPulse = false }
+                defer { refresh.retryingPulse = false }
                 await refreshPage(.today, .accessibility, {})
             }
         }, hasPendingBanner: reads.canRead && bannerLine?.banner?.ownsPageStatus == true, now: env.clock.now, hidesUpdatingOn: pullHide)
         syncHeader.phase = SyncSignal.Phase.live(screens.sync.phase)
-        syncHeader.completedRevision = pulseRevision
-        syncHeader.canRetry = !retryingPulse && !refresh.isRunning && !screens.homeSync.runInFlight
+        syncHeader.completedRevision = syncPresentation.completedRevision
+        syncHeader.canRetry = !refresh.retryingPulse && !refresh.isRunning && !screens.homeSync.runInFlight
         syncHeader.claimPulse = {
             guard owner.isCurrent(in: env), !env.auth.isLeaving, !env.auth.isDeletingAccount,
                   owner.demo || env.auth.isSignedIn else { return false }
@@ -470,9 +468,7 @@ private struct DirectionLiveShell: View {
             return (header(next.line) == nil) != (header(syncPresentation.line) == nil)
         }
         withAnimation(slides ? DirectionMotion.bannerChange(reduceMotion: reduceMotion) : nil) { syncPresentation = next }
-        if next.line?.kind != .synced { pulseRevision = nil }
         guard let announcement else { return }
-        if announcement.kind == .synced && state.selectedTab == .today { pulseRevision = .now }
         let text = announcement.banner == nil ? announcement.text(locale: locale, timeZone: timeZone)
             : DirectionCatchUpBanner.spokenLabel(announcement, locale: locale, timeZone: timeZone, now: now)
         #if DEBUG

@@ -24,7 +24,7 @@ struct SyncSignal {
         case .scoresPending: "pulse_pending"
         case .synced, .upToDate: "pulse_done"
         case .stale: line.syncedTo == nil ? "pulse_none" : "pulse_last"
-        case .offline: interrupted ? "pulse_paused" : "live_offline"
+        case .offline: interrupted ? "pulse_paused" : "sync_banner_offline"
         case .error: "pulse_failed"
         }
     }
