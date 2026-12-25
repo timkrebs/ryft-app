@@ -5,10 +5,10 @@ extension DirectionProfilePage {
         DirectionCard {
             HStack {
                 VStack(alignment: .leading, spacing: 0) {
-                    DirectionDetailState(DirectionDetailFormat.text("all_synced"), tint: DirectionColor.recovery, style: .headline,
+                    DirectionDetailState(DirectionDetailFormat.text("all_synced", locale: locale), tint: DirectionColor.recovery, style: .headline,
                                          spacing: metrics.syncDotGap)
                         .frame(minHeight: metrics.syncTitleSlot, alignment: .topLeading)
-                    if let status = values.lastSync { Text(String(status)).directionText(.caption).foregroundStyle(DirectionColor.muted) }
+                    if let status = values.lastSync(locale: locale) { Text(String(status)).directionText(.caption).foregroundStyle(DirectionColor.muted) }
                 }
                 .padding(.top, DirectionSpacing.controlPadding)
                 .frame(minHeight: metrics.syncCardHeight, alignment: .topLeading)
@@ -49,8 +49,8 @@ extension DirectionProfilePage {
                                          spacing: metrics.syncDotGap)
                         .frame(minHeight: metrics.syncTitleSlot, alignment: .topLeading)
                     let caption = data.sources == nil ? values.syncTime.map {
-                        DirectionDetailFormat.text("last_sync_time", DirectionDetailFormat.clock(minutes: $0))
-                    } : values.lastSync
+                        DirectionDetailFormat.text("last_sync_time", locale: locale, DirectionDetailFormat.clock(minutes: $0))
+                    } : values.lastSync(locale: locale)
                     DirectionMeasurementText(value: caption).directionText(.caption).foregroundStyle(DirectionColor.muted)
                 }
                 .padding(.top, DirectionSpacing.controlPadding)
@@ -165,10 +165,10 @@ extension DirectionProfilePage {
 
     var iconDivider: CGFloat { DirectionSpacing.cardPadding + DirectionSurfaceMetrics.settingsTile + DirectionSurfaceMetrics.tileGap }
 
-    func iconRow(_ title: LocalizedStringKey, icon: DirectionIcon, detail: String.LocalizationValue? = nil,
+    func iconRow(_ title: LocalizedStringKey, icon: DirectionIcon, detail: String? = nil,
                  formattedValue: String? = nil, tint: Color? = nil,
                  accessory: DirectionSettingsRow.DirectionAccessory = .readout) -> some View {
-        DirectionSettingsRow(title, icon: icon, subtitle: detail.map { DirectionDetailFormat.text($0) }, formattedValue: formattedValue,
+        DirectionSettingsRow(title, icon: icon, subtitle: detail.map { DirectionDetailFormat.text($0, locale: locale) }, formattedValue: formattedValue,
                              tint: tint ?? DirectionColor.carbon, tile: tint?.opacity(DirectionSurfaceMetrics.factorTileOpacity) ?? DirectionColor.cloud,
                              accessory: accessory)
     }
@@ -184,9 +184,9 @@ extension DirectionProfilePage {
         group("profile_sync") {
             let time = values.syncTime.map { DirectionDetailFormat.clock(minutes: $0) }
             let lastSync = if let resources, !resources.syncIsToday, let date = resources.syncDate, let time {
-                DirectionDetailFormat.text("profile_sync_date_and_time", date.formatted(.dateTime.month(.abbreviated).day().locale(locale)), time)
+                DirectionDetailFormat.text("profile_sync_date_and_time", locale: locale, date.formatted(.dateTime.month(.abbreviated).day().locale(locale)), time)
             } else {
-                time.map { DirectionDetailFormat.text("today_time", $0) }
+                time.map { DirectionDetailFormat.text("today_time", locale: locale, $0) }
             }
             DirectionSettingsRow("last_sync", formattedValue: lastSync ?? "—", accessory: .readout)
                 .accessibilityIdentifier("direction.profile.lastSync")
@@ -198,7 +198,7 @@ extension DirectionProfilePage {
                 .accessibilityIdentifier("direction.profile.deviceID")
         }
         group("profile_scores") {
-            DirectionSettingsRow("recalculate_scores", subtitle: DirectionDetailFormat.text("asks_the_platform_to_rescore_your_history"),
+            DirectionSettingsRow("recalculate_scores", subtitle: DirectionDetailFormat.text("asks_the_platform_to_rescore_your_history", locale: locale),
                                  accessory: .chevron { recalculateScores(resources) })
                 .accessibilityIdentifier("direction.profile.rescore")
                 .disabled(isRescoring || resources?.canRescore == false)
@@ -261,9 +261,9 @@ extension DirectionProfilePage {
         }
         sectionNote("withdrawing_consent_stops_all_syncing")
         group("your_data") {
-            DirectionSettingsRow("export_my_data", subtitle: DirectionDetailFormat.text("a_copy_of_everything_ryft_stores"), accessory: .readout)
+            DirectionSettingsRow("export_my_data", subtitle: DirectionDetailFormat.text("a_copy_of_everything_ryft_stores", locale: locale), accessory: .readout)
                 .directionProfileDivider()
-            DirectionSettingsRow("delete_account", subtitle: DirectionDetailFormat.text("permanent_asks_you_to_confirm"), accessory: .readout)
+            DirectionSettingsRow("delete_account", subtitle: DirectionDetailFormat.text("permanent_asks_you_to_confirm", locale: locale), accessory: .readout)
         }
     }
 }

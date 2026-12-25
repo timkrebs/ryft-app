@@ -7,9 +7,9 @@ extension DirectionProfilePage {
         let notes = profile.releaseNotes
         let month = notes.map { DirectionDetailFormat.releaseDate($0.month, locale: locale, includesDay: false) }
         let buildLine = if let month {
-            DirectionDetailFormat.text("build_and_release_month", build, month)
+            DirectionDetailFormat.text("build_and_release_month", locale: locale, build, month)
         } else {
-            DirectionDetailFormat.text("profile_build", build)
+            DirectionDetailFormat.text("profile_build", locale: locale, build)
         }
         DirectionCard {
             VStack(alignment: .leading, spacing: 0) {
@@ -101,9 +101,9 @@ extension DirectionProfilePage {
 
     @ViewBuilder var legal: some View {
         let version = if let resources = profile.resources {
-            DirectionDetailFormat.text("policy_version_date", policyVersionText(resources.policyVersion))
+            DirectionDetailFormat.text("policy_version_date", locale: locale, policyVersionText(resources.policyVersion))
         } else {
-            DirectionDetailFormat.text("policy_version_date", values.prototype.map {
+            DirectionDetailFormat.text("policy_version_date", locale: locale, values.prototype.map {
                 DirectionDetailFormat.releaseDate($0.policyDay, locale: locale, includesDay: true)
             } ?? "—")
         }

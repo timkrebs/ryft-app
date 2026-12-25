@@ -56,6 +56,32 @@ the server's name search covers equipment.
 - **Meal totals.** The RFT-173 F-46 question below still applies. An unavailable
   day must remain distinct from an explicitly empty, complete day.
 
+## Direction profile and My week (open, 2026-12-24)
+
+- **Active days.** D304 and D311 document `DailyScore.active_min` on both day routes,
+  including overlap, missing measurements and consent. The app can show these
+  minutes, with a coverage count for partial totals. Please confirm the definition
+  of an active day or provide one classification per local day. Specify how today's
+  unfinished day, late syncs, rescoring, withdrawn consent, time zone changes and
+  missing rows affect the seven-day count. A workout count, an arbitrary minute
+  cutoff and a missing value are not reliable classifications. The five-day example
+  remains confined to DEBUG previews.
+- **Name and body information.** `GET /v1/me` returns the sign-in name as a full
+  string. Please confirm whether a preferred greeting name can be served and how
+  an account owner may edit the display name. Clarify the source, units, consent,
+  validation and erasure rules for a general profile height independent of a
+  coaching goal. Existing account settings remain the only supported edits.
+- **Companion preferences.** In addition to the request below, confirm that switching
+  characters or disabling display preserves earned progress. Specify confirmed
+  lower and upper thresholds per level, maximum-level behavior, and a stable event
+  identity for deduplicating level changes after reconnects. Define whether
+  reminders use the same local quiet hours as account notifications and how
+  device and server senders avoid duplicates. No existing notification category
+  is repurposed for these reminders.
+- **Settings and access.** Confirm which additional training, journal and display
+  preferences should sync across devices and which Plus entitlements apply.
+  Search indexes only available destinations and never performs a settings write.
+
 ## Optional Direction companions (open, 2026-12-23)
 
 The 23 December platform contract evaluates `GET /v1/config` for the caller. It provides

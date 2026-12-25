@@ -32,6 +32,8 @@ struct DirectionProfileEditor: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var draft: String
     @State private var working = false
+    @State private var discardPrompt = false
+    private var hasChanges: Bool { draft != edit.draft }
     @State private var failure: String?
     @State private var authorization: Authorization?
 
@@ -48,7 +50,7 @@ struct DirectionProfileEditor: View {
 
     var body: some View {
         DirectionGatePage(title: edit.title, lead: edit.detail.map { Text(String($0)) },
-                          header: DirectionGateHeader(isSheet: true, dismissible: !working)) {
+                          header: DirectionGateHeader(isSheet: true, dismissible: !working && !hasChanges)) {
             field.disabled(working)
             DirectionGateError(message: failure).accessibilityIdentifier("direction.profile.edit.error")
             DirectionGateButton(title: Text("save", tableName: "Direction"), busy: working) { save(draft) }
@@ -57,9 +59,16 @@ struct DirectionProfileEditor: View {
             if let reset = edit.reset {
                 DirectionGateButton(title: reset, style: .secondary) { save("") }.disabled(working)
             }
-            DirectionGateButton(title: Text("profile_cancel", tableName: "Direction"), style: .quiet) { dismiss() }.disabled(working)
+            DirectionGateButton(title: Text("profile_cancel", tableName: "Direction"), style: .quiet, action: cancel)
+                .disabled(working)
+                .accessibilityIdentifier("direction.profile.edit.cancel")
         }
-        .interactiveDismissDisabled(working)
+        .interactiveDismissDisabled(working || hasChanges)
+        .directionEscape(cancel)
+        .alert(Text("profile_unsaved", tableName: "Direction"), isPresented: $discardPrompt) {
+            Button(role: .cancel) {} label: { Text("profile_keep_editing", tableName: "Direction") }
+            Button(role: .destructive) { dismiss() } label: { Text("profile_discard_edits", tableName: "Direction") }
+        }
         .sheet(item: $authorization) { request in
             request.content {
                 authorization = nil
@@ -167,6 +176,11 @@ struct DirectionProfileEditor: View {
             let time = Self.calendar.dateComponents([.hour, .minute], from: $0)
             draft = String((time.hour ?? 0) * 60 + (time.minute ?? 0))
         })
+    }
+
+    private func cancel() {
+        guard !working, authorization == nil, !discardPrompt else { return }
+        if hasChanges { discardPrompt = true } else { dismiss() }
     }
 
     private func save(_ value: String, authorized: Bool = false) {

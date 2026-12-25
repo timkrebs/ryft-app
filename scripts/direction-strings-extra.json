@@ -4387,6 +4387,394 @@
     "health_breath_round": {
       "en": "Breath %lld of 3 · At your own pace",
       "de": "Atemzug %lld von 3 · In deinem Tempo"
+    },
+    "cabin_label": {
+      "en": "My profile",
+      "de": "Mein Profil"
+    },
+    "cabin_level": {
+      "en": "%1$@ · Level %2$lld",
+      "de": "%1$@ · Level %2$lld"
+    },
+    "cabin_hello": {
+      "en": "Hello!",
+      "de": "Hallo!"
+    },
+    "cabin_name": {
+      "en": "Hello, %@!",
+      "de": "Hallo, %@!"
+    },
+    "cabin_goal": {
+      "en": "Choose a goal",
+      "de": "Ziel wählen"
+    },
+    "cabin_edit": {
+      "en": "Edit profile",
+      "de": "Profil bearbeiten"
+    },
+    "cabin_buddy": {
+      "en": "Companion",
+      "de": "Begleiter"
+    },
+    "cabin_choice": {
+      "en": "Choose your companion. Your progress stays the same during this preview.",
+      "de": "Wähle deinen Begleiter. Dein Fortschritt bleibt in dieser Vorschau erhalten."
+    },
+    "cabin_mode": {
+      "en": "Companion display",
+      "de": "Begleitung"
+    },
+    "cabin_enable": {
+      "en": "Choosing a companion turns the illustration back on.",
+      "de": "Mit der Auswahl eines Begleiters wird die Figur wieder sichtbar."
+    },
+    "cabin_select": {
+      "en": "Use %@",
+      "de": "%@ auswählen"
+    },
+    "cabin_select_hint": {
+      "en": "Show %@ on your profile and Today? Your notification settings stay the same.",
+      "de": "%@ im Profil und auf Heute zeigen? Deine Mitteilungen bleiben unverändert."
+    },
+    "cabin_confirm": {
+      "en": "Confirm",
+      "de": "Bestätigen"
+    },
+    "cabin_cancel": {
+      "en": "Cancel",
+      "de": "Abbrechen"
+    },
+    "cabin_reminders": {
+      "en": "Companion reminders",
+      "de": "Begleitererinnerungen"
+    },
+    "cabin_unavailable": {
+      "en": "Movement, hydration and daily review reminders are coming soon.",
+      "de": "Erinnerungen an Bewegung, Trinken und Tagesrückblick sind bald verfügbar."
+    },
+    "cabin_silent": {
+      "en": "Companion reminders are off.",
+      "de": "Begleitererinnerungen sind aus."
+    },
+    "profile_search_field": {
+      "en": "Search settings",
+      "de": "Einstellungen suchen"
+    },
+    "profile_search_clear": {
+      "en": "Clear search",
+      "de": "Suche löschen"
+    },
+    "profile_search_one": {
+      "en": "1 result",
+      "de": "1 Treffer"
+    },
+    "profile_search_many": {
+      "en": "%lld results",
+      "de": "%lld Treffer"
+    },
+    "profile_search_empty": {
+      "en": "No results",
+      "de": "Keine Treffer"
+    },
+    "profile_search_hint": {
+      "en": "Try “Sleep”, “Apple Health” or “Quiet hours”.",
+      "de": "Versuche es mit „Schlaf“, „Apple Health“ oder „Ruhezeit“."
+    },
+    "profile_search_all": {
+      "en": "All settings",
+      "de": "Alle Einstellungen"
+    },
+    "profile_search_alias_account": {
+      "en": "name edit profile email e-mail",
+      "de": "Name Profil bearbeiten E-Mail Email"
+    },
+    "profile_search_alias_body": {
+      "en": "weight body baselines",
+      "de": "Gewicht Körper Basiswerte"
+    },
+    "profile_search_size_demo": {
+      "en": "height size numbers",
+      "de": "Größe groesse Zahlen"
+    },
+    "profile_search_alias_goal": {
+      "en": "fitness strength endurance",
+      "de": "Fitness Kraft Ausdauer"
+    },
+    "profile_search_alias_buddy": {
+      "en": "companion character level XP",
+      "de": "Begleiter Figur Level XP"
+    },
+    "profile_search_buddy_demo": {
+      "en": "reminders move drink quiet hours recap",
+      "de": "Erinnerungen Bewegung Trinken Ruhezeit Tagesrückblick"
+    },
+    "profile_search_alias_alerts": {
+      "en": "push notifications morning quiet hours training reminders",
+      "de": "Nachrichten Push Benachrichtigungen Morgenbericht Ruhezeit Training Erinnerungen"
+    },
+    "profile_search_alerts_sleep": {
+      "en": "evening sleep",
+      "de": "Abendroutine Schlaf"
+    },
+    "profile_search_alias_devices": {
+      "en": "watch sync synchronize",
+      "de": "Watch synchronisieren Abgleich"
+    },
+    "profile_search_alias_privacy": {
+      "en": "analytics permissions crash reports",
+      "de": "Analyse Freigaben Absturzberichte"
+    },
+    "profile_search_export_alias": {
+      "en": "export",
+      "de": "Export"
+    },
+    "profile_search_alias_units": {
+      "en": "metric imperial",
+      "de": "metrisch imperial"
+    },
+    "profile_search_alias_training": {
+      "en": "training workout",
+      "de": "Training Workout"
+    },
+    "profile_search_training_demo": {
+      "en": "view auto advance set",
+      "de": "Ansicht automatisch weiter Satz"
+    },
+    "profile_search_alias_sleep": {
+      "en": "bedtime wake alarm night evening sleep",
+      "de": "Bett Aufstehen Wecker Nacht Abendroutine Schlaf"
+    },
+    "profile_search_alias_journal": {
+      "en": "stress screen time alcohol caffeine food",
+      "de": "Stress Bildschirmzeit Alkohol Koffein Essen"
+    },
+    "profile_search_alias_health": {
+      "en": "watch save workouts devices",
+      "de": "Watch Trainings speichern Geräte"
+    },
+    "profile_search_alias_help": {
+      "en": "support question",
+      "de": "Support Frage"
+    },
+    "profile_search_alias_scores": {
+      "en": "recovery sleep strain",
+      "de": "Erholung Schlaf Belastung"
+    },
+    "profile_search_alias_plus": {
+      "en": "subscription",
+      "de": "Abonnement"
+    },
+    "profile_search_plus_demo": {
+      "en": "weekly review",
+      "de": "Wochenrückblick"
+    },
+    "profile_search_alias_about": {
+      "en": "new release notes version",
+      "de": "Neuigkeiten Version"
+    },
+    "profile_search_alias_icon": {
+      "en": "app symbol color",
+      "de": "App Symbol Farbe"
+    },
+    "profile_search_alias_advanced": {
+      "en": "advanced",
+      "de": "Erweitert"
+    },
+    "profile_search_alias_progress": {
+      "en": "progress active days",
+      "de": "Fortschritt aktive Tage"
+    },
+    "profile_search_alias_legal": {
+      "en": "privacy policy",
+      "de": "Privatsphäre Datenschutz"
+    },
+    "profile_search_alias_logout": {
+      "en": "log out sign out logout",
+      "de": "Logout Abmelden"
+    },
+    "profile_search_alias_delete": {
+      "en": "remove account delete account",
+      "de": "Account entfernen Konto löschen"
+    },
+    "profile_search_alias_export": {
+      "en": "download copy export data",
+      "de": "Download Kopie Daten exportieren"
+    },
+    "profile_all": {
+      "en": "All settings",
+      "de": "Alle Einstellungen"
+    },
+    "profile_settings": {
+      "en": "Settings",
+      "de": "Einstellungen"
+    },
+    "profile_everyday": {
+      "en": "Everyday",
+      "de": "Alltag"
+    },
+    "profile_personal": {
+      "en": "My profile",
+      "de": "Mein Profil"
+    },
+    "profile_apps": {
+      "en": "App & devices",
+      "de": "App & Geräte"
+    },
+    "profile_controls": {
+      "en": "Account & data",
+      "de": "Konto & Daten"
+    },
+    "profile_about_help": {
+      "en": "Help & about RYFT",
+      "de": "Hilfe & Über RYFT"
+    },
+    "profile_my_account": {
+      "en": "My account",
+      "de": "Mein Konto"
+    },
+    "profile_my_goal": {
+      "en": "My goal",
+      "de": "Mein Ziel"
+    },
+    "profile_my_sleep": {
+      "en": "Sleep times",
+      "de": "Schlafzeiten"
+    },
+    "profile_my_journal": {
+      "en": "Journal",
+      "de": "Tagebuch"
+    },
+    "profile_body_label": {
+      "en": "Body data",
+      "de": "Körperdaten"
+    },
+    "profile_export_label": {
+      "en": "Export data",
+      "de": "Daten exportieren"
+    },
+    "profile_keep_editing": {
+      "en": "Keep editing",
+      "de": "Weiter bearbeiten"
+    },
+    "profile_discard_edits": {
+      "en": "Discard changes",
+      "de": "Änderungen verwerfen"
+    },
+    "profile_unsaved": {
+      "en": "Discard unsaved changes?",
+      "de": "Ungespeicherte Änderungen verwerfen?"
+    },
+    "profile_preview_tools": {
+      "en": "Companion preview",
+      "de": "Begleitervorschau"
+    },
+    "profile_connected": {
+      "en": "Connected",
+      "de": "Verbunden"
+    },
+    "profile_device_label": {
+      "en": "Devices & sync",
+      "de": "Geräte & Sync"
+    },
+    "profile_privacy_label": {
+      "en": "Privacy & data",
+      "de": "Datenschutz & Daten"
+    },
+    "profile_math": {
+      "en": "How RYFT calculates",
+      "de": "So rechnet RYFT"
+    },
+    "profile_news": {
+      "en": "New in RYFT",
+      "de": "Neu in RYFT"
+    },
+    "profile_week_title": {
+      "en": "My week",
+      "de": "Meine Woche"
+    },
+    "profile_week_days": {
+      "en": "Active days",
+      "de": "Aktive Tage"
+    },
+    "profile_week_time": {
+      "en": "Active time",
+      "de": "Aktive Zeit"
+    },
+    "profile_week_minutes": {
+      "en": "Active minutes per day",
+      "de": "Aktive Minuten pro Tag"
+    },
+    "profile_week_range": {
+      "en": "Last 7 days",
+      "de": "Letzte 7 Tage"
+    },
+    "profile_week_of_seven": {
+      "en": "of 7",
+      "de": "von 7"
+    },
+    "profile_week_observed": {
+      "en": "Data for %@ of 7 days",
+      "de": "Daten für %@ von 7 Tagen"
+    },
+    "profile_week_missing": {
+      "en": "No data",
+      "de": "Keine Daten"
+    },
+    "profile_week_current": {
+      "en": "Today is still in progress",
+      "de": "Heute läuft noch"
+    },
+    "profile_week_active": {
+      "en": "Active",
+      "de": "Aktiv"
+    },
+    "profile_week_inactive": {
+      "en": "Inactive",
+      "de": "Inaktiv"
+    },
+    "profile_week_stale": {
+      "en": "Couldn’t update your week.",
+      "de": "Deine Woche konnte nicht aktualisiert werden."
+    },
+    "profile_week_retry": {
+      "en": "Try again",
+      "de": "Erneut versuchen"
+    },
+    "profile_week_level": {
+      "en": "Level %lld",
+      "de": "Level %lld"
+    },
+    "profile_week_remaining": {
+      "en": "%1$lld XP to level %2$lld",
+      "de": "%1$lld XP bis Level %2$lld"
+    },
+    "profile_week_maximum": {
+      "en": "Highest level",
+      "de": "Höchstes Level"
+    },
+    "profile_week_choose": {
+      "en": "Choose",
+      "de": "Auswählen"
+    },
+    "profile_week_goal": {
+      "en": "My goal",
+      "de": "Mein Ziel"
+    },
+    "profile_quiet_title": {
+      "en": "Quiet hours",
+      "de": "Ruhezeit"
+    },
+    "profile_quiet_detail": {
+      "en": "Local time. Matching times turn quiet hours off.",
+      "de": "Ortszeit. Gleiche Uhrzeiten schalten die Ruhezeit aus."
+    },
+    "profile_quiet_start": {
+      "en": "From",
+      "de": "Von"
+    },
+    "profile_quiet_end": {
+      "en": "Until",
+      "de": "Bis"
     }
   }
 }

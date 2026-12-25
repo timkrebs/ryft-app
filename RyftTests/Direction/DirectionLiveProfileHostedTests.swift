@@ -711,7 +711,7 @@ struct DirectionLiveProfileHostedTests {
         let rig = DirectionProfileTestRig(flags: [.sleepPlanner: true, .pushEnabled: true])
         await rig.ready()
         try await hosted(rig, at: route) { window in
-            let title = DirectionUnwiredNotice.localized(route.rawValue, locale: rig.locale)
+            let title = DirectionUnwiredNotice.localized(route.titleKey, locale: rig.locale)
             try await window.wait("The first account's page is open") { window.node(title, exactly: true) != nil }
             let old = try #require(rig.input().live)
             let formerBody = try #require(old.body.first { $0.id == "weight" }?.save)
