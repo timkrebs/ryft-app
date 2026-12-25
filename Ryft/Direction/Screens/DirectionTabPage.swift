@@ -16,6 +16,7 @@ extension View {
 
 /// The three journal roots share this layout in the scroll view and behind the glass.
 struct DirectionTabPage<Content: View>: View {
+    @Environment(\.trailLink) private var trail
     @State private var disclosure = SyncDisclosure()
     @State private var atTop = true
     @State private var settling: Date?
@@ -72,7 +73,9 @@ struct DirectionTabPage<Content: View>: View {
                     DirectionProfileAvatar()
                 }.padding(.vertical, 9)
             } else { header }
-            if tab == .today, let syncHeader {
+            if tab == .today, let trail {
+                if trail.visible { TrailCompact(link: trail) }
+            } else if tab == .today, let syncHeader {
                 pulseSlot(syncHeader)
             } else if tab != .fuel {
                 DirectionSyncBannerSlot(fallback: catchUp)
@@ -143,7 +146,7 @@ struct DirectionTabPage<Content: View>: View {
                     .overlay(alignment: .bottomLeading) { DirectionPullStroke().offset(y: 5) }
                     .accessibilityHidden(true)
                 Spacer(minLength: 0)
-                if tab == .today, let header = syncHeader, let line = header.todayLine {
+                if tab == .today, trail == nil, let header = syncHeader, let line = header.todayLine {
                     SyncPulse(signal: signal(line), now: header.now(), compact: true, expanded: disclosure.expanded, toggle: togglePulse)
                         .accessibilityFocused($chipFocused)
                 }

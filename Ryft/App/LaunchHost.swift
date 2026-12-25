@@ -111,7 +111,11 @@ struct AppLaunchRoot: View {
                 .accessibilityHidden(true)
         } else if flags.designDirectionLatched {
             #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-SyncPulseReplay") {
+            if ProcessInfo.processInfo.arguments.contains("-TrailReplay") {
+                TrailReplay(interrupt: ProcessInfo.processInfo.arguments.contains("-TrailInterrupt"))
+            } else if ProcessInfo.processInfo.arguments.contains("-TrailStudio") {
+                TrailStudio(controls: !ProcessInfo.processInfo.arguments.contains("-TrailStill"))
+            } else if ProcessInfo.processInfo.arguments.contains("-SyncPulseReplay") {
                 SyncPulseReplay(interrupt: ProcessInfo.processInfo.arguments.contains("-SyncInterrupt"),
                                 companion: ProcessInfo.processInfo.arguments.contains("-SyncNewValues") ? .pli : nil)
             } else if ProcessInfo.processInfo.arguments.contains("-SyncPulseStudio") {

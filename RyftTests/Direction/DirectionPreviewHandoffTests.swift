@@ -68,6 +68,21 @@ struct DirectionPreviewHandoffTests {
         }
     }
 
+    @Test(arguments: CompanionKind.allCases)
+    func firstImportSelectionStaysWithTheFreshGrant(_ kind: CompanionKind) async throws {
+        let rig = try await signedOutRig()
+        let model = rig.screens.onboarding
+        model.updateDirectionPreview(Self.skipped, companion: kind)
+        let owner = try await signIn(rig)
+        #expect(model.trailEntry == nil)
+        try #require(await model.agree(directionFullScreen: true))
+        #expect(model.trailEntry?.owner == owner && model.trailEntry?.companion == kind)
+        model.markTrailPresented(owner)
+        #expect(model.trailEntry?.presented == true)
+        model.switchAccount(nil)
+        #expect(model.trailEntry == nil)
+    }
+
     // MARK: §B, the eligible new setup
 
     @Test func aNewSetupSavesTheGoalOnceAndNeverShowsTheGoalPage() async throws {
@@ -188,6 +203,7 @@ struct DirectionPreviewHandoffTests {
         let model = rig.screens.onboarding
         model.updateDirectionPreview(Self.strength)
         let owner = try await signIn(rig) { $0.goal = .health }
+        #expect(model.trailEntry == nil)
         // Dropped at the first /me, before any consent step could claim it.
         #expect(model.directionPreview == nil && model.directionGoalHandoff == nil && model.directionGoalProposal == nil)
         if !consented {

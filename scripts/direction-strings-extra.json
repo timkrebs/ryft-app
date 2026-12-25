@@ -5291,6 +5291,218 @@
     "pulse_record": {
       "en": "Latest record",
       "de": "Letzter Datensatz"
+    },
+    "trail_source": {
+      "en": "Apple Health",
+      "de": "Apple Health"
+    },
+    "trail_first": {
+      "en": "Your first sync",
+      "de": "Dein erster Sync"
+    },
+    "trail_welcome": {
+      "en": "Let’s go!",
+      "de": "Los geht’s!"
+    },
+    "trail_look": {
+      "en": "I’m looking back over 90 days.",
+      "de": "Ich schaue 90 Tage zurück."
+    },
+    "trail_neutral": {
+      "en": "Your last 90 days",
+      "de": "Deine letzten 90 Tage"
+    },
+    "trail_almost": {
+      "en": "Almost there.",
+      "de": "Fast geschafft."
+    },
+    "trail_calculating": {
+      "en": "Your daily scores are still being calculated.",
+      "de": "Deine Tageswerte werden noch berechnet."
+    },
+    "trail_rest": {
+      "en": "A short break.",
+      "de": "Kurze Pause."
+    },
+    "trail_connect": {
+      "en": "Waiting for a connection.",
+      "de": "Wir warten auf eine Verbindung."
+    },
+    "trail_ready": {
+      "en": "Ready!",
+      "de": "Bereit!"
+    },
+    "trail_day": {
+      "en": "Your first day with RYFT",
+      "de": "Dein erster Tag bei RYFT"
+    },
+    "trail_read": {
+      "en": "Read",
+      "de": "Lesen"
+    },
+    "trail_import": {
+      "en": "Import",
+      "de": "Importieren"
+    },
+    "trail_analyze": {
+      "en": "Analyze",
+      "de": "Auswerten"
+    },
+    "trail_reading": {
+      "en": "Reading Apple Health",
+      "de": "Apple Health lesen"
+    },
+    "trail_start": {
+      "en": "Starting",
+      "de": "Start"
+    },
+    "trail_running": {
+      "en": "In progress",
+      "de": "Läuft"
+    },
+    "trail_analysis": {
+      "en": "Analyzing",
+      "de": "Auswertung"
+    },
+    "trail_complete": {
+      "en": "Import complete",
+      "de": "Import abgeschlossen"
+    },
+    "trail_done": {
+      "en": "Done",
+      "de": "Fertig"
+    },
+    "trail_paused": {
+      "en": "Import paused",
+      "de": "Import pausiert"
+    },
+    "trail_error": {
+      "en": "Couldn’t import",
+      "de": "Import fehlgeschlagen"
+    },
+    "trail_failed": {
+      "en": "Please try again later.",
+      "de": "Bitte versuche es später erneut."
+    },
+    "trail_lock": {
+      "en": "Waiting for unlock",
+      "de": "Warte auf Entsperrung"
+    },
+    "trail_waiting": {
+      "en": "Waiting for data",
+      "de": "Warte auf Daten"
+    },
+    "trail_empty": {
+      "en": "No data imported",
+      "de": "Keine Daten übernommen"
+    },
+    "trail_check": {
+      "en": "Check your sources in Profile.",
+      "de": "Prüfe deine Quellen im Profil."
+    },
+    "trail_of": {
+      "en": "of 90",
+      "de": "von 90"
+    },
+    "trail_days": {
+      "en": "days with data",
+      "de": "Tagen mit Daten"
+    },
+    "trail_found": {
+      "en": "With data",
+      "de": "Mit Daten"
+    },
+    "trail_none": {
+      "en": "No data",
+      "de": "Ohne Daten"
+    },
+    "trail_open": {
+      "en": "Pending",
+      "de": "Offen"
+    },
+    "trail_summary": {
+      "en": "%1$lld checked · %2$lld without data · %3$lld pending",
+      "de": "%1$lld geprüft · %2$lld ohne Daten · %3$lld offen"
+    },
+    "trail_unverified": {
+      "en": "With data %1$lld · Pending %2$lld",
+      "de": "Mit Daten %1$lld · Offen %2$lld"
+    },
+    "trail_end": {
+      "en": "Checked %1$lld · Without data %2$lld",
+      "de": "Geprüft %1$lld · Ohne Daten %2$lld"
+    },
+    "trail_sleep": {
+      "en": "Nights",
+      "de": "Nächte"
+    },
+    "trail_train": {
+      "en": "Workouts",
+      "de": "Trainings"
+    },
+    "trail_heart": {
+      "en": "Heart rate readings",
+      "de": "Pulswerte"
+    },
+    "trail_sent": {
+      "en": "Workouts and heart rate readings count entries sent during import.",
+      "de": "Trainings und Pulswerte zählen beim Import gesendete Einträge."
+    },
+    "trail_continue": {
+      "en": "Continue to Today",
+      "de": "Weiter zu Heute"
+    },
+    "trail_view": {
+      "en": "View import",
+      "de": "Import ansehen"
+    },
+    "trail_finish": {
+      "en": "View my day",
+      "de": "Zu meinem Tagesüberblick"
+    },
+    "trail_hint": {
+      "en": "You can use RYFT while your data imports.",
+      "de": "Du kannst RYFT während des Imports nutzen."
+    },
+    "trail_return": {
+      "en": "You can view the import in Today.",
+      "de": "Du kannst den Import unter „Heute“ ansehen."
+    },
+    "trail_retry": {
+      "en": "Try again",
+      "de": "Erneut versuchen"
+    },
+    "trail_level": {
+      "en": "Level %lld",
+      "de": "Level %lld"
+    },
+    "trail_coverage": {
+      "en": "%lld of 90 days with data",
+      "de": "%lld von 90 Tagen mit Daten"
+    },
+    "trail_offline": {
+      "en": "Offline",
+      "de": "Offline"
+    },
+    "trail_pending": {
+      "en": "History imported. Daily scores are still being calculated.",
+      "de": "Dein Verlauf ist importiert. Die Tageswerte werden noch berechnet."
+    },
+    "trail_backfill": {
+      "en": "Importing history",
+      "de": "Verlauf importieren"
+    },
+    "trail_scoring": {
+      "en": "Calculating daily scores",
+      "de": "Tageswerte berechnen"
+    },
+    "trail_locked": {
+      "en": "Unlock your device to continue.",
+      "de": "Entsperre dein Gerät, um fortzufahren."
+    },
+    "trail_calibration": {
+      "en": "Your personal baseline is still being established.",
+      "de": "Deine persönliche Basis wird noch ermittelt."
     }
   }
 }
