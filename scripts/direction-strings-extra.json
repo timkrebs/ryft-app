@@ -5503,6 +5503,450 @@
     "trail_calibration": {
       "en": "Your personal baseline is still being established.",
       "de": "Deine persönliche Basis wird noch ermittelt."
+    },
+    "recap_import": {
+      "en": "Import · %lld/90 days",
+      "de": "Import · %lld/90 Tage"
+    },
+    "recap_intro": {
+      "en": "Welcome",
+      "de": "Einstieg"
+    },
+    "recap_analysis": {
+      "en": "Analysis",
+      "de": "Analyse"
+    },
+    "recap_ask": {
+      "en": "Ask %@",
+      "de": "%@ fragen"
+    },
+    "recap_questions": {
+      "en": "Questions",
+      "de": "Fragen"
+    },
+    "recap_welcome": {
+      "en": "Glad you’re here, %@!",
+      "de": "Schön, dass du da bist, %@!"
+    },
+    "recap_hello": {
+      "en": "Glad you’re here!",
+      "de": "Schön, dass du da bist!"
+    },
+    "recap_title": {
+      "en": "Your 90-day review",
+      "de": "Dein 90-Tage-Rückblick"
+    },
+    "recap_notice": {
+      "en": "Here’s what stands out when comparing your recorded days.",
+      "de": "Das fällt beim Vergleich deiner erfassten Tage auf."
+    },
+    "recap_start": {
+      "en": "View my results",
+      "de": "Meine Auswertung öffnen"
+    },
+    "recap_direct": {
+      "en": "Ask %@ directly",
+      "de": "%@ direkt fragen"
+    },
+    "recap_sleep": {
+      "en": "Sleep",
+      "de": "Schlaf"
+    },
+    "recap_workouts": {
+      "en": "Workouts",
+      "de": "Training"
+    },
+    "recap_steps": {
+      "en": "Steps",
+      "de": "Schritte"
+    },
+    "recap_compare": {
+      "en": "%@ · First and last 30 days",
+      "de": "%@ · Anfang und Ende"
+    },
+    "recap_days": {
+      "en": "Your 90 days",
+      "de": "Deine 90 Tage"
+    },
+    "recap_periods": {
+      "en": "Three periods compared · Apple Health",
+      "de": "Drei Zeiträume im Vergleich · Apple Health"
+    },
+    "recap_metric0": {
+      "en": "Sleep per night",
+      "de": "Schlaf pro Nacht"
+    },
+    "recap_metric1": {
+      "en": "Recorded workouts",
+      "de": "Erfasste Trainings"
+    },
+    "recap_metric2": {
+      "en": "Steps per day",
+      "de": "Schritte pro Tag"
+    },
+    "recap_avg": {
+      "en": "Average",
+      "de": "Durchschnitt"
+    },
+    "recap_total": {
+      "en": "Total",
+      "de": "Gesamt"
+    },
+    "recap_period": {
+      "en": "Days %1$lld–%2$lld",
+      "de": "Tag %1$lld–%2$lld"
+    },
+    "recap_time": {
+      "en": "%1$lld h %2$@ min",
+      "de": "%1$lld h %2$@ min"
+    },
+    "recap_unit0": {
+      "en": "%@ min per night",
+      "de": "%@ Minuten pro Nacht"
+    },
+    "recap_unit1": {
+      "en": "%@ workouts",
+      "de": "%@ Trainings"
+    },
+    "recap_unit2": {
+      "en": "%@ steps per day",
+      "de": "%@ Schritte pro Tag"
+    },
+    "recap_nights": {
+      "en": "Nights",
+      "de": "Nächte"
+    },
+    "recap_training": {
+      "en": "Workouts",
+      "de": "Trainings"
+    },
+    "recap_pulse": {
+      "en": "Heart rate readings",
+      "de": "Pulswerte"
+    },
+    "recap_count0": {
+      "en": "%lld nights",
+      "de": "%lld Nächte"
+    },
+    "recap_count1": {
+      "en": "%lld days with import data",
+      "de": "%lld Tage mit Importdaten"
+    },
+    "recap_count2": {
+      "en": "%lld days",
+      "de": "%lld Tage"
+    },
+    "recap_single0": {
+      "en": "1 night",
+      "de": "1 Nacht"
+    },
+    "recap_single1": {
+      "en": "1 day with import data",
+      "de": "1 Tag mit Importdaten"
+    },
+    "recap_single2": {
+      "en": "1 day",
+      "de": "1 Tag"
+    },
+    "recap_one0": {
+      "en": "%@ min per night",
+      "de": "%@ Minute pro Nacht"
+    },
+    "recap_one1": {
+      "en": "%@ workout",
+      "de": "%@ Training"
+    },
+    "recap_one2": {
+      "en": "%@ step per day",
+      "de": "%@ Schritt pro Tag"
+    },
+    "recap_equal": {
+      "en": "Unchanged",
+      "de": "Unverändert"
+    },
+    "recap_missing": {
+      "en": "No comparison available",
+      "de": "Kein Vergleich möglich"
+    },
+    "recap_base": {
+      "en": "Starting value · Change to the last period",
+      "de": "Ausgangswert · Änderung bis zum letzten Abschnitt"
+    },
+    "recap_diff": {
+      "en": "Change from the first period",
+      "de": "Änderung zum ersten Abschnitt"
+    },
+    "recap_sparse": {
+      "en": "Limited sample. Only recorded days are included.",
+      "de": "Kleine Stichprobe. Nur erfasste Tage fließen ein."
+    },
+    "recap_talk": {
+      "en": "Talk to %@ about this",
+      "de": "Mit %@ darüber sprechen"
+    },
+    "recap_chat": {
+      "en": "Talking with %@",
+      "de": "Im Gespräch mit %@"
+    },
+    "recap_neutral": {
+      "en": "Questions about your review",
+      "de": "Fragen zur Auswertung"
+    },
+    "recap_q0": {
+      "en": "How reliable is this comparison?",
+      "de": "Wie verlässlich ist der Vergleich?"
+    },
+    "recap_q1": {
+      "en": "What does the count tell me?",
+      "de": "Was sagt die Anzahl aus?"
+    },
+    "recap_q2": {
+      "en": "Do days without measurements count?",
+      "de": "Zählen Tage ohne Messung mit?"
+    },
+    "recap_calc": {
+      "en": "How did you calculate the overall value?",
+      "de": "Wie kommst du auf den Gesamtwert?"
+    },
+    "recap_idea": {
+      "en": "What could I try this week?",
+      "de": "Was könnte ich diese Woche ausprobieren?"
+    },
+    "recap_a0": {
+      "en": "Only recorded nights count. Missing nights can affect the comparison. Duration alone does not measure sleep quality.",
+      "de": "Nur erfasste Nächte zählen. Lücken können den Vergleich beeinflussen. Die Dauer allein beschreibt keine Schlafqualität."
+    },
+    "recap_a1": {
+      "en": "Each visible workout counts once, even on the same day. The count does not measure intensity, duration or strain.",
+      "de": "Jedes sichtbare Training zählt einmal, auch am selben Tag. Die Zahl sagt nichts über Intensität, Dauer oder Belastung aus."
+    },
+    "recap_a2": {
+      "en": "Only measured days count, including measured zeros. Missing days do not imply inactivity.",
+      "de": "Nur gemessene Tage zählen, auch bei gemessener Null. Fehlende Tage bedeuten keine Inaktivität."
+    },
+    "recap_math0": {
+      "en": "%1$@ minutes across %2$lld nights yield %3$@ per night. Each night has the same weight.",
+      "de": "%1$@ Minuten geteilt durch %2$lld Nächte ergeben %3$@ pro Nacht. Jede Nacht zählt gleich."
+    },
+    "recap_math2": {
+      "en": "%1$@ steps divided by %2$lld recorded days give %3$@ per day.",
+      "de": "%1$@ Schritte geteilt durch %2$lld erfasste Tage ergeben %3$@ pro Tag."
+    },
+    "recap_math1": {
+      "en": "Visible workouts by start date, counted once each",
+      "de": "Sichtbare Trainings nach Startdatum, jeweils einmal gezählt"
+    },
+    "recap_basis": {
+      "en": "Your data",
+      "de": "Deine Datenbasis"
+    },
+    "recap_order": {
+      "en": "Latest date at top left. Lime marks days with data. Day 1 in the analysis is the oldest, day 90 the newest.",
+      "de": "Letzter Tag oben links. Lime zeigt Tage mit Daten. Tag 1 der Analyse ist der älteste, Tag 90 der jüngste."
+    },
+    "recap_method": {
+      "en": "How it works",
+      "de": "So rechne ich"
+    },
+    "recap_explain": {
+      "en": "I compare each later period with the first 30 days. Each measured day counts individually. Import totals and usable samples may differ.",
+      "de": "Ich vergleiche jeden späteren Abschnitt mit den ersten 30 Tagen. Jeder erfasste Tag zählt einzeln. Importzähler und auswertbare Messungen können abweichen."
+    },
+    "recap_counts": {
+      "en": "Import totals",
+      "de": "Importzähler"
+    },
+    "recap_choose": {
+      "en": "Choose a weekly focus",
+      "de": "Wochenfokus wählen"
+    },
+    "recap_suggest": {
+      "en": "Choose a matching focus",
+      "de": "Passenden Fokus wählen"
+    },
+    "recap_fit": {
+      "en": "What fits into your week?",
+      "de": "Was passt in deine Woche?"
+    },
+    "recap_next": {
+      "en": "Your next 7 days",
+      "de": "Deine nächsten 7 Tage"
+    },
+    "recap_pick": {
+      "en": "Choose a focus for Today.",
+      "de": "Wähle einen Fokus für deinen Homescreen."
+    },
+    "recap_goal0": {
+      "en": "Wind down",
+      "de": "Abends abschalten"
+    },
+    "recap_goal1": {
+      "en": "Plan workouts",
+      "de": "Training einplanen"
+    },
+    "recap_goal2": {
+      "en": "Go for a walk",
+      "de": "Eine Runde rausgehen"
+    },
+    "recap_task0": {
+      "en": "On three evenings, put your phone away 15 minutes before bed.",
+      "de": "An drei Abenden 15 Minuten vor dem Schlafengehen das Handy weglegen."
+    },
+    "recap_task1": {
+      "en": "Reserve time in your calendar for two workouts.",
+      "de": "Für zwei Einheiten feste Termine im Kalender reservieren."
+    },
+    "recap_task2": {
+      "en": "On three days, walk for ten minutes after lunch.",
+      "de": "An drei Tagen nach dem Mittagessen zehn Minuten spazieren gehen."
+    },
+    "recap_set": {
+      "en": "Set my focus",
+      "de": "Fokus übernehmen"
+    },
+    "recap_preview": {
+      "en": "You can explore these ideas. Saving a weekly focus isn’t available yet.",
+      "de": "Du kannst die Ideen ausprobieren. Das Speichern des Wochenfokus ist noch nicht verfügbar."
+    },
+    "recap_error": {
+      "en": "Couldn’t save. Your selection is still here.",
+      "de": "Speichern fehlgeschlagen. Deine Auswahl bleibt erhalten."
+    },
+    "recap_back": {
+      "en": "Back",
+      "de": "Zurück"
+    },
+    "recap_backAnalysis": {
+      "en": "Back to analysis",
+      "de": "Zurück zur Analyse"
+    },
+    "recap_today": {
+      "en": "Today",
+      "de": "Heute"
+    },
+    "recap_mine": {
+      "en": "My focus",
+      "de": "Mein Fokus"
+    },
+    "recap_change": {
+      "en": "Change",
+      "de": "Ändern"
+    },
+    "recap_week": {
+      "en": "7 days",
+      "de": "7 Tage"
+    },
+    "recap_progress0": {
+      "en": "0 of 3 evenings",
+      "de": "0 von 3 Abenden"
+    },
+    "recap_progress1": {
+      "en": "0 of 2 planned workouts",
+      "de": "0 von 2 geplanten Einheiten"
+    },
+    "recap_progress2": {
+      "en": "0 of 3 walks",
+      "de": "0 von 3 Spaziergängen"
+    },
+    "recap_recovery": {
+      "en": "Recovery",
+      "de": "Erholung"
+    },
+    "recap_strain": {
+      "en": "Strain",
+      "de": "Belastung"
+    },
+    "recap_reread": {
+      "en": "View review",
+      "de": "Rückblick ansehen"
+    },
+    "recap_open": {
+      "en": "View my 90 days",
+      "de": "Meine 90 Tage ansehen"
+    },
+    "recap_ready": {
+      "en": "Your review is ready",
+      "de": "Dein Rückblick ist bereit"
+    },
+    "recap_empty": {
+      "en": "No measurements available for this period.",
+      "de": "Für diesen Zeitraum liegen keine Messwerte vor."
+    },
+    "recap_offline": {
+      "en": "Last available data · %@",
+      "de": "Letzter verfügbarer Stand · %@"
+    },
+    "recap_check": {
+      "en": "Check your data source",
+      "de": "Datenquelle prüfen"
+    },
+    "recap_failed": {
+      "en": "This series could not be loaded.",
+      "de": "Diese Reihe konnte nicht geladen werden."
+    },
+    "recap_wait": {
+      "en": "Loading your review",
+      "de": "Rückblick wird geladen"
+    },
+    "recap_close": {
+      "en": "Continue to Today",
+      "de": "Weiter zu Heute"
+    },
+    "recap_personal": {
+      "en": "Your personal start",
+      "de": "Dein persönlicher Start"
+    },
+    "recap_line0": {
+      "en": "Your average sleep was %1$@ per night (%2$@).",
+      "de": "Du hast im Schnitt %1$@ pro Nacht geschlafen (%2$@)."
+    },
+    "recap_line1": {
+      "en": "You recorded %@ workouts in this period.",
+      "de": "Du hast in diesem Zeitraum %@ Trainings aufgezeichnet."
+    },
+    "recap_line2": {
+      "en": "You averaged %1$@ steps per day (%2$@).",
+      "de": "Du bist im Schnitt %1$@ Schritte pro Tag gegangen (%2$@)."
+    },
+    "recap_singleWorkout": {
+      "en": "You recorded one workout in this period.",
+      "de": "Du hast in diesem Zeitraum ein Training aufgezeichnet."
+    },
+    "recap_oneNight": {
+      "en": "%@ minutes for one recorded night.",
+      "de": "%@ Minuten für eine erfasste Nacht."
+    },
+    "recap_oneDay": {
+      "en": "%@ steps on one recorded day.",
+      "de": "%@ Schritte an einem erfassten Tag."
+    },
+    "recap_context": {
+      "en": "First 30 days",
+      "de": "Erste 30 Tage"
+    },
+    "recap_ending": {
+      "en": "Final 30 days",
+      "de": "Letzte 30 Tage"
+    },
+    "recap_compareGap": {
+      "en": "No comparison for the selected period.",
+      "de": "Für diesen Abschnitt ist kein Vergleich möglich."
+    },
+    "recap_heroFocus": {
+      "en": "Your first focus",
+      "de": "Dein erster Fokus"
+    },
+    "recap_heroToday": {
+      "en": "Your first day with RYFT",
+      "de": "Dein erster Tag bei RYFT"
+    },
+    "recap_amount": {
+      "en": "%lld of 90 days",
+      "de": "%lld von 90 Tagen"
+    },
+    "recap_coverage": {
+      "en": "Import days with data",
+      "de": "Importtage mit Daten"
     }
   }
 }
