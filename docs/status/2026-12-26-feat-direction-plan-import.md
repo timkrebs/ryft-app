@@ -8,7 +8,7 @@ Branch feat/direction-plan-import
 - Added a user-selected account-bound draft checkpoint in the existing Train store. Reopening offers continuation without launching a request. Sensitive files stay out of the checkpoint.
 - Four contextual purchase previews use one presentation and retain the editor underneath. Each displays its proposal separately. The live adapter uses PlusStore and returns no released feature for any of the four actions. The preview has no StoreKit transactions.
 - Compared simulator captures against both local HTML references. The prototype checks passed, including 27 templates and four sets of purchase, cancellation and free paths. Debug entry uses -RyftDirection 1 -DirectionPlanStudio and optional -PlanPlus or -PlanScene generate, review, replace or adapt.
-- Xcode debug simulator build, make lint, 439 cases in 25 targeted suites, 9 UI tests on iOS 27.3. Nine existing StoreKit session tests passed separately on the integrated main commit 5443e442. No manual target or capability edits.
+- Xcode debug simulator build, make lint, 440 cases in 25 targeted suites, 9 UI tests on iOS 27.3. Nine existing StoreKit session tests passed separately on the integrated main commit 5443e442. No manual target or capability edits.
 - Evidence by case in docs/work/2026-12-26-plan-import/Planimport.csv and Kaufmomente.csv. The simulator recordings and comparison are retained outside Git.
 
 ## Open

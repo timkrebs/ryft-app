@@ -92,8 +92,18 @@ extension WeekStudio {
     func checkpoint(_ editingRow: WeekRow? = nil) -> Bool {
         guard inputs.current() else { return false }
         if inputs.preview { return true }
-        let value = WeekCheckpoint(week: week, goal: goal, gear: gear, chosen: chosen,
+        var value = WeekCheckpoint(week: week, goal: goal, gear: gear, chosen: chosen,
                                    selected: selected, missed: missed, page: path.last?.rawValue ?? "", editing: editingRow)
+        if let table, path.last == .columns || (path.isEmpty && week.rows.isEmpty) {
+            do {
+                value = try value.reviewing(table, previous: mapped, locale: locale, fallback: t("fallback"),
+                                            title: t("title"), match: inputs.match)
+            } catch {
+                if path.isEmpty { path.append(.columns) }
+                self.error = table.valid ? "remap" : "mapping"
+                return false
+            }
+        }
         guard inputs.checkpoint?(value) == true else { error = "checkpoint"; return false }
         return true
     }

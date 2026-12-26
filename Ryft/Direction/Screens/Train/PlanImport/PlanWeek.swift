@@ -184,3 +184,21 @@ struct WeekInputs {
     var preview = false
     var plus = false
 }
+
+extension WeekCheckpoint {
+    /// Keep only the interpreted fields. A changed mapping must not overwrite edits without the editor's remap prompt.
+    func reviewing(_ table: PlanCSV, previous: [Int]?, locale: Locale, fallback: String, title: String,
+                   match: (String, String) -> (WeekMove?, UUID?)) throws -> Self {
+        guard table.valid else { throw PlanCSV.Failure.mapping }
+        var result = week
+        if previous != table.columns {
+            guard week.rows.isEmpty else { throw PlanCSV.Failure.mapping }
+            result = try PlanWeek.mapped(table, locale: locale, fallback: fallback, match: match)
+            result.name = title
+        }
+        guard !result.rows.isEmpty else { throw PlanCSV.Failure.mapping }
+        let day = result.days.contains(selected) ? selected : result.days.first ?? ""
+        return Self(week: result, goal: goal, gear: gear, chosen: chosen, selected: day, missed: missed,
+                    page: "review", editing: nil)
+    }
+}

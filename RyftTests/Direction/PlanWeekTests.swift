@@ -122,4 +122,26 @@ struct PlanWeekTests {
         let changed = WeekIntent(session: UUID(), draft: intent.draft, revision: 1, action: .generate)
         #expect(WeekIntent.take(&pending, current: changed, authorized: true) == nil && pending == nil)
     }
+    @Test func keepAtMappingRestoresInterpretedRowsOnly() throws {
+        let inputs = WeekInputs.fixture(plus: false, locale: locale)
+        var table = try parse("Tag;Name;Count;Ignore\nMo;Bankdrücken;4;Private cell")
+        let empty = WeekCheckpoint(week: PlanWeek(), goal: 0, gear: 0, chosen: [0, 2], selected: "",
+                                   missed: "", page: "columns", editing: nil)
+        func keep(_ state: WeekCheckpoint, previous: [Int]?) throws -> WeekCheckpoint {
+            try state.reviewing(table, previous: previous, locale: locale, fallback: "A", title: "Test", match: inputs.match)
+        }
+        #expect(throws: PlanCSV.Failure.self) { try keep(empty, previous: nil) }
+        table.columns = [0, 1, 2, -1, -1]
+        let kept = try keep(empty, previous: nil)
+        let store = TrainStore(inMemory: true)
+        #expect(store.saveWeekDraft(kept, account: "owner", at: .now))
+        let restored = try #require(store.weekDraft(WeekCheckpoint.self, account: "owner"))
+        #expect(restored.page == "review" && restored.selected == "Montag")
+        #expect(restored.week.rows.first?.sets == "4")
+        #expect(restored.week.rows.first?.move?.name == "Bankdrücken")
+        #expect(try !String(decoding: JSONEncoder().encode(restored), as: UTF8.self).contains("Private cell"))
+        let existing = try keep(restored, previous: table.columns)
+        #expect(existing.week.rows == restored.week.rows)
+        #expect(throws: PlanCSV.Failure.self) { try keep(restored, previous: nil) }
+    }
 }

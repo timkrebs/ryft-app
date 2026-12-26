@@ -2,16 +2,16 @@
 1;CSV;Beispielplan;6 eindeutige Namen und 3 offene Positionen in Demo;Lokal geprüft;PlanWeekTests.sample und templateAndBrokenRows mit den drei mitgelieferten Inhalten. Die Zuordnung verwendet die Beispielbibliothek.
 2;CSV;Vorlage;6 erkannte Positionen an 3 Tagen;Lokal geprüft;PlanWeekTests.sample und templateAndBrokenRows mit den drei mitgelieferten Inhalten. Die Zuordnung verwendet die Beispielbibliothek.
 3;CSV;Prueffaelle;4 offene Fälle mit korrigierbaren Hinweisen;Lokal geprüft;PlanWeekTests.sample und templateAndBrokenRows mit den drei mitgelieferten Inhalten. Die Zuordnung verwendet die Beispielbibliothek.
-4;CSV;Komma Semikolon Tab;Korrekte Spalten inklusive zitierter Kommas;Lokal geprüft;PlanWeekTests.quoted und mappingAndLimits. Keine Auswertung von Zellen als Code.
-5;CSV;Unicode und BOM;Umlaute und Sonderzeichen erhalten;Lokal geprüft;PlanWeekTests.quoted und mappingAndLimits. Keine Auswertung von Zellen als Code.
-6;CSV;Defekte Anführungszeichen;Keine stillschweigende Verschiebung;Lokal geprüft;PlanWeekTests.quoted und mappingAndLimits. Keine Auswertung von Zellen als Code.
-7;CSV;Keine Übungsspalte;Weiter gesperrt mit Erklärung;Lokal geprüft;PlanWeekTests.quoted und mappingAndLimits. Keine Auswertung von Zellen als Code.
-8;CSV;Spalte doppelt verwendet;Konflikt vor Übernahme anzeigen;Lokal geprüft;PlanWeekTests.quoted und mappingAndLimits. Keine Auswertung von Zellen als Code.
-9;CSV;Optionale Spalten fehlen;Standards vor Übernahme sichtbar;Lokal geprüft;PlanWeekTests.quoted und mappingAndLimits. Keine Auswertung von Zellen als Code.
-10;CSV;Wert leer oder ungültig;Offener Fall statt stiller Ersetzung;Lokal geprüft;PlanWeekTests.quoted und mappingAndLimits. Keine Auswertung von Zellen als Code.
+4;CSV;Komma Semikolon Tab;Korrekte Spalten inklusive zitierter Kommas;Lokal geprüft;PlanWeekTests.quoted, keepAtMappingRestoresInterpretedRowsOnly und mappingAndLimits. Keine Auswertung von Zellen als Code.
+5;CSV;Unicode und BOM;Umlaute und Sonderzeichen erhalten;Lokal geprüft;PlanWeekTests.quoted, keepAtMappingRestoresInterpretedRowsOnly und mappingAndLimits. Keine Auswertung von Zellen als Code.
+6;CSV;Defekte Anführungszeichen;Keine stillschweigende Verschiebung;Lokal geprüft;PlanWeekTests.quoted, keepAtMappingRestoresInterpretedRowsOnly und mappingAndLimits. Keine Auswertung von Zellen als Code.
+7;CSV;Keine Übungsspalte;Weiter gesperrt mit Erklärung;Lokal geprüft;PlanWeekTests.quoted, keepAtMappingRestoresInterpretedRowsOnly und mappingAndLimits. Keine Auswertung von Zellen als Code.
+8;CSV;Spalte doppelt verwendet;Konflikt vor Übernahme anzeigen;Lokal geprüft;PlanWeekTests.quoted, keepAtMappingRestoresInterpretedRowsOnly und mappingAndLimits. Keine Auswertung von Zellen als Code.
+9;CSV;Optionale Spalten fehlen;Standards vor Übernahme sichtbar;Lokal geprüft;PlanWeekTests.quoted, keepAtMappingRestoresInterpretedRowsOnly und mappingAndLimits. Keine Auswertung von Zellen als Code.
+10;CSV;Wert leer oder ungültig;Offener Fall statt stiller Ersetzung;Lokal geprüft;PlanWeekTests.quoted, keepAtMappingRestoresInterpretedRowsOnly und mappingAndLimits. Keine Auswertung von Zellen als Code.
 11;CSV;Übergroße oder leere Datei;Kontrollierter Fehler ohne Entwurfsverlust;Teilweise;PlanWeekTests.mappingAndLimits und ImportFileAccessTests. Kein iCloud-Gerätetest.
 12;CSV;Abbruch Dateiauswahl;Kein neuer Plan;Code geprüft;Dateidialog schreibt nur nach erfolgreicher Auswahl. Systemdialog auf Gerät ausstehend.
-13;CSV;Formel oder Anweisung in Zelle;Nur Text, keine Aktion;Lokal geprüft;PlanWeekTests.quoted und mappingAndLimits. Keine Auswertung von Zellen als Code.
+13;CSV;Formel oder Anweisung in Zelle;Nur Text, keine Aktion;Lokal geprüft;PlanWeekTests.quoted, keepAtMappingRestoresInterpretedRowsOnly und mappingAndLimits. Keine Auswertung von Zellen als Code.
 14;RYFT;Rudern;Mehrere Kandidaten, keine ungefragte Zuordnung;Lokal geprüft;PlanWeekTests.sample und PlanWeekUITests.testFreeCSV. Unklare Namen bleiben offen.
 15;RYFT;Schulterdrüken;Lokaler Tippfehlervorschlag ohne Paywall;Lokal geprüft;PlanWeekTests.sample und PlanWeekUITests.testFreeCSV. Unklare Namen bleiben offen.
 16;RYFT;Kabelzug Spezial;Eigene Übung inklusive Typ und Lastart möglich;Teilweise;WeekEdit.create und DirectionLivePlanWeek.save. Eigene Übungen mit stabiler ID. Bibliotheks-POST nicht mit Live-Konto geprüft.
