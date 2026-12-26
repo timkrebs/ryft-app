@@ -97,7 +97,7 @@ struct DirectionToday: View {
                         briefing(states)
                     } else if noNight == nil {
                         liveBriefing
-                    } else if !data.briefingSubtitle.isEmpty {
+                    } else {
                         morningBriefing
                     }
                     // 116:494 has no calibrating or date line: Today shows today only (round 4). Calibration is the state
@@ -129,6 +129,7 @@ struct DirectionToday: View {
                         .directionScoreRoute(Self.strainRoute, id: "direction.today.strain")
                 }
                 .d3Group(1)
+                DirectionTodayWeek().d3Group(2)
                 Group {
                     sleep
                     if states != nil || data.focus != nil { focus }
@@ -157,7 +158,7 @@ struct DirectionToday: View {
                                icon: .sun, tint: DirectionColor.carbon, tile: DirectionDetailMetrics.sunTile,
                                action: { open(.morningCheckIn) })
                 .accessibilityIdentifier("direction.today.checkin")
-        } else if !data.briefingSubtitle.isEmpty {
+        } else {
             morningBriefing
         }
     }
@@ -222,10 +223,9 @@ struct DirectionToday: View {
     }
 
     private var standardBriefing: some View {
-        DirectionBannerRow(DirectionDetailFormat.text("morning_briefing"), subtitle: data.briefingSubtitle,
-                           tint: DirectionColor.strain, tile: DirectionQuickAddMetrics.warmTile, action: { open(.recoveryDetail) }) {
-            DirectionGlyph.sunrise.frame(width: DirectionControlMetrics.circleIcon, height: DirectionControlMetrics.circleIcon)
-        }.accessibilityIdentifier("direction.today.briefing")
+        TodayPanorama(calendar: calendar, subtitle: data.briefingSubtitle, visible: isVisible && !backdrop) {
+            open(.recoveryDetail)
+        }
     }
 
     private var selectedFocus: DirectionTodayFocus? {

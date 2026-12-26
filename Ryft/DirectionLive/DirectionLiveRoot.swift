@@ -217,6 +217,9 @@ private struct DirectionLiveShell: View {
         let trail = DirectionLiveTrail.presentation(state: state, screens: screens, inputs: inputs, online: connectivity.isOnline,
                                                     owner: owner, line: rawLine)
         let content = shell
+            .environment(\.todayFirstName, profileInput.data.firstName)
+            .environment(\.todayAgenda, trainAdapter.isCurrent && screens.myDay.isEnabled
+                ? TodayAgenda(source: trainAdapter.activitySource, canAdd: screens.myDay.canAdd(on: reads.day)) : nil)
             .environment(\.directionFuelAccess, fuelAccess)
             #if DEBUG
             .environment(\.companionDay, CompanionDayContext(

@@ -80,6 +80,9 @@ extension DirectionLiveTrain {
     private func activityStatus(_ item: MyDayItem, running: Bool, waiting: Bool) -> String? {
         if running { return String(localized: "In progress", locale: locale) }
         if case .failed = item.upload { return String(localized: "Last sync failed", locale: locale) }
+        if case .pending(.notAvailableYet) = item.upload {
+            return DirectionDetailFormat.text("agenda_local", locale: locale)
+        }
         if case .pending = item.upload { return String(localized: "Waiting to sync", locale: locale) }
         if waiting { return String(localized: "Waiting to sync", locale: locale) }
         if item.strain == .pending { return String(localized: "Strain pending", locale: locale) }
@@ -96,6 +99,10 @@ extension DirectionLiveTrain {
         let pace = icon == .run ? ActivityFormat.pace(movingSec: item.duration, distanceM: item.distanceM, locale: locale) : nil
         let detail = [time, duration ?? missing, effort, pace, status].compactMap { $0 }.joined(separator: " · ")
         var row = DirectionTrainActivity(id: item.id, title: item.title, detail: detail, icon: icon, strength: strength)
+        row.startTime = time
+        row.durationText = duration
+        let origins = item.sources.map(\.title)
+        row.activityState = (origins + [status].compactMap { $0 }).joined(separator: " · ")
         if let distance = item.distanceM, distance > 0, distance.isFinite {
             row.measurement = Fmt.distance(meters: distance, locale: locale)
         }

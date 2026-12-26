@@ -1,0 +1,95 @@
+import SwiftUI
+
+extension EnvironmentValues {
+    @Entry var todayFirstName: String?
+}
+
+/// The decorative figure has no account progression. A selected companion owns its own briefing instead.
+struct TodayPanorama: View {
+    let calendar: Calendar
+    let subtitle: String
+    let visible: Bool
+    var showDetail: (() -> Void)?
+
+    @Environment(\.todayFirstName) private var name
+
+    @Environment(\.directionSyncHeader) private var header
+    @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.locale) private var locale
+    @State private var onScreen = false
+    @State private var start = Date.now
+    @State private var reaction: Date?
+    private var motion = DirectionLoadingMotion()
+
+    private func period(_ hour: Int) -> (String, CompanionPose) {
+        switch hour {
+        case 5..<11: ("agenda_morning", .morning)
+        case 11..<17: ("agenda_afternoon", .movement)
+        case 17..<22: ("agenda_evening", .review)
+        default: ("agenda_night", .night)
+        }
+    }
+
+    var body: some View {
+        let paused = motion.paused || !visible || !onScreen
+        let now = header?.now() ?? Date.now
+        let (key, pose) = period(calendar.component(.hour, from: now))
+        let stacked = type.isAccessibilitySize
+        let greeting = DirectionDetailFormat.text(key, locale: locale)
+        let title = name.flatMap { $0.isEmpty ? nil : greeting + ", " + $0 } ?? greeting
+        VStack(alignment: .leading, spacing: 6) {
+            Text(now.formatted(Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+                .weekday(.wide).day().month(.wide))).directionText(.captionMedium)
+            Text(title).directionText(.titleSection)
+            if pose == .night {
+                Text(DirectionDetailFormat.text("agenda_rest", locale: locale)).directionText(.captionMedium)
+            } else if !subtitle.isEmpty {
+                Text(subtitle).directionText(.captionMedium)
+            }
+        }
+        .foregroundStyle(DirectionColor.carbon)
+        .padding(DirectionSpacing.cardPadding)
+        .padding(.trailing, stacked ? 0 : 118)
+        .padding(.bottom, stacked ? 138 : 20)
+        .frame(maxWidth: .infinity, minHeight: 172, alignment: .leading)
+        .background {
+            TimelineView(AnimationTimelineSchedule(minimumInterval: 1.0 / 30, paused: paused)) { tick in
+                let seconds = paused ? 2 : max(0, tick.date.timeIntervalSince(start))
+                let elapsed = reaction.map { tick.date.timeIntervalSince($0) } ?? 10
+                let cheering = !paused && elapsed < 1.5
+                ZStack(alignment: .bottomTrailing) {
+                    GeometryReader { proxy in
+                        DawnPanorama(seconds: seconds, quiet: paused)
+                            .frame(height: max(proxy.size.height, proxy.size.width * 360 / 380))
+                            .frame(height: proxy.size.height, alignment: .center)
+                    }
+                        .overlay(DirectionColor.carbon.opacity(pose == .night ? 0.45 : 0))
+                    LinearGradient(colors: [DirectionColor.pure, DirectionColor.pure.opacity(0.82), DirectionColor.pure.opacity(0)],
+                                   startPoint: stacked ? .top : .leading, endPoint: stacked ? .bottom : .trailing)
+                    CompanionPanoramaFigure(kind: .pli, level: 1, pose: cheering ? .celebrate : pose,
+                                            seconds: cheering ? max(0, elapsed) : seconds)
+                        .frame(width: 160, height: 150).padding(.bottom, 4).padding(.trailing, -8)
+                }
+            }.allowsHitTesting(false)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: DirectionRadius.card))
+        .contentShape(Rectangle())
+        .onTapGesture { showDetail?() }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(showDetail == nil ? [] : .isButton)
+        .accessibilityAction { showDetail?() }
+        .accessibilityIdentifier("direction.today.briefing")
+        .overlay(alignment: .bottomTrailing) {
+            if !paused {
+                Button { reaction = .now } label: {
+                    Color.clear.frame(width: 114, height: 132).contentShape(Rectangle())
+                }.accessibilityLabel(DirectionDetailFormat.text("agenda_pli", locale: locale))
+            }
+        }
+        .onScrollVisibilityChange(threshold: 0.05) { onScreen = $0 }
+    }
+}
+
+#Preview("Today panorama") {
+    ScrollView { TodayPanorama(calendar: .current, subtitle: "", visible: true) }.preferredColorScheme(.light)
+}

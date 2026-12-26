@@ -68,7 +68,9 @@ struct DirectionMeasurementPages {
         if !data.hasTracker, let noDevice = data.noDevice {
             DirectionTabPage(.today, day: read.day, calendar: read.calendar) {
                 status(.today)
+                TodayPanorama(calendar: read.calendar, subtitle: "", visible: isVisible)
                 DirectionNoDeviceToday(live: noDevice)
+                DirectionTodayWeek()
             }
         } else if data.hasTracker, let today = data.day?.today, today.hasMeasurements || today.noNight != nil || data.noNight != nil {
             DirectionToday(data: today, calendar: read.calendar, readStatus: status(.today), showsEffort: data.showsEffort,

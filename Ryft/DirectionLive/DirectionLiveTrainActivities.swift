@@ -10,7 +10,13 @@ extension DirectionLiveTrain {
     func activityBrowser(entries: [DirectionTrainEntry], list: ActivityListState,
                          catalog: ((String, String?, Bool) -> DirectionActivityData?)?,
                          choose: @escaping (String, Bool) -> Void, retry: @escaping () -> Void) -> DirectionTrainBrowser {
-        let source = DirectionTrainBrowserSource(
+        let source = activitySource
+        return DirectionTrainBrowser(source: source, entries: browserRows(entries), showsToday: list.showsToday,
+                                     unavailable: list.unavailable, loading: list.loading, catalog: catalog, choose: choose, retry: retry)
+    }
+
+    var activitySource: DirectionTrainBrowserSource {
+        DirectionTrainBrowserSource(
             calendar: reads.calendar, historyDays: historyDays, isCurrent: { isCurrent },
             online: { online && reads.state.hasDataSource }, includesActivities: { strain.showsMyDayList },
             rows: { date in browserRows(activityEntries(on: date)) },
@@ -18,8 +24,6 @@ extension DirectionLiveTrain {
             history: Text("History"), activities: Text("Activities"), date: Text("Date"),
             empty: Text("No workouts recorded on this day."), offline: Text("Offline")
         )
-        return DirectionTrainBrowser(source: source, entries: browserRows(entries), showsToday: list.showsToday,
-                                     unavailable: list.unavailable, loading: list.loading, catalog: catalog, choose: choose, retry: retry)
     }
 
     func browserRows(_ entries: [DirectionTrainEntry]) -> [DirectionTrainBrowserRow] {

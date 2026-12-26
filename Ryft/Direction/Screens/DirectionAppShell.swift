@@ -505,6 +505,12 @@ private struct DirectionTabShell: View {
         }
         .environment(\.healthDetailDate, tab == .health ? healthFocusDay : nil)
         .environment(\.directionScoreActivities, train?.data.scoreActivities ?? [])
+        .environment(\.todayActions, TodayActions(log: {
+            guard active == .today, sheet == nil, cover == nil, pendingCover == nil, train != nil else { return }
+            logsActivity = true
+            presentCover(.selectActivity)
+        }, resume: runningWorkout == nil ? train?.resume : nil, meal: fuelAccess?.meals == true ? { openFuel(.entry) } : nil,
+           water: fuelAccess?.water == true ? { openFuel(.water) } : nil))
         .environment(\.directionOpen) { open($0, from: tab) }
     }
 
