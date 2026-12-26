@@ -24,3 +24,7 @@ Branch `feat/first-import` on `feat/sync-wave` (PR #298, 1f7f1def).
 ## Blocked on owner
 
 - On iPhone, exercise fresh setup, skipped source, locked protected data, background delivery, offline retry, relaunch, account change and the next day’s sync. Check anchor continuity with real HealthKit data.
+
+## Review follow-up
+
+- Preserve retry, lock and offline states during the final refresh. Resolve scoring across all 90 local days with newer ledger entries taking priority. 106 tests in six suites passed.

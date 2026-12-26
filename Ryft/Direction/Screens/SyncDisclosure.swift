@@ -6,6 +6,7 @@ struct SyncDisclosure {
     private(set) var manual = false
     private(set) var interrupted = false
     private(set) var completion: Date?
+    private var unseenFailure = false
     private(set) var last: DirectionSyncLine.Kind?
 
     mutating func toggle() {
@@ -26,12 +27,19 @@ struct SyncDisclosure {
             if completion != nil || (success && !manual) { expanded = false }
             completion = nil
             if !running {
-                if kind != last { interrupted = kind == .offline && wasRunning }
+                if kind != last {
+                    interrupted = kind == .offline && wasRunning
+                    unseenFailure = kind == .offline || kind == .error
+                }
                 last = kind
             }
             return
         }
-        guard kind != last else { return }
+        defer { unseenFailure = false }
+        guard kind != last else {
+            if unseenFailure { expanded = true }
+            return
+        }
         defer { last = kind }
         completion = nil
         interrupted = kind == .offline && wasRunning

@@ -8,6 +8,8 @@ enum DirectionLiveTrail {
         var working = false
         var pending = false
         var calibrating = false
+        var pendingDays: Set<String> = []
+        var ledger: [String: ScoringWord] = [:]
     }
 
     static func snapshot(engine: SyncEngineState, facts: Facts, now: Date, calendar: Calendar,
@@ -24,14 +26,19 @@ enum DirectionLiveTrail {
         let progressed = engine.recentDone || engine.phase == .backfill || !covered.isEmpty || engine.backlogBytes > 0
         let step = engine.backfillDone ? 2 : progressed ? 1 : 0
         let phase: TrailSnapshot.Phase
-        if engine.backfillDone {
-            if facts.pending { phase = .analyzing } else { phase = days.contains { $0.status == .filled } ? .complete : .empty }
-        } else if facts.waitingForUnlock {
+        // The routine banner has a shorter freshness horizon. Use the actual 90 local dates here.
+        let scoring = facts.pending || days.contains { day in
+            if let word = facts.ledger[day.id] { return word.kind == .pending }
+            return facts.pendingDays.contains(day.id)
+        }
+        if facts.waitingForUnlock {
             phase = .locked
         } else if !facts.online {
             phase = .offline
         } else if facts.failed && !facts.working {
             phase = .failed
+        } else if engine.backfillDone {
+            if scoring { phase = .analyzing } else { phase = days.contains { $0.status == .filled } ? .complete : .empty }
         } else if progressed && facts.working {
             phase = .importing
         } else if facts.working {
@@ -70,8 +77,9 @@ enum DirectionLiveTrail {
         if case .tabs(.calibrating) = inputs.scenario { calibrating = true } else { calibrating = false }
         let facts = Facts(online: online, waitingForUnlock: sync.waitingForUnlock,
                           failed: line?.kind == .error || sync.phase == .failed || engine.lastError != nil,
-                          working: working, pending: inputs.todayPending == .scoring || line?.kind == .scoresPending || sync.phase == .awaitingScores,
-                          calibrating: calibrating)
+                          working: working, pending: inputs.todayPending == .scoring || line?.kind == .scoresPending ||
+                              sync.phase == .awaitingScores || sync.phase == .refreshing,
+                          calibrating: calibrating, pendingDays: Set(state.syncStatus?.pendingDays ?? []), ledger: sync.scoringLedger)
         let model = snapshot(engine: engine, facts: facts, now: env.clock.now(), calendar: state.pickerDayBoundary.phoneCalendar,
                              companion: fresh ? entry?.companion : nil)
         return TrailPresentation(model: model, automatic: fresh && entry?.presented == false, syncing: sync.isSyncing, received: {
