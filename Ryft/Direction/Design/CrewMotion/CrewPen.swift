@@ -5,13 +5,21 @@ import SwiftUI
 final class CrewPen {
     static let ink = DirectionColor.crewInk
     static let lime = DirectionColor.crewLime
-    let k = ink
+    var k: Color { ascent ? DirectionColor.ascentInk : Self.ink }
+    let ascent: Bool
     let l = lime
     let w = DirectionColor.pure
     var context: GraphicsContext
     private var stack: [GraphicsContext] = []
 
-    init(_ context: GraphicsContext) { self.context = context }
+    init(_ context: GraphicsContext, ascent: Bool = false) {
+        self.context = context
+        self.ascent = ascent
+    }
+
+    func style(_ width: Double) -> StrokeStyle {
+        StrokeStyle(lineWidth: width, lineCap: ascent ? .butt : .round, lineJoin: ascent ? .miter : .round)
+    }
     func save() { stack.append(context) }
     func restore() { if let parent = stack.popLast() { context = parent } }
     func clip(_ svg: String) { context.clip(to: path(svg)) }
@@ -28,7 +36,7 @@ final class CrewPen {
     private func paint(_ shape: Path, _ fill: Color?, _ stroke: Color?, _ width: Double) {
         if let fill { context.fill(shape, with: .color(fill)) }
         if let stroke {
-            context.stroke(shape, with: .color(stroke), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+            context.stroke(shape, with: .color(stroke == Self.ink ? k : stroke), style: style(width))
         }
     }
 

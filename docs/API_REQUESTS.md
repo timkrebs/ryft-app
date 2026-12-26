@@ -153,6 +153,13 @@ no public companion rollout decision, companion profile, synchronized XP, unlock
 or companion notification budget. Only the learning example is available before login. Account progress remains DEBUG-only. Nothing here
 defines a route, wire key, grant or approved reward schedule.
 
+- **Level changes (25 December).** Platform PR #480 proposes a preference only.
+  It cannot authorize XP, levels or a celebration. Confirm the previous and current
+  level, version, account, selected companion and stable event identity together.
+  Distinguish an initial restore from a fresh award and from a correction. A retry or
+  local replay must not write progress. Define how to coalesce pending changes across
+  devices and how a revoked grant invalidates them. Until then only the explicitly
+  labeled onboarding exercise, local demo and preview may demonstrate a transition.
 - **Motion (25 December).** Rechecked the platform main contract. No companion
   profile or unlock event is defined. The renderer needs no new endpoint for poses,
   local time or spontaneous gestures. Before showing a real evolution, confirm a

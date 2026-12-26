@@ -50,7 +50,7 @@ struct CrewPli {
         clock = frame.phase.truncatingRemainder(dividingBy: 6)
         angle = 2 * .pi * (clock / 6)
         step = angle * 8
-        calm = sin(angle * 2)
+        calm = pen.ascent ? sin(angle) : sin(angle * 2)
         pulse = sin(angle * 2 - 0.5)
         breathing = sin(angle + 0.27 * sin(angle) + 0.25)
         if jack {

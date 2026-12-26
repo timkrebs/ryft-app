@@ -40,6 +40,9 @@ final class DirectionWeekPreviewUITests: XCTestCase {
             XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 8), .completed, points.label)
         }
         waitForPoints("500")
+        let replay = app.buttons[task].firstMatch
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: replay)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 8), .completed)
         try shot("success")
         tap(task)
         waitForPoints("490")

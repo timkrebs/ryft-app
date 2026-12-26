@@ -60,6 +60,8 @@ struct DawnLessonScene: View {
     let label: String?
     let height: CGFloat
     var exercise: DawnXPExercise?
+    var preview: CrewAscent?
+    @State private var playback = AscentClock()
 
     @Environment(\.directionPageVisible) private var visible
     @Environment(\.scenePhase) private var scene
@@ -67,6 +69,8 @@ struct DawnLessonScene: View {
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     @State private var onScreen = true
     private var motion = DirectionInteractionMotion()
+
+    @Environment(\.locale) private var locale
 
     private func pose(_ kind: CompanionKind) -> CompanionPose {
         if (exercise == nil && label != nil) || level == 10 { return .celebrate }
@@ -88,20 +92,28 @@ struct DawnLessonScene: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if let kind {
                     let size = height * (exercise == nil ? (level == 1 ? 0.72 : 0.88) : 0.98)
-                    let still = exercise?.level == 10
-                    let scene = CrewScene(kind: kind, level: level, pose: pose(kind))
-                    CompanionPanoramaFigure(kind: kind, level: level, pose: scene.pose,
-                                            seconds: (still || reduceMotion) ? 1.3 : time * scene.speed)
-                        .frame(width: size, height: size * 112 / 122)
-                        .scaleEffect(exercise?.scale ?? 1)
-                        .opacity(exercise?.opacity ?? 1)
+                    if let exercise, exercise != .ready, let change = CrewAscent(kind, from: 9, to: 10) {
+                        CrewEvolution(change: change, phase: exercise.phase).frame(height: size)
+                    } else if let preview {
+                        AscentPlayback(change: preview, clock: $playback, quiet: reduceMotion) { phase in
+                            CrewEvolution(change: preview, phase: phase).frame(height: size)
+                        }
+                    } else {
+                        let scene = CrewScene(kind: kind, level: level, pose: pose(kind))
+                        CompanionPanoramaFigure(kind: kind, level: level, pose: scene.pose,
+                                                seconds: reduceMotion ? 1.3 : time * scene.speed)
+                            .frame(width: size, height: size * 112 / 122)
+                    }
                 }
             }
         }
         .frame(height: height)
         .overlay(alignment: .topLeading) {
             if let label {
-                Text(String(label)).directionText(.captionStrong)
+                let caption = preview.map {
+                    DirectionDetailFormat.text("dawn_xp_level", locale: locale, $0.kind.name, $0.level(at: reduceMotion ? 1 : playback.phase))
+                } ?? label
+                Text(String(caption)).directionText(.captionStrong)
                     .foregroundStyle(DirectionColor.scoreSurface)
                     .padding(.horizontal, 10).padding(.vertical, 6)
                     .background(DirectionColor.pure.opacity(0.78), in: Capsule())

@@ -105,7 +105,7 @@ extension CrewPli {
         c.at(x, y, 0, size) { c.p("M0 -6Q0 -1 5 0Q0 1 0 6Q-1 1 -5 0Q-1 -1 0 -6Z", l, k, 1.6) }
     }
 
-    private func drawTorso() {
+    func drawTorso(showFace: Bool = true) {
         if q == 4 && !resting && !write { scarf() }
         let outline = Self.outlines[q]
         c.p(outline, w, k, 3.1)
@@ -124,6 +124,7 @@ extension CrewPli {
             if q == 4 { splash(-47, -17 + sin(angle * 2 + 0.6) * 2, 0.9, 0.51) }
         }
         c.mark(-15, 19, -0.06, q == 0 ? 0.74 : 0.95)
+        guard showFace else { return }
         c.at(8 - 6 * gaze + 2 * think, 1 + 3 * look - 4 * think - 1.6 * gaze + nod, 0) { face() }
     }
 
@@ -173,7 +174,7 @@ extension CrewPli {
         }
         c.at(2, -8, 0) {
             c.context.fill(path, with: .color(l))
-            c.context.stroke(path, with: .color(k), style: StrokeStyle(lineWidth: 2.7, lineCap: .round, lineJoin: .round))
+            c.context.stroke(path, with: .color(k), style: c.style(2.7))
         }
     }
 }
