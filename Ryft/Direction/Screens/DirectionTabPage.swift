@@ -16,6 +16,18 @@ extension View {
 
 /// The three journal roots share this layout in the scroll view and behind the glass.
 struct DirectionTabPage<Content: View>: View {
+    @Environment(\.reviewLink) private var review
+    @Environment(\.trailLink) private var trail
+    @State private var disclosure = SyncDisclosure()
+    @State private var atTop = true
+    @State private var settling: Date?
+    @AccessibilityFocusState private var chipFocused: Bool
+    @Environment(\.directionPageVisible) private var visible
+    @Environment(\.directionDetailBackdrop) private var backdrop
+    @Environment(\.directionLaunchCovered) private var covered
+    @Environment(\.scenePhase) private var scene
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    private var motion = DirectionLoadingMotion()
     private let status: DirectionSyncStatus?
     @Environment(\.trainingWeekOpen) private var showWeek
     @Environment(\.healthNavigation) private var navigation
@@ -62,23 +74,90 @@ struct DirectionTabPage<Content: View>: View {
                     DirectionProfileAvatar()
                 }.padding(.vertical, 9)
             } else { header }
-            if tab != .fuel {
+            if tab == .today, let trail {
+                if trail.visible {
+                    if trail.model.complete, let review {
+                        ReviewInvitation(link: review)
+                    } else {
+                        TrailCompact(link: trail)
+                    }
+                }
+            } else if tab == .today, let syncHeader {
+                pulseSlot(syncHeader)
+            } else if tab != .fuel {
                 DirectionSyncBannerSlot(fallback: catchUp)
                     .accessibilityHidden(tab == .health && navigation?.active == false)
             }
+            if tab == .today, trail == nil, let review { ReviewInvitation(link: review) }
             content
         }
         .foregroundStyle(DirectionColor.carbon)
         .padding(.horizontal, DirectionSpacing.cardPadding)
     }
 
+    private var reduceMotion: Bool { motion.paused }
+    private var active: Bool { visible && !backdrop && !covered && scene == .active }
+
+    private func signal(_ line: DirectionSyncLine) -> SyncSignal {
+        SyncSignal(line: line, phase: syncHeader?.phase, interrupted: disclosure.interrupted)
+    }
+
+    private func togglePulse() {
+        disclosure.toggle()
+        if !disclosure.expanded && voiceOver { chipFocused = true }
+    }
+
+    private func pulseSlot(_ header: DirectionSyncHeader) -> some View {
+        let line = header.todayLine
+        let shown = disclosure.expanded && line != nil
+        let close = active && !voiceOver ? disclosure.completion : nil
+        return SyncFold(fraction: shown ? 1 : 0) {
+            if let line {
+                SyncPulse(signal: signal(line), now: header.now(), expanded: shown, settling: settling, toggle: togglePulse,
+                          retry: header.canRetry ? header.retry : nil)
+                    .padding(.bottom, 12)
+                    .opacity(shown ? 1 : 0)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.30), value: shown)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .clipped()
+        .allowsHitTesting(shown)
+        .accessibilityHidden(!shown)
+        .animation(reduceMotion ? nil : .timingCurve(0.22, 0.85, 0.30, 1, duration: 0.48), value: shown)
+        .onChange(of: PulseInput(kind: line?.kind, active: active && atTop), initial: true) { _, input in
+            disclosure.receive(input.kind, visible: input.active, now: .now, claim: header.claimPulse)
+            settling = motion.paused ? nil : disclosure.completion
+        }
+        .task(id: settling) {
+            guard let start = settling else { return }
+            try? await Task.sleep(for: .milliseconds(700))
+            if !Task.isCancelled && settling == start { settling = nil }
+        }
+        .task(id: close) {
+            guard let close else { return }
+            try? await Task.sleep(for: .milliseconds(2400))
+            if !Task.isCancelled { disclosure.close(close) }
+        }
+    }
+
+    private struct PulseInput: Equatable {
+        let kind: DirectionSyncLine.Kind?
+        let active: Bool
+    }
+
     private var header: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                DirectionWordmarkView()
+                DirectionWordmarkView(width: tab == .today ? 74 : 54.57)
+                    .modifier(D3HeaderInk(today: tab == .today))
                     .overlay(alignment: .bottomLeading) { DirectionPullStroke().offset(y: 5) }
                     .accessibilityHidden(true)
-                Spacer()
+                Spacer(minLength: 0)
+                if tab == .today, trail == nil, let header = syncHeader, let line = header.todayLine {
+                    SyncPulse(signal: signal(line), now: header.now(), compact: true, expanded: disclosure.expanded, toggle: togglePulse)
+                        .accessibilityFocused($chipFocused)
+                }
                 DirectionProfileAvatar()
             }
             .padding(.trailing, DirectionTodayMetrics.avatarInset)
@@ -107,6 +186,7 @@ struct DirectionTabPage<Content: View>: View {
         }
         .padding(.leading, DirectionTodayMetrics.titleInset)
         .frame(minHeight: DirectionTodayMetrics.headerHeight, alignment: .topLeading)
+        .onScrollVisibilityChange(threshold: 0.92) { atTop = $0 }
     }
 }
 

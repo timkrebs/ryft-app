@@ -83,7 +83,7 @@ struct DirectionLiveSignIn: View {
 
     private func arm() {
         guard attempt.path.last == .signup else { return }
-        screens?.onboarding.updateDirectionPreview(attempt.answer)
+        screens?.onboarding.updateDirectionPreview(attempt.answer, companion: attempt.kind)
         screens?.onboarding.confirmDirectionPreview()
     }
 

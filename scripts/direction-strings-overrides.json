@@ -101,11 +101,11 @@
   "arrives_on_garmin_schedule": {
     "de": {
       "before": "Daten kommen im Rhythmus von Garmin an.",
-      "after": "Wann neue Daten ankommen, hängt von Garmin ab."
+      "after": "Noch keine bestätigte Übernahme. „Jetzt synchronisieren“ kann keine Garmin-Daten anfordern."
     },
     "en": {
       "before": "Data arrives on Garmin’s schedule.",
-      "after": "Garmin determines when new data arrives."
+      "after": "No import confirmed yet. Sync now can’t request data from Garmin."
     }
   },
   "asks_the_platform_to_rescore_your_history": {

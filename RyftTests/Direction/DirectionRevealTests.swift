@@ -3,109 +3,137 @@ import Testing
 @testable import Ryft
 
 struct DirectionRevealTests {
-    @Test func canonicalPathAndMorph() throws {
-        let letters = DirectionRevealGeometry.letters
-        #expect(letters.count == 4)
-        func elements(_ path: Path) -> [Path.Element] {
-            var result: [Path.Element] = []
-            path.forEach { result.append($0) }
-            return result
-        }
-        let canonical = DirectionWordmark().path(in: CGRect(x: 9, y: 15, width: 284, height: 67))
-        #expect(letters.flatMap(elements) == elements(canonical))
-        #expect(letters.map { $0.boundingRect.minX } == [9, 93, 143, 221])
-        #expect(letters[0].boundingRect.maxX == 88)
-        let r = elements(canonical).prefix(through: try #require(elements(canonical).firstIndex(of: .closeSubpath)))
-        #expect(elements(DirectionRevealGeometry.morph(1, spin: 0)) == Array(r))
+    private let size = CGSize(width: 390, height: 844)
+    private let target = CGRect(x: 21, y: 79, width: 72, height: 16)
 
-        let ring = elements(DirectionRevealGeometry.morph(0, spin: 0))
-        let angles = [110, 180, 270, 337, 403, 470, 470, 410, 375, 351, 326, 270, 187, 110].map { Double($0) * .pi / 180 }
-        try #require(ring.count == angles.count + 1)
-        #expect(ring.last == .closeSubpath)
-        func check(_ point: CGPoint, angle: Double, radius: Double, tangent: Double = 0) {
-            // In the local radial/tangent basis each handle is on the tangent to the circle at its endpoint.
-            let x = point.x - 48
-            let y = point.y - 48.5
-            #expect(abs(x * cos(angle) + y * sin(angle) - radius) < 0.001)
-            #expect(abs(y * cos(angle) - x * sin(angle) - tangent) < 0.001)
+    @Test func realMillisecondsDriveOneHalfSpeedTimeline() {
+        #expect(D3Timeline.durationMS == 4400)
+        #expect(D3Timeline.flightStartMS == 2740 && D3Timeline.flightMS == 1660)
+        #expect(D3Timeline(ms: -10) == D3Timeline(ms: 0))
+        #expect(D3Timeline(ms: .nan) == D3Timeline(ms: 0))
+        #expect(D3Timeline(ms: 4500) == D3Timeline(ms: 4400))
+        let initial = D3Timeline(ms: 0).initialR()
+        #expect(initial.centerX == 195 && initial.width == 108)
+        #expect(D3Timeline(ms: 120).initialR().width == 108)
+        let middle = D3Timeline(ms: 660).initialR()
+        #expect(abs(middle.centerX - (195 - 95 * 128.0 / 263)) < 0.0001)
+        #expect(D3Timeline(ms: 1100).gather == 0)
+        #expect(D3Timeline(ms: 1775).mark(in: size, target: target).width == 268)
+        #expect(D3Timeline(ms: 2450).gather == 1)
+        #expect(D3Timeline(ms: 2740).flight == 0)
+        #expect(D3Timeline(ms: 3570).flight == 0.5)
+        let midway = D3Timeline(ms: 3570).mark(in: size, target: target)
+        #expect(midway.center == CGPoint(x: 149, y: 254.5) && midway.width == 164)
+        #expect(D3Timeline(ms: 4400).flight == 1)
+    }
+
+    @Test func staggerAndEchoPairs() {
+        for index in 1...3 {
+            let start = [404.0, 512, 620][index - 1]
+            let initial = D3Timeline(ms: start).glyph(index)
+            #expect(initial.opacity == 0 && initial.localY == (index == 2 ? -306 : 306))
+            let half = D3Timeline(ms: start + 425).glyph(index)
+            #expect(half.opacity == 0.5 && abs(half.localY) == 153)
+            let end = D3Timeline(ms: start + 850).glyph(index)
+            #expect(end.opacity == 1 && end.localY == 0)
         }
-        for (index, angle) in angles.enumerated() {
-            let radius = index > 5 ? 18.0 : 34.0
-            switch (index, ring[index]) {
-            case (0, .move(let point)), (6, .line(let point)):
-                check(point, angle: angle, radius: radius)
-            case (1...5, .curve(let point, let first, let second)), (7...13, .curve(let point, let first, let second)):
-                let previous = angles[index - 1]
-                let handle = 4 * radius / 3 * tan((angle - previous) / 4)
-                check(point, angle: angle, radius: radius)
-                check(first, angle: previous, radius: radius, tangent: handle)
-                check(second, angle: angle, radius: radius, tangent: -handle)
-            default: Issue.record("Unexpected ring element at index \(index)")
+        let visible = D3Timeline(ms: 1280)
+        for i in 1...5 {
+            let above = visible.echo(i, below: false)
+            let below = visible.echo(i, below: true)
+            #expect(above.dx == -below.dx && above.dy == -below.dy)
+            #expect(above.opacity == below.opacity && above.opacity > 0)
+            #expect(above.width == Double(257 + i * 14))
+            #expect(above.line == (i == 1 ? 2.45 : 1.55))
+            let end = Double(2474 - (i - 1) * 136)
+            #expect(D3Timeline(ms: 190).echo(i, below: true).opacity == 0)
+            #expect(D3Timeline(ms: end - 1).echo(i, below: true).opacity > 0)
+            #expect(D3Timeline(ms: end).echo(i, below: true).opacity == 0)
+        }
+    }
+
+    @Test func contentEntryIsIndependentOfTheTarget() {
+        #expect(D3Timeline(ms: 3160).coverOpacity == 1)
+        #expect(D3Timeline(ms: 4240).coverOpacity == 0)
+        #expect(D3Timeline(ms: 3200).homeOpacity == 0)
+        #expect(D3Timeline(ms: 4180).homeOpacity == 1)
+        for i in 0...2 {
+            let start = Double(3300 + i * 148)
+            let from = D3Timeline(ms: start).group(i)
+            let to = D3Timeline(ms: start + 800).group(i)
+            #expect(from.opacity == 0 && from.dy == 27)
+            #expect(to.opacity == 1 && to.dy == 0)
+        }
+    }
+
+    @Test(arguments: [CGSize(width: 440, height: 956), CGSize(width: 375, height: 667), CGSize(width: 852, height: 393)])
+    func startScalesButTheMeasuredTargetDoesNot(size: CGSize) {
+        let scale = min(size.width / 390, size.height / 844)
+        let final = D3Timeline(ms: 4400)
+        let centred = CGPoint(x: size.width / 2, y: size.height / 2)
+        for missing in [nil, CGRect.zero, CGRect.null] {
+            let mark = final.mark(in: size, target: missing)
+            #expect(mark.center == centred && mark.width == 256 * scale)
+        }
+        for width in [54.57, 65.0, 80.0] {
+            let measured = CGRect(x: 21, y: 77, width: width, height: 19)
+            let landing = final.mark(in: size, target: measured)
+            #expect(landing.width == width && landing.center == CGPoint(x: measured.midX, y: measured.midY))
+        }
+    }
+
+    #if DEBUG
+    @MainActor private func pixels(_ view: some View, scale: CGFloat = 1) throws -> DirectionPixels {
+        let renderer = ImageRenderer(content: view.frame(width: size.width, height: size.height).background(D3LogoCanvas.warmWhite))
+        renderer.scale = scale
+        let image = try #require(renderer.uiImage)
+        return try #require(DirectionPixels(image))
+    }
+
+    @MainActor @Test func blackLegAndOpenCounterDuringAssembly() throws {
+        for ms in [0.0, 640, 1280, 1470, 2474] {
+            let canvas = D3LogoCanvas(timeline: D3Timeline(ms: ms), target: target)
+            let frame = try pixels(canvas)
+            func sample(_ x: Int, _ y: Int) -> UInt32 {
+                let point = CGPoint(x: x, y: y).applying(canvas.initialRTransform(scale: 1))
+                return frame.hex(x: Int(195 + point.x), y: Int(422 + point.y))
             }
-        }
-    }
-
-    @Test(arguments: [CGSize(width: 430, height: 932), CGSize(width: 393, height: 852), CGSize(width: 852, height: 393)])
-    func finishedGlyphsMatchTheScaledWordmark(size: CGSize) throws {
-        let unit = min(size.width, size.height) / 430
-        let box = CGRect(x: size.width / 2 - 142 * unit, y: size.height * 0.492 - 33.5 * unit, width: 284 * unit, height: 67 * unit)
-        let expected = DirectionRevealGeometry.glyphs(in: DirectionWordmark().path(in: box))
-        try #require(expected.count == 4)
-        for elapsed in [0.8, 0.99, 1.18, 1.65] {
-            let frame = DirectionRevealFrame(elapsed: elapsed, reduced: false)
-            for (index, glyph) in DirectionRevealGeometry.letters.enumerated() {
-                let actual = glyph.applying(frame.wordTransform(glyph: index)).applying(frame.canvasTransform(size: size)).boundingRect
-                let target = expected[index].boundingRect
-                #expect(abs(actual.minX - target.minX) < 0.001 && abs(actual.maxX - target.maxX) < 0.001)
-                #expect(abs(actual.minY - target.minY) < 0.001 && abs(actual.maxY - target.maxY) < 0.001)
+            #expect(sample(16, 29) == 0x101114)
+            #expect(sample(56, 54) == 0x101114)
+            if ms == 0 {
+                #expect(sample(38, 20) == 0xFAFAF7)
+                #expect(frame.hex(x: 300, y: 422) == 0xFAFAF7)
             }
-        }
-    }
-
-    @Test func cloudFirstAndNoOverlappingSplashTile() {
-        let start = DirectionRevealFrame(elapsed: 0, reduced: false)
-        #expect(start.arcOpacity == 0 && start.entrance == 0)
-        let rings = DirectionRevealFrame(elapsed: 0.15, reduced: false)
-        #expect(rings.arcOpacity > 0 && rings.fold == 0)
-        for reduced in [true, false] {
-            let frame = DirectionRevealFrame(elapsed: 1, reduced: reduced)
-            for i in 0...100 {
-                let fade = frame.opacities(exit: Double(i) / 100, overSplash: true)
-                #expect(fade.word == 0 || fade.ground == 1)
+            if ms == 1470 {
+                // Top of F remains lime while the middle crossbar has turned black.
+                #expect(frame.hex(x: 220, y: 399) == 0xD3FA36)
+                #expect(frame.hex(x: 220, y: 422) == 0x101114)
             }
-            let halfway = frame.opacities(exit: 0.5, overSplash: false)
-            #expect(halfway.word == 0.5 && halfway.ground == 0.5)
+            if ms == 2474 { #expect(frame.hex(x: 220, y: 399) == 0x101114) }
         }
     }
 
-    @Test func unfoldingUsesSmoothstepAndTheLastStrokeSettlesBeforeExit() {
-        typealias Motion = DirectionMotion.Reveal
-        #expect(Motion.timeScale == 2 && abs((Motion.minimum + Motion.exit) * Motion.timeScale - 2.96) < 0.00001)
-        #expect(abs(Motion.fold(0.425) - 0.5) < 0.00001)
-        #expect(abs(Motion.spread(0.4825) - 0.15625) < 0.00001)
-        for index in 0..<3 {
-            let start = 0.45 + Double(index) * 0.065
-            #expect(Motion.letter(index, at: start) < 0.00001)
-            #expect(abs(Motion.letter(index, at: start + 0.11) - 0.5) < 0.00001)
-            #expect(Motion.letter(index, at: start + 0.22) > 0.99999)
-        }
-        for glyph in 0..<4 {
-            let path = DirectionRevealGeometry.letters[glyph]
-            let target = path.applying(DirectionRevealFrame(elapsed: 1.18, reduced: false).wordTransform(glyph: glyph))
-            for time in [0.7999, 0.8, 0.99, 1.1799] {
-                let frame = DirectionRevealFrame(elapsed: time, reduced: false)
-                let bounds = path.applying(frame.wordTransform(glyph: glyph)).boundingRect
-                #expect(abs(bounds.minX - target.boundingRect.minX) < 0.001 && abs(bounds.maxY - target.boundingRect.maxY) < 0.001)
+    @MainActor @Test func landingAndHeaderInkAgreeWithinOnePhysicalPixel() throws {
+        let header = DirectionWordmarkView()
+        let centre = CGPoint(x: 48.5, y: 82)
+        let rect = CGRect(x: centre.x - header.size.width / 2, y: centre.y - header.size.height / 2,
+                          width: header.size.width, height: header.size.height)
+        let landing = try pixels(D3LogoCanvas(timeline: D3Timeline(ms: 4400), target: rect), scale: 3)
+        let next = try pixels(header.position(centre), scale: 3)
+        func inkBounds(_ frame: DirectionPixels) throws -> CGRect {
+            var bounds = CGRect.null
+            for y in 210..<280 {
+                for x in 30..<265 where frame.hex(x: x, y: y) < 0x808080 {
+                    bounds = bounds.union(CGRect(x: x, y: y, width: 1, height: 1))
+                }
             }
+            try #require(!bounds.isNull)
+            return bounds
         }
+        let before = try inkBounds(landing)
+        let after = try inkBounds(next)
+        #expect(abs(before.minX - after.minX) <= 1 && abs(before.minY - after.minY) <= 1)
+        #expect(abs(before.maxX - after.maxX) <= 1 && abs(before.maxY - after.maxY) <= 1)
     }
-
-    @Test func staggerFinishesBeforeTheHoldAndReducedIsAlwaysStill() {
-        let mid = DirectionRevealFrame(elapsed: 0.62, reduced: false)
-        #expect(mid.letter(0) > mid.letter(1) && mid.letter(1) > mid.letter(2))
-        for frame in [DirectionRevealFrame(elapsed: 0.8, reduced: false), DirectionRevealFrame(elapsed: 0.01, reduced: true)] {
-            #expect(frame.fold == 1 && frame.spread == 1 && frame.arcOpacity == 0)
-            #expect((0..<3).map(frame.letter) == [1, 1, 1])
-        }
-    }
+    #endif
 }

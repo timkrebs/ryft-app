@@ -192,6 +192,28 @@ final class OnboardingCoordinator {
     /// stored, logged or sent as they are (docs/work/2026-12-23-direction-week/design.md §A). They pass from signed out
     /// into the one account that signs in next; every other account change, the tabs and Demo data end them.
     private(set) var directionPreview: DirectionPreviewChoice?
+    /// Only presentation crosses the sign-in boundary. No import results or persona are persisted.
+    struct TrailEntry {
+        let owner: AccountBinding
+        let companion: CompanionKind?
+        var presented = false
+    }
+
+    private var trailCandidate: CompanionKind?
+    private(set) var trailEntry: TrailEntry?
+
+    func markTrailPresented(_ owner: AccountBinding) {
+        guard owner.isCurrent(in: env) else { return }
+        // An interrupted session resumes in compact mode, without guessing the original companion.
+        if trailEntry == nil { trailEntry = TrailEntry(owner: owner, companion: nil) }
+        guard trailEntry?.owner == owner, trailEntry?.presented == false else { return }
+        trailEntry?.presented = true
+    }
+
+    func finishTrail(_ owner: AccountBinding) {
+        if trailEntry?.owner == owner { trailEntry = nil }
+    }
+
     /// The session that signed in with the choice pending (nil→B). A, B, then A again is another session.
     private var previewAccount: AccountBinding?
     @ObservationIgnored private var previewConfirmation: Int?
@@ -697,6 +719,9 @@ final class OnboardingCoordinator {
         guard !env.isDemo, !firstRunDone, let account = env.auth.accountID else { return }
         // An offline or failed first /me can fall through to the tabs. Keep the run open for its next answer.
         if env.flags.designDirectionLatched, phase == .ready, user == nil { return }
+        if !env.settings.healthIntroDone || env.settings.healthIntroDeclined || choseNoDirectionWearable {
+            trailEntry = nil
+        }
         firstRunDone = true
         firstRunReturnPath = []
         wearDraft = nil
@@ -1412,6 +1437,7 @@ final class OnboardingCoordinator {
     /// From no account (the launch's first check, a sign-in) it stays: a link opened at launch is the launch account's,
     /// and one that arrived signed out waits in `DeepLinkRouter.pending` until after this switch.
     func switchAccount(_ account: String?) {
+        trailEntry = nil
         directionAboutYouDraft = nil
         // The preview's choice crosses one boundary only: from signed out into the account that signs in next (nil→B).
         let keepsPreview = self.account == nil && account != nil && previewAccount == nil && directionPreview != nil
@@ -2284,9 +2310,10 @@ extension OnboardingCoordinator {
 extension OnboardingCoordinator {
     /// The sign-in view's answers and stage. Only a signed-out person has a pending choice: refused once there is an
     /// account here, while one is leaving, and in Demo data.
-    func updateDirectionPreview(_ choice: DirectionPreviewChoice) {
+    func updateDirectionPreview(_ choice: DirectionPreviewChoice, companion: CompanionKind? = nil) {
         guard account == nil, previewAccount == nil, !env.auth.isSignedIn, !env.auth.isLeaving, !env.isDemo else { return }
         if directionPreview == nil { confirmDirectionPreview() }
+        trailCandidate = companion
         if directionPreview != choice { directionPreview = choice }
     }
 
@@ -2298,6 +2325,7 @@ extension OnboardingCoordinator {
 
     /// "I have an account", and every way the choice ends: it goes with its account and its handoff.
     func discardDirectionPreview() {
+        trailCandidate = nil
         goalHandoffDeadline?.cancel()
         goalHandoffDeadline = nil
         previewConfirmation = nil
@@ -2361,7 +2389,14 @@ extension OnboardingCoordinator {
     private func adoptDirectionPreviewIfEligible(owner: AccountBinding, final: Bool = false) {
         guard case .claimed(let claimed)? = directionGoalHandoff else { return }
         guard let choice = directionPreview, claimed == owner else { return discardDirectionPreview() }
-        switch DirectionGoalHandoff.decide(goalHandoffFacts(choice, claimed: true)) {
+        let facts = goalHandoffFacts(choice, claimed: true)
+        let decision = DirectionGoalHandoff.decide(facts)
+        // The illustration belongs to this new setup only. It never writes a profile or imports XP.
+        if facts.claimed && facts.owns && facts.firstRun && !facts.demo && facts.userKnown &&
+            !facts.accountHint && !facts.profileTraces && !facts.goalSet && !facts.deferredLocally {
+            trailEntry = TrailEntry(owner: owner, companion: trailCandidate)
+        }
+        switch decision {
         case .wait:
             guard final else { return }
             if choice.goal != nil { directionGoalHandoff = .proposed(owner) } else { discardDirectionPreview() }

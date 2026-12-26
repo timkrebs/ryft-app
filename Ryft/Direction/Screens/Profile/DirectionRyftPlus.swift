@@ -24,7 +24,7 @@ struct DirectionRyftPlus: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         intro
-                        features.padding(.top, metrics.plusFeatureGap)
+                        if !profile.data.features.isEmpty { features.padding(.top, metrics.plusFeatureGap) }
                         if comingSoon {
                             DirectionComingSoonTag().accessibilityIdentifier("direction.plus.comingSoon")
                                 .padding(.top, metrics.planTop)

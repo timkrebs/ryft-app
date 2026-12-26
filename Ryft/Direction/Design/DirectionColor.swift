@@ -27,6 +27,7 @@ enum DirectionColorToken: String, CaseIterable {
 }
 
 enum DirectionColor {
+    static let d3Ink = color(hex: 0x101114)
     static let ascentInk = color(hex: 0x101113)
     static let ascentRing = color(hex: 0x95B812)
     static let crewInk = color(hex: 0x090A0B)
@@ -112,4 +113,13 @@ extension DirectionColor {
     static let fuelLunch = color(hex: 0xE8FBB5)
     static let fuelDinner = color(hex: 0xFFEBCF)
     static let fuelSnack = color(hex: 0xFFE1D8)
+}
+
+extension DirectionColor {
+    static let pulsePanel = color(hex: 0x141518)
+    static let pulseLabel = color(hex: 0xC6C7CB)
+    static let pulseLime = color(hex: 0xD3FB35)
+    static let pulseRest = color(hex: 0x515356)
+    static let pulsePeak = color(hex: 0xF7FFD5)
+    static let pulseWarning = color(hex: 0xFFD29B)
 }

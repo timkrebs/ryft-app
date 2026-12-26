@@ -12,26 +12,61 @@ struct LaunchHost<Root: View>: View {
 
     @Environment(\.scenePhase) private var scenePhase
 
-    private var rootAnimation: Animation? {
-        model.phase == .handingOff ? .easeOut(duration: model.sequence.handOffDuration) : nil
+    @Environment(\.launchOverlayMoment) private var pinnedMoment
+    @State private var window = CGRect.zero
+    // A skeleton can disappear after its replacement has already registered the same bounds.
+    @State private var inkOwner: UUID?
+    @State private var reportedInk: CGRect?
+
+    private func reportInk(_ owner: UUID, _ rect: CGRect?) {
+        guard rect != nil || owner == inkOwner else { return }
+        inkOwner = rect == nil ? nil : owner
+        reportedInk = rect
     }
 
-    /// The variant never changes. Keep the same subtree and animate just the transform as the cover fades.
-    @ViewBuilder private var scaledRoot: some View {
-        if model.sequence.variant == .reveal {
-            let scale = model.sequence.rootScale(for: model.phase)
-            root()
-                .animation(rootAnimation) { content in content.scaleEffect(scale, anchor: .center) }
-                .background {
-                    if model.isOnScreen { Color(.launchCloud).ignoresSafeArea() }
-                }
-        } else {
-            root()
-        }
+    static func landing(_ rect: CGRect?, inside window: CGRect) -> CGRect? {
+        guard let rect, rect.width > 0, rect.height > 0,
+              [rect.minX, rect.minY, rect.maxX, rect.maxY].allSatisfy(\.isFinite),
+              window.contains(rect) else { return nil }
+        return rect
     }
 
     var body: some View {
-        scaledRoot
+        let page = root()
+        if model.sequence.variant == .reveal {
+            // One clock sample for the root groups, curtain and foreground ink. The page never changes identity.
+            let collecting = model.isOnScreen
+            let landing = D3Landing(report: { reportInk($0, $1) }, hidden: model.hidesHandOffTargets)
+            TimelineView(.animation(paused: !model.isAnimating || pinnedMoment != nil)) { tick in
+                let date = pinnedMoment ?? tick.date
+                let frame = D3Timeline(ms: model.sequence.d3Elapsed(at: date) * 1000)
+                let flying = model.hidesHandOffTargets
+                let fade = model.sequence.d3Opacity(at: date)
+                let scale = min(window.width / 390, window.height / 844)
+                let entrance = D3Entrance(timeline: frame, scale: scale)
+                stage(page, at: date, entrance: flying ? entrance : nil,
+                      opacity: flying ? 1 - (1 - frame.homeOpacity) * fade : 1)
+            }
+            .background { if model.hidesHandOffTargets { D3LogoCanvas.warmWhite.ignoresSafeArea() } }
+            .environment(\.d3Landing, collecting ? landing : nil)
+            .onGeometryChange(for: CGRect?.self) { collecting ? $0.frame(in: .global) : nil } action: { rect in
+                if let rect {
+                    if window != .zero, window != rect, model.hidesHandOffTargets { model.register(.wordmark, nil) }
+                    window = rect
+                }
+            }
+            .onChange(of: Self.landing(reportedInk, inside: window)) { _, target in
+                model.register(.wordmark, target)
+            }
+        } else {
+            stage(page)
+        }
+    }
+
+    private func stage(_ page: Root, at date: Date? = nil, entrance: D3Entrance? = nil, opacity: Double = 1) -> some View {
+        page
+            .opacity(opacity)
+            .environment(\.d3Entrance, entrance)
             .environment(\.directionLaunchCovered, model.coversRoot)
             .environment(\.directionScorePlayback, model.scorePlayback)
             .environment(\.directionScoreHandoff, model.phase == .handingOff && model.sequence.variant == .reveal && model.ending == .finished)
@@ -42,12 +77,12 @@ struct LaunchHost<Root: View>: View {
             .environment(\.launchHidesHandOffTargets, model.hidesHandOffTargets)
             // Today's header reports its lock-up only while the launch is on screen; after it, nothing (CR3).
             .environment(\.launchHandOffRegistrar,
-                         model.isOnScreen ? LaunchHandOffRegistrar { [model] in model.register($0, $1) } : LaunchHandOffRegistrar())
+                         model.isOnScreen && !model.sequence.isReveal ? LaunchHandOffRegistrar { [model] in model.register($0, $1) } : LaunchHandOffRegistrar())
             .environment(\.launchInterrupt, model.interruptAction)
             .allowsHitTesting(!model.coversRoot)
             .accessibilityHidden(model.coversRoot)
-            .overlayPreferenceValue(DirectionWelcomeWordmarkKey.self) { overWelcome in
-                if model.isOnScreen { LaunchOverlay(model: model, overWelcome: overWelcome) }
+            .overlay {
+                if model.isOnScreen { LaunchOverlay(model: model, sample: date) }
             }
             // A re-created scene sends an `.active` the terminal sequence ignores: nothing plays twice.
             .onChange(of: scenePhase, initial: true) { _, phase in model.send(.scene(phase)) }
@@ -76,7 +111,23 @@ struct AppLaunchRoot: View {
                 .accessibilityHidden(true)
         } else if flags.designDirectionLatched {
             #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-DirectionAscentStudio") {
+            if ProcessInfo.processInfo.arguments.contains("-ReviewCast") {
+                ReviewCast()
+            } else if ProcessInfo.processInfo.arguments.contains("-ReviewJourney") {
+                ReviewJourney(data: .fixture())
+            } else if ProcessInfo.processInfo.arguments.contains("-ReviewStudio") {
+                ReviewStudio(data: .fixture(partial: ProcessInfo.processInfo.arguments.contains("-ReviewPartial")),
+                             simulateError: ProcessInfo.processInfo.arguments.contains("-ReviewError"))
+            } else if ProcessInfo.processInfo.arguments.contains("-TrailReplay") {
+                TrailReplay(interrupt: ProcessInfo.processInfo.arguments.contains("-TrailInterrupt"))
+            } else if ProcessInfo.processInfo.arguments.contains("-TrailStudio") {
+                TrailStudio(controls: !ProcessInfo.processInfo.arguments.contains("-TrailStill"))
+            } else if ProcessInfo.processInfo.arguments.contains("-SyncPulseReplay") {
+                SyncPulseReplay(interrupt: ProcessInfo.processInfo.arguments.contains("-SyncInterrupt"),
+                                companion: ProcessInfo.processInfo.arguments.contains("-SyncNewValues") ? .pli : nil)
+            } else if ProcessInfo.processInfo.arguments.contains("-SyncPulseStudio") {
+                SyncPulseStudio()
+            } else if ProcessInfo.processInfo.arguments.contains("-DirectionAscentStudio") {
                 AscentStudio().directionPresented()
             } else if ProcessInfo.processInfo.arguments.contains("-DirectionCrewStudio") {
                 CrewMotionStudio().directionPresented()
@@ -109,7 +160,7 @@ extension EnvironmentValues {
 /// "Loading RYFT": its default action and "Skip" end it at once.
 struct LaunchOverlay: View {
     let model: LaunchSequenceModel
-    var overWelcome = false
+    var sample: Date?
     @Environment(\.self) private var environment
     /// Tests: one moment of the sequence instead of the timeline's (nil in the app).
     @Environment(\.launchOverlayMoment) private var pinnedMoment
@@ -133,23 +184,43 @@ struct LaunchOverlay: View {
         }
     }
 
+    private func d3(at date: Date) -> some View {
+        let sequence = model.sequence
+        let reduced = sequence.variant == .revealReduced
+        let timeline = D3Timeline(ms: reduced ? D3Timeline.flightStartMS : sequence.d3Elapsed(at: date) * 1000)
+        let ink = model.hidesHandOffTargets ? model.targets[.wordmark] : nil
+        let opacity = sequence.d3Opacity(at: date)
+        // Without a matched target, clear the central ink before uncovering another logo.
+        let cover = ink == nil ? min(1, 2 * opacity) : timeline.coverOpacity * opacity
+        let mark = ink == nil ? max(0, 2 * opacity - 1) : opacity
+        return GeometryReader { proxy in
+            let screen = proxy.frame(in: .global)
+            let local = ink.map { $0.offsetBy(dx: -screen.minX, dy: -screen.minY) }
+            ZStack {
+                D3LogoCanvas.warmWhite.opacity(cover)
+                D3LogoCanvas(timeline: timeline, target: local)
+                    .opacity(mark * (reduced ? sequence.contentOpacity(at: date) : 1))
+                    .accessibilityHidden(true)
+            }
+            .transaction { $0.animation = nil }
+        }
+    }
+
     @ViewBuilder
     private func content(safeAreaBottom: CGFloat) -> some View {
         if model.phase == .armed {
             // Match the system launch screen pixel for pixel with the same LaunchCloud asset.
             Color(.launchCloud)
         } else if model.sequence.isReveal {
-            TimelineView(.animation(paused: !model.isAnimating)) { context in
-                let date = pinnedMoment ?? context.date
-                let sequence = model.sequence
-                let frame = sequence.revealFrame(at: date)
-                let exit = sequence.moveTime(at: date)
-                let overSplash = sequence.contentReadyAt.map { $0 > (sequence.handOffStart ?? date) } ?? true
-                Canvas { graphics, size in
-                    frame.draw(&graphics, size: size, cloud: Color(.launchCloud), exit: exit, overSplash: overWelcome || overSplash)
+            if let sample {
+                d3(at: sample)
+                    .onAppear { model.send(.firstFrame) }
+            } else {
+                TimelineView(.animation(paused: !model.isAnimating)) { context in
+                    d3(at: pinnedMoment ?? context.date)
                 }
+                .onAppear { model.send(.firstFrame) }
             }
-            .onAppear { model.send(.firstFrame) }
         } else {
             let palette = LaunchFrame.Palette.resolved(in: environment)
             TimelineView(.animation(paused: !model.isAnimating)) { context in

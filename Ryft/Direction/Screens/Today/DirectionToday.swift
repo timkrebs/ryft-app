@@ -89,26 +89,29 @@ struct DirectionToday: View {
         let welcomeAnimation = showsWelcome ? DirectionValueMotion.banner : DirectionValueMotion.collapse
         DirectionTabPage(.today, day: data.day, calendar: calendar, status: status, catchUp: catchUp) {
             VStack(spacing: DirectionSpacing.cardGap) {
-                if let readStatus { readStatus }
-                if let noNight, [.due, .saved, .waiting].contains(noNight.checkIn) {
-                    DirectionCheckInBanner(status: noNight.checkIn, identifier: "direction.today.checkIn")
-                } else if let states {
-                    briefing(states)
-                } else if noNight == nil {
-                    liveBriefing
-                } else if !data.briefingSubtitle.isEmpty {
-                    morningBriefing
+                Group {
+                    if let readStatus { readStatus }
+                    if let noNight, [.due, .saved, .waiting].contains(noNight.checkIn) {
+                        DirectionCheckInBanner(status: noNight.checkIn, identifier: "direction.today.checkIn")
+                    } else if let states {
+                        briefing(states)
+                    } else if noNight == nil {
+                        liveBriefing
+                    } else if !data.briefingSubtitle.isEmpty {
+                        morningBriefing
+                    }
+                    // 116:494 has no calibrating or date line: Today shows today only (round 4). Calibration is the state
+                    // frame 137:1701, and the Recovery detail keeps its progress title.
+                    if showsAnnouncement {
+                        DirectionAnnouncementCard("bedtime_and_wake", badge: "new", detail: "set_when_you_want_to_go_to_bed_and_when_you_get_up",
+                                                  link: "take_a_look", open: { open(.bedtime) }, close: actions.dismissAnnouncement)
+                    }
+                    if let closeWelcome {
+                        DirectionWelcomeCard(close: closeWelcome)
+                            .transition(reduceMotion ? .identity : .asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
+                    }
                 }
-                // 116:494 has no calibrating or date line: Today shows today only (round 4). Calibration is the state
-                // frame 137:1701, and the Recovery detail keeps its progress title.
-                if showsAnnouncement {
-                    DirectionAnnouncementCard("bedtime_and_wake", badge: "new", detail: "set_when_you_want_to_go_to_bed_and_when_you_get_up",
-                                              link: "take_a_look", open: { open(.bedtime) }, close: actions.dismissAnnouncement)
-                }
-                if let closeWelcome {
-                    DirectionWelcomeCard(close: closeWelcome)
-                        .transition(reduceMotion ? .identity : .asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
-                }
+                .d3Group(0)
                 DirectionTodayTileLayout(stacked: typeSize >= .xxLarge, minimumHeight: minimumTileHeight) {
                     Group {
                         if let noNight {
@@ -125,15 +128,19 @@ struct DirectionToday: View {
                     DirectionTodayScores(data: data, recovery: false, visible: isVisible && !backdrop)
                         .directionScoreRoute(Self.strainRoute, id: "direction.today.strain")
                 }
-                sleep
-                if states != nil || data.focus != nil { focus }
-                if showsEffort {
-                    DirectionScoreSource(route: .effort) { activate in
-                        DirectionSettingsRow("live_effort", accessory: .chevron { activate() })
-                            .accessibilityIdentifier("direction.today.effort")
-                            .accessibilityHidden(backdrop)
+                .d3Group(1)
+                Group {
+                    sleep
+                    if states != nil || data.focus != nil { focus }
+                    if showsEffort {
+                        DirectionScoreSource(route: .effort) { activate in
+                            DirectionSettingsRow("live_effort", accessory: .chevron { activate() })
+                                .accessibilityIdentifier("direction.today.effort")
+                                .accessibilityHidden(backdrop)
+                        }
                     }
                 }
+                .d3Group(2)
             }
             // A card already on Today is laid out with the page. Only changes while it is visible animate.
             .modifier(DirectionScoreEntrance(hasScore: (noNight == nil && state != .calibrating && data.recovery != nil)

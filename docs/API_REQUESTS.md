@@ -3,6 +3,50 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## First review and weekly focus (open, 2026-12-25)
+
+Reviewed through D464. Existing dated trends and visible workouts cover the
+first review. The guided questions run locally without a chat request.
+
+Please confirm a separate, account-bound weekly task contract for winding down,
+reserving workout times and taking a lunch walk. We need to read the current
+selection, create or replace it idempotently, resolve concurrent edits and
+identify a confirmed save. Define the seven local calendar days, time zone,
+expiry, change and rollover rules, explicit completion and undo, offline retries,
+withdrawal, deletion and access requirements. Confirm whether completed events
+carry across a change. Steps cannot prove the user took a particular walk.
+The app sends no task writes, calendar events, health goals or chat transcripts.
+The full commit, failure and edit flow uses isolated previews until approved.
+
+The first review cache is local to the signed-in store. If the original review
+must survive a local wipe or move to another device, the platform needs to
+identify that import, its end date, time zone and coverage for the same owner.
+See also the optional companion profile request for a verified current form.
+
+## First Apple Health import (open, 2026-12-25)
+
+The app uses local confirmed stream days and existing sent counters. If product
+needs exact server totals for this window, clarify whether the platform can return
+deduplicated workout and heart-rate counts for the same 90 local dates, including
+the time zone, sleep wake-date attribution and handling of deletions. A longer
+aggregate cannot identify individual days. Unconfirmed dates remain open during
+import. Resuming the illustration after relaunch depends on the optional companion
+profile request below. The app does not infer a level from health records.
+
+## Garmin delivery and scoring status (open, 2026-12-25)
+
+The Devices screen can see a connected provider with no last delivery and a successful
+HealthKit upload. A failed parse looks like a provider that never sent data. A held
+delivery can update the last delivery time before scoring can use it.
+
+Please distinguish waiting for the first delivery, pending processing, held for review,
+processing failed and successfully applied in the account-bound sync and connection
+reads. Distinguish receipt time from last successful application, with per-kind freshness
+for sleep and HRV where available. Document retry and reauthorization semantics and
+supply fixtures including a failed update after an earlier success. Keep raw payloads,
+provider identifiers and internal errors out of these responses. The app uses existing
+status, timestamps and scored values until the contract supports this distinction.
+
 ## Direction training (open, 2026-12-24)
 
 Reviewed the D464 contract against the native training tab. These questions are for
@@ -278,6 +322,71 @@ two levers; those are not gaps. Strain so far is not a gap either (it comes from
     Screens: `coach/setup-1-goal`, `coach/setup-2-body`, Nutrition settings → Training goal.
 
 Not requested now (phase 2, behind `coach.enabled`, nothing on screen): the weekly review, proposals, `generated_by`.
+
+## Direction Plus coach (open, 2026-12-24)
+
+Rechecked the D464 contract. The daily brief and decision history do not provide a conversation.
+D362–D368 still mark subscription delivery and generated notes as unserved. Keep the Direction
+offer closed. The separate local example has no access to a signed-in account.
+
+- **Conversation.** Confirm purpose-specific consent, revocation, approved context for a confirmed
+  meal or session, ordering, cancellation, retry deduplication, rate limits, deletion and export.
+  A photo grant cannot authorize a chat. Model output must never perform a write.
+- **Weekly report.** Supply the local calendar interval and zone, coverage per metric, unique
+  planned-to-completed session links and a shared revision for narrative and chart. Specify refresh
+  after late sync and behavior for gaps, unplanned sessions and a change of goal.
+- **Race plans.** Specify supported goals, date, availability, plan identity and version. Proposals
+  need a bounded lifetime, affected sessions, a conflict response with the current plan and one
+  idempotent atomic confirmation or undo. Preserve completed sessions, unrelated weeks and history.
+  Existing enrollment and single-plan updates cannot safely implement a two-day swap.
+- **Access.** Confirm independent availability and paid/free classification for nutrition guidance
+  and adaptive plans, including grants, cancellation and retention. A feature name alone is not
+  entitlement evidence. Keep photo recognition on D370–D374 with its existing consent and draft
+  lifecycle. Do not infer price comparisons from formatted StoreKit strings.
+
+### Meal planning, conversation and shopping (24 December 2026)
+
+Rechecked the platform contract through D464 against the Nutrition and Plus clients. This build
+ships photo meals only in the Plus resolver. No approved capability covers the meal planner. The
+local example has no access to a signed-in account. Please confirm the following before rollout.
+
+- **Training context.** Provide an authorized competition reference with distance, target, local
+  dates, time zone and stable scheduled session IDs including changes or cancellations. A daily
+  briefing can have a null plan. Training positions cannot identify a dated run. The available
+  NutritionTrainingGoal values do not encode 5 km, 10 km or half marathon. Never map these to
+  MARATHON. A menu timing proposal must not update /v1/coaching/feedback/{date}.
+- **Preferences.** Specify draft scope, exclusions, allergen evidence, unsatisfiable constraints
+  and persistence. No goal-profile write on entry or menu edits. Keep D381 conditional writes,
+  and distinguish an absent current key from explicit null on 412 if the profile editor is used.
+- **Conversation.** Confirm purpose-specific consent, the minimal approved meal and workout
+  context, typed proposals, scope, revision validity, cancellation, retry, retention, export and
+  deletion. Neither daily brief nor decision history authorizes chat. No transfer of photo consent.
+- **Menu.** Define versioned drafts, immutable consumed or locked slots, recipes, portions, safe
+  alternatives, changed counts and explicit conflict-aware confirmation. Require duplicate
+  protection and status reconciliation after timeout. Preserve the active plan until success.
+  Logging food requires its own confirmed diary action with actual products and portions.
+- **Shopping.** Specify stable ingredient IDs and units, compatible conversions, checked state
+  per account and week, cross-device resolution, removal and reconfirmation on increased need.
+  Recipe occurrences do not express weight or packaging.
+- **Access.** Specify feature availability, purchases, grants, expiry and access to saved content
+  separately for planning, chat and shopping. Include the approved source of the optional profile
+  companion and its confirmed stage. Keep all existing opt-in and withdrawal rules.
+
+### Race planning and activation (24 December 2026)
+
+The D464 plan contract uses zero-based training positions within a week, not calendar weekdays.
+An own-plan PUT replaces the entire document and drops omitted IDs. Enrollment pauses another active plan.
+Neither action is used by this preview.
+
+1. Define supported race goals, start and local event dates, preparation windows, experience, capacity,
+   long-run constraints and eligibility. Distinguish invalid inputs from an infeasible goal.
+2. Specify dated session IDs, time zone, phases, interval segments, duration versus race distance,
+   rest versus missing or cancelled days, completed workout attribution and reminder reconciliation.
+3. Return a read-only draft and a versioned difference for one date versus the whole weekly pattern.
+   Define the impact on the existing enrollment, conflict resolution, atomic approval, duplicate protection,
+   read-after-timeout and undo. Preserve completed activities and immutable reports.
+4. Clarify access after expiry, approved coach context, retention, withdrawal, deletion and how Today,
+   Plus, training and the weekly report read the same approved version. A subscription alone is insufficient.
 
 ## RYFT Plus (open, 2026-12-04)
 

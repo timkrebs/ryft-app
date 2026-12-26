@@ -6,6 +6,8 @@ import Observation
 @Observable
 final class DirectionLiveRefresh {
     let fuel = DirectionLiveFuelRefresh()
+    // Latch the tap synchronously before the asynchronous refresh acquires ownership.
+    var retryingPulse = false
     private(set) var isRunning = false
     /// The page whose system spinner shows this run (a pull, not VoiceOver's "Refresh"); nil when none does.
     private(set) var pullTarget: DirectionRefreshTarget?

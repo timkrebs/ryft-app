@@ -97,7 +97,6 @@ struct DawnWelcome: View {
             DawnPalette.sky.stops[0].color.frame(height: 110)
                 .frame(maxHeight: .infinity, alignment: .top).ignoresSafeArea(edges: .top)
         }
-        .preference(key: DirectionWelcomeWordmarkKey.self, value: visible || covered)
         .foregroundStyle(DirectionColor.scoreSurface)
         .onChange(of: active, initial: true) { _, flag in
             if flag && entry == nil {
