@@ -736,14 +736,14 @@ struct BedtimeRuleTests {
         }
     }
 
-    @Test("The wake alarm's look is literals, not asset colours (the system draws it): no Theme colour, no teal")
+    @Test("The system alarm uses fixed sRGB Direction tokens without relying on the app asset bundle")
     func alarmLookIsLiterals() throws {
         let code = try Self.code("Features/Sleep/SleepPlannerViewModel.swift")
         let start = try #require(code.range(of: "enum AlarmKitWake {"))
         let end = try #require(code.range(of: "static func cancelAll()", range: start.upperBound..<code.endIndex))
         let wake = String(code[start.lowerBound..<end.lowerBound])
-        #expect(wake.contains("static let tint = Color(red: 0.949, green: 0.945, blue: 0.925)"))
-        #expect(wake.contains("static let snoozeText = Color(red: 0.039, green: 0.047, blue: 0.043)"))
+        #expect(wake.contains("static let tint = DirectionColor.volt"))
+        #expect(wake.contains("static let snoozeText = DirectionColor.carbon"))
         #expect(wake.contains("tintColor: tint") && wake.contains("textColor: snoozeText"))
         #expect(!wake.contains("Theme.") && !wake.contains("Color(\""), "an asset colour in the alarm's look")
         #expect(wake.firstMatch(of: #/\.(teal|mint|cyan)\b/#) == nil)
@@ -772,11 +772,11 @@ struct AlarmKitWakeTests {
         return [resolved.red, resolved.green, resolved.blue]
     }
 
-    @Test("The alarm's tint is Theme.textPrimary (#F2F1EC) and Snooze's words Theme.background (#0A0C0B), as literals")
+    @Test("The alarm uses Direction Volt with Carbon snooze text")
     func literalsAreTheThemes() throws {
         guard #available(iOS 26.0, *) else { return }
-        for (literal, theme, name) in [(AlarmKitWake.tint, Theme.textPrimary, "tint"),
-                                       (AlarmKitWake.snoozeText, Theme.background, "Snooze")] {
+        for (literal, theme, name) in [(AlarmKitWake.tint, Color(red: 209 / 255, green: 250 / 255, blue: 56 / 255), "tint"),
+                                       (AlarmKitWake.snoozeText, Color(red: 21 / 255, green: 21 / 255, blue: 21 / 255), "Snooze")] {
             for (a, b) in zip(rgb(literal), rgb(theme)) {
                 #expect(abs(a - b) < 0.002, "\(name): \(rgb(literal)) vs \(rgb(theme))")
             }

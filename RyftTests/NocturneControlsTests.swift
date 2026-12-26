@@ -10,7 +10,8 @@ struct ControlRender {
     let bytes: [UInt8]
 
     init?<V: View>(_ view: V, scale: CGFloat = 4) {
-        let renderer = ImageRenderer(content: view.environment(\.displayScale, scale))
+        // This reference samples the historical dark palette, independent of the simulator's appearance.
+        let renderer = ImageRenderer(content: view.environment(\.displayScale, scale).environment(\.colorScheme, .dark))
         renderer.scale = scale
         guard let cg = renderer.uiImage?.cgImage else { return nil }
         let (w, h) = (cg.width, cg.height)

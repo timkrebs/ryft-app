@@ -73,7 +73,9 @@ struct WidgetOrbitGauge: View {
     /// colour into one ink whose opacity is all that's left: there the tracks are one faint white (as before v3), so the
     /// 7 % middle ring doesn't vanish and no track outshines the arcs.
     private var palette: OrbitGaugePalette {
-        var p = OrbitGaugePalette.assets
+        var p = OrbitGaugePalette(ink: Brand.textPrimary, signal: Brand.textPrimary,
+                                  recovery: Brand.recovery, sleep: Brand.sleep, strain: Brand.strain,
+                                  alert: Brand.textPrimary, calibration: Brand.recovery)
         if renderingMode != .fullColor { p.flatTrack = Color.white.opacity(0.25) }
         return p
     }
@@ -97,5 +99,5 @@ struct WidgetOrbitGauge: View {
     }
     .padding(16)
     .background(Brand.background)
-    .environment(\.colorScheme, .dark)
+    .environment(\.colorScheme, .light)
 }

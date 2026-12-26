@@ -11,6 +11,19 @@ import Testing
 struct DirectionKillSwitchTests {
     private static let flag = FeatureFlag.designDirection
 
+    @Test func liveDesignSurvivesSignOutAndDisabledConfig() async throws {
+        let rig = try Rig(cached: false)
+        let flags = FlagStore(store: rig.store, defaults: rig.defaults, arguments: ["RYFT", "-RyftDirection", "0"],
+                              directionOnly: true)
+        #expect(flags.designDirectionResolved && flags.designDirectionLatched)
+        flags.apply(rig.config(false), fetchedAt: rig.clock.now())
+        flags.switchAccount(nil)
+        flags.setDemo(true)
+        #expect(await flags.designDirectionAtLaunch())
+        #expect(flags.isOn(.designDirection) && flags.newest(.designDirection))
+        #expect(flags.known(.designDirection) == true)
+    }
+
     @Test func cachedOnServedOffOpensOldDesign() async throws {
         let rig = try Rig(cached: true)
         let refresh = rig.refresh { rig.config(false) }

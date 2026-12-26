@@ -144,7 +144,11 @@ struct AppLaunchRoot: View {
             DirectionLiveRoot()
             #endif
         } else {
+            #if DEBUG
             RootView()
+            #else
+            DirectionLiveRoot()
+            #endif
         }
     }
 }

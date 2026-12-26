@@ -24,9 +24,9 @@ is `../ROADMAP.md`; work arrives as a brief from the head architect.
   - Tokens and components only from `Ryft/Direction/Design` and `Ryft/Direction/Components`; the **System** typeface;
     light scheme. Figma's Direction frames (`MAChpyOXAIV6loMbRtzZx4`, with `handover.md` v7 and `strings.json` under
     `docs/work/2026-12-12-direction-ui/`) are the visual spec.
-  - One `App` (`RyftApp`); its root switch is latched once per launch on `app.design_direction` (compiled default off)
-    until the beta. Until cutover the flag-off path stays as it is, and the light-system code (ADR 0031) gets no new
-    use.
+  - One `App` (`RyftApp`). Direction is the only live root, including offline launches and signed-out sessions.
+    The retired rollout flag and stored overrides cannot select another design. The old root is for isolated
+    Debug regression tests only. Shared sheets use the light Direction palette. Do not extend ADR 0031.
   - `Ryft/Direction/` is views on plain inputs and action closures, with no app types; only `Ryft/DirectionLive/` maps
     `AppState` and the models to them, and actions to the existing write paths. No second network stack, and no
     account state in Direction.

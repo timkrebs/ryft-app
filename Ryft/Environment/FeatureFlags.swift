@@ -26,7 +26,7 @@ enum DesignLaunchChoice {
 @Observable
 final class FlagStore: FeatureFlagProvider {
     static let shared = FlagStore(store: .shared, defaults: .standard, account: AuthService.shared.accountID,
-                                  demo: Settings.shared.demoMode, appAttest: .live)
+                                  demo: Settings.shared.demoMode, appAttest: .live, directionOnly: true)
 
     static let overridesKey = "flags.overrides"
     // The device's last platform rollout value is a single Boolean with no account identity or other account data.
@@ -54,6 +54,7 @@ final class FlagStore: FeatureFlagProvider {
     private let acceptsDesignRemote: Bool
     /// The window design cannot change during this process, even across accounts or Demo data.
     private var launchDesign: Bool?
+    let directionOnly: Bool
     var designDirectionLatched: Bool { launchDesign ?? false }
     var designDirectionResolved: Bool { launchDesign != nil }
     @ObservationIgnored private var designWaiters: [CheckedContinuation<Bool, Never>] = []
@@ -97,8 +98,8 @@ final class FlagStore: FeatureFlagProvider {
     /// After every change of `newest` or `newestAnalytics` (ScreenModels: analytics' gate).
     @ObservationIgnored var onNewest: (@MainActor () -> Void)?
 
-    /// Debug reads the launch arguments and the saved Developer flags overrides; Release reads neither, so the platform's
-    /// `app.design_direction` alone decides the launch design (the kill switch).
+    /// Debug reads the launch arguments and the saved Developer flags overrides; Release reads neither and
+    /// the app root stays in Direction regardless of the previous rollout flag.
     nonisolated static let readsLocalChoices: Bool = {
         #if DEBUG
         return true
@@ -111,7 +112,14 @@ final class FlagStore: FeatureFlagProvider {
     /// launch. `readsLocal`: false runs a Debug build's store as Release does (tests).
     init(store: TrainStore, defaults: UserDefaults, account: String? = nil, demo: Bool = false,
          appAttest: AppAttestor? = nil, acceptsDesignRemote: Bool = RyftDesign.acceptsRemote,
-         arguments: [String] = ProcessInfo.processInfo.arguments, readsLocal: Bool = FlagStore.readsLocalChoices) {
+         arguments: [String] = ProcessInfo.processInfo.arguments, readsLocal: Bool = FlagStore.readsLocalChoices,
+         directionOnly: Bool = false) {
+        #if DEBUG
+        // Only the isolated legacy UI test harness may mount the previous root.
+        self.directionOnly = directionOnly && ProcessInfo.processInfo.environment["RYFT_LEGACY_UI_TEST"] != "1"
+        #else
+        self.directionOnly = directionOnly
+        #endif
         self.acceptsDesignRemote = acceptsDesignRemote
         self.store = store
         self.defaults = defaults
@@ -120,6 +128,7 @@ final class FlagStore: FeatureFlagProvider {
         #if DEBUG
         if readsLocal { readLocalChoices(arguments: arguments) }
         #endif
+        if self.directionOnly { launchDesign = true }
         self.account = account
         self.demo = demo
         if let cached { show(cached) }
@@ -204,16 +213,19 @@ final class FlagStore: FeatureFlagProvider {
     }
 
     func isOn(_ flag: FeatureFlag) -> Bool {
-        localValue(flag) ?? remoteValue(flag, in: remote) ?? defaultValue(flag)
+        if directionOnly && flag == .designDirection { return true }
+        return localValue(flag) ?? remoteValue(flag, in: remote) ?? defaultValue(flag)
     }
 
     func source(of flag: FeatureFlag) -> FlagSource {
+        if directionOnly && flag == .designDirection { return .compiled }
         if localValue(flag) != nil { return .override }
         return remoteValue(flag, in: remote) != nil ? .remote : .compiled
     }
 
     /// Like `isOn`, but a pending answer counts at once: a kill switch mustn't wait for the next screen.
     func newest(_ flag: FeatureFlag) -> Bool {
+        if directionOnly && flag == .designDirection { return true }
         _ = newestRevision
         return localValue(flag) ?? remoteValue(flag, in: pending?.config.flags ?? remote) ?? defaultValue(flag)
     }
@@ -226,6 +238,7 @@ final class FlagStore: FeatureFlagProvider {
     /// `newest`, or nil before any answer for this account (or Demo data) is cached or pending and with no override: a
     /// background launch that never read the config. A known answer without the key is the compiled default.
     func known(_ flag: FeatureFlag) -> Bool? {
+        if directionOnly && flag == .designDirection { return true }
         _ = newestRevision
         if let value = localValue(flag) { return value }
         guard pending != nil || evaluatedAt != nil else { return nil }

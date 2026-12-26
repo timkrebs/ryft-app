@@ -14,10 +14,14 @@ struct FeatureFlagsDebugView: View {
 
     private var store: FlagStore? { env.flags as? FlagStore }
 
+    private var displayedFlags: [FeatureFlag] {
+        FeatureFlag.allCases.filter { store?.directionOnly != true || ($0 != .designDirection && $0 != .designRyft) }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Metrics.sectionSpacing) {
-                designRyftCard
+                if store?.directionOnly != true { designRyftCard }
                 Card {
                     VStack(alignment: .leading, spacing: 6) {
                         // Demo data on a morning without a night: the demo platform reads the key at the next launch.
@@ -40,9 +44,9 @@ struct FeatureFlagsDebugView: View {
                 remote
                 Card {
                     VStack(alignment: .leading, spacing: 14) {
-                        ForEach(FeatureFlag.allCases) { flag in
+                        ForEach(displayedFlags) { flag in
                             row(flag)
-                            if flag != FeatureFlag.allCases.last { Divider().overlay(Theme.separator) }
+                            if flag != displayedFlags.last { Divider().overlay(Theme.separator) }
                         }
                     }
                 }

@@ -6,10 +6,7 @@ extension UNMutableNotificationContent: PushAlertContent {}
 /// The recovery ring a `MORNING_SCORE` notification carries as its image, drawn
 /// by the Notification Service Extension (`RyftNotificationService`; this file
 /// is a member of both targets). The extension can't read the asset catalog,
-/// so Nocturne's values are spelled out here: `background`, the ring's track
-/// (`surfaceRaised`, the outer ring's 16 % ink over `background`), the ink, and
-/// the `recovery` / `warning` / `alert` bands of `Theme.band(forScore:)`.
-/// `PushAndDeepLinkTests` holds each to its asset.
+/// so the light semantic colours are repeated here and verified by PushAndDeepLinkTests.
 enum NotificationRing {
     /// "82%", "82 %" → 82 (the platform formats the argument for the locale).
     static func score(fromArgument argument: String) -> Int? {
@@ -30,18 +27,18 @@ enum NotificationRing {
     /// The same bands as the app: 67+ high, 34+ moderate, else low.
     static func bandColor(_ score: Int) -> UIColor {
         switch score {
-        case 67...: return UIColor(red: 0x63 / 255, green: 0xD2 / 255, blue: 0xB4 / 255, alpha: 1)
-        case 34...: return UIColor(red: 0xE3 / 255, green: 0xC2 / 255, blue: 0x5B / 255, alpha: 1)
-        default: return UIColor(red: 0xE3 / 255, green: 0x6B / 255, blue: 0x5B / 255, alpha: 1)
+        case 67...: return UIColor(red: 0x13 / 255, green: 0x70 / 255, blue: 0x44 / 255, alpha: 1)
+        case 34...: return UIColor(red: 0x81 / 255, green: 0x50 / 255, blue: 0x00 / 255, alpha: 1)
+        default: return UIColor(red: 0xAE / 255, green: 0x30 / 255, blue: 0x26 / 255, alpha: 1)
         }
     }
 
-    /// `Theme.background`, `#0A0C0B`.
-    static let background = UIColor(red: 0x0A / 255, green: 0x0C / 255, blue: 0x0B / 255, alpha: 1)
-    /// The ring's track: `Theme.surfaceRaised`, `#2F312F`.
-    static let track = UIColor(red: 0x2F / 255, green: 0x31 / 255, blue: 0x2F / 255, alpha: 1)
-    /// `Theme.textPrimary`, the ink, `#F2F1EC`: the number.
-    static let ink = UIColor(red: 0xF2 / 255, green: 0xF1 / 255, blue: 0xEC / 255, alpha: 1)
+    /// `Theme.background`, `#F2F2F4`.
+    static let background = UIColor(red: 0xF2 / 255, green: 0xF2 / 255, blue: 0xF4 / 255, alpha: 1)
+    /// The ring's track: `Theme.surfaceRaised`, `#E4E4E8`.
+    static let track = UIColor(red: 0xE4 / 255, green: 0xE4 / 255, blue: 0xE8 / 255, alpha: 1)
+    /// `Theme.textPrimary`, the ink, `#151515`: the number.
+    static let ink = UIColor(red: 0x15 / 255, green: 0x15 / 255, blue: 0x15 / 255, alpha: 1)
 
     /// Square, on `background`, the arc from 12 o'clock clockwise over its track, the number in the middle.
     static func image(score: Int, side: CGFloat = 180) -> UIImage {

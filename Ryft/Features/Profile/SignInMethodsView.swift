@@ -32,6 +32,7 @@ enum SignInMethodsID {
 ///
 /// `isSheet`: onboarding's warning before another account opens the page as a sheet's root, closed with Done (RFT-195).
 struct SignInMethodsView: View {
+    @Environment(\.colorScheme) private var scheme
     var beforeLogOut = false
     var isSheet = false
     var directionEntry = false
@@ -65,7 +66,7 @@ struct SignInMethodsView: View {
         .task { await auth.loadSignInMethods() }
     }
 
-    /// The sentence and Apple's own button (its style and words are Apple's: `.white` on this dark page).
+    /// Use Apple's contrasting style for the current sheet.
     private var addApple: some View {
         VStack(alignment: .leading, spacing: GroupedListSpec.groupSpacing) {
             Text("Add Sign in with Apple to open this account with your Apple ID too. Your data stays in this account.")
@@ -77,7 +78,7 @@ struct SignInMethodsView: View {
             } onCompletion: { result in
                 Task { await auth.completeLink(result) }
             }
-            .signInWithAppleButtonStyle(.white)
+            .signInWithAppleButtonStyle(scheme == .light ? .black : .white)
             .frame(height: SignInMethodsLayout.appleButtonHeight)
             .clipShape(RoundedRectangle(cornerRadius: SignInMethodsLayout.appleButtonRadius, style: .continuous))
             .disabled(auth.isWorking)
