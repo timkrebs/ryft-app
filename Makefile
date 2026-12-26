@@ -14,7 +14,7 @@ DERIVED := build/DerivedData
 build: config
 	xcodebuild -scheme Ryft -destination 'generic/platform=iOS Simulator' -derivedDataPath $(DERIVED) build
 
-test: config
+test: config ensure-fonts
 	xcodebuild -scheme Ryft -testPlan Unit -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
 		-derivedDataPath $(DERIVED) test
 
@@ -40,6 +40,13 @@ mark-svg: .build/mark-svg
 
 check-mark-svg: .build/mark-svg
 	.build/mark-svg --check
+
+# Hosted layout tests measure the bundled faces. Fetch them once per worktree, as CI does.
+.PHONY: ensure-fonts
+ensure-fonts:
+	@for weight in Light Regular Medium Bold; do \
+		test -s Ryft/Resources/Fonts/Satoshi-$$weight.otf || { $(MAKE) fonts || exit 1; break; }; \
+	done
 
 fonts:
 	scripts/fetch-fonts.sh

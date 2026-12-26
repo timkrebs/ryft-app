@@ -32,8 +32,10 @@ struct NocturneGateSweepHostedTests {
 
     private func run(_ s: SizeCase, height: CGFloat = NocturneGateSweepHostedTests.height, _ content: some View,
                      body: (HostedWindow) async throws -> Void) async throws {
-        try await HostedWindow.run(width: Self.width, height: height, bottomInset: Self.bottomInset, typeSize: s.size,
-                                   category: s.category, content, body: body)
+        // The 390 × 844 fixture specifies total insets. A matching simulator already supplies the home indicator.
+        let insets = UIEdgeInsets(top: 47, left: 0, bottom: Self.bottomInset, right: 0)
+        try await HostedWindow.run(width: Self.width, height: height, typeSize: s.size,
+                                   category: s.category, deviceInsets: insets, content, body: body)
     }
 
     private func node(_ w: HostedWindow, id: String) throws -> HostedWindow.Node {
