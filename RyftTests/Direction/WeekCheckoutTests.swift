@@ -39,7 +39,7 @@ struct WeekCheckoutTests {
         for action in Self.actions {
             let account = Account()
             let flow = account.flow(action)
-            await flow.open()
+            await flow.checkAccess()
             #expect(flow.phase == .rates)
             await flow.pay("test")
             #expect(flow.requests == 0)
@@ -59,7 +59,7 @@ struct WeekCheckoutTests {
             let account = Account()
             account.result = .cancelled
             let flow = account.flow(action)
-            await flow.open()
+            await flow.checkAccess()
             await flow.pay("test")
             #expect(flow.phase == .dismissed)
             account.permission = .usable
@@ -73,7 +73,7 @@ struct WeekCheckoutTests {
             let account = Account()
             account.permission = state
             let flow = account.flow(.review)
-            await flow.open()
+            await flow.checkAccess()
             await flow.pay("test")
             #expect(account.purchases == 0)
             account.current = false
@@ -86,7 +86,7 @@ struct WeekCheckoutTests {
     @Test func restoreOutcomesAndUnknownProducts() async {
         let account = Account()
         let flow = account.flow(.review)
-        await flow.open()
+        await flow.checkAccess()
         await flow.pay("unavailable")
         #expect(account.purchases == 0)
         account.result = .cancelled
@@ -105,12 +105,12 @@ struct WeekCheckoutTests {
             let account = Account()
             let store = WeekCheckout.example(active: false)
             let first = account.flow(action, store: store)
-            await first.open()
+            await first.checkAccess()
             await first.restore()
             #expect(first.requests == 1)
             for next in Self.actions {
                 let other = account.flow(next, store: store)
-                await other.open()
+                await other.checkAccess()
                 #expect(other.phase == .preview && other.requests == 1)
             }
         }

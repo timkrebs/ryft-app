@@ -24,7 +24,7 @@ struct WeekPaywall<Proposal: View>: View {
     @Environment(\.scenePhase) private var scene
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var quiet
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var size
 
     init(intent: WeekIntent, checkout: WeekCheckout, context: String, current: @escaping () -> Bool,
@@ -56,7 +56,7 @@ struct WeekPaywall<Proposal: View>: View {
                         case .pending: Text(String(t("pending"))).weekCard()
                         case .failed:
                             Text(String(t("status_error"))).weekCard()
-                            button("retry_access") { Task { await flow.open() } }
+                            button("retry_access") { Task { await flow.checkAccess() } }
                         case .preview: proposal().transition(.opacity)
                         case .dismissed: EmptyView()
                         }
@@ -80,17 +80,17 @@ struct WeekPaywall<Proposal: View>: View {
                     VStack(alignment: .leading, spacing: 16) {
                         if let selected { Text(String(price(selected))).font(.title2.bold()) }
                         Text(String(t("renew")))
-                        if let url = checkout.terms { Link(t("terms"), destination: url) }
-                        if let url = checkout.privacy { Link(t("policy"), destination: url) }
+                        checkout.legalLink?(t("terms"), false)
+                        checkout.legalLink?(t("policy"), true)
                     }.padding()
                 }.navigationTitle(t("terms"))
             }
         }
         .tint(C.carbon)
-        .animation(quiet ? nil : .easeInOut(duration: 0.24), value: flow.phase)
-        .task { await flow.open() }
-        .task(id: quiet) {
-            if quiet { moving = false; return }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: flow.phase)
+        .task { await flow.checkAccess() }
+        .task(id: reduceMotion) {
+            if reduceMotion { moving = false; return }
             do { try await Task.sleep(for: .seconds(3)) } catch { return }
             moving = false
         }
@@ -111,8 +111,8 @@ struct WeekPaywall<Proposal: View>: View {
             HStack {
                 Text(String(t("plus"))).font(.headline).foregroundStyle(C.volt)
                 Spacer()
-                TimelineView(.animation(minimumInterval: 1 / 24, paused: quiet || !moving || scene != .active)) { time in
-                    let phase = quiet || !moving ? 0 : time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 6)
+                TimelineView(.animation(minimumInterval: 1 / 24, paused: reduceMotion || !moving || scene != .active)) { time in
+                    let phase = reduceMotion || !moving ? 0 : time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 6)
                     CompanionFigure(kind: .pli, pose: .review, seconds: phase)
                 }.frame(width: 76, height: 66).accessibilityHidden(true)
             }
@@ -128,10 +128,11 @@ struct WeekPaywall<Proposal: View>: View {
         ForEach(flow.products) { rate in
             let on = selected == rate
             Button {
-                withAnimation(quiet ? nil : .easeInOut(duration: 0.16)) { selectedID = rate.id }
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) { selectedID = rate.id }
             } label: {
                 layout {
-                    Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                    Circle().stroke(lineWidth: 1.5).frame(width: 22, height: 22)
+                        .overlay { if on { DirectionIconView(.check, size: 16) } }
                     Text(String(t(rate.annual ? "year" : "month"))).bold()
                     Spacer()
                     Text(String(rate.price)).bold()
@@ -148,7 +149,7 @@ struct WeekPaywall<Proposal: View>: View {
             }.accessibilityIdentifier("offer.buy")
         } else {
             Text(String(t("no_price")))
-            button("retry_access") { Task { await flow.open() } }
+            button("retry_access") { Task { await flow.checkAccess() } }
         }
         layout {
             button("restore", primary: false) { Task { await flow.restore() } }

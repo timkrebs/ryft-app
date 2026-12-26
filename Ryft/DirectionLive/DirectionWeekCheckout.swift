@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 @MainActor
 enum DirectionWeekCheckout {
@@ -48,6 +49,8 @@ enum DirectionWeekCheckout {
             case .failed: return .failed
             case .cancelled: return .cancelled
             }
-        }, terms: LegalPage.terms.url, privacy: LegalPage.privacy.url)
+        }, legalLink: { title, privacy in
+            AnyView(Link(title, destination: privacy ? LegalPage.privacy.url : LegalPage.terms.url).frame(minHeight: 44))
+        })
     }
 }

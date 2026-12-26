@@ -9,6 +9,7 @@ Branch feat/direction-plan-import
 - Four contextual purchase previews use one presentation and retain the editor underneath. Each displays its proposal separately. The live adapter uses PlusStore and returns no released feature for any of the four actions. The preview has no StoreKit transactions.
 - Compared simulator captures against both local HTML references. The prototype checks passed, including 27 templates and four sets of purchase, cancellation and free paths. Debug entry uses -RyftDirection 1 -DirectionPlanStudio and optional -PlanPlus or -PlanScene generate, review, replace or adapt.
 - Xcode debug simulator build, make lint, 440 cases in 25 targeted suites, 9 UI tests on iOS 27.3. Nine existing StoreKit session tests passed separately on the integrated main commit 5443e442. No manual target or capability edits.
+- Follow-up after CI on 46c13506. Replaced system symbols with Direction icons, applied directionPresented to the four presentations, used the standard reduceMotion guard and moved legal links to the live adapter. All 51 tests across seven focused suites passed locally, including the graph release test. All nine simulator tests passed again. On the compact viewport the native type and controls require scrolling to see both footer actions.
 - Evidence by case in docs/work/2026-12-26-plan-import/Planimport.csv and Kaufmomente.csv. The simulator recordings and comparison are retained outside Git.
 
 ## Open

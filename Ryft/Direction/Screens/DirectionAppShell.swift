@@ -753,10 +753,10 @@ private struct DirectionTabShell: View {
                     HStack {
                         Text("week_plans", tableName: "Direction").font(.headline)
                         Spacer()
-                        Image(systemName: "plus.circle.fill").font(.title2)
+                        DirectionIconView(.plus).font(.title2)
                     }.weekCard()
                 }.buttonStyle(.plain).accessibilityIdentifier("week.open")
-                    .fullScreenCover(isPresented: $plans) { WeekHost(load: inputs) }
+                    .fullScreenCover(isPresented: $plans) { WeekHost(load: inputs).directionPresented() }
             }
             switch input.status {
             case .loading:

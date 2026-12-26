@@ -72,7 +72,7 @@ extension WeekStudio {
                                     Button(day) { week.addDay(day); selected = day; undo = nil }
                                 }
                             }
-                        } label: { Label(t("add_day"), systemImage: "plus").foregroundStyle(C.pure).frame(minHeight: 44) }
+                        } label: { HStack { DirectionIconView(.plus); Text(String(t("add_day"))) }.foregroundStyle(C.pure).frame(minHeight: 44) }
                     }
                 }
             }
@@ -84,7 +84,7 @@ extension WeekStudio {
             undo = week
             week.shift(row, by: offset)
         } label: {
-            Image(systemName: offset > 0 ? "arrow.down" : "arrow.up").frame(width: 44, height: 44)
+            DirectionIconView(offset > 0 ? .down : .up).frame(width: 44, height: 44)
         }.accessibilityLabel(t(offset > 0 ? "down" : "up"))
     }
 

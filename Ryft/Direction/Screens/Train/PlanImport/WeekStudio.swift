@@ -1,5 +1,4 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct WeekStudio: View {
     enum Page: String, Hashable { case columns, review, coach, week, saved }
@@ -11,7 +10,7 @@ struct WeekStudio: View {
     }
     @Environment(\.locale) var locale
     @Environment(\.dismiss) var dismiss
-    @Environment(\.accessibilityReduceMotion) var quiet
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.dynamicTypeSize) var size
     @State var path: [Page] = []
     @State var table: PlanCSV?
@@ -62,7 +61,6 @@ struct WeekStudio: View {
         }
         #endif
         .tint(C.carbon)
-        .preferredColorScheme(.light)
         .interactiveDismissDisabled()
         .onDisappear { task?.cancel() }
         .fileImporter(isPresented: $picker, allowedContentTypes: [.commaSeparatedText, .tabSeparatedText, .plainText]) { result in
@@ -77,7 +75,7 @@ struct WeekStudio: View {
                 selected = edit.day
                 undo = nil
                 editing = nil
-            }
+            }.directionPresented()
         }
         .alert(t("discard"), isPresented: $showExit) {
             Button(t("close"), role: .destructive) { inputs.discard?(); dismiss() }
@@ -103,7 +101,7 @@ struct WeekStudio: View {
                 WeekPaywall(intent: intent, checkout: checkout, context: offerContext(intent.action),
                             current: { inputs.current() && inputs.session == intent.session }, free: { manualPath(intent) }) {
                     if inputs.preview { proposal(intent) }
-                }
+                }.directionPresented()
             }
         }
     }
@@ -150,7 +148,7 @@ struct WeekStudio: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     if page == .saved || (week.rows.isEmpty && table == nil && path.isEmpty) { dismiss() } else { showExit = true }
-                } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }.accessibilityLabel(t("close"))
+                } label: { DirectionIconView(.x).frame(width: 44, height: 44) }.accessibilityLabel(t("close"))
             }
         }
         .disabled(busy)
@@ -171,7 +169,7 @@ struct WeekStudio: View {
             .accessibilityIdentifier("week.coach")
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Image(systemName: "tablecells").font(.title2).foregroundStyle(C.carbon)
+                DirectionIconView(.doc).font(.title2).foregroundStyle(C.carbon)
                     .frame(width: 48, height: 48).background(C.volt, in: RoundedRectangle(cornerRadius: 13))
                 Text(String(t("csv"))).font(.title2.bold())
             }
@@ -207,7 +205,7 @@ extension View {
 
 private struct WeekMountain: View {
     @Environment(\.locale) private var locale
-    @Environment(\.accessibilityReduceMotion) private var quiet
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scene
     @State private var entered = Date()
     @State private var finished = false
@@ -241,12 +239,12 @@ private struct WeekMountain: View {
             }.background(LinearGradient(gradient: P.sky, startPoint: .top, endPoint: .bottom))
         }
         .overlay(alignment: .bottomTrailing) {
-            TimelineView(.animation(minimumInterval: 1 / 30, paused: quiet || finished || scene != .active)) { time in
-                let seconds = quiet || finished ? 1.6 : min(1.6, time.date.timeIntervalSince(entered))
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || finished || scene != .active)) { time in
+                let seconds = reduceMotion || finished ? 1.6 : min(1.6, time.date.timeIntervalSince(entered))
                 CompanionFigure(kind: .pli, pose: .training, seconds: seconds)
             }.frame(width: 142, height: 128).padding(.trailing, 2).accessibilityHidden(true)
-                .task(id: quiet) {
-                    guard !quiet, !finished else { return }
+                .task(id: reduceMotion) {
+                    guard !reduceMotion, !finished else { return }
                     entered = Date()
                     do { try await Task.sleep(for: .milliseconds(1600)) } catch { return }
                     finished = true

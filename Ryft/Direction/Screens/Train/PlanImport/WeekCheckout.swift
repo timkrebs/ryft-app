@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Observation
 
 struct WeekRate: Identifiable, Equatable {
@@ -24,8 +25,7 @@ struct WeekCheckout {
     var verify: () async -> Void
     var purchase: (String) async -> WeekPayment
     var restore: () async -> WeekPayment
-    var terms: URL?
-    var privacy: URL?
+    var legalLink: ((String, Bool) -> AnyView)?
     var simulated = false
 
     func canEnter(_ action: WeekIntent.Action) -> Bool { permission(action) != .unavailable }
@@ -84,7 +84,7 @@ final class WeekOfferFlow {
         phase = .dismissed
     }
 
-    func open() async {
+    func checkAccess() async {
         guard valid, !running, pending != nil else { return }
         running = true
         defer { running = false }

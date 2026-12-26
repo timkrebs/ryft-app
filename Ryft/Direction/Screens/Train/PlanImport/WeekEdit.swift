@@ -4,7 +4,7 @@ struct WeekEdit: View {
     private typealias C = DirectionColor
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var quiet
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var size
     let initial: WeekRow
     let moves: [WeekMove]
@@ -47,7 +47,7 @@ struct WeekEdit: View {
                                 .accessibilityIdentifier("week.mode." + String(i))
                                 .accessibilityAddTraits(mode == i ? .isSelected : [])
                         }
-                    }.animation(quiet ? nil : .easeInOut(duration: 0.16), value: mode)
+                    }.animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: mode)
                     if mode == 2 { create } else { search }
                 }.padding()
             }
@@ -71,7 +71,7 @@ struct WeekEdit: View {
                                 current: { inputs.current() && row.id == intent.draft && inputs.session == intent.session },
                                 free: { offer = nil }) {
                         if inputs.preview { replacement(original) }
-                    }
+                    }.directionPresented()
                 }
             }
     }
@@ -161,7 +161,7 @@ struct WeekEdit: View {
                             Text(String(detail(move))).font(.caption)
                         }
                         Spacer()
-                        Image(systemName: row.move?.id == move.id ? "checkmark" : "plus")
+                        DirectionIconView(row.move?.id == move.id ? .check : .plus)
                     }.multilineTextAlignment(.leading).weekCard()
                 }
             }

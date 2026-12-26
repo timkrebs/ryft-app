@@ -33,7 +33,7 @@ extension WeekStudio {
             ForEach(PlanCSV.separators.indices, id: \.self) { i in
                 Button(t("sep\(i)")) { read(separator: PlanCSV.separators[i]) }
             }
-        } label: { Label(t("delimiter"), systemImage: "chevron.down").frame(minHeight: 44) }
+        } label: { HStack { DirectionIconView(.down); Text(String(t("delimiter"))) }.frame(minHeight: 44) }
     }
 
     @ViewBuilder var columns: some View {
@@ -101,7 +101,7 @@ extension WeekStudio {
             ProgressView(value: Double(done), total: Double(max(1, week.rows.count))).tint(C.volt)
             Text(String(t("review_info"))).font(.footnote)
         }.foregroundStyle(C.pure).weekCard(C.carbon).accessibilityElement(children: .combine)
-            .animation(quiet ? nil : .easeInOut(duration: 0.25), value: done)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: done)
         if inputs.checkout?.canEnter(.review) == true && unresolved.contains(where: { $0.move == nil && $0.suggestion == nil }) {
             action("ask", lime: false) { present(.review) }
         }
@@ -131,7 +131,7 @@ extension WeekStudio {
                     else { Text(String(row.value + " " + t(row.target))).font(.caption) }
                 }
                 Spacer()
-                Image(systemName: row.problem == nil ? "chevron.right" : "exclamationmark.triangle")
+                DirectionIconView(row.problem == nil ? .right : .info)
             }.multilineTextAlignment(.leading)
                 .weekCard(row.problem == nil ? C.pure : DawnPalette.sun)
         }.buttonStyle(.plain).accessibilityIdentifier("week.row."+String(row.line))
