@@ -110,6 +110,23 @@ struct DirectionComingSoonTests {
                 for index in indices { allowed.insert("\(prefix)_\(index)") }
             }
         }
+        // The menu preview indexes a fixed recipe/ingredient catalog and discrete choices.
+        for (prefixes, indices) in [
+            (["pantry_chat_clock", "pantry_chat_fish", "pantry_chat_meals", "pantry_chat_quick", "pantry_data_date",
+              "pantry_menu_phase", "pantry_menu_switch", "pantry_phase"], Array(0 ... 1)),
+            (["pantry_chat_diet", "pantry_chat_focus", "pantry_chat_goal", "pantry_chat_race", "pantry_data_km",
+              "pantry_diet", "pantry_focus", "pantry_menu_diet", "pantry_next", "pantry_race", "pantry_tab"], Array(0 ... 2)),
+            (["pantry_menu_slot", "pantry_step"], Array(0 ... 3)),
+            (["pantry_chat_prompt"], Array(1 ... 3)),
+            (["pantry_chat_tab"], [1, 2]),
+            (["pantry_data_day", "pantry_menu_day"], Array(0 ... 6)),
+            (["pantry_data_method", "pantry_data_recipe"], Array(0 ... 14)),
+            (["pantry_data_ingredient"], Array(0 ... 23))
+        ] {
+            for prefix in prefixes {
+                for index in indices { allowed.insert("\(prefix)_\(index)") }
+            }
+        }
         let keys = try DirectionStringTableTests.catalogStrings().keys
         let digitKeys = Set(keys.filter { $0.contains(where: \.isNumber) })
         #expect(digitKeys == allowed, "Unexpected numeric keys: \(digitKeys.subtracting(allowed).sorted())")

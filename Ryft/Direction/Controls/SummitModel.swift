@@ -3,6 +3,7 @@ import SwiftUI
 
 /// One presentation owns one isolated example. No purchase, session or diary clients.
 @Observable final class SummitModel {
+    let pantry = PantryFlow()
     let race = RaceFlow()
     let plan = SummitPlan()
     let offer = SummitOffer()
