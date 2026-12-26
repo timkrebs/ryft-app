@@ -736,14 +736,14 @@ struct BedtimeRuleTests {
         }
     }
 
-    @Test("The wake alarm's look is literals, not asset colours (the system draws it): no Theme colour, no teal")
+    @Test("The system alarm uses fixed sRGB Direction tokens without relying on the app asset bundle")
     func alarmLookIsLiterals() throws {
         let code = try Self.code("Features/Sleep/SleepPlannerViewModel.swift")
         let start = try #require(code.range(of: "enum AlarmKitWake {"))
         let end = try #require(code.range(of: "static func cancelAll()", range: start.upperBound..<code.endIndex))
         let wake = String(code[start.lowerBound..<end.lowerBound])
-        #expect(wake.contains("static let tint = Color(red: 0.949, green: 0.945, blue: 0.925)"))
-        #expect(wake.contains("static let snoozeText = Color(red: 0.039, green: 0.047, blue: 0.043)"))
+        #expect(wake.contains("static let tint = DirectionColor.volt"))
+        #expect(wake.contains("static let snoozeText = DirectionColor.carbon"))
         #expect(wake.contains("tintColor: tint") && wake.contains("textColor: snoozeText"))
         #expect(!wake.contains("Theme.") && !wake.contains("Color(\""), "an asset colour in the alarm's look")
         #expect(wake.firstMatch(of: #/\.(teal|mint|cyan)\b/#) == nil)
