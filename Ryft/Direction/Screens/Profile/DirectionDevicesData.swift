@@ -1,5 +1,14 @@
 import SwiftUI
 
+/// The management read can confirm a new link before the next sync snapshot.
+struct DirectionGarminWaitingKey: PreferenceKey {
+    static let defaultValue = false
+
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
 struct DirectionDeviceSource {
     let name: String
     let origin: String

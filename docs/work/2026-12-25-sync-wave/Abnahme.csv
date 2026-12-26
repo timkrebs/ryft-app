@@ -1,0 +1,31 @@
+﻿Nr;Fall;Erwartung;Native Abnahme;Nachweis
+1;Erster Tageslauf;Karte erscheint einmal, alter Stand bleibt lesbar;Bestanden;oneDisclosurePerOwnerAndDay und Simulator open.png
+2;Kurzer automatischer Lauf;Presenter vermeidet Flackern;Teilweise;DirectionSyncLinePresenter mit 400 ms Verzögerung und 600 ms Mindestdauer, keine Zeitmessung auf Hardware
+3;Weitere Läufe;Kompakter Status ohne automatische Wiederöffnung;Bestanden;togglesAndLateClose und oneDisclosurePerOwnerAndDay
+4;Während Upload minimieren;Ein Lauf, Ring aktiv, Welle pausiert;Bestanden;testInterruption, compact.png und Replay.mov
+5;Manuell öffnen;Kein neuer Sync, aktueller Zustand sofort sichtbar;Bestanden;testInterruption öffnet nach Erfolg ohne neuen Lauf
+6;Schnell mehrfach umschalten;Keine gestapelten Übergänge oder verlorenen Bedienelemente;Teilweise;togglesAndLateClose mit 21 direkten Wechseln, keine Messung der Bildrate
+7;Täglicher Sync ohne Gesamtmenge;Keine Prozentzahl, animierter Impuls und Phasentext;Bestanden;coverageIsHistoryOnly und open.png
+8;Erstimport mit 61 Tagen;61 von 90 Tagen mit Daten, keine Prognose zur Restdauer;Bestanden;coverageIsHistoryOnly und Studio. 61 von 90 Tagen
+9;Erstimport ohne Anteil;Keine leere oder erfundene Fortschrittszahl;Bestanden;coverageIsHistoryOnly und Studio ohne Anteil
+10;Bereits offline öffnen;Kein fingierter Abbruch und kein Haken;Bestanden;togglesAndLateClose und offlineAndHTTPFailureHaveDifferentStates
+11;Abbruch während Übertragung;Stand bleibt, Welle stoppt, Warnsymbol in beiden Größen;Bestanden;testInterruption und offline.png, simulierter Abbruch mit unveränderten Werten
+12;Wiederholen offline;Kein endloser Spinner oder paralleler Upload;Teilweise;Offline-Zustand und exponentieller Backoff getestet, echter Flugmodus offen
+13;Nach Wiederverbindung mehrfach tippen;Bestehende Koordination, kein doppelter Start;Teilweise;concurrentTriggersCoalesceIntoOneRerun und Retry-Sperre im Shell-Code, reale Netzrückkehr offen
+14;Übertragung bestätigt, Werte ausstehend;Kein vorzeitiger Erfolg, kein erneuter Upload;Bestanden;pendingCurrentFailedReadRetryShowsSuccessOnlyAtTheEnd und pendingBannerIsReadOnceAndNeverAsSynced
+15;Today-Lesen schlägt fehl;Letzte Daten sichtbar, passende Wiederholungsaktion;Bestanden;freshnessBannerKeepsThePagesRetry und pendingCurrentFailedReadRetryShowsSuccessOnlyAtTheEnd
+16;Keine neuen Daten;Keine Wertanimation oder Begleiterreaktion;Bestanden;Simulatorlauf ohne neue Revision, kein Begleiter und identische Werte
+17;Neue Tageswerte;Richtige Einheiten, eine Aktualisierung und höchstens eine Reaktion;Teilweise;Debug-Replay mit geänderten Werten und Pli, echter Tageswechsel und weitere Figuren offen
+18;Erfolg und Level-up gleichzeitig;Nur die Level-up-Reaktion;Teilweise;Levelwechsel löscht den Impuls im Code. Keine bestätigte Live-Levelquelle, gleichzeitiger Gerätetest offen
+19;Ohne Begleiter;Kein Ersatzavatar, Sync funktioniert;Bestanden;testInterruption mit Standardbriefing im ersten grünen Lauf
+20;Zeitstempel fehlt;Keine erfundene Uhrzeit;Bestanden;timestampAndPull und neverSyncedShowsNoInventedTime
+21;Gestern und Zeitzonenwechsel;Stand eindeutig datiert, kein falscher Tageswechsel;Teilweise;timestampAndPull und offlineBannerUsesTheDateOnceTheShellClockPassesMidnight. Zeitzonenwechsel am Gerät offen
+22;Pull-to-refresh;Kein doppelter Routineindikator;Bestanden;onlyThePulledPageHidesRoutineProgress und timestampAndPull
+23;Hintergrund und Rückkehr;Aktueller Zustand ohne veraltete Timer;Teilweise;backgroundOrNewRunCancelsFollowUp und inaktiver View-Zustand. Echte Hintergrundlieferung offen
+24;Konto wechseln oder abmelden;Keine fremden Werte, Uhrzeiten oder Rückrufe;Bestanden;oneDisclosurePerOwnerAndDay, firstStatusReadBelongsToThisLaunchAndAccount und aRunThatLostItsAccountDoesNotSpendTheMigration
+25;Keine Datenquelle oder fehlender Zugriff;Bestehender Einrichtungsweg;Teilweise;DeclinedMidRunSyncTests und Gate in DirectionLiveSyncLine, Einrichtung am Gerät offen
+26;Reduce Motion;Statische Anzeige und direkter Zielwert;Teilweise;ReduceMotionScanTests und statische Signalenden, Systemschalter am Gerät offen
+27;VoiceOver;Eine Ansage je relevantem Wechsel, Fokus bleibt bedienbar;Teilweise;Gruppierte Beschriftungen im HostedWindow und Ansagetests, VoiceOver-Fokus am Gerät offen
+28;Große Schrift und kleines Gerät DE und EN;Keine Überlagerung, alle Aktionen erreichbar;Bestanden;testLargeText auf iPhone 17e mit Accessibility L in DE und EN
+29;Gerät mit HealthKit und Hintergrundlieferung;Anchor bleibt korrekt, kein Datenverlust oder doppelter Upload;Gerät offen;Ankertests und Abbruchtests lokal bestanden. Echte HealthKit-Daten und Hintergrundlieferung erfordern Gerät
+30;Erfolgsanzeige und sofortiger neuer Lauf;Alter Schließauftrag greift nicht mehr;Bestanden;staleClosureCannotCloseAnotherRun und testInterruption

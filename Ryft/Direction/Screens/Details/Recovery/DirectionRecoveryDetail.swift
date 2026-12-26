@@ -125,7 +125,7 @@ struct DirectionRecoveryDetail: View {
                 .padding(.leading, DirectionSurfaceMetrics.unitGap)
             DirectionCard(radius: DirectionTodayMetrics.arcCorner) {
                 VStack(spacing: 0) {
-                    metric("hrv", icon: .pulse, value: data.hrv, delta: data.hrvDelta, unit: UnitDuration.milliseconds.symbol, series: week.map(\.hrv))
+                    metric("hrv", icon: .pulse, value: data.hrv, delta: data.hrvDelta, unit: UnitDuration.milliseconds.symbol, series: week.map(\.hrv), context: data.hrvContext)
                         .directionRoute(.focusDetail(.hrv), id: "direction.recovery.hrv")
                     Divider()
                     metric("resting_hr", icon: .heart, value: data.restingHeartRate, delta: data.restingDelta,
@@ -148,10 +148,12 @@ struct DirectionRecoveryDetail: View {
 
     private var missing: String { format.text("score_no_day", locale: locale) }
 
-    private func metric(_ key: String, icon: DirectionIcon, value: Int?, delta: Int?, unit: String, series: [Double?], carried: Bool = false) -> some View {
+    private func metric(_ key: String, icon: DirectionIcon, value: Int?, delta: Int?, unit: String, series: [Double?], context: String? = nil, carried: Bool = false) -> some View {
         let reading = value.map { format.integer($0, locale: locale) + " " + unit }
         let change = delta.map { format.text("live_baseline_delta", locale: locale, format.signed($0, locale: locale) + " " + unit) }
-        return DirectionScoreRow(icon: icon, title: format.text(key, locale: locale), note: carried ? format.text("health_week_carried", locale: locale) : change,
+        let notes = [context, change].compactMap { $0 }.joined(separator: " · ")
+        let note = carried ? format.text("health_week_carried", locale: locale) : (notes.isEmpty ? nil : notes)
+        return DirectionScoreRow(icon: icon, title: format.text(key, locale: locale), note: note,
                                  value: reading ?? missing, series: series, link: true)
     }
 

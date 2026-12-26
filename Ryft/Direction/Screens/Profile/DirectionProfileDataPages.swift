@@ -45,7 +45,9 @@ extension DirectionProfilePage {
         DirectionCard {
             HStack {
                 VStack(alignment: .leading, spacing: 0) {
-                    DirectionDetailState(data.syncHeadline, tint: data.allSynced ? DirectionColor.recovery : nil, style: .headline,
+                    let waiting = data.allSynced && garminWaiting
+                    let headline = waiting ? DirectionUnwiredNotice.localized("garmin_sync_waiting", locale: locale) : data.syncHeadline
+                    DirectionDetailState(headline, tint: data.allSynced && !waiting ? DirectionColor.recovery : nil, style: .headline,
                                          spacing: metrics.syncDotGap)
                         .frame(minHeight: metrics.syncTitleSlot, alignment: .topLeading)
                     let caption = data.sources == nil ? values.syncTime.map {
@@ -79,6 +81,7 @@ extension DirectionProfilePage {
                 // Garmin's own account: its status, the one next step, and Refresh and Disconnect on demand. While Garmin is
                 // only Coming soon the rows draw nothing (D13); the clip keeps their rule from showing on its own.
                 direct(comingSoon.contains(.garmin)).directionProfileDivider(leading: iconDivider).clipped()
+                    .onPreferenceChange(DirectionGarminWaitingKey.self) { garminWaiting = $0 }
             } else if !comingSoon.contains(.garmin), data.addDevice != nil, data.sources?.contains(where: { $0.name == "Garmin" }) != true {
                 iconRow("profile_garmin", icon: .watch, detail: "direct_sleep_hrv_workouts", tint: DirectionColor.recovery,
                         accessory: .chevron { showsTrackerPicker = true })
