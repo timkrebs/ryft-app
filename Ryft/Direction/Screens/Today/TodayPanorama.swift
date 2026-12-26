@@ -38,13 +38,13 @@ struct TodayPanorama: View {
         let greeting = DirectionDetailFormat.text(key, locale: locale)
         let title = name.flatMap { $0.isEmpty ? nil : greeting + ", " + $0 } ?? greeting
         VStack(alignment: .leading, spacing: 6) {
-            Text(now.formatted(Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
-                .weekday(.wide).day().month(.wide))).directionText(.captionMedium)
-            Text(title).directionText(.titleSection)
+            Text(String(now.formatted(Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+                .weekday(.wide).day().month(.wide)))).directionText(.captionMedium)
+            Text(String(title)).directionText(.titleSection)
             if pose == .night {
-                Text(DirectionDetailFormat.text("agenda_rest", locale: locale)).directionText(.captionMedium)
+                Text(String(DirectionDetailFormat.text("agenda_rest", locale: locale))).directionText(.captionMedium)
             } else if !subtitle.isEmpty {
-                Text(subtitle).directionText(.captionMedium)
+                Text(String(subtitle)).directionText(.captionMedium)
             }
         }
         .foregroundStyle(DirectionColor.carbon)
@@ -91,5 +91,5 @@ struct TodayPanorama: View {
 }
 
 #Preview("Today panorama") {
-    ScrollView { TodayPanorama(calendar: .current, subtitle: "", visible: true) }.preferredColorScheme(.light)
+    ScrollView { TodayPanorama(calendar: .current, subtitle: "", visible: true) }.directionPresented()
 }

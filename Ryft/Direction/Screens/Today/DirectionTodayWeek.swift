@@ -35,8 +35,8 @@ struct DirectionTodayWeek: View {
             TodayWeekCard(agenda: agenda).id(agenda.source.historyDays.upperBound)
             if let actions {
                 DirectionCard {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: size.isAccessibilitySize ? 1 :
-                        1 + [agenda.canAdd ? actions.log : nil, actions.meal, actions.water].compactMap { $0 }.count)) {
+                    let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
+                    layout {
                         if agenda.canAdd { quick(.plus, "add_activity_tile", actions.log) }
                         if let meal = actions.meal { quick(.bowl, "log_meal_tile", meal) }
                         if let water = actions.water { quick(.drop, "fuel_quick_water", water) }
@@ -51,7 +51,7 @@ struct DirectionTodayWeek: View {
         Button(action: action) {
             VStack {
                 DirectionIconView(icon, size: 20).frame(width: 38, height: 38).background(DirectionColor.cloud, in: Circle())
-                Text(DirectionDetailFormat.text(key, locale: locale)).directionText(.captionMedium).multilineTextAlignment(.center)
+                Text(String(DirectionDetailFormat.text(key, locale: locale))).directionText(.captionMedium).multilineTextAlignment(.center)
             }.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
@@ -72,6 +72,7 @@ private struct TodayWeekCard: View {
     @State private var failed: Date?
     @State private var loading: Date?
     @State private var retry = 0
+    @State private var revealed: Date?
 
     private struct Detail: Identifiable {
         let id: DirectionTrainBrowserLink
@@ -92,7 +93,7 @@ private struct TodayWeekCard: View {
     private func select(_ date: Date) {
         guard source.isCurrent(), selected != date else { return }
         forward = date > selected
-        withAnimation(reduced ? nil : .smooth(duration: 0.32)) { selection = date }
+        selection = date
     }
 
     var body: some View {
@@ -103,11 +104,11 @@ private struct TodayWeekCard: View {
         DirectionCard {
             VStack(spacing: DirectionSpacing.cardGap) {
                 HStack {
-                    Text(label("agenda_week")).directionText(.cardTitle).accessibilityAddTraits(.isHeader)
+                    Text(String(label("agenda_week"))).directionText(.cardTitle).accessibilityAddTraits(.isHeader)
                     Spacer()
                     Button { summary = true } label: {
                         HStack(spacing: 4) {
-                            Text(count == 1 ? label("agenda_one") : DirectionDetailFormat.text("agenda_total", locale: locale, count))
+                            Text(String(count == 1 ? label("agenda_one") : DirectionDetailFormat.text("agenda_total", locale: locale, count)))
                                 .directionText(.labelStrong)
                             DirectionIconView(.right, size: 14)
                         }.frame(minHeight: 44)
@@ -126,9 +127,10 @@ private struct TodayWeekCard: View {
             .padding(.horizontal, DirectionSpacing.cardPadding).padding(.vertical, 12)
         }
         .buttonStyle(.plain)
-
+        .directionSelectionStep(selected)
         .task(id: Read(day: selected, retry: retry, online: source.online(), visible: visible)) {
             let day = selected
+            revealed = day
             let manual = failed == day && retry > 0
             failed = nil
             loading = nil
@@ -142,22 +144,22 @@ private struct TodayWeekCard: View {
         .sheet(isPresented: $summary) {
             ScrollView {
                 VStack(alignment: .leading, spacing: DirectionSpacing.cardGap) {
-                    Text(label("agenda_week")).directionText(.cardTitle)
+                    Text(String(label("agenda_week"))).directionText(.cardTitle)
                     ForEach(dates.indices, id: \.self) { i in
                         Button {
                             summary = false
                             select(dates[i])
                         } label: {
                             HStack {
-                                Text(dateLabel(dates[i]))
+                                Text(String(dateLabel(dates[i])))
                                 Spacer()
-                                Text(week[i].isEmpty ? "–" : String(week[i].count))
+                                Text(String(week[i].isEmpty ? "–" : String(week[i].count)))
                                 DirectionIconView(.right, size: 14)
                             }.directionText(.bodyMStrong).frame(minHeight: 44)
                         }
                     }
                 }.padding(DirectionSpacing.cardPadding)
-            }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+            }.directionPresented().presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         }
         .fullScreenCover(item: $detail) { target in
             NavigationStack {
@@ -205,12 +207,12 @@ private struct TodayWeekCard: View {
     private func timeline(_ rows: [DirectionTrainBrowserRow]) -> some View {
         VStack(spacing: 0) {
             HStack {
-                Text(selected == today ? label("agenda_day") : dateLabel(selected)).directionText(.cardTitle)
+                Text(String(selected == today ? label("agenda_day") : dateLabel(selected))).directionText(.cardTitle)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 if selected != today {
                     Button { select(today) } label: {
-                        Text(label("agenda_today")).directionText(.labelStrong).frame(minWidth: 44, minHeight: 44)
+                        Text(String(label("agenda_today"))).directionText(.labelStrong).frame(minWidth: 44, minHeight: 44)
                     }.accessibilityIdentifier("direction.today.return")
                 } else if agenda.canAdd, let actions {
                     Button(action: actions.log) {
@@ -223,7 +225,7 @@ private struct TodayWeekCard: View {
                 Button(action: resume) {
                     HStack {
                         DirectionIconView(.dumbbell, size: 20)
-                        Text(label("agenda_resume")).directionText(.bodyMStrong)
+                        Text(String(label("agenda_resume"))).directionText(.bodyMStrong)
                         Spacer()
                         DirectionIconView(.right, size: 16)
                     }.padding(.horizontal, 12).frame(minHeight: 48)
@@ -232,7 +234,7 @@ private struct TodayWeekCard: View {
             }
             ForEach(Array(rows.enumerated()), id: \.element.row.id) { index, item in
                 let content = entry(item.row, first: index == 0, last: index == rows.count - 1)
-                    .transition(reduced ? .identity : .opacity.animation(.easeOut(duration: 0.22).delay(Double(min(index, 6)) * 0.04)))
+                    .directionStaggeredAppear(index: index, count: rows.count, active: revealed == selected)
                 if let target = item.destination {
                     Button { if source.isCurrent() { detail = Detail(id: target) } } label: { content }
                 } else { content }
@@ -241,7 +243,7 @@ private struct TodayWeekCard: View {
                 DirectionTrainReadNotice(offline: source.offline, online: source.online(), retry: { retry += 1 })
             } else if rows.isEmpty && (selected != today || actions?.resume == nil) {
                 if loading == selected { ProgressView().frame(minHeight: 44) } else {
-                    Text(selected > today ? label("agenda_future") : label("agenda_empty"))
+                    Text(String(selected > today ? label("agenda_future") : label("agenda_empty")))
                         .directionText(.small).foregroundStyle(DirectionColor.muted)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
@@ -252,7 +254,7 @@ private struct TodayWeekCard: View {
     private func entry(_ row: DirectionTrainActivity, first: Bool, last: Bool) -> some View {
         let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 10))
         return layout {
-            Text(row.startTime ?? "").directionText(.captionMedium).monospacedDigit()
+            Text(String(row.startTime ?? "")).directionText(.captionMedium).monospacedDigit()
             DirectionIconView(row.icon, size: 18).frame(width: 34, height: 34)
                 .background(DirectionColor.cloud, in: Circle())
                 .background {
@@ -264,12 +266,12 @@ private struct TodayWeekCard: View {
                     }
                 }.accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text(row.title).directionText(.bodyMStrong)
+                Text(String(row.title)).directionText(.bodyMStrong)
                 if let state = row.activityState ?? row.measurement {
-                    Text(state).directionText(.small).foregroundStyle(DirectionColor.muted)
+                    Text(String(state)).directionText(.small).foregroundStyle(DirectionColor.muted)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
-            if let duration = row.durationText { Text(duration).directionText(.labelStrong) }
+            if let duration = row.durationText { Text(String(duration)).directionText(.labelStrong) }
             if row.canOpen { DirectionIconView(.right, size: 14) }
         }.padding(.vertical, 10).frame(minHeight: 52).contentShape(Rectangle()).accessibilityElement(children: .combine)
     }
@@ -278,6 +280,6 @@ private struct TodayWeekCard: View {
 #Preview("Today week") {
     let source = DirectionTrainBrowserSource(calendar: .current, historyDays: Date.now...Date.now, isCurrent: { true },
                                             online: { true }, includesActivities: { true }, rows: { _ in [] }, refresh: { _, _ in true },
-                                            history: Text(""), activities: Text(""), date: Text(""), empty: Text(""), offline: Text(""))
-    DirectionTodayWeek().environment(\.todayAgenda, TodayAgenda(source: source, canAdd: true)).preferredColorScheme(.light)
+                                            history: Text(String("")), activities: Text(String("")), date: Text(String("")), empty: Text(String("")), offline: Text(String("")))
+    DirectionTodayWeek().environment(\.todayAgenda, TodayAgenda(source: source, canAdd: true)).directionPresented()
 }

@@ -222,9 +222,16 @@ struct DirectionToday: View {
         #endif
     }
 
-    private var standardBriefing: some View {
-        TodayPanorama(calendar: calendar, subtitle: data.briefingSubtitle, visible: isVisible && !backdrop) {
-            open(.recoveryDetail)
+    @ViewBuilder private var standardBriefing: some View {
+        if states != nil {
+            DirectionBannerRow(DirectionDetailFormat.text("morning_briefing"), subtitle: data.briefingSubtitle,
+                               tint: DirectionColor.strain, tile: DirectionQuickAddMetrics.warmTile, action: { open(.recoveryDetail) }) {
+                DirectionGlyph.sunrise.frame(width: DirectionControlMetrics.circleIcon, height: DirectionControlMetrics.circleIcon)
+            }.accessibilityIdentifier("direction.today.briefing")
+        } else {
+            TodayPanorama(calendar: calendar, subtitle: data.briefingSubtitle, visible: isVisible && !backdrop) {
+                open(.recoveryDetail)
+            }
         }
     }
 
