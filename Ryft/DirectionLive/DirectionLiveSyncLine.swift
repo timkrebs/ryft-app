@@ -26,7 +26,31 @@ enum DirectionLiveSyncLine {
         guard let indicator = liveState(actual, isDemo: env.isDemo, healthDeclined: env.settings.healthIntroDeclined,
                                         statusRead: freshnessKnown(statusRead: state.syncStatus != nil || env.reads.hasFailedSyncStatusRead,
                                                                    todayReading: todayReading)) else { return nil }
-        return line(for: indicator)
+        let result = line(for: indicator)
+        guard !env.isDemo else { return result }
+        if indicator == .error(.source), let source = state.syncStatus?.sources?.first(where: { $0.status == .error }),
+           source.source == "garmin" {
+            return .garmin(source.reason == "needs_reauth" ? .reconnect : .problem, lastSynced: home.lastSync)
+        }
+        return includingGarmin(result, sources: state.syncStatus?.sources)
+    }
+
+    /// A successful HealthKit upload cannot confirm a direct delivery. The API does not expose parser failures.
+    static func includingGarmin(_ line: DirectionSyncLine?, sources: [SyncSource]?) -> DirectionSyncLine? {
+        guard let source = sources?.first(where: { $0.source == "garmin" }) else { return line }
+        switch line {
+        case .synced, .upToDate: break
+        default: return line
+        }
+        let notice: DirectionSyncLine.GarminNotice
+        switch source.status {
+        case .error: notice = source.reason == "needs_reauth" ? .reconnect : .problem
+        case .pending: notice = .processing
+        case .ok:
+            guard source.lastSyncAt == nil else { return line }
+            notice = .waiting
+        }
+        return .garmin(notice, lastSynced: line?.syncedTo)
     }
 
     /// Freshness is known once this launch's first status read has finished and the Today read that follows
@@ -71,7 +95,7 @@ enum DirectionLiveSyncLine {
         guard let catchUp else { return line }
         switch line?.kind {
         case .offline, .error, .scoresPending: return line
-        case .synced, .upToDate, .stale:
+        case .garmin, .synced, .upToDate, .stale:
             guard hasImportWork || line == .stale(lastSynced: nil) else { return line }
         case .updating, .catchingUp, nil: break
         }

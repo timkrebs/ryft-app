@@ -21,6 +21,7 @@ struct DirectionLiveDirectConnection: View {
     let isCurrent: () -> Bool
     /// What the next upload waits for (consent, the invite): a connection may start only when nothing is in the way.
     let shareGate: () -> UploadGate?
+    var syncSource: SyncSource?
     var api: (any DirectConnectionsAPI)?
     var browser: (() -> any DirectConnectionBrowser)?
 
@@ -59,7 +60,7 @@ struct DirectionLiveDirectConnection: View {
         let owns = isCurrent() && holder != nil && model.account == holder
         let catalog = owns ? model.current?.providers.first(where: { $0.provider == Self.provider })?.availability : nil
         let atCapacity = owns && model.current?.available.first(where: { $0.provider == Self.provider })?.accepting == false
-        return Facts(enabled: enabled, online: env.connectivity.isOnline, gate: shareGate(),
+        return Facts(syncSource: owns ? syncSource : nil, enabled: enabled, online: env.connectivity.isOnline, gate: shareGate(),
                      served: model.canDiscoverForWear(Self.provider, account: holder),
                      answered: owns && model.current != nil, loading: owns && model.loading,
                      activeProvider: owns ? model.activeProvider : nil,
@@ -73,11 +74,16 @@ struct DirectionLiveDirectConnection: View {
         DirectionDirectConnectionRows(.init(copy: .garmin, summary: Self.summary(facts, locale: locale),
                                             connect: { await link() }, refresh: { await load() }, disconnect: { await unlink() }))
             // Opening the page, coming back to the app and coming back online each read the status once.
-            .task(id: reads) {
+            .task(id: StatusRead(active: reads, source: syncSource)) {
                 if reads { await load() }
             }
             // Another account under the same page: its predecessor's answer and any open authorization go at once.
             .onChange(of: account) { _, account in model.setAccount(account) }
+    }
+
+    private struct StatusRead: Equatable {
+        let active: Bool
+        let source: SyncSource?
     }
 
     private func load() async {
@@ -116,6 +122,7 @@ extension DirectionLiveDirectConnection {
     /// What the gates and the server's last answer say. Plain values, so `summary` is tested without a window.
     struct Facts {
         /// The rollout is on for this account, the shell doesn't hold the area back, and a connector exists.
+        var syncSource: SyncSource?
         var enabled = false
         var online = true
         var gate: UploadGate?
@@ -179,7 +186,10 @@ extension DirectionLiveDirectConnection {
             if !row.kinds.isEmpty {
                 summary.notes.append(String(format: text("direct_kinds"), locale: locale, DevicesViewModel.kinds(row.kinds)))
             }
-            if let received = row.connection?.lastDataAt {
+            if facts.syncSource?.status == .pending, row.connection?.status == "connected" {
+                summary.status = .connected
+                summary.notes.append(text("garmin_sync_processing"))
+            } else if let received = row.connection?.lastDataAt {
                 let time = received.formatted(.dateTime.month().day().hour().minute().locale(locale))
                 summary.notes.append(String(format: text("direct_last_data"), locale: locale, time))
             } else if summary.status == .waitingForData {

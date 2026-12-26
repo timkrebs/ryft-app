@@ -1628,13 +1628,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wann neue Daten ankommen, hängt von Garmin ab."
+            "value" : "Noch keine bestätigte Übernahme. „Jetzt synchronisieren“ kann keine Garmin-Daten anfordern."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Garmin determines when new data arrives."
+            "value" : "No import confirmed yet. Sync now can’t request data from Garmin."
           }
         }
       }
@@ -7432,6 +7432,23 @@
         }
       }
     },
+    "direct_hrv_week" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RMSSD · %lld Messwerte in 7 Tagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RMSSD · %lld readings in 7 days"
+          }
+        }
+      }
+    },
     "direct_kinds" : {
       "comment" : "Devices & sync, under a connected provider: the data kinds the platform says this connection provides.",
       "extractionState" : "manual",
@@ -10741,6 +10758,23 @@
         }
       }
     },
+    "garmin_hrv_missing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diese Nacht liegt noch keine HRV vor."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No HRV available for this night yet."
+          }
+        }
+      }
+    },
     "garmin_is_connected" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10788,6 +10822,91 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Garmin’s sign-in page"
+          }
+        }
+      }
+    },
+    "garmin_sync_problem" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin-Sync prüfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check Garmin sync"
+          }
+        }
+      }
+    },
+    "garmin_sync_processing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin-Daten werden verarbeitet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Processing Garmin data"
+          }
+        }
+      }
+    },
+    "garmin_sync_received" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daten empfangen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data received"
+          }
+        }
+      }
+    },
+    "garmin_sync_reconnect" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin erneut verbinden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnect Garmin"
+          }
+        }
+      }
+    },
+    "garmin_sync_waiting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin-Daten ausstehend"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Awaiting Garmin data"
           }
         }
       }
@@ -22944,6 +23063,23 @@
         }
       }
     },
+    "recovery_hrv_history" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · Basis aus %2$lld von %3$lld Nächten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · Baseline from %2$lld of %3$lld nights"
+          }
+        }
+      }
+    },
     "recovery_is_high" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23127,6 +23263,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Compared with your usual range"
+          }
+        }
+      }
+    },
+    "recovery_without_hrv" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholung ohne HRV berechnet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recovery calculated without HRV"
           }
         }
       }

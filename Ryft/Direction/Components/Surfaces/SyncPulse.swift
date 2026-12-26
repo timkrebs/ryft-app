@@ -25,6 +25,7 @@ struct SyncPulse: View {
             return String(format: copy("pulse_coverage"), locale: locale, Int64((part * 90).rounded()))
         }
         guard let stamp else { return "" }
+        if signal.line.kind == .garmin { return copy("garmin_sync_received") + " · " + stamp }
         return copy(signal.line.kind == .catchingUp ? "pulse_record" : "pulse_last") + " · " + stamp
     }
 
@@ -136,7 +137,7 @@ struct SyncPulse: View {
                 if signal.finished { stroke([(-5, 0), (-1, 4), (6, -4)]).frame(height: 18).accessibilityHidden(true) }
                 if signal.warning { Text(String("!")).bold().accessibilityHidden(true) }
             }.foregroundStyle(signal.accent).monospacedDigit()
-            if let retry, signal.warning || signal.line.kind == .stale {
+            if let retry, signal.offersRetry {
                 Button(action: retry) {
                     Text(String(copy("pulse_retry"))).font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(DirectionColor.carbon).background(signal.accent, in: RoundedRectangle(cornerRadius: 13))

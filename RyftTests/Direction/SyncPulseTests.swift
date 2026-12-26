@@ -6,6 +6,19 @@ import Testing
 struct SyncPulseTests {
     private let now = Date(timeIntervalSince1970: 1_798_000_000)
 
+    @Test func garminNoticesNeverImplyHealthKitSuccessOrRetry() {
+        for notice: DirectionSyncLine.GarminNotice in [.waiting, .processing, .problem, .reconnect] {
+            let signal = SyncSignal(line: .garmin(notice, lastSynced: now))
+            #expect(signal.caption == notice.rawValue)
+            #expect(signal.title == notice.rawValue)
+            #expect(signal.warning == (notice == .problem || notice == .reconnect))
+            #expect(!signal.offersRetry)
+            #expect(!signal.finished)
+            #expect(!signal.running)
+            #expect(signal.coverage == nil)
+        }
+    }
+
     @Test func coverageIsHistoryOnly() {
         #expect(SyncSignal(line: .updating(lastSynced: now)).coverage == nil)
         for part: Double? in [nil, .nan, -.infinity, -1, 0.123, 1.1] {

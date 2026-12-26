@@ -8,7 +8,11 @@ struct SyncSignal {
 
     var running: Bool { line.kind == .updating || line.kind == .catchingUp }
     var finished: Bool { line.banner == nil }
-    var warning: Bool { line.kind == .error || line.kind == .offline }
+    var warning: Bool {
+        if case .garmin(let notice, _) = line { return notice == .problem || notice == .reconnect }
+        return line.kind == .error || line.kind == .offline
+    }
+    var offersRetry: Bool { line.kind == .error || line.kind == .offline || line.kind == .stale }
     var accent: Color { warning ? DirectionColor.pulseWarning : DirectionColor.pulseLime }
 
     var coverage: Double? {
@@ -18,7 +22,8 @@ struct SyncSignal {
     }
 
     var caption: String {
-        switch line.kind {
+        switch line {
+        case .garmin(let notice, _): notice.rawValue
         case .updating: "pulse_running"
         case .catchingUp: "pulse_history"
         case .scoresPending: "pulse_pending"
@@ -44,7 +49,7 @@ struct SyncSignal {
         case .synced, .upToDate: "pulse_success"
         case .offline: interrupted ? "pulse_lost" : "pulse_offline"
         case .error: "pulse_failed"
-        case .stale: caption
+        case .garmin, .stale: caption
         }
     }
 
