@@ -1,0 +1,36 @@
+﻿Nr;Fall;Erwartung;Native Abnahme;Nachweis
+1;Erster Start;Ein Eintritt nach gültigem Onboarding, nur ein laufender Import;Teilweise;DirectionPreviewHandoffTests und Live-Gates geprüft. Erster HealthKit-Lauf am Gerät offen
+2;Übersprungene Quelle;Kein fingierter Import oder Zugriffsdialog;Teilweise;Ablehnung, fehlende Quelle und kein Tracker sperren die Darstellung. Systemdialog am Gerät offen
+3;Lauf bereits aktiv;Aktuellen Stand übernehmen, kein Neustart;Teilweise;TrailHost liest nur den laufenden Zustand. Gleichzeitiger Hintergrundstart am Gerät offen
+4;Erster Score fehlt;Anzeige schon vor importRow verfügbar;Bestanden (lokal);TrailImportTests.partialAndComplete ohne Score oder importRow
+5;Erster Score liegt früh vor;Heute zeigt verfügbare Werte, Verlauf läuft weiter;Teilweise;today.png und unabhängige Today-Daten. Früher echter Score offen
+6;Keine Begleitung;Neutrale Landschaft ohne Ersatzfigur;Bestanden (lokal);partialAndComplete und neutrale Verzweigung in TrailPanorama ohne Figur
+7;Sechs Begleiter;Korrekte Auswahl und vorhandene Form ohne XP oder Levelwechsel;Teilweise;choice und DirectionPreviewHandoffTests für sechs Figuren. Nur Pli im Bildvergleich. Keine bestätigte Profilstufe verfügbar
+8;Preview bei 9 Sekunden;40 mit Daten, 5 ohne, 45 offen;Bestanden (lokal);prototype und details.png
+9;Preview bei 16 Sekunden;79 mit Daten, 11 ohne, Auswertung aktiv;Bestanden (lokal);prototype und scores.png
+10;Preview bei 20 Sekunden;71 Nächte, 33 Trainings, 11.273 Pulswerte;Bestanden (lokal);prototype und done.png
+11;Abdeckung 90 von 90;Keine automatische Fertigmeldung bei laufendem Import;Bestanden (lokal);partialAndComplete prüft alle 90 Tage bei laufendem Import
+12;Lückenhafte Historie;Abschluss auch bei weniger als 90 belegten Tagen;Bestanden (lokal);partialAndComplete prüft vier belegte Tage am Ende
+13;Keine Ergebnisse;Keine erfundenen Werte oder angenommene Ablehnung;Bestanden (lokal);partialAndComplete prüft leere Streams und Zustand empty
+14;Unbekannte Prüfabdeckung;Unbestätigte Tage bleiben offen;Bestanden (lokal);partialAndComplete prüft 86 offene Tage
+15;Ungeordnete Batches;Nur tatsächlich belegte Datumsfelder ändern sich;Bestanden (lokal);Nicht benachbarte Tagesbelege in partialAndComplete
+16;Überlappende Quellen;Tag pro Datum einmal, keine Summierung der Recent- und Backfill-Zähler;Bestanden (lokal);Überlappung und Maximum der beiden Zähler in partialAndComplete
+17;Schlaf über Mitternacht;Aufwachtag, Segmente nicht doppelt zählen;Teilweise;Eindeutige Streamtage in partialAndComplete. Reale Schlafsegmente über Mitternacht am Gerät offen
+18;Zeitgrenzen;Heute bis minus 89 auch bei DST und Zeitzonenwechsel;Bestanden (lokal);window mit Berlin, New York und Auckland vor und nach Mitternacht
+19;Frühere Streamdaten;Belege außerhalb des Fensters ignorieren;Bestanden (lokal);Datum 2000-01-01 in partialAndComplete ausgeschlossen
+20;Weiter zu Heute;Kein Abbruch, keine zweite Sync-Anzeige;Bestanden (lokal);testImportContinuesAcrossToday und today.png im isolierten Simulatorlauf
+21;Import ansehen;Identische Daten und kein neuer Job;Bestanden (lokal);testImportContinuesAcrossToday öffnet dieselbe Ansicht erneut. Keine Startfunktion im View
+22;Abschluss während Navigation;Aktueller Endstand ohne doppelte Animation;Teilweise;Abschluss und Rückweg in Replay.mov. Gleichzeitiger Wechsel im Abschlussmoment offen
+23;Abbruch in Detailansicht;Kalender und Zähler bleiben, Retry erreichbar;Bestanden (lokal);offline.png und testImportContinuesAcrossToday mit Retry im Simulator
+24;Offline auf Heute;Kein erzwungener Seitenwechsel;Teilweise;Kein erneutes automatisches Öffnen nach Empfang. Reale Netztrennung offen
+25;Mehrfacher Retry;Keine konkurrierenden Versuche;Teilweise;Vorhandene Sperren für laufende Versuche übernommen. Mehrfachtipp unter Netzwechsel offen
+26;Server benötigt mehr Zeit;Import und ausstehende Scores getrennt dargestellt;Bestanden (lokal);partialAndComplete und scores.png trennen Auswertung vom Import
+27;Abmeldung und Kontowechsel;Keine fremden Daten oder alten Callbacks;Teilweise;DirectionPreviewHandoffTests prüft Kontoübergang. Wechsel während echtem Upload offen
+28;App-Neustart;Persistierten Stand übernehmen;Teilweise;Kontomarker und persistierter Enginezustand geprüft. Prozessabbruch am Gerät offen
+29;VoiceOver;Gruppierte Ankündigungen, korrekter Fokus;Teilweise;Gruppierte Labels und Phasenansagen im Code geprüft. VoiceOver-Fokus am Gerät offen
+30;Reduce Motion;Keine Dauerbewegung oder räumlichen Übergänge;Teilweise;HTML-Prüfung mit reduzierter Bewegung und native Bewegungsregeln geprüft. Visueller Vergleich bei aktivierter Systemoption offen
+31;Dynamic Type DE und EN;Keine Überdeckungen, alle Aktionen erreichbar;Bestanden (lokal);testLargeType mit Accessibility L in DE und EN. large-de.png und scrolled-en.png
+32;Kompaktes Gerät;Scrollen und primäre Aktion funktionieren;Bestanden (lokal);Scrollen und feste Aktion auf iPhone 17e in testLargeType
+33;Gerätesperre;Bestehende Entsperrlogik, kein Netzfehler;Teilweise;partialAndComplete priorisiert Entsperrung vor offline. Gerätesperre ausstehend
+34;HealthKit mit Hintergrund;Anker und Wiederaufnahme am Gerät verifiziert;Gerät offen;HealthKit-Hintergrundzustellung und Wiederaufnahme mit realen Ankern benötigen ein iPhone
+35;Späterer Tages-Sync;Keine automatische Wiederholung des Onboarding-Screens;Teilweise;Erstimport endet bei Tabwechsel oder neuem Sync. Späteren Tageslauf am Gerät prüfen

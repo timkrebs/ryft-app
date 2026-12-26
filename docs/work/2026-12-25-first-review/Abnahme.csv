@@ -1,0 +1,43 @@
+﻿Nr;Prüffall;Erwartung;Native Abnahme;Nachweis
+1;Erstimport bestätigt;Rückblick öffnen oder direkt zu Heute;Bestanden (lokal);testImportAndReturn, import.png. Zwei Aktionen nach bestätigtem Abschluss im Simulator
+2;Heute bereits aktiv;Einladung ohne erzwungenen Wechsel;Bestanden (lokal);testImportAndReturn, return.png. Einladung und erneutes Öffnen ohne automatischen Wechsel
+3;Täglicher Sync;Kein neuer Erstdialog;Teilweise;FirstReviewStore und TrailHost erzeugen nur beim initialen Import ein Angebot. Tageswechsel mit echter Quelle ausstehend
+4;Alle Begleiter und ohne Figur;Richtige Form oder neutrale Ansprache;Bestanden (lokal);testCompanionPoses, companions.png und missingAndZero. Keine Ersatzfigur ohne Auswahl. Entwicklungsstufe aus dem Input
+5;Gesamtwerte;427 Schlafminuten, 33 Einheiten, 7110 Schritte;Bestanden (lokal);weightedValues mit 30.328 Minuten und 561.720 Schritten
+6;Tagesraster;79 belegt, heute oben links, Zeitachse korrekt;Bestanden (lokal);weightedValues prüft umgekehrte Zuordnung aller 90 Tage, source.png
+7;Schlafnenner;23, 23 und 25 Nächte;Bestanden (lokal);weightedValues mit 71 Nächten
+8;Schrittwerte;25, 27 und 27 Tage;Bestanden (lokal);weightedValues mit 79 gemessenen Tagen
+9;Training;Doppelte Quellen ausgeschlossen, echte Mehrfacheinheiten erhalten;Bestanden (lokal);historyWindow und firstReviewUsesTheOriginalWindowForEveryRead. Sichtbare Standardliste und stabile IDs
+10;Fehlender Tag;Keine Ergänzung mit null;Bestanden (lokal);missingAndZero, historyWindow und partial.png
+11;Echter Nullwert;Gültige null im Nenner enthalten;Bestanden (lokal);missingAndZero und historyWindow
+12;Ungültiges Datum;Kein Ersatz durch heute;Bestanden (lokal);historyWindow verwirft den 31. Februar
+13;Fenster;D minus 89 bis D mit lokaler Tagesgrenze;Bestanden (lokal);historyWindow mit Berlin, New York und Auckland
+14;Später öffnen;Gleiches Enddatum, keine rollierende Verschiebung;Bestanden (lokal);offlineResumeAndOwnership und firstReviewUsesTheOriginalWindowForEveryRead
+15;Metrik fehlt;Andere verfügbar, Retry nur für betroffene Reihe;Bestanden (lokal);offlineResumeAndOwnership mit gezieltem Retry, testPartial
+16;Keine Daten;Leerer Zustand ohne fingierte Aussage;Bestanden (lokal);missingAndZero, leere Werte und Erfolgsnull getrennt
+17;Abnahme und Gleichstand;Passende neutrale Formulierung;Bestanden (lokal);missingAndZero mit −10 und Gleichstand, ReviewCopy.change
+18;Schlaf · Abschnitt 1;Balken und Gespräch zeigen 6 h 52 im gleichen Zeitraum;Bestanden (lokal);conversation und sleep.png · 1 / Abschnitt 1
+19;Schlaf · Abschnitt 2;Balken und Gespräch zeigen 7 h 04 im gleichen Zeitraum;Bestanden (lokal);conversation · 1 / Abschnitt 2
+20;Schlaf · Abschnitt 3;Balken und Gespräch zeigen 7 h 24 im gleichen Zeitraum;Bestanden (lokal);conversation und sleep.png · 1 / Abschnitt 3
+21;Training · Abschnitt 1;Balken und Gespräch zeigen 9 im gleichen Zeitraum;Bestanden (lokal);conversation · 2 / Abschnitt 1
+22;Training · Abschnitt 2;Balken und Gespräch zeigen 11 im gleichen Zeitraum;Bestanden (lokal);conversation · 2 / Abschnitt 2
+23;Training · Abschnitt 3;Balken und Gespräch zeigen 13 im gleichen Zeitraum;Bestanden (lokal);conversation · 2 / Abschnitt 3
+24;Schritte · Abschnitt 1;Balken und Gespräch zeigen 6420 im gleichen Zeitraum;Bestanden (lokal);conversation · 3 / Abschnitt 1
+25;Schritte · Abschnitt 2;Balken und Gespräch zeigen 7040 im gleichen Zeitraum;Bestanden (lokal);conversation und testImportAndReturn · 3 / Abschnitt 2
+26;Schritte · Abschnitt 3;Balken und Gespräch zeigen 7820 im gleichen Zeitraum;Bestanden (lokal);conversation, steps.png und chat.png · 3 / Abschnitt 3
+27;Fragen;Jede Frage pro Kontext einmal, Antwortreihenfolge bleibt erhalten;Bestanden (lokal);conversation und testStepsAndFocus, answer.png
+28;Datenbasis;Rückkehr zur ursprünglichen Ansicht mit Zustand;Bestanden (lokal);testStepsAndFocus, source.png, vorherige Frage bleibt beantwortet
+29;Themenwechsel;Keine fremde Antwort im neuen Kontext;Bestanden (lokal);conversation wechselt Zeitraum und Metrik
+30;Direkter Fokus;Auswahl ohne Gespräch möglich;Bestanden (lokal);testPartial in Englisch
+31;Fokus aus Gespräch;Passende Aufgabe vorausgewählt;Bestanden (lokal);testStepsAndFocus, focus.png mit Spaziergang
+32;Speichern;Erst nach Erfolg auf Heute, kein Doppelauftrag;Teilweise;conversation und today.png in der Preview. Produktives Speichern wartet auf den Vertrag
+33;Speicherfehler;Entwurf und Retry bleiben verfügbar;Teilweise;testPartial und failure.png in der Preview. Kein echter Backend-Fehler getestet
+34;Änderung abbrechen;Vorheriger Fokus unverändert;Teilweise;conversation und testStepsAndFocus mit Abbruch in der Preview. Noch kein bestätigter Live-Fokus
+35;Gesundheitsanzeige;Bestehende Kennzahl bleibt erreichbar;Bestanden (lokal);Bestehende DirectionToday-Ansicht und Gesundheitsnavigation bleiben montiert. return.png
+36;Offline;Nur gültiger eigener Datenstand;Bestanden (lokal);offlineResumeAndOwnership und cacheRoundTrip. Datum und Besitzer geprüft
+37;Kontowechsel;Keine fremden Werte oder Fragen;Teilweise;offlineResumeAndOwnership, AccountBindingTests und Shell-Identität. Kontowechsel im laufenden Geräteimport offen
+38;Reduce Motion;Statische Endzustände;Teilweise;HTML mit --reduced und native Bewegungssperren überprüft. Systemoption auf Gerät offen
+39;VoiceOver;Alle Werte und Antworten zugänglich;Teilweise;Auswahlzustand und Balkenbeschriftungen im Code, Ansagen und Fokus am Gerät offen
+40;DE und EN;Große Schrift, Zahlen und Plural korrekt;Teilweise;DE und EN mit großer Schrift in testPartial, large.png. Vollständiger Durchlauf aller Textgrößen offen
+41;Gerätetest;Realer Erstimport und Übergang zu Heute;Gerät offen;HealthKit-Import bis zur Auswertung auf echtem iPhone ausstehend
+42;Simulator;Alle Ansichten visuell dokumentiert;Bestanden (lokal);Simulatoraufnahmen für Einstieg, Balken, Chat, Datenbasis, Fokus, Heute und unvollständige Messreihen

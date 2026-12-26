@@ -19,6 +19,9 @@ struct DirectionDayCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.directionSyncHeader) private var header
+    @State private var reaction: Date?
+    @State private var previousLevel: Int?
     @State private var onScreen = false
     @State private var lastAction: ContinuousClock.Instant?
     private var motion = DirectionLoadingMotion()
@@ -108,6 +111,16 @@ struct DirectionDayCard: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: DirectionTodayMetrics.arcCorner, style: .circular))
         .onScrollVisibilityChange(threshold: 0.1) { onScreen = $0 }
+        .onChange(of: active) { _, enabled in
+            if !enabled { reaction = nil }
+        }
+        .onChange(of: header?.completedRevision) { _, revision in
+            reaction = active && previousLevel == level ? revision : nil
+        }
+        .onChange(of: level, initial: true) { _, next in
+            previousLevel = next
+            reaction = nil
+        }
     }
 
     private var progress: some View {
@@ -139,7 +152,7 @@ struct DirectionDayCard: View {
         let running = active
         return GeometryReader { proxy in
             let box = Self.figureBox(in: proxy.size)
-            TimelineView(AnimationTimelineSchedule(minimumInterval: 1.0 / 30, paused: !running)) { _ in
+            TimelineView(AnimationTimelineSchedule(minimumInterval: 1.0 / 30, paused: !running)) { tick in
                 let seconds: Double = running ? CompanionDayTime.seconds : 0
                 ZStack(alignment: .topLeading) {
                     DirectionDayLandscape(palette: palette, seconds: seconds, quiet: !running)
@@ -148,6 +161,7 @@ struct DirectionDayCard: View {
                             .id(pose)
                             .transition(.opacity)
                     }
+                    .offset(y: reactionOffset(tick.date))
                     .animation(reduceMotion ? nil : (running ? DirectionMotion.stateSwap : nil), value: pose)
                     .frame(width: box.width, height: box.height)
                     .position(x: box.midX, y: box.midY)
@@ -159,6 +173,24 @@ struct DirectionDayCard: View {
     }
 
     /// The terrain stretches with the card. Only the ground anchor moves when text adds rows.
+    private func reactionOffset(_ date: Date) -> CGFloat {
+        guard let reaction else { return 0 }
+        let t = date.timeIntervalSince(reaction) / 1.44
+        guard t > 0, t < 1 else { return 0 }
+        func jump(_ start: Double, _ end: Double) -> Double {
+            guard start < t, t < end else { return 0 }
+            return sin(.pi * (t - start) / (end - start))
+        }
+        switch kind {
+        case .pli: return -16 * (jump(0.28, 0.65) + 0.32 * jump(0.71, 0.855))
+        case .zip: return -9 * (jump(0.14, 0.4) + jump(0.42, 0.68))
+        case .pip: return -8 * jump(0.18, 0.62) - 3 * jump(0.64, 0.83)
+        case .loop: return -8 * pow(sin(.pi * t), 2)
+        case .moa: return -5 * jump(0.19, 0.89)
+        case .bloc: return 3 * jump(0.12, 0.28) - 6 * jump(0.28, 0.66)
+        }
+    }
+
     private static func figureBox(in size: CGSize) -> CGRect {
         let scale = min(size.width / 350, size.height / 112)
         let ground = CGPoint(x: size.width * 289 / 350, y: size.height * 98 / 112)

@@ -240,6 +240,7 @@ final class NutritionDiaryModel {
     private struct DayRead {
         let daily: NutritionDaily
         let firstPage: NutritionMealPage
+        let scope: NutritionDiaryCache.Scope?
     }
 
     let api: APIClient?
@@ -250,8 +251,28 @@ final class NutritionDiaryModel {
     private let coachBrief: CoachBriefModel?
     private let repository: Repository?
     private(set) var date: Date
-    private(set) var daily: NutritionDaily?
-    private(set) var meals: [NutritionMeal] = []
+    private let storeEpoch: Int?
+    private var snapshotDate: Date?
+    var savedAt: Date? { isOfflineSnapshot ? snapshotDate : nil }
+    private var selectedDaily: NutritionDaily?
+    private var selectedMeals: [NutritionMeal] = []
+    private var snapshot: NutritionDiaryCache.Scope?
+    private var firstPageScope: NutritionDiaryCache.Scope?
+    private var cacheScope: NutritionDiaryCache.Scope? {
+        guard let env, hasCurrentAccount, let account, storeEpoch == env.persistence.epoch.current else { return nil }
+        return env.mealOutbox.diaryCache.scope(env, account: account, timezone: timezone)
+    }
+
+    var canRestoreSnapshot: Bool { !online && cacheScope != nil }
+    var isOfflineSnapshot: Bool { snapshot != nil && snapshot == cacheScope && !online }
+    private(set) var daily: NutritionDaily? {
+        get { snapshot == nil || isOfflineSnapshot ? selectedDaily : nil }
+        set { selectedDaily = newValue }
+    }
+    private(set) var meals: [NutritionMeal] {
+        get { snapshot == nil || isOfflineSnapshot ? selectedMeals : [] }
+        set { selectedMeals = newValue }
+    }
     private(set) var nextOffset: Int?
     var pending: NutritionMealWrite? {
         guard let env, let account, hasCurrentAccount else { return nil }
@@ -321,6 +342,7 @@ final class NutritionDiaryModel {
         self.coachBrief = coachBrief
         self.repository = repository
         binding = AccountBinding(env)
+        storeEpoch = env.persistence.epoch.current
         date = env.clock.now()
     }
 
@@ -330,6 +352,7 @@ final class NutritionDiaryModel {
         api = nil
         account = nil
         binding = nil
+        storeEpoch = nil
         coachBrief = nil
         repository = nil
         timezone = TimeZone.current.identifier
@@ -370,6 +393,8 @@ final class NutritionDiaryModel {
         guard let next = NutritionDay.calendar(timezone).date(byAdding: .day, value: days, to: date) else { return }
         readID = UUID()
         date = next
+        snapshot = nil
+        firstPageScope = nil
         daily = nil
         dailyIsStale = false
         meals = []
@@ -381,6 +406,7 @@ final class NutritionDiaryModel {
     /// After every Nutrition write; a goals write passes what the server returned, so the targets shown are the new
     /// ones even if the next goals read fails.
     func reload(savedGoals goals: NutritionGoals? = nil) async {
+        if let env, let account, hasSignedInAccount { env.mealOutbox.diaryCache.invalidate(env, account: account) }
         refreshCoachAfterWrite()
         writes += 1
         if let goals { savedGoals = SavedGoals(writes: writes, targets: goals.targets) }
@@ -401,9 +427,21 @@ final class NutritionDiaryModel {
         await coachBrief?.load(userInitiated: true, scoresUpdatedAt: scoresUpdatedAt)
     }
 
-    func load(more: Bool = false, force: Bool = false) async {
-        guard let api, hasCurrentAccount, !loading else { return }
-        if !more, !force, let cached = days.value(for: day, at: now) {
+    /// Only screens that explicitly label snapshots and disable editing may opt into offline reads.
+    func load(more: Bool = false, force: Bool = false, allowOffline: Bool = false) async {
+        guard let api, hasCurrentAccount, let env else { return }
+        let scope = cacheScope
+        if !online, allowOffline {
+            restoreSnapshot(scope, in: env)
+            return
+        }
+        guard !loading else { return }
+        if snapshot != nil {
+            daily = nil
+            meals = []
+            snapshot = nil
+        }
+        if online, !more, !force, let cached = days.value(for: day, at: now), scope == cached.scope {
             if daily == nil { show(cached) }
             error = diaryUnavailable ? Self.unavailableMessage : nil
             return
@@ -421,9 +459,15 @@ final class NutritionDiaryModel {
                 let page = try await api.nutritionMeals(day: day, offset: offset)
                 try needsCurrentAccount()
                 guard readID == id else { return }
+                guard scope == firstPageScope, scope == cacheScope else {
+                    dailyIsStale = true
+                    nextOffset = nil
+                    return
+                }
                 let seen = Set(meals.map(\.id))
                 meals += page.meals.filter { !seen.contains($0.id) }
                 nextOffset = page.nextOffset
+                persist(scope, in: env)
                 return
             }
             let selectedDay = day
@@ -432,12 +476,22 @@ final class NutritionDiaryModel {
             let (newTotals, page) = try await (totals, list)
             try needsCurrentAccount()
             guard readID == id else { return }
-            let read = DayRead(daily: newTotals, firstPage: page)
+            guard scope == cacheScope else {
+                dailyIsStale = true
+                return
+            }
+            let read = DayRead(daily: newTotals, firstPage: page, scope: scope)
             days.insert(read, for: selectedDay, at: now)
             show(read)
             diaryUnavailable = false
+            persist(scope, in: env)
         } catch {
             guard readID == id, hasCurrentAccount, !error.isCancellation else { return }
+            if let status = (error as? APIError)?.status, [401, 403, 404].contains(status), let account {
+                env.mealOutbox.diaryCache.invalidate(env, account: account)
+                days.clear()
+                dailyIsStale = true
+            }
             if error.isEndpointMissing, (error as? APIError)?.code == nil {
                 diaryUnavailable = true
                 dailyIsStale = daily != nil
@@ -448,7 +502,31 @@ final class NutritionDiaryModel {
         }
     }
 
+    private func restoreSnapshot(_ scope: NutritionDiaryCache.Scope?, in env: AppEnvironment) {
+        readID = UUID()
+        loading = false
+        days.clear()
+        firstPageScope = nil
+        nextOffset = nil
+        snapshot = nil
+        daily = nil
+        meals = []
+        dailyIsStale = true
+        error = NutritionInputError.offline.localizedDescription
+        guard !diaryUnavailable, let scope, let saved = env.mealOutbox.diaryCache.read(day, for: scope, in: env) else { return }
+        daily = saved.0
+        meals = saved.1
+        snapshotDate = saved.2
+        snapshot = scope
+    }
+
+    private func persist(_ scope: NutritionDiaryCache.Scope?, in env: AppEnvironment) {
+        guard let scope, scope == cacheScope, let daily, nextOffset == nil, !dailyIsStale else { return }
+        env.mealOutbox.diaryCache.save(daily, meals: meals, day: day, offset: nextOffset, for: scope, in: env)
+    }
+
     private func show(_ read: DayRead) {
+        firstPageScope = read.scope
         daily = read.daily
         dailyIsStale = false
         meals = read.firstPage.meals

@@ -375,6 +375,54 @@ struct DirectionLiveMeasurementTests {
         #expect(opened)
     }
 
+    @Test func directHRVCountsAreReadingsNotNights() throws {
+        let rig = DirectionProfileTestRig()
+        var user = MockData.user
+        user.sources = [UserSource(name: "Garmin", bundleId: nil, kinds: [.hrv], lastSeen: rig.clock.now(),
+                                   origin: .direct, samples7D: ["hrv_rmssd": 86])]
+        rig.state.user = user
+        let devices = DirectionLiveDevices(state: rig.state, model: rig.screens.profile, locale: rig.locale).input(openHealth: {})
+        let source = try #require(devices.sources?.first)
+        #expect(source.origin.contains("RMSSD · 86 readings in 7 days"))
+        #expect(!devices.streams.contains { $0.arriving == true })
+    }
+
+    @Test func garminWaitAndRecoveryWithoutHRV() throws {
+        let rig = DirectionProfileTestRig()
+        let reads = Self.reads(rig.state)
+        let now = rig.clock.now()
+        rig.state.user = MockData.user
+        let score = DailyScore(day: reads.key, state: .calibrating, recovery: 59, rhr: 50, calibrating: true,
+                               computedAt: now, scoringState: .scored, baselineHrvDays: 0, baselineRhrDays: 8, calibratingReason: .noHrv)
+        rig.state.today = DayDetail(score: score, sleep: nil, workouts: [])
+        rig.state.syncStatus = SyncStatus(gate: nil, lastSyncAt: now, lastSyncDevice: nil, latest: [:],
+                                          today: TodayState(day: reads.key, state: .scored, scoredAt: now, modelVersion: "test"),
+                                          pendingDays: [], expectedWithinSec: 30, resyncRequestedAt: nil,
+                                          sources: [SyncSource(source: "garmin", lastSyncAt: nil, status: .ok, reason: nil)])
+        let devices = DirectionLiveDevices(state: rig.state, model: rig.screens.profile, locale: rig.locale)
+            .input(openHealth: {}, syncLine: .synced(now))
+        #expect(devices.syncHeadline == "Awaiting Garmin data" && !devices.allSynced)
+        let pages = try #require(reads.pages(today: rig.screens.today))
+        #expect(pages.today.calibration == devices.syncHeadline)
+        #expect(pages.recovery.hrv == nil && pages.recovery.recovery == 59)
+        #expect(pages.recovery.hrvContext == "Recovery calculated without HRV")
+    }
+
+    @Test func garminCalibrationUsesMetricSpecificHistory() throws {
+        let rig = DirectionProfileTestRig()
+        var detail = Self.seedDay(rig.state)
+        detail.score.calibrating = true
+        detail.score.baselineHrvDays = 2
+        detail.score.baselineRhrDays = 15
+        detail.score.calibratingReason = .shortHistory
+        rig.state.today = detail
+        let reads = Self.reads(rig.state, locale: Locale(identifier: "de"))
+        let pages = try #require(reads.pages(today: rig.screens.today))
+        #expect(pages.recovery.hrvContext == "RMSSD · Basis aus 2 von 7 Nächten")
+        #expect(pages.recovery.hrv == pages.sleep.hrv && pages.recovery.hrv == pages.today.hrv)
+        #expect(pages.recovery.hrvMetric == "RMSSD" && pages.sleep.hrvMetric == "RMSSD")
+    }
+
     @Test func devicesWithoutASyncLineDoNotClaimAllSynced() throws {
         let rig = DirectionProfileTestRig()
         rig.clock.set(DirectionSyncLineTests.bannerSyncDate)

@@ -147,6 +147,67 @@ struct TrainSyncTests {
         set.updatedAt = .now
     }
 
+    /// Simulate two process boundaries with a real store. The second reconnect must not replay a confirmed finish.
+    @Test func offlineSetsSurviveReopenAndFinishOnlyOnceAcrossReconnects() async throws {
+        let disk = try StoreOnDisk()
+        func outbox() -> TrainSyncService {
+            let sync = TrainSyncService(store: disk.store, remote: { [api] in api }, owner: { Self.account },
+                                        debounce: .seconds(3_600), monitorsNetwork: false)
+            sync.gate = { _ in nil }
+            return sync
+        }
+
+        let id: UUID
+        let setIDs: [UUID]
+        do {
+            let sync = outbox()
+            let workout = SessionFactory.empty(owner: Self.account, in: disk.store)
+            id = workout.id
+            SessionFactory.add(MockTrain.bench, to: workout, sets: 2, in: disk.store)
+            let sets = workout.orderedExercises[0].orderedSets
+            setIDs = sets.map(\.id)
+            check(sets[0], reps: 8, kg: 75)
+            sync.sessionChanged(workout)
+            TrainStubURLProtocol.script([.offline])
+            await sync.flush()
+            #expect(!sync.isOnline)
+        }
+        disk.relaunch()
+        do {
+            let sync = outbox()
+            let resumed = try #require(disk.store.session(id: id))
+            let sets = try #require(resumed.orderedExercises.first?.orderedSets)
+            try #require(sets.map(\.id) == setIDs)
+            #expect(sets[0].reps == 8 && sets[0].weightKg == 75)
+            #expect(sets[0].completedAt != nil && sets[1].completedAt == nil)
+            check(sets[1], reps: 6, kg: 80)
+            sync.sessionChanged(resumed)
+            TrainStubURLProtocol.script([.offline])
+            let result = await sync.finish(resumed)
+            #expect(result == nil && resumed.pendingCompletion)
+        }
+        disk.relaunch()
+        let replay = outbox()
+        let saved = try #require(disk.store.session(id: id))
+        var completed = saved.wire
+        completed.status = .completed
+        TrainStubURLProtocol.reset()
+        TrainStubURLProtocol.script([.echo, .status(200, try APIClient.jsonEncoder.encode(completed))])
+        await replay.flush()
+        await replay.flush()
+        let requests = TrainStubURLProtocol.requests
+        try #require(requests.map { "\($0.method) \($0.path)" } == ["PUT \(path(id))", "POST \(path(id, "/complete"))"])
+        let body = try APIClient.jsonDecoder.decode(TrainSession.self, from: requests[0].body)
+        let sent = try #require(body.exercises.first?.sets)
+        #expect(sent.map(\.id) == setIDs)
+        #expect(sent.compactMap(\.reps) == [8, 6])
+        #expect(sent.compactMap(\.weightKg) == [75, 80])
+        disk.relaunch()
+        let confirmed = try #require(disk.store.session(id: id))
+        #expect(confirmed.status == .completed && !confirmed.pendingCompletion)
+        #expect(disk.store.pendingOps().isEmpty)
+    }
+
     @Test func offlineQueueReplaysInOrderOnReconnect() async throws {
         let a = session("A"), b = session("B")
         check(a.orderedExercises[0].orderedSets[0], reps: 5, kg: 100)

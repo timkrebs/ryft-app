@@ -14,10 +14,12 @@ struct DirectionRecoveryData {
     let days: Int
     let bars: [CGFloat]
     let hrv: Int?
+    let hrvContext: String?
     let hrvMetric: String?
     let hrvDelta: Int?
     let restingHeartRate: Int?
     let restingDelta: Int?
+    let pulseCarried: Bool
     let respiratoryRate: Double?
     let respiratoryStable: Bool
     let scores: DirectionScoreContext
@@ -25,8 +27,8 @@ struct DirectionRecoveryData {
 
     init(day: Date, recovery: Int?, briefingTitle: String? = nil, briefingSubtitle: String? = nil, scoreState: String?,
          change: Int?, days: Int, bars: [CGFloat], hrv: Int?, hrvMetric: String? = nil, hrvDelta: Int?,
-         restingHeartRate: Int?, restingDelta: Int?, respiratoryRate: Double?, respiratoryStable: Bool = false,
-         drivers: [DirectionRecoveryDriver]? = nil, scores: DirectionScoreContext = .init()) {
+         hrvContext: String? = nil, restingHeartRate: Int?, restingDelta: Int?, respiratoryRate: Double?, respiratoryStable: Bool = false,
+         drivers: [DirectionRecoveryDriver]? = nil, scores: DirectionScoreContext = .init(), pulseCarried: Bool = false) {
         self.scores = scores
         self.day = day
         self.recovery = recovery
@@ -37,10 +39,12 @@ struct DirectionRecoveryData {
         self.days = days
         self.bars = bars
         self.hrv = hrv
+        self.hrvContext = hrvContext ?? hrvMetric
         self.hrvMetric = hrvMetric
         self.hrvDelta = hrvDelta
         self.restingHeartRate = restingHeartRate
         self.restingDelta = restingDelta
+        self.pulseCarried = pulseCarried
         self.respiratoryRate = respiratoryRate
         self.respiratoryStable = respiratoryStable
         self.drivers = drivers

@@ -5,6 +5,14 @@ enum DirectionSyncLine: Equatable {
     case updating(lastSynced: Date?)
     case synced(Date)
     case upToDate
+    case garmin(GarminNotice, lastSynced: Date?)
+
+    enum GarminNotice: String {
+        case waiting = "garmin_sync_waiting"
+        case processing = "garmin_sync_processing"
+        case reconnect = "garmin_sync_reconnect"
+        case problem = "garmin_sync_problem"
+    }
     /// The upload was accepted, but scoring has exceeded its wait limit.
     case scoresPending(lastSynced: Date?)
     /// The data is old, today's reload is outstanding, or there has been no sync.
@@ -15,11 +23,12 @@ enum DirectionSyncLine: Equatable {
     case catchingUp(syncedTo: Date?, fraction: Double?)
 
     enum Kind: Equatable {
-        case updating, synced, upToDate, scoresPending, stale, offline, error, catchingUp
+        case garmin, updating, synced, upToDate, scoresPending, stale, offline, error, catchingUp
     }
 
     var kind: Kind {
         switch self {
+        case .garmin: .garmin
         case .updating: .updating
         case .synced: .synced
         case .upToDate: .upToDate
@@ -35,7 +44,7 @@ enum DirectionSyncLine: Equatable {
     var banner: DirectionSyncLine? {
         switch kind {
         case .synced, .upToDate: nil
-        case .updating, .scoresPending, .stale, .offline, .error, .catchingUp: self
+        case .garmin, .updating, .scoresPending, .stale, .offline, .error, .catchingUp: self
         }
     }
 
@@ -43,7 +52,7 @@ enum DirectionSyncLine: Equatable {
     var ownsPageStatus: Bool {
         switch kind {
         case .updating, .offline, .error, .catchingUp: true
-        case .scoresPending, .stale, .synced, .upToDate: false
+        case .garmin, .scoresPending, .stale, .synced, .upToDate: false
         }
     }
 
@@ -51,7 +60,7 @@ enum DirectionSyncLine: Equatable {
     var syncedTo: Date? {
         switch self {
         case .updating(let date), .offline(let date), .error(let date), .catchingUp(let date, _): date
-        case .scoresPending(let date), .stale(let date): date
+        case .garmin(_, let date), .scoresPending(let date), .stale(let date): date
         case .synced(let date): date
         case .upToDate: nil
         }
@@ -59,6 +68,7 @@ enum DirectionSyncLine: Equatable {
 
     func text(locale: Locale, timeZone: TimeZone, now: Date? = nil) -> String {
         switch self {
+        case .garmin(let notice, _): DirectionUnwiredNotice.localized(notice.rawValue, locale: locale)
         case .updating(let lastSynced): Self.text("updating_last_sync", at: lastSynced, fallback: "sync_updating", locale: locale, timeZone: timeZone)
         case .synced(let date): Self.text("sync_synced_at", at: date, fallback: "sync_up_to_date", locale: locale, timeZone: timeZone)
         case .upToDate: DirectionUnwiredNotice.localized("sync_up_to_date", locale: locale)
@@ -140,6 +150,16 @@ struct DirectionSyncHeader {
     var now: () -> Date = { .now }
     /// The page whose system pull spinner shows: its banner leaves out the routine "Updating" (one indicator).
     var hidesUpdatingOn: DirectionRefreshTarget?
+
+    var phase: SyncSignal.Phase?
+    var claimPulse: () -> Bool = { true }
+    var canRetry = true
+    var completedRevision: Date?
+
+    var todayLine: DirectionSyncLine? {
+        guard line?.kind != .updating || hidesUpdatingOn != .today else { return nil }
+        return line
+    }
 
     var banner: DirectionSyncLine? { line?.banner }
     /// Suppress duplicate offline or sync error controls while their banner settles or is shown.

@@ -1,168 +1,96 @@
 import SwiftUI
 
-/// The four subpaths of the generated SVG, back in its original viewBox. The R's control points are also
-/// the destinations of the ring morph, so the still and the animation share one source of truth.
-enum DirectionRevealGeometry {
-    static let letters = glyphs(in: DirectionWordmark().path(in: CGRect(x: 9, y: 15, width: 284, height: 67)))
+/// A transparent drawing layer. LaunchHost owns the clock, cover, interruptions and handoff.
+struct D3LogoCanvas: View {
+    static let ink = DirectionColor.d3Ink
+    static let warmWhite = DirectionColor.color(hex: 0xFAFAF7)
+    private static let lime = DirectionColor.color(hex: 0xD3FA36)
+    private static let inner = DirectionColor.color(hex: 0xBEE727)
+    private static let outer = DirectionColor.color(hex: 0xB0D12B)
+    private static let art = DirectionWordmark.size
+    private static let word = DirectionWordmark().path(in: CGRect(origin: .zero, size: art))
 
-    static func glyphs(in wordmark: Path) -> [Path] {
-        var paths: [Path] = []
-        var path = Path()
-        wordmark.forEach { element in
-            switch element {
-            case .move(let point): path.move(to: point)
-            case .line(let point): path.addLine(to: point)
-            case .quadCurve(let point, let control): path.addQuadCurve(to: point, control: control)
-            case .curve(let point, let first, let second): path.addCurve(to: point, control1: first, control2: second)
-            case .closeSubpath:
-                path.closeSubpath()
-                paths.append(path)
-                path = Path()
+    let timeline: D3Timeline
+    let target: CGRect?
+
+    var body: some View {
+        Canvas { context, size in
+            guard size.width > 0, size.height > 0 else { return }
+            let scale = D3Timeline.scale(in: size)
+            let mark = timeline.mark(in: size, target: target)
+            context.translateBy(x: size.width / 2, y: size.height / 2)
+            if timeline.echo(1, below: true).opacity > 0 { echoes(context, scale: scale) }
+            if timeline.gather == 1 {
+                // Both the steady hold and the flight use the unmodified header art.
+                context.translateBy(x: mark.center.x - size.width / 2, y: mark.center.y - size.height / 2)
+                Self.place(&context, width: mark.width)
+                context.fill(Self.word, with: .color(Self.ink))
+            } else {
+                assemble(context, width: mark.width, scale: scale)
             }
         }
-        return paths
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
-    private static let angles = [110, 180, 270, 337, 403, 470, 470, 410, 375, 351, 326, 270, 187, 110].map { Double($0) * .pi / 180 }
-
-    private static func ring(_ a: Double, _ r: Double) -> CGPoint {
-        CGPoint(x: 48 + cos(a) * r, y: 48.5 + sin(a) * r)
+    private static func place(_ context: inout GraphicsContext, width: Double) {
+        let factor = width / art.width
+        context.scaleBy(x: factor, y: factor)
+        context.translateBy(x: -art.width / 2, y: -art.height / 2)
     }
 
-    private static func mix(_ a: CGPoint, _ b: CGPoint, _ t: Double) -> CGPoint {
-        CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)
-    }
-
-    /// ryft-motion.js morph(t, spin). Straight segments become cubics at thirds, except the radial join at 6.
-    static func morph(_ t: Double, spin: Double) -> Path {
-        if t >= 1 { return letters[0] }
-        let ang = angles.map { $0 + spin }
-        var path = Path()
-        var previous = CGPoint.zero
-        var i = 0
-        func pair(_ from: CGPoint, _ to: CGPoint) -> CGPoint {
-            let p = mix(from, to, t)
-            return CGPoint(x: (p.x * 1000).rounded() / 1000, y: (p.y * 1000).rounded() / 1000)
-        }
-        func curve(_ end: CGPoint, _ first: CGPoint, _ second: CGPoint) {
-            let a = ang[i - 1]
-            let b = ang[i]
-            let r = i > 5 ? 18.0 : 34.0
-            let p = ring(a, r)
-            let q = ring(b, r)
-            let w = 4 * r / 3 * tan((b - a) / 4)
-            let c1 = CGPoint(x: p.x - w * sin(a), y: p.y + w * cos(a))
-            let c2 = CGPoint(x: q.x + w * sin(b), y: q.y - w * cos(b))
-            path.addCurve(to: pair(q, end), control1: pair(c1, first), control2: pair(c2, second))
-        }
-        letters[0].forEach { element in
-            switch element {
-            case .move(let p):
-                path.move(to: pair(ring(ang[0], 34), p))
-                previous = p
-            case .line(let p):
-                if i == 6 {
-                    path.addLine(to: pair(ring(ang[i], 18), p))
-                } else {
-                    curve(p, mix(previous, p, 1.0 / 3), mix(previous, p, 2.0 / 3))
-                }
-                previous = p
-            case .curve(let p, let first, let second):
-                curve(p, first, second)
-                previous = p
-            case .closeSubpath: path.closeSubpath()
-            case .quadCurve: break // Only F has quadratic segments.
+    private func echoes(_ context: GraphicsContext, scale: Double) {
+        for below in [false, true] {
+            for index in (1...5).reversed() {
+                let echo = timeline.echo(index, below: below)
+                guard echo.opacity > 0 else { continue }
+                var copy = context
+                copy.opacity = echo.opacity
+                copy.translateBy(x: scale * echo.dx, y: scale * echo.dy)
+                Self.place(&copy, width: scale * echo.width)
+                // Compensate for the individual word width, preserving the device scale.
+                copy.stroke(Self.word, with: .color(index == 1 ? Self.inner : Self.outer),
+                            lineWidth: echo.line * Self.art.width / echo.width)
             }
-            i += 1
-        }
-        return path
-    }
-}
-
-/// A sample of the short form. The source's ring beat scales to the configured entrance.
-struct DirectionRevealFrame {
-    private typealias Motion = DirectionMotion.Reveal
-    let elapsed: Double
-    let reduced: Bool
-    private var beat: Double { elapsed / Motion.rings * 0.68 }
-    var fold: Double { reduced ? 1 : Motion.fold(elapsed) }
-    var spread: Double { reduced ? 1 : Motion.spread(elapsed) }
-    var entrance: Double { Motion.entrance(elapsed, reduced: reduced) }
-    var arcOpacity: Double { reduced ? 0 : Motion.step(0, 0.055, beat) * (1 - Motion.step(0.50, 0.675, beat)) }
-    func letter(_ index: Int) -> Double { reduced ? 1 : Motion.letter(index, at: elapsed) }
-
-    private static let strokes = [DirectionColor.carbon, DirectionColor.muted, DirectionColor.carbon]
-
-    private func rings(_ context: GraphicsContext) {
-        let start = Double.pi * (-0.6 + 1.35 * Motion.ease(beat / 0.82))
-        let enter = Motion.ease((beat + 0.05) / 0.55)
-        let width = 11.8 + 9 * Motion.step(0.425, 0.65, beat)
-        for (index, color) in Self.strokes.enumerated() {
-            let i = Double(index)
-            let u = Motion.unit((beat + 0.03 - i * 0.054) / 0.64)
-            guard u > 0 else { continue }
-            let radius = (57 - i * 15.3) * (0.87 + 0.13 * enter) + (i - 1) * 15.3 * Motion.step(0.375, 0.68, beat)
-            let angle = start + 0.64 * i
-            var path = Path()
-            path.addRelativeArc(center: .zero, radius: radius, startAngle: .radians(angle), delta: .radians(2 * .pi * Motion.sweep(u)))
-            var arc = context
-            arc.opacity *= min(1, u * 7) * arcOpacity
-            arc.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round))
         }
     }
 
-    func canvasTransform(size: CGSize) -> CGAffineTransform {
-        let unit = min(size.width, size.height) / 430
-        return CGAffineTransform(translationX: size.width / 2, y: size.height * 0.492).scaledBy(x: unit, y: unit)
-    }
-
-    /// All glyphs share the source viewBox. Only the wipe and the short slide are local to Y, F and T.
-    func wordTransform(glyph: Int) -> CGAffineTransform {
-        let slide = glyph == 0 ? 0 : 1 - letter(glyph - 1)
-        let size = 1.6 - 0.6 * spread + 0.056 * sin(.pi * fold) + 0.025 * sin(.pi * spread)
-        return CGAffineTransform(translationX: -103 * spread - 15 * slide, y: 4 * slide)
-            .scaledBy(x: size, y: size)
-            .translatedBy(x: -48, y: -48.5)
-    }
-
-    private func word(_ context: GraphicsContext) {
-        let active = reduced ? 1 : Motion.step(0.46, 0.625, beat)
-        guard active > 0 else { return }
-        var mark = context
-        mark.concatenate(wordTransform(glyph: 0))
-        mark.opacity *= active
-        mark.fill(DirectionRevealGeometry.morph(fold, spin: -0.64 * (1 - fold)), with: .color(DirectionColor.carbon))
-        for (index, offset) in [93.0, 143.0, 221.0].enumerated() {
-            let u = letter(index)
-            guard u > 0 else { continue }
+    private func assemble(_ context: GraphicsContext, width: Double, scale: Double) {
+        let halfBand = 40 * scale * timeline.gather
+        let band = Path(CGRect(x: -width / 2, y: -halfBand, width: width, height: 2 * halfBand))
+        for index in 1...3 {
+            let letter = timeline.glyph(index)
+            guard letter.opacity > 0 else { continue }
             var glyph = context
-            glyph.concatenate(wordTransform(glyph: index + 1))
-            glyph.opacity *= Motion.step(0.05, 0.63, u)
-            if u < 1 {
-                var clip = Path()
-                clip.addLines([CGPoint(x: -2, y: 8), CGPoint(x: -2 + 105 * u, y: 8),
-                               CGPoint(x: -32 + 105 * u, y: 86), CGPoint(x: -32, y: 86)])
-                clip.closeSubpath()
-                glyph.clip(to: clip.offsetBy(dx: offset, dy: 0))
+            glyph.opacity = letter.opacity
+            glyph.translateBy(x: 0, y: letter.localY * width / Self.art.width)
+            Self.place(&glyph, width: width)
+            glyph.fill(DirectionWordmark.letters[index], with: .color(Self.lime))
+            if halfBand > 0 {
+                var fill = context
+                fill.clip(to: band)
+                fill.transform = glyph.transform
+                fill.opacity = letter.opacity
+                fill.fill(DirectionWordmark.letters[index], with: .color(Self.ink))
             }
-            glyph.fill(DirectionRevealGeometry.letters[index + 1], with: .color(DirectionColor.carbon))
         }
+        // The leg, counter and bowl share one transform and one nonzero fill.
+        var r = context
+        r.concatenate(initialRTransform(scale: scale))
+        r.fill(DirectionWordmark.letters[0], with: .color(Self.ink))
     }
 
-    /// Clear the word before revealing a possible centred splash tile. Keep drawing even on a very early tap.
-    func opacities(exit: Double, overSplash: Bool) -> (word: Double, ground: Double) {
-        let opacity = Motion.exitOpacity(exit, overSplash: overSplash)
-        return (opacity.word * (reduced ? entrance : 1), opacity.ground)
-    }
-
-    func draw(_ context: inout GraphicsContext, size: CGSize, cloud: Color, exit: Double, overSplash: Bool) {
-        let rect = Path(CGRect(origin: .zero, size: size))
-        let opacity = opacities(exit: exit, overSplash: overSplash)
-        // The system launch surface continues through both variants and fades directly into the root.
-        context.fill(rect, with: .color(cloud.opacity(opacity.ground)))
-        context.opacity = opacity.word
-        context.concatenate(canvasTransform(size: size))
-        if arcOpacity > 0 { rings(context) }
-        word(context)
+    /// The normalized SVG anchor is (36.5, 30) for the R and (131.5, 30) for RYFT.
+    func initialRTransform(scale: Double) -> CGAffineTransform {
+        let initial = timeline.initialR()
+        let factor = initial.width * scale / 73
+        let x = (initial.centerX - 195) * scale
+        return CGAffineTransform(a: factor, b: 0, c: 0, d: factor, tx: x - 36.5 * factor, ty: -30 * factor)
     }
 }
+
+#if DEBUG
+#Preview("Echo Lime") {
+    D3LogoCanvas(timeline: D3Timeline(ms: 1280), target: nil).background(D3LogoCanvas.warmWhite).ignoresSafeArea()
+}
+#endif

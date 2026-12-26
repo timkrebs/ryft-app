@@ -7,6 +7,7 @@ import Observation
 @MainActor
 @Observable
 final class ScreenModels {
+    let firstReview = FirstReviewStore()
     let today: TodayViewModel
     let sleep: SleepViewModel
     let strain: StrainViewModel
@@ -71,6 +72,7 @@ final class ScreenModels {
         let homeSync = HomeSyncModel(state: state, sync: sync, coordinator: coordinator)
         self.homeSync = homeSync
         self.state = state
+        state.forgetsAccountState { [weak firstReview] in firstReview?.forget() }
         let plus = PlusStore(state: state)
         self.plus = plus
         state.forgetsAccountState { [weak plus] in plus?.accountChanged() }
