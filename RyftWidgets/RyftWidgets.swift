@@ -1,28 +1,22 @@
-// The workout's Live Activity: lock screen and Dynamic Island. Started, updated and ended locally by the app
-// (RestActivityController); no push. Nocturne (b-16, c-26): the system face with Light numbers, ink and its ladder, Volt
-// for the running rest's dot and bar and nothing else in the activity (D6B-11), the light "Open" pill (F24). The decisions
-// are `WorkoutActivityLook`'s (`Shared/WidgetLook.swift`).
+// Local workout activity. Lock-screen cards use Direction, the system island keeps white ink.
 import ActivityKit
 import SwiftUI
 import WidgetKit
 
-/// The brand palette (the app's asset catalog isn't in this bundle; only the orbit's colorsets are copied in). The
-/// same values as the app's Nocturne tokens (ADR 0016); `scripts/check-shared-types.py` compares each with the app colorset
-/// of its name. The widget, like the app, is dark-only.
+/// The extension doesn't link the app. check-shared-types.py validates these against DirectionColorToken.
 enum Brand {
-    /// `Theme.background`, the screen (and the widget's background).
-    static let background = Color(red: 0x0A / 255, green: 0x0C / 255, blue: 0x0B / 255)
-    /// `Theme.textPrimary`, the ink: text on the widget's background.
-    static let textPrimary = Color(red: 0xF2 / 255, green: 0xF1 / 255, blue: 0xEC / 255)
-    /// `Theme.signal`, Volt, as the extension draws it itself: the running rest's dot and bar only (D6B-11, L27;
-    /// `WidgetNocturneTests` scans for it). The orbit's readiness marker is Volt too, from the shared palette's `Signal`.
-    static let signal = Color(red: 0xD8 / 255, green: 0xFF / 255, blue: 0x4F / 255)
+    static let background = Color(red: 0xFF / 255, green: 0xFF / 255, blue: 0xFF / 255)
+    static let textPrimary = Color(red: 0x15 / 255, green: 0x15 / 255, blue: 0x15 / 255)
+    static let signal = Color(red: 0xD1 / 255, green: 0xFA / 255, blue: 0x38 / 255)
+    static let recovery = Color(red: 0x24 / 255, green: 0xA5 / 255, blue: 0x67 / 255)
+    static let sleep = Color(red: 0x78 / 255, green: 0x62 / 255, blue: 0xE9 / 255)
+    static let strain = Color(red: 0xFF / 255, green: 0x63 / 255, blue: 0x34 / 255)
     static let deepLink = URL(string: "ryft://train/session")
 }
 
 extension WidgetInk {
-    /// `Brand.textPrimary` at the ladder's strength.
-    var colour: Color { Brand.textPrimary.opacity(opacity) }
+    var colour: Color { Brand.textPrimary.opacity(cardOpacity) }
+    var island: Color { Color.white.opacity(opacity) }
 }
 
 struct RestTimerLiveActivity: Widget {
@@ -46,7 +40,7 @@ struct RestTimerLiveActivity: Widget {
                 WorkoutGlyph(workout: workout)
             }
             .widgetURL(Brand.deepLink)
-            .keylineTint(Brand.textPrimary.opacity(WorkoutActivityLook.keylineOpacity))
+            .keylineTint(Color.white.opacity(WorkoutActivityLook.keylineOpacity))
         }
     }
 }
@@ -154,7 +148,7 @@ struct WorkoutIslandLabel: View {
         } icon: {
             Image(systemName: workout.glyph).font(.caption)
         }
-        .foregroundStyle(workout.inks.islandLabel.colour)
+        .foregroundStyle(workout.inks.islandLabel.island)
         .padding(.leading, 4)
         .dynamicTypeSize(...WorkoutActivityLook.largestType)
     }
@@ -167,7 +161,7 @@ struct WorkoutIslandClock: View {
     var body: some View {
         WorkoutClock(workout: workout)
             .font(.system(size: 28, weight: .light))
-            .foregroundStyle(workout.inks.clock.colour)
+            .foregroundStyle(workout.inks.clock.island)
             .frame(maxWidth: 110, alignment: .trailing)
     }
 }
@@ -187,7 +181,7 @@ struct WorkoutIslandBottom: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 OpenPill()
             }
-            .foregroundStyle(workout.inks.clock.colour)
+            .foregroundStyle(workout.inks.clock.island)
         }
         .dynamicTypeSize(...WorkoutActivityLook.largestType)
     }
@@ -200,7 +194,7 @@ struct WorkoutGlyph: View {
 
     var body: some View {
         Image(systemName: workout.glyph)
-            .foregroundStyle(workout.inks.islandLabel.colour)
+            .foregroundStyle(workout.inks.islandLabel.island)
             .dynamicTypeSize(...WorkoutActivityLook.glanceLargestType)
             .accessibilityLabel(Text(workout.label))
     }
@@ -213,7 +207,7 @@ struct WorkoutCompactClock: View {
     var body: some View {
         WorkoutClock(workout: workout)
             .font(.system(size: 15, weight: .light))
-            .foregroundStyle(workout.inks.clock.colour)
+            .foregroundStyle(workout.inks.clock.island)
             .frame(maxWidth: 56)
     }
 }
@@ -253,6 +247,7 @@ struct RestTimerDot: View {
     var body: some View {
         Circle()
             .fill(Brand.signal)
+            .overlay(Circle().strokeBorder(Brand.textPrimary, lineWidth: 1))
             .frame(width: WorkoutActivityLook.dot, height: WorkoutActivityLook.dot)
             .accessibilityHidden(true)
     }
@@ -272,6 +267,7 @@ struct RestTimerBar: View {
         }
         .progressViewStyle(.linear)
         .tint(Brand.signal)
+        .background(Brand.textPrimary, in: Capsule())
         .accessibilityHidden(true)
     }
 }

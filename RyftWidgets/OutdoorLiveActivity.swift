@@ -37,7 +37,7 @@ struct OutdoorLiveActivity: Widget {
             } minimal: {
                 OutdoorStatus(display: display, iconOnly: true)
             }
-            .keylineTint(Brand.textPrimary.opacity(WorkoutActivityLook.keylineOpacity))
+            .keylineTint(Color.white.opacity(WorkoutActivityLook.keylineOpacity))
         }
     }
 }
@@ -103,6 +103,7 @@ private struct OutdoorBanner: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
+        .background(Brand.background)
         .transaction { $0.animation = nil }
     }
 }
@@ -125,7 +126,6 @@ private struct OutdoorStatus: View {
                     .minimumScaleFactor(0.75)
             }
         }
-        .foregroundStyle(Brand.textPrimary)
         .privacySensitive()
     }
 }
@@ -155,7 +155,6 @@ private struct OutdoorClock: View {
         }
         .monospacedDigit()
         .multilineTextAlignment(.trailing)
-        .foregroundStyle(Brand.textPrimary)
         .lineLimit(1)
         .minimumScaleFactor(0.6)
         .privacySensitive()
@@ -186,7 +185,6 @@ private struct OutdoorMetrics: View {
                         .lineLimit(2)
                 }
             }
-            .foregroundStyle(Brand.textPrimary)
             .privacySensitive()
         }
     }

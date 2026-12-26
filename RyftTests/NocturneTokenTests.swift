@@ -88,11 +88,22 @@ import UIKit
         }
     }
 
-    /// The app is dark-only: a colour is one value, the same in a light trait collection.
-    @Test func noTokenDependsOnTheAppearance() {
-        for (name, colour, _) in Self.tokens {
-            let dark = Self.resolve(colour, .dark), light = Self.resolve(colour, .light)
-            #expect(Self.matches(light, dark), "\(name): light \(Self.describe(light)) differs from dark \(Self.describe(dark))")
+    /// Reused controls in Direction sheets use the light card palette, even when iOS is dark.
+    @Test func directionSheetTokens() {
+        let expected: [UInt32] = [
+            0xF2F2F4, 0xFFFFFF, 0x151515, 0x505056, 0x5C5C63, 0xE4E4E8, 0xE4E4E8,
+            0x137044, 0x5941BA, 0xAD360F, 0xD1FA38, 0x151515, 0x226653, 0x815000, 0xAE3026, 0x151515
+        ]
+        #expect(Self.tokens.count == expected.count)
+        for ((name, colour, _), hex) in zip(Self.tokens, expected) {
+            #expect(Self.matches(Self.resolve(colour, .light), Self.rgba(hex)), "\(name) in Direction")
+        }
+        let labels = [Theme.textPrimary, Theme.textSecondary, Theme.textTertiary, Theme.warning,
+                      Theme.alert, Theme.recovery, Theme.metricSleep, Theme.metricStrain, Theme.accentSecondary]
+        for foreground in labels {
+            for surface in [Theme.background, Theme.surface] {
+                #expect(Self.ratio(Self.resolve(foreground, .light), on: Self.resolve(surface, .light)) >= 4.5)
+            }
         }
     }
 

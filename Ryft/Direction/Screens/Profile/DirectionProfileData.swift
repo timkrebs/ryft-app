@@ -4,7 +4,7 @@
 // swiftlint:disable unneeded_synthesized_initializer
 import SwiftUI
 
-enum DirectionProfileRoute: String, Hashable {
+enum DirectionProfileRoute: String, Hashable, CaseIterable {
     case body = "body_and_baselines", goal, account, notifications, units = "units_and_display"
     case appIcon = "app_icon"
     case training, journal = "journal_tile", bedtime = "bedtime_and_wake"

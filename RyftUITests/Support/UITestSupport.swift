@@ -63,6 +63,7 @@ extension XCUIApplication {
         if !launchArguments.contains(where: { $0 == "-RyftDirection" || $0.hasPrefix("-Direction") }) {
             launchArguments.insert(contentsOf: ["-RyftDirection", "0"], at: 0)
         }
+        launchEnvironment["RYFT_LEGACY_UI_TEST"] = "1"
         launch()
     }
 

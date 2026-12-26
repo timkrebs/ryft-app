@@ -772,11 +772,11 @@ struct AlarmKitWakeTests {
         return [resolved.red, resolved.green, resolved.blue]
     }
 
-    @Test("The alarm's tint is Theme.textPrimary (#F2F1EC) and Snooze's words Theme.background (#0A0C0B), as literals")
+    @Test("The alarm uses Direction Volt with Carbon snooze text")
     func literalsAreTheThemes() throws {
         guard #available(iOS 26.0, *) else { return }
-        for (literal, theme, name) in [(AlarmKitWake.tint, Theme.textPrimary, "tint"),
-                                       (AlarmKitWake.snoozeText, Theme.background, "Snooze")] {
+        for (literal, theme, name) in [(AlarmKitWake.tint, Color(red: 209 / 255, green: 250 / 255, blue: 56 / 255), "tint"),
+                                       (AlarmKitWake.snoozeText, Color(red: 21 / 255, green: 21 / 255, blue: 21 / 255), "Snooze")] {
             for (a, b) in zip(rgb(literal), rgb(theme)) {
                 #expect(abs(a - b) < 0.002, "\(name): \(rgb(literal)) vs \(rgb(theme))")
             }
