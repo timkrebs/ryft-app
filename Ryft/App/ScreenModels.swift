@@ -65,7 +65,7 @@ final class ScreenModels {
         guard owner.isCurrent(in: state.env) else { return }
         if scopes.contains(.training) { await trainSync?.flush() }
         guard owner.isCurrent(in: state.env) else { return }
-        if scopes.contains(.imports) { await trainImport.resume() }
+        if LaunchControls.resumesImports(scopes) { await trainImport.resume() }
         guard owner.isCurrent(in: state.env), scopes.contains(.sync) else { return }
         await state.env.uploader.flush()
         if owner.isCurrent(in: state.env) { await sync.syncNow() }

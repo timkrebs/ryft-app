@@ -662,6 +662,7 @@ final class APIClient: RyftDataSource {
                 throw error
             }
         }
+        var admittedProbe = false
         while true {
             if !reportsGates, await status.epoch != epoch { throw CancellationError() }
             if let allowed = Self.recoveryRequestAllowed, Self.isRecoveryRoute(path), !(await allowed()) {
@@ -678,7 +679,9 @@ final class APIClient: RyftDataSource {
             do {
                 try await checkFeature()
                 guard await status.epoch == epoch, await status.controls === controls else { throw CancellationError() }
-                try await controls.check(method, route, body: encodedBody, compressed: contentEncoding == "gzip", now: .now)
+                try await controls.check(method, route, body: encodedBody, compressed: contentEncoding == "gzip",
+                                         now: .now, admittedProbe: admittedProbe)
+                admittedProbe = method == "GET" && route == "/v1/config"
                 if let allowed = Self.hydrationRequestAllowed, path.hasPrefix("/v1/hydration/"), !(await allowed()) {
                     throw CancellationError()
                 }

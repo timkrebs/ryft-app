@@ -12,6 +12,11 @@ struct LaunchRefusal: Decodable {
 @MainActor @Observable
 final class LaunchControls {
     enum Scope: String, Codable { case training, sync, imports, connections }
+    // Imports also create exercises and enroll plans through training routes.
+    static func resumesImports(_ scopes: Set<Scope>) -> Bool {
+        !scopes.isDisjoint(with: [.imports, .training])
+    }
+
     struct Delay: Codable, Equatable {
         let due: Date
         let paused: Bool
@@ -102,13 +107,14 @@ final class LaunchControls {
         return ["samples", "sleep", "workouts"].allSatisfy { json[$0] == nil || (json[$0] as? [Any])?.isEmpty == true }
     }
 
-    func check(_ method: String, _ path: String, body: Data?, compressed: Bool = false, now: Date) throws {
+    func check(_ method: String, _ path: String, body: Data?, compressed: Bool = false, now: Date,
+               admittedProbe: Bool = false) throws {
         let scope = Self.scope(method, path)
         if let scope, let wait = record.waits[scope], wait.due > now { throw CancellationError() }
         guard locked else { return }
         if method == "GET" {
             if path == "/v1/config" {
-                if record.blocked {
+                if record.blocked && !admittedProbe {
                     guard !needsProfile, nextProbe.map({ $0 <= now }) ?? true else { throw CancellationError() }
                     nextProbe = now.addingTimeInterval(3600)
                 }

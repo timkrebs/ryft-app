@@ -14,6 +14,12 @@ struct LaunchControlTests {
       "app_update": { "state": "none", "soft_min_build": null, "hard_min_build": null } }
     """
 
+    @Test func importResumeIncludesTrainingPrerequisites() {
+        #expect(LaunchControls.resumesImports([.training]))
+        #expect(LaunchControls.resumesImports([.imports]))
+        #expect(!LaunchControls.resumesImports([.connections, .sync]))
+    }
+
     @Test func configCompatibility() throws {
         let c = try APIClient.jsonDecoder.decode(RemoteConfig.self, from: Data(fixture.utf8))
         #expect(c.inviteRequired == false)
@@ -38,6 +44,7 @@ struct LaunchControlTests {
         let next = LaunchControls(defaults: defaults, account: "A")
         #expect(next.locked && !LaunchControls(defaults: defaults, account: "B").locked)
         try next.check("GET", "/v1/config", body: nil, now: .now)
+        try next.check("GET", "/v1/config", body: nil, now: .now, admittedProbe: true)
         #expect(throws: CancellationError.self) { try next.check("GET", "/v1/config", body: nil, now: .now) }
         try next.check("DELETE", "/v1/me/consent", body: nil, now: .now)
         try next.check("GET", "/v1/me/nutrition-export", body: nil, now: .now)

@@ -12,4 +12,4 @@ Branch feat/launch-controls
 - The existing export and deletion features retain their current coverage. The separate privacy release and Garmin delivery-state work are outside D469.
 
 ## Blocked on Apple, Supabase or the owner
-- Owner review and merge. No operator settings changed.
+- None for merge. No operator settings changed.
