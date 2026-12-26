@@ -138,6 +138,10 @@ struct DirectionComingSoonTests {
         }
         #expect(numberedGestures.count == 50)
         allowed.formUnion(numberedGestures)
+        // The 25 logical artwork IDs exclude the five form milestones.
+        for level in 2...29 where ![5, 10, 20].contains(level) {
+            allowed.insert(String(format: "focus_card_%02d", level))
+        }
         allowed.insert("week_pct_1rm")
         for index in 0 ..< 26 { allowed.insert("week_move_\(index)") }
         for index in 0 ..< 5 {

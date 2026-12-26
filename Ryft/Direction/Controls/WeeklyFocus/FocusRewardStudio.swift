@@ -40,7 +40,7 @@ struct FocusRewardStudio: View {
         guard resolved, credited <= total, let prior = FocusCardChart.level(total - credited) else { return nil }
         return CrewAscent(kind, from: prior, to: level)
     }
-    private var card: FocusCardChart.Card? { FocusCardChart.cards.first { $0.level == level } }
+    private var card: FocusCardChart.FocusMotif? { FocusCardChart.cards.first { $0.level == level } }
     private var form: String {
         if resolved, let card { return DirectionDetailFormat.text(card.asset, locale: locale) }
         let stage = CrewFrame.stages.last { $0 <= level } ?? 1

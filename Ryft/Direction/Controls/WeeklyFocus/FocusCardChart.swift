@@ -17,23 +17,23 @@ enum FocusCardChart {
         return starts.lastIndex { $0 <= total }.map { $0 + 1 }
     }
 
-    struct Card: Identifiable, Hashable {
+    struct FocusMotif: Identifiable, Hashable {
         let level: Int
         let threshold: Int
         var id: String { String(format: "card_%02d", level) }
         var asset: String { "focus_" + id }
     }
 
-    static let cards: [Card] = starts.enumerated().compactMap { offset, total in
+    static let cards: [FocusMotif] = starts.enumerated().compactMap { offset, total in
         let level = offset + 1
-        return CrewFrame.stages.contains(level) ? nil : Card(level: level, threshold: total)
+        return CrewFrame.stages.contains(level) ? nil : FocusMotif(level: level, threshold: total)
     }
 }
 
 /// Isolated, disposable gallery state. Previewing a card cannot equip it.
 /// A pending request belongs to exactly one context and is discarded on reset.
 struct FocusGallery {
-    typealias Card = FocusCardChart.Card
+    typealias FocusMotif = FocusCardChart.FocusMotif
     enum Outcome { case saved, failed, conflict(String?) }
     enum Status { case ready, saving, failed, conflict }
     struct Request: Equatable {
@@ -55,8 +55,8 @@ struct FocusGallery {
     }
 
     var level: Int { FocusCardChart.level(total) ?? 1 }
-    var available: [Card] { FocusCardChart.cards.filter { $0.level <= level } }
-    var background: Card? { available.first { $0.id == selected } }
+    var available: [FocusMotif] { FocusCardChart.cards.filter { $0.level <= level } }
+    var background: FocusMotif? { available.first { $0.id == selected } }
 
     mutating func receive(_ value: Int, restore: Bool = false) {
         guard FocusCardChart.level(value) != nil else { return }
@@ -71,7 +71,7 @@ struct FocusGallery {
         status = .ready
     }
 
-    mutating func seen(_ card: Card) { newCards.remove(card.id) }
+    mutating func seen(_ card: FocusMotif) { newCards.remove(card.id) }
 
     mutating func request(_ id: String?) -> Request? {
         guard pending == nil, id != selected, id == nil || available.contains(where: { $0.id == id }) else { return nil }

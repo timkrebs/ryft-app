@@ -5,7 +5,7 @@ struct CompanionDetailHero: View {
     let kind: CompanionKind
     let level: Int
     let enabled: Bool
-    var artwork: FocusCardChart.Card?
+    var artwork: FocusCardChart.FocusMotif?
     let change: () -> Void
     @Environment(\.companionDay) private var day
     @Environment(\.locale) private var locale

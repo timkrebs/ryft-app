@@ -3,9 +3,9 @@ import SwiftUI
 
 /// The gallery has a separate fixture from the weekly walkthrough. No defaults or account writes.
 struct FocusCollectionStudio: View {
-    private typealias Card = FocusCardChart.Card
+    private typealias FocusMotif = FocusCardChart.FocusMotif
     private enum Page: Hashable {
-        case cards, companions, finale, detail(Card)
+        case cards, companions, finale, detail(FocusMotif)
     }
 
     @State private var gallery: FocusGallery
@@ -112,9 +112,9 @@ struct FocusCollectionStudio: View {
         }
     }
 
-    private func name(_ card: Card) -> String { DirectionDetailFormat.text(card.asset, locale: locale) }
+    private func name(_ card: FocusMotif) -> String { DirectionDetailFormat.text(card.asset, locale: locale) }
 
-    private func picture(_ card: Card) -> some View {
+    private func picture(_ card: FocusMotif) -> some View {
         Image(card.asset).resizable().scaledToFill().accessibilityHidden(true)
     }
 
@@ -163,7 +163,7 @@ struct FocusCollectionStudio: View {
         }
     }
 
-    private func thumbnail(_ card: Card) -> some View {
+    private func thumbnail(_ card: FocusMotif) -> some View {
         let locked = card.level > gallery.level
         let active = card == gallery.background
         let fresh = gallery.newCards.contains(card.id)
@@ -228,12 +228,12 @@ struct FocusCollectionStudio: View {
         }
     }
 
-    private func progress(_ card: Card) -> some View {
+    private func progress(_ card: FocusMotif) -> some View {
         ProgressView(value: Double(gallery.total), total: Double(card.threshold))
             .tint(DirectionColor.volt).accessibilityHidden(true)
     }
 
-    private func hero(_ card: Card?, profile: Bool) -> some View {
+    private func hero(_ card: FocusMotif?, profile: Bool) -> some View {
         let aspect = profile ? 1.85 : (plain ? 1.6 : 1.25)
         let title = card.map(name) ?? DirectionDetailFormat.text("focus_gallery_standard", locale: locale)
         let tag = profile ? title : DirectionDetailFormat.text("companion_progress", locale: locale, card?.level ?? 1)
@@ -378,7 +378,7 @@ struct FocusCollectionStudio: View {
         }.accessibilityIdentifier("focus.cards.back")
     }
 
-    @ViewBuilder private func detail(_ card: Card) -> some View {
+    @ViewBuilder private func detail(_ card: FocusMotif) -> some View {
         let offset = FocusCardChart.cards.firstIndex(of: card) ?? 0
         HStack {
             back
