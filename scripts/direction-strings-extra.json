@@ -9547,6 +9547,930 @@
     "ascent_after": {
       "en": "After",
       "de": "Nachher"
+    },
+    "week_title": {
+      "en": "Your training plan",
+      "de": "Dein Trainingsplan"
+    },
+    "week_plans": {
+      "en": "Training plans",
+      "de": "Trainingspläne"
+    },
+    "week_subtitle": {
+      "en": "Bring your own plan or plan with Pli.",
+      "de": "Einen Plan übernehmen oder mit Pli starten."
+    },
+    "week_badge": {
+      "en": "Pli · Training coach · PLUS",
+      "de": "Pli · Trainingscoach · PLUS"
+    },
+    "week_headline": {
+      "en": "Let’s plan your week.",
+      "de": "Lass uns deine Woche planen."
+    },
+    "week_with_pli": {
+      "en": "Plan with Pli →",
+      "de": "Mit Pli erstellen →"
+    },
+    "week_csv": {
+      "en": "Import CSV",
+      "de": "CSV importieren"
+    },
+    "week_csv_info": {
+      "en": "Check the exercises yourself. You decide which matches to use.",
+      "de": "Ich prüfe die Übungsnamen. Du entscheidest, welche Zuordnung passt."
+    },
+    "week_pick": {
+      "en": "Choose CSV",
+      "de": "CSV auswählen"
+    },
+    "week_example": {
+      "en": "Try an example plan →",
+      "de": "Mit Beispielplan testen →"
+    },
+    "week_manual": {
+      "en": "Plan it myself",
+      "de": "Selbst planen"
+    },
+    "week_privacy": {
+      "en": "The file stays on this device. One row per exercise. Only saving sends the plan and any new exercises.",
+      "de": "Die Datei bleibt auf diesem Gerät. Eine Zeile pro Übung. Erst beim Speichern werden Plan und neue Übungen übertragen."
+    },
+    "week_file": {
+      "en": "Choose a non-empty UTF-8 CSV file. Export spreadsheets as CSV first.",
+      "de": "Wähle eine nicht leere UTF-8-CSV. Exportiere Tabellen zuerst als CSV."
+    },
+    "week_format": {
+      "en": "Use one repeating week. Separate history, sets, different plans and multiple weeks first.",
+      "de": "Verwende eine wiederholbare Woche. Trenne Verlauf, Einzelsätze, weitere Pläne und Wochen vorher."
+    },
+    "week_size": {
+      "en": "The file, a line or the number of exercises exceeds the import limit.",
+      "de": "Datei, Zeilenlänge oder Übungsanzahl überschreitet das Importlimit."
+    },
+    "week_syntax": {
+      "en": "Check quotes, separators and column counts. Choose a delimiter to retry.",
+      "de": "Prüfe Anführungszeichen, Trennzeichen und Spaltenzahl. Wähle das Trennzeichen erneut."
+    },
+    "week_alpha": {
+      "en": "Use the Alpha Progression import for this export.",
+      "de": "Nutze für diesen Export den Alpha-Progression-Import."
+    },
+    "week_close": {
+      "en": "Close",
+      "de": "Schließen"
+    },
+    "week_discard": {
+      "en": "Discard this draft?",
+      "de": "Diesen Entwurf verwerfen?"
+    },
+    "week_cancel": {
+      "en": "Cancel",
+      "de": "Abbrechen"
+    },
+    "week_continue": {
+      "en": "Continue manually",
+      "de": "Manuell fortfahren"
+    },
+    "week_preview": {
+      "en": "Example · RYFT Free",
+      "de": "Beispiel · RYFT Gratis"
+    },
+    "week_preview_plus": {
+      "en": "Example · RYFT Plus",
+      "de": "Beispiel · RYFT Plus"
+    },
+    "week_columns": {
+      "en": "CSV · 1 of 3",
+      "de": "CSV · 1 von 3"
+    },
+    "week_review": {
+      "en": "CSV · 2 of 3",
+      "de": "CSV · 2 von 3"
+    },
+    "week_week": {
+      "en": "Week · 3 of 3",
+      "de": "Woche · 3 von 3"
+    },
+    "week_coach": {
+      "en": "Plan with Pli",
+      "de": "Mit Pli planen"
+    },
+    "week_saved": {
+      "en": "Plan saved",
+      "de": "Plan gespeichert"
+    },
+    "week_map": {
+      "en": "Match columns",
+      "de": "Spalten zuordnen"
+    },
+    "week_rows": {
+      "en": "exercises",
+      "de": "Übungen"
+    },
+    "week_map_info": {
+      "en": "Each field shows the first row. Check units and defaults before continuing.",
+      "de": "Die erste Übung steht als Beispiel. Prüfe Spalten, Einheiten und Standardwerte."
+    },
+    "week_col0": {
+      "en": "Training day",
+      "de": "Trainingstag"
+    },
+    "week_col1": {
+      "en": "Exercise",
+      "de": "Übung"
+    },
+    "week_col2": {
+      "en": "Sets",
+      "de": "Sätze"
+    },
+    "week_col3": {
+      "en": "Repetitions",
+      "de": "Wiederholungen"
+    },
+    "week_col4": {
+      "en": "Rest in seconds",
+      "de": "Pause in Sekunden"
+    },
+    "week_default0": {
+      "en": "Default · Workout A",
+      "de": "Standard · Training A"
+    },
+    "week_fallback": {
+      "en": "Workout A",
+      "de": "Training A"
+    },
+    "week_default1": {
+      "en": "Required · select a column",
+      "de": "Pflichtfeld · Spalte wählen"
+    },
+    "week_default2": {
+      "en": "Default · 3 sets",
+      "de": "Standard · 3 Sätze"
+    },
+    "week_default3": {
+      "en": "Default · 10 reps",
+      "de": "Standard · 10 Wdh."
+    },
+    "week_default4": {
+      "en": "Default · 60 s",
+      "de": "Standard · 60 s"
+    },
+    "week_sep0": {
+      "en": "Semicolon",
+      "de": "Semikolon"
+    },
+    "week_sep1": {
+      "en": "Comma",
+      "de": "Komma"
+    },
+    "week_sep2": {
+      "en": "Tab",
+      "de": "Tabulator"
+    },
+    "week_delimiter": {
+      "en": "Change delimiter",
+      "de": "Trennzeichen ändern"
+    },
+    "week_unused": {
+      "en": "Not imported as targets or notes. Equipment helps matching only.",
+      "de": "Keine Übernahme als Ziele oder Notizen. Ausstattung hilft nur bei der Zuordnung."
+    },
+    "week_mapping": {
+      "en": "Choose an exercise column and use each column only once.",
+      "de": "Wähle eine Übungsspalte und nutze jede Spalte nur einmal."
+    },
+    "week_check": {
+      "en": "Check exercises →",
+      "de": "Übungen prüfen →"
+    },
+    "week_review_title": {
+      "en": "Check exercises",
+      "de": "Übungen prüfen"
+    },
+    "week_open": {
+      "en": "open",
+      "de": "offen"
+    },
+    "week_review_info": {
+      "en": "Matches can be changed. Add missing targets before saving.",
+      "de": "Zuordnungen kannst du ändern. Ergänze fehlende Ziele vor dem Speichern."
+    },
+    "week_ask": {
+      "en": "Review with Pli · PLUS",
+      "de": "Mit Pli prüfen · PLUS"
+    },
+    "week_matched": {
+      "en": "Matched · show",
+      "de": "Zugeordnet · anzeigen"
+    },
+    "week_next": {
+      "en": "Check next exercise",
+      "de": "Nächste Übung prüfen"
+    },
+    "week_see": {
+      "en": "View weekly plan",
+      "de": "Wochenplan ansehen"
+    },
+    "week_line": {
+      "en": "Line",
+      "de": "Zeile"
+    },
+    "week_target_missing": {
+      "en": "Add a valid target",
+      "de": "Gültiges Ziel ergänzen"
+    },
+    "week_name": {
+      "en": "Plan name",
+      "de": "Planname"
+    },
+    "week_empty": {
+      "en": "Add an exercise or remove this empty day.",
+      "de": "Füge eine Übung hinzu oder entferne den leeren Tag."
+    },
+    "week_remove_day": {
+      "en": "Remove empty day",
+      "de": "Leeren Tag entfernen"
+    },
+    "week_remove": {
+      "en": "Remove",
+      "de": "Entfernen"
+    },
+    "week_undo": {
+      "en": "Undo",
+      "de": "Rückgängig"
+    },
+    "week_add": {
+      "en": "+ Add exercise",
+      "de": "+ Übung hinzufügen"
+    },
+    "week_invalid": {
+      "en": "Check the name, 1–7 non-empty days and all exercise targets.",
+      "de": "Prüfe den Namen, 1–7 gefüllte Tage und alle Übungsziele."
+    },
+    "week_save_info": {
+      "en": "Saving adds new exercises to your library first. A connection is required to save the plan.",
+      "de": "Beim Speichern kommen neue Übungen zuerst in deine Bibliothek. Der Plan benötigt eine Verbindung."
+    },
+    "week_preview_save": {
+      "en": "Save in preview",
+      "de": "In der Vorschau speichern"
+    },
+    "week_preview_saved": {
+      "en": "Example only · no data saved",
+      "de": "Nur Beispiel · keine Daten gespeichert"
+    },
+    "week_save": {
+      "en": "Save plan",
+      "de": "Plan speichern"
+    },
+    "week_days": {
+      "en": "training days",
+      "de": "Trainingstage"
+    },
+    "week_add_day": {
+      "en": "Add day",
+      "de": "Tag hinzufügen"
+    },
+    "week_down": {
+      "en": "Move down",
+      "de": "Nach unten"
+    },
+    "week_up": {
+      "en": "Move up",
+      "de": "Nach oben"
+    },
+    "week_pause": {
+      "en": "Activating this plan pauses any other active plan. Continue?",
+      "de": "Ein anderer aktiver Plan wird pausiert. Fortfahren?"
+    },
+    "week_activate": {
+      "en": "Make active plan",
+      "de": "Als aktiven Plan verwenden"
+    },
+    "week_duplicate": {
+      "en": "A plan with this name exists. Save a separate copy?",
+      "de": "Ein gleichnamiger Plan existiert. Als eigene Kopie speichern?"
+    },
+    "week_copy": {
+      "en": "Save a copy",
+      "de": "Kopie speichern"
+    },
+    "week_expired": {
+      "en": "Account or access changed. Reopen training plans.",
+      "de": "Konto oder Zugriff geändert. Öffne Trainingspläne erneut."
+    },
+    "week_retry": {
+      "en": "Plan not confirmed. New exercises may already be queued. Check your connection and try again.",
+      "de": "Plan nicht bestätigt. Neue Übungen können bereits vorgemerkt sein. Prüfe deine Verbindung und versuche es erneut."
+    },
+    "week_activation_error": {
+      "en": "The plan is saved but activation was not confirmed.",
+      "de": "Der Plan ist gespeichert. Aktivierung nicht bestätigt."
+    },
+    "week_view": {
+      "en": "View plan",
+      "de": "Plan ansehen"
+    },
+    "week_train": {
+      "en": "Start training",
+      "de": "Training starten"
+    },
+    "week_running": {
+      "en": "Check the current workout and your access.",
+      "de": "Prüfe das laufende Training und deinen Zugriff."
+    },
+    "week_active": {
+      "en": "Active plan",
+      "de": "Aktiver Plan"
+    },
+    "week_adapt": {
+      "en": "Adjust my week · PLUS",
+      "de": "Meine Woche anpassen · PLUS"
+    },
+    "week_suits": {
+      "en": "What suits you?",
+      "de": "Was passt zu dir?"
+    },
+    "week_guide": {
+      "en": "Choose a goal, training days and equipment. Explore a sample before planning your own week.",
+      "de": "Wähle Ziel, Trainingstage und Equipment. Sieh dir ein Beispiel an und plane deine eigene Woche."
+    },
+    "week_goal": {
+      "en": "Your goal",
+      "de": "Dein Ziel"
+    },
+    "week_gear": {
+      "en": "Equipment",
+      "de": "Equipment"
+    },
+    "week_choose": {
+      "en": "Choose two to four days.",
+      "de": "Wähle zwei bis vier Tage."
+    },
+    "week_generate": {
+      "en": "Create a plan with Plus",
+      "de": "Plan mit Plus erstellen"
+    },
+    "week_sample": {
+      "en": "View sample week",
+      "de": "Beispielwoche ansehen"
+    },
+    "week_template": {
+      "en": "Example template · no personal recommendation",
+      "de": "Beispielvorlage · keine persönliche Empfehlung"
+    },
+    "week_included": {
+      "en": "Included in RYFT · CSV import, matching, custom exercises and editing.",
+      "de": "In RYFT enthalten · CSV-Import, Zuordnung, eigene Übungen und Bearbeitung."
+    },
+    "week_unavailable": {
+      "en": "Personal planning with Pli is currently unavailable. You can plan manually for free.",
+      "de": "Persönliche Planung mit Pli ist aktuell nicht verfügbar. Selbst planen bleibt kostenlos."
+    },
+    "week_recommend": {
+      "en": "What fits my equipment? · PLUS",
+      "de": "Was passt zu meinem Equipment? · PLUS"
+    },
+    "week_hypertrophy": {
+      "en": "Build muscle",
+      "de": "Muskelaufbau"
+    },
+    "week_strength": {
+      "en": "Strength",
+      "de": "Kraft"
+    },
+    "week_general": {
+      "en": "Everyday fitness",
+      "de": "Fit im Alltag"
+    },
+    "week_gym": {
+      "en": "Gym",
+      "de": "Fitnessstudio"
+    },
+    "week_edit": {
+      "en": "Edit exercise",
+      "de": "Übung bearbeiten"
+    },
+    "week_match": {
+      "en": "Match",
+      "de": "Zuordnen"
+    },
+    "week_alt": {
+      "en": "Alternative",
+      "de": "Alternative"
+    },
+    "week_new": {
+      "en": "New",
+      "de": "Neu"
+    },
+    "week_apply": {
+      "en": "Apply",
+      "de": "Übernehmen"
+    },
+    "week_missing": {
+      "en": "Not matched yet",
+      "de": "Noch keine Zuordnung"
+    },
+    "week_sets": {
+      "en": "Sets",
+      "de": "Sätze"
+    },
+    "week_reps": {
+      "en": "Reps",
+      "de": "Wdh."
+    },
+    "week_rest": {
+      "en": "Rest (s)",
+      "de": "Pause (s)"
+    },
+    "week_day": {
+      "en": "Training day",
+      "de": "Trainingstag"
+    },
+    "week_target": {
+      "en": "Target",
+      "de": "Ziel"
+    },
+    "week_kg": {
+      "en": "Weight (kg)",
+      "de": "Gewicht (kg)"
+    },
+    "week_pct_1rm": {
+      "en": "% of one-rep max",
+      "de": "% der Maximalkraft"
+    },
+    "week_rpe": {
+      "en": "RPE · 1–10",
+      "de": "RPE · 1–10"
+    },
+    "week_recheck": {
+      "en": "Exercise changed. Check equipment, target and reps again.",
+      "de": "Übung geändert. Prüfe Gerät, Ziel und Wiederholungen erneut."
+    },
+    "week_one_side": {
+      "en": "Unilateral",
+      "de": "Einseitig"
+    },
+    "week_muscle": {
+      "en": "Muscle group",
+      "de": "Muskelgruppe"
+    },
+    "week_search": {
+      "en": "Find an exercise",
+      "de": "Übung suchen"
+    },
+    "week_no_results": {
+      "en": "No match. Try another name or create an exercise.",
+      "de": "Kein Treffer. Suche anders oder lege eine Übung an."
+    },
+    "week_exercise": {
+      "en": "Exercise",
+      "de": "Übung"
+    },
+    "week_kind": {
+      "en": "Exercise type",
+      "de": "Übungstyp"
+    },
+    "week_load": {
+      "en": "Load type",
+      "de": "Lastart"
+    },
+    "week_use_new": {
+      "en": "Use new exercise",
+      "de": "Neue Übung verwenden"
+    },
+    "week_reuse": {
+      "en": "Reuse",
+      "de": "Wiederverwenden"
+    },
+    "week_bad_sets": {
+      "en": "Enter 1–20 sets.",
+      "de": "Gib 1–20 Sätze ein."
+    },
+    "week_bad_reps": {
+      "en": "Use 1–100 reps or an ascending range.",
+      "de": "Gib 1–100 Wdh. oder einen aufsteigenden Bereich ein."
+    },
+    "week_bad_rest": {
+      "en": "Use 0–900 seconds.",
+      "de": "Gib 0–900 Sekunden ein."
+    },
+    "week_weight": {
+      "en": "Weight",
+      "de": "Gewicht"
+    },
+    "week_bodyweight": {
+      "en": "Body weight",
+      "de": "Körpergewicht"
+    },
+    "week_barbell": {
+      "en": "Barbell",
+      "de": "Langhantel"
+    },
+    "week_dumbbell": {
+      "en": "Dumbbells",
+      "de": "Kurzhanteln"
+    },
+    "week_kettlebell": {
+      "en": "Kettlebell",
+      "de": "Kettlebell"
+    },
+    "week_machine": {
+      "en": "Machine",
+      "de": "Maschine"
+    },
+    "week_cable": {
+      "en": "Cable",
+      "de": "Kabelzug"
+    },
+    "week_cardio": {
+      "en": "Cardio",
+      "de": "Ausdauer"
+    },
+    "week_chest": {
+      "en": "Chest",
+      "de": "Brust"
+    },
+    "week_lats": {
+      "en": "Lats",
+      "de": "Breiter Rücken"
+    },
+    "week_quads": {
+      "en": "Quads",
+      "de": "Vordere Oberschenkel"
+    },
+    "week_hamstrings": {
+      "en": "Hamstrings",
+      "de": "Hintere Oberschenkel"
+    },
+    "week_front_delts": {
+      "en": "Front delts",
+      "de": "Vordere Schulter"
+    },
+    "week_rear_delts": {
+      "en": "Rear delts",
+      "de": "Hintere Schulter"
+    },
+    "week_side_delts": {
+      "en": "Side delts",
+      "de": "Seitliche Schulter"
+    },
+    "week_glutes": {
+      "en": "Glutes",
+      "de": "Gesäß"
+    },
+    "week_upper_back": {
+      "en": "Upper back",
+      "de": "Oberer Rücken"
+    },
+    "week_lower_back": {
+      "en": "Lower back",
+      "de": "Unterer Rücken"
+    },
+    "week_traps": {
+      "en": "Traps",
+      "de": "Trapezmuskel"
+    },
+    "week_abs": {
+      "en": "Abs",
+      "de": "Bauch"
+    },
+    "week_obliques": {
+      "en": "Obliques",
+      "de": "Seitlicher Bauch"
+    },
+    "week_calves": {
+      "en": "Calves",
+      "de": "Waden"
+    },
+    "week_biceps": {
+      "en": "Biceps",
+      "de": "Bizeps"
+    },
+    "week_triceps": {
+      "en": "Triceps",
+      "de": "Trizeps"
+    },
+    "week_forearms": {
+      "en": "Forearms",
+      "de": "Unterarme"
+    },
+    "week_adductors": {
+      "en": "Adductors",
+      "de": "Adduktoren"
+    },
+    "week_move_0": {
+      "en": "Bench press",
+      "de": "Bankdrücken"
+    },
+    "week_move_1": {
+      "en": "Dumbbell bench press",
+      "de": "Kurzhantel-Bankdrücken"
+    },
+    "week_move_2": {
+      "en": "Push ups",
+      "de": "Liegestütze"
+    },
+    "week_move_3": {
+      "en": "Chest press",
+      "de": "Brustpresse"
+    },
+    "week_move_4": {
+      "en": "Squat",
+      "de": "Kniebeuge"
+    },
+    "week_move_5": {
+      "en": "Leg press",
+      "de": "Beinpresse"
+    },
+    "week_move_6": {
+      "en": "Lunges",
+      "de": "Ausfallschritte"
+    },
+    "week_move_7": {
+      "en": "Goblet Squat",
+      "de": "Goblet Squat"
+    },
+    "week_move_8": {
+      "en": "Bodyweight squat",
+      "de": "Kniebeuge ohne Gewicht"
+    },
+    "week_move_9": {
+      "en": "Seated cable row",
+      "de": "Kabelrudern"
+    },
+    "week_move_10": {
+      "en": "Dumbbell row",
+      "de": "Kurzhantelrudern"
+    },
+    "week_move_11": {
+      "en": "Barbell row",
+      "de": "Langhantelrudern"
+    },
+    "week_move_12": {
+      "en": "Lat pulldown",
+      "de": "Latzug"
+    },
+    "week_move_13": {
+      "en": "Pull ups",
+      "de": "Klimmzüge"
+    },
+    "week_move_14": {
+      "en": "Back extensions",
+      "de": "Rückenheben"
+    },
+    "week_move_15": {
+      "en": "Dumbbell shoulder press",
+      "de": "Schulterdrücken"
+    },
+    "week_move_16": {
+      "en": "Lateral raise",
+      "de": "Seitheben"
+    },
+    "week_move_17": {
+      "en": "Face pull",
+      "de": "Face Pulls"
+    },
+    "week_move_18": {
+      "en": "Pike Push-ups",
+      "de": "Pike Push-ups"
+    },
+    "week_move_19": {
+      "en": "Dumbbell rdl",
+      "de": "Rumänisches Kreuzheben"
+    },
+    "week_move_20": {
+      "en": "Deadlift",
+      "de": "Kreuzheben"
+    },
+    "week_move_21": {
+      "en": "Beckenheben",
+      "de": "Glute Bridge"
+    },
+    "week_move_22": {
+      "en": "Dead Bug",
+      "de": "Dead Bug"
+    },
+    "week_move_23": {
+      "en": "Bird Dog",
+      "de": "Bird Dog"
+    },
+    "week_move_24": {
+      "en": "Biceps curl",
+      "de": "Bizepscurls"
+    },
+    "week_move_25": {
+      "en": "Triceps pushdown",
+      "de": "Trizepsdrücken"
+    },
+    "week_simulation": {
+      "en": "Preview · example prices, no real purchase",
+      "de": "Vorschau · Beispielpreise, kein echter Kauf"
+    },
+    "week_checking": {
+      "en": "Checking your Plus status…",
+      "de": "Wir prüfen deinen Plus-Status …"
+    },
+    "week_pending": {
+      "en": "Your purchase is being checked. You can continue manually.",
+      "de": "Kauf wird geprüft. Du kannst manuell weitermachen."
+    },
+    "week_status_error": {
+      "en": "Access could not be verified. No plan changes have been made.",
+      "de": "Zugriff nicht bestätigt. Dein Entwurf ist unverändert."
+    },
+    "week_retry_access": {
+      "en": "Check status again",
+      "de": "Status erneut prüfen"
+    },
+    "week_nothing": {
+      "en": "No active subscription was found.",
+      "de": "Kein aktives Abo gefunden."
+    },
+    "week_plus": {
+      "en": "RYFT Plus",
+      "de": "RYFT Plus"
+    },
+    "week_back": {
+      "en": "Back",
+      "de": "Zurück"
+    },
+    "week_terms": {
+      "en": "Terms",
+      "de": "Konditionen"
+    },
+    "week_policy": {
+      "en": "Privacy",
+      "de": "Datenschutz"
+    },
+    "week_year": {
+      "en": "Annual",
+      "de": "Jährlich"
+    },
+    "week_month": {
+      "en": "Monthly",
+      "de": "Monatlich"
+    },
+    "week_per_year": {
+      "en": "per year",
+      "de": "pro Jahr"
+    },
+    "week_per_month": {
+      "en": "per month",
+      "de": "pro Monat"
+    },
+    "week_renew": {
+      "en": "Renews automatically for the selected period until cancelled.",
+      "de": "Automatische Verlängerung um den gewählten Zeitraum bis zur Kündigung."
+    },
+    "week_proceed": {
+      "en": "Continue",
+      "de": "Weiter"
+    },
+    "week_restore": {
+      "en": "Restore purchases",
+      "de": "Käufe wiederherstellen"
+    },
+    "week_no_price": {
+      "en": "Prices unavailable. Reload or continue manually.",
+      "de": "Preise nicht verfügbar. Neu laden oder manuell fortfahren."
+    },
+    "week_confirm": {
+      "en": "Simulate confirmed purchase",
+      "de": "Bestätigten Kauf simulieren"
+    },
+    "week_headline_generate": {
+      "en": "Your week. Your plan.",
+      "de": "Deine Woche. Dein Plan."
+    },
+    "week_headline_review": {
+      "en": "Less searching during import.",
+      "de": "Weniger Suchen beim Import."
+    },
+    "week_headline_replace": {
+      "en": "A replacement that fits.",
+      "de": "Ein Ersatz, der zu dir passt."
+    },
+    "week_headline_adapt": {
+      "en": "One day less. What now?",
+      "de": "Ein Tag fällt weg. Was jetzt?"
+    },
+    "week_benefit_generate": {
+      "en": "Pli arranges exercises around your goal, equipment and available days.",
+      "de": "Pli verteilt die Übungen passend zu Ziel, Geräten und Zeit auf deine Tage."
+    },
+    "week_benefit_review": {
+      "en": "Pli checks unresolved names in context and explains the suggestions.",
+      "de": "Pli prüft offene Namen im Zusammenhang und erklärt dir die Vorschläge."
+    },
+    "week_benefit_replace": {
+      "en": "Pli suggests an alternative and points out which targets to check.",
+      "de": "Pli empfiehlt dir einen passenden Ersatz und zeigt dir, welche Werte du prüfen solltest."
+    },
+    "week_benefit_adapt": {
+      "en": "Pli redistributes the remaining exercises. Check each change before applying it.",
+      "de": "Pli verteilt die verbleibenden Übungen neu. Du prüfst jede Änderung vor der Übernahme."
+    },
+    "week_base_generate": {
+      "en": "RYFT · Build your own week",
+      "de": "RYFT · Deine Woche selbst zusammenstellen"
+    },
+    "week_base_review": {
+      "en": "RYFT · Search and match each name",
+      "de": "RYFT · Namen suchen und einzeln zuordnen"
+    },
+    "week_base_replace": {
+      "en": "RYFT · Filter by muscle and equipment",
+      "de": "RYFT · Übungen nach Muskelgruppe und Gerät filtern"
+    },
+    "week_base_adapt": {
+      "en": "RYFT · Move or shorten sessions",
+      "de": "RYFT · Einheiten selbst verschieben oder kürzen"
+    },
+    "week_paid_generate": {
+      "en": "PLUS · Personal weekly plan",
+      "de": "PLUS · Persönlicher Wochenplan"
+    },
+    "week_paid_review": {
+      "en": "PLUS · Check open rows together",
+      "de": "PLUS · Offene Zeilen gemeinsam prüfen"
+    },
+    "week_paid_replace": {
+      "en": "PLUS · A recommendation with reasons",
+      "de": "PLUS · Empfehlung mit Begründung"
+    },
+    "week_paid_adapt": {
+      "en": "PLUS · New schedule with comparison",
+      "de": "PLUS · Neue Verteilung mit Vergleich"
+    },
+    "week_free_generate": {
+      "en": "Plan it myself",
+      "de": "Selbst planen"
+    },
+    "week_free_review": {
+      "en": "Match manually",
+      "de": "Manuell zuordnen"
+    },
+    "week_free_replace": {
+      "en": "Choose myself",
+      "de": "Selbst auswählen"
+    },
+    "week_free_adapt": {
+      "en": "Adjust manually",
+      "de": "Selbst anpassen"
+    },
+    "week_proposal": {
+      "en": "Review proposal",
+      "de": "Vorschlag prüfen"
+    },
+    "week_miss": {
+      "en": "Unavailable day",
+      "de": "Tag entfällt"
+    },
+    "week_before": {
+      "en": "Before",
+      "de": "Vorher"
+    },
+    "week_after": {
+      "en": "Proposed",
+      "de": "Vorschlag"
+    },
+    "week_reason_row": {
+      "en": "A cable row is one possible variation. Confirm the equipment before applying.",
+      "de": "Kabelrudern ist eine mögliche Variante. Prüfe das Gerät vor der Übernahme."
+    },
+    "week_reason_typo": {
+      "en": "Similar spelling. Check the movement before applying.",
+      "de": "Ähnliche Schreibweise. Prüfe die Bewegung vor der Übernahme."
+    },
+    "week_reason_replace": {
+      "en": "Same primary muscle, different equipment. Check movement, sets, reps and rest. Enter weight again.",
+      "de": "Gleiche Muskelgruppe, anderes Gerät. Prüfe Bewegung, Sätze, Wiederholungen und Pause. Gewicht neu eingeben."
+    },
+    "week_shift_info": {
+      "en": "Only this example changes. Check whether the extra exercises fit the time available.",
+      "de": "Nur dieses Beispiel ändert sich. Prüfe, ob die zusätzlichen Übungen zeitlich passen."
+    },
+    "week_accept": {
+      "en": "Apply proposal",
+      "de": "Vorschlag übernehmen"
+    },
+    "week_resume": {
+      "en": "Resume local draft",
+      "de": "Lokalen Entwurf fortsetzen"
+    },
+    "week_keep": {
+      "en": "Keep draft on device",
+      "de": "Entwurf auf dem Gerät behalten"
+    },
+    "week_checkpoint": {
+      "en": "Could not save your draft. Try again or continue manually.",
+      "de": "Entwurf nicht gesichert. Versuche es erneut oder fahre manuell fort."
+    },
+    "week_remap": {
+      "en": "Replacing the mapping resets the current week and its edits. Continue?",
+      "de": "Die neue Zuordnung ersetzt die aktuelle Woche und ihre Änderungen. Fortfahren?"
     }
   }
 }

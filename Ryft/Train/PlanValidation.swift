@@ -34,6 +34,11 @@ enum PlanIssue: Hashable, Identifiable {
 }
 
 enum PlanValidation {
+    static func fitsRequest(_ plan: Plan) -> Bool {
+        guard let data = try? APIClient.jsonEncoder.encode(plan) else { return false }
+        return data.count <= 256 * 1024
+    }
+
     static let maxSets = 20
     static let maxReps = 100
     static let maxRestSec = 900

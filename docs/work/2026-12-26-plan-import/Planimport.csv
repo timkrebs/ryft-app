@@ -1,0 +1,53 @@
+﻿Nr;Bereich;Fall;Erwartung;Stand;Nachweis und Grenzen
+1;CSV;Beispielplan;6 eindeutige Namen und 3 offene Positionen in Demo;Lokal geprüft;PlanWeekTests.sample und templateAndBrokenRows mit den drei mitgelieferten Inhalten. Die Zuordnung verwendet die Beispielbibliothek.
+2;CSV;Vorlage;6 erkannte Positionen an 3 Tagen;Lokal geprüft;PlanWeekTests.sample und templateAndBrokenRows mit den drei mitgelieferten Inhalten. Die Zuordnung verwendet die Beispielbibliothek.
+3;CSV;Prueffaelle;4 offene Fälle mit korrigierbaren Hinweisen;Lokal geprüft;PlanWeekTests.sample und templateAndBrokenRows mit den drei mitgelieferten Inhalten. Die Zuordnung verwendet die Beispielbibliothek.
+4;CSV;Komma Semikolon Tab;Korrekte Spalten inklusive zitierter Kommas;Lokal geprüft;PlanWeekTests.quoted, keepAtMappingRestoresInterpretedRowsOnly und mappingAndLimits. Keine Auswertung von Zellen als Code.
+5;CSV;Unicode und BOM;Umlaute und Sonderzeichen erhalten;Lokal geprüft;PlanWeekTests.quoted, keepAtMappingRestoresInterpretedRowsOnly und mappingAndLimits. Keine Auswertung von Zellen als Code.
+6;CSV;Defekte Anführungszeichen;Keine stillschweigende Verschiebung;Lokal geprüft;PlanWeekTests.quoted, keepAtMappingRestoresInterpretedRowsOnly und mappingAndLimits. Keine Auswertung von Zellen als Code.
+7;CSV;Keine Übungsspalte;Weiter gesperrt mit Erklärung;Lokal geprüft;PlanWeekTests.quoted, keepAtMappingRestoresInterpretedRowsOnly und mappingAndLimits. Keine Auswertung von Zellen als Code.
+8;CSV;Spalte doppelt verwendet;Konflikt vor Übernahme anzeigen;Lokal geprüft;PlanWeekTests.quoted, keepAtMappingRestoresInterpretedRowsOnly und mappingAndLimits. Keine Auswertung von Zellen als Code.
+9;CSV;Optionale Spalten fehlen;Standards vor Übernahme sichtbar;Lokal geprüft;PlanWeekTests.quoted, keepAtMappingRestoresInterpretedRowsOnly und mappingAndLimits. Keine Auswertung von Zellen als Code.
+10;CSV;Wert leer oder ungültig;Offener Fall statt stiller Ersetzung;Lokal geprüft;PlanWeekTests.quoted, keepAtMappingRestoresInterpretedRowsOnly und mappingAndLimits. Keine Auswertung von Zellen als Code.
+11;CSV;Übergroße oder leere Datei;Kontrollierter Fehler ohne Entwurfsverlust;Teilweise;PlanWeekTests.mappingAndLimits und ImportFileAccessTests. Kein iCloud-Gerätetest.
+12;CSV;Abbruch Dateiauswahl;Kein neuer Plan;Code geprüft;Dateidialog schreibt nur nach erfolgreicher Auswahl. Systemdialog auf Gerät ausstehend.
+13;CSV;Formel oder Anweisung in Zelle;Nur Text, keine Aktion;Lokal geprüft;PlanWeekTests.quoted, keepAtMappingRestoresInterpretedRowsOnly und mappingAndLimits. Keine Auswertung von Zellen als Code.
+14;RYFT;Rudern;Mehrere Kandidaten, keine ungefragte Zuordnung;Lokal geprüft;PlanWeekTests.sample und PlanWeekUITests.testFreeCSV. Unklare Namen bleiben offen.
+15;RYFT;Schulterdrüken;Lokaler Tippfehlervorschlag ohne Paywall;Lokal geprüft;PlanWeekTests.sample und PlanWeekUITests.testFreeCSV. Unklare Namen bleiben offen.
+16;RYFT;Kabelzug Spezial;Eigene Übung inklusive Typ und Lastart möglich;Teilweise;WeekEdit.create und DirectionLivePlanWeek.save. Eigene Übungen mit stabiler ID. Bibliotheks-POST nicht mit Live-Konto geprüft.
+17;RYFT;Eigene Übung existiert;Wiederverwenden, kein doppelter Eintrag;Teilweise;WeekEdit.create und DirectionLivePlanWeek.save. Eigene Übungen mit stabiler ID. Bibliotheks-POST nicht mit Live-Konto geprüft.
+18;RYFT;Gleicher Name andere Ausstattung;Abweichungen nicht pauschal übernehmen;Lokal geprüft;ExerciseMatcherTests. Die Änderung ist auf eine Zeilen-ID beschränkt. Keine globale Aliasänderung.
+19;RYFT;Austausch;Kostenlose Suche und Filter bleiben verfügbar;Lokal geprüft;WeekOfferUITests.testReplace und PlanWeekTests.incompatibleTargetAndOrder. Keine Übertragung von Gewichten.
+20;RYFT;Lastart geändert;Inkompatible Ziellast klären;Lokal geprüft;WeekOfferUITests.testReplace und PlanWeekTests.incompatibleTargetAndOrder. Keine Übertragung von Gewichten.
+21;RYFT;Tag bearbeiten;Reihenfolge und sonstige Felder erhalten;Lokal geprüft;PlanWeekTests.stableIDsAndPositions, incompatibleTargetAndOrder und PlanValidationTests.
+22;RYFT;Letzte Position löschen;Keine ungültigen leeren Trainingstage speichern;Lokal geprüft;PlanWeekTests.stableIDsAndPositions, incompatibleTargetAndOrder und PlanValidationTests.
+23;RYFT;Freier Komplettdurchlauf;Import, Bearbeiten, Speichern und Training ohne Kauf;Teilweise;Freier Simulatorweg und Trainingsadapter geprüft. Vollständiger Server-Speichervorgang und anschließender Trainingsstart mit echtem Konto ausstehend.
+24;RYFT;Tagesposition;Mo Mi Fr entsprechen Index 0 1 2;Lokal geprüft;PlanWeekTests.stableIDsAndPositions, incompatibleTargetAndOrder und PlanValidationTests.
+25;RYFT;Zielwerte fehlen;Kein erfundenes Gewicht;Lokal geprüft;PlanWeekTests.stableIDsAndPositions, incompatibleTargetAndOrder und PlanValidationTests.
+26;Plan;Grenzwerte;PlanValidation inklusive Supersets und Mengen;Lokal geprüft;PlanWeekTests.stableIDsAndPositions, incompatibleTargetAndOrder und PlanValidationTests.
+27;Plan;Erneuter Import;Kein unbeabsichtigtes Überschreiben;Code geprüft;Neue UUID pro Entwurf. Bei bekanntem Namen Kopie bestätigen. Kein automatischer Ersatz.
+28;Plan;Aktivieren;Eigene Bestätigung vor Pause eines anderen Plans;Teilweise;WeekEditor trennt Speichern und Aktivieren mit Bestätigung. Echte Einschreibung ausstehend.
+29;Plan;Teilweiser Schreibfehler;Gespeicherte Übung beim Retry wiederverwenden;Teilweise;TrainSyncTests und vorhandene Outbox. Keine Bestätigung vor erfolgreichem Plan-PUT. Getrennter Offline-Gerätelauf ausstehend.
+30;Plan;Offline;Ehrlicher lokaler Status, keine falsche Serverbestätigung;Teilweise;TrainSyncTests und vorhandene Outbox. Keine Bestätigung vor erfolgreichem Plan-PUT. Getrennter Offline-Gerätelauf ausstehend.
+31;Plan;Alpha Progression;Historie, Dubletten, Batches und Wiederaufnahme unverändert;Lokal geprüft;AlphaProgressionParserTests, ImportDetectionTests, DuplicateDetectorTests, TrainImportUploaderBatchTests, TrainImportUploaderResumeTests und TrainImportUploaderAccountTests.
+32;Plan;Allgemeine CSV;Keine falsche Quellenangabe oder Historienbuchung;Code geprüft;DirectionLivePlanWeek verwendet ausschließlich TrainLibrary für neue Übungen, Plan und Einschreibung.
+33;Plus;KI-Prüfung;Nur bei tatsächlicher Verfügbarkeit und Zugriff;Nur Preview;WeekOfferUITests. Interaktive Vorschau mit manueller Freigabe. Kein freigegebener Pli-Vertrag.
+34;Plus;Personalisierte Alternative;Gerätebezug und Begründung, manuelle Wahl frei;Nur Preview;WeekOfferUITests. Interaktive Vorschau mit manueller Freigabe. Kein freigegebener Pli-Vertrag.
+35;Plus;Persönliche Generierung;Eingaben frei, Angebot vor kostenpflichtigem Auftrag;Nur Preview;WeekOfferUITests. Interaktive Vorschau mit manueller Freigabe. Kein freigegebener Pli-Vertrag.
+36;Plus;Dynamische Anpassung;Unterschiede anzeigen, kein stilles Überschreiben;Nur Preview;WeekOfferUITests. Interaktive Vorschau mit manueller Freigabe. Kein freigegebener Pli-Vertrag.
+37;Plus;27 Vorlagenvarianten;Ziel, Equipment und 2 bis 4 Tage korrekt;Lokal geprüft;PlanWeekTests.twentySevenTemplates und Prototyptest check.cjs.
+38;Plus;Bestehendes Abo;Keine erneute Paywall;Lokal geprüft;WeekCheckoutTests, PlusStoreTests und PlusStoreKitSessionTests. Lokale Simulation und StoreKit-Testumgebung, kein Live-Angebot.
+39;Plus;Kauf abgebrochen;Entwurf und Position erhalten;Lokal geprüft;WeekCheckoutTests, PlusStoreTests und PlusStoreKitSessionTests. Lokale Simulation und StoreKit-Testumgebung, kein Live-Angebot.
+40;Plus;Kauf ausstehend;Kein zweiter Kauf oder KI-Auftrag;Lokal geprüft;WeekCheckoutTests, PlusStoreTests und PlusStoreKitSessionTests. Lokale Simulation und StoreKit-Testumgebung, kein Live-Angebot.
+41;Plus;Bestätigter Kauf;Ursprungskontext, Auftrag maximal einmal;Lokal geprüft;WeekCheckoutTests, PlusStoreTests und PlusStoreKitSessionTests. Lokale Simulation und StoreKit-Testumgebung, kein Live-Angebot.
+42;Plus;Wiederherstellung;Kontozugriff neu prüfen;Lokal geprüft;WeekCheckoutTests, PlusStoreTests und PlusStoreKitSessionTests. Lokale Simulation und StoreKit-Testumgebung, kein Live-Angebot.
+43;Plus;Kündigung und Ablauf;Bestehende Pläne manuell nutzbar;Lokal geprüft;WeekCheckoutTests, PlusStoreTests und PlusStoreKitSessionTests. Lokale Simulation und StoreKit-Testumgebung, kein Live-Angebot.
+44;Plus;Dienstfehler bei aktivem Plus;Wiederholen statt Paywall;Offen;Manuell fortfahren bleibt möglich. Echter Fehler des KI-Dienstes mangels Vertrag nicht auslösbar.
+45;Plus;Angebot deaktiviert;Keine Kaufaufforderung;Lokal geprüft;WeekCheckoutTests, PlusStoreTests und PlusStoreKitSessionTests. Lokale Simulation und StoreKit-Testumgebung, kein Live-Angebot.
+46;Plus;Produktpreis fehlt;Kein erfundener Preis;Lokal geprüft;WeekCheckoutTests, PlusStoreTests und PlusStoreKitSessionTests. Lokale Simulation und StoreKit-Testumgebung, kein Live-Angebot.
+47;Plus;Konto wechselt;Keine alten Eingaben oder Aktionen übernehmen;Lokal geprüft;WeekCheckoutTests, PlusStoreTests und PlusStoreKitSessionTests. Lokale Simulation und StoreKit-Testumgebung, kein Live-Angebot.
+48;Plus;Modell liefert fremde ID;Validieren und manuelle Korrektur ermöglichen;Teilweise;Unbekannte Übungs-ID wird beim Planbau abgelehnt. KI-Antwortschema fehlt.
+49;Qualität;VoiceOver und große Schrift;Feldfehler, Status und alle Aktionen zugänglich;Teilweise;DE/EN-UI-Tests, DirectionStringTableTests und Quellprüfung. VoiceOver und vollständiger Gerätematrixlauf ausstehend.
+50;Qualität;Reduce Motion;Alle Endzustände ohne Animation;Teilweise;DE/EN-UI-Tests, DirectionStringTableTests und Quellprüfung. VoiceOver und vollständiger Gerätematrixlauf ausstehend.
+51;Qualität;Deutsch und Englisch;Lokalisierte Texte und Einheiten;Teilweise;DE/EN-UI-Tests, DirectionStringTableTests und Quellprüfung. VoiceOver und vollständiger Gerätematrixlauf ausstehend.
+52;Qualität;Datenschutz;Keine Rohdatei oder Gesundheitswerte in Logs und Analytics;Code geprüft;Lokaler Import, keine Rohdatei im Entwurf. Überprüfung von Analytics und Logs im Quellcode.

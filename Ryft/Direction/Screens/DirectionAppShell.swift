@@ -89,6 +89,7 @@ struct DirectionTodayTrainLoadMounted: PreferenceKey {
 }
 
 private struct DirectionTabShell: View {
+    @State private var plans = false
     let content: DirectionShellContent
     let state: DirectionShellState
     let actions: DirectionShellActions
@@ -747,6 +748,16 @@ private struct DirectionTabShell: View {
         let updating: DirectionSyncStatus = .liveUpdating(syncedTo: nil)
         return DirectionTabPage(.train, day: input.day, calendar: input.calendar, status: input.status == .loading ? updating : nil) {
             TrainingHero(data: input.data, running: input.resume != nil).padding(.bottom, 10)
+            if let inputs = input.data.planInputs {
+                Button { plans = true } label: {
+                    HStack {
+                        Text("week_plans", tableName: "Direction").font(.headline)
+                        Spacer()
+                        DirectionIconView(.plus).font(.title2)
+                    }.weekCard()
+                }.buttonStyle(.plain).accessibilityIdentifier("week.open")
+                    .fullScreenCover(isPresented: $plans) { WeekHost(load: inputs).directionPresented() }
+            }
             switch input.status {
             case .loading:
                 DirectionSkeleton(screen: .train, status: updating)

@@ -1,0 +1,51 @@
+﻿ID;Einstieg;Vorbereitung;Aktion;Stand;Nachweis und Grenzen
+1;Plan;Donnerstag ergänzen;Paywall öffnen und schließen;Teilweise;Der Editor bleibt montiert. Manuelle Fokus- und Scrollprüfung mit VoiceOver steht aus.
+2;Plan;Donnerstag ergänzen;Im Kaufdialog abbrechen;Nur Preview;WeekOfferUITests.testGenerate mit geändertem Ausgangsentwurf. Kauf in der isolierten Vorschau simuliert.
+3;Plan;Donnerstag ergänzen;Selbst planen;Nur Preview;WeekOfferUITests.testGenerate mit geändertem Ausgangsentwurf. Kauf in der isolierten Vorschau simuliert.
+4;Plan;Donnerstag ergänzen;Kaufen und Freigabe bestätigen;Nur Preview;WeekOfferUITests.testGenerate mit geändertem Ausgangsentwurf. Kauf in der isolierten Vorschau simuliert.
+5;Plan;Donnerstag ergänzen;Wiederherstellen mit aktivem Abo;Teilweise;WeekCheckoutTests.oneAccessForAllFourActions und PlusStoreKitSessionTests. Dienstaufruf nicht freigegeben.
+6;Plan;Donnerstag ergänzen;Mit Plus öffnen;Teilweise;WeekCheckoutTests.oneAccessForAllFourActions und PlusStoreKitSessionTests. Dienstaufruf nicht freigegeben.
+7;Plan;Donnerstag ergänzen;Vorschlag verwerfen;Teilweise;Der Editor bleibt montiert. Manuelle Fokus- und Scrollprüfung mit VoiceOver steht aus.
+8;Plan;Donnerstag ergänzen;Vorschlag prüfen und übernehmen;Nur Preview;WeekOfferUITests.testGenerate mit geändertem Ausgangsentwurf. Kauf in der isolierten Vorschau simuliert.
+9;CSV;Zweite Zeile manuell zuweisen;Paywall öffnen und schließen;Teilweise;Der Editor bleibt montiert. Manuelle Fokus- und Scrollprüfung mit VoiceOver steht aus.
+10;CSV;Zweite Zeile manuell zuweisen;Im Kaufdialog abbrechen;Nur Preview;WeekOfferUITests.testReview mit geändertem Ausgangsentwurf. Kauf in der isolierten Vorschau simuliert.
+11;CSV;Zweite Zeile manuell zuweisen;Manuell zuordnen;Nur Preview;WeekOfferUITests.testReview mit geändertem Ausgangsentwurf. Kauf in der isolierten Vorschau simuliert.
+12;CSV;Zweite Zeile manuell zuweisen;Kaufen und Freigabe bestätigen;Nur Preview;WeekOfferUITests.testReview mit geändertem Ausgangsentwurf. Kauf in der isolierten Vorschau simuliert.
+13;CSV;Zweite Zeile manuell zuweisen;Wiederherstellen mit aktivem Abo;Teilweise;WeekCheckoutTests.oneAccessForAllFourActions und PlusStoreKitSessionTests. Dienstaufruf nicht freigegeben.
+14;CSV;Zweite Zeile manuell zuweisen;Mit Plus öffnen;Teilweise;WeekCheckoutTests.oneAccessForAllFourActions und PlusStoreKitSessionTests. Dienstaufruf nicht freigegeben.
+15;CSV;Zweite Zeile manuell zuweisen;Vorschlag verwerfen;Teilweise;Der Editor bleibt montiert. Manuelle Fokus- und Scrollprüfung mit VoiceOver steht aus.
+16;CSV;Zweite Zeile manuell zuweisen;Vorschlag prüfen und übernehmen;Nur Preview;WeekOfferUITests.testReview mit geändertem Ausgangsentwurf. Kauf in der isolierten Vorschau simuliert.
+17;Ersatz;11 Wiederholungen wählen;Paywall öffnen und schließen;Teilweise;Der Editor bleibt montiert. Manuelle Fokus- und Scrollprüfung mit VoiceOver steht aus.
+18;Ersatz;11 Wiederholungen wählen;Im Kaufdialog abbrechen;Nur Preview;WeekOfferUITests.testReplace mit geändertem Ausgangsentwurf. Kauf in der isolierten Vorschau simuliert.
+19;Ersatz;11 Wiederholungen wählen;Selbst auswählen;Nur Preview;WeekOfferUITests.testReplace mit geändertem Ausgangsentwurf. Kauf in der isolierten Vorschau simuliert.
+20;Ersatz;11 Wiederholungen wählen;Kaufen und Freigabe bestätigen;Nur Preview;WeekOfferUITests.testReplace mit geändertem Ausgangsentwurf. Kauf in der isolierten Vorschau simuliert.
+21;Ersatz;11 Wiederholungen wählen;Wiederherstellen mit aktivem Abo;Teilweise;WeekCheckoutTests.oneAccessForAllFourActions und PlusStoreKitSessionTests. Dienstaufruf nicht freigegeben.
+22;Ersatz;11 Wiederholungen wählen;Mit Plus öffnen;Teilweise;WeekCheckoutTests.oneAccessForAllFourActions und PlusStoreKitSessionTests. Dienstaufruf nicht freigegeben.
+23;Ersatz;11 Wiederholungen wählen;Vorschlag verwerfen;Teilweise;Der Editor bleibt montiert. Manuelle Fokus- und Scrollprüfung mit VoiceOver steht aus.
+24;Ersatz;11 Wiederholungen wählen;Vorschlag prüfen und übernehmen;Nur Preview;WeekOfferUITests.testReplace mit geändertem Ausgangsentwurf. Kauf in der isolierten Vorschau simuliert.
+25;Woche;Freitag entfällt;Paywall öffnen und schließen;Teilweise;Der Editor bleibt montiert. Manuelle Fokus- und Scrollprüfung mit VoiceOver steht aus.
+26;Woche;Freitag entfällt;Im Kaufdialog abbrechen;Nur Preview;WeekOfferUITests.testAdapt mit geändertem Ausgangsentwurf. Kauf in der isolierten Vorschau simuliert.
+27;Woche;Freitag entfällt;Selbst anpassen;Nur Preview;WeekOfferUITests.testAdapt mit geändertem Ausgangsentwurf. Kauf in der isolierten Vorschau simuliert.
+28;Woche;Freitag entfällt;Kaufen und Freigabe bestätigen;Nur Preview;WeekOfferUITests.testAdapt mit geändertem Ausgangsentwurf. Kauf in der isolierten Vorschau simuliert.
+29;Woche;Freitag entfällt;Wiederherstellen mit aktivem Abo;Teilweise;WeekCheckoutTests.oneAccessForAllFourActions und PlusStoreKitSessionTests. Dienstaufruf nicht freigegeben.
+30;Woche;Freitag entfällt;Mit Plus öffnen;Teilweise;WeekCheckoutTests.oneAccessForAllFourActions und PlusStoreKitSessionTests. Dienstaufruf nicht freigegeben.
+31;Woche;Freitag entfällt;Vorschlag verwerfen;Teilweise;Der Editor bleibt montiert. Manuelle Fokus- und Scrollprüfung mit VoiceOver steht aus.
+32;Woche;Freitag entfällt;Vorschlag prüfen und übernehmen;Nur Preview;WeekOfferUITests.testAdapt mit geändertem Ausgangsentwurf. Kauf in der isolierten Vorschau simuliert.
+33;Alle;Keine Produktdaten;Angebot öffnen;Teilweise;WeekCheckoutTests.restoreOutcomesAndUnknownProducts und No-prices-Preview. Kein Ersatzpreis.
+34;Alle;Fehlende Funktionsfreigabe;Bereich öffnen;Lokal geprüft;WeekCheckoutTests, PlusLogicTests und PlusStoreTests. Die vier Live-Freigaben sind geschlossen.
+35;Alle;Kauf ausstehend;Editor verlassen und Bestätigung empfangen;Lokal geprüft;WeekCheckoutTests, PlusLogicTests und PlusStoreTests. Die vier Live-Freigaben sind geschlossen.
+36;Alle;Kauf bestätigt;Zwei Callbacks empfangen;Lokal geprüft;WeekCheckoutTests, PlusLogicTests und PlusStoreTests. Die vier Live-Freigaben sind geschlossen.
+37;Alle;Wiederherstellung;Kein aktives Abo gefunden;Lokal geprüft;WeekCheckoutTests, PlusLogicTests und PlusStoreTests. Die vier Live-Freigaben sind geschlossen.
+38;Alle;Wiederherstellung;Dialog abbrechen;Lokal geprüft;WeekCheckoutTests, PlusLogicTests und PlusStoreTests. Die vier Live-Freigaben sind geschlossen.
+39;Alle;Anderes Konto;Während Checkout wechseln;Lokal geprüft;WeekCheckoutTests, PlusLogicTests und PlusStoreTests. Die vier Live-Freigaben sind geschlossen.
+40;Alle;Veralteter Status;Offline öffnen;Lokal geprüft;WeekCheckoutTests, PlusLogicTests und PlusStoreTests. Die vier Live-Freigaben sind geschlossen.
+41;Alle;Pli nicht erreichbar;Nach Kauf erneut versuchen;Offen;Kein KI-Dienstvertrag. Keine automatische zweite Paywall.
+42;Alle;Andere Revision;Während Anfrage bearbeiten;Teilweise;WeekIntent prüft Sitzung und Revision. Keine produktive KI-Antwort ohne Vertrag.
+43;Alle;Prozess beendet;App neu starten;Teilweise;WeekCheckoutTests.checkpointIsAccountBoundAndRestoresWithoutAnIntent. Kein erzwungener Prozessabbruch auf einem Gerät.
+44;Alle;Plus abgelaufen;Gespeicherten Plan öffnen;Teilweise;PlusStoreKitSessionTests.expire. Freie Bearbeitung hat keine Berechtigungsschranke. Vorhandene Kalenderwochen nicht verändert.
+45;Alle;Jahrestarif;Monat wählen und Konditionen öffnen und schließen;Teilweise;Tarifwechsel im Simulator. Konditionen und Auswahl im englischen UI-Test.
+46;Alle;Große Schrift DE und EN;VoiceOver und reduzierte Bewegung prüfen;Teilweise;DE und EN im Simulator. Manuelle VoiceOver-Prüfung auf Gerät ausstehend.
+47;Alle;Ohne Opt-in;Alle Wege durchspielen;Code geprüft;Keine neuen Analyseereignisse oder Freitextübertragung. Bestehende PlusStore-Integration.
+48;Alle;Kauf in Szene 1;Andere drei freigegebene Aktionen öffnen;Lokal geprüft;WeekCheckoutTests, PlusLogicTests und PlusStoreTests. Die vier Live-Freigaben sind geschlossen.
+49;Alle;Ungültige Übungs-ID;Vorschlag anwenden;Teilweise;PlanWeekTests und lokale Bibliotheksprüfung. Keine Live-Modellantwort verfügbar.
+50;Alle;Kauf ohne verifizierte Transaktion;Zur Aufgabe zurückkehren;Lokal geprüft;WeekCheckoutTests, PlusLogicTests und PlusStoreTests. Die vier Live-Freigaben sind geschlossen.
