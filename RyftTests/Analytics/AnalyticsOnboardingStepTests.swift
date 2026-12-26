@@ -47,7 +47,9 @@ private final class StepRig {
         }
         (env.flags as? StaticFlags)?.analytics = config
         state = AppState(env: env)
-        model = OnboardingCoordinator(state: state, apiStatus: APIStatus()) {}
+        let status = APIStatus()
+        status.controls.config(RemoteConfig(flags: [:], evaluatedAt: .now, ttlSec: 60, inviteRequired: walk), started: 0)
+        model = OnboardingCoordinator(state: state, apiStatus: status) {}
         #if DEBUG
         analytics.onTrack = { [weak self] event in self?.tracked.append(event) }
         #endif

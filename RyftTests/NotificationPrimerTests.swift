@@ -69,8 +69,7 @@ struct NotificationPrimerTests {
 
     @Test(arguments: [false, true], [[], ["apple_watch"], ["garmin"]])
     func countsCombineTheInviteGateTrackerAndOptionalPrompts(invite: Bool, trackers: [String]) {
-        let facts = OnboardingCoordinator.Facts(userKnown: true, betaAccess: false,
-                                                serverGate: invite ? .inviteRequired : nil, devicesSetup: true)
+        let facts = OnboardingCoordinator.Facts(userKnown: true, betaAccess: false, inviteRequired: invite, devicesSetup: true)
         for analytics in [false, true] {
             for push in [false, true] {
                 // The coordinator's `isDue`, per step: its four from the facts, then the prompts and the setup.

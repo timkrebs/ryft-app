@@ -208,6 +208,43 @@ struct TrainSyncTests {
         #expect(disk.store.pendingOps().isEmpty)
     }
 
+    @Test func lostPutAndCompletionAnswersKeepTheSameSessionAcrossRestarts() async throws {
+        let disk = try StoreOnDisk()
+        func outbox() -> TrainSyncService {
+            let sync = TrainSyncService(store: disk.store, remote: { [api] in api }, owner: { Self.account },
+                                        debounce: .seconds(3_600), monitorsNetwork: false)
+            sync.gate = { _ in nil }
+            return sync
+        }
+        let id: UUID
+        do {
+            let workout = SessionFactory.empty(owner: Self.account, in: disk.store)
+            id = workout.id
+            SessionFactory.add(MockTrain.bench, to: workout, sets: 1, in: disk.store)
+            check(workout.orderedExercises[0].orderedSets[0], reps: 6, kg: 60)
+            TrainStubURLProtocol.script([.timedOut])
+            _ = await outbox().finish(workout)
+        }
+        let first = try #require(TrainStubURLProtocol.requests.first)
+        var stored = try APIClient.jsonDecoder.decode(TrainSession.self, from: first.body)
+        let headers = ["X-RYFT-Already-Stored": "true"]
+        disk.relaunch()
+        TrainStubURLProtocol.script([.headed(200, first.body, headers), .timedOut])
+        await outbox().flush()
+        try #require(TrainStubURLProtocol.requests.count == 3)
+        stored.status = .completed
+        let workoutID = UUID()
+        stored.workoutId = workoutID
+        disk.relaunch()
+        TrainStubURLProtocol.script([.headed(200, try APIClient.jsonEncoder.encode(stored), headers)])
+        await outbox().flush()
+        disk.relaunch()
+        await outbox().flush()
+        #expect(TrainStubURLProtocol.requests.map(\.path) == [path(id), path(id), path(id, "/complete"), path(id, "/complete")])
+        #expect(disk.store.session(id: id)?.workoutId == workoutID)
+        #expect(disk.store.pendingOps().isEmpty)
+    }
+
     @Test func offlineQueueReplaysInOrderOnReconnect() async throws {
         let a = session("A"), b = session("B")
         check(a.orderedExercises[0].orderedSets[0], reps: 5, kg: 100)

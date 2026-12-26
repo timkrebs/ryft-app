@@ -7,6 +7,23 @@ import Testing
 @Suite("Activity uploader: idempotency and confirmation")
 @MainActor
 struct ActivityUploaderIdempotencyTests {
+    @Test func lostAckReopensOneStoredWorkout() async throws {
+        let h = UploadHarness()
+        h.platform.loseNextPutAnswer = true
+        let id = try #require(h.save())
+        await h.uploader.flush()
+        try #require(h.store.snapshot(id: id)?.needsUpload == true)
+        let stored = try await h.platform.activity(id: id)
+        #expect(stored.id == id)
+        let replay = ActivityUploader(env: h.env, store: h.store)
+        replay.gate = { _ in nil }
+        await replay.flush()
+        #expect(h.platform.puts.map(\.id) == [id, id])
+        let rows = try await h.platform.activities(from: .distantPast, to: .distantFuture)
+        #expect(rows.filter { $0.id == id }.count == 1)
+        #expect(h.store.snapshot(id: id)?.needsUpload == false)
+    }
+
     @Test func aHeldManualEditLetsARecordingThroughAndResumesAtItsNewestRevision() async throws {
         let h = UploadHarness()
         let id = try #require(h.save())

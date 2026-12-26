@@ -601,8 +601,11 @@ final class APIClient: RyftDataSource {
         let featureLocalConsent = Self.hasFeatureLocalConsent(method, path: path)
         // What comes back belongs to the account this started for (`APIStatus.forgetRequests`).
         let epoch = await status.epoch
+        let controls = await status.controls
+        let startedRevision = await controls.revision
+        let route = Self.route(path)
         // Behind the invite gate only operations the server leaves open go out.
-        if !allowedBehindInviteGate, await status.inviteBlocked, !Self.isOpenBehindInviteGate(method, path) {
+        if !allowedBehindInviteGate, await status.inviteBlocked, !(await controls.locked), !Self.isOpenBehindInviteGate(method, path) {
             throw APIError.http(403, "invite required", code: .inviteRequired)
         }
         var req = URLRequest(url: url)
@@ -659,6 +662,7 @@ final class APIClient: RyftDataSource {
                 throw error
             }
         }
+        var admittedProbe = false
         while true {
             if !reportsGates, await status.epoch != epoch { throw CancellationError() }
             if let allowed = Self.recoveryRequestAllowed, Self.isRecoveryRoute(path), !(await allowed()) {
@@ -674,6 +678,10 @@ final class APIClient: RyftDataSource {
             }
             do {
                 try await checkFeature()
+                guard await status.epoch == epoch, await status.controls === controls else { throw CancellationError() }
+                try await controls.check(method, route, body: encodedBody, compressed: contentEncoding == "gzip",
+                                         now: .now, admittedProbe: admittedProbe)
+                admittedProbe = method == "GET" && route == "/v1/config"
                 if let allowed = Self.hydrationRequestAllowed, path.hasPrefix("/v1/hydration/"), !(await allowed()) {
                     throw CancellationError()
                 }
@@ -719,6 +727,21 @@ final class APIClient: RyftDataSource {
                 \(method, privacy: .public) \(signpostRoute(path), privacy: .public) \(code, privacy: .public) \
                 \(durationMs, privacy: .public) ms
                 """)
+            if code == 403 || code == 503,
+               let refusal = try? Self.jsonDecoder.decode(LaunchRefusal.self, from: data),
+               await status.epoch == epoch, await status.controls === controls,
+               await controls.refused(refusal, status: code, scope: LaunchControls.scope(method, route),
+                                      retry: response.flatMap(Self.retryAfter), now: .now, jitter: .random(in: 0...0.2)) {
+                if unavailable > 0 { await status.finishedWaiting() }
+                await status.cancelled(epoch: epoch)
+                // Cancellation is the existing non-destructive, quiet stop in each durable queue.
+                throw CancellationError()
+            }
+            if code == 200, method == "GET", route == "/v1/config",
+               let config = try? Self.jsonDecoder.decode(RemoteConfig.self, from: data),
+               await status.epoch == epoch, await status.controls === controls {
+                await controls.config(config, started: startedRevision)
+            }
             if (200..<300).contains(code) || accepting.contains(code) {
                 if unavailable > 0 { await status.finishedWaiting() }
                 // Served, but a gate in warn mode would have refused it: prompt for what's missing.

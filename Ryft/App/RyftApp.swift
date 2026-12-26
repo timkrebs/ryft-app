@@ -393,7 +393,8 @@ struct RyftApp: App {
                 // Runs at launch (restored session) and again after each sign-in.
                 .task(id: BootstrapKey(account: auth.accountID, healthIntroDone: settings.healthIntroDone,
                                        healthIntroDeclined: settings.healthIntroDeclined,
-                                       inviteBlocked: APIStatus.shared.inviteBlocked)) {
+                                       inviteBlocked: APIStatus.shared.inviteBlocked, restricted: APIStatus.shared.controls.locked)) {
+                    guard settings.demoMode || !APIStatus.shared.controls.locked else { return }
                     await bootstrap()
                 }
                 // ryft://train/session — the rest timer Live Activity; everything else
@@ -580,6 +581,7 @@ struct RyftApp: App {
         let healthIntroDone: Bool
         let healthIntroDeclined: Bool
         let inviteBlocked: Bool
+        let restricted: Bool
     }
 }
 
@@ -776,6 +778,19 @@ struct AppRootContent<SignedOut: View, Tabs: View, Gate: View>: View {
     }
 
     var body: some View {
+        let controls = APIStatus.shared.controls
+        Group {
+            if configured, !env.isDemo, auth.isSignedIn, controls.locked {
+                LaunchControlView(blocked: controls.record.blocked)
+                    .id(AccountBinding(env)).onAppear(perform: screenAppeared)
+            } else {
+                normalContent
+            }
+        }
+        .modifier(LaunchMonitor(controls: controls))
+    }
+
+    private var normalContent: some View {
         ZStack {
             if !configured {
                 Group {

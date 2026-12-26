@@ -11,6 +11,15 @@ import os
 final class APIStatus {
     static let shared = APIStatus()
 
+    @ObservationIgnored private var currentControls: (String?, LaunchControls)?
+    var controls: LaunchControls {
+        let owner = self === Self.shared ? AuthService.shared.accountID : nil
+        if let currentControls, currentControls.0 == owner { return currentControls.1 }
+        let value = LaunchControls(defaults: owner == nil ? nil : .standard, account: owner ?? "")
+        currentControls = (owner, value)
+        return value
+    }
+
     /// "RYFT is catching up, retrying in 12 s" while a 503 retry is pending.
     private(set) var retryNotice: String?
     /// Newest first, at most `maxFailures`.
@@ -104,6 +113,7 @@ final class APIStatus {
     /// A response to a request started before arrives in an older `epoch` and is dropped.
     func forgetRequests() {
         epoch += 1
+        currentControls = nil
         // A 503 wait of the previous account's stops at its next step: its notice goes now.
         retryNotice = nil
         requests = []

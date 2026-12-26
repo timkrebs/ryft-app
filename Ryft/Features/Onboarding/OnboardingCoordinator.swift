@@ -45,6 +45,7 @@ final class OnboardingCoordinator {
         /// `GET /v1/me` answered (now or from the cache).
         var userKnown = false
         var betaAccess = true
+        var inviteRequired = false
         var consentVersion: String?
         /// This phone's consent `204` to this version, RYFT's own word on it still out (`ConsentState.unsettledAgreement`):
         /// the flow's consent step counts it (`missing`); the upload gate holds while it's there (`gate`; ADR 0025).
@@ -90,8 +91,7 @@ final class OnboardingCoordinator {
     /// likewise, while `devices.setup` is on.
     nonisolated static func missing(_ f: Facts) -> [Step] {
         var out: [Step] = []
-        let inviteSignal = f.serverGate == .inviteRequired || f.reported.contains(.inviteRequired)
-        if inviteSignal, !(f.userKnown && f.betaAccess) { out.append(.invite) }
+        if f.inviteBlocked || (f.inviteRequired && f.userKnown && !f.betaAccess) { out.append(.invite) }
         let given = { (version: String?) in f.policyVersion.map { version == $0 } ?? (version != nil) }
         let consented = given(f.consentVersion) || given(f.agreedVersion)
         let consentSignal = f.serverGate == .consentRequired || f.reported.contains(.consentRequired)
@@ -669,7 +669,8 @@ final class OnboardingCoordinator {
         var reported = apiStatus.gates.union(refusals)
         // A withdrawal on this phone, whatever the store kept of it (a refused save, a background launch).
         if consent.withdrawnAt != nil { reported.insert(.consentRequired) }
-        return Facts(userKnown: u != nil, betaAccess: u?.betaAccess ?? true, consentVersion: u?.consent?.policyVersion,
+        return Facts(userKnown: u != nil, betaAccess: u?.betaAccess ?? true,
+                     inviteRequired: apiStatus.controls.inviteRequired == true, consentVersion: u?.consent?.policyVersion,
                      agreedVersion: consent.unsettledAgreement, policyVersion: consent.latestPolicyVersion,
                      serverGate: serverGate,
                      reported: reported, birthYear: u?.birthYear, aboutYouDone: aboutYouDone,

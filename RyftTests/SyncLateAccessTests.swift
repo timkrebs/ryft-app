@@ -28,6 +28,36 @@ struct SyncLateAccessTests {
                 avgHr: nil, maxHr: nil, energyKcal: nil, distanceM: nil, source: "Watch", sourceBundleId: bundle)
     }
 
+    @Test func lostPageAckKeepsAnchorUntilDuplicateSuccess() async throws {
+        let watch = workout(from: "test.watch")
+        let health = MockHealthStore(pages: [.workouts: [HealthDelta(workouts: [watch])]])
+        health.access = .asked
+        let env = AppEnvironment.test(api: api, health: health, clock: clock)
+        let server = PageStore()
+        api.refuses = { server.store($0) }
+        let first = SyncService.ungated(env: env)
+        _ = try? await first.upload()
+        try #require(server.calls == 1)
+        api.syncResponse = SyncResponse(samples: 0, sleep: 0, workouts: 0, daysTouched: [],
+            ignored: SyncIgnored(samples: .none, sleep: .none, workouts: IgnoredCounts(duplicate: 1, outsideWindow: 0, unknownType: 0)))
+        _ = try await SyncService.ungated(env: env).upload()
+        _ = try await SyncService.ungated(env: env).upload()
+        #expect(server.calls == 2 && server.ids == [watch.id])
+    }
+
+    private final class PageStore: @unchecked Sendable {
+        private let lock = NSLock()
+        private(set) var calls = 0
+        private(set) var ids: Set<UUID> = []
+        func store(_ request: SyncRequest) -> APIError? {
+            lock.withLock {
+                calls += 1
+                ids.formUnion(request.workouts.map(\.id))
+                return calls == 1 ? .transport(URLError(.timedOut)) : nil
+            }
+        }
+    }
+
     @Test func lateAccessBringsTheHistory() async throws {
         let watch = workout(from: "com.garmin.connect.mobile")
         // The records already exist when HealthKit first answers. A committed end anchor would skip them.

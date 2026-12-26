@@ -72,7 +72,7 @@ struct FirstRunPlanTests {
         user.betaAccess = !invited
         state.user = user
         let status = APIStatus()
-        if invited { status.observe([.inviteRequired], enforced: false) }
+        status.controls.config(RemoteConfig(flags: [:], evaluatedAt: .now, ttlSec: 60, inviteRequired: invited), started: 0)
         let model = OnboardingCoordinator(state: state, apiStatus: status) {}
         await model.check()
 

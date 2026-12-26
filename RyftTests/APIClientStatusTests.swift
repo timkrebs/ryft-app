@@ -1060,6 +1060,23 @@ extension APIClientStatusTests {
         #expect(requests.first?.path == "/v1/days/24")
     }
 
+    @MainActor
+    @Test func maintenanceNeverRetriesInsideTheTransportOrAdvancesTheQueue() async throws {
+        let status = APIStatus()
+        let api = client(status: status)
+        let json = Data(#"{"code":"maintenance","state":"paused","scope":"training","error":"test"}"#.utf8)
+        StubURLProtocol.script([.init(status: 503, headers: ["Retry-After": "300"], body: json)])
+        for id in ["one", "two"] {
+            do {
+                _ = try await api.data("PUT", path: "/v1/sessions/" + id, body: 1)
+                Issue.record("Expected a suspended write")
+            } catch is CancellationError {}
+        }
+        #expect(StubURLProtocol.requests.count == 1)
+        #expect(status.failures.isEmpty && sleeps.waits.isEmpty)
+        #expect(status.controls.record.waits[.training]?.paused == true)
+    }
+
     @Test func inviteRequiredStopsEverythingButOnboarding() async throws {
         let status = await APIStatus()
         StubURLProtocol.script([.init(status: 403, body: Self.codeBody("invite_required")), .init(status: 200)])
