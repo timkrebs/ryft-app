@@ -44,6 +44,8 @@ struct DirectionLiveFuelHost: View {
         let day: String
         let visible: Bool
         let online: Bool
+        let blocked: Bool
+        let canRestore: Bool
     }
 
     var body: some View {
@@ -72,7 +74,9 @@ struct DirectionLiveFuelHost: View {
         @Bindable var model = model
         let data = model.data(locale: locale)
         let active = visible && phase == .active
-        let read = Read(day: model.day, visible: active, online: env.connectivity.isOnline)
+        let blocked = if case .group = model.page { model.editor != nil } else { model.covered }
+        let read = Read(day: model.day, visible: active, online: env.connectivity.isOnline, blocked: blocked,
+                        canRestore: model.diary?.canRestoreSnapshot == true)
         let modal = Binding(get: { model.page != nil || model.editor != nil }, set: { showing in
             if !showing { model.page = nil }
         })
@@ -81,7 +85,7 @@ struct DirectionLiveFuelHost: View {
             .onChange(of: active, initial: true) { _, value in refresh.set(model, active: value) }
             .onDisappear { refresh.set(model, active: false) }
             .task(id: read) {
-                guard active, !model.covered else { return }
+                guard active, !read.blocked else { return }
                 model.tick()
                 guard read.day == model.day else { return }
                 await model.load()
@@ -159,7 +163,8 @@ struct DirectionLiveFuelHost: View {
             switch page {
             case .group(let slot):
                 let rows = model.entries(slot)
-                DirectionFuelMeals(slot: slot, day: date, rows: rows.map { Model.mealRow($0, locale: locale) }) {
+                DirectionFuelMeals(slot: slot, day: date, rows: rows.map { Model.mealRow($0, locale: locale) },
+                                   savedAt: model.diary?.savedAt) {
                     model.openEditor(slot: slot, source: .search)
                 } edit: { id in
                     guard let row = rows.first(where: { $0.id == id }) else { return }

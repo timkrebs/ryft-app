@@ -48,6 +48,7 @@ struct DirectionProfilePage: View {
     @State var showsConsentActions = false
     @State var showsScheduleEditor = false
     @State var showsTrackerPicker = false
+    @State var garminWaiting = false
     @State var draftDialWake: Int?
     @State var savingWindDown = false
     @State var windDownFailure: String?

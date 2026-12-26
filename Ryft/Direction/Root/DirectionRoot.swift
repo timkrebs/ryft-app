@@ -42,7 +42,9 @@ struct DirectionRoot: View {
 
     @ViewBuilder private var content: some View {
         ZStack {
-            if store.scenario == .signedOut {
+            if ProcessInfo.processInfo.arguments.contains("-SummitPreview") {
+                SummitStudio()
+            } else if store.scenario == .signedOut {
                 DirectionSignedOut(requestID: DirectionStateFixtures.requestID, signIn: store.signInAgain)
                     .modifier(DirectionHostControlsModifier())
             } else if store.start == .onboarding || store.scenario == .signInError {

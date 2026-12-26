@@ -11,6 +11,8 @@ struct DirectionFuelMeals: View {
     let slot: FuelSlot
     let day: String
     let rows: [Entry]
+    var savedAt: Date?
+    private var cached: Bool { savedAt != nil }
     let add: () -> Void
     let edit: (UUID) -> Void
     let close: () -> Void
@@ -21,27 +23,23 @@ struct DirectionFuelMeals: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(String(day)).directionText(.labelStrong).padding(.horizontal, 4)
-                    ForEach(rows) { row in
-                        Button { edit(row.id) } label: {
-                            DirectionCard {
-                                VStack(alignment: .leading, spacing: 12) {
-                                    HStack {
-                                        Text(String(row.heading)).directionText(.headline)
-                                        Spacer()
-                                        DirectionIconView(.right, size: 15).accessibilityHidden(true)
-                                    }
-                                    ForEach(row.items.indices, id: \.self) { index in
-                                        Text(String(row.items[index])).directionText(.bodyM)
-                                    }
-                                    Text(String(row.energy)).directionText(.bodyMStrong)
-                                }
-                                .padding(16)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            }
+                    if let savedAt {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("fuel_live_cached", tableName: "Direction").directionText(.bodyM)
+                            Text(savedAt, format: .dateTime.day().month().year().hour().minute()).directionText(.bodyMStrong)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityHint(Text("fuel_live_edit", tableName: "Direction"))
-                        .accessibilityIdentifier("direction.fuel.meal.edit")
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("direction.fuel.meal.cached")
+                    }
+                    ForEach(rows) { row in
+                        if cached {
+                            meal(row)
+                        } else {
+                            Button { edit(row.id) } label: { meal(row) }
+                                .buttonStyle(.plain)
+                                .accessibilityHint(Text("fuel_live_edit", tableName: "Direction"))
+                                .accessibilityIdentifier("direction.fuel.meal.edit")
+                        }
                     }
                 }
             }
@@ -52,6 +50,24 @@ struct DirectionFuelMeals: View {
         .padding(.horizontal, 14)
         .directionCoverSurface()
         .directionEscape(close)
+    }
+
+    private func meal(_ row: Entry) -> some View {
+        DirectionCard {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text(String(row.heading)).directionText(.headline)
+                    Spacer()
+                    if !cached { DirectionIconView(.right, size: 15).accessibilityHidden(true) }
+                }
+                ForEach(row.items.indices, id: \.self) { index in
+                    Text(String(row.items[index])).directionText(.bodyM)
+                }
+                Text(String(row.energy)).directionText(.bodyMStrong)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }
 
@@ -234,6 +250,11 @@ struct DirectionFuelPending: View {
     DirectionFuelMeals(slot: .lunch, day: "Today", rows: [
         .init(id: UUID(), heading: "12:45", items: ["Rice · 150 g", "Broccoli · 120 g"], energy: "260 kcal"),
     ], add: {}, edit: { _ in }, close: {}).directionPresented()
+}
+#Preview("Fuel · Saved meals") {
+    DirectionFuelMeals(slot: .lunch, day: "Today", rows: [
+        .init(id: UUID(), heading: "12:45", items: ["Rice · 150 g", "Broccoli · 120 g"], energy: "260 kcal"),
+    ], savedAt: .now, add: {}, edit: { _ in }, close: {}).directionPresented()
 }
 #Preview("Fuel · Quality") {
     DirectionFuelScores(quality: true, day: "Today", values: [.init(id: "fuel_live_quality", value: "68 / 100"),

@@ -606,6 +606,7 @@ private struct DirectionTabShell: View {
         let zoom = DirectionScoreZoom(namespace: tab == .train ? trainingSources : scores) { open($0, from: tab, fromScore: true) }
         let content = pageContent(tab, isVisible: isVisible)
             .environment(\.directionPageVisible, isVisible)
+            .environment(\.d3TodayVisible, tab == .today && isVisible)
             .environment(\.directionScoreZoom, tab == .today || tab == .train ? zoom : nil)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("DirectionShell")) } action: { geometry.pages[tab] = $0 }
             .directionTabScroll(refresh: refresh)

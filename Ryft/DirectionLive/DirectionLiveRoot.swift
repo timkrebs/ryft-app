@@ -194,11 +194,28 @@ private struct DirectionLiveShell: View {
                                       runningWorkout: runningWorkout)
         let refreshPage = refreshAction(owner: owner, reads: reads, trainAdapter: trainAdapter)
         // The banner's retry is a tap, not a pull: no spinner stands in for its "Updating", so the banner keeps it.
-        let syncHeader = DirectionSyncHeader(line: reads.canRead ? syncPresentation.line : nil, retry: {
-            Task { await refreshPage(.today, .accessibility, {}) }
+        var syncHeader = DirectionSyncHeader(line: reads.canRead ? syncPresentation.line : nil, retry: {
+            guard owner.isCurrent(in: env), !refresh.retryingPulse else { return }
+            refresh.retryingPulse = true
+            Task {
+                defer { refresh.retryingPulse = false }
+                await refreshPage(.today, .accessibility, {})
+            }
         }, hasPendingBanner: reads.canRead && bannerLine?.banner?.ownsPageStatus == true, now: env.clock.now, hidesUpdatingOn: pullHide)
+        syncHeader.phase = SyncSignal.Phase.live(screens.sync.phase)
+        syncHeader.completedRevision = syncPresentation.completedRevision
+        syncHeader.canRetry = !refresh.retryingPulse && !refresh.isRunning && !screens.homeSync.runInFlight
+        syncHeader.claimPulse = {
+            guard owner.isCurrent(in: env), !env.auth.isLeaving, !env.auth.isDeletingAccount,
+                  owner.demo || env.auth.isSignedIn else { return false }
+            let now = env.clock.now()
+            let store = DirectionSleepIntroStore(accountID: owner.account, isDemo: owner.demo, defaults: env.defaults, sync: true)
+            return store.claim(day: now, now: now, calendar: state.pickerDayBoundary.phoneCalendar)
+        }
         let checkInRead = entries.statusReadID(owner: owner, hasTracker: hasTracker, today: screens.today, day: reads.key,
                                               online: connectivity.isOnline)
+        let trail = DirectionLiveTrail.presentation(state: state, screens: screens, inputs: inputs, online: connectivity.isOnline,
+                                                    owner: owner, line: rawLine)
         let content = shell
             .environment(\.directionFuelAccess, fuelAccess)
             #if DEBUG
@@ -220,7 +237,7 @@ private struct DirectionLiveShell: View {
             .onChange(of: syncInput, initial: true) { old, input in
                 visibleDay.remember(day, health: health, key: input.key, entered: entered)
                 // The first call (old == input) draws the state the page opens with; only later changes slide.
-                updateSyncLine(input, owner: owner, animated: old != input)
+                updateSyncLine(input, owner: owner, animated: old != input, importing: trail != nil)
             }
             .onChange(of: health) { _, health in visibleDay.rememberHealth(health, key: reads.key) }
             .task(id: syncPresentation.nextChange) {
@@ -232,7 +249,7 @@ private struct DirectionLiveShell: View {
                     do { try await env.clock.sleep(for: .seconds(remaining)) } catch { return }
                 }
                 guard !Task.isCancelled, syncPresentation.nextChange == deadline else { return }
-                updateSyncLine(owner: owner)
+                updateSyncLine(owner: owner, importing: trail != nil)
             }
             .task(id: screens.homeSync.nextStateChange) { await screens.homeSync.updateState(at: screens.homeSync.nextStateChange) }
             .task {
@@ -298,7 +315,12 @@ private struct DirectionLiveShell: View {
             .onChange(of: train.live != nil) { _, presenting in
                 if presenting { sheet = nil }
             }
-        return appPresentations(content)
+        let hosted = content.modifier(TrailHost(presentation: trail, today: showsToday && !state.showsProfile,
+                                                retry: syncHeader.canRetry ? syncHeader.retry : nil))
+        let reviewed = hosted.modifier(DirectionLiveFirstReview(trail: trail?.model, firstName: profileInput.data.firstName,
+                                                                 today: showsToday && !state.showsProfile, hasTracker: hasTracker,
+                                                                 checkSource: { showProfile(true) }))
+        return appPresentations(reviewed)
             #if DEBUG
             .environment(\.companionSample, owner.demo && ProcessInfo.processInfo.arguments.contains("-RyftCompanions") ? $demoCompanion : nil)
             .preference(key: TrainingDemoChoice.self, value: owner.demo && ProcessInfo.processInfo.arguments.contains("-RyftCompanions")
@@ -439,7 +461,7 @@ private struct DirectionLiveShell: View {
         return showsHealth && reads.canRead && state.hasDataSource ? reads.key : nil
     }
 
-    private func updateSyncLine(_ input: DirectionLiveSyncPresentation.Input? = nil, owner: AccountBinding, animated: Bool = true) {
+    private func updateSyncLine(_ input: DirectionLiveSyncPresentation.Input? = nil, owner: AccountBinding, animated: Bool = true, importing: Bool) {
         guard owner.isCurrent(in: env), env.reads.ownsRecord, !env.auth.isLeaving, !env.auth.isDeletingAccount else { return }
         let now = env.clock.now()
         // The banner's motion is for this owner only: an account switch replaces the shell without animating it.
@@ -454,6 +476,7 @@ private struct DirectionLiveShell: View {
         }
         withAnimation(slides ? DirectionMotion.bannerChange(reduceMotion: reduceMotion) : nil) { syncPresentation = next }
         guard let announcement else { return }
+        if state.selectedTab == .today && importing { return }
         let text = announcement.banner == nil ? announcement.text(locale: locale, timeZone: timeZone)
             : DirectionCatchUpBanner.spokenLabel(announcement, locale: locale, timeZone: timeZone, now: now)
         #if DEBUG

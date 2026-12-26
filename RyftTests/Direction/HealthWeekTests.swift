@@ -45,7 +45,8 @@ struct HealthWeekTests {
         let rig = DirectionProfileTestRig()
         let live = DirectionLiveMeasurementTests.reads(rig.state)
         let fixture = """
-        {"day":"\(live.key)", "model_version": "2026.12.1", "rhr": 70, "sleep_actual_min": 351,
+        {"day":"\(live.key)", "model_version": "2026.12.1", "rhr": 70, "rhr_baseline": 57, "sleep_actual_min": 351,
+          "readiness": 74, "recovery": 74,
           "details": { "rhr_carried": true, "sleep_in_bed_only": true, "sleep_in_bed_union_min": 390 },
           "heart_zone_minutes": null, "hr_minutes_awake": null }
         """
@@ -65,6 +66,33 @@ struct HealthWeekTests {
         #expect(data.heartRateDelta == nil && data.pulseComparisonCount == 1)
         #expect(data.heartRateTrend == [nil, nil, nil, nil, 60, nil, nil])
         #expect(data.reading(for: .rhr, locale: Locale(identifier: "de")).change == "Vom Vortag")
+        var profile = MockData.user
+        profile.goalDetail = "health"
+        profile.focusMetrics = ["rhr"]
+        rig.state.user = profile
+        let pages = try #require(live.pages(today: rig.screens.today))
+        let focus = try #require(pages.today.focus)
+        #expect(focus.pulseCarried && focus.delta == nil && focus.observationCount == 1)
+        #expect(pages.recovery.pulseCarried && pages.recovery.restingHeartRate == 70)
+        #expect(pages.recovery.restingDelta == nil)
+        #expect(pages.recovery.scores.week.compactMap(\.pulse) == [60])
+    }
+
+    @Test func laterScoreCannotInheritEarlierDrivers() throws {
+        let rig = DirectionProfileTestRig()
+        let live = DirectionLiveMeasurementTests.reads(rig.state)
+        let now = rig.clock.now()
+        var old = DailyScore(day: live.key, readiness: 70, recovery: 70, rhr: 60, respRate: 14, computedAt: now.addingTimeInterval(-60))
+        old.drivers = [.init(metric: "resp_rate", value: 14, unit: "per_min", usual: nil, position: .within)]
+        rig.state.today = DayDetail(score: old, sleep: nil, workouts: [])
+        let first = try #require(live.pages(today: rig.screens.today))
+        #expect(first.recovery.respiratoryStable)
+        let latest = DailyScore(day: live.key, readiness: 72, recovery: 72, rhr: 0, respRate: 16, computedAt: now)
+        rig.state.repository.seed(.scores([latest]))
+        let changed = try #require(live.pages(today: rig.screens.today))
+        #expect(changed.recovery.respiratoryRate == 16 && !changed.recovery.respiratoryStable)
+        #expect(changed.recovery.restingHeartRate == nil)
+        #expect(changed.recovery.drivers == nil)
     }
 
     @Test func ambiguousCoverageAndOtherMethodsAreNotAPersonalBaseline() throws {

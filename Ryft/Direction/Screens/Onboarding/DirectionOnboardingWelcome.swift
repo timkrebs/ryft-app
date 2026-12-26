@@ -28,12 +28,6 @@ extension EnvironmentValues {
     @Entry var directionWelcomeMoment: Double?
 }
 
-/// Only the launch overlay above this destination needs to clear its logo before the header appears.
-struct DirectionWelcomeWordmarkKey: PreferenceKey {
-    static let defaultValue = false
-    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
-}
-
 private struct DirectionWelcomeFilm: View {
     let visible: Bool
     @Environment(\.directionWelcomePlayback) private var playback
@@ -97,7 +91,6 @@ struct DirectionOnboardingWelcome: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             DirectionWordmarkView()
-                .preference(key: DirectionWelcomeWordmarkKey.self, value: true)
                 .padding(.leading, DirectionSpacing.titlePadding)
                 .frame(minHeight: metrics.wordmarkSlot, alignment: .topLeading)
                 .padding(.top, metrics.wordmarkTop).accessibilityHidden(true)

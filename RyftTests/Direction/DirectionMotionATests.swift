@@ -23,7 +23,7 @@ struct DirectionMotionATests {
         #expect(DirectionScoreSlot.strain.delay == 0.045)
         #expect(DirectionScoreSlot.sleep.delay == 0.09)
         #expect(DirectionGaugeMotion.reveal == Animation.easeOut(duration: 0.4))
-        #expect(DirectionScoreSlot.sleep.delay + 0.4 < DirectionMotion.Reveal.exit * DirectionMotion.Reveal.timeScale)
+        #expect(DirectionScoreSlot.sleep.delay + 0.4 < D3Timeline.flightMS / 1000)
     }
 
     @Observable fileprivate final class Cover {

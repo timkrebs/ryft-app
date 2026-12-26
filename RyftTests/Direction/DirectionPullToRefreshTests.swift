@@ -134,9 +134,9 @@ struct DirectionPullToRefreshTests {
         }
     }
 
-    @Test func offlineBannerAppearsBelowTheStationaryTitle() async throws {
+    @Test func offlineChipAndCardBracketTheStationaryTitle() async throws {
         let recorder = Recorder()
-        try await HostedWindow.run(width: 393, height: 852, Page(recorder: recorder)) { window in
+        try await HostedWindow.run(width: 393, height: 852, Page(recorder: recorder).environment(\.scenePhase, .active)) { window in
             @MainActor func title() -> CGRect? { window.nodes().first { $0.traits.contains(.header) }?.frame }
             @MainActor func banner() -> CGRect? { window.nodes().first { $0.identifier == DirectionCatchUpBanner.identifier }?.frame }
             try await window.wait("Today title") { title() != nil }
@@ -147,7 +147,10 @@ struct DirectionPullToRefreshTests {
             try await window.settle()
             #expect(title() == original)
             let frame = try #require(banner())
-            #expect(frame.minY >= original.maxY)
+            #expect(frame.maxY <= original.minY)
+            try await window.wait("offline card below Today") {
+                window.nodes().contains { $0.identifier == "direction.sync.close" && $0.frame.minY >= original.maxY }
+            }
             recorder.line = nil
             try await window.wait("banner removed") { banner() == nil }
             try await window.settle()

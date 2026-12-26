@@ -52,6 +52,24 @@ struct APIClientRoutingTests {
                          baseURL: api, ingestURL: ingest, status: await APIStatus(), settings: settings)
     }
 
+    @Test func firstReviewUsesTheOriginalWindowForEveryRead() async throws {
+        let start = try #require(DayFormat.date(from: "2026-01-05"))
+        let end = try #require(DayFormat.date(from: "2026-04-04"))
+        let source: any RyftDataSource = await client(api: api, ingest: ingest)
+        for metric in [TrendMetric.sleepMin, .steps] {
+            var series = TrendSeries(metric: metric.rawValue, range: "90d",
+                                     points: [], avg: nil, min: nil, max: nil, baseline: nil)
+            series.from = "2026-01-05"
+            series.to = "2026-04-04"
+            RoutingStubURLProtocol.reset(["/v1/trends": try APIClient.jsonEncoder.encode(series)])
+            _ = try await source.trends(metric: metric, range: .quarter, ending: end)
+            #expect(RoutingStubURLProtocol.urls == ["https://api.test/v1/trends?metric=\(metric.rawValue)&range=90d&to=2026-04-04"])
+        }
+        RoutingStubURLProtocol.reset()
+        _ = try await source.workouts(from: start, to: end)
+        #expect(RoutingStubURLProtocol.urls == ["https://api.test/v1/workouts?from=2026-01-05&to=2026-04-04"])
+    }
+
     /// Settings of their own, never `Settings.shared` (the host app's).
     private static func settings(api: String = "", ingest: String = "") throws -> Settings {
         let defaults = try #require(UserDefaults(suiteName: "ryft.test.routing.\(UUID().uuidString)"))

@@ -5,6 +5,8 @@ import Observation
 @MainActor
 @Observable
 final class NutritionMealOutbox {
+    let diaryCache = NutritionDiaryCache()
+
     private struct Entry: Codable, Equatable {
         let meal: NutritionMealWrite
         let grant: Consent?
@@ -125,6 +127,7 @@ final class NutritionMealOutbox {
             }
         }
         guard owner.isCurrent(in: env) else { throw CancellationError() }
+        diaryCache.invalidate(env, account: account)
         // A reopened diary can have a different pending document by the time the server acknowledges this one.
         cache = nil
         if pending(account, in: env)?.clientRequestId == meal.clientRequestId {

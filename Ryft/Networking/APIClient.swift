@@ -258,12 +258,24 @@ protocol RyftDataSource {
     func workouts(from: Date, to: Date) async throws -> [Workout]
     func workout(id: UUID) async throws -> WorkoutDetail
     func trends(metric: TrendMetric, range: TrendRange) async throws -> TrendSeries
+    func trends(metric: TrendMetric, range: TrendRange, ending: Date) async throws -> TrendSeries
     func insights() async throws -> [Insight]
     /// `GET /v1/age` (RYFT Age, D336, behind `age.enabled`). A `403` reports its gate like every other request.
     func age() async throws -> RyftAge
     func recompute(from: Date, to: Date) async throws
     /// Erases the account (data, then the Supabase user).
     func deleteMe() async throws -> AccountDeleted
+}
+
+enum TrendWindowError: Error { case inconsistentResponse }
+
+extension RyftDataSource {
+    // Older test doubles only serve a rolling window. Reject a different period.
+    func trends(metric: TrendMetric, range: TrendRange, ending: Date) async throws -> TrendSeries {
+        let series = try await trends(metric: metric, range: range)
+        guard series.to == DayFormat.string(from: ending) else { throw TrendWindowError.inconsistentResponse }
+        return series
+    }
 }
 
 final class APIClient: RyftDataSource {
@@ -500,6 +512,11 @@ final class APIClient: RyftDataSource {
 
     func workout(id: UUID) async throws -> WorkoutDetail {
         try await send("GET", path: "/v1/workouts/\(id.uuidString.lowercased())", body: Optional<Int>.none)
+    }
+
+    func trends(metric: TrendMetric, range: TrendRange, ending: Date) async throws -> TrendSeries {
+        let path = "/v1/trends?metric=\(metric.rawValue)&range=\(range.rawValue)&to=\(Self.dayString(ending))"
+        return try await send("GET", path: path, body: Optional<Int>.none)
     }
 
     func trends(metric: TrendMetric, range: TrendRange) async throws -> TrendSeries {

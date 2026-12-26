@@ -6,6 +6,28 @@ import Testing
 
 @MainActor
 struct DirectionSyncLineTests {
+    @Test func garminDeliveryIsIndependentOfHealthKitUpload() {
+        let date = MockData.today
+        let synced = DirectionSyncLine.synced(date)
+        func result(_ status: SyncSourceStatus, _ received: Date?, _ reason: String? = nil,
+                    line: DirectionSyncLine = .synced(MockData.today)) -> DirectionSyncLine? {
+            DirectionLiveSyncLine.includingGarmin(line, sources: [
+                SyncSource(source: "healthkit", lastSyncAt: date, status: .ok, reason: nil),
+                SyncSource(source: "garmin", lastSyncAt: received, status: status, reason: reason),
+            ])
+        }
+        #expect(result(.ok, nil) == .garmin(.waiting, lastSynced: date))
+        #expect(result(.ok, date) == synced)
+        #expect(result(.pending, date) == .garmin(.processing, lastSynced: date))
+        #expect(result(.error, date, "needs_reauth") == .garmin(.reconnect, lastSynced: date))
+        #expect(result(.error, nil, "future") == .garmin(.problem, lastSynced: date))
+        #expect(result(.ok, nil, line: .upToDate)?.banner == .garmin(.waiting, lastSynced: nil))
+        for line in [DirectionSyncLine.offline(lastSynced: date), .updating(lastSynced: date), .error(lastSynced: date),
+                     .scoresPending(lastSynced: date), .catchingUp(syncedTo: date, fraction: 0.3)] {
+            #expect(result(.pending, nil, line: line) == line)
+        }
+    }
+
     private let clock = TestClock(now: MockData.today)
 
     /// Review #256: only the pulled page's banner leaves out "Updating"; another tab keeps its indicator, and offline,
@@ -591,7 +613,7 @@ struct DirectionSyncLineTests {
             let banners = window.nodes().filter { $0.identifier == DirectionCatchUpBanner.identifier }
             #expect(banners.count == 1)
             let label = try #require(banners.first?.label)
-            #expect(label.contains("19:10") == (line.kind == .offline))
+            #expect(label.contains("19:10") == (line.syncedTo != nil))
             #expect(!label.contains("Aug"))
             let spoken = window.nodes().map(\.label)
             for word in ["Updating", "Offline", "Couldn’t update", "Catching up"] {
