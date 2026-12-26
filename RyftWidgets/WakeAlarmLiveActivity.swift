@@ -30,7 +30,7 @@ struct WakeAlarmLiveActivity: Widget {
             } minimal: {
                 SnoozeGlyph()
             }
-            .keylineTint(Brand.textPrimary.opacity(WorkoutActivityLook.keylineOpacity))
+            .keylineTint(Color.white.opacity(WorkoutActivityLook.keylineOpacity))
         }
     }
 }
@@ -59,7 +59,7 @@ struct SnoozeLockScreen: View {
             .foregroundStyle(WidgetInk.secondary.colour)
             .lineLimit(1)
             Spacer(minLength: 8)
-            SnoozeClock(fireDate: fireDate)
+            SnoozeClock(fireDate: fireDate, onCard: true)
                 .font(.system(size: 40, weight: .light))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -79,7 +79,7 @@ struct SnoozeIslandLabel: View {
         } icon: {
             Image(systemName: "zzz").font(.caption)
         }
-        .foregroundStyle(WidgetInk.secondary.colour)
+        .foregroundStyle(WidgetInk.secondary.island)
         .padding(.leading, 4)
         .dynamicTypeSize(...WorkoutActivityLook.largestType)
     }
@@ -90,7 +90,7 @@ struct SnoozeIslandLabel: View {
 struct SnoozeGlyph: View {
     var body: some View {
         Image(systemName: "zzz")
-            .foregroundStyle(WidgetInk.secondary.colour)
+            .foregroundStyle(WidgetInk.secondary.island)
             .dynamicTypeSize(...WorkoutActivityLook.glanceLargestType)
             .accessibilityLabel(Text("Snoozing"))
     }
@@ -99,16 +99,17 @@ struct SnoozeGlyph: View {
 /// Counts down to the next ring; the alarm glyph when there is none to count to.
 struct SnoozeClock: View {
     let fireDate: Date?
+    var onCard = false
 
     var body: some View {
         if let fireDate {
             Text(timerInterval: Date.now...max(fireDate, .now), countsDown: true)
                 .monospacedDigit()
                 .multilineTextAlignment(.trailing)
-                .foregroundStyle(WidgetInk.primary.colour)
+                .foregroundStyle(onCard ? WidgetInk.primary.colour : WidgetInk.primary.island)
         } else {
             Image(systemName: "alarm")
-                .foregroundStyle(WidgetInk.secondary.colour)
+                .foregroundStyle(onCard ? WidgetInk.secondary.colour : WidgetInk.secondary.island)
         }
     }
 }

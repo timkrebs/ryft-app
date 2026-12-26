@@ -54,7 +54,6 @@ struct ReadinessWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: ReadinessSnapshot.widgetKind, provider: ReadinessProvider()) { entry in
             ReadinessWidgetView(entry: entry)
-                .environment(\.colorScheme, .dark)
                 .containerBackground(for: .widget) { WidgetBackground() }
                 .widgetURL(URL(string: "ryft://today"))
         }
@@ -66,7 +65,7 @@ struct ReadinessWidget: Widget {
     }
 }
 
-/// The app's `background` (`Brand.background`): the widget is dark-only.
+/// The full-colour widget uses a Direction card. Accessory families inherit the system appearance.
 private struct WidgetBackground: View {
     var body: some View { Brand.background }
 }
@@ -622,7 +621,7 @@ struct ReadinessWidgetGallery: View {
         }
         .padding(16)
         .background(Brand.background.opacity(0.5))
-        .environment(\.colorScheme, .dark)
+        .environment(\.colorScheme, .light)
     }
 }
 
@@ -661,7 +660,7 @@ struct ReadinessWidgetLockedGallery: View {
         }
         .padding(16)
         .background(Brand.background.opacity(0.5))
-        .environment(\.colorScheme, .dark)
+        .environment(\.colorScheme, .light)
         .redacted(reason: .privacy)
     }
 }

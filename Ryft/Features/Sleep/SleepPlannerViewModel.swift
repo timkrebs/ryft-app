@@ -1527,14 +1527,9 @@ struct WakeAlarmMetadata: AlarmMetadata {}
 @MainActor
 enum AlarmKitWake {
     static let snooze: TimeInterval = 9 * 60
-    /// The alarm's and its Live Activity's tint, as the widget's alarm look: `Theme.textPrimary`'s light ink, #F2F1EC.
-    /// Literals, not the Theme colours: `AlarmAttributes` is encoded and drawn by the system's process, where the app's
-    /// asset colours may not resolve (`AlarmKitWakeTests` keeps them equal to the Theme's). Never teal: teal is
-    /// recovery's (L27).
-    static let tint = Color(red: 0.949, green: 0.945, blue: 0.925)
-    /// Snooze's words, on the tint: `Theme.background`, #0A0C0B. Stop (iOS 26.0 only) sits on the system's own
-    /// fill, so its words stay light.
-    static let snoozeText = Color(red: 0.039, green: 0.047, blue: 0.043)
+    /// AlarmKit encodes the colours for a separate process. Use the fixed sRGB Direction pair.
+    static let tint = DirectionColor.volt
+    static let snoozeText = DirectionColor.carbon
 
     static func authorize() async -> Bool {
         switch AlarmManager.shared.authorizationState {

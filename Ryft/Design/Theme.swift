@@ -1,7 +1,5 @@
-// RYFT palette ("Nocturne", docs/work/2026-11-16-nocturne/design.md, ADR 0016). Every colour is an asset-catalog
-// colour set with ONE value: the app is dark-only, so nothing here adapts to an appearance. The neutrals are
-// `#F2F1EC` at fixed opacities on the near-black screen, the three metric colours are the orbit's legend (one
-// colour per metric, everywhere), and Volt is the signal, never text.
+// Legacy components still presented by Direction use the light semantic assets. The dark
+// variants preserve the historical reference values below for the isolated regression harness.
 import SwiftUI
 
 enum Theme {

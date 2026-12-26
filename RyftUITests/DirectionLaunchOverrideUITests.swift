@@ -26,12 +26,21 @@ final class DirectionLaunchOverrideUITests: XCTestCase {
         // A harness launch with arguments and no `-RyftDirection` opens the old design, whatever was saved.
         let harness = XCUIApplication(bundleIdentifier: Self.bundle)
         harness.launchArguments = ["-demoMode", "YES", "-RyftTab", "today", "-coachMarks.today.done", "YES"] + Self.english
+        harness.launchEnvironment["RYFT_LEGACY_UI_TEST"] = "1"
         harness.launch()
         XCTAssertEqual(design(of: harness), .old, "the saved override leaked into a launch with arguments")
 
         // The suite's own argument, as every legacy UI test passes it.
         let legacy = launchDemo()
         XCTAssertEqual(design(of: legacy), .old)
+    }
+
+    func testNormalLaunchIgnoresRetiredDesignOverrides() {
+        let app = XCUIApplication(bundleIdentifier: Self.bundle)
+        app.launchArguments = ["-RyftDirection", "0", "-demoMode", "YES", "-RyftFlagsOff", "app.design_direction"] + Self.english
+        app.launch()
+        XCTAssertEqual(design(of: app), .direction)
+        XCTAssertFalse(app.tabBar.exists)
     }
 
     // MARK: steps
@@ -73,6 +82,7 @@ final class DirectionLaunchOverrideUITests: XCTestCase {
     private func developerFlags() -> XCUIApplication {
         let app = XCUIApplication(bundleIdentifier: Self.bundle)
         app.launchArguments = ["-RyftDirection", "0", "-demoMode", "YES", "-RyftScreen", "feature-flags"] + Self.english
+        app.launchEnvironment["RYFT_LEGACY_UI_TEST"] = "1"
         app.launch()
         return app
     }

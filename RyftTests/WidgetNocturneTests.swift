@@ -261,10 +261,10 @@ struct WidgetNocturneTests {
         #expect(abs(T.resolve(Theme.textSecondary).a - WidgetInk.secondary.opacity) < 0.005)
         #expect(abs(T.resolve(Theme.textTertiary).a - WidgetInk.tertiary.opacity) < 0.005)
         // Over the widget's background: the 11 pt caption reads at 4.5:1, the dimmed number (17 pt and up) at 3:1.
-        let text = T.rgba(0xF2F1EC), background = T.rgba(0x0A0C0B)
-        func on(_ ink: WidgetInk) -> Double { T.ratio(T.RGBA(r: text.r, g: text.g, b: text.b, a: ink.opacity), on: background) }
+        let text = T.resolve(DirectionColor.carbon), background = T.resolve(DirectionColor.pure)
+        func on(_ ink: WidgetInk) -> Double { T.ratio(T.RGBA(r: text.r, g: text.g, b: text.b, a: ink.cardOpacity), on: background) }
         #expect(on(.secondary) >= 4.5)
-        #expect(on(.tertiary) >= 3)
+        #expect(on(.tertiary) >= 4.5)
     }
 
     // MARK: the gauge's value, what a redaction leaves, VoiceOver
@@ -558,7 +558,7 @@ struct WidgetNocturneTests {
         #expect(tealSets == ["Recovery.colorset"])
     }
 
-    @Test("the Volt the extension draws itself: Brand.signal (Theme.signal) for the running rest's dot and bar, nothing else")
+    @Test("the Volt the extension draws itself: Brand.signal (Direction Volt) for the running rest's dot and bar, nothing else")
     @MainActor
     func voltTheExtensionDraws() throws {
         // Out of this scan by design: the orbit's readiness marker, the shared drawing's `Signal` (`OrbitGaugePalette`),
@@ -583,12 +583,12 @@ struct WidgetNocturneTests {
         }
         #expect(uses.sorted() == ["RestTimerBar", "RestTimerDot"])
 
-        // Its hex is the app's Volt (check-shared-types.py compares it with the Signal colorset, this with Theme.signal).
+        // Its hex is the app's Volt (check-shared-types.py compares it with DirectionColorToken, this with DirectionColor.volt).
         let brand = try String(contentsOf: Self.root.appendingPathComponent("RyftWidgets/RyftWidgets.swift"), encoding: .utf8)
         let hex = try Regex(#"static let signal = Color\(red: 0x([0-9A-F]{2}) / 255, green: 0x([0-9A-F]{2}) / 255, blue: 0x([0-9A-F]{2}) / 255\)"#)
         let match = try #require(brand.firstMatch(of: hex))
         let channels = (1...3).compactMap { match.output[$0].substring.flatMap { Int($0, radix: 16) } }
-        let theme = NocturneTokenTests.resolve(Theme.signal)
+        let theme = NocturneTokenTests.resolve(DirectionColor.volt)
         let themeComponents: [Double] = [theme.r, theme.g, theme.b] // typed: slow to infer on Xcode 26
         let themeChannels: [Int] = themeComponents.map { (value: Double) -> Int in Int((value * 255).rounded()) }
         #expect(channels == themeChannels)

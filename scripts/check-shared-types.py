@@ -9,11 +9,8 @@
 
 The widget's colours stay the app's:
 - Every colorset in both catalogs has the same Contents.json, whether or not `Shared/` names it.
-- `WidgetBackground` is the app's `Background`.
-- Each hex literal in the widget's `enum Brand` (`RyftWidgets/RyftWidgets.swift`) is the app colorset of its name
-  (`background` is `Background.colorset`); a `Brand` colour without one fails.
-- `Brand.signal` (Volt) exists and is `Theme.signal`'s colour: `Theme.signal` names the `Signal` asset, which `Brand.signal`
-  is compared with.
+- The widget card, ink, Volt and orbit colours match the SwiftUI Direction tokens.
+- WidgetBackground matches the same card token.
 
 Types that predate `Shared/` still exist twice and must stay identical (each moves into `Shared/` when next touched):
 - `RestTimerAttributes`: the whole struct (ActivityKit matches it by name and Codable shape).
@@ -218,11 +215,12 @@ def check_widget_colours():
         b = os.path.join(WIDGET_CATALOG, f"{name}.colorset", "Contents.json")
         if json.loads(read(a)) != json.loads(read(b)):
             problems.append(f"colorset {name}: {a} and {b} differ")
-    background = os.path.join(APP_CATALOG, "Background.colorset", "Contents.json")
+    tokens = read("Ryft/Direction/Design/DirectionColor.swift")
+    palette = {key: tuple(bytes.fromhex(value)) + (255,) for key, value in
+               re.findall(r"case \.(\w+): 0x([0-9A-Fa-f]{6})\b", without_comments(tokens))}
     widget_background = os.path.join(WIDGET_CATALOG, "WidgetBackground.colorset", "Contents.json")
-    if os.path.exists(background) and os.path.exists(widget_background) \
-            and colorset_rgba(background) != colorset_rgba(widget_background):
-        problems.append(f"{widget_background}: not the app's Background ({background})")
+    if not os.path.exists(widget_background) or colorset_rgba(widget_background) != palette.get("pure"):
+        problems.append(f"{widget_background}: expected Direction pure")
     if not os.path.exists(WIDGET_BRAND):
         return
     brand = block(without_comments(read(WIDGET_BRAND)), "enum Brand")
@@ -231,26 +229,16 @@ def check_widget_colours():
         return
     hexes = re.compile(r"static\s+let\s+(\w+)\s*=\s*Color\(\s*red:\s*0x([0-9A-Fa-f]{2})\s*/\s*255\s*,"
                        r"\s*green:\s*0x([0-9A-Fa-f]{2})\s*/\s*255\s*,\s*blue:\s*0x([0-9A-Fa-f]{2})\s*/\s*255\s*\)")
-    found = 0
-    for name, r, g, b in hexes.findall(brand):
-        found += 1
-        asset = name[:1].upper() + name[1:]
-        path = os.path.join(APP_CATALOG, f"{asset}.colorset", "Contents.json")
-        if not os.path.exists(path):
-            problems.append(f"{WIDGET_BRAND}: Brand.{name} has no app colorset {asset} to match")
-            continue
-        app = colorset_rgba(path)
-        widget = (int(r, 16), int(g, 16), int(b, 16), 255)
-        if app != widget:
-            problems.append(f"{WIDGET_BRAND}: Brand.{name} is #{r}{g}{b}, the app's {asset} is "
-                            + (f"#{app[0]:02X}{app[1]:02X}{app[2]:02X}" if app else "not an sRGB colour"))
-    # Volt (D6B-11): Brand.signal is Theme.signal. The loop above compares Brand's hex with the colorset of its name, so
-    # both must point at `Signal`: Brand has a `signal`, and Theme.signal names the `Signal` asset.
-    if "signal" not in {name for name, *_ in hexes.findall(brand)}:
-        problems.append(f"{WIDGET_BRAND}: Brand.signal (Volt, Theme.signal's colour) is missing")
-    theme = os.path.join("Ryft", "Design", "Theme.swift")
-    if os.path.exists(theme) and not re.search(r'static\s+let\s+signal\s*=\s*Color\("Signal"\)', without_comments(read(theme))):
-        problems.append(f"{theme}: Theme.signal is not Color(\"Signal\"); Brand.signal is compared with the Signal colorset")
+    bindings = {"background": "pure", "textPrimary": "carbon", "signal": "volt",
+                "recovery": "recovery", "sleep": "sleep", "strain": "strain"}
+    values = hexes.findall(brand)
+    found = len(values)
+    if {row[0] for row in values} != set(bindings):
+        problems.append(f"{WIDGET_BRAND}: expected exactly {sorted(bindings)} in Brand")
+    for name, r, g, b in values:
+        token = bindings.get(name)
+        if palette.get(token) != (int(r, 16), int(g, 16), int(b, 16), 255):
+            problems.append(f"{WIDGET_BRAND}: Brand.{name} must match Direction {token}")
     # Any other colour literal in Brand escapes the check: name it after an app colorset in the form above.
     if len(re.findall(r"Color\(", brand)) != found:
         problems.append(f"{WIDGET_BRAND}: a Brand colour not written as Color(red: 0xRR / 255, green: ..., blue: ...)")

@@ -221,7 +221,7 @@ struct PushMessageTests {
             ("low band", NotificationRing.bandColor(10), Theme.band(forScore: 10)),
         ]
         for (name, ring, token) in pairs {
-            let drawn = NocturneTokenTests.resolve(Color(uiColor: ring)), app = NocturneTokenTests.resolve(token)
+            let drawn = NocturneTokenTests.resolve(Color(uiColor: ring)), app = NocturneTokenTests.resolve(token, .light)
             #expect(NocturneTokenTests.matches(drawn, app),
                     "\(name): the ring's \(NocturneTokenTests.describe(drawn)), the app's \(NocturneTokenTests.describe(app))")
         }

@@ -17,7 +17,10 @@ enum WidgetInk: Equatable, Sendable {
     /// A previous day's number and the dash.
     case tertiary
 
-    /// Of `Brand.textPrimary`.
+    /// On white cards both secondary levels must remain readable at caption size.
+    var cardOpacity: Double { self == .tertiary ? 0.65 : max(opacity, 0.72) }
+
+    /// On the system island.
     var opacity: Double {
         switch self {
         case .primary: return 1

@@ -31,7 +31,7 @@ capabilities and packages in Xcode. `Package.resolved` is committed, so every bu
 the same package versions.
 
 ```bash
-scripts/fetch-fonts.sh      # optional: Satoshi from Fontshare (see "Fonts")
+make ensure-fonts           # once per worktree before running layout tests in Xcode
 make config                 # Config/Debug.xcconfig + Config/Release.xcconfig from the examples
 open Ryft.xcodeproj
 ```
@@ -162,10 +162,12 @@ Garmin Connect must write to Apple Health: *Garmin Connect → More → Settings
 
 ### Fonts
 
-Headlines and UI use **Satoshi** (Fontshare, ITF Free Font License). The licence allows
+Direction uses the system font. The legacy screens use **Satoshi** (Fontshare, ITF Free Font License). The licence allows
 embedding the font in apps but **not** redistributing it through a repository, so the
 font files are git-ignored. `scripts/fetch-fonts.sh` downloads Light/Regular/Medium/Bold into
-`Ryft/Resources/Fonts/`. Without them the app falls back to SF Pro Rounded automatically.
+`Ryft/Resources/Fonts/`. Without them legacy screens fall back to SF Pro Rounded, whose metrics differ.
+Run `make ensure-fonts` before the first Xcode test run in each worktree. `make test` does
+this automatically. Once the four files are present the check runs offline.
 
 ## Running
 
