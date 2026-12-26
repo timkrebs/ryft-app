@@ -3,6 +3,16 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## First Apple Health import (open, 2026-12-25)
+
+The app uses local confirmed stream days and existing sent counters. If product
+needs exact server totals for this window, clarify whether the platform can return
+deduplicated workout and heart-rate counts for the same 90 local dates, including
+the time zone, sleep wake-date attribution and handling of deletions. A longer
+aggregate cannot identify individual days. Unconfirmed dates remain open during
+import. Resuming the illustration after relaunch depends on the optional companion
+profile request below. The app does not infer a level from health records.
+
 ## Direction training (open, 2026-12-24)
 
 Reviewed the D464 contract against the native training tab. These questions are for
