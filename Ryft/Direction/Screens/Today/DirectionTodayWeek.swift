@@ -64,7 +64,6 @@ private struct TodayWeekCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.directionPageVisible) private var visible
-    @Namespace private var cursor
     @State private var selection: Date?
     @State private var forward = true
     @State private var summary = false
@@ -114,10 +113,8 @@ private struct TodayWeekCard: View {
                         }.frame(minHeight: 44)
                     }.accessibilityIdentifier("direction.today.week")
                 }
-                ViewThatFits(in: .horizontal) {
-                    strip(dates, week)
-                    ScrollView(.horizontal) { strip(dates, week) }.scrollIndicators(.hidden)
-                }
+                TodayDateStrip(dates: dates, calendar: source.calendar, selected: selected,
+                               counts: week.map { $0.count }, select: select)
                 DirectionColor.hairline.frame(height: DirectionStroke.hairline)
                 timeline(rows).id(selected)
                     .transition(reduced ? .identity : .asymmetric(
@@ -173,35 +170,6 @@ private struct TodayWeekCard: View {
         let retry: Int
         let online: Bool
         let visible: Bool
-    }
-
-    private func strip(_ dates: [Date], _ week: [[DirectionTrainBrowserRow]]) -> some View {
-        HStack(spacing: 0) {
-            ForEach(dates.indices, id: \.self) { i in
-                let date = dates[i]
-                let active = date == selected
-                Button { select(date) } label: {
-                    VStack(spacing: 5) {
-                        Text(String(dateLabel(date, short: true).prefix(2))).directionText(.captionMedium)
-                        Text(String(source.calendar.component(.day, from: date))).directionText(.bodyMStrong)
-                        Circle().fill(active ? DirectionColor.crewLime : DirectionColor.carbon)
-                            .frame(width: 5, height: 5).opacity(week[i].isEmpty ? 0 : 1)
-                    }
-                    .fixedSize().padding(.vertical, 8).frame(minWidth: 44, maxWidth: .infinity)
-                    .foregroundStyle(active ? DirectionColor.pure : DirectionColor.carbon)
-                    .background {
-                        if active {
-                            RoundedRectangle(cornerRadius: DirectionRadius.field).fill(DirectionColor.carbon)
-                                .matchedGeometryEffect(id: "selected", in: cursor)
-                        }
-                    }.contentShape(Rectangle())
-                }
-                .accessibilityLabel(dateLabel(date))
-                .accessibilityValue(String(week[i].count))
-                .accessibilityAddTraits(active ? .isSelected : [])
-                .accessibilityIdentifier("direction.today.week.\(i)")
-            }
-        }
     }
 
     private func timeline(_ rows: [DirectionTrainBrowserRow]) -> some View {

@@ -10,6 +10,10 @@ struct TodayPanorama: View {
     let subtitle: String
     let visible: Bool
     var showDetail: (() -> Void)?
+    #if DEBUG
+    var focusTitle: String?
+    var focusPose = CompanionPose.review
+    #endif
 
     @Environment(\.todayFirstName) private var name
 
@@ -31,6 +35,35 @@ struct TodayPanorama: View {
     }
 
     var body: some View {
+        #if DEBUG
+        if let focusTitle {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(String(focusTitle)).directionText(.titleLarge)
+                    .padding(.trailing, type.isAccessibilitySize ? 0 : 108)
+                Spacer(minLength: type.isAccessibilitySize ? 126 : 36)
+                Text(String(subtitle)).directionText(.labelStrong).foregroundStyle(DirectionColor.pure)
+                    .padding(.trailing, type.isAccessibilitySize ? 0 : 108)
+                    .padding(4).background(DirectionColor.trailHills[3], in: Capsule())
+            }
+            .padding(18).frame(maxWidth: .infinity, minHeight: 178, alignment: .leading)
+            .background(alignment: .bottomTrailing) {
+                TimelineView(AnimationTimelineSchedule(minimumInterval: 1.0 / 30, paused: motion.paused || !visible || !onScreen)) { tick in
+                    CompanionPanoramaFigure(kind: .pli, level: 1, pose: focusPose,
+                                            seconds: motion.paused ? 2 : max(0, tick.date.timeIntervalSince(start)))
+                        .frame(width: 130, height: 120).accessibilityHidden(true)
+                }
+            }
+            .background { TrailPanorama.landscape }
+            .clipShape(RoundedRectangle(cornerRadius: DirectionRadius.card))
+            .onAppear { onScreen = true }
+            .onDisappear { onScreen = false }
+        } else { briefing }
+        #else
+        briefing
+        #endif
+    }
+
+    @ViewBuilder private var briefing: some View {
         let paused = motion.paused || !visible || !onScreen
         let now = header?.now() ?? Date.now
         let (key, pose) = period(calendar.component(.hour, from: now))

@@ -5,6 +5,7 @@ struct CompanionDetailHero: View {
     let kind: CompanionKind
     let level: Int
     let enabled: Bool
+    var artwork: FocusCardChart.Card?
     let change: () -> Void
     @Environment(\.companionDay) private var day
     @Environment(\.locale) private var locale
@@ -52,7 +53,7 @@ struct CompanionDetailHero: View {
                 .buttonStyle(DirectionPressStyle())
                 .accessibilityIdentifier("companion.detail.change")
             }
-            .foregroundStyle(palette.ink)
+            .foregroundStyle(artwork == nil ? palette.ink : DirectionColor.pure)
             .padding(.vertical, DirectionSpacing.controlPadding)
             .padding(.leading, DirectionSpacing.controlPadding)
             .frame(maxWidth: .infinity, minHeight: 197, alignment: .leading)
@@ -68,8 +69,19 @@ struct CompanionDetailHero: View {
                 TimelineView(AnimationTimelineSchedule(minimumInterval: 1.0 / 30, paused: !running)) { _ in
                     let seconds = running ? CompanionDayTime.seconds : 0
                     ZStack(alignment: .topTrailing) {
-                        DirectionDayLandscape(palette: palette, seconds: seconds, quiet: !running, detail: true)
-                            .frame(width: width * 1.25, height: height)
+                        if let artwork {
+                            Image(artwork.asset).resizable().scaledToFill().frame(width: width, height: height).clipped()
+                                .overlay {
+                                    LinearGradient(stops: [
+                                        .init(color: DirectionColor.carbon.opacity(0.86), location: 0),
+                                        .init(color: DirectionColor.carbon.opacity(0.7), location: 0.5),
+                                        .init(color: .clear, location: 0.84),
+                                    ], startPoint: .leading, endPoint: .trailing)
+                                }
+                        } else {
+                            DirectionDayLandscape(palette: palette, seconds: seconds, quiet: !running, detail: true)
+                                .frame(width: width * 1.25, height: height)
+                        }
                         CrewMotionView(kind: kind, level: level, pose: pose, visible: running, quiet: !running, panorama: true)
                             .frame(width: figure, height: figure * 112 / 122)
                         .offset(x: figure / 2 - width * 61 / 280, y: height * 98 / 112 - figure * 98 / 122)

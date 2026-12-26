@@ -4,15 +4,19 @@ import SwiftUI
 /// The demo sample is cumulative. A preview of another level never borrows its XP.
 struct CompanionDetailProgress: Equatable {
     let level: Int
+    let lowerBound: Int?
     let current: Int?
     let target: Int?
 
     init(level: Int, current: Int? = nil, target: Int? = nil) {
         self.level = min(30, max(1, level))
-        if let current, let target, current >= 0, target > 0, current <= target, level < 30 {
+        if let current, let target, let lower = FocusCardChart.threshold(level), level < 30,
+           target == FocusCardChart.threshold(level + 1), (lower..<target).contains(current) {
+            lowerBound = lower
             self.current = current
             self.target = target
         } else {
+            lowerBound = nil
             self.current = nil
             self.target = nil
         }
@@ -26,8 +30,8 @@ struct CompanionDetailProgress: Equatable {
 
     var next: Int? { level < 30 ? level + 1 : nil }
     var fraction: Double? {
-        guard let current, let target else { return nil }
-        return Double(current) / Double(target)
+        guard let lowerBound, let current, let target else { return nil }
+        return Double(current - lowerBound) / Double(target - lowerBound)
     }
 
     func unlocked(_ form: Int) -> Bool { CompanionDrawing.levels.contains(form) && form <= level }
@@ -43,6 +47,8 @@ struct CompanionDetail: View {
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.directionOpen) private var open
     @State private var changing = false
+    @State private var showsCollection = false
+    @State private var selectedCard: String?
     @State private var draft: CompanionKind?
     @State private var preview: Form?
 
@@ -59,8 +65,10 @@ struct CompanionDetail: View {
             if let sample, let kind = sample.wrappedValue.kind {
                 let progress = CompanionDetailProgress(sample: sample.wrappedValue, override: day.previewLevel)
                 if sample.wrappedValue.mode == .illustrated {
+                    let artwork = FocusCardChart.cards.first { $0.id == selectedCard && $0.level <= progress.level }
                     CompanionDetailHero(kind: kind, level: progress.level,
-                                        enabled: sample.wrappedValue.motion && !changing && preview == nil) {
+                                        enabled: sample.wrappedValue.motion && !changing && !showsCollection && preview == nil,
+                                        artwork: artwork) {
                         draft = kind
                         changing = true
                     }
@@ -82,6 +90,14 @@ struct CompanionDetail: View {
                                             bedtime: day.bedtimeAvailable ? { open(.bedtime) } : nil)
                         .directionDetailGroup(1)
                     forms(kind).directionDetailGroup(2)
+                    if let total = progress.current {
+                        DirectionPrimaryButton("focus_gallery_collection") { showsCollection = true }
+                            .accessibilityIdentifier("companion.detail.collection")
+                            .sheet(isPresented: $showsCollection) {
+                                FocusCollectionStudio(kind: kind, total: total, selected: selectedCard,
+                                                      onSelection: { selectedCard = $0 }).directionPresented()
+                            }
+                    }
                     Text("companion_demo", tableName: "Direction").directionText(.captionMedium)
                         .foregroundStyle(DirectionColor.muted)
                         .directionDetailGroup(3)
@@ -99,7 +115,7 @@ struct CompanionDetail: View {
             if let next = progress.next {
                 if let current = progress.current, let target = progress.target, let fraction = progress.fraction {
                     let headline = DirectionDetailFormat.text("companion_next", locale: locale, target - current, next)
-                    let value = DirectionDetailFormat.text("companion_detail_xp", locale: locale, current, target)
+                    let value = DirectionDetailFormat.text("focus_gallery_total", locale: locale, current)
                     ViewThatFits(in: .horizontal) {
                         HStack {
                             Text(String(headline)).directionText(.cardTitle).fixedSize()
@@ -125,7 +141,7 @@ struct CompanionDetail: View {
                     Text(String(DirectionDetailFormat.text("companion_progress", locale: locale, progress.level))).directionText(.cardTitle)
                 }
             } else {
-                Text("companion_detail_max", tableName: "Direction").directionText(.cardTitle)
+                Text("focus_gallery_maximum", tableName: "Direction").directionText(.cardTitle)
             }
         }
         .foregroundStyle(DirectionColor.pure)

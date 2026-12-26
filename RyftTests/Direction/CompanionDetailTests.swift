@@ -9,18 +9,18 @@ import UIKit
 struct CompanionDetailTests {
     private typealias Progress = CompanionDetailProgress
 
-    @Test func cumulativeProgressUsesTheDisplayedTarget() {
+    @Test func progressUsesOnlyTheCurrentInterval() {
         var sample = CompanionSample(kind: .pli, mode: .illustrated)
         let progress = Progress(sample: sample, override: nil)
         #expect(progress.current == 480)
         #expect(progress.target == 500)
-        #expect(progress.fraction == 0.96)
+        #expect(progress.fraction == 0.8)
         #expect(progress.next == 10)
         sample.advance()
         let next = Progress(sample: sample, override: nil)
         #expect(next.current == 500)
         #expect(next.target == 600)
-        #expect(next.fraction == 500.0 / 600)
+        #expect(next.fraction == 0)
         #expect(next.next == 11)
     }
 
@@ -35,7 +35,7 @@ struct CompanionDetailTests {
         #expect(maximum.fraction == nil)
         #expect(Progress(level: 9, current: 100, target: 0).fraction == nil)
         #expect(Progress(level: 9, current: 501, target: 500).fraction == nil)
-        #expect(Progress(level: 9, current: 0, target: 500).fraction == 0)
+        #expect(Progress(level: 9, current: 0, target: 500).fraction == nil)
         #expect(Progress(sample: CompanionSample(), override: 29).fraction == nil)
     }
 
