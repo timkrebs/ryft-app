@@ -8,8 +8,8 @@ struct WeekEdit: View {
     @Environment(\.dynamicTypeSize) private var size
     let initial: WeekRow
     let moves: [WeekMove]
-    let preview: Bool
-    let plus: Bool
+    let inputs: WeekInputs
+    let checkpoint: (WeekRow) -> Bool
     let apply: (WeekRow) -> Void
     @State private var row: WeekRow
     @State private var mode = 0
@@ -19,11 +19,11 @@ struct WeekEdit: View {
     @State private var custom: WeekMove
     @State private var offer: WeekIntent?
 
-    init(initial: WeekRow, moves: [WeekMove], preview: Bool, plus: Bool, apply: @escaping (WeekRow) -> Void) {
+    init(initial: WeekRow, moves: [WeekMove], inputs: WeekInputs, checkpoint: @escaping (WeekRow) -> Bool = { _ in true }, apply: @escaping (WeekRow) -> Void) {
         self.initial = initial
         self.moves = moves
-        self.preview = preview
-        self.plus = plus
+        self.inputs = inputs
+        self.checkpoint = checkpoint
         self.apply = apply
         _row = State(initialValue: initial)
         _custom = State(initialValue: WeekMove(name: initial.original, kind: "", muscle: "", load: "", custom: true))
@@ -44,6 +44,7 @@ struct WeekEdit: View {
                             Button(t(["match", "alt", "new"][i])) { mode = i }
                                 .frame(maxWidth: .infinity, minHeight: 46)
                                 .background(mode == i ? C.pure : C.hairline, in: RoundedRectangle(cornerRadius: 13))
+                                .accessibilityIdentifier("week.mode." + String(i))
                                 .accessibilityAddTraits(mode == i ? .isSelected : [])
                         }
                     }.animation(quiet ? nil : .easeInOut(duration: 0.16), value: mode)
@@ -64,7 +65,14 @@ struct WeekEdit: View {
             }
         }.tint(C.carbon)
             .sheet(item: $offer) { intent in
-                WeekExampleOffer(intent: intent, plus: plus, summary: "") { offer = nil }
+                if let checkout = inputs.checkout, let original = row.move {
+                    WeekPaywall(intent: intent, checkout: checkout,
+                                context: [original.name, row.sets + " × " + row.reps, kind.isEmpty ? t("dumbbell") : t(kind)].joined(separator: " · "),
+                                current: { inputs.current() && row.id == intent.draft && inputs.session == intent.session },
+                                free: { offer = nil }) {
+                        if inputs.preview { replacement(original) }
+                    }
+                }
             }
     }
 
@@ -133,10 +141,11 @@ struct WeekEdit: View {
         if mode == 1 {
             filter("muscle", $muscle, Array(Set(moves.map(\.muscle))).sorted())
             filter("gear", $kind, Array(Set(moves.map(\.kind))).sorted())
-            if preview {
+            if inputs.checkout?.canEnter(.alternative(row.id)) == true && row.move != nil {
                 Button(t("recommend")) {
-                    offer = WeekIntent(session: UUID(), draft: row.id, revision: 0, action: .alternative(row.id))
-                }.frame(minHeight: 44)
+                    guard checkpoint(row) else { return }
+                    offer = WeekIntent(session: inputs.session, draft: row.id, revision: 0, action: .alternative(row.id))
+                }.frame(minHeight: 44).accessibilityIdentifier("week.recommend")
             }
         }
         field("search", $query)
@@ -157,6 +166,22 @@ struct WeekEdit: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder private func replacement(_ original: WeekMove) -> some View {
+        let options = moves.filter { $0.id != original.id && $0.muscle == original.muscle && $0.kind == (kind.isEmpty ? "dumbbell" : kind) }
+        Text(String(t("before") + " · " + original.name)).font(.headline)
+        Text(String("\(row.sets) × \(row.reps) · \(row.rest) s")).weekCard()
+        if let next = options.first {
+            Text(String(t("after") + " · " + next.name)).font(.title2.bold())
+            Text(String(detail(next))).weekCard()
+            Text(String(t("reason_replace")))
+            Button(t("accept")) {
+                guard inputs.current() else { return }
+                row.select(next)
+                offer = nil
+            }.weekCard(C.volt).accessibilityIdentifier("offer.accept")
+        } else { Text(String(t("no_results"))) }
     }
 
     private func filter(_ label: String, _ selection: Binding<String>, _ options: [String]) -> some View {
@@ -195,6 +220,6 @@ struct WeekEdit: View {
 #if DEBUG
 #Preview("Plan · Edit") {
     WeekEdit(initial: WeekRow(original: "Rudern", day: "Mo"), moves: WeekInputs.fixture(plus: false).moves,
-             preview: true, plus: false) { _ in }
+             inputs: .fixture(plus: false)) { _ in }
 }
 #endif

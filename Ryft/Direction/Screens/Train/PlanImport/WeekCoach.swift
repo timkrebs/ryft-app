@@ -1,16 +1,18 @@
 import SwiftUI
 
 extension WeekIntent: Identifiable {
-    var id: UUID { draft }
+    var id: UUID { operation }
 }
 
 extension WeekStudio {
     var summary: String {
-        [t(WeekExamples.goals[goal]), t(WeekExamples.gear[gear]), "\(chosen.count) " + t("days")].joined(separator: " · ")
+        [t(WeekExamples.goals[goal]), t(WeekExamples.gear[gear]), chosen.sorted().map { PlanWeek.weekday($0, locale: locale) }.joined(separator: ", ")].joined(separator: " · ")
     }
 
     func present(_ action: WeekIntent.Action) {
-        guard inputs.preview else { return }
+        guard inputs.checkout?.canEnter(action) == true else { return }
+        guard checkpoint() else { return }
+        selectedSuggestions = []
         offer = WeekIntent(session: inputs.session, draft: week.id, revision: revision, action: action)
     }
 
@@ -51,7 +53,7 @@ extension WeekStudio {
         }.weekCard(C.carbon)
         Text(String(summary)).font(.headline)
         let valid = (2...4).contains(chosen.count)
-        if inputs.preview {
+        if inputs.checkout?.canEnter(.generate) == true {
             action("generate", disabled: !valid) { present(.generate) }
         } else {
             Text(String(t("unavailable"))).font(.subheadline)
@@ -86,43 +88,32 @@ extension WeekStudio {
     }
 }
 
-/// No product, StoreKit transaction, or personal recommendation in the design preview.
-struct WeekExampleOffer: View {
-    let intent: WeekIntent
-    let plus: Bool
-    let summary: String
-    let free: () -> Void
-    @Environment(\.locale) private var locale
-    @Environment(\.dismiss) private var dismiss
-    private func t(_ key: String) -> String { DirectionUnwiredNotice.localized("week_" + key, locale: locale) }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                Text(String(t(plus ? "preview_plus" : "preview"))).bold()
-                Text(String(t(context))).font(.largeTitle.bold())
-                if intent.action == .generate { Text(String(summary)) }
-                Text(String(t("included"))).weekCard()
-                Text(String(t("unavailable"))).weekCard()
-                Button(t(intent.action == .generate ? "manual" : "continue")) { free() }
-                    .frame(maxWidth: .infinity, minHeight: 52).background(DirectionColor.volt, in: Capsule())
-                Button(t("close")) { dismiss() }.frame(minHeight: 44)
-            }.padding()
-        }.background(DirectionColor.cloud).tint(DirectionColor.carbon)
+extension WeekStudio {
+    func checkpoint(_ editingRow: WeekRow? = nil) -> Bool {
+        guard inputs.current() else { return false }
+        if inputs.preview { return true }
+        let value = WeekCheckpoint(week: week, goal: goal, gear: gear, chosen: chosen,
+                                   selected: selected, missed: missed, page: path.last?.rawValue ?? "", editing: editingRow)
+        guard inputs.checkpoint?(value) == true else { error = "checkpoint"; return false }
+        return true
     }
 
-    private var context: String {
-        switch intent.action {
-        case .generate: "generate"
-        case .alternative: "recommend"
-        case .review: "ask"
-        case .adapt: "adapt"
+    func restore(_ stored: WeekCheckpoint) {
+        guard inputs.current(), WeekExamples.goals.indices.contains(stored.goal), WeekExamples.gear.indices.contains(stored.gear),
+              stored.chosen.allSatisfy({ (0..<7).contains($0) }) else { return }
+        resumed = true
+        week = stored.week
+        selected = stored.selected
+        missed = stored.missed
+        goal = stored.goal
+        gear = stored.gear
+        chosen = stored.chosen
+        revision += 1
+        switch Page(rawValue: stored.page) {
+        case .coach: path = [.coach]
+        case .review: path = [.review]
+        default: path = [.week]
         }
+        editing = stored.editing
     }
 }
-
-#if DEBUG
-#Preview("Plan · Offer") {
-    WeekExampleOffer(intent: WeekIntent(session: UUID(), draft: UUID(), revision: 0, action: .review), plus: false, summary: "") {}
-}
-#endif

@@ -10263,6 +10263,214 @@
     "week_move_25": {
       "en": "Triceps pushdown",
       "de": "Trizepsdrücken"
+    },
+    "week_simulation": {
+      "en": "Preview · example prices, no real purchase",
+      "de": "Vorschau · Beispielpreise, kein echter Kauf"
+    },
+    "week_checking": {
+      "en": "Checking your Plus status…",
+      "de": "Wir prüfen deinen Plus-Status …"
+    },
+    "week_pending": {
+      "en": "Your purchase is being checked. You can continue manually.",
+      "de": "Kauf wird geprüft. Du kannst manuell weitermachen."
+    },
+    "week_status_error": {
+      "en": "Access could not be verified. No plan changes have been made.",
+      "de": "Zugriff nicht bestätigt. Dein Entwurf ist unverändert."
+    },
+    "week_retry_access": {
+      "en": "Check status again",
+      "de": "Status erneut prüfen"
+    },
+    "week_nothing": {
+      "en": "No active subscription was found.",
+      "de": "Kein aktives Abo gefunden."
+    },
+    "week_plus": {
+      "en": "RYFT Plus",
+      "de": "RYFT Plus"
+    },
+    "week_back": {
+      "en": "Back",
+      "de": "Zurück"
+    },
+    "week_terms": {
+      "en": "Terms",
+      "de": "Konditionen"
+    },
+    "week_policy": {
+      "en": "Privacy",
+      "de": "Datenschutz"
+    },
+    "week_year": {
+      "en": "Annual",
+      "de": "Jährlich"
+    },
+    "week_month": {
+      "en": "Monthly",
+      "de": "Monatlich"
+    },
+    "week_per_year": {
+      "en": "per year",
+      "de": "pro Jahr"
+    },
+    "week_per_month": {
+      "en": "per month",
+      "de": "pro Monat"
+    },
+    "week_renew": {
+      "en": "Renews automatically for the selected period until cancelled.",
+      "de": "Automatische Verlängerung um den gewählten Zeitraum bis zur Kündigung."
+    },
+    "week_proceed": {
+      "en": "Continue",
+      "de": "Weiter"
+    },
+    "week_restore": {
+      "en": "Restore purchases",
+      "de": "Käufe wiederherstellen"
+    },
+    "week_no_price": {
+      "en": "Prices unavailable. Reload or continue manually.",
+      "de": "Preise nicht verfügbar. Neu laden oder manuell fortfahren."
+    },
+    "week_confirm": {
+      "en": "Simulate confirmed purchase",
+      "de": "Bestätigten Kauf simulieren"
+    },
+    "week_headline_generate": {
+      "en": "Your week. Your plan.",
+      "de": "Deine Woche. Dein Plan."
+    },
+    "week_headline_review": {
+      "en": "Less searching during import.",
+      "de": "Weniger Suchen beim Import."
+    },
+    "week_headline_replace": {
+      "en": "A replacement that fits.",
+      "de": "Ein Ersatz, der zu dir passt."
+    },
+    "week_headline_adapt": {
+      "en": "One day less. What now?",
+      "de": "Ein Tag fällt weg. Was jetzt?"
+    },
+    "week_benefit_generate": {
+      "en": "Pli arranges exercises around your goal, equipment and available days.",
+      "de": "Pli verteilt die Übungen passend zu Ziel, Geräten und Zeit auf deine Tage."
+    },
+    "week_benefit_review": {
+      "en": "Pli checks unresolved names in context and explains the suggestions.",
+      "de": "Pli prüft offene Namen im Zusammenhang und erklärt dir die Vorschläge."
+    },
+    "week_benefit_replace": {
+      "en": "Pli suggests an alternative and points out which targets to check.",
+      "de": "Pli empfiehlt dir einen passenden Ersatz und zeigt dir, welche Werte du prüfen solltest."
+    },
+    "week_benefit_adapt": {
+      "en": "Pli redistributes the remaining exercises. Check each change before applying it.",
+      "de": "Pli verteilt die verbleibenden Übungen neu. Du prüfst jede Änderung vor der Übernahme."
+    },
+    "week_base_generate": {
+      "en": "RYFT · Build your own week",
+      "de": "RYFT · Deine Woche selbst zusammenstellen"
+    },
+    "week_base_review": {
+      "en": "RYFT · Search and match each name",
+      "de": "RYFT · Namen suchen und einzeln zuordnen"
+    },
+    "week_base_replace": {
+      "en": "RYFT · Filter by muscle and equipment",
+      "de": "RYFT · Übungen nach Muskelgruppe und Gerät filtern"
+    },
+    "week_base_adapt": {
+      "en": "RYFT · Move or shorten sessions",
+      "de": "RYFT · Einheiten selbst verschieben oder kürzen"
+    },
+    "week_paid_generate": {
+      "en": "PLUS · Personal weekly plan",
+      "de": "PLUS · Persönlicher Wochenplan"
+    },
+    "week_paid_review": {
+      "en": "PLUS · Check open rows together",
+      "de": "PLUS · Offene Zeilen gemeinsam prüfen"
+    },
+    "week_paid_replace": {
+      "en": "PLUS · A recommendation with reasons",
+      "de": "PLUS · Empfehlung mit Begründung"
+    },
+    "week_paid_adapt": {
+      "en": "PLUS · New schedule with comparison",
+      "de": "PLUS · Neue Verteilung mit Vergleich"
+    },
+    "week_free_generate": {
+      "en": "Plan it myself",
+      "de": "Selbst planen"
+    },
+    "week_free_review": {
+      "en": "Match manually",
+      "de": "Manuell zuordnen"
+    },
+    "week_free_replace": {
+      "en": "Choose myself",
+      "de": "Selbst auswählen"
+    },
+    "week_free_adapt": {
+      "en": "Adjust manually",
+      "de": "Selbst anpassen"
+    },
+    "week_proposal": {
+      "en": "Review proposal",
+      "de": "Vorschlag prüfen"
+    },
+    "week_miss": {
+      "en": "Unavailable day",
+      "de": "Tag entfällt"
+    },
+    "week_before": {
+      "en": "Before",
+      "de": "Vorher"
+    },
+    "week_after": {
+      "en": "Proposed",
+      "de": "Vorschlag"
+    },
+    "week_reason_row": {
+      "en": "A cable row is one possible variation. Confirm the equipment before applying.",
+      "de": "Kabelrudern ist eine mögliche Variante. Prüfe das Gerät vor der Übernahme."
+    },
+    "week_reason_typo": {
+      "en": "Similar spelling. Check the movement before applying.",
+      "de": "Ähnliche Schreibweise. Prüfe die Bewegung vor der Übernahme."
+    },
+    "week_reason_replace": {
+      "en": "Same primary muscle, different equipment. Check movement, sets, reps and rest. Enter weight again.",
+      "de": "Gleiche Muskelgruppe, anderes Gerät. Prüfe Bewegung, Sätze, Wiederholungen und Pause. Gewicht neu eingeben."
+    },
+    "week_shift_info": {
+      "en": "Only this example changes. Check whether the extra exercises fit the time available.",
+      "de": "Nur dieses Beispiel ändert sich. Prüfe, ob die zusätzlichen Übungen zeitlich passen."
+    },
+    "week_accept": {
+      "en": "Apply proposal",
+      "de": "Vorschlag übernehmen"
+    },
+    "week_resume": {
+      "en": "Resume local draft",
+      "de": "Lokalen Entwurf fortsetzen"
+    },
+    "week_keep": {
+      "en": "Keep draft on device",
+      "de": "Entwurf auf dem Gerät behalten"
+    },
+    "week_checkpoint": {
+      "en": "Could not save your draft. Try again or continue manually.",
+      "de": "Entwurf nicht gesichert. Versuche es erneut oder fahre manuell fort."
+    },
+    "week_remap": {
+      "en": "Replacing the mapping resets the current week and its edits. Continue?",
+      "de": "Die neue Zuordnung ersetzt die aktuelle Woche und ihre Änderungen. Fortfahren?"
     }
   }
 }

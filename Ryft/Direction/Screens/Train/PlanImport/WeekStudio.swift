@@ -4,7 +4,11 @@ import UniformTypeIdentifiers
 struct WeekStudio: View {
     enum Page: String, Hashable { case columns, review, coach, week, saved }
     typealias C = DirectionColor
-    let inputs: WeekInputs
+    @State var inputs: WeekInputs
+
+    init(inputs: WeekInputs) {
+        _inputs = State(initialValue: inputs)
+    }
     @Environment(\.locale) var locale
     @Environment(\.dismiss) var dismiss
     @Environment(\.accessibilityReduceMotion) var quiet
@@ -31,9 +35,16 @@ struct WeekStudio: View {
     @State var showDuplicate = false
     @State var active = false
     @State var showExit = false
+    @State var resumed = false
+    #if DEBUG
+    @State var staged = false
+    #endif
     @State var task: Task<Void, Never>?
     @State var offer: WeekIntent?
+    @State var missed = ""
+    @State var selectedSuggestions: Set<UUID> = []
     @State var revision = 0
+    @State var remap = false
 
     func t(_ key: String) -> String { DirectionUnwiredNotice.localized("week_" + key, locale: locale) }
 
@@ -42,6 +53,14 @@ struct WeekStudio: View {
             surface(nil)
                 .navigationDestination(for: Page.self) { surface($0) }
         }
+        #if DEBUG
+        .onAppear {
+            if inputs.preview && !staged {
+                staged = true
+                preparePreview()
+            }
+        }
+        #endif
         .tint(C.carbon)
         .preferredColorScheme(.light)
         .interactiveDismissDisabled()
@@ -51,7 +70,7 @@ struct WeekStudio: View {
             else if case .failure(let failure) = result, (failure as NSError).code != NSUserCancelledError { error = "file" }
         }
         .sheet(item: $editing) { row in
-            WeekEdit(initial: row, moves: allMoves, preview: inputs.preview, plus: inputs.plus) { edit in
+            WeekEdit(initial: row, moves: allMoves, inputs: inputs, checkpoint: { checkpoint($0) }) { edit in
                 guard inputs.current() else { return }
                 week.put(edit)
                 revision += 1
@@ -61,11 +80,18 @@ struct WeekStudio: View {
             }
         }
         .alert(t("discard"), isPresented: $showExit) {
-            Button(t("close"), role: .destructive) { dismiss() }
+            Button(t("close"), role: .destructive) { inputs.discard?(); dismiss() }
+            if inputs.checkpoint != nil {
+                Button(t("keep")) { if checkpoint() { dismiss() } }
+            }
             Button(t("cancel"), role: .cancel) {}
         }
         .alert(t("pause"), isPresented: $showActivation) {
             Button(t("activate")) { activate() }
+            Button(t("cancel"), role: .cancel) {}
+        }
+        .alert(t("remap"), isPresented: $remap) {
+            Button(t("check"), role: .destructive) { mapColumns() }
             Button(t("cancel"), role: .cancel) {}
         }
         .alert(t("duplicate"), isPresented: $showDuplicate) {
@@ -73,10 +99,11 @@ struct WeekStudio: View {
             Button(t("cancel"), role: .cancel) {}
         }
         .sheet(item: $offer) { intent in
-            WeekExampleOffer(intent: intent, plus: inputs.plus, summary: summary) {
-                guard inputs.current(), revision == intent.revision, intent.draft == week.id else { return }
-                offer = nil
-                if intent.action == .generate { manual() }
+            if let checkout = inputs.checkout {
+                WeekPaywall(intent: intent, checkout: checkout, context: offerContext(intent.action),
+                            current: { inputs.current() && inputs.session == intent.session }, free: { manualPath(intent) }) {
+                    if inputs.preview { proposal(intent) }
+                }
             }
         }
     }
@@ -129,9 +156,15 @@ struct WeekStudio: View {
         .disabled(busy)
         .overlay { if busy { ProgressView().weekCard() } }
         .onChange(of: path) { error = nil }
+        .onChange(of: inputs.current()) { _, current in
+            if !current { task?.cancel(); editing = nil; offer = nil; dismiss() }
+        }
     }
 
     @ViewBuilder var start: some View {
+        if let stored = inputs.stored, !resumed {
+            action("resume") { restore(stored) }
+        }
         Text(String(t("title"))).font(.largeTitle.bold())
         Text(String(t("subtitle"))).font(.subheadline)
         Button { path.append(.coach) } label: { WeekMountain() }
@@ -188,7 +221,7 @@ private struct WeekMountain: View {
             Spacer(minLength: 25)
             Text(String(t("with_pli"))).font(.headline).foregroundStyle(DirectionColor.pure)
         }
-        .padding(18).padding(.trailing, 80).frame(maxWidth: .infinity, minHeight: 195, alignment: .leading)
+        .padding(18).padding(.trailing, 92).frame(maxWidth: .infinity, minHeight: 195, alignment: .leading)
         .background {
             Canvas { context, size in
                 let w = size.width

@@ -1,6 +1,6 @@
 import Foundation
 
-struct WeekMove: Identifiable, Equatable, Sendable {
+struct WeekMove: Codable, Identifiable, Equatable, Sendable {
     var id = UUID()
     var name: String
     var kind: String
@@ -12,7 +12,7 @@ struct WeekMove: Identifiable, Equatable, Sendable {
     var aliases: [String] = []
 }
 
-struct WeekRow: Identifiable, Equatable, Sendable {
+struct WeekRow: Codable, Identifiable, Equatable, Sendable {
     var id = UUID()
     var line = 0
     var original = ""
@@ -69,7 +69,7 @@ struct WeekRow: Identifiable, Equatable, Sendable {
     }
 }
 
-struct PlanWeek: Identifiable, Sendable {
+struct PlanWeek: Codable, Identifiable, Sendable {
     var id = UUID()
     var name = ""
     var goal = "general"
@@ -141,6 +141,7 @@ struct PlanWeek: Identifiable, Sendable {
 /// A pending operation belongs to one presentation. Dismissing an offer never commits or recreates the draft.
 struct WeekIntent: Equatable {
     enum Action: Equatable { case generate, review, alternative(UUID), adapt }
+    var operation = UUID()
     let session: UUID
     let draft: UUID
     let revision: Int
@@ -154,6 +155,17 @@ struct WeekIntent: Equatable {
     }
 }
 
+struct WeekCheckpoint: Codable {
+    let week: PlanWeek
+    let goal: Int
+    let gear: Int
+    let chosen: Set<Int>
+    let selected: String
+    let missed: String
+    let page: String
+    let editing: WeekRow?
+}
+
 struct WeekInputs {
     var session = UUID()
     var moves: [WeekMove]
@@ -165,6 +177,10 @@ struct WeekInputs {
     var activate: (UUID) async -> Bool
     var current: () -> Bool
     var start: ((UUID, UUID) -> Bool)?
+    var stored: WeekCheckpoint?
+    var checkpoint: ((WeekCheckpoint) -> Bool)?
+    var discard: (() -> Void)?
+    var checkout: WeekCheckout?
     var preview = false
     var plus = false
 }

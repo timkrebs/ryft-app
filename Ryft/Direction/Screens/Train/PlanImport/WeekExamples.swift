@@ -37,7 +37,7 @@ enum WeekExamples {
 
 #if DEBUG
 extension WeekInputs {
-    static func fixture(plus: Bool, locale: Locale = .current) -> Self {
+    @MainActor static func fixture(plus: Bool, locale: Locale = .current) -> Self {
         let kinds = ["barbell", "dumbbell", "bodyweight", "machine", "barbell", "machine", "bodyweight", "dumbbell",
                      "bodyweight", "cable", "dumbbell", "barbell", "cable", "bodyweight", "bodyweight", "dumbbell",
                      "dumbbell", "cable", "bodyweight", "dumbbell", "barbell", "bodyweight", "bodyweight", "bodyweight", "dumbbell", "cable"]
@@ -54,7 +54,38 @@ extension WeekInputs {
         }, read: { data, delimiter in
             try PlanCSV.read(data, delimiter: delimiter, bytes: 8 << 20, line: 4096, rows: 350)
         }, load: { _ in throw PlanCSV.Failure.file }, save: { _ in nil }, activate: { _ in false },
-                    current: { true }, preview: true, plus: plus)
+                    current: { true }, checkout: .example(active: plus), preview: true, plus: plus)
+    }
+}
+#endif
+
+#if DEBUG
+extension WeekStudio {
+    func preparePreview() {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-PlanScene"), arguments.indices.contains(index + 1) else { return }
+        let scenario = arguments[index + 1]
+        if scenario == "generate" {
+            chosen.insert(3)
+            gear = 1
+            path = [.coach]
+            return
+        }
+        guard let table = try? PlanCSV.read(Data(WeekExamples.csv.utf8), bytes: 8 << 20, line: 4096, rows: 350),
+              var draft = try? PlanWeek.mapped(table, locale: locale, fallback: "A", match: inputs.match) else { return }
+        draft.name = t("title")
+        if scenario == "review" {
+            draft.rows[4].select(inputs.moves[15])
+            filename = "Kraftplan.csv"
+            week = draft
+            path = [.review]
+            return
+        }
+        draft.rows[6].reps = "11"
+        week = draft
+        selected = draft.days[2]
+        missed = selected
+        path = [.week]
     }
 }
 #endif

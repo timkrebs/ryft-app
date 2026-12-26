@@ -4,7 +4,6 @@ struct DirectionTrain: View {
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.directionPageVisible) private var visible
     @State private var entered = false
-    @State private var plans = false
     private let train: DirectionTrainData
     private let includesHero: Bool
     private let openEffort: ((String) -> Void)?
@@ -22,16 +21,6 @@ struct DirectionTrain: View {
             layout {
                 TrainingRing(data: train, kind: .steps, entered: entered)
                 TrainingRing(data: train, kind: .minutes, entered: entered)
-            }
-            if let inputs = train.planInputs {
-                Button { plans = true } label: {
-                    HStack {
-                        Text("week_plans", tableName: "Direction").font(.headline)
-                        Spacer()
-                        Image(systemName: "plus.circle.fill").font(.title2)
-                    }.weekCard()
-                }.buttonStyle(.plain).accessibilityIdentifier("week.open")
-                    .fullScreenCover(isPresented: $plans) { WeekHost(load: inputs) }
             }
             if let section = train.activitySection {
                 section()

@@ -62,7 +62,7 @@ final class DirectionLivePlanWeek {
                             aliases: [item.name, item.nameEn, item.nameDe])
         }
         let index = Dictionary(moves.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return WeekInputs(session: session, moves: moves, names: library.catalog?.mine.map(\.name) ?? [], match: { name, gear in
+        var result = WeekInputs(session: session, moves: moves, names: library.catalog?.mine.map(\.name) ?? [], match: { name, gear in
             guard !name.isEmpty else { return (nil, nil) }
             let hit = matcher.match(name: name, equipment: gear.isEmpty ? nil : gear)
             let ambiguous = ["rudern", "row", "rowing"].contains(PlanCSV.key(name)) && hit.tier != .remembered
@@ -72,6 +72,14 @@ final class DirectionLivePlanWeek {
             guard self.current, let saved = self.library.plan(id: id), await self.library.enroll(in: saved) else { return false }
             return self.current
         }, current: { self.current })
+        if let account {
+            result.stored = library.store.weekDraft(WeekCheckpoint.self, account: account)
+            result.checkpoint = { value in
+                self.current && self.library.store.isDurable && self.library.store.saveWeekDraft(value, account: account, at: self.adapter.env.clock.now())
+            }
+            result.discard = { if self.current { self.library.store.discardWeekDraft() } }
+        }
+        return result
     }
 
     static func plan(_ week: PlanWeek, lookup: (UUID) -> Exercise?) -> Plan? {

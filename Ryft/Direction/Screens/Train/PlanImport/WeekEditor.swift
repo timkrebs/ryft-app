@@ -8,6 +8,7 @@ extension WeekStudio {
             ForEach(WeekExamples.goals, id: \.self) { Text(String(t($0))).tag($0) }
         }.frame(minHeight: 44)
         dayStrip
+        if inputs.checkout?.canEnter(.adapt) == true && week.days.count >= 2 && !week.rows.isEmpty { missedPicker }
         let rows = week.rows.filter { $0.day == selected }
         if rows.isEmpty && week.days.contains(selected) {
             Text(String(t("empty")))
@@ -95,7 +96,7 @@ extension WeekStudio {
             defer { busy = false }
             let message = await inputs.save(week)
             guard inputs.current(), !Task.isCancelled else { return }
-            if let message { error = message } else { path = [.saved] }
+            if let message { error = message } else { inputs.discard?(); path = [.saved] }
         }
     }
 
@@ -128,6 +129,8 @@ extension WeekStudio {
         }
         if active { Text(String(t("active"))).bold() }
         else { action("activate") { showActivation = true } }
-        if inputs.preview { action("adapt", lime: false) { present(.adapt) } }
+        if inputs.checkout?.canEnter(.adapt) == true && week.days.count >= 2 {
+            missedPicker
+        }
     }
 }

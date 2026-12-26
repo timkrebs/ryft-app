@@ -45,15 +45,15 @@ final class PlanWeekUITests: XCTestCase {
     }
 
     func testPlusContextAndReturn() async throws {
-        start(plus: true)
+        start(plus: false)
         XCTAssertTrue(app.buttons["week.coach"].waitForExistence(timeout: 12))
-        try await shot("Plus")
+        try await shot("FreierWeg")
         tap("coach")
         try await shot("Konfiguration")
         tap("generate")
-        XCTAssertTrue(app.buttons["Schließen"].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["offer.close"].firstMatch.waitForExistence(timeout: 8))
         try await shot("Kontext")
-        app.buttons["Selbst planen"].firstMatch.tap()
+        app.buttons["offer.free_generate"].firstMatch.tap()
         XCTAssertTrue(app.buttons["week.add"].waitForExistence(timeout: 10))
         try await shot("Editor")
         XCTAssertFalse(app.buttons["week.preview_save"].isEnabled)
@@ -66,6 +66,36 @@ final class PlanWeekUITests: XCTestCase {
         tap("sample")
         XCTAssertTrue(app.staticTexts["Example template · no personal recommendation"].waitForExistence(timeout: 6))
         try await shot("Example")
+    }
+    func testExistingAccess() async throws {
+        start(plus: true)
+        XCTAssertTrue(app.buttons["week.coach"].waitForExistence(timeout: 12))
+        try await shot("Plus")
+        tap("coach")
+        tap("generate")
+        XCTAssertTrue(app.staticTexts["offer.proposal"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["offer.buy"].exists)
+        app.buttons["offer.close"].tap()
+        XCTAssertTrue(app.buttons["week.generate"].waitForExistence(timeout: 8))
+    }
+
+    func testLargeEnglishAndTerms() async throws {
+        continueAfterFailure = false
+        app.launchArguments = ["-RyftDirection", "1", "-DirectionPlanStudio", "-PlanScene", "generate",
+                               "-demoMode", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        app.launch()
+        tap("generate")
+        XCTAssertTrue(app.buttons["offer.month"].waitForExistence(timeout: 12))
+        try await shot("Large")
+        for _ in 0..<6 where !app.buttons["offer.month"].isHittable { app.swipeUp() }
+        app.buttons["offer.month"].tap()
+        for _ in 0..<6 where !app.buttons["offer.terms"].isHittable { app.swipeUp() }
+        app.buttons["offer.terms"].tap()
+        XCTAssertTrue(app.navigationBars["Terms"].waitForExistence(timeout: 8))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["offer.month"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["offer.month"].isSelected)
     }
 }
 #endif

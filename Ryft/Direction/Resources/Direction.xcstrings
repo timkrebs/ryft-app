@@ -46350,6 +46350,23 @@
         }
       }
     },
+    "week_accept" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschlag übernehmen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apply proposal"
+          }
+        }
+      }
+    },
     "week_activate" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -46469,6 +46486,23 @@
         }
       }
     },
+    "week_after" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschlag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proposed"
+          }
+        }
+      }
+    },
     "week_alpha" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -46533,6 +46567,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Review with Pli · PLUS"
+          }
+        }
+      }
+    },
+    "week_back" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
           }
         }
       }
@@ -46635,6 +46686,159 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Barbell"
+          }
+        }
+      }
+    },
+    "week_base_adapt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT · Einheiten selbst verschieben oder kürzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT · Move or shorten sessions"
+          }
+        }
+      }
+    },
+    "week_base_generate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT · Deine Woche selbst zusammenstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT · Build your own week"
+          }
+        }
+      }
+    },
+    "week_base_replace" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT · Übungen nach Muskelgruppe und Gerät filtern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT · Filter by muscle and equipment"
+          }
+        }
+      }
+    },
+    "week_base_review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT · Namen suchen und einzeln zuordnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT · Search and match each name"
+          }
+        }
+      }
+    },
+    "week_before" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorher"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Before"
+          }
+        }
+      }
+    },
+    "week_benefit_adapt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pli verteilt die verbleibenden Übungen neu. Du prüfst jede Änderung vor der Übernahme."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pli redistributes the remaining exercises. Check each change before applying it."
+          }
+        }
+      }
+    },
+    "week_benefit_generate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pli verteilt die Übungen passend zu Ziel, Geräten und Zeit auf deine Tage."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pli arranges exercises around your goal, equipment and available days."
+          }
+        }
+      }
+    },
+    "week_benefit_replace" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pli empfiehlt dir einen passenden Ersatz und zeigt dir, welche Werte du prüfen solltest."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pli suggests an alternative and points out which targets to check."
+          }
+        }
+      }
+    },
+    "week_benefit_review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pli prüft offene Namen im Zusammenhang und erklärt dir die Vorschläge."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pli checks unresolved names in context and explains the suggestions."
           }
         }
       }
@@ -46788,6 +46992,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Check exercises →"
+          }
+        }
+      }
+    },
+    "week_checking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir prüfen deinen Plus-Status …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking your Plus status…"
+          }
+        }
+      }
+    },
+    "week_checkpoint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entwurf nicht gesichert. Versuche es erneut oder fahre manuell fort."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not save your draft. Try again or continue manually."
           }
         }
       }
@@ -47010,6 +47248,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "CSV · 1 of 3"
+          }
+        }
+      }
+    },
+    "week_confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestätigten Kauf simulieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simulate confirmed purchase"
           }
         }
       }
@@ -48014,6 +48269,74 @@
         }
       }
     },
+    "week_free_adapt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selbst anpassen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adjust manually"
+          }
+        }
+      }
+    },
+    "week_free_generate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selbst planen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan it myself"
+          }
+        }
+      }
+    },
+    "week_free_replace" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selbst auswählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose myself"
+          }
+        }
+      }
+    },
+    "week_free_review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manuell zuordnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Match manually"
+          }
+        }
+      }
+    },
     "week_front_delts" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -48405,6 +48728,74 @@
         }
       }
     },
+    "week_headline_adapt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Tag fällt weg. Was jetzt?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One day less. What now?"
+          }
+        }
+      }
+    },
+    "week_headline_generate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Woche. Dein Plan."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your week. Your plan."
+          }
+        }
+      }
+    },
+    "week_headline_replace" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Ersatz, der zu dir passt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A replacement that fits."
+          }
+        }
+      }
+    },
+    "week_headline_review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weniger Suchen beim Import."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Less searching during import."
+          }
+        }
+      }
+    },
     "week_hypertrophy" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -48452,6 +48843,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Check the name, 1–7 non-empty days and all exercise targets."
+          }
+        }
+      }
+    },
+    "week_keep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entwurf auf dem Gerät behalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep draft on device"
           }
         }
       }
@@ -48694,6 +49102,23 @@
         }
       }
     },
+    "week_miss" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag entfällt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unavailable day"
+          }
+        }
+      }
+    },
     "week_missing" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -48707,6 +49132,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not matched yet"
+          }
+        }
+      }
+    },
+    "week_month" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monatlich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monthly"
           }
         }
       }
@@ -49221,6 +49663,23 @@
         }
       }
     },
+    "week_no_price" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preise nicht verfügbar. Neu laden oder manuell fortfahren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prices unavailable. Reload or continue manually."
+          }
+        }
+      }
+    },
     "week_no_results" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -49234,6 +49693,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No match. Try another name or create an exercise."
+          }
+        }
+      }
+    },
+    "week_nothing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein aktives Abo gefunden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No active subscription was found."
           }
         }
       }
@@ -49289,6 +49765,74 @@
         }
       }
     },
+    "week_paid_adapt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PLUS · Neue Verteilung mit Vergleich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PLUS · New schedule with comparison"
+          }
+        }
+      }
+    },
+    "week_paid_generate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PLUS · Persönlicher Wochenplan"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PLUS · Personal weekly plan"
+          }
+        }
+      }
+    },
+    "week_paid_replace" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PLUS · Empfehlung mit Begründung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PLUS · A recommendation with reasons"
+          }
+        }
+      }
+    },
+    "week_paid_review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PLUS · Offene Zeilen gemeinsam prüfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PLUS · Check open rows together"
+          }
+        }
+      }
+    },
     "week_pause" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -49323,6 +49867,57 @@
         }
       }
     },
+    "week_pending" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kauf wird geprüft. Du kannst manuell weitermachen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your purchase is being checked. You can continue manually."
+          }
+        }
+      }
+    },
+    "week_per_month" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pro Monat"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "per month"
+          }
+        }
+      }
+    },
+    "week_per_year" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pro Jahr"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "per year"
+          }
+        }
+      }
+    },
     "week_pick" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -49353,6 +49948,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Training plans"
+          }
+        }
+      }
+    },
+    "week_plus" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Plus"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Plus"
+          }
+        }
+      }
+    },
+    "week_policy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenschutz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy"
           }
         }
       }
@@ -49442,6 +50071,40 @@
         }
       }
     },
+    "week_proceed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue"
+          }
+        }
+      }
+    },
+    "week_proposal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschlag prüfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review proposal"
+          }
+        }
+      }
+    },
     "week_quads" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -49472,6 +50135,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rear delts"
+          }
+        }
+      }
+    },
+    "week_reason_replace" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gleiche Muskelgruppe, anderes Gerät. Prüfe Bewegung, Sätze, Wiederholungen und Pause. Gewicht neu eingeben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same primary muscle, different equipment. Check movement, sets, reps and rest. Enter weight again."
+          }
+        }
+      }
+    },
+    "week_reason_row" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kabelrudern ist eine mögliche Variante. Prüfe das Gerät vor der Übernahme."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A cable row is one possible variation. Confirm the equipment before applying."
+          }
+        }
+      }
+    },
+    "week_reason_typo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ähnliche Schreibweise. Prüfe die Bewegung vor der Übernahme."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Similar spelling. Check the movement before applying."
           }
         }
       }
@@ -49510,6 +50224,23 @@
         }
       }
     },
+    "week_remap" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die neue Zuordnung ersetzt die aktuelle Woche und ihre Änderungen. Fortfahren?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replacing the mapping resets the current week and its edits. Continue?"
+          }
+        }
+      }
+    },
     "week_remove" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -49544,6 +50275,23 @@
         }
       }
     },
+    "week_renew" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatische Verlängerung um den gewählten Zeitraum bis zur Kündigung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renews automatically for the selected period until cancelled."
+          }
+        }
+      }
+    },
     "week_reps" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -49574,6 +50322,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rest (s)"
+          }
+        }
+      }
+    },
+    "week_restore" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Käufe wiederherstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore purchases"
           }
         }
       }
@@ -49799,6 +50564,23 @@
         }
       }
     },
+    "week_resume" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokalen Entwurf fortsetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume local draft"
+          }
+        }
+      }
+    },
     "week_retry" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -49812,6 +50594,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Plan not confirmed. New exercises may already be queued. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "week_retry_access" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status erneut prüfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check status again"
           }
         }
       }
@@ -50190,6 +50989,23 @@
         }
       }
     },
+    "week_shift_info" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur dieses Beispiel ändert sich. Prüfe, ob die zusätzlichen Übungen zeitlich passen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only this example changes. Check whether the extra exercises fit the time available."
+          }
+        }
+      }
+    },
     "week_side_delts" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -50224,6 +51040,23 @@
         }
       }
     },
+    "week_simulation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschau · Beispielpreise, kein echter Kauf"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview · example prices, no real purchase"
+          }
+        }
+      }
+    },
     "week_size" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -50237,6 +51070,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The file, a line or the number of exercises exceeds the import limit."
+          }
+        }
+      }
+    },
+    "week_status_error" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zugriff nicht bestätigt. Dein Entwurf ist unverändert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Access could not be verified. No plan changes have been made."
           }
         }
       }
@@ -50547,6 +51397,23 @@
         }
       }
     },
+    "week_terms" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konditionen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terms"
+          }
+        }
+      }
+    },
     "week_title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -50798,6 +51665,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Plan with Pli →"
+          }
+        }
+      }
+    },
+    "week_year" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jährlich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annual"
           }
         }
       }

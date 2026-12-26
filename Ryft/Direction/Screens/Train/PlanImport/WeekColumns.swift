@@ -62,20 +62,29 @@ extension WeekStudio {
             if !unused.isEmpty { Text(String(t("unused") + " " + unused.joined(separator: ", "))).font(.footnote) }
             if !table.valid { Text(String(t("mapping"))).bold() }
             action("check", disabled: !table.valid) {
-                if mapped != table.columns {
-                    do {
-                        var next = try PlanWeek.mapped(table, locale: locale, fallback: t("fallback"), match: inputs.match)
-                        next.name = t("title")
-                        week = next
-                        undo = nil
-                        selected = week.days.first ?? ""
-                        mapped = table.columns
-                        revision += 1
-                    } catch { self.error = "mapping"; return }
+                if mapped == table.columns {
+                    path.append(.review)
+                } else if !week.rows.isEmpty {
+                    remap = true
+                } else {
+                    mapColumns()
                 }
-                path.append(.review)
             }
         }
+    }
+
+    func mapColumns() {
+        guard let table else { return }
+        do {
+            var next = try PlanWeek.mapped(table, locale: locale, fallback: t("fallback"), match: inputs.match)
+            next.name = t("title")
+            week = next
+            undo = nil
+            selected = week.days.first ?? ""
+            mapped = table.columns
+            revision += 1
+            path.append(.review)
+        } catch { self.error = "mapping" }
     }
 
     var unresolved: [WeekRow] { week.rows.filter { $0.problem != nil } }
@@ -93,7 +102,7 @@ extension WeekStudio {
             Text(String(t("review_info"))).font(.footnote)
         }.foregroundStyle(C.pure).weekCard(C.carbon).accessibilityElement(children: .combine)
             .animation(quiet ? nil : .easeInOut(duration: 0.25), value: done)
-        if inputs.preview && unresolved.contains(where: { $0.move == nil }) {
+        if inputs.checkout?.canEnter(.review) == true && unresolved.contains(where: { $0.move == nil && $0.suggestion == nil }) {
             action("ask", lime: false) { present(.review) }
         }
         ForEach(unresolved) { row in editLink(row) }
@@ -125,6 +134,6 @@ extension WeekStudio {
                 Image(systemName: row.problem == nil ? "chevron.right" : "exclamationmark.triangle")
             }.multilineTextAlignment(.leading)
                 .weekCard(row.problem == nil ? C.pure : DawnPalette.sun)
-        }.buttonStyle(.plain)
+        }.buttonStyle(.plain).accessibilityIdentifier("week.row."+String(row.line))
     }
 }

@@ -415,7 +415,7 @@ private struct DirectionLiveShell: View {
             guard train.active == nil else { return false }
             train.start(day: day)
             return true
-        }, catalog: { query, filter, log in
+        }, plus: screens.plus, catalog: { query, filter, log in
             guard adapter.isCurrent else { return nil }
             let canLog = screens.myDay.isEnabled && screens.myDay.canAdd(on: adapter.reads.day)
             let sports = DirectionRecordingAccess.sports(log: log, manual: canLog, strength: env.flags.isOn(.trainEnabled),
