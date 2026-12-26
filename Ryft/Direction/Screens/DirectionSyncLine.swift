@@ -151,6 +151,16 @@ struct DirectionSyncHeader {
     /// The page whose system pull spinner shows: its banner leaves out the routine "Updating" (one indicator).
     var hidesUpdatingOn: DirectionRefreshTarget?
 
+    var phase: SyncSignal.Phase?
+    var claimPulse: () -> Bool = { true }
+    var canRetry = true
+    var completedRevision: Date?
+
+    var todayLine: DirectionSyncLine? {
+        guard line?.kind != .updating || hidesUpdatingOn != .today else { return nil }
+        return line
+    }
+
     var banner: DirectionSyncLine? { line?.banner }
     /// Suppress duplicate offline or sync error controls while their banner settles or is shown.
     var ownsStatus: Bool { banner?.ownsPageStatus == true || hasPendingBanner }

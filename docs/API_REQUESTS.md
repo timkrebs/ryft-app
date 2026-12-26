@@ -3,6 +3,36 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## First review and weekly focus (open, 2026-12-25)
+
+Reviewed through D464. Existing dated trends and visible workouts cover the
+first review. The guided questions run locally without a chat request.
+
+Please confirm a separate, account-bound weekly task contract for winding down,
+reserving workout times and taking a lunch walk. We need to read the current
+selection, create or replace it idempotently, resolve concurrent edits and
+identify a confirmed save. Define the seven local calendar days, time zone,
+expiry, change and rollover rules, explicit completion and undo, offline retries,
+withdrawal, deletion and access requirements. Confirm whether completed events
+carry across a change. Steps cannot prove the user took a particular walk.
+The app sends no task writes, calendar events, health goals or chat transcripts.
+The full commit, failure and edit flow uses isolated previews until approved.
+
+The first review cache is local to the signed-in store. If the original review
+must survive a local wipe or move to another device, the platform needs to
+identify that import, its end date, time zone and coverage for the same owner.
+See also the optional companion profile request for a verified current form.
+
+## First Apple Health import (open, 2026-12-25)
+
+The app uses local confirmed stream days and existing sent counters. If product
+needs exact server totals for this window, clarify whether the platform can return
+deduplicated workout and heart-rate counts for the same 90 local dates, including
+the time zone, sleep wake-date attribution and handling of deletions. A longer
+aggregate cannot identify individual days. Unconfirmed dates remain open during
+import. Resuming the illustration after relaunch depends on the optional companion
+profile request below. The app does not infer a level from health records.
+
 ## Garmin delivery and scoring status (open, 2026-12-25)
 
 The Devices screen can see a connected provider with no last delivery and a successful

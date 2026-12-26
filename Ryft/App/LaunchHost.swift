@@ -111,7 +111,23 @@ struct AppLaunchRoot: View {
                 .accessibilityHidden(true)
         } else if flags.designDirectionLatched {
             #if DEBUG
-            if DirectionSwitch.requestsFixtures(ProcessInfo.processInfo.arguments) {
+            if ProcessInfo.processInfo.arguments.contains("-ReviewCast") {
+                ReviewCast()
+            } else if ProcessInfo.processInfo.arguments.contains("-ReviewJourney") {
+                ReviewJourney(data: .fixture())
+            } else if ProcessInfo.processInfo.arguments.contains("-ReviewStudio") {
+                ReviewStudio(data: .fixture(partial: ProcessInfo.processInfo.arguments.contains("-ReviewPartial")),
+                             simulateError: ProcessInfo.processInfo.arguments.contains("-ReviewError"))
+            } else if ProcessInfo.processInfo.arguments.contains("-TrailReplay") {
+                TrailReplay(interrupt: ProcessInfo.processInfo.arguments.contains("-TrailInterrupt"))
+            } else if ProcessInfo.processInfo.arguments.contains("-TrailStudio") {
+                TrailStudio(controls: !ProcessInfo.processInfo.arguments.contains("-TrailStill"))
+            } else if ProcessInfo.processInfo.arguments.contains("-SyncPulseReplay") {
+                SyncPulseReplay(interrupt: ProcessInfo.processInfo.arguments.contains("-SyncInterrupt"),
+                                companion: ProcessInfo.processInfo.arguments.contains("-SyncNewValues") ? .pli : nil)
+            } else if ProcessInfo.processInfo.arguments.contains("-SyncPulseStudio") {
+                SyncPulseStudio()
+            } else if DirectionSwitch.requestsFixtures(ProcessInfo.processInfo.arguments) {
                 DirectionRoot()
                     .environment(\.directionOnboardingRecordingAvailable, DirectionLiveMilestone.fixtureRecordingAvailable(flags: flags))
                     .onAppear { LaunchSignpost.firstScreen.screenAppeared(ready: launchContentReady) }
