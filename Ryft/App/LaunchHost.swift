@@ -129,6 +129,8 @@ struct AppLaunchRoot: View {
                 SyncPulseStudio()
             } else if ProcessInfo.processInfo.arguments.contains("-DirectionPlanStudio") {
                 WeekStudio(inputs: .fixture(plus: ProcessInfo.processInfo.arguments.contains("-PlanPlus")))
+            } else if ProcessInfo.processInfo.arguments.contains("-DirectionAscentStudio") {
+                AscentStudio().directionPresented()
             } else if ProcessInfo.processInfo.arguments.contains("-DirectionCrewStudio") {
                 CrewMotionStudio().directionPresented()
             } else if DirectionSwitch.requestsFixtures(ProcessInfo.processInfo.arguments) {

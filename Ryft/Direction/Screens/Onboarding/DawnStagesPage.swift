@@ -20,7 +20,8 @@ struct DawnStagesPage: View {
                    secondary: "dawn_stages_change", secondaryID: "direction.dawn.stages.change", alternate: change) { compact in
             DawnLessonScene(kind: kind, level: selected,
                             label: DirectionDetailFormat.text("dawn_xp_level", locale: locale, kind.name, selected),
-                            height: compact ? 184 : 211)
+                            height: compact ? 184 : 211, preview: CrewAscent(kind, from: selected - 1, to: selected))
+                .id(selected)
                 .clipShape(RoundedRectangle(cornerRadius: DirectionRadius.card))
             forms.padding(.top, 9)
             Text("dawn_stages_note", tableName: "Direction").directionText(.label)

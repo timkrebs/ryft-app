@@ -4,8 +4,8 @@ import Foundation
 enum DawnXPExercise: Equatable {
     case ready, playing(Int), complete
 
-    static let countEnd = 760
-    static let animationEnd = 1_300
+    static let countEnd = 1_135
+    static let animationEnd = 2_550
 
     var running: Bool {
         if case .playing = self { return true }
@@ -44,14 +44,7 @@ enum DawnXPExercise: Equatable {
     var fraction: Double { 0.9 + 0.1 * min(1, Double(elapsed) / Double(Self.countEnd)) }
     var lime: Double { eased(Double(elapsed) / 650) }
 
-    private var reveal: Double { Double(elapsed - Self.countEnd) / Double(Self.animationEnd - Self.countEnd) }
-
-    var scale: Double {
-        guard level == 10, running else { return 1 }
-        return reveal < 0.55 ? 0.72 + 0.41 * eased(reveal / 0.55) : 1.13 - 0.13 * eased((reveal - 0.55) / 0.45)
-    }
-
-    var opacity: Double { level == 10 && running ? 0.2 + 0.8 * eased(reveal) : 1 }
+    var phase: Double { Double(elapsed) / Double(Self.animationEnd) }
 
     private func eased(_ phase: Double) -> Double {
         let remaining = 1 - min(max(phase, 0), 1)

@@ -9496,6 +9496,58 @@
       "en": "Shooting star",
       "de": "Sternschnuppe"
     },
+    "ascent_preview": {
+      "en": "Level-up preview",
+      "de": "Aufstieg ansehen"
+    },
+    "ascent_play": {
+      "en": "Play",
+      "de": "Abspielen"
+    },
+    "ascent_pause": {
+      "en": "Pause",
+      "de": "Pause"
+    },
+    "ascent_again": {
+      "en": "Replay",
+      "de": "Erneut ansehen"
+    },
+    "ascent_evolving": {
+      "en": "Transformation",
+      "de": "Verwandlung"
+    },
+    "ascent_unlocked": {
+      "en": "New form unlocked",
+      "de": "Neue Form freigeschaltet"
+    },
+    "ascent_final": {
+      "en": "Highest level reached",
+      "de": "Höchste Stufe erreicht"
+    },
+    "ascent_position": {
+      "en": "Animation position",
+      "de": "Position der Animation"
+    },
+    "ascent_next": {
+      "en": "Continue",
+      "de": "Weiter"
+    },
+    "ascent_normal": {
+      "en": "Level up",
+      "de": "Levelaufstieg"
+    },
+    "ascent_result": {
+      "en": "%1$@ reached level %2$lld. %3$@ unlocked.",
+      "de": "%1$@ hat Level %2$lld erreicht. %3$@ freigeschaltet."
+    },
+    "ascent_before": {
+      "en": "Before",
+      "de": "Vorher"
+    },
+    "ascent_after": {
+      "en": "After",
+      "de": "Nachher"
+    },
     "week_title": {
       "en": "Your training plan",
       "de": "Dein Trainingsplan"

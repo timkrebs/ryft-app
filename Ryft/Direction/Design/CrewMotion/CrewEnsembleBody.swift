@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension CrewEnsemble {
-    func drawTorso() {
+    func drawTorso(showFace: Bool = true) {
         switch frame.kind {
         case .zip: zipBody()
         case .loop: loopBody()
@@ -10,7 +10,7 @@ extension CrewEnsemble {
         case .pip: pipBody()
         case .pli: return
         }
-        face()
+        if showFace { face() }
     }
 
     private func zipBody() {

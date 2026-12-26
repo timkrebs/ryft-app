@@ -296,8 +296,8 @@ struct DirectionStringTableTests {
         ]
         #expect(guide.isSubset(of: keys))
         #expect(!keys.contains("live_partial_day"))
-        #expect(keys.subtracting(guide).count == 3070)
-        #expect(keys.count == 3086, "the catalog holds \(keys.count) keys")
+        #expect(keys.subtracting(guide).count == 3083)
+        #expect(keys.count == 3099, "the catalog holds \(keys.count) keys")
         #expect(keys.subtracting(expected).sorted().isEmpty, "unexpected catalog keys: \(keys.subtracting(expected).sorted())")
         #expect(expected.subtracting(keys).sorted().isEmpty, "keys missing from the catalog: \(expected.subtracting(keys).sorted())")
     }

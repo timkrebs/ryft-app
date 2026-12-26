@@ -44,7 +44,7 @@ struct CrewEnsemble {
     private(set) var yawn = 0.0, sip = 0.0, toast = 0.0, nest = 0.0, salute = 0.0
     private(set) var dx = 0.0, dy = 0.0, r = 0.0, kx = 1.0, ky = 1.0
 
-    init(frame: CrewFrame, pen: CrewPen) {
+    init(frame: CrewFrame, pen: CrewPen, ascentBeat: Double? = nil) {
         self.frame = frame
         c = pen
         q = frame.q
@@ -62,11 +62,11 @@ struct CrewEnsemble {
 
         // The input clock has already applied both the scene tempo and the gesture's rate.
         let raw = Self.tau * (frame.phase / 6).truncatingRemainder(dividingBy: 1)
-        theta = raw + [0.035, 0, 0.045, 0.112, 0.16, 0.063][id] * sin(raw * 2)
-        breath = scene == 5 ? 0.84 * sin(theta) + 0.16 * sin(2 * theta - 0.6) : sin(theta * (moa ? 1 : 2))
+        theta = ascentBeat != nil ? raw : raw + [0.035, 0, 0.045, 0.112, 0.16, 0.063][id] * sin(raw * 2)
+        breath = ascentBeat != nil ? sin(theta) : scene == 5 ? 0.84 * sin(theta) + 0.16 * sin(2 * theta - 0.6) : sin(theta * (moa ? 1 : 2))
         pulse = sin(3 * theta)
         let rhythm = theta * (frame.kind == .zip ? (training ? 9 : 7) : (training ? 7 : 5))
-        step = rhythm + 0.075 * sin(2 * rhythm - 0.48)
+        step = ascentBeat ?? (rhythm + 0.075 * sin(2 * rhythm - 0.48))
         swing = sin(step)
         cycle = theta * (training ? 9 : 5)
         let lift = (1 - cos(cycle)) / 2
