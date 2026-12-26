@@ -178,7 +178,8 @@ private struct DawnGoalChart: View {
                 if let kind {
                     TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || !active)) { _ in
                         let time = start.duration(to: .now) / .seconds(1)
-                        CompanionFigure(kind: kind, pose: goal.pose, seconds: reduceMotion ? 1.1 : time)
+                        let speed = CrewScene(kind: kind, level: 1, pose: goal.pose).speed
+                        CompanionFigure(kind: kind, pose: goal.pose, seconds: reduceMotion ? 1.1 : time * speed)
                             .frame(width: 100).offset(y: type <= .large ? -26 : 0)
                             .padding(.trailing, 24)
                     }

@@ -20,10 +20,7 @@ struct CompanionFigure: View {
 
     var body: some View {
         Canvas { context, size in
-            context.translateBy(x: size.width / 2, y: size.height / 2)
-            let scale = min(size.width / 160, size.height / 144)
-            context.scaleBy(x: scale, y: scale)
-            CompanionDrawing(kind: kind, level: level, pose: pose, seconds: seconds).paint(context)
+            CrewFrame.sample(kind, level, pose, seconds).draw(context, size: size)
         }
         .aspectRatio(160.0 / 144, contentMode: .fit)
         .accessibilityHidden(true)
@@ -37,7 +34,7 @@ struct CompanionDrawing {
     let pose: CompanionPose
     let t: Double
     let panorama: Bool
-    static let levels = [1, 5, 10, 20, 30]
+    static let levels = CrewFrame.stages
     let ink = DirectionColor.carbon
     let paper = DirectionColor.pure
     let lime = DirectionColor.volt

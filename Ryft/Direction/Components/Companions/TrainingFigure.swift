@@ -67,7 +67,8 @@ struct TrainingFigureFrame: View {
             if classic {
                 let flight = drawing.run ? pow(cos(2 * drawing.step), 2) * 0.2 : drawing.jump
                 context.fill(drawing.oval(0, 0, 38 - 9 * flight, 3.2), with: .color(DirectionColor.carbon.opacity(0.25 - 0.1 * flight)))
-                drawing.paint(context)
+                let speed = CrewScene(kind: kind, level: level, pose: scene).speed
+                CrewFrame.sample(kind, level, scene, phase * speed).drawGrounded(context)
             } else {
                 drawing.paintActivity(context, pose: pose, seconds: seconds, activity: activity, breath: breath)
             }

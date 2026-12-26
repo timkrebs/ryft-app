@@ -80,8 +80,11 @@ struct HealthLakeTests {
                     let figure = try render(HealthLakeFrame.figure(actor, seconds: seconds))
                     #expect(try clearMargins(figure), "\(kind) · \(level) · \(seconds)")
                     if seconds == 6 {
+                        // The six-second drawing clock runs at a different speed for each review scene.
+                        let speed = CrewScene(kind: kind, level: level, pose: .review).speed
+                        let loopEnd = try render(HealthLakeFrame.figure(actor, seconds: 6 / speed))
                         let start = try render(HealthLakeFrame.figure(actor, seconds: 0))
-                        #expect(figure.pngData() == start.pngData())
+                        #expect(loopEnd.pngData() == start.pngData())
                     }
                     if seconds != 6, FileManager.default.fileExists(atPath: folder.path) {
                         images.append(try render(HealthLakeFrame(actor: actor, seconds: seconds)))

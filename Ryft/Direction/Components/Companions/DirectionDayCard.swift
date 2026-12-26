@@ -105,7 +105,7 @@ struct DirectionDayCard: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(String(DirectionDetailFormat.text("companion_profile", locale: locale) + ", " + kind.name)))
                     .accessibilityIdentifier("companion.details")
-                    .position(x: box.midX, y: box.midY)
+                        .position(x: box.midX, y: box.midY)
                 }
             }
         }
@@ -156,15 +156,10 @@ struct DirectionDayCard: View {
                 let seconds: Double = running ? CompanionDayTime.seconds : 0
                 ZStack(alignment: .topLeading) {
                     DirectionDayLandscape(palette: palette, seconds: seconds, quiet: !running)
-                    ZStack {
-                        CompanionPanoramaFigure(kind: kind, level: level, pose: pose, seconds: seconds)
-                            .id(pose)
-                            .transition(.opacity)
-                    }
-                    .offset(y: reactionOffset(tick.date))
-                    .animation(reduceMotion ? nil : (running ? DirectionMotion.stateSwap : nil), value: pose)
-                    .frame(width: box.width, height: box.height)
-                    .position(x: box.midX, y: box.midY)
+                    CrewMotionView(kind: kind, level: level, pose: pose, visible: running, quiet: !running, panorama: true)
+                        .frame(width: box.width, height: box.height)
+                        .offset(y: reactionOffset(tick.date))
+                        .position(x: box.midX, y: box.midY)
                 }
             }
         }

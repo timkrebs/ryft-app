@@ -167,7 +167,8 @@ struct FuelOrchard: View {
                     }
                     #if DEBUG
                     if illustrated, let kind = sample?.wrappedValue.kind {
-                        CompanionPanoramaFigure(kind: kind, level: day.previewLevel ?? sample?.wrappedValue.level ?? 1, pose: .water, seconds: seconds)
+                        CrewMotionView(kind: kind, level: day.previewLevel ?? sample?.wrappedValue.level ?? 1,
+                                       pose: .water, visible: !offscreen, quiet: reduceMotion, panorama: true)
                             .frame(width: 122 * scale, height: 112 * scale)
                             .position(x: proxy.size.width * 274 / 350, y: proxy.size.height * 145 / 160 - 42 * scale)
                     }

@@ -127,6 +127,17 @@ struct DirectionComingSoonTests {
                 for index in indices { allowed.insert("\(prefix)_\(index)") }
             }
         }
+        // Pli uses named gestures. The five other characters have ten numbered gestures each.
+        var numberedGestures = Set<String>()
+        for kind in CompanionKind.allCases where kind != .pli {
+            for pose in CompanionPose.allCases {
+                for gesture in CrewScene(kind: kind, level: 12, pose: pose).gestures {
+                    numberedGestures.insert("crew_gesture_" + gesture.key)
+                }
+            }
+        }
+        #expect(numberedGestures.count == 50)
+        allowed.formUnion(numberedGestures)
         let keys = try DirectionStringTableTests.catalogStrings().keys
         let digitKeys = Set(keys.filter { $0.contains(where: \.isNumber) })
         #expect(digitKeys == allowed, "Unexpected numeric keys: \(digitKeys.subtracting(allowed).sorted())")

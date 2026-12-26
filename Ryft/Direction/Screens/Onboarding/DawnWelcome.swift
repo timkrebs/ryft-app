@@ -35,6 +35,8 @@ struct DawnRotation: Equatable {
 }
 
 extension CompanionKind {
+    var dawnSpeed: Double { CrewScene(kind: self, level: 1, pose: dawnPose).speed }
+
     var dawnPose: CompanionPose {
         switch self {
         case .zip: .movement
@@ -193,10 +195,11 @@ struct DawnWelcome: View {
         let arriving = reduceMotion ? 1 : 1 - pow(max(0, 1 - elapsed / 0.46), 3)
         return ZStack {
             if let previous, elapsed < 0.28, !reduceMotion {
-                CompanionFigure(kind: previous, pose: previous.dawnPose, seconds: seconds)
+                CompanionFigure(kind: previous, pose: previous.dawnPose, seconds: max(0, seconds - elapsed) * previous.dawnSpeed)
                     .offset(x: -54 * elapsed / 0.28).opacity(1 - elapsed / 0.28)
             }
-            CompanionFigure(kind: rotation.current, pose: rotation.current.dawnPose, seconds: reduceMotion ? 1.1 : seconds)
+            CompanionFigure(kind: rotation.current, pose: rotation.current.dawnPose,
+                            seconds: reduceMotion ? 1.1 : seconds * rotation.current.dawnSpeed)
                 .offset(x: 58 * (1 - arriving)).opacity(arriving)
         }
     }

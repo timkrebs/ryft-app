@@ -89,7 +89,9 @@ struct DawnLessonScene: View {
                 if let kind {
                     let size = height * (exercise == nil ? (level == 1 ? 0.72 : 0.88) : 0.98)
                     let still = exercise?.level == 10
-                    CompanionPanoramaFigure(kind: kind, level: level, pose: pose(kind), seconds: still ? 1.3 : time)
+                    let scene = CrewScene(kind: kind, level: level, pose: pose(kind))
+                    CompanionPanoramaFigure(kind: kind, level: level, pose: scene.pose,
+                                            seconds: (still || reduceMotion) ? 1.3 : time * scene.speed)
                         .frame(width: size, height: size * 112 / 122)
                         .scaleEffect(exercise?.scale ?? 1)
                         .opacity(exercise?.opacity ?? 1)

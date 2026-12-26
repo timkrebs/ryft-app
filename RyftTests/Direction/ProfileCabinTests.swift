@@ -125,7 +125,9 @@ struct ProfileCabinTests {
                     #expect(try clearMargins(image), "\(kind) · \(level) · \(seconds)")
                     if seconds == 6 {
                         let first = try render(ProfileCabinFigure(kind: kind, level: level, seconds: 0))
-                        #expect(first.pngData() == image.pngData())
+                        let speed = CrewScene(kind: kind, level: level, pose: .review).speed
+                        let end = try render(ProfileCabinFigure(kind: kind, level: level, seconds: 6 / speed))
+                        #expect(first.pngData() == end.pngData())
                     } else if FileManager.default.fileExists(atPath: folder.path) {
                         let scene = ProfileCabinScene(phase: ProfileCabinPhase(seconds: seconds, quiet: false))
                         images.append(try render(scene.overlay { figure }))

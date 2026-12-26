@@ -9079,6 +9079,422 @@
     "pantry_manual": {
       "en": "Use the separate example",
       "de": "Separates Beispiel verwenden"
+    },
+    "crew_studio": {
+      "en": "Motion studio",
+      "de": "Bewegungsstudio"
+    },
+    "crew_original": {
+      "en": "Original jumping jack · no gestures",
+      "de": "Original-Hampelmann · ohne Gesten"
+    },
+    "crew_restart": {
+      "en": "Restart",
+      "de": "Neustart"
+    },
+    "crew_auto": {
+      "en": "Spontaneous gestures",
+      "de": "Spontane Gesten"
+    },
+    "crew_half": {
+      "en": "Half speed",
+      "de": "Halbes Tempo"
+    },
+    "crew_time": {
+      "en": "Loop time",
+      "de": "Schleifenzeit"
+    },
+    "crew_description": {
+      "en": "%1$@ · Level %2$lld · %3$@",
+      "de": "%1$@ · Level %2$lld · %3$@"
+    },
+    "crew_scene": {
+      "en": "Activity",
+      "de": "Aktivität"
+    },
+    "crew_still": {
+      "en": "Still pose",
+      "de": "Ruhebild"
+    },
+    "crew_seconds": {
+      "en": "%.2f s",
+      "de": "%.2f s"
+    },
+    "crew_scene_zip_morning": {
+      "en": "Morning",
+      "de": "Morgen"
+    },
+    "crew_gesture_g000": {
+      "en": "Look around",
+      "de": "Ausschau halten"
+    },
+    "crew_gesture_g001": {
+      "en": "Tap foot",
+      "de": "Fuß wippen"
+    },
+    "crew_scene_zip_movement": {
+      "en": "Take off",
+      "de": "Antritt"
+    },
+    "crew_gesture_g010": {
+      "en": "Look around",
+      "de": "Ausschau halten"
+    },
+    "crew_gesture_g011": {
+      "en": "Speed up",
+      "de": "Tempo anziehen"
+    },
+    "crew_scene_zip_water": {
+      "en": "Water break",
+      "de": "Trinkpause"
+    },
+    "crew_gesture_g020": {
+      "en": "Look around",
+      "de": "Ausschau halten"
+    },
+    "crew_gesture_g021": {
+      "en": "Tap foot",
+      "de": "Fuß wippen"
+    },
+    "crew_scene_zip_training": {
+      "en": "Sprint",
+      "de": "Sprint"
+    },
+    "crew_gesture_g030": {
+      "en": "Look around",
+      "de": "Ausschau halten"
+    },
+    "crew_gesture_g031": {
+      "en": "Speed up",
+      "de": "Tempo anziehen"
+    },
+    "crew_scene_zip_review": {
+      "en": "Route map",
+      "de": "Streckenkarte"
+    },
+    "crew_gesture_g040": {
+      "en": "Check route",
+      "de": "Route prüfen"
+    },
+    "crew_scene_zip_night": {
+      "en": "Sleep",
+      "de": "Nachtruhe"
+    },
+    "crew_gesture_g050": {
+      "en": "Dream sprint",
+      "de": "Traumsprint"
+    },
+    "crew_scene_pli_morning": {
+      "en": "Morning",
+      "de": "Morgen"
+    },
+    "crew_gesture_look": {
+      "en": "Curious look",
+      "de": "Neugierig schauen"
+    },
+    "crew_gesture_stretch": {
+      "en": "Stretch",
+      "de": "Strecken"
+    },
+    "crew_scene_pli_movement": {
+      "en": "Jumping jack",
+      "de": "Hampelmann"
+    },
+    "crew_scene_pli_water": {
+      "en": "Water break",
+      "de": "Trinkpause"
+    },
+    "crew_gesture_wink": {
+      "en": "Wink",
+      "de": "Zuzwinkern"
+    },
+    "crew_scene_pli_training": {
+      "en": "Jog",
+      "de": "Joggen"
+    },
+    "crew_gesture_band": {
+      "en": "Adjust headband",
+      "de": "Stirnband richten"
+    },
+    "crew_gesture_air": {
+      "en": "Take a breath",
+      "de": "Durchatmen"
+    },
+    "crew_scene_pli_review": {
+      "en": "Journal",
+      "de": "Tagebuch"
+    },
+    "crew_gesture_think": {
+      "en": "Think",
+      "de": "Nachdenken"
+    },
+    "crew_scene_pli_night": {
+      "en": "Sleep",
+      "de": "Nachtruhe"
+    },
+    "crew_gesture_nest": {
+      "en": "Snuggle up",
+      "de": "Einkuscheln"
+    },
+    "crew_gesture_dream": {
+      "en": "Dream",
+      "de": "Träumen"
+    },
+    "crew_scene_loop_morning": {
+      "en": "Morning",
+      "de": "Morgen"
+    },
+    "crew_gesture_g200": {
+      "en": "Sway to the beat",
+      "de": "Im Takt wippen"
+    },
+    "crew_gesture_g201": {
+      "en": "Tap the beat",
+      "de": "Takt klopfen"
+    },
+    "crew_scene_loop_movement": {
+      "en": "Steady run",
+      "de": "Dauerlauf"
+    },
+    "crew_gesture_g210": {
+      "en": "Sway to the beat",
+      "de": "Im Takt wippen"
+    },
+    "crew_gesture_g211": {
+      "en": "Tap the beat",
+      "de": "Takt klopfen"
+    },
+    "crew_scene_loop_water": {
+      "en": "Water break",
+      "de": "Trinkpause"
+    },
+    "crew_gesture_g220": {
+      "en": "Sway to the beat",
+      "de": "Im Takt wippen"
+    },
+    "crew_gesture_g221": {
+      "en": "Tap the beat",
+      "de": "Takt klopfen"
+    },
+    "crew_scene_loop_training": {
+      "en": "Jump rope",
+      "de": "Seilspringen"
+    },
+    "crew_gesture_g230": {
+      "en": "Sway to the beat",
+      "de": "Im Takt wippen"
+    },
+    "crew_gesture_g231": {
+      "en": "Swing rope",
+      "de": "Seil schwingen"
+    },
+    "crew_scene_loop_review": {
+      "en": "Stopwatch",
+      "de": "Stoppuhr"
+    },
+    "crew_gesture_g240": {
+      "en": "Double tap",
+      "de": "Doppeltippen"
+    },
+    "crew_scene_loop_night": {
+      "en": "Sleep",
+      "de": "Nachtruhe"
+    },
+    "crew_gesture_g250": {
+      "en": "Bubble dream",
+      "de": "Blasentraum"
+    },
+    "crew_scene_bloc_morning": {
+      "en": "Morning",
+      "de": "Morgen"
+    },
+    "crew_gesture_g300": {
+      "en": "Tap chest",
+      "de": "Brust klopfen"
+    },
+    "crew_gesture_g301": {
+      "en": "Flex biceps",
+      "de": "Bizeps zeigen"
+    },
+    "crew_scene_bloc_movement": {
+      "en": "Squat",
+      "de": "Kniebeuge"
+    },
+    "crew_gesture_g310": {
+      "en": "Tap chest",
+      "de": "Brust klopfen"
+    },
+    "crew_gesture_g311": {
+      "en": "Flex biceps",
+      "de": "Bizeps zeigen"
+    },
+    "crew_scene_bloc_water": {
+      "en": "Water break",
+      "de": "Trinkpause"
+    },
+    "crew_gesture_g320": {
+      "en": "Tap chest",
+      "de": "Brust klopfen"
+    },
+    "crew_gesture_g321": {
+      "en": "Flex biceps",
+      "de": "Bizeps zeigen"
+    },
+    "crew_scene_bloc_training": {
+      "en": "Dumbbell",
+      "de": "Kurzhantel"
+    },
+    "crew_gesture_g330": {
+      "en": "Tap chest",
+      "de": "Brust klopfen"
+    },
+    "crew_gesture_g331": {
+      "en": "Flex biceps",
+      "de": "Bizeps zeigen"
+    },
+    "crew_scene_bloc_review": {
+      "en": "Checklist",
+      "de": "Checkliste"
+    },
+    "crew_gesture_g340": {
+      "en": "Check off",
+      "de": "Abhaken"
+    },
+    "crew_scene_bloc_night": {
+      "en": "Sleep",
+      "de": "Nachtruhe"
+    },
+    "crew_gesture_g350": {
+      "en": "Snore",
+      "de": "Schnarchen"
+    },
+    "crew_scene_moa_morning": {
+      "en": "Morning tea",
+      "de": "Morgentee"
+    },
+    "crew_gesture_g400": {
+      "en": "Pause",
+      "de": "Innehalten"
+    },
+    "crew_gesture_g401": {
+      "en": "Greet the stars",
+      "de": "Sterne begrüßen"
+    },
+    "crew_scene_moa_movement": {
+      "en": "Side stretch",
+      "de": "Seitdehnung"
+    },
+    "crew_gesture_g410": {
+      "en": "Pause",
+      "de": "Innehalten"
+    },
+    "crew_gesture_g411": {
+      "en": "Greet the stars",
+      "de": "Sterne begrüßen"
+    },
+    "crew_scene_moa_water": {
+      "en": "Water break",
+      "de": "Trinkpause"
+    },
+    "crew_gesture_g420": {
+      "en": "Pause",
+      "de": "Innehalten"
+    },
+    "crew_gesture_g421": {
+      "en": "Greet the stars",
+      "de": "Sterne begrüßen"
+    },
+    "crew_scene_moa_training": {
+      "en": "Breathing break",
+      "de": "Atempause"
+    },
+    "crew_gesture_g430": {
+      "en": "Pause",
+      "de": "Innehalten"
+    },
+    "crew_gesture_g431": {
+      "en": "Greet the stars",
+      "de": "Sterne begrüßen"
+    },
+    "crew_scene_moa_review": {
+      "en": "Evening ritual",
+      "de": "Abendritual"
+    },
+    "crew_gesture_g440": {
+      "en": "Lift the moon",
+      "de": "Mond anheben"
+    },
+    "crew_scene_moa_night": {
+      "en": "Sleep",
+      "de": "Nachtruhe"
+    },
+    "crew_gesture_g450": {
+      "en": "Float",
+      "de": "Schweben"
+    },
+    "crew_scene_pip_morning": {
+      "en": "Morning",
+      "de": "Morgen"
+    },
+    "crew_gesture_g500": {
+      "en": "Wave and wink",
+      "de": "Winken & zwinkern"
+    },
+    "crew_gesture_g501": {
+      "en": "Juggle a star",
+      "de": "Stern jonglieren"
+    },
+    "crew_scene_pip_movement": {
+      "en": "Star jump",
+      "de": "Sternsprung"
+    },
+    "crew_gesture_g510": {
+      "en": "Wave and wink",
+      "de": "Winken & zwinkern"
+    },
+    "crew_gesture_g511": {
+      "en": "Juggle a star",
+      "de": "Stern jonglieren"
+    },
+    "crew_scene_pip_water": {
+      "en": "Water break",
+      "de": "Trinkpause"
+    },
+    "crew_gesture_g520": {
+      "en": "Wave and wink",
+      "de": "Winken & zwinkern"
+    },
+    "crew_gesture_g521": {
+      "en": "Juggle a star",
+      "de": "Stern jonglieren"
+    },
+    "crew_scene_pip_training": {
+      "en": "Victory jump",
+      "de": "Jubelsprung"
+    },
+    "crew_gesture_g530": {
+      "en": "Wave and wink",
+      "de": "Winken & zwinkern"
+    },
+    "crew_gesture_g531": {
+      "en": "Juggle a star",
+      "de": "Stern jonglieren"
+    },
+    "crew_scene_pip_review": {
+      "en": "Achievement star",
+      "de": "Erfolgsstern"
+    },
+    "crew_gesture_g540": {
+      "en": "Celebrate a star",
+      "de": "Stern feiern"
+    },
+    "crew_scene_pip_night": {
+      "en": "Sleep",
+      "de": "Nachtruhe"
+    },
+    "crew_gesture_g550": {
+      "en": "Shooting star",
+      "de": "Sternschnuppe"
     }
   }
 }

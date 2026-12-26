@@ -127,6 +127,8 @@ struct AppLaunchRoot: View {
                                 companion: ProcessInfo.processInfo.arguments.contains("-SyncNewValues") ? .pli : nil)
             } else if ProcessInfo.processInfo.arguments.contains("-SyncPulseStudio") {
                 SyncPulseStudio()
+            } else if ProcessInfo.processInfo.arguments.contains("-DirectionCrewStudio") {
+                CrewMotionStudio().directionPresented()
             } else if DirectionSwitch.requestsFixtures(ProcessInfo.processInfo.arguments) {
                 DirectionRoot()
                     .environment(\.directionOnboardingRecordingAvailable, DirectionLiveMilestone.fixtureRecordingAvailable(flags: flags))

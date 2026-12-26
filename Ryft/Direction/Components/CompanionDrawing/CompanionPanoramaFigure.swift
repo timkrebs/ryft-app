@@ -13,7 +13,7 @@ struct CompanionPanoramaFigure: View {
             context.translateBy(x: size.width / 2, y: size.height - 14 * scale)
             context.scaleBy(x: scale * 122 / 160, y: scale * 122 / 160)
             let phase = seconds.isFinite ? max(0, seconds) : 0
-            CompanionDrawing(kind: kind, level: level, pose: pose, seconds: phase, panorama: true).paint(context)
+            CrewFrame.sample(kind, level, pose, phase).drawGrounded(context)
         }
         .accessibilityHidden(true)
     }
