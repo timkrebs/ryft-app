@@ -317,7 +317,10 @@ private struct DirectionLiveShell: View {
             }
         let hosted = content.modifier(TrailHost(presentation: trail, today: showsToday && !state.showsProfile,
                                                 retry: syncHeader.canRetry ? syncHeader.retry : nil))
-        return appPresentations(hosted)
+        let reviewed = hosted.modifier(DirectionLiveFirstReview(trail: trail?.model, firstName: profileInput.data.firstName,
+                                                                 today: showsToday && !state.showsProfile, hasTracker: hasTracker,
+                                                                 checkSource: { showProfile(true) }))
+        return appPresentations(reviewed)
             #if DEBUG
             .environment(\.companionSample, owner.demo && ProcessInfo.processInfo.arguments.contains("-RyftCompanions") ? $demoCompanion : nil)
             .preference(key: TrainingDemoChoice.self, value: owner.demo && ProcessInfo.processInfo.arguments.contains("-RyftCompanions")

@@ -111,7 +111,14 @@ struct AppLaunchRoot: View {
                 .accessibilityHidden(true)
         } else if flags.designDirectionLatched {
             #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-TrailReplay") {
+            if ProcessInfo.processInfo.arguments.contains("-ReviewCast") {
+                ReviewCast()
+            } else if ProcessInfo.processInfo.arguments.contains("-ReviewJourney") {
+                ReviewJourney(data: .fixture())
+            } else if ProcessInfo.processInfo.arguments.contains("-ReviewStudio") {
+                ReviewStudio(data: .fixture(partial: ProcessInfo.processInfo.arguments.contains("-ReviewPartial")),
+                             simulateError: ProcessInfo.processInfo.arguments.contains("-ReviewError"))
+            } else if ProcessInfo.processInfo.arguments.contains("-TrailReplay") {
                 TrailReplay(interrupt: ProcessInfo.processInfo.arguments.contains("-TrailInterrupt"))
             } else if ProcessInfo.processInfo.arguments.contains("-TrailStudio") {
                 TrailStudio(controls: !ProcessInfo.processInfo.arguments.contains("-TrailStill"))

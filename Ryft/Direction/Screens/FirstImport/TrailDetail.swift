@@ -5,6 +5,7 @@ struct TrailDetail: View {
     var sample: Double?
     var home: () -> Void = {}
     var retry: (() -> Void)?
+    @Environment(\.reviewLink) private var review
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var size
     @ScaledMetric(relativeTo: .caption2) private var stepSize: CGFloat = 20
@@ -85,9 +86,18 @@ struct TrailDetail: View {
                         .background(DirectionColor.trailLime, in: RoundedRectangle(cornerRadius: 18))
                 }.accessibilityIdentifier("trail.retry")
             }
+            if model.complete, let review {
+                Button {
+                    home()
+                    review.present()
+                } label: {
+                    copy("recap_open").frame(maxWidth: .infinity, minHeight: 51)
+                        .background(DirectionColor.trailLime, in: RoundedRectangle(cornerRadius: 18))
+                }.accessibilityIdentifier("review.open")
+            }
             Button(action: home) {
-                copy(model.complete ? "trail_finish" : "trail_continue").frame(maxWidth: .infinity, minHeight: 51)
-                    .background(model.warning && retry != nil ? DirectionColor.pure : DirectionColor.trailLime,
+                copy(model.complete && review == nil ? "trail_finish" : "trail_continue").frame(maxWidth: .infinity, minHeight: 51)
+                    .background((model.warning && retry != nil) || (model.complete && review != nil) ? DirectionColor.pure : DirectionColor.trailLime,
                                 in: RoundedRectangle(cornerRadius: 18))
             }.accessibilityIdentifier(model.complete ? "trail.finish" : "trail.today")
             if !size.isAccessibilitySize && !model.warning {

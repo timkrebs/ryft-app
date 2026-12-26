@@ -65,7 +65,7 @@ struct TrailPanorama: View {
         }
     }
 
-    private static var landscape: some View {
+    static var landscape: some View {
         Canvas { context, size in
             context.scaleBy(x: size.width / 356, y: size.height / 185)
             context.translateBy(x: -17, y: -185)
