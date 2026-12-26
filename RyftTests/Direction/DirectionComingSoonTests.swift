@@ -94,6 +94,22 @@ struct DirectionComingSoonTests {
                 allowed.insert("companion_detail_\(companion)_\(stage)")
             }
         }
+        // Closed sets of reviewed control indices. These identify choices, never measurements.
+        for (prefixes, indices) in [
+            (["race_header", "race_next", "summit_chip", "summit_next", "summit_plan_proposal"], Array(0 ... 5)),
+            (["race_step", "race_talk_prompt"], Array(0 ... 3)),
+            (["race_talk_chip"], Array(0 ... 8)),
+            (["race_talk_day", "race_week_day", "race_week_full", "summit_plan_day"], Array(0 ... 6)),
+            (["race_talk_exp", "race_week_exp", "race_week_distance", "summit_plan_aim", "summit_plan_body",
+              "summit_plan_distance", "summit_plan_goal", "summit_plan_next", "summit_plan_race", "summit_plan_title"], Array(0 ... 2)),
+            (["race_week_date"], [1, 2, 3]),
+            (["summit_plan_logged"], [1, 3, 6]),
+            (["summit_plan_phase"], Array(1 ... 8))
+        ] {
+            for prefix in prefixes {
+                for index in indices { allowed.insert("\(prefix)_\(index)") }
+            }
+        }
         let keys = try DirectionStringTableTests.catalogStrings().keys
         let digitKeys = Set(keys.filter { $0.contains(where: \.isNumber) })
         #expect(digitKeys == allowed, "Unexpected numeric keys: \(digitKeys.subtracting(allowed).sorted())")

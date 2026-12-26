@@ -5983,6 +5983,2070 @@
     "direct_hrv_week": {
       "en": "RMSSD · %lld readings in 7 days",
       "de": "RMSSD · %lld Messwerte in 7 Tagen"
+    },
+    "summit_plan_goal_0": {
+      "en": "5 km in under 25 min",
+      "de": "5 km unter 25 Min."
+    },
+    "summit_plan_goal_1": {
+      "en": "10 km in under 50 min",
+      "de": "10 km unter 50 Min."
+    },
+    "summit_plan_goal_2": {
+      "en": "Half marathon in under 2 hours",
+      "de": "Halbmarathon unter 2 Std."
+    },
+    "summit_plan_distance_0": {
+      "en": "5 km",
+      "de": "5 km"
+    },
+    "summit_plan_distance_1": {
+      "en": "10 km",
+      "de": "10 km"
+    },
+    "summit_plan_distance_2": {
+      "en": "Half marathon",
+      "de": "Halbmarathon"
+    },
+    "summit_plan_aim_0": {
+      "en": "Under 25 min",
+      "de": "unter 25 Min."
+    },
+    "summit_plan_aim_1": {
+      "en": "Under 50 min",
+      "de": "unter 50 Min."
+    },
+    "summit_plan_aim_2": {
+      "en": "Under 2 hours",
+      "de": "unter 2 Std."
+    },
+    "summit_plan_race_0": {
+      "en": "5 km race",
+      "de": "5 km · Wettkampf"
+    },
+    "summit_plan_race_1": {
+      "en": "10 km race",
+      "de": "10 km · Wettkampf"
+    },
+    "summit_plan_race_2": {
+      "en": "Half marathon · Race",
+      "de": "Halbmarathon · Wettkampf"
+    },
+    "summit_plan_gap": {
+      "en": "No data",
+      "de": "Keine Daten"
+    },
+    "summit_plan_km": {
+      "en": "%d km",
+      "de": "%d km"
+    },
+    "summit_plan_percent": {
+      "en": "%d%%",
+      "de": "%d %%"
+    },
+    "summit_plan_time": {
+      "en": "%1$d h %2$02d min",
+      "de": "%1$d h %2$02d min"
+    },
+    "summit_plan_rest": {
+      "en": "Rest day",
+      "de": "Ruhetag"
+    },
+    "summit_plan_mobility": {
+      "en": "Mobility",
+      "de": "Mobilität"
+    },
+    "summit_plan_walk": {
+      "en": "Walk",
+      "de": "Spaziergang"
+    },
+    "summit_plan_easy": {
+      "en": "%d min easy",
+      "de": "%d Min. locker"
+    },
+    "summit_plan_intervals": {
+      "en": "%d min intervals",
+      "de": "%d Min. Intervalle"
+    },
+    "summit_plan_long": {
+      "en": "%d min long run",
+      "de": "%d Min. Dauerlauf"
+    },
+    "summit_plan_logged_1": {
+      "en": "%d km easy",
+      "de": "%d km locker"
+    },
+    "summit_plan_logged_3": {
+      "en": "%d km with pace changes",
+      "de": "%d km mit Tempowechsel"
+    },
+    "summit_plan_logged_6": {
+      "en": "%d km long run",
+      "de": "%d km Dauerlauf"
+    },
+    "summit_plan_weeks": {
+      "en": "Week %d of 8",
+      "de": "Woche %d von 8"
+    },
+    "summit_plan_week": {
+      "en": "Week %d",
+      "de": "Woche %d"
+    },
+    "summit_plan_all": {
+      "en": "All weeks",
+      "de": "Alle Wochen"
+    },
+    "summit_plan_map": {
+      "en": "Your race ↗",
+      "de": "Dein Wettkampf ↗"
+    },
+    "summit_plan_suggest": {
+      "en": "%@ suggests",
+      "de": "%@ schlägt vor"
+    },
+    "summit_plan_suggestion": {
+      "en": "Swap your easy run and intervals to keep all three runs in your plan.",
+      "de": "Tausche den lockeren Lauf und die Intervalle. So bleiben alle drei Läufe im Plan."
+    },
+    "summit_plan_changed": {
+      "en": "Your change",
+      "de": "Deine Änderung"
+    },
+    "summit_plan_edit": {
+      "en": "Edit change",
+      "de": "Änderung bearbeiten"
+    },
+    "summit_plan_swap": {
+      "en": "Review swap",
+      "de": "Tausch prüfen"
+    },
+    "summit_plan_restore": {
+      "en": "Restore original",
+      "de": "Original wiederherstellen"
+    },
+    "summit_plan_overview": {
+      "en": "Week 3 · %d/3",
+      "de": "Woche 3 · %d/3"
+    },
+    "summit_plan_title_0": {
+      "en": "All runs completed!",
+      "de": "Alle Läufe geschafft!"
+    },
+    "summit_plan_title_1": {
+      "en": "A short night.",
+      "de": "Eine kurze Nacht."
+    },
+    "summit_plan_title_2": {
+      "en": "Looking ahead.",
+      "de": "Blick nach vorn."
+    },
+    "summit_plan_body_0": {
+      "en": "You completed all three runs. You ran %1$d of your %2$d km on Sunday.",
+      "de": "Du hast alle drei Läufe geschafft. %1$d von %2$d km bist du am Sonntag gelaufen."
+    },
+    "summit_plan_body_1": {
+      "en": "You slept 6 h 38 min before your longest run. That’s 40 minutes less than your weekly average.",
+      "de": "Vor dem längsten Lauf hast du 6 h 38 geschlafen. Das sind 40 Minuten weniger als im Schnitt dieser Woche."
+    },
+    "summit_plan_body_2": {
+      "en": "Tuesday of week 5 has an easy %d-minute run. Short on time? You can shorten it to 20 minutes.",
+      "de": "Am Dienstag in Woche 5 sind %d lockere Minuten geplant. Hast du weniger Zeit, kannst du auf 20 Minuten kürzen."
+    },
+    "summit_plan_updated": {
+      "en": "Your Tuesday run in week 5 is now 20 minutes.",
+      "de": "Dein Lauf am Dienstag in Woche 5 ist jetzt auf 20 Minuten gekürzt."
+    },
+    "summit_plan_review": {
+      "en": "%@ · Weekly review",
+      "de": "%@ · Wochenrückblick"
+    },
+    "summit_plan_next_0": {
+      "en": "See sleep",
+      "de": "Schlaf ansehen"
+    },
+    "summit_plan_next_1": {
+      "en": "Next steps",
+      "de": "Nächste Schritte"
+    },
+    "summit_plan_next_2": {
+      "en": "Adjust week 5",
+      "de": "Woche 5 anpassen"
+    },
+    "summit_plan_show_fifth": {
+      "en": "View week 5",
+      "de": "Woche 5 ansehen"
+    },
+    "summit_plan_previous": {
+      "en": "Previous chapter",
+      "de": "Vorheriges Kapitel"
+    },
+    "summit_plan_distance": {
+      "en": "Distance",
+      "de": "Distanz"
+    },
+    "summit_plan_recovery": {
+      "en": "Recovery",
+      "de": "Erholung"
+    },
+    "summit_plan_sleep": {
+      "en": "Sleep",
+      "de": "Schlaf"
+    },
+    "summit_plan_runs": {
+      "en": "Runs",
+      "de": "Läufe"
+    },
+    "summit_plan_count": {
+      "en": "3 of 3",
+      "de": "3 von 3"
+    },
+    "summit_plan_average": {
+      "en": "Average %@",
+      "de": "Ø %@"
+    },
+    "summit_plan_history": {
+      "en": "Plan vs. actual",
+      "de": "Dein Soll-Ist-Vergleich"
+    },
+    "summit_plan_planned": {
+      "en": "Planned %d km",
+      "de": "Plan %d km"
+    },
+    "summit_plan_actual": {
+      "en": "Completed %d km",
+      "de": "Gelaufen %d km"
+    },
+    "summit_plan_pace": {
+      "en": "Target pace · under 5:00 min/km · Sample plan",
+      "de": "Zieltempo · unter 5:00 min/km · Beispielplan"
+    },
+    "summit_plan_halfpace": {
+      "en": "Target pace · about 5:42 min/km · Sample plan",
+      "de": "Zieltempo · rund 5:42 min/km · Beispielplan"
+    },
+    "summit_plan_previous_week": {
+      "en": "Previous week",
+      "de": "Vorherige Woche"
+    },
+    "summit_plan_next_week": {
+      "en": "Next week",
+      "de": "Nächste Woche"
+    },
+    "summit_plan_adjust": {
+      "en": "Adjust Tuesday",
+      "de": "Dienstag anpassen"
+    },
+    "summit_plan_goal_prompt": {
+      "en": "Which race are you preparing for? The sample plan covers eight weeks.",
+      "de": "Welchen Wettkampf möchtest du vorbereiten? Der Beispielplan umfasst acht Wochen."
+    },
+    "summit_plan_goal_note": {
+      "en": "Changing the goal replaces the sample plan and clears this conversation.",
+      "de": "Wenn du das Ziel wechselst, werden der Beispielplan und der Chat zurückgesetzt."
+    },
+    "summit_plan_goal_confirm": {
+      "en": "Use this goal",
+      "de": "Ziel übernehmen"
+    },
+    "summit_plan_unit_intervals": {
+      "en": "Warm up for 10 min, then %d × (3 min fast, 2 min easy). Cool down for 10 min.",
+      "de": "10 Min. einlaufen, dann %d × (3 Min. zügig, 2 Min. locker). 10 Min. auslaufen."
+    },
+    "summit_plan_unit_easy": {
+      "en": "Keep a conversational pace throughout.",
+      "de": "Plane die gesamte Einheit in deinem Gesprächstempo."
+    },
+    "summit_plan_unit_other": {
+      "en": "A day off running is planned.",
+      "de": "Eine Pause vom Laufen ist eingeplant."
+    },
+    "summit_plan_unit_race": {
+      "en": "This is your goal race.",
+      "de": "Heute steht dein Wettkampf an."
+    },
+    "summit_plan_unit_done": {
+      "en": "This run is complete. Changes to upcoming weeks leave it intact.",
+      "de": "Dieser Lauf ist abgeschlossen. Änderungen der nächsten Wochen lassen ihn unverändert."
+    },
+    "summit_plan_unit_back": {
+      "en": "View weekly plan",
+      "de": "Zum Wochenplan"
+    },
+    "summit_plan_current": {
+      "en": "Current plan",
+      "de": "Aktueller Plan"
+    },
+    "summit_plan_proposed": {
+      "en": "Proposed plan",
+      "de": "Vorschlag"
+    },
+    "summit_plan_proposal_0": {
+      "en": "Restore original",
+      "de": "Original wiederherstellen"
+    },
+    "summit_plan_proposal_1": {
+      "en": "Swap runs",
+      "de": "Läufe tauschen"
+    },
+    "summit_plan_proposal_2": {
+      "en": "Only 20 min",
+      "de": "Nur 20 Min."
+    },
+    "summit_plan_proposal_3": {
+      "en": "Rest on Tuesday",
+      "de": "Dienstag pausieren"
+    },
+    "summit_plan_proposal_4": {
+      "en": "Schedule 20 min",
+      "de": "20 Minuten einplanen"
+    },
+    "summit_plan_proposal_5": {
+      "en": "Restore original",
+      "de": "Original wiederherstellen"
+    },
+    "summit_plan_less": {
+      "en": "%d minutes less this week.",
+      "de": "Diese Woche %d Minuten weniger."
+    },
+    "summit_plan_more": {
+      "en": "%d minutes more this week.",
+      "de": "Diese Woche %d Minuten mehr."
+    },
+    "summit_plan_same": {
+      "en": "Total running time stays the same.",
+      "de": "Die gesamte Laufzeit bleibt gleich."
+    },
+    "summit_plan_missed": {
+      "en": "Tuesday’s run is dropped. Intervals stay in the plan on Thursday.",
+      "de": "Der Lauf am Dienstag entfällt. Die Intervalle bleiben am Donnerstag im Plan."
+    },
+    "summit_plan_confirm": {
+      "en": "Confirm change",
+      "de": "Änderung bestätigen"
+    },
+    "summit_plan_unchanged": {
+      "en": "View unchanged",
+      "de": "Unverändert ansehen"
+    },
+    "summit_plan_conflict": {
+      "en": "Your plan has changed. Review the current comparison.",
+      "de": "Dein Plan hat sich geändert. Prüfe den neuen Vergleich."
+    },
+    "summit_plan_refresh": {
+      "en": "Review again",
+      "de": "Erneut prüfen"
+    },
+    "summit_plan_saved": {
+      "en": "Week %d updated",
+      "de": "Woche %d aktualisiert"
+    },
+    "summit_plan_phase_1": {
+      "en": "Getting started",
+      "de": "Einstieg"
+    },
+    "summit_plan_phase_2": {
+      "en": "Build",
+      "de": "Aufbau"
+    },
+    "summit_plan_phase_3": {
+      "en": "Volume",
+      "de": "Umfang"
+    },
+    "summit_plan_phase_4": {
+      "en": "Recovery",
+      "de": "Entlastung"
+    },
+    "summit_plan_phase_5": {
+      "en": "Pace",
+      "de": "Tempo"
+    },
+    "summit_plan_phase_6": {
+      "en": "Endurance",
+      "de": "Ausdauer"
+    },
+    "summit_plan_phase_7": {
+      "en": "Fine-tuning",
+      "de": "Feinschliff"
+    },
+    "summit_plan_phase_8": {
+      "en": "Race",
+      "de": "Wettkampf"
+    },
+    "summit_plan_day_0": {
+      "en": "Mo",
+      "de": "Mo"
+    },
+    "summit_plan_day_1": {
+      "en": "Tu",
+      "de": "Di"
+    },
+    "summit_plan_day_2": {
+      "en": "We",
+      "de": "Mi"
+    },
+    "summit_plan_day_3": {
+      "en": "Th",
+      "de": "Do"
+    },
+    "summit_plan_day_4": {
+      "en": "Fr",
+      "de": "Fr"
+    },
+    "summit_plan_day_5": {
+      "en": "Sa",
+      "de": "Sa"
+    },
+    "summit_plan_day_6": {
+      "en": "Su",
+      "de": "So"
+    },
+    "summit_food_today": {
+      "en": "Today · Week 4",
+      "de": "Heute · Woche 4"
+    },
+    "summit_food_before": {
+      "en": "Before",
+      "de": "Vorher"
+    },
+    "summit_food_after": {
+      "en": "After",
+      "de": "Danach"
+    },
+    "summit_food_eve": {
+      "en": "Race eve",
+      "de": "Vorabend"
+    },
+    "summit_food_before_plant": {
+      "en": "Banana with toast",
+      "de": "Banane mit Toast"
+    },
+    "summit_food_before_regular": {
+      "en": "Toast with honey",
+      "de": "Toast mit Honig"
+    },
+    "summit_food_after_plant": {
+      "en": "Rice bowl with tofu",
+      "de": "Reisbowl mit Tofu"
+    },
+    "summit_food_after_regular": {
+      "en": "Salmon with rice",
+      "de": "Lachs mit Reis"
+    },
+    "summit_food_eve_plant": {
+      "en": "Pasta with lentils",
+      "de": "Pasta mit Linsen"
+    },
+    "summit_food_eve_regular": {
+      "en": "Pasta with chicken",
+      "de": "Pasta mit Hähnchen"
+    },
+    "summit_food_before_tip": {
+      "en": "Try this snack before a training run and see how it feels. Your goal is %@.",
+      "de": "Probiere den Snack vor einem Trainingslauf aus und schau, wie du ihn verträgst. Dein Ziel ist %@."
+    },
+    "summit_food_after_tip": {
+      "en": "For your plate after the run, I’d pair rice with salmon and broccoli. You can check the portions in the scan.",
+      "de": "Für den Teller nach dem Lauf kombiniere ich Reis, Lachs und Brokkoli. Die Portionsgröße kannst du im Scan selbst prüfen."
+    },
+    "summit_food_after_plant_tip": {
+      "en": "Try a rice bowl with tofu and broccoli after your run. The sample photo below stays the same.",
+      "de": "Nach dem Lauf kannst du Reis mit Tofu und Brokkoli kombinieren. Das Beispielfoto unten bleibt gleich."
+    },
+    "summit_food_eve_tip": {
+      "en": "For the night before the race, choose a dish you’ve already tried during training.",
+      "de": "Für den Abend vor dem Wettkampf würde ich ein Gericht vormerken, das du schon in der Vorbereitung ausprobiert hast."
+    },
+    "summit_food_rest_tip": {
+      "en": "Today is a rest day. Save this idea for your next run.",
+      "de": "Heute ist Ruhetag. Merk dir die Idee für deinen nächsten Lauftag."
+    },
+    "summit_food_plant": {
+      "en": "Show a plant-based idea",
+      "de": "Pflanzliche Idee zeigen"
+    },
+    "summit_food_regular": {
+      "en": "Show the original idea",
+      "de": "Ursprüngliche Idee zeigen"
+    },
+    "summit_food_plate": {
+      "en": "Your plate",
+      "de": "Dein Teller"
+    },
+    "summit_food_sample": {
+      "en": "Scan sample plate",
+      "de": "Beispielteller scannen"
+    },
+    "summit_food_photo": {
+      "en": "Salmon, rice and broccoli · Demo",
+      "de": "Lachs, Reis & Brokkoli · Demo"
+    },
+    "summit_food_camera": {
+      "en": "Sample photo · This preview simulates ingredient recognition and calorie estimates.",
+      "de": "Beispielfoto · Die Vorschau simuliert die Erkennung von Zutaten und Kalorien."
+    },
+    "summit_food_scan": {
+      "en": "Scan plate",
+      "de": "Teller scannen"
+    },
+    "summit_food_scanning": {
+      "en": "Recognizing ingredients …",
+      "de": "Zutaten werden erkannt …"
+    },
+    "summit_food_estimate": {
+      "en": "Estimated",
+      "de": "Geschätzt"
+    },
+    "summit_food_kcal": {
+      "en": "%lld kcal",
+      "de": "%lld kcal"
+    },
+    "summit_food_macros": {
+      "en": "%1$lld g protein · %2$lld g carbs · %3$lld g fat",
+      "de": "%1$lld g Protein · %2$lld g Kohlenhydrate · %3$lld g Fett"
+    },
+    "summit_food_grams": {
+      "en": "%lld g",
+      "de": "%lld g"
+    },
+    "summit_food_salmon": {
+      "en": "Salmon",
+      "de": "Lachs"
+    },
+    "summit_food_rice": {
+      "en": "Cooked rice",
+      "de": "Reis, gekocht"
+    },
+    "summit_food_broccoli": {
+      "en": "Broccoli",
+      "de": "Brokkoli"
+    },
+    "summit_food_plus": {
+      "en": "Add 10 g of %@",
+      "de": "%@ um 10 g erhöhen"
+    },
+    "summit_food_minus": {
+      "en": "Subtract 10 g of %@",
+      "de": "%@ um 10 g reduzieren"
+    },
+    "summit_food_remove": {
+      "en": "Remove %@",
+      "de": "%@ entfernen"
+    },
+    "summit_food_add": {
+      "en": "Add %@",
+      "de": "%@ hinzufügen"
+    },
+    "summit_food_check": {
+      "en": "Estimate for the sample plate. Check ingredients and portions before saving.",
+      "de": "Schätzung für den Beispielteller. Prüfe Zutaten und Portionen vor dem Speichern."
+    },
+    "summit_food_details": {
+      "en": "Meal and time",
+      "de": "Mahlzeit und Uhrzeit"
+    },
+    "summit_food_meal": {
+      "en": "Meal",
+      "de": "Mahlzeit"
+    },
+    "summit_food_time": {
+      "en": "Time",
+      "de": "Uhrzeit"
+    },
+    "summit_food_breakfast": {
+      "en": "Breakfast",
+      "de": "Frühstück"
+    },
+    "summit_food_lunch": {
+      "en": "Lunch",
+      "de": "Mittagessen"
+    },
+    "summit_food_dinner": {
+      "en": "Dinner",
+      "de": "Abendessen"
+    },
+    "summit_food_snack": {
+      "en": "Snack",
+      "de": "Snack"
+    },
+    "summit_food_empty": {
+      "en": "Add at least one ingredient to save.",
+      "de": "Füge zum Speichern mindestens eine Zutat hinzu."
+    },
+    "summit_food_save": {
+      "en": "Save meal",
+      "de": "Mahlzeit speichern"
+    },
+    "summit_food_update": {
+      "en": "Update entry",
+      "de": "Eintrag aktualisieren"
+    },
+    "summit_food_new": {
+      "en": "Scan again",
+      "de": "Neu scannen"
+    },
+    "summit_food_confirm": {
+      "en": "Discard changes and scan again",
+      "de": "Änderungen verwerfen und neu scannen"
+    },
+    "summit_food_keep": {
+      "en": "Keep editing",
+      "de": "Weiter bearbeiten"
+    },
+    "summit_food_saved": {
+      "en": "Your portion is in the demo diary. You can edit it at any time.",
+      "de": "Deine Portion ist im Demo-Tagebuch erfasst. Du kannst den Eintrag jederzeit korrigieren."
+    },
+    "summit_food_edit": {
+      "en": "Edit portion",
+      "de": "Portion ändern"
+    },
+    "summit_food_ask": {
+      "en": "Ask %@",
+      "de": "%@ fragen"
+    },
+    "summit_food_ask_saved": {
+      "en": "Ask %@ about this",
+      "de": "%@ dazu fragen"
+    },
+    "summit_food_context": {
+      "en": "Your sample meal is logged at about %1$lld kcal, %2$lld g protein and %3$lld g carbs.",
+      "de": "Dein Scan ist mit rund %1$lld kcal eingetragen. Er enthält etwa %2$lld g Protein und %3$lld g Kohlenhydrate."
+    },
+    "summit_food_idea_context": {
+      "en": "Meal idea for %1$@ · %2$@",
+      "de": "Essensidee für %1$@ · %2$@"
+    },
+    "summit_days": {
+      "en": "We|Th|Fr|Sa|Su|Mo|Today",
+      "de": "Mi|Do|Fr|Sa|So|Mo|Heute"
+    },
+    "summit_plus": {
+      "en": "PLUS",
+      "de": "PLUS"
+    },
+    "summit_demo": {
+      "en": "Local preview",
+      "de": "Lokale Vorschau"
+    },
+    "summit_vs": {
+      "en": "RYFT vs. Plus →",
+      "de": "RYFT vs. Plus →"
+    },
+    "summit_note": {
+      "en": "Coach note",
+      "de": "Coach-Notiz"
+    },
+    "summit_week": {
+      "en": "Review",
+      "de": "Rückblick"
+    },
+    "summit_plan": {
+      "en": "Training plan",
+      "de": "Trainingsplan"
+    },
+    "summit_why": {
+      "en": "Why? →",
+      "de": "Warum? →"
+    },
+    "summit_reason": {
+      "en": "Why today?",
+      "de": "Warum heute?"
+    },
+    "summit_coach": {
+      "en": "Coach",
+      "de": "Coach"
+    },
+    "summit_role": {
+      "en": "%@ · AI coach",
+      "de": "%@ · KI-Coach"
+    },
+    "summit_morning": {
+      "en": "Good morning, Tim.",
+      "de": "Guten Morgen, Tim."
+    },
+    "summit_easy": {
+      "en": "Take it easy today?",
+      "de": "Heute lieber locker?"
+    },
+    "summit_changed": {
+      "en": "Your plan has changed.",
+      "de": "Dein Plan ist angepasst."
+    },
+    "summit_pair": {
+      "en": "Tuesday · %1$@\nThursday · %2$@",
+      "de": "Dienstag · %1$@\nDonnerstag · %2$@"
+    },
+    "summit_advice": {
+      "en": "Your recovery has dropped 19 points since Sunday. For your goal of %1$@, try an easy %2$lld minutes today. The intervals can wait until Thursday.",
+      "de": "Seit Sonntag ist deine Erholung um 19 Punkte gesunken. Für dein Ziel %1$@ schlage ich heute %2$lld Minuten locker vor. Die Intervalle passen auch am Donnerstag."
+    },
+    "summit_view": {
+      "en": "See my plan",
+      "de": "Plan ansehen"
+    },
+    "summit_check": {
+      "en": "Review change",
+      "de": "Planänderung prüfen"
+    },
+    "summit_recovery": {
+      "en": "RECOVERY · 7 DAYS",
+      "de": "ERHOLUNG · 7 TAGE"
+    },
+    "summit_sleep": {
+      "en": "Last night · 6h 12m",
+      "de": "Letzte Nacht · 6 h 12"
+    },
+    "summit_drop": {
+      "en": "−19 since Sunday",
+      "de": "−19 seit So"
+    },
+    "summit_sample": {
+      "en": "Example",
+      "de": "Beispiel"
+    },
+    "summit_evidence": {
+      "en": "Recovery was 80%% on Sunday, 70%% on Monday and 61%% today. Last night you slept 6 h 12, 66 minutes less than the week 3 average of 7 h 18.",
+      "de": "Deine Erholung lag am Sonntag bei 80 %%, am Montag bei 70 %% und heute bei 61 %%. Letzte Nacht hast du 6 h 12 geschlafen, 66 Minuten weniger als im Schnitt der Woche 3 mit 7 h 18."
+    },
+    "summit_hint": {
+      "en": "This is a clue. How do you feel? Moving the intervals to Thursday keeps your planned running time the same.",
+      "de": "Das ist ein Anhaltspunkt. Wie fühlst du dich? Wenn du die Einheiten tauschst, bleibt deine geplante Laufzeit gleich."
+    },
+    "summit_pause": {
+      "en": "I’d like to rest",
+      "de": "Ich möchte pausieren"
+    },
+    "summit_figures": {
+      "en": "Your AI coach",
+      "de": "Dein KI-Coach"
+    },
+    "summit_text": {
+      "en": "Text only",
+      "de": "Nur Text"
+    },
+    "summit_ideas": {
+      "en": "Food for your run day",
+      "de": "Ernährung für deinen Lauftag"
+    },
+    "summit_tips": {
+      "en": "Before and after · Ideas from %@",
+      "de": "Vorher und nachher · Ideen von %@"
+    },
+    "summit_race": {
+      "en": "Your race plan",
+      "de": "Dein Wettkampfplan"
+    },
+    "summit_compare": {
+      "en": "Compare RYFT and Plus",
+      "de": "RYFT und Plus vergleichen"
+    },
+    "summit_ask": {
+      "en": "Ask %@",
+      "de": "%@ fragen"
+    },
+    "summit_scan": {
+      "en": "AI food scan",
+      "de": "KI-Food-Scan"
+    },
+    "summit_kcal": {
+      "en": "%lld kcal",
+      "de": "%lld kcal"
+    },
+    "summit_weeks": {
+      "en": "All weeks",
+      "de": "Alle Wochen"
+    },
+    "summit_goal": {
+      "en": "Your race",
+      "de": "Dein Wettkampf"
+    },
+    "summit_unit": {
+      "en": "Session",
+      "de": "Einheit"
+    },
+    "summit_review_food": {
+      "en": "Check portions",
+      "de": "Portionen prüfen"
+    },
+    "summit_saved": {
+      "en": "Meal saved",
+      "de": "Mahlzeit erfasst"
+    },
+    "summit_discard": {
+      "en": "Discard changes?",
+      "de": "Änderungen verwerfen?"
+    },
+    "summit_back": {
+      "en": "Back",
+      "de": "Zurück"
+    },
+    "summit_close": {
+      "en": "Close",
+      "de": "Schließen"
+    },
+    "summit_send": {
+      "en": "Send",
+      "de": "Senden"
+    },
+    "summit_intro": {
+      "en": "Tim, what would you like to adjust today?",
+      "de": "Tim, was möchtest du für heute anpassen?"
+    },
+    "summit_failure": {
+      "en": "Couldn’t load the reply.",
+      "de": "Antwort konnte nicht geladen werden."
+    },
+    "summit_retry": {
+      "en": "Try again",
+      "de": "Erneut versuchen"
+    },
+    "summit_twenty": {
+      "en": "Try 20 easy minutes on Tuesday. Thursday still has %lld minutes of intervals.",
+      "de": "Ich schlage für Dienstag 20 Minuten locker vor. Am Donnerstag bleiben %lld Minuten Intervalle."
+    },
+    "summit_meal": {
+      "en": "Your saved example meal has an estimated %lld kcal.",
+      "de": "Deine gespeicherte Beispielmahlzeit hat geschätzt %lld kcal."
+    },
+    "summit_rest": {
+      "en": "Rest on Tuesday and move the %lld minutes of intervals to Thursday. This drops the easy run.",
+      "de": "Pausiere Dienstag und verschiebe die %lld Minuten Intervalle auf Donnerstag. Der lockere Lauf entfällt."
+    },
+    "summit_target": {
+      "en": "Demo · Week 4 · %@",
+      "de": "Demo · Woche 4 · %@"
+    },
+    "summit_total": {
+      "en": "In week 3 you finished all three runs, covering %lld km.",
+      "de": "In Woche 3 hast du alle drei Läufe geschafft und %lld km zurückgelegt."
+    },
+    "summit_unknown": {
+      "en": "This example can explain your week, plan, meal or rest day.",
+      "de": "Dieses Beispiel kann dir deine Woche, deinen Plan, deine Mahlzeit oder deinen Ruhetag erklären."
+    },
+    "summit_chip_0": {
+      "en": "Why?",
+      "de": "Warum?"
+    },
+    "summit_chip_1": {
+      "en": "Only 20 min",
+      "de": "Nur 20 Min."
+    },
+    "summit_chip_2": {
+      "en": "Food",
+      "de": "Essen"
+    },
+    "summit_chip_3": {
+      "en": "Rest",
+      "de": "Pause"
+    },
+    "summit_chip_4": {
+      "en": "My plan",
+      "de": "Mein Plan"
+    },
+    "summit_chip_5": {
+      "en": "Week",
+      "de": "Woche"
+    },
+    "summit_next_0": {
+      "en": "Review swap",
+      "de": "Tausch prüfen"
+    },
+    "summit_next_1": {
+      "en": "Review 20 minutes",
+      "de": "20 Minuten prüfen"
+    },
+    "summit_next_2": {
+      "en": "View food",
+      "de": "Ernährung ansehen"
+    },
+    "summit_next_3": {
+      "en": "Review rest day",
+      "de": "Ruhetag prüfen"
+    },
+    "summit_next_4": {
+      "en": "See plan",
+      "de": "Plan ansehen"
+    },
+    "summit_next_5": {
+      "en": "Open review",
+      "de": "Rückblick öffnen"
+    },
+    "summit_offer_compare": {
+      "en": "RYFT or Plus?",
+      "de": "RYFT oder Plus?"
+    },
+    "summit_offer_included": {
+      "en": "What’s included?",
+      "de": "Was ist dabei?"
+    },
+    "summit_offer_intro": {
+      "en": "Your companion stays free. With Plus, they can also support you as an AI coach.",
+      "de": "Dein Begleiter bleibt kostenlos. Mit Plus kann er dich auch als KI-Coach unterstützen."
+    },
+    "summit_offer_intro_plain": {
+      "en": "Your daily stats stay free. Plus adds personalised coaching.",
+      "de": "Deine Tageswerte bleiben kostenlos. Plus ergänzt persönliches Coaching."
+    },
+    "summit_offer_features": {
+      "en": "Features",
+      "de": "Funktionen"
+    },
+    "summit_offer_brand": {
+      "en": "RYFT",
+      "de": "RYFT"
+    },
+    "summit_offer_plus": {
+      "en": "PLUS",
+      "de": "PLUS"
+    },
+    "summit_offer_free": {
+      "en": "Free",
+      "de": "Gratis"
+    },
+    "summit_offer_paid": {
+      "en": "Paid",
+      "de": "Bezahlt"
+    },
+    "summit_offer_shared": {
+      "en": "%1$@. Included with RYFT Free and Plus.",
+      "de": "%1$@. In RYFT Gratis und Plus enthalten."
+    },
+    "summit_offer_additional": {
+      "en": "%1$@. Not included with RYFT Free. Included with Plus.",
+      "de": "%1$@. In RYFT Gratis nicht enthalten. In Plus enthalten."
+    },
+    "summit_offer_daily": {
+      "en": "Daily stats & sleep",
+      "de": "Tageswerte & Schlaf"
+    },
+    "summit_offer_training": {
+      "en": "Workout logging",
+      "de": "Training protokollieren"
+    },
+    "summit_offer_manual": {
+      "en": "Manual food logging",
+      "de": "Ernährung manuell erfassen"
+    },
+    "summit_offer_buddy": {
+      "en": "Companion & levels",
+      "de": "Begleiter & Level"
+    },
+    "summit_offer_chat": {
+      "en": "AI coaching in chat",
+      "de": "KI-Coach im Chat"
+    },
+    "summit_offer_notes": {
+      "en": "Personal coach notes",
+      "de": "Persönliche Coach-Notizen"
+    },
+    "summit_offer_analysis": {
+      "en": "Weekly analysis & outlook",
+      "de": "Wochenanalyse mit Ausblick"
+    },
+    "summit_offer_plan": {
+      "en": "Adaptive race plan",
+      "de": "Adaptiver Wettkampfplan"
+    },
+    "summit_offer_scan": {
+      "en": "AI food scan with calories",
+      "de": "KI-Food-Scan mit Kalorien"
+    },
+    "summit_offer_nutrition": {
+      "en": "Nutrition for your training goal",
+      "de": "Ernährung zum Trainingsziel"
+    },
+    "summit_offer_sample": {
+      "en": "Preview features · Sample prices",
+      "de": "Funktionsumfang im Entwurf · Beispielpreise"
+    },
+    "summit_offer_prices": {
+      "en": "See plans",
+      "de": "Tarife ansehen"
+    },
+    "summit_offer_skip": {
+      "en": "Continue for free",
+      "de": "Kostenlos weitermachen"
+    },
+    "summit_offer_paywall": {
+      "en": "RYFT Plus",
+      "de": "RYFT Plus"
+    },
+    "summit_offer_with": {
+      "en": "With %1$@ and Plus.",
+      "de": "Mit %1$@ und Plus."
+    },
+    "summit_offer_pick": {
+      "en": "Choose your plan",
+      "de": "Wähle deinen Tarif"
+    },
+    "summit_offer_overview": {
+      "en": "Both plans include AI coaching, weekly analysis, training plans and food scans.",
+      "de": "KI-Coach, Wochenanalyse, Trainingsplanung und Food-Scan sind in beiden Tarifen enthalten."
+    },
+    "summit_offer_annual": {
+      "en": "Annual",
+      "de": "Jährlich"
+    },
+    "summit_offer_monthly": {
+      "en": "Monthly",
+      "de": "Monatlich"
+    },
+    "summit_offer_year": {
+      "en": "per year",
+      "de": "pro Jahr"
+    },
+    "summit_offer_month": {
+      "en": "per month",
+      "de": "pro Monat"
+    },
+    "summit_offer_equivalent": {
+      "en": "Equivalent to %1$@ per month",
+      "de": "Entspricht %1$@ pro Monat"
+    },
+    "summit_offer_billed": {
+      "en": "Billed monthly",
+      "de": "Monatlich abgerechnet"
+    },
+    "summit_offer_save": {
+      "en": "Save %1$@",
+      "de": "%1$@ sparen"
+    },
+    "summit_offer_charge": {
+      "en": "%1$@ %2$@",
+      "de": "%1$@ %2$@"
+    },
+    "summit_offer_renewal": {
+      "en": "Sample price · %1$@. Renews automatically until cancelled.",
+      "de": "Beispielpreis · %1$@. Automatische Verlängerung bis zur Kündigung."
+    },
+    "summit_offer_continue": {
+      "en": "%1$@ · Continue",
+      "de": "%1$@ · Weiter"
+    },
+    "summit_offer_view": {
+      "en": "Compare features",
+      "de": "Leistungen vergleichen"
+    },
+    "summit_offer_restore": {
+      "en": "Restore purchases",
+      "de": "Käufe wiederherstellen"
+    },
+    "summit_offer_legal": {
+      "en": "Terms & privacy",
+      "de": "Bedingungen & Datenschutz"
+    },
+    "summit_offer_legal_copy": {
+      "en": "This preview runs locally. Prices and features are examples. The app will show the applicable terms and privacy notice here.",
+      "de": "Diese Vorschau läuft lokal. Preise und Leistungen sind Beispiele. Hier öffnen sich in der App die gültigen Rechtstexte."
+    },
+    "summit_offer_confirm": {
+      "en": "Confirm subscription",
+      "de": "Abo bestätigen"
+    },
+    "summit_offer_demo": {
+      "en": "This is a simulated purchase. You won’t be charged.",
+      "de": "Dies ist ein simulierter Kauf. Es wird nichts abgebucht."
+    },
+    "summit_offer_buy": {
+      "en": "Simulate purchase",
+      "de": "Kauf simulieren"
+    },
+    "summit_offer_cancel": {
+      "en": "Cancel",
+      "de": "Abbrechen"
+    },
+    "summit_offer_result": {
+      "en": "Choose a test result for this preview.",
+      "de": "Wähle für diese Vorschau ein Testergebnis."
+    },
+    "summit_offer_found": {
+      "en": "Demo subscription found",
+      "de": "Demo-Abo gefunden"
+    },
+    "summit_offer_none": {
+      "en": "No subscription found",
+      "de": "Kein Abo gefunden"
+    },
+    "summit_offer_no_active": {
+      "en": "No active demo subscription found.",
+      "de": "Kein aktives Demo-Abo gefunden."
+    },
+    "summit_offer_simulate_error": {
+      "en": "Simulate an error",
+      "de": "Fehler simulieren"
+    },
+    "summit_offer_error": {
+      "en": "The demo subscription couldn’t be restored. Try again.",
+      "de": "Das Demo-Abo konnte nicht wiederhergestellt werden. Versuche es erneut."
+    },
+    "summit_offer_retry": {
+      "en": "Try again",
+      "de": "Erneut versuchen"
+    },
+    "summit_offer_active": {
+      "en": "Plus is active",
+      "de": "Plus ist aktiv"
+    },
+    "summit_offer_restored": {
+      "en": "Plus restored",
+      "de": "Plus wiederhergestellt"
+    },
+    "summit_offer_go": {
+      "en": "Let’s go!",
+      "de": "Los geht’s!"
+    },
+    "summit_offer_coach_name": {
+      "en": "%1$@ · AI coach",
+      "de": "%1$@ · KI-Coach"
+    },
+    "summit_offer_coach": {
+      "en": "Go to coach",
+      "de": "Zum Coach"
+    },
+    "summit_offer_account": {
+      "en": "Your demo subscription",
+      "de": "Dein Demo-Abo"
+    },
+    "summit_offer_manage": {
+      "en": "My subscription",
+      "de": "Mein Abo"
+    },
+    "summit_offer_contract": {
+      "en": "RYFT Plus · %1$@ · Demo",
+      "de": "RYFT Plus · %1$@ · Demo"
+    },
+    "summit_offer_end": {
+      "en": "End demo subscription",
+      "de": "Demo-Abo beenden"
+    },
+    "summit_offer_basic": {
+      "en": "RYFT Free",
+      "de": "RYFT kostenlos"
+    },
+    "summit_offer_basic_copy": {
+      "en": "Keep your daily stats, manual workout and meal logging, and your companion.",
+      "de": "Deine Tageswerte, die manuelle Erfassung von Training und Mahlzeiten sowie dein Begleiter bleiben dabei."
+    },
+    "summit_offer_basic_plain": {
+      "en": "Keep your daily stats and manual workout and meal logging.",
+      "de": "Deine Tageswerte und die manuelle Erfassung von Training und Mahlzeiten bleiben dabei."
+    },
+    "summit_offer_preview": {
+      "en": "Explore the Plus demo",
+      "de": "Plus in der Demo ansehen"
+    },
+    "summit_offer_compare_again": {
+      "en": "Compare RYFT Plus",
+      "de": "RYFT Plus vergleichen"
+    },
+    "summit_offer_back": {
+      "en": "Back",
+      "de": "Zurück"
+    },
+    "summit_offer_close": {
+      "en": "Close",
+      "de": "Schließen"
+    },
+    "summit_pending": {
+      "en": "Your note is being prepared.",
+      "de": "Deine Notiz wird vorbereitet."
+    },
+    "summit_unavailable": {
+      "en": "No note is available for this day.",
+      "de": "Für diesen Tag ist keine Notiz verfügbar."
+    },
+    "summit_gap": {
+      "en": "There’s not enough data yet for a suggestion.",
+      "de": "Für einen Vorschlag fehlen noch Daten."
+    },
+    "summit_no_plan": {
+      "en": "Choose a goal first.",
+      "de": "Wähle zuerst ein Ziel."
+    },
+    "summit_off": {
+      "en": "Off",
+      "de": "Aus"
+    },
+    "summit_partial": {
+      "en": "No data",
+      "de": "Keine Daten"
+    },
+    "summit_nothing": {
+      "en": "No note today",
+      "de": "Heute keine Notiz"
+    },
+    "race_goal_pair": {
+      "en": "%1$@ · %2$@",
+      "de": "%1$@ · %2$@"
+    },
+    "race_goal_five_km": {
+      "en": "5 km",
+      "de": "5 km"
+    },
+    "race_goal_ten_km": {
+      "en": "10 km",
+      "de": "10 km"
+    },
+    "race_goal_half": {
+      "en": "21.1 km",
+      "de": "21,1 km"
+    },
+    "race_goal_distance": {
+      "en": "Distance",
+      "de": "Distanz"
+    },
+    "race_goal_target": {
+      "en": "Your goal",
+      "de": "Dein Ziel"
+    },
+    "race_goal_finish": {
+      "en": "Finish",
+      "de": "Ankommen"
+    },
+    "race_goal_under": {
+      "en": "Under %1$lld min",
+      "de": "Unter %1$lld Min."
+    },
+    "race_goal_two_hours": {
+      "en": "Under 2 h",
+      "de": "Unter 2 Std."
+    },
+    "race_goal_two_quarter": {
+      "en": "Under 2 h 15 min",
+      "de": "Unter 2:15 h"
+    },
+    "race_goal_reset": {
+      "en": "New distance. Choose a new time or keep “Finish”.",
+      "de": "Neue Distanz. Wähle eine neue Zeit oder bleib bei „Ankommen“."
+    },
+    "race_goal_sunday": {
+      "en": "Race Sunday",
+      "de": "Wettkampf am Sonntag"
+    },
+    "race_goal_date": {
+      "en": "Race · %1$@",
+      "de": "Wettkampf · %1$@"
+    },
+    "race_goal_weeks": {
+      "en": "%1$lld weeks",
+      "de": "%1$lld Wochen"
+    },
+    "race_goal_greeting": {
+      "en": "Hi Tim! Which race are we aiming for? Tell me your goal or choose one below.",
+      "de": "Hi Tim! Welchen Lauf nehmen wir uns vor? Du kannst mir dein Ziel schreiben oder es unten auswählen."
+    },
+    "race_goal_hint": {
+      "en": "e.g. 5 km in under 30 minutes",
+      "de": "z. B. 5 km unter 30 Minuten"
+    },
+    "race_goal_send": {
+      "en": "Send goal to %1$@",
+      "de": "Ziel an %1$@ senden"
+    },
+    "race_goal_role": {
+      "en": "%1$@ · AI coach",
+      "de": "%1$@ · KI-Coach"
+    },
+    "race_goal_role_plain": {
+      "en": "AI coach",
+      "de": "KI-Coach"
+    },
+    "race_goal_start": {
+      "en": "Where are you now?",
+      "de": "Wo stehst du heute?"
+    },
+    "race_goal_context": {
+      "en": "We have %2$lld weeks from January 4 to get ready for %1$@. What does your running routine look like now?",
+      "de": "Für %1$@ haben wir ab dem 4. Januar %2$lld Wochen. Wie sieht dein Laufalltag gerade aus?"
+    },
+    "race_goal_frequency": {
+      "en": "How often do you run each week?",
+      "de": "Wie oft läufst du bisher pro Woche?"
+    },
+    "race_goal_new": {
+      "en": "0–1×",
+      "de": "0–1×"
+    },
+    "race_goal_regular": {
+      "en": "2–3×",
+      "de": "2–3×"
+    },
+    "race_goal_frequent": {
+      "en": "4× or more",
+      "de": "4× oder öfter"
+    },
+    "race_goal_short": {
+      "en": "Time per short run",
+      "de": "Zeit pro kurzem Lauf"
+    },
+    "race_goal_minutes": {
+      "en": "%1$lld min",
+      "de": "%1$lld Min."
+    },
+    "race_goal_preference": {
+      "en": "What do you prefer?",
+      "de": "Was liegt dir mehr?"
+    },
+    "race_goal_variety": {
+      "en": "Variety",
+      "de": "Abwechslung"
+    },
+    "race_goal_easy": {
+      "en": "Easy runs",
+      "de": "Ruhige Läufe"
+    },
+    "race_goal_reason": {
+      "en": "How I’ll plan for you",
+      "de": "So plane ich für dich"
+    },
+    "race_goal_explain_walk": {
+      "en": "You run at most once a week. We’ll start with running and walking intervals. Short runs last up to %1$lld minutes.",
+      "de": "Du läufst bisher höchstens einmal pro Woche. Wir starten mit Lauf- und Gehabschnitten. Kurze Läufe dauern höchstens %1$lld Minuten."
+    },
+    "race_goal_explain_easy": {
+      "en": "We’ll focus on easy running without speed intervals. Short runs last up to %1$lld minutes.",
+      "de": "Wir bleiben bei ruhigen Läufen ohne feste Tempoblöcke. Kurze Läufe dauern höchstens %1$lld Minuten."
+    },
+    "race_goal_explain_regular": {
+      "en": "You already run two or three times a week. I’ll vary the sessions, cap short runs at %1$lld minutes and reduce the volume before the race.",
+      "de": "Du läufst schon zwei- bis dreimal pro Woche. Ich plane abwechslungsreiche Einheiten, kurze Läufe bis %1$lld Minuten und weniger Umfang vor dem Rennen."
+    },
+    "race_goal_explain_often": {
+      "en": "You already run at least four times a week. I’ll vary the sessions, cap short runs at %1$lld minutes and reduce the volume before the race.",
+      "de": "Du läufst schon mindestens viermal pro Woche. Ich plane abwechslungsreiche Einheiten, kurze Läufe bis %1$lld Minuten und weniger Umfang vor dem Rennen."
+    },
+    "race_goal_success": {
+      "en": "Your plan is ready!",
+      "de": "Dein Plan steht!"
+    },
+    "race_goal_starting": {
+      "en": "We’re starting on January 4 with %1$lld minutes across %2$lld days. Let’s go, Tim!",
+      "de": "Wir starten am 4. Januar mit %1$lld Minuten über %2$lld Tage. Auf geht’s, Tim!"
+    },
+    "race_goal_saved": {
+      "en": "Applied in the demo",
+      "de": "In der Demo übernommen"
+    },
+    "race_goal_summary": {
+      "en": "%1$@ · %2$lld weeks until %3$@",
+      "de": "%1$@ · %2$lld Wochen bis zum %3$@"
+    },
+    "race_talk_role": {
+      "en": "AI coach",
+      "de": "KI-Coach"
+    },
+    "race_talk_name": {
+      "en": "%@ · AI coach",
+      "de": "%@ · KI-Coach"
+    },
+    "race_talk_close": {
+      "en": "Close conversation",
+      "de": "Gespräch schließen"
+    },
+    "race_talk_placeholder": {
+      "en": "Message %@ …",
+      "de": "Schreib %@ deinen Wunsch …"
+    },
+    "race_talk_send": {
+      "en": "Send message",
+      "de": "Nachricht senden"
+    },
+    "race_talk_demo": {
+      "en": "Demo · Sample replies for weekly patterns and goals",
+      "de": "Demo · Beispielantworten zu Wochenmustern und Zielen"
+    },
+    "race_talk_prompt_0": {
+      "en": "What distance would you like to run? Do you have a time in mind?",
+      "de": "Welche Strecke möchtest du laufen? Hast du eine Wunschzeit?"
+    },
+    "race_talk_prompt_1": {
+      "en": "How much time do you have for a short run?",
+      "de": "Wie viel Zeit hast du für einen kurzen Lauf?"
+    },
+    "race_talk_prompt_2": {
+      "en": "Which days work for you each week? You can also tell me which day to keep free.",
+      "de": "Welche Tage passen dir jede Woche? Du kannst mir auch sagen, welcher Tag frei bleiben soll."
+    },
+    "race_talk_prompt_3": {
+      "en": "What would you like to change about your weekly routine?",
+      "de": "Was passt an deinem Wochenrhythmus noch nicht?"
+    },
+    "race_talk_chip_0": {
+      "en": "5 km under 30 min",
+      "de": "5 km unter 30 Min."
+    },
+    "race_talk_chip_1": {
+      "en": "10 km under 50 min",
+      "de": "10 km unter 50 Min."
+    },
+    "race_talk_chip_2": {
+      "en": "Half marathon finish",
+      "de": "Halbmarathon ankommen"
+    },
+    "race_talk_chip_3": {
+      "en": "I’m starting out",
+      "de": "Ich starte neu"
+    },
+    "race_talk_chip_4": {
+      "en": "Only 30 minutes",
+      "de": "Nur 30 Minuten"
+    },
+    "race_talk_chip_5": {
+      "en": "Train easier",
+      "de": "Ruhiger trainieren"
+    },
+    "race_talk_chip_6": {
+      "en": "Thursday doesn’t work",
+      "de": "Donnerstag geht nicht"
+    },
+    "race_talk_chip_7": {
+      "en": "Long run on Saturday",
+      "de": "Langer Lauf am Samstag"
+    },
+    "race_talk_chip_8": {
+      "en": "Why this plan?",
+      "de": "Warum dieser Plan?"
+    },
+    "race_talk_exp_0": {
+      "en": "0–1 runs a week so far",
+      "de": "Bisher 0–1 Läufe pro Woche"
+    },
+    "race_talk_exp_1": {
+      "en": "2–3 runs a week so far",
+      "de": "Bisher 2–3 Läufe pro Woche"
+    },
+    "race_talk_exp_2": {
+      "en": "4+ runs a week so far",
+      "de": "Bisher mindestens 4 Läufe pro Woche"
+    },
+    "race_talk_day_0": {
+      "en": "Monday",
+      "de": "Montag"
+    },
+    "race_talk_day_1": {
+      "en": "Tuesday",
+      "de": "Dienstag"
+    },
+    "race_talk_day_2": {
+      "en": "Wednesday",
+      "de": "Mittwoch"
+    },
+    "race_talk_day_3": {
+      "en": "Thursday",
+      "de": "Donnerstag"
+    },
+    "race_talk_day_4": {
+      "en": "Friday",
+      "de": "Freitag"
+    },
+    "race_talk_day_5": {
+      "en": "Saturday",
+      "de": "Samstag"
+    },
+    "race_talk_day_6": {
+      "en": "Sunday",
+      "de": "Sonntag"
+    },
+    "race_talk_long": {
+      "en": "Long run on %@",
+      "de": "Langer Lauf am %@"
+    },
+    "race_talk_cap": {
+      "en": "Short runs up to %lld min",
+      "de": "Kurze Läufe bis %lld Min."
+    },
+    "race_talk_easy": {
+      "en": "Easy runs",
+      "de": "Ruhige Läufe"
+    },
+    "race_talk_mixed": {
+      "en": "Variety",
+      "de": "Abwechslung"
+    },
+    "race_talk_total": {
+      "en": "Week %1$lld · %2$lld training minutes",
+      "de": "Woche %1$lld · %2$lld Trainingsminuten"
+    },
+    "race_talk_limit": {
+      "en": "160 characters reached. Please check your text.",
+      "de": "160 Zeichen erreicht. Bitte prüfe deine Nachricht."
+    },
+    "race_talk_failed": {
+      "en": "I couldn’t answer. Your message is still here.",
+      "de": "Ich konnte nicht antworten. Deine Nachricht ist noch da."
+    },
+    "race_talk_retry": {
+      "en": "Try again",
+      "de": "Erneut versuchen"
+    },
+    "race_talk_same": {
+      "en": "That’s already in your draft.",
+      "de": "Das ist in deinem Entwurf schon so eingestellt."
+    },
+    "race_talk_stale": {
+      "en": "The draft has changed. Please ask again to check the latest version.",
+      "de": "Der Entwurf hat sich geändert. Bitte frag noch einmal zur aktuellen Version."
+    },
+    "race_talk_pause": {
+      "en": "I’ll leave the workload unchanged. Would you like to pause planning?",
+      "de": "Ich lasse die Belastung unverändert. Möchtest du die Planung pausieren?"
+    },
+    "race_talk_conflict": {
+      "en": "Three runs need three different days. Which other days could work, or would you prefer fewer runs?",
+      "de": "Drei Läufe brauchen drei verschiedene Tage. Welche weiteren Tage passen dir oder möchtest du weniger Läufe?"
+    },
+    "race_talk_multiple": {
+      "en": "Let’s look at one change at a time. Which matters most to you?",
+      "de": "Lass uns die Wünsche einzeln prüfen. Was ist dir am wichtigsten?"
+    },
+    "race_talk_once": {
+      "en": "Do you mean one date or every week? This demo can only change the weekly pattern. Try “No Thursdays” for a weekly change.",
+      "de": "Meinst du einen einzelnen Termin oder jede Woche? In der Demo kannst du nur das Wochenmuster ändern. Schreib zum Beispiel „Donnerstags kann ich nie“."
+    },
+    "race_talk_reason": {
+      "en": "I used your goal (%1$@), %2$lld weeks of preparation and your days (%3$@). Short runs last up to %4$lld minutes. The long run has its own slot on %5$@.",
+      "de": "Ich gehe von deinem Ziel (%1$@), %2$lld Wochen Vorbereitung und deinen Tagen (%3$@) aus. Kurze Läufe dauern höchstens %4$lld Minuten. Der lange Lauf hat am %5$@ ein eigenes Zeitfenster."
+    },
+    "race_talk_start": {
+      "en": "I’d alternate running and walking and aim to finish without a time target.",
+      "de": "Ich würde Lauf- und Gehabschnitte abwechseln und Ankommen ohne Zeitvorgabe als Ziel setzen."
+    },
+    "race_talk_slower": {
+      "en": "I’d use easy runs throughout and leave out any speed intervals.",
+      "de": "Ich würde durchgehend ruhige Läufe planen und mögliche Tempoblöcke weglassen."
+    },
+    "race_talk_shorten": {
+      "en": "I’d cap all short runs at 30 minutes. Shorter runs and the long run stay as they are.",
+      "de": "Ich würde alle kurzen Läufe auf höchstens 30 Minuten begrenzen. Kürzere Termine und der lange Lauf bleiben gleich."
+    },
+    "race_talk_move": {
+      "en": "I’d make %@ your long run day. The number of runs and the race date stay the same.",
+      "de": "Ich würde den langen Lauf auf %@ legen. Die Anzahl deiner Läufe und der Wettkampftermin bleiben gleich."
+    },
+    "race_talk_free": {
+      "en": "%@ is already free in your weekly pattern.",
+      "de": "%@ ist in deinem Wochenmuster bereits frei."
+    },
+    "race_talk_swap": {
+      "en": "I’d replace %1$@ with %2$@. That keeps %3$lld runs a week and leaves race day unchanged.",
+      "de": "Ich würde %1$@ durch %2$@ ersetzen. So bleiben es %3$lld Läufe pro Woche. Der Wettkampftermin bleibt fest."
+    },
+    "race_talk_target": {
+      "en": "For %1$@, would you like to finish, or choose one of these time goals? %2$@ or %3$@.",
+      "de": "Was ist dein Ziel für %1$@? Ankommen, %2$@ oder %3$@?"
+    },
+    "race_talk_goal": {
+      "en": "I’d set this goal in the draft and keep race day fixed. %@.",
+      "de": "Ich würde dieses Ziel in den Entwurf aufnehmen und den Wettkampftermin beibehalten. %@."
+    },
+    "race_talk_distances": {
+      "en": "This demo supports 5 km, 10 km and a half marathon. Which would you like?",
+      "de": "Diese Demo unterstützt 5 km, 10 km und Halbmarathon. Welche Strecke möchtest du?"
+    },
+    "race_talk_clarify": {
+      "en": "Would you like to adjust your goal, a training day or the time for short runs?",
+      "de": "Möchtest du dein Ziel, einen Lauftag oder die Dauer der kurzen Läufe ändern?"
+    },
+    "race_talk_proposal": {
+      "en": "Suggestion for your draft",
+      "de": "Vorschlag für deinen Entwurf"
+    },
+    "race_talk_before": {
+      "en": "Before · %@",
+      "de": "Vorher · %@"
+    },
+    "race_talk_after": {
+      "en": "After · %@",
+      "de": "Nachher · %@"
+    },
+    "race_talk_apply": {
+      "en": "Apply change",
+      "de": "Änderung anwenden"
+    },
+    "race_build": {
+      "en": "Plan a race",
+      "de": "Wettkampf planen"
+    },
+    "race_header_0": {
+      "en": "Race",
+      "de": "Wettkampf"
+    },
+    "race_header_1": {
+      "en": "Starting point",
+      "de": "Ausgangslage"
+    },
+    "race_header_2": {
+      "en": "Training days",
+      "de": "Trainingstage"
+    },
+    "race_header_3": {
+      "en": "Review plan",
+      "de": "Plan prüfen"
+    },
+    "race_header_4": {
+      "en": "Done!",
+      "de": "Geschafft!"
+    },
+    "race_header_5": {
+      "en": "Training plan",
+      "de": "Trainingsplan"
+    },
+    "race_step_0": {
+      "en": "Goal",
+      "de": "Ziel"
+    },
+    "race_step_1": {
+      "en": "Starting point",
+      "de": "Startpunkt"
+    },
+    "race_step_2": {
+      "en": "Week",
+      "de": "Woche"
+    },
+    "race_step_3": {
+      "en": "Plan",
+      "de": "Plan"
+    },
+    "race_position": {
+      "en": "%1$@, step %2$lld of 4",
+      "de": "%1$@, Schritt %2$lld von 4"
+    },
+    "race_next_0": {
+      "en": "Continue to your starting point →",
+      "de": "Weiter zu deinem Startpunkt →"
+    },
+    "race_next_1": {
+      "en": "Plan my week →",
+      "de": "Meine Woche planen →"
+    },
+    "race_next_2": {
+      "en": "Build plan with %@ →",
+      "de": "Plan mit %@ erstellen →"
+    },
+    "race_next_3": {
+      "en": "Adopt plan →",
+      "de": "Plan übernehmen →"
+    },
+    "race_next_4": {
+      "en": "Open training plan →",
+      "de": "Trainingsplan öffnen →"
+    },
+    "race_next_5": {
+      "en": "Adjust plan →",
+      "de": "Plan neu abstimmen →"
+    },
+    "race_updated": {
+      "en": "Draft changed",
+      "de": "Entwurf geändert"
+    },
+    "race_undo": {
+      "en": "Undo",
+      "de": "Zurücknehmen"
+    },
+    "race_return": {
+      "en": "Back to week",
+      "de": "Zurück zur Woche"
+    },
+    "race_leave": {
+      "en": "Leave this draft?",
+      "de": "Entwurf verlassen?"
+    },
+    "race_discard": {
+      "en": "Discard draft",
+      "de": "Entwurf verwerfen"
+    },
+    "race_edit": {
+      "en": "Keep editing",
+      "de": "Weiter bearbeiten"
+    },
+    "race_switch": {
+      "en": "Switch active plan",
+      "de": "Aktiven Plan wechseln"
+    },
+    "race_cancel": {
+      "en": "Cancel",
+      "de": "Abbrechen"
+    },
+    "race_impact": {
+      "en": "Replace %1$@ with %2$@ in this example? Recorded workouts stay unchanged.",
+      "de": "%1$@ in diesem Beispiel durch %2$@ ersetzen? Aufgezeichnete Trainings bleiben erhalten."
+    },
+    "race_summary": {
+      "en": "%1$@ · Week %2$lld · %3$lld min",
+      "de": "%1$@ · Woche %2$lld · %3$lld Min."
+    },
+    "race_building": {
+      "en": "%@ is preparing your plan…",
+      "de": "%@ erstellt deinen Plan …"
+    },
+    "race_switching": {
+      "en": "Confirming your plan…",
+      "de": "Dein Plan wird bestätigt …"
+    },
+    "race_error_invalid": {
+      "en": "Check your training days and goal.",
+      "de": "Prüfe deine Trainingstage und dein Ziel."
+    },
+    "race_error_conflict": {
+      "en": "Your plan has changed. Check the current version.",
+      "de": "Dein Plan hat sich geändert. Prüfe die aktuelle Version."
+    },
+    "race_error_unavailable": {
+      "en": "No proposal available. Your details are still here.",
+      "de": "Kein Vorschlag verfügbar. Deine Eingaben bleiben erhalten."
+    },
+    "race_error_locked": {
+      "en": "Planning is currently unavailable.",
+      "de": "Die Planung ist derzeit nicht verfügbar."
+    },
+    "race_error_offline": {
+      "en": "You’re offline. Your plan stays unchanged.",
+      "de": "Du bist offline. Dein Plan bleibt unverändert."
+    },
+    "race_error_timeout": {
+      "en": "Confirmation is missing. Check the current plan first.",
+      "de": "Die Bestätigung fehlt. Prüfe zuerst den aktuellen Plan."
+    },
+    "race_error_consent": {
+      "en": "Permission is missing. The plan stays unchanged.",
+      "de": "Die Einwilligung fehlt. Der Plan bleibt unverändert."
+    },
+    "race_versions": {
+      "en": "Active · %1$@\nDraft · %2$@",
+      "de": "Aktiv · %1$@\nEntwurf · %2$@"
+    },
+    "race_empty": {
+      "en": "No active plan",
+      "de": "Kein aktiver Plan"
+    },
+    "race_review": {
+      "en": "Check again",
+      "de": "Erneut prüfen"
+    },
+    "race_free": {
+      "en": "Rest day",
+      "de": "Ruhetag"
+    },
+    "race_week_easy": {
+      "en": "Easy run",
+      "de": "Lockerer Lauf"
+    },
+    "race_week_walk": {
+      "en": "Run & walk",
+      "de": "Laufen & Gehen"
+    },
+    "race_week_long": {
+      "en": "Long run",
+      "de": "Langer Lauf"
+    },
+    "race_week_tempo": {
+      "en": "Intervals",
+      "de": "Tempowechsel"
+    },
+    "race_week_race": {
+      "en": "Race",
+      "de": "Wettkampf"
+    },
+    "race_week_min": {
+      "en": "%d min",
+      "de": "%d Min."
+    },
+    "race_week_raceweek": {
+      "en": "Race week",
+      "de": "Rennwoche"
+    },
+    "race_week_fresh": {
+      "en": "Taper",
+      "de": "Frische"
+    },
+    "race_week_recovery": {
+      "en": "Recovery",
+      "de": "Entlastung"
+    },
+    "race_week_start": {
+      "en": "Getting started",
+      "de": "Einstieg"
+    },
+    "race_week_build": {
+      "en": "Build",
+      "de": "Aufbau"
+    },
+    "race_week_prepare": {
+      "en": "Race preparation",
+      "de": "Wettkampfvorbereitung"
+    },
+    "race_week_distance_0": {
+      "en": "5 km",
+      "de": "5 km"
+    },
+    "race_week_distance_1": {
+      "en": "10 km",
+      "de": "10 km"
+    },
+    "race_week_distance_2": {
+      "en": "21.1 km",
+      "de": "21,1 km"
+    },
+    "race_week_date_1": {
+      "en": "Jan %d",
+      "de": "%d. Jan."
+    },
+    "race_week_date_2": {
+      "en": "Feb %d",
+      "de": "%d. Feb."
+    },
+    "race_week_date_3": {
+      "en": "Mar %d",
+      "de": "%d. März"
+    },
+    "race_week_days": {
+      "en": "Your running days",
+      "de": "Deine Lauftage"
+    },
+    "race_week_frequency": {
+      "en": "%d× a week",
+      "de": "%d× pro Woche"
+    },
+    "race_week_prompt": {
+      "en": "Choose 2–5 days. When does your long run fit?",
+      "de": "Wähle 2–5 Tage. Wann passt der lange Lauf?"
+    },
+    "race_week_long_value": {
+      "en": "Long run · %1$@ · %2$d min in week 1",
+      "de": "Langer Lauf · %1$@ · %2$d Min. in Woche 1"
+    },
+    "race_week_long_choice": {
+      "en": "Long run on %@",
+      "de": "Langer Lauf am %@"
+    },
+    "race_week_minimum": {
+      "en": "Keep at least two running days.",
+      "de": "Wähle mindestens zwei Lauftage."
+    },
+    "race_week_maximum": {
+      "en": "You can choose up to five running days.",
+      "de": "Du kannst bis zu fünf Lauftage wählen."
+    },
+    "race_week_spread": {
+      "en": "Space out days",
+      "de": "Tage verteilen"
+    },
+    "race_week_unchanged": {
+      "en": "Your running days are already spaced this way.",
+      "de": "Deine Lauftage sind schon so verteilt."
+    },
+    "race_week_ask": {
+      "en": "Ask %@ for a change",
+      "de": "%@ um Änderung bitten"
+    },
+    "race_week_sum": {
+      "en": "Time in week 1",
+      "de": "Zeit in Woche 1"
+    },
+    "race_week_adjacent": {
+      "en": "Two runs fall on consecutive days. I can leave a day between runs.",
+      "de": "Zwei deiner Lauftage liegen direkt hintereinander. Ich kann dir freie Tage dazwischen einplanen."
+    },
+    "race_week_several": {
+      "en": "Some runs fall on consecutive days. You can remove a day or keep your selection.",
+      "de": "Einige deiner Lauftage liegen direkt hintereinander. Du kannst einen Tag abwählen oder die Auswahl behalten."
+    },
+    "race_week_schedule": {
+      "en": "Your long run is on %1$@. Other runs last at most %2$d minutes.",
+      "de": "Am %1$@ liegt dein langer Lauf. Die übrigen Einheiten dauern höchstens %2$d Minuten."
+    },
+    "race_week_announce": {
+      "en": "%1$d runs, %2$d minutes in week 1. Long run on %3$@.",
+      "de": "%1$d Läufe, %2$d Minuten in Woche 1. Langer Lauf am %3$@."
+    },
+    "race_week_phase": {
+      "en": "Week %1$d · %2$@",
+      "de": "Woche %1$d · %2$@"
+    },
+    "race_week_free": {
+      "en": "All other days are free.",
+      "de": "Alle anderen Tage bleiben frei."
+    },
+    "race_week_chart": {
+      "en": "Weekly running time",
+      "de": "Laufzeit je Woche"
+    },
+    "race_week_chart_label": {
+      "en": "Week %1$d of %2$d, %3$@, %4$d training minutes excluding the race",
+      "de": "Woche %1$d von %2$d, %3$@, %4$d Trainingsminuten ohne Wettkampf"
+    },
+    "race_week_chart_info": {
+      "en": "%@ · excluding race time",
+      "de": "%@ · ohne Wettkampfzeit"
+    },
+    "race_week_title": {
+      "en": "%1$@ · %2$d weeks",
+      "de": "%1$@ · %2$d Wochen"
+    },
+    "race_week_active": {
+      "en": "Choose a week or tap a run to see its details.",
+      "de": "Wähle eine Woche oder tippe auf einen Lauf, um die Details zu sehen."
+    },
+    "race_week_long_day": {
+      "en": "%1$@ · long run on %2$@",
+      "de": "%1$@ · langer Lauf am %2$@"
+    },
+    "race_week_note": {
+      "en": "Your goal is “%1$@”. %2$@",
+      "de": "Dein Ziel ist „%1$@“. %2$@"
+    },
+    "race_week_sunday": {
+      "en": "Your race is on Sunday.",
+      "de": "Am Sonntag ist dein Wettkampf."
+    },
+    "race_week_easier": {
+      "en": "I made the plan easier.",
+      "de": "Ich habe den Plan ruhiger gestaltet."
+    },
+    "race_week_change": {
+      "en": "Ask %@",
+      "de": "Mit %@ ändern"
+    },
+    "race_week_calm": {
+      "en": "Take it easier",
+      "de": "Lieber ruhiger"
+    },
+    "race_week_variety": {
+      "en": "More variety",
+      "de": "Mehr Abwechslung"
+    },
+    "race_week_why": {
+      "en": "Why this plan?",
+      "de": "Warum so?"
+    },
+    "race_week_caveat": {
+      "en": "The chart excludes the race. Your target time is a goal, not a prediction.",
+      "de": "Den Wettkampf zähle ich in der Grafik nicht mit. Die Zielzeit ist ein Wunsch, keine Prognose."
+    },
+    "race_week_no_time": {
+      "en": "The chart excludes race time.",
+      "de": "Den Wettkampf zähle ich in der Grafik nicht mit."
+    },
+    "race_week_no_tempo": {
+      "en": "There is no slot for intervals with these settings.",
+      "de": "Mit diesen Vorgaben gibt es keinen Termin für Tempowechsel."
+    },
+    "race_week_inputs": {
+      "en": "Your preferences",
+      "de": "Deine Vorgaben"
+    },
+    "race_week_goal": {
+      "en": "Your goal",
+      "de": "Dein Ziel"
+    },
+    "race_week_race_date": {
+      "en": "%1$@ · %2$@ 2027",
+      "de": "%1$@ · %2$@ 2027"
+    },
+    "race_week_limits": {
+      "en": "%1$@ · up to %2$d min per short run",
+      "de": "%1$@ · bis %2$d Min. pro kurzem Lauf"
+    },
+    "race_week_exp_0": {
+      "en": "0–1 runs per week",
+      "de": "0–1 Läufe pro Woche"
+    },
+    "race_week_exp_1": {
+      "en": "2–3 runs per week",
+      "de": "2–3 Läufe pro Woche"
+    },
+    "race_week_exp_2": {
+      "en": "4+ runs per week",
+      "de": "Ab 4 Läufen pro Woche"
+    },
+    "race_week_unit": {
+      "en": "Your session",
+      "de": "Deine Einheit"
+    },
+    "race_week_detail": {
+      "en": "Week %1$d · %2$@, %3$@",
+      "de": "Woche %1$d · %2$@, %3$@"
+    },
+    "race_week_how_tempo": {
+      "en": "Warm up for 5 min · %d × (2 min brisk, 3 min easy) · cool down for 5 min.",
+      "de": "5 Min. einlaufen · %d × (2 Min. zügig und 3 Min. locker) · 5 Min. auslaufen."
+    },
+    "race_week_how_long": {
+      "en": "You chose %@ for your long run. It has a separate time slot.",
+      "de": "Dein langer Lauf liegt wie gewünscht am %@. Dafür hast du ein eigenes Zeitfenster."
+    },
+    "race_week_how_easy": {
+      "en": "Today is about time in motion. Choose your own pace.",
+      "de": "Heute zählt die Zeit in Bewegung. Das Tempo bleibt offen."
+    },
+    "race_week_how_walk": {
+      "en": "In this example, alternate short running and walking intervals.",
+      "de": "Im Beispiel wechseln sich kurze Lauf- und Gehabschnitte ab."
+    },
+    "race_week_how_race": {
+      "en": "Your goal for %1$@ is “%2$@”. Race time stays open.",
+      "de": "Dein Ziel am %1$@ ist „%2$@“. Die Rennzeit bleibt offen."
+    },
+    "race_week_fallback": {
+      "en": "This day is free.",
+      "de": "Dieser Tag ist frei."
+    },
+    "race_week_full_0": {
+      "en": "Monday",
+      "de": "Montag"
+    },
+    "race_week_full_1": {
+      "en": "Tuesday",
+      "de": "Dienstag"
+    },
+    "race_week_full_2": {
+      "en": "Wednesday",
+      "de": "Mittwoch"
+    },
+    "race_week_full_3": {
+      "en": "Thursday",
+      "de": "Donnerstag"
+    },
+    "race_week_full_4": {
+      "en": "Friday",
+      "de": "Freitag"
+    },
+    "race_week_full_5": {
+      "en": "Saturday",
+      "de": "Samstag"
+    },
+    "race_week_full_6": {
+      "en": "Sunday",
+      "de": "Sonntag"
+    },
+    "race_week_day_0": {
+      "en": "Mon",
+      "de": "Mo"
+    },
+    "race_week_day_1": {
+      "en": "Tue",
+      "de": "Di"
+    },
+    "race_week_day_2": {
+      "en": "Wed",
+      "de": "Mi"
+    },
+    "race_week_day_3": {
+      "en": "Thu",
+      "de": "Do"
+    },
+    "race_week_day_4": {
+      "en": "Fri",
+      "de": "Fr"
+    },
+    "race_week_day_5": {
+      "en": "Sat",
+      "de": "Sa"
+    },
+    "race_week_day_6": {
+      "en": "Sun",
+      "de": "So"
     }
   }
 }
