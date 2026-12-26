@@ -2215,6 +2215,24 @@ struct BehaviorImpacts: Codable, Hashable {
 
 // MARK: remote config and push (API.md → GET /v1/config, push)
 
+struct ServiceMaintenance: Codable, Hashable, Sendable {
+    struct Pause: Codable, Hashable, Sendable {
+        let scope: String
+        let retryAfterSec: Int
+        let since: Date
+    }
+
+    let state: String
+    let paused: [Pause]
+    var knownPauses: [Pause]? { state == "known" ? paused : nil }
+}
+
+struct BuildPolicy: Codable, Hashable, Sendable {
+    let state: String
+    let softMinBuild: String?
+    let hardMinBuild: String?
+}
+
 struct RemoteConfig: Codable, Hashable {   // GET /v1/config
     let flags: [String: Bool]     // open keys
     let evaluatedAt: Date
@@ -2229,6 +2247,9 @@ struct RemoteConfig: Codable, Hashable {   // GET /v1/config
     /// API.md → `app_attest` (AA2, D247): "off" | "warn" | "on", absent before D247. A string, so an unknown
     /// value can't fail the whole config; read it through `appAttestMode`.
     var appAttest: String? = nil
+    var inviteRequired: Bool? = nil
+    var maintenance: ServiceMaintenance? = nil
+    var appUpdate: BuildPolicy? = nil
     var plus: PlusConfig? = nil
 
     var appAttestMode: AppAttestMode? { appAttest.flatMap(AppAttestMode.init(rawValue:)) }
@@ -2236,7 +2257,7 @@ struct RemoteConfig: Codable, Hashable {   // GET /v1/config
 
 extension RemoteConfig {
     private enum CodingKeys: String, CodingKey {
-        case flags, evaluatedAt, ttlSec, privacyPolicyVersion, privacyPolicyUrl, analytics, appAttest, plus
+        case flags, evaluatedAt, ttlSec, privacyPolicyVersion, privacyPolicyUrl, analytics, appAttest, plus, inviteRequired, maintenance, appUpdate
     }
 
     init(from decoder: Decoder) throws {
@@ -2248,6 +2269,9 @@ extension RemoteConfig {
         privacyPolicyUrl = try c.decodeIfPresent(String.self, forKey: .privacyPolicyUrl)
         analytics = try c.decodeIfPresent(AnalyticsConfig.self, forKey: .analytics)
         appAttest = try c.decodeIfPresent(String.self, forKey: .appAttest)
+        inviteRequired = try c.decodeIfPresent(Bool.self, forKey: .inviteRequired)
+        maintenance = try c.decodeIfPresent(ServiceMaintenance.self, forKey: .maintenance)
+        appUpdate = try c.decodeIfPresent(BuildPolicy.self, forKey: .appUpdate)
         plus = try? c.decodeIfPresent(PlusConfig.self, forKey: .plus)
     }
 }

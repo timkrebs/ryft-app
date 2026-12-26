@@ -1,6 +1,244 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "A new version of RYFT is available." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine neue Version von RYFT ist verfügbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A new version of RYFT is available."
+          }
+        }
+      }
+    },
+    "Uploads are delayed. Your data is safe on this device and uploads later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uploads verzögern sich. Deine Daten bleiben sicher auf diesem Gerät und werden später hochgeladen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uploads are delayed. Your data is safe on this device and uploads later."
+          }
+        }
+      }
+    },
+    "Uploads are paused for maintenance. Your data is safe on this device and uploads later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uploads pausieren wegen Wartungsarbeiten. Deine Daten bleiben sicher auf diesem Gerät und werden später hochgeladen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uploads are paused for maintenance. Your data is safe on this device and uploads later."
+          }
+        }
+      }
+    },
+    "Imports are not available right now. Try again later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importe sind gerade nicht verfügbar. Versuche es später erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imports are not available right now. Try again later."
+          }
+        }
+      }
+    },
+    "Imports are paused for maintenance. Try again later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importe pausieren wegen Wartungsarbeiten. Versuche es später erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imports are paused for maintenance. Try again later."
+          }
+        }
+      }
+    },
+    "Connecting is not available right now. Try again later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst gerade keine Verbindung herstellen. Versuche es später erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting is not available right now. Try again later."
+          }
+        }
+      }
+    },
+    "Connecting is paused for maintenance. Try again later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wegen Wartungsarbeiten kannst du gerade keine Verbindung herstellen. Versuche es später erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting is paused for maintenance. Try again later."
+          }
+        }
+      }
+    },
+    "This permanently deletes your account and its data." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Damit löschst du dein Konto und alle zugehörigen Daten dauerhaft."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This permanently deletes your account and its data."
+          }
+        }
+      }
+    },
+    "Confirm action" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktion bestätigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm action"
+          }
+        }
+      }
+    },
+    "Export my data" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine Daten exportieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export my data"
+          }
+        }
+      }
+    },
+    "This version of RYFT is no longer supported. Update to keep syncing. Your data stays on this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Version von RYFT wird nicht mehr unterstützt. Aktualisiere die App, um weiter zu synchronisieren. Deine Daten bleiben auf diesem Gerät."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This version of RYFT is no longer supported. Update to keep syncing. Your data stays on this device."
+          }
+        }
+      }
+    },
+    "Update RYFT" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT aktualisieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update RYFT"
+          }
+        }
+      }
+    },
+    "Nothing was deleted. Your data stays on this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde nichts gelöscht. Deine Daten bleiben auf diesem Gerät."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing was deleted. Your data stays on this device."
+          }
+        }
+      }
+    },
+    "Your account is on hold." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Konto ist vorübergehend gesperrt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your account is on hold."
+          }
+        }
+      }
+    },
     "" : {},
     "%1$@, %2$@, on a scale from 0 to 21. The moderate range is 10 to 14." : {
       "comment" : "VoiceOver on Today's strain tile: the value (12.4), its band (Moderate strain), the scale and the ruler's band.",

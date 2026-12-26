@@ -29,6 +29,7 @@ final class MockActivitiesSource: ActivitiesAPI, @unchecked Sendable {
     /// A platform that ignores R16 and sends route and samples in lists and `PUT` answers (tests).
     var answersWithTrack = false
     /// Every `PUT` body as the platform received it (the `SportActivityPut` encoding, decoded), oldest first.
+    var loseNextPutAnswer = false
     private(set) var puts: [SportActivity] = []
     private(set) var deletes: [UUID] = []
     private(set) var sleepPuts: [String: ManualSleepPut] = [:]
@@ -126,6 +127,9 @@ final class MockActivitiesSource: ActivitiesAPI, @unchecked Sendable {
             if !sent.contains("splits") { saved.splits = previous?.splits }
             stored[a.id] = Stored(activity: saved, putAt: now())
             return saved
+        }
+        if lock.withLock({ let lose = loseNextPutAnswer; loseNextPutAnswer = false; return lose }) {
+            throw APIError.transport(URLError(.timedOut))
         }
         return answersWithTrack ? answer : answer.withoutRouteOrHeartRate
     }

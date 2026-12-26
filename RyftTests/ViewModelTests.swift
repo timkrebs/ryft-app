@@ -2291,11 +2291,13 @@ struct OnboardingDecisionTests {
     @Test(arguments: [
         // The beta gate off (production today): a new account consents and says its age.
         (Facts(userKnown: true, betaAccess: false, policyVersion: "v2"), [OnboardingCoordinator.Step.consent, .aboutYou]),
-        // The gate on (or warning): the code comes first.
+        // Only an explicit config or enforced refusal asks for a code.
+        (Facts(userKnown: true, betaAccess: false, inviteRequired: true), [.invite, .consent, .aboutYou]),
+        (Facts(userKnown: true, betaAccess: true, inviteBlocked: true), [.invite, .consent, .aboutYou]),
         (Facts(userKnown: true, betaAccess: false, policyVersion: "v2", serverGate: .inviteRequired),
-         [.invite, .consent, .aboutYou]),
+         [.consent, .aboutYou]),
         (Facts(userKnown: true, betaAccess: false, policyVersion: "v2", reported: [.inviteRequired]),
-         [.invite, .consent, .aboutYou]),
+         [.consent, .aboutYou]),
         // Access already: a stale header doesn't ask again.
         (Facts(userKnown: true, betaAccess: true, consentVersion: "v2", policyVersion: "v2",
                reported: [.inviteRequired], birthYear: 1990), []),
@@ -2485,14 +2487,13 @@ struct OnboardingCoordinatorTests {
         #expect(model.flowStep == .aboutYou) // consented already (the mock's default)
     }
 
-    @Test func aWarningInviteGateCanWait() async {
+    @Test func aWarningWithoutAnInviteFlagDoesNotAskForACode() async {
         let api = MockPlatformAPI()
         api.betaAccess = false
         api.inviteGateOn = true
         let (model, _, _) = onboarding(api)
         await model.check()
-        #expect(model.flowStep == .invite && model.canDefer(.invite) && model.uploadGate(for: .healthKit) == nil)
-        model.later(.invite)
+        #expect(model.uploadGate(for: .healthKit) == nil)
         #expect(model.flowStep == .aboutYou)
     }
 

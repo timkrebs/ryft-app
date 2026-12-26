@@ -60,6 +60,16 @@ final class ScreenModels {
     private let hydrationSyncWatch: ObservationWatch
     /// Train's outbox (the app's; nil in tests and previews that don't upload sessions).
     private let trainSync: TrainSyncService?
+
+    func resumeUploads(_ scopes: Set<LaunchControls.Scope>, owner: AccountBinding) async {
+        guard owner.isCurrent(in: state.env) else { return }
+        if scopes.contains(.training) { await trainSync?.flush() }
+        guard owner.isCurrent(in: state.env) else { return }
+        if scopes.contains(.imports) { await trainImport.resume() }
+        guard owner.isCurrent(in: state.env), scopes.contains(.sync) else { return }
+        await state.env.uploader.flush()
+        if owner.isCurrent(in: state.env) { await sync.syncNow() }
+    }
     /// Train's plans and reads (the app's: `TrainLibrary.shared`, RyftApp's `trainLibrary`).
     let library: TrainLibrary
 
