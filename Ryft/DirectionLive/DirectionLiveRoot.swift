@@ -409,7 +409,13 @@ private struct DirectionLiveShell: View {
         } else if train.active != nil {
             { if adapter.isCurrent { train.resume() } }
         } else { nil }
-        return adapter.pages(readState: trainReads, catalog: { query, filter, log in
+        return adapter.pages(readState: trainReads, startDay: { day in
+            guard adapter.isCurrent, env.flags.isOn(.trainEnabled), !activity.isPresented, activity.minimized == nil else { return false }
+            train.refreshActive()
+            guard train.active == nil else { return false }
+            train.start(day: day)
+            return true
+        }, catalog: { query, filter, log in
             guard adapter.isCurrent else { return nil }
             let canLog = screens.myDay.isEnabled && screens.myDay.canAdd(on: adapter.reads.day)
             let sports = DirectionRecordingAccess.sports(log: log, manual: canLog, strength: env.flags.isOn(.trainEnabled),

@@ -49,6 +49,7 @@ struct DirectionTrainData {
     var weekDates: [Date] = []
     var calendar = DirectionDetailFormat.utcCalendar
     var scoreActivities: [DirectionTrainBrowserRow] = []
+    var planInputs: (() async -> WeekInputs?)?
     var activitySection: (() -> AnyView)?
 
     init(steps: Int?, stepGoal: Int, stepPercent: Int?, activeMinutes: Int?, minuteGoal: Int, activePercent: Int?,

@@ -1226,3 +1226,28 @@ source scope in the sync contract.
 2. **Goal-to-focus mapping (G1).** `GET /v1/me` gives the selected `goal`.
    Define which metrics each goal selects, or return recommended focus metrics
    with their rationale. Today can show measured HRV independently of the goal.
+
+## 2026-12-26 · Training plan import and Pli
+
+The generic single-week CSV stays local. The app uses the existing exercise library, custom exercise queue,
+plan PUT and separate enrollment. The local matching namespace is never a train/import source. Alpha Progression
+keeps its existing history importer. Please clarify how to represent an unweighted goal for a loaded movement.
+Until then the user must enter a supported target. No default weight is inferred.
+
+The current Plus contract has no explicit access mapping or service for the following operations.
+
+- Resolve multiple ambiguous exercises with reasons and independently selectable changes.
+- Suggest replacements with equipment requirements and explicit target and set changes.
+- Propose a personal week from a confirmed goal, equipment selection and days.
+- Revise an existing week with a diff against the specific user-approved plan revision.
+
+Please confirm separate rollout, entitlement, server authorization, consent and processing requirements for
+each operation before sales. Specify idempotency, cancellation, version conflicts, expiry, retryable failures
+and request limits. Return only eligible exercise references or unresolved choices, validated rep ranges, targets,
+rest, position and a short explanation. The client must reject stale or cross-account results and unknown or
+archived references. Applying an edit, saving and activating require separate user decisions.
+
+Keep raw files, filenames and unrelated history on device. Treat cell text as untrusted data. Specify whether
+sending private exercise names is permitted and the consent required. No reuse of a chat or photo entitlement.
+The existing StoreKit offer and account-confirmed Plus access are prerequisites to continuing a paid request.
+A cancelled, pending or failed transaction must leave the local draft intact.

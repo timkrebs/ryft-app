@@ -40,7 +40,7 @@ struct DirectionLiveTrain {
 
     /// Each row routes to its own activity, session or workout page (`activityEntries`); a workout's effort is rated on
     /// its page, so no row opens the effort editor.
-    func pages(readState: DirectionLiveTrainReads,
+    func pages(readState: DirectionLiveTrainReads, startDay: ((PlanDay) -> Bool)? = nil,
                catalog: ((String, String?, Bool) -> DirectionActivityData?)? = nil, choose: @escaping (String, Bool) -> Void = { _, _ in },
                resume: (() -> Void)? = nil, retry: @escaping () -> Void = {}) -> DirectionTrainInput {
         let current = isCurrent
@@ -67,6 +67,19 @@ struct DirectionLiveTrain {
         }
         let status = status(detail: detail, data: data, hasActivityData: hasActivityData, result: result)
         if current {
+            if env.flags.isOn(.trainEnabled) {
+                data.planInputs = {
+                    guard var inputs = await DirectionLivePlanWeek(self).inputs() else { return nil }
+                    if let startDay {
+                        let current = inputs.current
+                        inputs.start = { id, dayID in
+                            guard current(), let day = library.plan(id: id)?.days.first(where: { $0.id == dayID }) else { return false }
+                            return startDay(day)
+                        }
+                    }
+                    return inputs
+                }
+            }
             data.scoreActivities = browserRows(entries)
             data.activitySection = {
                 let list = ActivityListState(showsToday: status == .loaded, unavailable: activitiesUnavailable,

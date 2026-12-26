@@ -138,6 +138,13 @@ struct DirectionComingSoonTests {
         }
         #expect(numberedGestures.count == 50)
         allowed.formUnion(numberedGestures)
+        allowed.insert("week_pct_1rm")
+        for index in 0 ..< 26 { allowed.insert("week_move_\(index)") }
+        for index in 0 ..< 5 {
+            allowed.insert("week_col\(index)")
+            allowed.insert("week_default\(index)")
+        }
+        for index in 0 ..< 3 { allowed.insert("week_sep\(index)") }
         let keys = try DirectionStringTableTests.catalogStrings().keys
         let digitKeys = Set(keys.filter { $0.contains(where: \.isNumber) })
         #expect(digitKeys == allowed, "Unexpected numeric keys: \(digitKeys.subtracting(allowed).sorted())")
