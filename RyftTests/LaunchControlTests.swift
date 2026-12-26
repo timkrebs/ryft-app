@@ -114,7 +114,7 @@ struct LaunchControlScreenTests {
         for (locale, size, category) in [("de", DynamicTypeSize.large, UIContentSizeCategory.large),
                                          ("en", .large, .large), ("de", .accessibility3, .accessibilityExtraLarge)] {
             let state = AppState.preview()
-            let view = LaunchControlView(blocked: blocked, owner: AccountBinding(state.env))
+            let view = LaunchControlView(blocked: blocked)
                 .previewEnvironment(state).environment(\.locale, Locale(identifier: locale)).preferredColorScheme(.light)
             try await HostedWindow.run(width: 375, height: 812, bottomInset: 34, typeSize: size, category: category, view) { window in
                 try await window.settle()

@@ -404,6 +404,7 @@ struct AnalyticsAskTests {
             expectedStep = .invite
         }
         let rig = AskRig(api: api)
+        rig.status.controls.config(RemoteConfig(flags: [:], evaluatedAt: .now, ttlSec: 60, inviteRequired: api.inviteGateOn), started: 0)
         await rig.reachTabs()
         #expect(rig.analytics.showsPrompt)
         #expect(rig.model.sheetStep == expectedStep)

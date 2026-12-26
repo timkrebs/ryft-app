@@ -781,7 +781,7 @@ struct AppRootContent<SignedOut: View, Tabs: View, Gate: View>: View {
         let controls = APIStatus.shared.controls
         Group {
             if configured, !env.isDemo, auth.isSignedIn, controls.locked {
-                LaunchControlView(blocked: controls.record.blocked, owner: AccountBinding(env))
+                LaunchControlView(blocked: controls.record.blocked)
                     .id(AccountBinding(env)).onAppear(perform: screenAppeared)
             } else {
                 normalContent
