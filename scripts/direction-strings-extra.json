@@ -5,12 +5,12 @@
       "de": "Noch nicht für deine Scores verwendet."
     },
     "delivery_last": {
-      "en": "Last processed for scoring %@",
-      "de": "Zuletzt für die Auswertung verarbeitet %@"
+      "en": "Last successfully processed %@",
+      "de": "Zuletzt erfolgreich verarbeitet %@"
     },
     "delivery_applied": {
-      "en": "%1$@ · Processed for scoring. Received %2$@",
-      "de": "%1$@ · Für die Auswertung verarbeitet. Empfangen %2$@"
+      "en": "%1$@ · Processed. Received %2$@",
+      "de": "%1$@ · Verarbeitet. Empfangen %2$@"
     },
     "delivery_failed": {
       "en": "%@ · The latest delivery couldn’t be used. The next one will be processed automatically.",

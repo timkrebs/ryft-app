@@ -9376,13 +9376,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ · Für die Auswertung verarbeitet. Empfangen %2$@"
+            "value" : "%1$@ · Verarbeitet. Empfangen %2$@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ · Processed for scoring. Received %2$@"
+            "value" : "%1$@ · Processed. Received %2$@"
           }
         }
       }
@@ -9444,13 +9444,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zuletzt für die Auswertung verarbeitet %@"
+            "value" : "Zuletzt erfolgreich verarbeitet %@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Last processed for scoring %@"
+            "value" : "Last successfully processed %@"
           }
         }
       }

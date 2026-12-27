@@ -44,7 +44,26 @@ struct GarminDeliveryTests {
         #expect(report.kinds.last?.at == row.lastDataAt)
         #expect(report.lastAppliedAt?.timeIntervalSince(report.kinds[0].at) == 5)
         let lines = try notes(row)
-        #expect(lines.count == 3 && lines[2].hasPrefix("Last processed"))
+        #expect(lines.count == 3 && lines[2].hasPrefix("Last successfully processed"))
+    }
+
+    @Test func processedHRVDoesNotClaimScoreAttribution() throws {
+        let row = try read("""
+        { "provider": "garmin", "status": "connected", "connected_at": "2026-12-20T07:10:00Z",
+          "last_data_at": "2026-12-26T05:02:09Z", "provides": ["hrv"], "history": "none",
+          "deliveries": { "state": "known",
+            "kinds": [ { "kind": "hrv", "state": "applied", "at": "2026-12-26T05:02:09Z" } ],
+            "last_applied_at": "2026-12-26T05:02:14Z" } }
+        """)
+        let info = try #require(row.deliveries)
+        for language in ["en", "de"] {
+            let lines = DirectionLiveDirectConnection.deliveryNotes(info, connection: row, locale: Locale(identifier: language))
+            try #require(lines.count == 2)
+            #expect(lines[0].contains(language == "de" ? "Verarbeitet. Empfangen" : "Processed. Received"))
+            #expect(lines[1].hasPrefix(language == "de" ? "Zuletzt erfolgreich verarbeitet" : "Last successfully processed"))
+            let text = lines.joined().lowercased()
+            #expect(!text.contains("scor") && !text.contains("auswertung"))
+        }
     }
 
     @Test func unknownKindsAndStates() throws {
@@ -58,7 +77,7 @@ struct GarminDeliveryTests {
     @Test func failedAfterEarlierSuccessAndHeld() throws {
         let failed = try read(fixture.replacingOccurrences(of: "\"applied\"", with: "\"failed\""))
         let lines = try notes(failed)
-        #expect(lines[0].contains("couldn’t") && lines.last?.contains("Last processed") == true)
+        #expect(lines[0].contains("couldn’t") && lines.last?.contains("Last successfully processed") == true)
         let held = try read(fixture.replacingOccurrences(of: "\"applied\"", with: "\"held\"")
             .replacingOccurrences(of: "\"2026-12-26T05:02:14Z\"", with: "null"))
         #expect(try notes(held).last == "Not used for your scores yet.")

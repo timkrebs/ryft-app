@@ -2,6 +2,7 @@
 Branch feat/garmin-delivery-status
 
 ## Done
+- Review follow-up: avoid inferring a score contribution from processed deliveries. HRV-only fixture checks English and German wording. All 83 tests in six suites passed on iOS 27.3. Compared the updated German simulator row against Direction and verified all 173 exercises against the platform seed.
 - The focused simulator run passed 155 tests across 11 suites. Lint and style completed. The built-in exercise comparison was skipped because this worktree has no sibling platform checkout.
 - Read D468 step 3b from the platform contract. Decode connection delivery states and timestamps with the shared decoder. Keep last known details only for the same grant and screen during a transient unknown response. Never treat a receipt as a measurement date.
 - Localized per-kind details and separate receipt and processing times. Use the existing connection read and actions. Offer only categories the platform declares. No new scopes, score calculations or history requests.

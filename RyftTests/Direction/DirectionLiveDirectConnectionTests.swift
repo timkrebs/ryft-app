@@ -406,7 +406,7 @@ struct DirectionLiveDirectConnectionTests {
             try await window.wait("delivery status") { Self.node(in: window) != nil }
             let status = try #require(Self.node(in: window))
             #expect(status.label.contains("HRV") && status.label.contains("Schlaf"))
-            #expect(status.label.contains("Zuletzt für die Auswertung"))
+            #expect(status.label.contains("Zuletzt erfolgreich verarbeitet"))
             let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
                 .deletingLastPathComponent().appendingPathComponent("build/GarminPreview")
             if FileManager.default.fileExists(atPath: folder.path) {

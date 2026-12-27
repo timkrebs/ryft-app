@@ -83,7 +83,11 @@ profile request below. The app does not infer a level from health records.
 
 ## Garmin coverage and scoring provenance (remaining gaps, 2026-12-27)
 
-D468 step 3b now covers receipt vs. application in GET /v1/me/connections.
+D468 step 3b exposes receipt and processing in GET /v1/me/connections.
+Please reconcile API.md's scoring wording with store/deliveries.go. The retained
+processed inbox rows behind applied and last_applied_at do not establish which
+measurements contributed to a score. Clarify the contract separately for
+stored Garmin RMSSD and evidence of its use in a specific score.
 The app reads the latest state per advertised kind and the last use across
 the connection. Neither timestamp identifies a particular night or proves
 which source won that night's score. The sync header still follows /me/sync.
