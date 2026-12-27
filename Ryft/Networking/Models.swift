@@ -2410,6 +2410,7 @@ struct PushRegistration: Encodable {   // POST /v1/devices/{id}/push
     let token: String                   // hex
     let env: PushEnvironment
     let locale: String
+    var pushNonce: UUID? = nil
 }
 
 struct RyftPushInfo: Decodable {   // userInfo["ryft"] of a notification

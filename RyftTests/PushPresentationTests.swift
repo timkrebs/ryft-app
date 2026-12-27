@@ -34,6 +34,16 @@ struct PushCategoryPlaceholderTests {
 }
 
 struct PushPresentationTests {
+    @Test func installationAddressRequiredForRemotePush() {
+        let address = "i1." + String(repeating: "a", count: 64)
+        let legacy = UUID().uuidString
+        #expect(PushRecipient.isRecipient(address, current: address, isLocal: false))
+        #expect(!PushRecipient.isRecipient(legacy, current: legacy, isLocal: false))
+        #expect(!PushRecipient.isRecipient("i1.", current: "i1.", isLocal: false))
+        #expect(PushRecipient.isRecipient(legacy, current: legacy, isLocal: true))
+        #expect(!PushPresentation.refreshAllowed(account: nil, currentAccount: address, isDemo: false))
+    }
+
     @Test @MainActor func onlyDefaultTapsWithAKnownCategoryAreTracked() {
         let rig = AnalyticsRig()
         var tracked: [AnalyticsEvent] = []
@@ -75,7 +85,7 @@ struct PushPresentationTests {
         let rig = AnalyticsRig()
         rig.policy.standing = .init(consented: "2026-12-17", inForce: "2026-12-17")
         rig.optIn()
-        let current = "3E219E20-F901-43D0-B400-40CBE136E605"
+        let current = "i1." + String(repeating: "a", count: 64)
         func open(_ category: String, local: Bool, account: String?, routes: Bool) {
             let info: [AnyHashable: Any] = ["ryft": account.map { ["account": $0] } ?? [:]]
             let binding = PushPresentation.account(in: info)
@@ -138,31 +148,31 @@ struct PushPresentationTests {
                 "nobody signed in: an alert that came after the wipe isn't shown")
     }
 
-    @Test func serverAlertsCompareUUIDsAndRejectMalformedRecipients() throws {
-        let wire = "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01"
-        let current = try #require(UUID(uuidString: wire)).uuidString
+    @Test func serverAlertsCompareAddressesAndRejectMalformedRecipients() throws {
+        let wire = "i1." + String(repeating: "a", count: 64)
+        let current = wire
         #expect(PushPresentation.accountMatches(category: "PR", isLocal: false, account: wire, currentAccount: current, isDemo: false))
         #expect(!PushPresentation.accountMatches(category: "PR", isLocal: false, account: "acct-b", currentAccount: "acct-b", isDemo: false))
     }
 
     @Test func refreshAllowedRequiresAMatchingLiveAccountWhenAddressed() throws {
-        let mine = "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01"
-        let current = try #require(UUID(uuidString: mine)).uuidString
+        let mine = "i1." + String(repeating: "a", count: 64)
+        let current = mine
         #expect(PushPresentation.refreshAllowed(account: mine, currentAccount: current, isDemo: false))
         #expect(!PushPresentation.refreshAllowed(account: "acct-b", currentAccount: mine, isDemo: false))
         #expect(!PushPresentation.refreshAllowed(account: mine, currentAccount: nil, isDemo: false))
         #expect(!PushPresentation.refreshAllowed(account: mine, currentAccount: mine, isDemo: true))
     }
 
-    @Test func refreshAllowedPreservesUnaddressedPushesFromOlderServers() {
-        #expect(PushPresentation.refreshAllowed(account: nil, currentAccount: "acct-a", isDemo: false))
-        #expect(PushPresentation.refreshAllowed(account: nil, currentAccount: nil, isDemo: false))
-        #expect(PushPresentation.refreshAllowed(account: nil, currentAccount: "acct-a", isDemo: true))
+    @Test func refreshRejectsUnaddressedPushes() {
+        #expect(!PushPresentation.refreshAllowed(account: nil, currentAccount: "acct-a", isDemo: false))
+        #expect(!PushPresentation.refreshAllowed(account: nil, currentAccount: nil, isDemo: false))
+        #expect(!PushPresentation.refreshAllowed(account: nil, currentAccount: "acct-a", isDemo: true))
     }
 
     @Test func lockScreenShowsOnlyTheVerifiedAccountsAlertAsSent() throws {
-        let wire = "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01"
-        let mine = try #require(UUID(uuidString: wire)).uuidString
+        let wire = "i1." + String(repeating: "a", count: 64)
+        let mine = wire
         let info = ["ryft": ["account": wire]]
         func treatment(_ userInfo: [AnyHashable: Any], _ shared: PushRecipient.SharedRecipient,
                        demo: Bool = false) -> PushRecipient.LockScreen {
@@ -221,7 +231,7 @@ struct PushPresentationTests {
 
     @Test("Demo data on: the account's own health push shows its hidden-preview text, never its value (EN, DE)")
     func demoShowsTheHiddenPreviewText() throws {
-        let mine = UUID().uuidString
+        let mine = "i1." + String(repeating: "a", count: 64)
         let ring = try scoreAttachment()
         defer { try? FileManager.default.removeItem(at: ring.url) }
         for (category, locKey) in [("ACTIVITY_SCORED", "ACTIVITY_SCORED_BODY"), ("SESSION_SCORED", "SESSION_SCORED_BODY"),
@@ -260,8 +270,8 @@ struct PushPresentationTests {
         }
         // Not written yet (an update not launched since): unknown, so only the kind shows.
         #expect(PushRecipient.readDemo(from: shared))
-        #expect(PushRecipient.lockScreen(userInfo: ["ryft": ["account": "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01"]],
-                                         sharedAccount: .account("0F3C9A52-6A1E-4D0B-9C61-6D3F0A1B2C01"),
+        #expect(PushRecipient.lockScreen(userInfo: ["ryft": ["account": "i1." + String(repeating: "a", count: 64)]],
+                                         sharedAccount: .account("i1." + String(repeating: "a", count: 64)),
                                          isDemo: PushRecipient.readDemo(from: shared)) == .kindOnly)
         app.set(true, forKey: "demoMode")
         let settings = Settings(defaults: app, pushShared: shared)
@@ -301,7 +311,7 @@ struct PushPresentationTests {
 
     @Test("An alert without ryft.account: the generic text, and a tap opens Today without the day's URL")
     func alertWithoutAccountIsGenericAndOpensToday() throws {
-        let mine = UUID().uuidString
+        let mine = "i1." + String(repeating: "a", count: 64)
         let unaddressed = strainAlert(account: nil)
         let (treatment, shown) = PushRecipient.content(for: unaddressed, sharedAccount: .account(mine), isDemo: false)
         #expect(treatment == .generic && isGeneric(shown))
@@ -319,7 +329,7 @@ struct PushPresentationTests {
 
     @Test("The no-night morning push: its own category, whose hidden-preview text promises no score (EN, DE)")
     func noNightHiddenPreview() throws {
-        let mine = UUID().uuidString
+        let mine = "i1." + String(repeating: "a", count: 64)
         for key in ["MORNING_NO_NIGHT_TITLE", "MORNING_NO_NIGHT_BODY"] {
             let field = key.hasSuffix("TITLE") ? "title-loc-key" : "loc-key"
             let info: [AnyHashable: Any] = ["aps": ["category": "MORNING_SCORE", "alert": [field: key]],
@@ -392,7 +402,7 @@ struct PushPresentationTests {
         let category = "ACTIVITY_SCORED"
         #expect(PushCategories.all.contains { $0.identifier == category })
         #expect(NotificationCategory(rawValue: category) == nil, "categories keep their four keys (API.md 2026-12-15)")
-        let current = "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01"
+        let current = "i1." + String(repeating: "a", count: 64)
         func payload(account: String) -> [AnyHashable: Any] {
             ["aps": ["alert": ["title-loc-key": "ACTIVITY_SCORED_TITLE", "title-loc-args": [String](),
                                "loc-key": "ACTIVITY_SCORED_BODY", "loc-args": ["9.5"]],

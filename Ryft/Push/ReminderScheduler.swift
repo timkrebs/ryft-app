@@ -550,7 +550,9 @@ final class ReminderScheduler {
     private func registeredAccount() -> String? {
         let key = BedtimePlanner.Owner(account: AccountBinding(env), epoch: env.persistence.epoch.current)
         if let registered, registered.key == key { return registered.account }
-        let account = env.persistence.document(PushRegistrar.Record.self, key: PushRegistrar.recordKey)?.account
+        // Old registrations cannot deliver a usable installation-bound push.
+        let record = env.persistence.document(PushRegistrar.Record.self, key: PushRegistrar.recordKey)
+        let account = record?.address != nil && record?.address == env.auth.pushBinding?.address ? record?.account : nil
         registered = (key, account)
         return account
     }

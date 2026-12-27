@@ -88,31 +88,53 @@ struct AuthServiceTests {
         #expect(!auth.isRestoring && auth.accountID == session?.user.id.uuidString)
     }
 
+    @Test func installationAddressMatchesPlatform() throws {
+        let user = "11111111-1111-4111-8111-111111111111"
+        let device = try #require(UUID(uuidString: "22222222-2222-4222-8222-222222222222"))
+        let nonce = try #require(UUID(uuidString: "33333333-3333-4333-8333-333333333333"))
+        let first = AuthService.PushBinding(account: user, device: device, nonce: nonce)
+        #expect(first.address == "i1.c8c1b0524c5a05e7c5beb8292d75c341ae516eb6a930c2f95becd239a4df3c4f")
+        #expect(first.address != AuthService.PushBinding(account: user, device: UUID(), nonce: nonce).address)
+        #expect(first.address != AuthService.PushBinding(account: UUID().uuidString, device: device, nonce: nonce).address)
+        #expect(first.address != AuthService.PushBinding(account: user, device: device).address)
+    }
+
     @Test func sharedPushRecipientFollowsSignInRestoreWipeAndSignOut() async throws {
         let suite = "ryft.tests.push.\(UUID().uuidString)"
         let shared = try #require(UserDefaults(suiteName: suite))
         defer { shared.removePersistentDomain(forName: suite) }
+        let file = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
         #expect(PushRecipient.read(from: shared) == .unknown)
         let client = MockAuthClient()
         let settings = Settings(defaults: defaults)
         let auth = AuthService(client: client, settings: settings, defaults: defaults, wipeLocalData: { _ in true },
-                               recipientDefaults: shared, restoreClock: TestClock())
+                               recipientDefaults: shared, pushFile: file, restoreClock: TestClock())
         #expect(await auth.logIn(email: "alex@example.com", password: "secret-password"))
-        let account = try #require(auth.accountID)
+        let account = try #require(auth.pushBinding?.address)
+        #expect(account != auth.accountID)
         #expect(PushRecipient.read(from: shared) == .account(account))
         shared.removePersistentDomain(forName: suite)
         let next = Session.preview(id: UUID())
         let restoredClient = MockAuthClient(session: client.currentSession, signInSession: next)
         let restored = AuthService(client: restoredClient, settings: settings, defaults: defaults, wipeLocalData: { _ in true },
-                                   recipientDefaults: shared, restoreClock: TestClock())
+                                   recipientDefaults: shared, pushFile: file, restoreClock: TestClock())
         #expect(PushRecipient.read(from: shared) == .account(account))
         var recipientDuringWipe: PushRecipient.SharedRecipient?
         restored.onWipe = { _ in recipientDuringWipe = PushRecipient.read(from: shared) }
         #expect(await restored.logIn(email: "next@example.com", password: "secret-password"))
         #expect(recipientDuringWipe == .signedOut)
-        #expect(PushRecipient.read(from: shared) == .account(next.user.id.uuidString))
+        let other = try #require(restored.pushBinding?.address)
+        #expect(account != other)
+        #expect(!PushPresentation.refreshAllowed(account: account, currentAccount: other, isDemo: false))
+        #expect(PushRecipient.read(from: shared) == .account(other))
         await restored.signOut()
+        #expect(restored.pushBinding == nil && !FileManager.default.fileExists(atPath: file.path))
         #expect(PushRecipient.read(from: shared) == .signedOut)
+        #expect(await restored.logIn(email: "next@example.com", password: "secret-password"))
+        #expect(restored.accountID == next.user.id.uuidString)
+        let again = try #require(restored.pushBinding?.address)
+        #expect(!PushPresentation.refreshAllowed(account: other, currentAccount: again, isDemo: false))
     }
 
     @Test func noSessionMeansWelcome() {

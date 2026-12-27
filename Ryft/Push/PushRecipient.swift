@@ -33,16 +33,20 @@ enum PushRecipient {
 
     static func account(in userInfo: [AnyHashable: Any]) -> String? {
         guard let value = (userInfo["ryft"] as? [String: Any])?["account"] else { return nil }
-        // A malformed field is addressed too. Only a missing field gets legacy handling.
+        // A malformed field is addressed too. Missing and malformed addresses both fail closed.
         return value as? String ?? ""
     }
 
     static func isRecipient(_ wire: String?, current: String?, isLocal: Bool) -> Bool {
         guard let wire, let current else { return false }
+        if !isLocal {
+            return wire == current && wire.utf8.count == 67 && wire.hasPrefix("i1.")
+                && wire.utf8.dropFirst(3).allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+        }
         if let addressed = UUID(uuidString: wire), let signedIn = UUID(uuidString: current) {
             return addressed == signedIn
         }
-        return isLocal && wire == current
+        return wire == current
     }
 
     static func store(_ account: String?, in defaults: UserDefaults?) {

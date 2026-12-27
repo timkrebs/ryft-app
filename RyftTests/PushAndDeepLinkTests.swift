@@ -342,12 +342,30 @@ struct PushRegistrarTests {
         #expect(rollingOut.authorizationPrompts == 1 && gated.isAllowed && !rollingOut.registeredForRemote)
     }
 
+    @Test func upgradesLegacyRegistrationOnce() async throws {
+        let push = PushRegistrar(env: env)
+        await push.didRegister(deviceToken: token)
+        let key = PushRegistrar.recordKey
+        var record = try #require(env.persistence.document(PushRegistrar.Record.self, key: key))
+        record.address = nil
+        env.persistence.saveDocument(record, key: key, at: env.clock.now())
+        await push.didRegister(deviceToken: token)
+        await push.didRegister(deviceToken: token)
+        #expect(api.count("registerPush") == 2)
+        let registration = try #require(api.pushRegistrations.last)
+        let encoded = try APIClient.jsonEncoder.encode(registration)
+        let fields = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: String])
+        #expect(fields["push_nonce"] == env.auth.pushBinding?.nonce.uuidString)
+        #expect(Set(fields.keys) == ["push_nonce", "token", "env", "locale"])
+    }
+
     @Test func theTokenIsSentOnceUntilItChanges() async {
         let push = PushRegistrar(env: env)
         await push.didRegister(deviceToken: token)
         await push.didRegister(deviceToken: token)
         #expect(api.count("registerPush") == 1)
         let sent = api.pushRegistrations.first
+        #expect(sent?.pushNonce != nil)
         #expect(sent?.token == "deadbeef01")
         #expect(sent?.env == .sandbox) // the simulator
         #expect(sent?.locale.isEmpty == false)
@@ -355,6 +373,7 @@ struct PushRegistrarTests {
         await push.didRegister(deviceToken: Data([0x01, 0x02]))
         #expect(api.count("registerPush") == 2)
         #expect(api.pushRegistrations.last?.token == "0102")
+        #expect(api.pushRegistrations.last?.pushNonce == sent?.pushNonce)
     }
 
     @Test func aRestartDoesNotRegisterAgain() async {

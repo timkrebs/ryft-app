@@ -34,6 +34,7 @@ final class PushRegistrar {
         let token: String
         let env: PushEnvironment
         let locale: String
+        var address: String? = nil
     }
 
     private(set) var status: UNAuthorizationStatus = .notDetermined
@@ -206,16 +207,19 @@ final class PushRegistrar {
 
     /// `POST /v1/devices/{id}/push`, unless the platform already has exactly this.
     func send() async {
-        guard canRegister, env.auth.isSignedIn, !isInviteBlocked, let token, let account else { return }
-        let record = Record(account: account, token: token, env: PushEnvironment.current(), locale: Self.locale())
+        guard canRegister, env.auth.isSignedIn, !isInviteBlocked, let token, let account,
+              let binding = env.auth.pushBinding else { return }
+        let record = Record(account: account, token: token, env: PushEnvironment.current(),
+                            locale: Self.locale(), address: binding.address)
         guard env.persistence.document(Record.self, key: Self.recordKey) != record else { return }
         do {
             try await env.liveAPI.registerPush(deviceID: env.settings.deviceId,
-                                               PushRegistration(token: token, env: record.env, locale: record.locale))
+                                               PushRegistration(token: token, env: record.env, locale: record.locale,
+                                                                pushNonce: binding.nonce))
             // The account changed while the request was out (a sign-out's `DELETE` already ran, or another account
             // signed in): the platform has this token under the account that left, and a saved record would say it
             // is the current one's.
-            guard account == self.account else {
+            guard account == self.account, env.auth.pushBinding == binding, self.token == token else {
                 Self.log.notice("push registration answered after the account changed: not saved")
                 return
             }
@@ -235,7 +239,7 @@ final class PushRegistrar {
             // Refused (the invite gate, a 5xx, offline) with nothing accepted for this account: the token isn't this
             // account's on the platform, and may still be an expired session's (NT7), whose alerts it would bring
             // back. APNs again until a trigger registers and the platform accepts it (`refresh`: launch, app active).
-            if account == self.account, env.persistence.document(Record.self, key: Self.recordKey)?.account != account {
+            if account == self.account, env.auth.pushBinding == binding, env.persistence.document(Record.self, key: Self.recordKey)?.account != account {
                 env.notifier.unregisterForRemoteNotifications()
             }
         }
@@ -381,9 +385,8 @@ enum PushPresentation {
         return PushRecipient.isRecipient(account, current: currentAccount, isLocal: isLocal)
     }
 
-    /// Older servers sent silent refreshes without a recipient.
+    /// A silent refresh needs the current installation address too.
     static func refreshAllowed(account: String?, currentAccount: String?, isDemo: Bool) -> Bool {
-        guard let account else { return true }
         return !isDemo && PushRecipient.isRecipient(account, current: currentAccount, isLocal: false)
     }
 

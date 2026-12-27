@@ -19,6 +19,7 @@ struct PushHandlers {
     /// Who is signed in, and whether Demo data is shown, read when a notification is handled (after a cold launch too):
     /// another account's alert isn't presented and opens Today only, and another account's silent refresh does nothing
     /// (`PushPresentation`).
+    var localAccount: @MainActor () -> String? = { nil }
     var current: @MainActor () -> (account: String?, demo: Bool) = { (nil, false) }
 }
 
@@ -220,8 +221,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 return
             }
             let now = handlers.current()
+            let recipient = isLocal ? handlers.localAccount() : now.account
             let matches = PushPresentation.accountMatches(category: category, isLocal: isLocal, account: account,
-                                                          currentAccount: now.account, isDemo: now.demo)
+                                                          currentAccount: recipient, isDemo: now.demo)
             let options = PushPresentation.options(category: category, isLocal: isLocal, accountMatches: matches)
             completion(handlers.registrar.allowsCategory(category) ? options : [])
         }
@@ -246,21 +248,23 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 return
             }
             let now = handlers.current()
+            let recipient = isLocal ? handlers.localAccount() : now.account
             let matches = PushPresentation.accountMatches(category: category, isLocal: isLocal,
-                                                          account: account, currentAccount: now.account, isDemo: now.demo)
+                                                          account: account, currentAccount: recipient, isDemo: now.demo)
             guard handlers.registrar.allowsCategory(category) else {
                 await handlers.router.open(.closedFeature)
                 completion()
                 return
             }
             Self.trackNotificationOpen(actionIdentifier: action, categoryIdentifier: category,
-                                       account: account, currentAccount: now.account, isDemo: now.demo,
+                                       account: account, currentAccount: recipient, isDemo: now.demo,
                                        isLocal: isLocal, analytics: handlers.analytics)
             switch PushPresentation.route(message: message, category: category, accountMatches: matches) {
             case .todayThenSync:
                 // No URL: Today, and a sync.
                 await handlers.router.open(.day(.now))
                 completion()
+                guard handlers.current().account == now.account, !handlers.current().demo else { return }
                 await handlers.coordinator.run(.userInitiated)
             case .open(let url):
                 await handlers.router.open(url)
