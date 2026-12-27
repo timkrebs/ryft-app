@@ -7,11 +7,14 @@ final class SessionReplaceUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch() -> XCUIApplication {
+    private func launch(list: Bool = false) -> XCUIApplication {
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
         app.launchArguments = ["-demoMode", "YES", "-RyftTab", "strain",
                                "-coachMarks.today.done", "YES", "-RyftResetTrain", "YES",
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        if list {
+            app.launchArguments += ["-flags.overrides", "<dict><key>train.focused_session</key><false/></dict>"]
+        }
         app.launchWithDirectionOffByDefault()
         return app
     }
@@ -66,7 +69,8 @@ final class SessionReplaceUITests: XCTestCase {
     /// Deleting a set with values asks first, from the swipe and from the context menu.
     @MainActor
     func testDeleteOfASetWithValuesAsksFirst() throws {
-        let app = launch()
+        // A left swipe in the focused pager advances to the next exercise.
+        let app = launch(list: true)
         startTodaysPlan(in: app)
 
         let row = app.descendants(matching: .any)["set.0.1"]

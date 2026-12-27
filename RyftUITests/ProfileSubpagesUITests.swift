@@ -88,6 +88,9 @@ final class ProfileSubpagesUITests: XCTestCase {
         let delete = app.buttons["Delete"]
         XCTAssertTrue(delete.waitForExistence(timeout: 5), "the swipe's Delete")
         delete.tap()
+        let confirm = app.sheets.buttons["Delete"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "the swipe asks before deleting")
+        confirm.tap()
         waitForAbsence(of: toggle, timeout: 10, "the habit is gone")
         XCTAssertFalse(trash.exists)
         // A failure notice is a sentence ("RYFT couldn't …"); v2's header wordmark under the sheet is the bare "RYFT".

@@ -34,12 +34,14 @@ final class RecoveryCheckinUITests: XCTestCase {
 
         let tile = app.buttons["today.tile.recovery"]
         XCTAssertTrue(tile.waitForExistence(timeout: 8))
-        let estimated = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "value CONTAINS %@", "estimated from your check-in"), object: tile)
-        XCTAssertEqual(XCTWaiter.wait(for: [estimated], timeout: 8), .completed)
+        // D434: the demo day explicitly carries recovery_missing = no_night.
+        // Saving the check-in must not invent a measured recovery for that day.
+        let missing = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value BEGINSWITH %@", "No night data"), object: tile)
+        XCTAssertEqual(XCTWaiter.wait(for: [missing], timeout: 8), .completed)
         if shotsWanted {
             for _ in 0..<4 { app.swipeDown() }
-            shot("2-today-estimated")
+            shot("2-today-no-night")
         }
 
         let history = app.buttons["checkin.history.open"]

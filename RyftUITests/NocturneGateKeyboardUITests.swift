@@ -90,7 +90,8 @@ final class NocturneGateKeyboardUITests: XCTestCase {
         message.typeText(", twice")
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         assertAboveTheKeyboard(send, keyboard, "Send")
-        send.tap()
+        XCTAssertTrue(send.isEnabled && send.isHittable)
+        send.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(element(app, "report.sent").waitForExistence(timeout: wait), "Send with the keyboard up sends")
     }
 

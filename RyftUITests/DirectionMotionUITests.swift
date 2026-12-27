@@ -106,6 +106,8 @@ final class DirectionMotionUITests: XCTestCase {
         let tile = button("direction.today.recovery")
         XCTAssertTrue(tile.waitForExistence(timeout: 20))
         if button("direction.today.welcome.close").exists { tap("direction.today.welcome.close") }
+        XCTAssertTrue(button("direction.today.welcome.close").waitForNonExistence(timeout: 5))
+        XCTAssertTrue(tile.waitForExistence(timeout: 5))
         let initial = tile.frame.midY
         tile.doubleTap()
         tap("direction.recovery.rhr")

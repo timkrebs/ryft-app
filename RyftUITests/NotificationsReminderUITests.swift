@@ -25,6 +25,7 @@ final class NotificationsReminderUITests: XCTestCase {
         // Persist the non-default value so a reset to the default cannot pass this check.
         reminder.tap()
         XCTAssertEqual(reminder.value as? String, "0")
+        waitForAbsence(of: time, timeout: 5, "The switch and time row agree before termination")
         app.terminate()
 
         let relaunched = launchDemo(extra: flags)
