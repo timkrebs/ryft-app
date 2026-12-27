@@ -92,6 +92,7 @@ struct DirectionToday: View {
                 Group {
                     if let readStatus { readStatus }
                     if let noNight, [.due, .saved, .waiting].contains(noNight.checkIn) {
+                        TodayPanorama(calendar: calendar, subtitle: "", visible: isVisible && !backdrop)
                         DirectionCheckInBanner(status: noNight.checkIn, identifier: "direction.today.checkIn")
                     } else if let states {
                         briefing(states)
@@ -133,6 +134,7 @@ struct DirectionToday: View {
                 Group {
                     sleep
                     if states != nil || data.focus != nil { focus }
+                    TodaySummaryCards()
                     if showsEffort {
                         DirectionScoreSource(route: .effort) { activate in
                             DirectionSettingsRow("live_effort", accessory: .chevron { activate() })
@@ -153,6 +155,7 @@ struct DirectionToday: View {
 
     @ViewBuilder private var liveBriefing: some View {
         if data.noNight == .checkInOffered {
+            TodayPanorama(calendar: calendar, subtitle: "", visible: isVisible && !backdrop)
             DirectionBannerRow(DirectionUnwiredNotice.localized("morning_check_in", locale: locale),
                                subtitle: DirectionDetailFormat.text("three_questions_duration", 20),
                                icon: .sun, tint: DirectionColor.carbon, tile: DirectionDetailMetrics.sunTile,

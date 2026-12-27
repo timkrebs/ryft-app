@@ -44,6 +44,22 @@ struct NutritionDiaryCacheTests {
         return environment(reopening: env)
     }
 
+    @Test func todaySummaryRechecksScopeAfterReadingSavedDay() async throws {
+        let env = try await saved()
+        let read = try #require(env.todayDiarySummary(timezone: zone))
+        #expect(read.0.nutrients["energy_kcal"]?.knownSubtotal == 78)
+        #expect(read.1 == now)
+        #expect(env.todayDiarySummary(timezone: "UTC") == nil)
+        #expect(env.todayDiarySummary(timezone: zone) != nil)
+        env.nutritionDiaryGate = { .gate(.inviteRequired) }
+        #expect(env.todayDiarySummary(timezone: zone) == nil)
+        env.nutritionDiaryGate = { nil }
+        #expect(env.todayDiarySummary(timezone: zone) != nil)
+        let account = try #require(env.auth.accountID)
+        env.mealOutbox.diaryCache.invalidate(env, account: account)
+        #expect(env.todayDiarySummary(timezone: zone) == nil)
+    }
+
     @Test func savedDaySurvivesRelaunchWithoutScoresAndRevalidatesWhenOnline() async throws {
         let env = try await saved()
         let diary = try model(env)

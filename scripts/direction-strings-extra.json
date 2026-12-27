@@ -1,5 +1,61 @@
 {
   "strings": {
+    "today_ref": {
+      "en": "Training reference · %@",
+      "de": "Trainingsrichtwert · %@"
+    },
+    "today_open": {
+      "en": "Open diary",
+      "de": "Tagebuch öffnen"
+    },
+    "today_saved": {
+      "en": "Diary saved at %@",
+      "de": "Tagebuchstand um %@"
+    },
+    "today_oxygen": {
+      "en": "Oxygen",
+      "de": "Sauerstoff"
+    },
+    "today_hrv": {
+      "en": "HRV",
+      "de": "HRV"
+    },
+    "today_pulse": {
+      "en": "Resting pulse",
+      "de": "Ruhepuls"
+    },
+    "today_water": {
+      "en": "Water",
+      "de": "Wasser"
+    },
+    "today_fat": {
+      "en": "Fat",
+      "de": "Fett"
+    },
+    "today_carbs": {
+      "en": "Carbs",
+      "de": "Kohlenhydrate"
+    },
+    "today_protein": {
+      "en": "Protein",
+      "de": "Eiweiß"
+    },
+    "today_body": {
+      "en": "Body readings",
+      "de": "Körperwerte"
+    },
+    "today_food": {
+      "en": "Nutrition",
+      "de": "Ernährung"
+    },
+    "today_activity": {
+      "en": "Steps",
+      "de": "Schritte"
+    },
+    "today_weight": {
+      "en": "Weight",
+      "de": "Gewicht"
+    },
     "agenda_rest": {
       "en": "Time to wind down. See you tomorrow!",
       "de": "Zeit zum Abschalten. Bis morgen!"

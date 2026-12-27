@@ -161,6 +161,11 @@ struct DirectionLiveMeasurements {
     var health: DirectionHealthData? { health(hasTracker: true) }
 
     /// `hasTracker`: Health's Sleep then reads the entered night where Today does (`enteredStandIn`).
+    var todayRespiration: Double? {
+        guard let rate = dayScore(key)?.respRate, rate.isFinite, rate > 0 else { return nil }
+        return rate
+    }
+
     func health(hasTracker: Bool) -> DirectionHealthData? {
         guard canRead else { return nil }
         let score = dayScore(key)

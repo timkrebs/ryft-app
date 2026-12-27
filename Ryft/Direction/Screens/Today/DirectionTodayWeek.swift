@@ -16,6 +16,13 @@ struct TodayActions {
     let resume: (() -> Void)?
     let meal: (() -> Void)?
     let water: (() -> Void)?
+    var weight: DirectionProfileEdit?
+    var select: ((DirectionTab) -> Void)?
+
+    // The presented editor owns the draft until save succeeds, including while its request is in flight.
+    static func weightEditor(in fields: [DirectionProfileEdit]) -> DirectionProfileEdit? {
+        fields.first { $0.id == "weight" && $0.canEdit }
+    }
 }
 
 extension EnvironmentValues {
@@ -30,27 +37,48 @@ struct DirectionTodayWeek: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var size
 
+    @State private var edit: DirectionProfileEdit?
+
     var body: some View {
         if let agenda, agenda.source.isCurrent() {
             TodayWeekCard(agenda: agenda).id(agenda.source.historyDays.upperBound)
-            if let actions {
-                DirectionCard {
-                    let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
-                    layout {
-                        if agenda.canAdd { quick(.plus, "add_activity_tile", actions.log) }
-                        if let meal = actions.meal { quick(.bowl, "log_meal_tile", meal) }
-                        if let water = actions.water { quick(.drop, "fuel_quick_water", water) }
-                        quick(.note, "journal_tile") { open(.journal) }
-                    }.padding(12)
-                }
-            }
         }
+        if let actions {
+            quickActions(actions)
+        }
+    }
+
+    private func quickActions(_ actions: TodayActions) -> some View {
+        DirectionCard {
+            let layout = size >= .xxLarge ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
+            let add = agenda?.source.isCurrent() == true && agenda?.canAdd == true
+            let full = add && actions.meal != nil && actions.water != nil && actions.weight != nil
+            VStack(spacing: 0) {
+                layout {
+                    if add { quick(.plus, "add_activity_tile", actions.log) }
+                    if let meal = actions.meal { quick(.bowl, "log_meal_tile", meal) }
+                    if let water = actions.water { quick(.drop, "fuel_quick_water", water) }
+                    if let weight = actions.weight {
+                        quick(.scale, "today_weight") { edit = weight }.disabled(weight.busy)
+                    }
+                    if !full { quick(.note, "journal_tile") { open(.journal) } }
+                }
+                if full {
+                    DirectionSettingsRow("journal_tile", accessory: .chevron { open(.journal) })
+                }
+            }.padding(12)
+        }
+        .sheet(item: $edit) { item in
+            if actions.weight != nil { DirectionProfileEditor(edit: item).directionPresented() }
+        }
+        .accessibilityIdentifier("direction.today.quick")
     }
 
     private func quick(_ icon: DirectionIcon, _ key: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack {
-                DirectionIconView(icon, size: 20).frame(width: 38, height: 38).background(DirectionColor.cloud, in: Circle())
+                DirectionIconView(icon, size: 20).frame(width: 38, height: 38)
+                    .background(icon == .plus ? DirectionColor.crewLime : DirectionColor.cloud, in: Circle())
                 Text(String(DirectionDetailFormat.text(key, locale: locale))).directionText(.captionMedium).multilineTextAlignment(.center)
             }.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
         }.buttonStyle(.plain)
@@ -110,7 +138,7 @@ private struct TodayWeekCard: View {
                             Text(String(count == 1 ? label("agenda_one") : DirectionDetailFormat.text("agenda_total", locale: locale, count)))
                                 .directionText(.labelStrong)
                             DirectionIconView(.right, size: 14)
-                        }.frame(minHeight: 44)
+                        }.frame(minHeight: 44).contentShape(Rectangle())
                     }.accessibilityIdentifier("direction.today.week")
                 }
                 TodayDateStrip(dates: dates, calendar: source.calendar, selected: selected,
@@ -152,8 +180,8 @@ private struct TodayWeekCard: View {
                                 Spacer()
                                 Text(String(week[i].isEmpty ? "–" : String(week[i].count)))
                                 DirectionIconView(.right, size: 14)
-                            }.directionText(.bodyMStrong).frame(minHeight: 44)
-                        }
+                            }.directionText(.bodyMStrong).frame(minHeight: 44).contentShape(Rectangle())
+                        }.accessibilityIdentifier("direction.today.summary.\(i)")
                     }
                 }.padding(DirectionSpacing.cardPadding)
             }.directionPresented().presentationDetents([.medium, .large]).presentationDragIndicator(.visible)

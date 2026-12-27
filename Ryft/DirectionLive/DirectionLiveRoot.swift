@@ -161,8 +161,11 @@ private struct DirectionLiveShell: View {
         let fuelAvailable = env.showsNutritionTab && !env.isDemo && env.auth.accountID != nil
             && env.auth.isSignedIn && !env.auth.isRestoring && !env.auth.isLeaving && !env.auth.isDeletingAccount
         if fuelAvailable { comingSoon.remove(.fuel) }
+        let diaryZone = state.user?.tz ?? TimeZone.current.identifier
+        let waterAvailable = fuelAvailable && screens.hydration.canLogFromDiary
+            && TodaySummary.Food.matchesWaterDay(screens.hydration.today, now: env.clock.now(), zone: diaryZone)
         let fuelAccess = fuelAvailable ? DirectionFuelAccess(meals: env.flags.nutritionAccess != .unavailable,
-                                                              water: screens.hydration.canLogFromDiary) { visible, request in
+                                                              water: waterAvailable) { visible, request in
             AnyView(DirectionLiveFuelHost(visible: visible, request: request, refresh: refresh.fuel).padding(.horizontal, 14))
         } : nil
         // Garmin's direct connection follows its rollout (`connect.garmin`) for this account; off, it stays Coming soon.
@@ -218,8 +221,12 @@ private struct DirectionLiveShell: View {
                                                     owner: owner, line: rawLine)
         let content = shell
             .environment(\.todayFirstName, profileInput.data.firstName)
-            .environment(\.todayAgenda, trainAdapter.isCurrent && screens.myDay.isEnabled
-                ? TodayAgenda(source: trainAdapter.activitySource, canAdd: screens.myDay.canAdd(on: reads.day)) : nil)
+            .environment(\.todayAgenda, trainAdapter.isCurrent
+                ? TodayAgenda(source: trainAdapter.activitySource, canAdd: screens.myDay.isEnabled && screens.myDay.canAdd(on: reads.day)) : nil)
+            .modifier(DirectionLiveTodayFood(summary: reads.canRead && owner.isCurrent(in: env)
+                ? TodaySummary(steps: trainAdapter.isCurrent ? picker.data.steps : nil, reference: picker.data.stepGoal,
+                               health: health, respiration: reads.todayRespiration) : nil,
+                enabled: fuelAvailable, zone: diaryZone))
             .environment(\.directionFuelAccess, fuelAccess)
             #if DEBUG
             .environment(\.companionDay, CompanionDayContext(

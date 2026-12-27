@@ -45,6 +45,7 @@ struct DirectionUnwiredContent: Equatable {
 }
 
 struct DirectionUnwiredTab: View {
+    @Environment(\.directionPageVisible) private var visible
     let tab: DirectionTab
     let data: DirectionUnwiredContent
     let state: DirectionShellState
@@ -68,6 +69,12 @@ struct DirectionUnwiredTab: View {
                 DirectionReadStatus(state: screen, data: data, seconds: state.busySecondsRemaining, unwired: !connected) {
                     if let screen = DirectionLoadingScreen(rawValue: tab.rawValue) { actions.retry(screen) }
                 }
+                .accessibilityIdentifier(connected ? "direction.live.\(tab.rawValue).status" : "direction.unwired.\(tab.rawValue)")
+                if connected && tab == .today {
+                    TodayPanorama(calendar: data.calendar, subtitle: "", visible: visible)
+                    DirectionTodayWeek()
+                    TodaySummaryCards()
+                }
                 if !connected { DirectionUnwiredNotice(comingSoon: tab == .fuel && state.comingSoon.contains(.fuel)) }
                 if tab == .health, age?.visibility == .available {
                     DirectionSettingsRow("ryft_age", accessory: .chevron { open(.ryftAge) })
@@ -75,7 +82,6 @@ struct DirectionUnwiredTab: View {
                 }
             }
         }
-        .accessibilityIdentifier(connected ? "direction.live.\(tab.rawValue).status" : "direction.unwired.\(tab.rawValue)")
     }
 }
 

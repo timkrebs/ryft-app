@@ -391,6 +391,11 @@ private struct DirectionTabShell: View {
         withTransaction(\.disablesAnimations, reduceMotion) { actions.settle(.whatsNew) }
     }
 
+    private var todayWeight: DirectionProfileEdit? {
+        guard let live = content.profileInput?.live, live.isCurrentAccount() else { return nil }
+        return TodayActions.weightEditor(in: live.body)
+    }
+
     private func select(_ tab: DirectionTab) {
         var screen = state.screen
         if case .screens = content, tab == .today, screen == .noDevice, active == .health || active == .today {
@@ -510,7 +515,8 @@ private struct DirectionTabShell: View {
             logsActivity = true
             presentCover(.selectActivity)
         }, resume: runningWorkout == nil ? train?.resume : nil, meal: fuelAccess?.meals == true ? { openFuel(.entry) } : nil,
-           water: fuelAccess?.water == true ? { openFuel(.water) } : nil))
+           water: fuelAccess?.water == true ? { openFuel(.water) } : nil,
+           weight: todayWeight, select: { select($0) }))
         .environment(\.directionOpen) { open($0, from: tab) }
     }
 
