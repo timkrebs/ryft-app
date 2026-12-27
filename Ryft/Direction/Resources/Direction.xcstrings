@@ -9370,6 +9370,125 @@
         }
       }
     },
+    "delivery_applied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · Für die Auswertung verarbeitet. Empfangen %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · Processed for scoring. Received %2$@"
+          }
+        }
+      }
+    },
+    "delivery_empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Daten empfangen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing received yet."
+          }
+        }
+      }
+    },
+    "delivery_failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Die letzte Lieferung konnte nicht verwendet werden. Die nächste wird automatisch verarbeitet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · The latest delivery couldn’t be used. The next one will be processed automatically."
+          }
+        }
+      }
+    },
+    "delivery_held" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Empfangen und gespeichert. Noch nicht für deine Scores verwendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Received and saved. Not used for your scores yet."
+          }
+        }
+      }
+    },
+    "delivery_last" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt für die Auswertung verarbeitet %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last processed for scoring %@"
+          }
+        }
+      }
+    },
+    "delivery_processing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Empfangen. Wird verarbeitet …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Received. Processing…"
+          }
+        }
+      }
+    },
+    "delivery_unused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nicht für deine Scores verwendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not used for your scores yet."
+          }
+        }
+      }
+    },
     "delta_vs_days" : {
       "extractionState" : "manual",
       "localizations" : {

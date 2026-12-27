@@ -81,19 +81,28 @@ aggregate cannot identify individual days. Unconfirmed dates remain open during
 import. Resuming the illustration after relaunch depends on the optional companion
 profile request below. The app does not infer a level from health records.
 
-## Garmin delivery and scoring status (open, 2026-12-25)
+## Garmin coverage and scoring provenance (remaining gaps, 2026-12-27)
 
-The Devices screen can see a connected provider with no last delivery and a successful
-HealthKit upload. A failed parse looks like a provider that never sent data. A held
-delivery can update the last delivery time before scoring can use it.
+D468 step 3b now covers receipt vs. application in GET /v1/me/connections.
+The app reads the latest state per advertised kind and the last use across
+the connection. Neither timestamp identifies a particular night or proves
+which source won that night's score. The sync header still follows /me/sync.
 
-Please distinguish waiting for the first delivery, pending processing, held for review,
-processing failed and successfully applied in the account-bound sync and connection
-reads. Distinguish receipt time from last successful application, with per-kind freshness
-for sleep and HRV where available. Document retry and reauthorization semantics and
-supply fixtures including a failed update after an earlier success. Keep raw payloads,
-provider identifiers and internal errors out of these responses. The app uses existing
-status, timestamps and scored values until the contract supports this distinction.
+- For the two earlier parse failures, please verify the owner-only replay
+  and scoring effect using the D468 operations runbook before 30 Dec 06:00 UTC.
+  Return counts only. No account IDs, raw payloads or health values in issues.
+- For a matching wake day, confirm which direct sleep source and revision won,
+  the HRV method and window used for recovery, and how to identify a stored
+  but unused RMSSD. Keep SDNN and RMSSD independent. Publish examples before
+  exposing any additional scoring fields.
+- Confirm partner permissions, grant renewal, deduplication against HealthKit,
+  time zones, export and deletion before advertising direct resting heart
+  rate, steps, heart rate, workouts, respiratory rate or oxygen saturation.
+  Specify resting heart rate separately from generic heart rate. Provide
+  per-kind examples for any expanded offer and its delivery states.
+- History remains none. Confirm whether retrospective access is supported,
+  its interval and consent, correction and retry rules before offering it.
+  The existing Apple Health import is independent of Garmin direct.
 
 ## Direction training (open, 2026-12-24)
 
