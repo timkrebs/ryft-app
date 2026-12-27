@@ -68,14 +68,16 @@ enum AnalyticsCatalog {
     /// 2026-12-17. The 2026-12-17 version also names notification opens, morning check-in, Plus and onboarding
     /// step results. Only 2026-12-22 names drinks. No published version names meal photo or coach, so their
     /// empty sets always drop them. Events without a key pass this gate.
+    /// Platform #431's approved English 2026-12-23 §7 retains both sync events; this app companion adds only those.
+    /// Effective policy and consent still need to name the event. Other cutover purposes are tracked separately.
     /// Every list must match the table in `PolicyNamingTableTests` except for additions it marks as pending.
     static let namingPolicyVersions: [String: Set<String>] = [
         "nutrition_search_completed": ["2026-11-26", "2026-11-28", "2026-12-01", "2026-12-08"],
         "nutrition_food_opened": ["2026-11-26", "2026-11-28", "2026-12-01", "2026-12-08"],
         "nutrition_food_logged": ["2026-11-26", "2026-11-28", "2026-12-01", "2026-12-08"],
         "nutrition_diary_reopened": ["2026-11-26", "2026-11-28", "2026-12-01", "2026-12-08"],
-        "sync_triggered": ["2026-11-28", "2026-12-01", "2026-12-08", "2026-12-17"],
-        "sync_completed": ["2026-11-28", "2026-12-01", "2026-12-08", "2026-12-17"],
+        "sync_triggered": ["2026-11-28", "2026-12-01", "2026-12-08", "2026-12-17", "2026-12-23"],
+        "sync_completed": ["2026-11-28", "2026-12-01", "2026-12-08", "2026-12-17", "2026-12-23"],
         "quick_log_action": ["2026-11-28", "2026-12-01", "2026-12-08", "2026-12-17"],
         "meal_photo": [],
         "hydration_action": ["2026-12-22"],

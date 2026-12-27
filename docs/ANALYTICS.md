@@ -91,7 +91,9 @@ from Today or Profile).
 **The privacy-version gate (platform D322).** `quick_log_action`, `sync_triggered` and `sync_completed` are new in
 privacy 2026-11-28 §7. They go only while the account's current consent (`GET /v1/me` → `consent.policy_version`)
 and the policy in force from a fresh policy answer (`GET /v1/config` → `privacy_policy_version`, within its TTL) are both in
-`AnalyticsCatalog.namingPolicyVersions`. All three lists include 2026-12-17. The phone measures the TTL from the
+`AnalyticsCatalog.namingPolicyVersions`. All three lists include 2026-12-17; the two sync lists also include the approved English 2026-12-23 candidate
+(platform #431). The current policy must still come from a fresh config and consent must still cover sync.
+The phone measures the TTL from the
 time it receives the config. The flag, the config and the analytics opt-in also need to allow the event. If either
 version is unknown or absent from an event's list, the app drops that event before it reaches the sink. A withdrawal
 of consent on this phone closes the gate for every event. An unanswered withdrawal holds analytics for that account

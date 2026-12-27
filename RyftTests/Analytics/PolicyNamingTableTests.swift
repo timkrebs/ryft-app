@@ -42,7 +42,9 @@ struct PolicyNamingTableTests {
     }
 
     // Rows match the files under web/content/legal/en/privacy/ on platform main, plus 2026-12-22 from
-    // legal/publish-2026-12-22 until it merges. A new published version omitted here fails review, not this test.
+    // legal/publish-2026-12-22 (withdrawn before publication; retained here for the existing gate tests).
+    // The 2026-12-23 row is the approved English candidate in platform #431, not yet in force.
+    // A new published version omitted here fails review, not this test.
     // The app has no compiled current version. Consent reads privacy_policy_version from GET /v1/config.
     private let policies = [
         // web/content/legal/en/privacy/2026-10-20.mdx §§3, 7
@@ -68,12 +70,22 @@ struct PolicyNamingTableTests {
         Policy(version: "2026-12-22", events: [.syncTriggered, .syncCompleted, .quickLog, .notificationOpened,
                                                .checkin, .plus, .onboardingResult, .drinks],
                crashReports: true, profileBody: true),
+        // Platform #431 at 7ebff514, approved English 2026-12-23 §§3, 7, 7a.
+        Policy(version: "2026-12-23", events: [.syncTriggered, .syncCompleted, .quickLog, .notificationOpened,
+                                               .checkin, .plus, .onboardingResult, .drinks],
+               crashReports: true, profileBody: true),
     ]
 
     // U3's commit round empties this
     private let pendingFor20261222: Set<String> = [
         "sync_triggered", "sync_completed", "quick_log_action", "notification_opened", "recovery_checkin",
         "plus", "onboarding_step_result", "crash reports", "sex and weight",
+    ]
+
+    // This companion addresses sync monitoring only; the wider app release must settle these purposes separately.
+    private let pendingFor20261223: Set<String> = [
+        "quick_log_action", "notification_opened", "recovery_checkin", "plus", "onboarding_step_result",
+        "hydration_action", "crash reports", "sex and weight",
     ]
 
     private var appLists: [String: Set<String>] {
@@ -90,7 +102,11 @@ struct PolicyNamingTableTests {
             let version = policy.version
             let named = policy.purposes
             let listed = Set(lists.filter { $0.value.contains(version) }.keys)
-            let pending = version == "2026-12-22" ? pendingFor20261222 : []
+            let pending = switch version {
+            case "2026-12-22": pendingFor20261222
+            case "2026-12-23": pendingFor20261223
+            default: Set<String>()
+            }
             let missing = named.subtracting(listed)
             for purpose in listed.subtracting(named).sorted() {
                 Issue.record("\(purpose) listed without a naming policy for \(version)")
@@ -99,7 +115,7 @@ struct PolicyNamingTableTests {
                 Issue.record("\(purpose) missing from the app list for \(version)")
             }
             for purpose in pending.subtracting(missing).sorted() {
-                Issue.record("Remove \(purpose) from pendingFor20261222. It is listed or unnamed for \(version)")
+                Issue.record("Remove \(purpose) from the pending set. It is listed or unnamed for \(version)")
             }
         }
     }
