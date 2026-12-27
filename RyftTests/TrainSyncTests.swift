@@ -236,6 +236,57 @@ struct TrainSyncTests {
         #expect(disk.store.pendingOps().isEmpty)
     }
 
+    @Test func offlineFinishSurvivesExpiryAndReplaysOnlyForTheConsentingOwner() async throws {
+        let disk = try StoreOnDisk()
+        func outbox(_ account: String, allowed: Bool) -> TrainSyncService {
+            let sync = TrainSyncService(store: disk.store, remote: { [api] in api }, owner: { account },
+                                        debounce: .seconds(3_600), monitorsNetwork: false)
+            if allowed { sync.gate = { _ in nil } }
+            return sync
+        }
+
+        let id: UUID
+        let end: Date
+        do {
+            let workout = SessionFactory.empty(owner: Self.account, in: disk.store)
+            id = workout.id
+            let row = SessionFactory.add(MockTrain.bench, to: workout, sets: 1, in: disk.store)
+            check(row.orderedSets[0], reps: 6, kg: 55)
+            TrainStubURLProtocol.script([.offline])
+            _ = await outbox(Self.account, allowed: true).finish(workout, bodyweightKg: 77)
+            end = try #require(workout.endedAt)
+            try #require(workout.pendingCompletion)
+        }
+        try #require(disk.store.wipe(parkingActivitiesOf: nil, workoutsOf: Self.account, at: end, demoSessions: []))
+        disk.relaunch()
+        TrainStubURLProtocol.reset()
+        #expect(disk.store.unpark(account: "other") == 0)
+        #expect(disk.store.session(id: id) == nil)
+        await outbox("other", allowed: true).flush()
+        #expect(TrainStubURLProtocol.requests.isEmpty)
+
+        disk.relaunch()
+        try #require(disk.store.unpark(account: Self.account) == 1)
+        await outbox(Self.account, allowed: false).flush()
+        #expect(TrainStubURLProtocol.requests.isEmpty)
+        #expect(try disk.store.fetchPendingOps().map(\.kind) == [.put, .complete])
+        disk.relaunch()
+        var completed = try #require(disk.store.session(id: id)).wire
+        completed.status = .completed
+        TrainStubURLProtocol.script([.echo, .status(200, try APIClient.jsonEncoder.encode(completed))])
+        await outbox(Self.account, allowed: true).flush()
+        disk.relaunch()
+        await outbox(Self.account, allowed: true).flush()
+        let sent = TrainStubURLProtocol.requests
+        try #require(sent.map(\.path) == [path(id), path(id, "/complete")])
+        let finish = try APIClient.jsonDecoder.decode(SessionComplete.self, from: sent[1].body)
+        #expect(finish.bodyweightKg == 77)
+        let recorded = try #require(finish.endedAt)
+        #expect(abs(recorded.timeIntervalSince(end)) < 1)
+        #expect(disk.store.session(id: id)?.pendingCompletion == false)
+        #expect(try disk.store.fetchPendingOps().isEmpty)
+    }
+
     @Test func lostPutAndCompletionAnswersKeepTheSameSessionAcrossRestarts() async throws {
         let disk = try StoreOnDisk()
         func outbox() -> TrainSyncService {
