@@ -55,6 +55,22 @@ final class NutritionDiaryCache {
     }
 
     private var revision = 0
+    @ObservationIgnored private var lastSummary: (owner: Scope, day: String, result: (NutritionDaily, Date)?)?
+
+    /// Recheck policy and identity before every access. Keep only the last day's totals, never the meals.
+    fileprivate func summary(in env: AppEnvironment, timezone: String) -> (NutritionDaily, Date)? {
+        guard let account = env.auth.accountID, let owner = scope(env, account: account, timezone: timezone) else {
+            lastSummary = nil
+            return nil
+        }
+        let day = NutritionDay.key(env.clock.now(), timezone: timezone)
+        if let lastSummary, lastSummary.owner == owner, lastSummary.day == day { return lastSummary.result }
+        let result = read(day, for: owner, in: env).flatMap { daily, _, saved in
+            daily.localDate == day && daily.itemCount > 0 ? (daily, saved) : nil
+        }
+        lastSummary = (owner, day, result)
+        return result
+    }
 
     private func key(_ account: String) -> String { "nutrition.diary.v1.\(account)" }
 
@@ -76,6 +92,7 @@ final class NutritionDiaryCache {
         // Even a failed SwiftData deletion must leave a previously saved snapshot unreadable.
         let name = key(account)
         env.defaults.set(env.defaults.integer(forKey: name) + 1, forKey: name)
+        lastSummary = nil
         revision += 1
         env.accountDocuments?.removeDocument(key: name)
     }
@@ -97,6 +114,8 @@ final class NutritionDiaryCache {
                                   totals: daily.nutrients.mapValues(Total.init), version: daily.scoreVersion), at: 0)
         let document = Document(scope: owner, snapshots: Array(snapshots.prefix(7)))
         store.saveDocument(document, key: name, at: env.clock.now())
+        lastSummary = nil
+        revision += 1
     }
 
     func read(_ day: String, for owner: Scope, in env: AppEnvironment) -> (NutritionDaily, [NutritionMeal], Date)? {
@@ -105,5 +124,11 @@ final class NutritionDiaryCache {
               let snapshot = document.snapshots.first(where: { $0.day == day }), let daily = snapshot.daily,
               Self.matches(daily, day: day, meals: snapshot.meals, offset: nil) else { return nil }
         return (daily, snapshot.meals, snapshot.savedAt)
+    }
+}
+
+extension AppEnvironment {
+    @MainActor func todayDiarySummary(timezone: String) -> (NutritionDaily, Date)? {
+        mealOutbox.diaryCache.summary(in: self, timezone: timezone)
     }
 }

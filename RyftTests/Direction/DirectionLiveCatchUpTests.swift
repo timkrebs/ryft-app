@@ -419,12 +419,43 @@ struct DirectionLiveCatchUpTests {
         #expect(DirectionScoreStatus.recovery(values.recovery, band: values.recoveryBand) == nil)
     }
 
+    @Test func noScoreStillOffersWeekAndIndependentActions() async throws {
+        let calendar = DirectionDetailFormat.utcCalendar
+        let date = calendar.startOfDay(for: .now)
+        let source = DirectionTrainBrowserSource(calendar: calendar, historyDays: date...date, isCurrent: { true },
+                                                 online: { false }, includesActivities: { false }, rows: { _ in [] },
+                                                 refresh: { _, _ in false }, history: Text(""), activities: Text(""),
+                                                 date: Text(""), empty: Text(""), offline: Text(""))
+        let tab = todayTab(screen: .empty, locale: Locale(identifier: "de_DE"), date: date)
+            .background(DirectionColor.cloud.ignoresSafeArea()).directionPresented()
+            .environment(\.todayAgenda, TodayAgenda(source: source, canAdd: false))
+            .environment(\.todayActions, TodayActions(log: {}, resume: nil, meal: {}, water: {}))
+            .environment(\.todaySummary, TodaySummary(steps: nil, reference: 10000, health: nil, food: .init()))
+            .environment(\.locale, Locale(identifier: "de_DE"))
+        try await HostedWindow.run(width: 393, height: 1000, tab) { window in
+            try await window.wait("week without score") { node("direction.today.week", in: window) != nil }
+            #expect(node("direction.today.addActivity", in: window) == nil)
+            #expect(node("direction.today.recovery", in: window) == nil)
+            #expect(node("direction.today.activity", in: window) == nil)
+            #expect(node("direction.today.food", in: window) != nil)
+            let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent().appendingPathComponent("build/TodayReview")
+            if FileManager.default.fileExists(atPath: folder.path) {
+                let image = UIGraphicsImageRenderer(bounds: window.window.bounds).image { _ in
+                    window.window.drawHierarchy(in: window.window.bounds, afterScreenUpdates: true)
+                }
+                try image.pngData()?.write(to: folder.appendingPathComponent("empty.png"))
+            }
+        }
+    }
+
     private func todayTab(_ today: DirectionTodayData? = nil, screen: DirectionScreenState = .device, catchUp: DirectionCatchUpData? = nil,
-                          staleSince: Date? = nil, locale: Locale = Locale(identifier: "en_US"), pending: DirectionTodayPending? = nil) -> some View {
+                          staleSince: Date? = nil, locale: Locale = Locale(identifier: "en_US"), pending: DirectionTodayPending? = nil,
+                          date: Date? = nil) -> some View {
         let fixture = DirectionDeviceFixtures.device
         let day = today.map { DirectionDayPages(today: $0, recovery: fixture.recoveryData, sleep: fixture.sleepData) }
         let data = DirectionMeasurements(hasTracker: true, day: day, health: nil, showsEffort: false, effort: nil, todayPending: pending)
-        let read = DirectionUnwiredContent(day: fixture.day, calendar: DirectionDetailFormat.utcCalendar, staleSince: staleSince,
+        let read = DirectionUnwiredContent(day: date ?? fixture.day, calendar: DirectionDetailFormat.utcCalendar, staleSince: staleSince,
                                           requestID: nil, catchUp: catchUp)
         let state = DirectionShellState(screen: screen, loading: .none, busySecondsRemaining: 0,
                                         showsAnnouncement: false, showsWhatsNew: false, generation: 0)

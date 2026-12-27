@@ -71,6 +71,7 @@ struct DirectionMeasurementPages {
                 TodayPanorama(calendar: read.calendar, subtitle: "", visible: isVisible)
                 DirectionNoDeviceToday(live: noDevice)
                 DirectionTodayWeek()
+                TodaySummaryCards()
             }
         } else if data.hasTracker, let today = data.day?.today, today.hasMeasurements || today.noNight != nil || data.noNight != nil {
             DirectionToday(data: today, calendar: read.calendar, readStatus: status(.today), showsEffort: data.showsEffort,
@@ -82,6 +83,8 @@ struct DirectionMeasurementPages {
             DirectionTabPage(.today, day: read.day, calendar: read.calendar, status: updating, catchUp: read.catchUp) {
                 DirectionSkeleton(screen: .today, status: updating, liveToday: true)
                     .environment(\.directionLoading, .liveToday)
+                DirectionTodayWeek()
+                TodaySummaryCards()
             }
         } else {
             DirectionUnwiredTab(tab: .today, data: read, state: state, actions: actions, connected: data.hasTracker)

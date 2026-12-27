@@ -218,8 +218,12 @@ private struct DirectionLiveShell: View {
                                                     owner: owner, line: rawLine)
         let content = shell
             .environment(\.todayFirstName, profileInput.data.firstName)
-            .environment(\.todayAgenda, trainAdapter.isCurrent && screens.myDay.isEnabled
-                ? TodayAgenda(source: trainAdapter.activitySource, canAdd: screens.myDay.canAdd(on: reads.day)) : nil)
+            .environment(\.todayAgenda, trainAdapter.isCurrent
+                ? TodayAgenda(source: trainAdapter.activitySource, canAdd: screens.myDay.isEnabled && screens.myDay.canAdd(on: reads.day)) : nil)
+            .modifier(DirectionLiveTodayFood(summary: reads.canRead && owner.isCurrent(in: env)
+                ? TodaySummary(steps: trainAdapter.isCurrent ? picker.data.steps : nil, reference: picker.data.stepGoal,
+                               health: health, respiration: reads.todayRespiration) : nil,
+                enabled: fuelAvailable, zone: state.user?.tz ?? TimeZone.current.identifier))
             .environment(\.directionFuelAccess, fuelAccess)
             #if DEBUG
             .environment(\.companionDay, CompanionDayContext(
