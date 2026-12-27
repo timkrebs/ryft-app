@@ -3,6 +3,15 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Today timeline (open, 2026-12-26)
+
+Today reuses recorded activities, workouts and sessions. To distinguish an
+unplanned day from a rest day and show planned vs. completed workouts, we
+need dated plan occurrences, their completion links and the weekly target.
+Please confirm the authoritative read and timezone. Also confirm the account
+source for companion choice, progression and opt-out before enabling live XP.
+The decorative Pli illustration exposes no sample level or simulated rewards.
+
 ## First review and weekly focus (open, 2026-12-25)
 
 Reviewed through D464. Existing dated trends and visible workouts cover the

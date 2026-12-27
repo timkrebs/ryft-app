@@ -10,6 +10,9 @@ struct DirectionTrainActivity: Identifiable {
     var destination: Destination?
 
     var measurement: String?
+    var startTime: String?
+    var durationText: String?
+    var activityState: String?
     var completed = true
     var canOpen = false
 

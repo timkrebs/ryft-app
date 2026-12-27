@@ -1,5 +1,69 @@
 {
   "strings": {
+    "agenda_rest": {
+      "en": "Time to wind down. See you tomorrow!",
+      "de": "Zeit zum Abschalten. Bis morgen!"
+    },
+    "agenda_add": {
+      "en": "Add activity",
+      "de": "Aktivität hinzufügen"
+    },
+    "agenda_resume": {
+      "en": "Resume workout",
+      "de": "Training fortsetzen"
+    },
+    "agenda_afternoon": {
+      "en": "Good afternoon",
+      "de": "Guten Tag"
+    },
+    "agenda_day": {
+      "en": "Your day",
+      "de": "Dein Tag"
+    },
+    "agenda_empty": {
+      "en": "No activities recorded.",
+      "de": "Keine Aktivität eingetragen."
+    },
+    "agenda_evening": {
+      "en": "Good evening",
+      "de": "Guten Abend"
+    },
+    "agenda_future": {
+      "en": "Upcoming day",
+      "de": "Dieser Tag liegt noch vor dir."
+    },
+    "agenda_local": {
+      "en": "Saved on this iPhone",
+      "de": "Auf diesem iPhone gespeichert"
+    },
+    "agenda_morning": {
+      "en": "Good morning",
+      "de": "Guten Morgen"
+    },
+    "agenda_night": {
+      "en": "Good night",
+      "de": "Gute Nacht"
+    },
+    "agenda_one": {
+      "en": "1 activity",
+      "de": "1 Aktivität"
+    },
+    "agenda_pli": {
+      "en": "Say hi to Pli",
+      "de": "Pli begrüßen"
+    },
+    "agenda_today": {
+      "en": "Today",
+      "de": "Heute"
+    },
+    "agenda_total": {
+      "en": "%lld activities",
+      "de": "%lld Aktivitäten"
+    },
+    "agenda_week": {
+      "en": "Your week",
+      "de": "Deine Woche"
+    },
     "panorama_morning": {
       "en": "An easy start",
       "de": "Ein lockerer Start"

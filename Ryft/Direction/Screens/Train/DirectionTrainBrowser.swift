@@ -144,7 +144,7 @@ struct DirectionTrainBrowser: View {
     }
 }
 
-private struct DirectionTrainReadNotice: View {
+struct DirectionTrainReadNotice: View {
     let offline: Text
     let online: Bool
     let retry: () -> Void
