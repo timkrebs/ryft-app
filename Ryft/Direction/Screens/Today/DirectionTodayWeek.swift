@@ -18,6 +18,11 @@ struct TodayActions {
     let water: (() -> Void)?
     var weight: DirectionProfileEdit?
     var select: ((DirectionTab) -> Void)?
+
+    // The presented editor owns the draft until save succeeds, including while its request is in flight.
+    static func weightEditor(in fields: [DirectionProfileEdit]) -> DirectionProfileEdit? {
+        fields.first { $0.id == "weight" && $0.canEdit }
+    }
 }
 
 extension EnvironmentValues {
@@ -54,7 +59,7 @@ struct DirectionTodayWeek: View {
                     if let meal = actions.meal { quick(.bowl, "log_meal_tile", meal) }
                     if let water = actions.water { quick(.drop, "fuel_quick_water", water) }
                     if let weight = actions.weight {
-                        quick(.scale, "today_weight") { edit = weight }
+                        quick(.scale, "today_weight") { edit = weight }.disabled(weight.busy)
                     }
                     if !full { quick(.note, "journal_tile") { open(.journal) } }
                 }

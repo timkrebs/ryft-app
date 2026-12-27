@@ -1,8 +1,9 @@
 # Today without a daily score
 
-Branch fix/today-completeness
+PR #308
 
 ## Done
+- Review follow-up keeps the weight editor mounted during a save and gates hydration by the diary calendar day. Regression run passed 96 tests and the simulator journey.
 - Checked TestFlight 1.1.0 (20261227.064547) against main 1726a72a. The installed build includes the panorama and week but previously hid them on the connected empty path. A separate manual activity switch also hid the entire week.
 - Kept the sync, check-in and error states. The week reuses the Train browser and the existing rules for manual entries. Quick actions use the existing journal, Fuel and Profile routes.
 - Added links to Train, Health and Fuel. Steps use the Train reference. Body readings exclude a carried resting pulse. The diary supplies complete saved subtotals with their timestamp, subject to account, policy and day checks. Hydration uses its own store.

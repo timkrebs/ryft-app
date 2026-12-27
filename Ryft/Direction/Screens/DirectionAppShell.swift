@@ -393,7 +393,7 @@ private struct DirectionTabShell: View {
 
     private var todayWeight: DirectionProfileEdit? {
         guard let live = content.profileInput?.live, live.isCurrentAccount() else { return nil }
-        return live.body.first { $0.id == "weight" && $0.canEdit && !$0.busy }
+        return TodayActions.weightEditor(in: live.body)
     }
 
     private func select(_ tab: DirectionTab) {

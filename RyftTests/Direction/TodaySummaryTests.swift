@@ -1,9 +1,25 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Ryft
 
 @MainActor
 struct TodaySummaryTests {
+    @Test func savingWeightKeepsEditorWhileReadOnlyWeightDoesNot() {
+        var field = DirectionProfileEdit(id: "weight", title: Text("Weight"), busy: true)
+        #expect(TodayActions.weightEditor(in: [field]) == nil)
+        field.save = { _ in nil }
+        #expect(TodayActions.weightEditor(in: [field])?.busy == true)
+        #expect(TodayActions.weightEditor(in: []) == nil)
+    }
+
+    @Test func waterUsesTheSameCalendarDayAsTheDiary() {
+        let instant = Date(timeIntervalSince1970: 3600)
+        #expect(TodaySummary.Food.matchesWaterDay("1970-01-01", now: instant, zone: "Europe/Berlin"))
+        #expect(!TodaySummary.Food.matchesWaterDay("1970-01-01", now: instant, zone: "America/Los_Angeles"))
+        #expect(!TodaySummary.Food.matchesWaterDay("1970-01-01", now: instant, zone: "Missing/Zone"))
+    }
+
     @Test func stepsPreserveMissingAndOverTarget() {
         func sample(_ count: Int?, _ target: Int = 10000) -> TodaySummary {
             TodaySummary(steps: count, reference: target, health: nil, food: nil)
