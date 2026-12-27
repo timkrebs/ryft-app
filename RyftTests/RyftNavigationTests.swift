@@ -189,7 +189,9 @@ struct RyftNavigationTests {
     /// software keyboard: then the test records a known issue and checks only the keyboard-down layout.
     @Test(arguments: [true, false])
     func theKeyboardLeavesTheDockedBarAlone(designRyft: Bool) async throws {
-        let screen = CGSize(width: 402, height: 874)
+        // The system keyboard follows the actual scene. An oversized test window on
+        // smaller phones changes its inherited bottom inset when the keyboard dismisses.
+        let screen = try await HostedWindow.windowScene().coordinateSpace.bounds.size
         let items = RyftTabBar.appTabs(structureV2: true, nutrition: true)
         let bar = RyftTabBar(items: items, selection: AppTab.today.rawValue, select: { _ in })
         let focus = KeyboardProbePage.Focus()

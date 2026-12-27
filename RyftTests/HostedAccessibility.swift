@@ -229,7 +229,7 @@ final class HostedWindow {
             || controller.presentedViewController.map(isTransitioning) == true
     }
 
-    private static func windowScene() async throws -> UIWindowScene {
+    static func windowScene() async throws -> UIWindowScene {
         for _ in 0..<100 {
             if let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first { return scene }
             try await Task.sleep(for: .milliseconds(50))
