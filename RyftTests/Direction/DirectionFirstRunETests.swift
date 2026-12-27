@@ -503,6 +503,11 @@ struct DirectionFirstRunETests {
             try await window.wait("The entered night is open") {
                 window.nodes().contains { $0.identifier == "direction.enteredSleep.duration" && $0.isEnabled }
             }
+            // The Today timeline also reads this date. Join its initial empty response before
+            // simulating a later sync. A direct fixture write bypasses the repository's read
+            // ordering, so an outstanding mock response could otherwise replace the new night.
+            let initial = try await rig.state.repository.refreshDay(now, mode: .latest, requireNetworkResult: true)
+            try #require(initial?.score.day == day && initial?.sleep == nil)
             let score = DailyScore(day: day, sleepPerformance: 87, sleepActualMin: 420, computedAt: now, scoringState: .scored)
             let detail = DayDetail(score: score, sleep: SleepDetail(totalMin: 420), workouts: [])
             try #require(await rig.state.repository.store(detail: detail).committed().saved)

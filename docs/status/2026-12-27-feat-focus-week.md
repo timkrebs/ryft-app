@@ -14,3 +14,7 @@ Branch feat/focus-week
 
 ## Blocked on Apple, Supabase or the owner
 - Platform W1–W3, C1–C3, rollout, rules approval and account fixtures. See docs/API_REQUESTS.md. No signed release or device acceptance claimed.
+
+## Integrated checks
+- After #306, the tested tree was identical to the pre-integration tree. Release simulator build and lint passed. 9,147 Swift tests in 932 suites passed with eight known issues, plus 12 XCTest cases. Full UI on iPhone 17e had 190 passes, 34 skips and three failed legacy Debug tests (habit deletion, morning check-in, deleting a set). These three failed on 5f6a1d55 before the timeline as well. Both new UI paths passed.
+- A later CI repeat hit a race between the timeline's initial empty day read and the manual test insertion of a measured night. In 20 repetitions three timed out. A local probe showed the measured score was replaced by the empty fixture. The test now joins the initial read and verifies the day before simulating a later sync. The original 87% assertion and timeout are unchanged. Twenty consecutive local repetitions passed. No change to production persistence or ordering.
