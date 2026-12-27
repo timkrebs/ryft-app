@@ -394,6 +394,30 @@ struct DirectionLiveDirectConnectionTests {
         }
     }
 
+    @Test func germanDeliveryRows() async throws {
+        let date = Date.now.addingTimeInterval(-3600)
+        var connection = DirectConnection(provider: "garmin", status: "connected", connectedAt: date.addingTimeInterval(-86400),
+                                          lastDataAt: date, provides: ["sleep", "hrv"], history: "none")
+        connection.deliveries = .init(state: "known", kinds: [.init(kind: "hrv", state: .held, at: date),
+                                                               .init(kind: "sleep", state: .applied, at: date)], lastAppliedAt: date)
+        let summary = Live.summary(Self.facts(Self.row(connection)), locale: Locale(identifier: "de"))
+        let view = Self.rows(summary, calls: Calls(), language: "de").padding(14).background(DirectionColor.cloud)
+        try await HostedWindow.run(width: 390, height: 600, view) { window in
+            try await window.wait("delivery status") { Self.node(in: window) != nil }
+            let status = try #require(Self.node(in: window))
+            #expect(status.label.contains("HRV") && status.label.contains("Schlaf"))
+            #expect(status.label.contains("Zuletzt erfolgreich verarbeitet"))
+            let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent().appendingPathComponent("build/GarminPreview")
+            if FileManager.default.fileExists(atPath: folder.path) {
+                let image = UIGraphicsImageRenderer(bounds: window.window.bounds).image { _ in
+                    window.window.drawHierarchy(in: window.window.bounds, afterScreenUpdates: true)
+                }
+                try image.pngData()?.write(to: folder.appendingPathComponent("delivery.png"))
+            }
+        }
+    }
+
     @Test func germanDataCardAtAccessibilitySize() async throws {
         let calls = Calls()
         let summary = Summary(status: .notConnected, primary: .connect, primaryEnabled: true)

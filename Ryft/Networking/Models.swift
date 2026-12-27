@@ -3936,6 +3936,28 @@ struct DirectConnection: Decodable, Sendable {
     let lastDataAt: Date?
     let provides: [String]
     let history: String
+    var deliveries: ConnectionDeliveries?
+}
+
+struct ConnectionDeliveries: Decodable, Sendable {
+    let state: String
+    let kinds: [DeliveryKindState]
+    let lastAppliedAt: Date?
+}
+
+struct DeliveryKindState: Decodable, Sendable {
+    let kind: String
+    let state: DeliveryState
+    let at: Date
+}
+
+enum DeliveryState: String, Decodable, Sendable {
+    case pending, processing, held, failed, applied
+
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = DeliveryState(rawValue: raw) ?? .pending
+    }
 }
 
 struct DirectConnectionOffer: Decodable, Sendable {

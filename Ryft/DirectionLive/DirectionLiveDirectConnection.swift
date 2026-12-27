@@ -184,9 +184,18 @@ extension DirectionLiveDirectConnection {
         }
         if row.connection != nil {
             if !row.kinds.isEmpty {
-                summary.notes.append(String(format: text("direct_kinds"), locale: locale, DevicesViewModel.kinds(row.kinds)))
+                let names = row.kinds.compactMap { DirectionLiveWearDirect.reading($0.rawValue) }.map { text($0.rawValue) }
+                summary.notes.append(String(format: text("direct_kinds"), locale: locale, names.formatted(.list(type: .and).locale(locale))))
             }
-            if facts.syncSource?.status == .pending, row.connection?.status == "connected" {
+            if let connection = row.connection, connection.status == "connected", let report = connection.deliveries {
+                let notes = deliveryNotes(report, connection: connection, locale: locale)
+                if !notes.isEmpty || report.state != "known" { summary.status = .connected }
+                if let received = connection.lastDataAt {
+                    let time = received.formatted(.dateTime.month().day().hour().minute().locale(locale))
+                    summary.notes.append(String(format: text("direct_last_data"), locale: locale, time))
+                }
+                summary.notes.append(contentsOf: notes)
+            } else if facts.syncSource?.status == .pending, row.connection?.status == "connected" {
                 summary.status = .connected
                 summary.notes.append(text("garmin_sync_processing"))
             } else if let received = row.connection?.lastDataAt {

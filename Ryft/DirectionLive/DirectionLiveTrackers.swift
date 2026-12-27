@@ -131,15 +131,21 @@ struct DirectionLiveWearDirect {
     }
 
     static func readings(_ provides: [String]) -> Set<DirectionWearReading> {
-        Set(provides.compactMap { kind -> DirectionWearReading? in
-            switch SourceKind(rawValue: kind) {
-            case .sleep: .sleep
-            case .hrv: .hrv
-            case .hr: .heartRate
-            case .workout: .workouts
-            default: nil
-            }
-        })
+        Set(provides.compactMap(reading))
+    }
+
+    static func reading(_ kind: String) -> DirectionWearReading? {
+        switch SourceKind(rawValue: kind) {
+        case .sleep: .sleep
+        case .hrv: .hrv
+        case .hr: .heartRate
+        case .workout: .workouts
+        case .steps: .steps
+        case .resp: .respiration
+        case .spo2: .oxygen
+        case .energy: .energy
+        case nil: nil
+        }
     }
 
     func stage(_ choice: DirectionWearable, failure: DirectConnectionFailure? = nil) -> DirectionWearConnection {

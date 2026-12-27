@@ -163,6 +163,7 @@ struct DirectionOnboardingRow {
 /// The live page lists only the readings in the maker's offer.
 enum DirectionWearReading: String, CaseIterable {
     case sleep, hrv, heartRate = "onboarding_heart_rate", workouts = "profile_workouts"
+    case steps, oxygen = "health_week_oxygen", respiration = "intro_respiratory", energy = "active_energy"
 }
 
 enum DirectionOnboardingCopy {

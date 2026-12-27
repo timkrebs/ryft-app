@@ -147,7 +147,7 @@ final class DirectConnectionsModel {
         do {
             let response = try await api.directConnections()
             try Task.checkCancellation()
-            if generation == scope { current = response }
+            if generation == scope { current = response.preservingDeliveries(from: current) }
         } catch {
             guard generation == scope, !error.isCancellation, !directionWear || !Task.isCancelled else { return }
             if directionWear, (error as? APIError)?.status == 404 {
@@ -232,5 +232,22 @@ final class DirectConnectionsModel {
     private func check(_ scope: UUID) throws {
         try Task.checkCancellation()
         guard scope == generation else { throw CancellationError() }
+    }
+}
+
+extension DirectConnectionsResponse {
+    /// Only a transiently unknown read of the same active grant may reuse the screen's previous answer.
+    func preservingDeliveries(from previous: DirectConnectionsResponse?) -> DirectConnectionsResponse {
+        guard let previous else { return self }
+        let rows = connections.map { row -> DirectConnection in
+            guard row.status == "connected", let report = row.deliveries, report.state != "known",
+                  let prior = previous.connections.first(where: { $0.provider == row.provider }),
+                  prior.status == row.status, prior.connectedAt == row.connectedAt,
+                  Set(prior.provides) == Set(row.provides), prior.deliveries?.state == "known" else { return row }
+            var result = row
+            result.deliveries = prior.deliveries
+            return result
+        }
+        return DirectConnectionsResponse(connections: rows, available: available, providers: providers)
     }
 }
