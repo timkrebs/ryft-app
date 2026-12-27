@@ -294,9 +294,8 @@ final class TrainSyncService {
         if let bodyweightKg { s.bodyweightKg = bodyweightKg }
         s.pendingCompletion = true
         s.restEndsAt = nil
-        enqueuePut(for: s)
-        store.enqueue(.complete, sessionID: s.id, bodyweightKg: bodyweightKg, account: owner(of: s))
-        refreshCount()
+        // A kill between two saves could leave a finished session with a PUT but no completion.
+        enqueuePut(for: s, finishing: true, bodyweightKg: bodyweightKg)
         debounceTask?.cancel()
         let generation = generation
         guard let replay = startReplay() else { return nil }      // offline: "will sync"
@@ -1027,9 +1026,10 @@ final class TrainSyncService {
     /// recovery's hold for a custom exercise while one it uses is still unconfirmed (that's not about the document). An
     /// edit that ends that hold (it took the unconfirmed exercise out) queues, ahead, the `POST`s of the ones the list
     /// read showed missing, as `exercisesListed` does: else the `PUT` would name an exercise the platform lacks.
-    private func enqueuePut(for s: LocalSession) {
+    private func enqueuePut(for s: LocalSession, finishing: Bool = false, bodyweightKg: Double? = nil) {
         let id = s.id
-        var ops = store.pendingOps()
+        let ops = store.pendingOps()
+        var posts: [TrainStore.QueuedOp] = []
         let owner = owner(of: s)
         let needs = s.lastAttempt?.isExerciseUnconfirmed == true
             ? owner.map { exerciseNeeds(of: s, for: $0, in: ops) } : nil
@@ -1040,9 +1040,7 @@ final class TrainSyncService {
             s.lastAttemptData = nil
             cleared = true
             if let owner, let post = needs?.post, !post.isEmpty {
-                let posts = post.map { TrainStore.QueuedOp(kind: .exercise, subject: $0, account: owner) }
-                store.rewriteQueue(dropping: [], ahead: posts)
-                ops = store.pendingOps()
+                posts = post.map { TrainStore.QueuedOp(kind: .exercise, subject: $0, account: owner) }
             }
         }
         putEdits[id, default: 0] += 1
@@ -1051,13 +1049,19 @@ final class TrainSyncService {
         }
         // One queued PUT per session and binding is enough: it sends the document as it is then.
         let last = ops.last { $0.sessionId == id && $0.account == owner }
-        if let last, last.kind == .put, last.seq != inFlightSeq {
-            store.save()
-            if cleared { refreshCount() }
-            return
+        var writes: [TrainStore.QueuedOp] = []
+        if last?.kind != .put || last?.seq == inFlightSeq {
+            writes.append(.init(kind: .put, subject: id, account: owner))
         }
-        store.enqueue(.put, sessionID: id, account: owner)
-        refreshCount()
+        if finishing {
+            writes.append(.init(kind: .complete, subject: id, bodyweightKg: bodyweightKg, account: owner))
+        }
+        if posts.isEmpty && writes.isEmpty {
+            store.save()
+        } else {
+            store.rewriteQueue(dropping: [], ahead: posts, behind: writes)
+        }
+        if cleared || !posts.isEmpty || !writes.isEmpty { refreshCount() }
     }
 
     private func scheduleFlush() {

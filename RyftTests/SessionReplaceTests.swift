@@ -239,6 +239,21 @@ struct SessionReplaceTests {
         #expect(rig.controller.focus == SetFocus(setID: set.id, field: .reps))
     }
 
+    @Test func resettingAnotherTrainingSourceDoesNotEraseAnUndoneReplacement() async throws {
+        let rig = ReplaceRig()
+        let other = ReplaceRig()
+        rig.complete(1, of: rig.x)
+        await rig.controller.replaceExercise(rig.x, with: rig.incline)
+        rig.controller.undoReplace()
+        await rig.sync.flush()
+        try #require(rig.api.calls.filter { $0 == "putSession" }.count == 1)
+        let unrelated = try #require(other.api.trainSource)
+        unrelated.reset()
+        let saved = try await rig.api.session(id: rig.session.id)
+        #expect(saved.exercises.contains { $0.exerciseId == MockTrain.bench.id })
+        #expect(!saved.exercises.contains { $0.exerciseId == rig.incline.id })
+    }
+
     @Test func undoWithinTheWindowNeverUploadsTheReplacedState() async throws {
         let rig = ReplaceRig()
         rig.complete(2, of: rig.x)
