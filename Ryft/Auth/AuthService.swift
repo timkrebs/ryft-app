@@ -173,7 +173,7 @@ enum Nonce {
 final class AuthService {
     static let shared = AuthService(client: SupabaseConfig.current.map(SupabaseAuthClient.init(config:)),
                                     ledger: .live, recipientDefaults: PushRecipient.sharedDefaults,
-                                    pushFile: URL.cachesDirectory.appendingPathComponent("push-binding-v1.json"))
+                                    pushFile: livePushFile)
 
     /// Accounts need at least this many characters (the Supabase project's
     /// minimum must not be higher).
@@ -252,7 +252,7 @@ final class AuthService {
     }
 
     /// Reuse a nonce across launches and token refreshes only while the same
-    /// installation and account are active. The cache is excluded from backup.
+    /// installation and account are active. The binding is excluded from backup.
     struct PushBinding: Codable, Equatable {
         let nonce: UUID
         let address: String
@@ -262,6 +262,21 @@ final class AuthService {
             let input = "ryft.push.v1:\(account):\(device.uuidString):\(nonce.uuidString)"
             address = "i1." + Nonce.sha256(input.lowercased())
         }
+    }
+
+    static let livePushFile = URL.applicationSupportDirectory
+        .appendingPathComponent("PushBinding", isDirectory: true)
+        .appendingPathComponent("push-binding-v1.json")
+
+    private func persistPushBinding(_ binding: PushBinding, to file: URL) throws {
+        // Exclude the dedicated directory before writing so atomic replacements
+        // stay outside backups. Cache eviction must never rotate a live binding.
+        var directory = file.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try directory.setResourceValues(values)
+        try JSONEncoder().encode(binding).write(to: file, options: WipeLedger.writeOptions)
     }
 
     private let pushFile: URL?
@@ -282,7 +297,7 @@ final class AuthService {
         } else {
             binding = PushBinding(account: account, device: settings.deviceId)
             if let pushFile {
-                try? JSONEncoder().encode(binding).write(to: pushFile, options: WipeLedger.writeOptions)
+                try? persistPushBinding(binding, to: pushFile)
             }
         }
         pushBinding = binding

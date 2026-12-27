@@ -103,8 +103,9 @@ struct AuthServiceTests {
         let suite = "ryft.tests.push.\(UUID().uuidString)"
         let shared = try #require(UserDefaults(suiteName: suite))
         defer { shared.removePersistentDomain(forName: suite) }
-        let file = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: file) }
+        let directory = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let file = directory.appendingPathComponent("binding.json")
+        defer { try? FileManager.default.removeItem(at: directory) }
         #expect(PushRecipient.read(from: shared) == .unknown)
         let client = MockAuthClient()
         let settings = Settings(defaults: defaults)
@@ -113,6 +114,8 @@ struct AuthServiceTests {
         #expect(await auth.logIn(email: "alex@example.com", password: "secret-password"))
         let account = try #require(auth.pushBinding?.address)
         #expect(account != auth.accountID)
+        #expect(try directory.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
+        #expect(AuthService.livePushFile.path.hasPrefix(URL.applicationSupportDirectory.path + "/"))
         #expect(PushRecipient.read(from: shared) == .account(account))
         shared.removePersistentDomain(forName: suite)
         let next = Session.preview(id: UUID())
