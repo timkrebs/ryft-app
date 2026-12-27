@@ -147,6 +147,34 @@ struct TrainSyncTests {
         set.updatedAt = .now
     }
 
+    @Test(arguments: [false, true])
+    func offlineFinishPersistsTheLastEditAndBothOperationsInOneSave(alreadyQueued: Bool) async throws {
+        let disk = try StoreOnDisk()
+        let id: UUID
+        do {
+            let sync = TrainSyncService(store: disk.store, remote: { [api] in api }, owner: { Self.account },
+                                        debounce: .seconds(3_600), monitorsNetwork: false)
+            // Closed consent gate keeps the queue on disk without a transport request.
+            let workout = SessionFactory.empty(owner: Self.account, in: disk.store)
+            id = workout.id
+            let row = SessionFactory.add(MockTrain.bench, to: workout, sets: 2, in: disk.store)
+            if alreadyQueued { sync.sessionChanged(workout) }
+            check(row.orderedSets[0], reps: 9, kg: 55)
+            let saves = SaveCounter(disk.store.context)
+            _ = await sync.finish(workout, bodyweightKg: 77)
+            #expect(saves.count == 1)
+        }
+        disk.relaunch()
+        let restored = try #require(disk.store.session(id: id))
+        #expect(restored.status == .completed && restored.pendingCompletion)
+        #expect(restored.orderedExercises.first?.orderedSets.first?.reps == 9)
+        let ops = try disk.store.fetchPendingOps()
+        #expect(ops.map(\.kind) == [.put, .complete])
+        #expect(ops.allSatisfy { $0.account == Self.account && $0.sessionId == id })
+        #expect(ops.last?.bodyweightKg == 77)
+        #expect(TrainStubURLProtocol.requests.isEmpty)
+    }
+
     /// Simulate two process boundaries with a real store. The second reconnect must not replay a confirmed finish.
     @Test func offlineSetsSurviveReopenAndFinishOnlyOnceAcrossReconnects() async throws {
         let disk = try StoreOnDisk()

@@ -44,6 +44,33 @@ final class DirectionWorkoutAddExercisesUITests: XCTestCase {
         }
     }
 
+    /// Real process termination, synthetic account. The transport interruption is tested in TrainSyncTests.
+    func testRelaunchRestoresCheckedSetAndUnfinishedWeightWithoutClosingKeypad() {
+        start("repeatLast")
+        let checks = app.buttons.matching(identifier: "direction.workout.checkSet")
+        tap(checks.firstMatch)
+        tap("direction.workout.skipRest")
+        let weight = app.buttons.matching(identifier: "direction.workout.set.weight").element(boundBy: 1)
+        tap(weight)
+        tap(app.buttons["7"].firstMatch)
+        tap(app.buttons["3"].firstMatch)
+        XCTAssertEqual(weight.value as? String, "73")
+        XCTAssertTrue(element("direction.workout.keypad.close").exists)
+        app.terminate()
+
+        _ = launchDemo(extra: ["-RyftDirection", "1", "-RyftFlags", "train.enabled,today.my_day,activities.manual,recovery.checkin"])
+        tap("direction.workout.runningPill")
+        XCTAssertTrue(weight.waitForExistence(timeout: 20))
+        XCTAssertEqual(weight.value as? String, "73")
+        XCTAssertTrue(checks.firstMatch.isSelected)
+        XCTAssertFalse(checks.element(boundBy: 1).isSelected)
+        tap("direction.workout.finish")
+        tap("direction.workout.confirmFinish")
+        tap("direction.workout.done")
+        XCTAssertTrue(element("direction.tab.train").waitForExistence(timeout: 20))
+        XCTAssertFalse(element("direction.workout.runningPill").exists)
+    }
+
     func testAddTwoRevisitCheckedExerciseAndResumeFromPill() {
         // The first launch after an install offers no plan yet, and Start workout begins an empty one (residual R1 of the
         // owner's round 2, package L). The owner's path is a phone that has run the app before.

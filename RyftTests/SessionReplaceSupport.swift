@@ -31,7 +31,8 @@ final class FakeSessionLibrary: SessionLibrary {
 @MainActor
 final class ReplaceRig {
     let store = TrainStore(inMemory: true)
-    let api = MockPlatformAPI()
+    // A concurrent demo/account reset must not erase the PUT between flush and readback.
+    let api = MockPlatformAPI(train: MockTrainSource(start: .empty))
     let sync: TrainSyncService
     let clock = TestClock()
     let library = FakeSessionLibrary()
