@@ -172,7 +172,8 @@ enum Nonce {
 @Observable
 final class AuthService {
     static let shared = AuthService(client: SupabaseConfig.current.map(SupabaseAuthClient.init(config:)),
-                                    ledger: .live, recipientDefaults: PushRecipient.sharedDefaults)
+                                    ledger: .live, recipientDefaults: PushRecipient.sharedDefaults,
+                                    pushFile: livePushFile)
 
     /// Accounts need at least this many characters (the Supabase project's
     /// minimum must not be higher).
@@ -248,6 +249,65 @@ final class AuthService {
                 for waiter in waiters { waiter.resume() }
             }
         }
+    }
+
+    /// Reuse a nonce across launches and token refreshes only while the same
+    /// installation and account are active. The binding is excluded from backup.
+    struct PushBinding: Codable, Equatable {
+        let nonce: UUID
+        let address: String
+
+        init(account: String, device: UUID, nonce: UUID = UUID()) {
+            self.nonce = nonce
+            let input = "ryft.push.v1:\(account):\(device.uuidString):\(nonce.uuidString)"
+            address = "i1." + Nonce.sha256(input.lowercased())
+        }
+    }
+
+    static let livePushFile = URL.applicationSupportDirectory
+        .appendingPathComponent("PushBinding", isDirectory: true)
+        .appendingPathComponent("push-binding-v1.json")
+
+    private func persistPushBinding(_ binding: PushBinding, to file: URL) throws {
+        // Exclude the dedicated directory before writing so atomic replacements
+        // stay outside backups. Cache eviction must never rotate a live binding.
+        var directory = file.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try directory.setResourceValues(values)
+        try JSONEncoder().encode(binding).write(to: file, options: WipeLedger.writeOptions)
+    }
+
+    private let pushFile: URL?
+    private(set) var pushBinding: PushBinding?
+
+    private func publishPushBinding() {
+        guard let account = accountID else {
+            clearPushBinding()
+            return
+        }
+        let cached = pushBinding ?? pushFile.flatMap { url -> PushBinding? in
+            guard let data = try? Data(contentsOf: url) else { return nil }
+            return try? JSONDecoder().decode(PushBinding.self, from: data)
+        }
+        let binding: PushBinding
+        if let cached, cached == PushBinding(account: account, device: settings.deviceId, nonce: cached.nonce) {
+            binding = cached
+        } else {
+            binding = PushBinding(account: account, device: settings.deviceId)
+            if let pushFile {
+                try? persistPushBinding(binding, to: pushFile)
+            }
+        }
+        pushBinding = binding
+        PushRecipient.store(binding.address, in: recipientDefaults)
+    }
+
+    private func clearPushBinding() {
+        pushBinding = nil
+        PushRecipient.store(nil, in: recipientDefaults)
+        if let pushFile { try? FileManager.default.removeItem(at: pushFile) }
     }
 
     private let recipientDefaults: UserDefaults?
@@ -376,8 +436,9 @@ final class AuthService {
          deleteRemoteAccount: @escaping () async throws -> AccountDeleted = { try await APIClient.shared.deleteMe() },
          postAppleAuthorization: @escaping (String) async throws -> Void = { try await APIClient.shared.postAppleAuthorization(code: $0) },
          ledger: WipeLedger? = nil, now: @escaping () -> Date = { Date() }, authEntry: AuthEntry = SupabaseConfig.entry,
-         recipientDefaults: UserDefaults? = nil, restoreClock: AppClock = SystemClock()) {
+         recipientDefaults: UserDefaults? = nil, pushFile: URL? = nil, restoreClock: AppClock = SystemClock()) {
         self.recipientDefaults = recipientDefaults
+        self.pushFile = pushFile
         self.client = client
         self.authEntry = authEntry
         self.settings = settings
@@ -491,7 +552,7 @@ final class AuthService {
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                if session == nil { PushRecipient.store(accountID, in: recipientDefaults) }
+                if session == nil { publishPushBinding() }
                 observeAPIKeyAccount()
             }
         }
@@ -890,7 +951,7 @@ final class AuthService {
             await beforeSignOut?()
             guard generation == accountChanges, beforeWipe() else { return false }
         }
-        PushRecipient.store(nil, in: recipientDefaults)
+        clearPushBinding()
         // Leave `signedIn` first, so the SDK's own `.signedOut` event isn't read as an expiry.
         machine.enter(reason == .sessionExpired ? .expired : .signedOut)
         signOutNotice = reason.notice
@@ -1144,7 +1205,7 @@ final class AuthService {
             onAccountWillChange?(session?.user.id.uuidString, newSession?.user.id.uuidString, ending)
         }
         session = newSession
-        PushRecipient.store(accountID, in: recipientDefaults)
+        publishPushBinding()
         user = newSession?.user
         // The machine follows the session (sign-outs set their phase before getting here).
         if newSession != nil {
@@ -1216,7 +1277,7 @@ final class AuthService {
 
     @discardableResult
     private func perform(_ wipe: Wipe) -> Bool {
-        PushRecipient.store(nil, in: recipientDefaults)
+        clearPushBinding()
         // The upload hold ends even when the wipe runs before onboarding. Analytics keeps its hold for this account.
         if let account = wipe.account { ConsentState.clearUploadWithdrawalOnAccountChange(of: account, defaults: defaults) }
         // The check-in erasures this iPhone still owes RYFT are kept per account, beside it, through a sign-out and an

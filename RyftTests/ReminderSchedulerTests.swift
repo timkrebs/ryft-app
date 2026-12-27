@@ -142,9 +142,9 @@ private final class ReminderRig {
                                                 quietHours: QuietHours(from: from, to: to))
     }
 
-    func record(_ account: UUID) {
+    func record(_ account: UUID, legacy: Bool = false) {
         env.persistence.saveDocument(PushRegistrar.Record(account: account.uuidString, token: "0a0b", env: .sandbox,
-                                                          locale: "en-DE"),
+                                                          locale: "en-DE", address: legacy ? nil : env.auth.pushBinding?.address),
                                      key: PushRegistrar.recordKey, at: clock.now())
     }
 
@@ -278,6 +278,18 @@ struct ReminderFallbackTests {
 @MainActor
 @Suite("Reminders: the server's or this iPhone's")
 struct ReminderDedupeTests {
+    @Test func legacyRegistrationKeepsLocalFallbackUntilUpgrade() async {
+        let rig = ReminderRig(at: Berlin.at(2026, 11, 22, 14))
+        rig.record(accountA, legacy: true)
+        rig.flags.setOverride(.pushEnabled, true)
+        rig.watch()
+        rig.env.settings.lastSync = rig.clock.now()
+        #expect(await eventually { rig.ids(.syncStale).count == 2 })
+        await rig.push.didRegister(deviceToken: Data([0x0a, 0x0b]))
+        await rig.afterDebounce()
+        #expect(rig.ids(.syncStale).isEmpty)
+    }
+
     @Test("push.enabled on with this account's registration: the server says it, ours go; off again, they're back")
     func aFlagFlip() async {
         let rig = ReminderRig(at: Berlin.at(2026, 11, 22, 14))

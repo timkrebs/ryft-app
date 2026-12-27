@@ -87,7 +87,8 @@ struct RyftApp: App {
                                                  awaitRestore: { await pushEnv.auth.awaitRestore() }, savePendingNow: pushEnv.reads.savePendingNow,
                                                  analytics: pushEnv.analytics,
                                                  settled: { await state.repository.settledBeforeCompletion() },
-                                                 current: { (pushEnv.auth.accountID, pushEnv.isDemo) }))
+                                                 localAccount: { pushEnv.auth.accountID },
+                                                 current: { (pushEnv.auth.pushBinding?.address, pushEnv.isDemo) }))
         // Sign-out first deletes this phone's push registration, while the session still works.
         AuthService.shared.beforeSignOut = { [push = screens.push] in await push.signOut() }
         // The local reminders follow a successful sync, the notification preferences, `push.enabled`, the journal and the

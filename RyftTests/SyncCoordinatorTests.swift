@@ -2533,8 +2533,8 @@ struct PullInvalidationTests {
 @Suite("Refresh: the record is saved before the app may be suspended")
 @MainActor
 struct ReadRecordSuspensionTests {
-    private let mine = "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01"
-    private let other = "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c02"
+    private let mine = "i1." + String(repeating: "a", count: 64)
+    private let other = "i1." + String(repeating: "b", count: 64)
 
     private func pushHandlers(auth: AuthService? = nil, current: @escaping @MainActor () -> (account: String?, demo: Bool))
         -> (PushHandlers, FakeSteps, Calls, Calls) {
@@ -2577,7 +2577,7 @@ struct ReadRecordSuspensionTests {
     }
 
     @Test func matchingSilentPushRefreshesItsDayAndSettlesOnce() async throws {
-        let current = try #require(UUID(uuidString: mine)).uuidString
+        let current = mine
         await checkSilentPush(account: mine, current: current, demo: false, expected: .newData)
     }
 
@@ -2589,14 +2589,14 @@ struct ReadRecordSuspensionTests {
         await checkSilentPush(account: "acct-b", current: "acct-b", demo: false, expected: .noData)
     }
 
-    @Test func legacySilentPushWithoutAnAccountStillRefreshes() async {
+    @Test func legacySilentPushWithoutAnAccountIsRejected() async {
         let (initial, steps, settled, saved) = pushHandlers { (nil, false) }
         var handlers = initial
         handlers.restoring = { true }
         handlers.awaitRestore = { Issue.record("An unaddressed push waited for auth restore") }
         let result = await deliver(["kind": "refresh", "day": "2026-11-21"], handlers: handlers, clock: steps.clock)
-        #expect(result == .newData && steps.count("days:2026-11-21") == 1)
-        #expect(settled.count == 1 && saved.count == 1)
+        #expect(result == .noData && steps.events.isEmpty)
+        #expect(settled.isEmpty && saved.isEmpty)
     }
 
     @Test func addressedSilentPushDoesNoWorkWhileSignedOut() async {
@@ -2696,7 +2696,7 @@ struct ReadRecordSuspensionTests {
 
     private func checkAlertRestore(tap: Bool, signedIn: Bool, expires: Bool) async throws {
         let matches = signedIn && !expires
-        let restored = try #require(UUID(uuidString: mine)).uuidString
+        let restored = mine
         var account: String?
         let (initial, steps, _, _) = pushHandlers(auth: .preview(signedIn: matches)) { (account, false) }
         var handlers = initial
@@ -2878,11 +2878,11 @@ struct ReadRecordSuspensionTests {
                                     binding: { AccountBinding(env) }, savePendingNow: {
                                         env.reads.savePendingNow()
                                         saved.count += 1
-                                    })
+                                    }, current: { (self.mine, false) })
         let delegate = AppDelegate()
         delegate.clock = clock
         let completed = Hold()
-        let info = ["ryft": ["kind": "refresh", "day": DayFormat.string(from: clock.now())]]
+        let info = ["ryft": ["kind": "refresh", "account": mine, "day": DayFormat.string(from: clock.now())]]
         delegate.application(.shared, didReceiveRemoteNotification: info) { result in
             #expect(result == (expiresDuringRefresh ? .failed : .newData))
             #expect(saved.count == 1)
@@ -2916,10 +2916,10 @@ struct ReadRecordSuspensionTests {
                                     settled: {
                                         settling.open()
                                         await repository.settled()
-                                    })
+                                    }, current: { (self.mine, false) })
         let ended = Recorded<Bool>()
         let refresh = Task {
-            _ = await deliver(["kind": "refresh", "day": DayFormat.string(from: clock.now())], handlers: handlers, clock: clock)
+            _ = await deliver(["kind": "refresh", "account": mine, "day": DayFormat.string(from: clock.now())], handlers: handlers, clock: clock)
             ended.append(true)
         }
         await settling.wait()
