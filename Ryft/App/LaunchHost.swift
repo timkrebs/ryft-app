@@ -111,7 +111,9 @@ struct AppLaunchRoot: View {
                 .accessibilityHidden(true)
         } else if flags.designDirectionLatched {
             #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-ReviewCast") {
+            if ProcessInfo.processInfo.arguments.contains("-WeekStudio") {
+                FocusStudio()
+            } else if ProcessInfo.processInfo.arguments.contains("-ReviewCast") {
                 ReviewCast()
             } else if ProcessInfo.processInfo.arguments.contains("-ReviewJourney") {
                 ReviewJourney(data: .fixture())

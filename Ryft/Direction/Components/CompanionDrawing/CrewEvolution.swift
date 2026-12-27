@@ -49,6 +49,7 @@ struct AscentPlayback<Content: View>: View {
     let change: CrewAscent
     @Binding var clock: AscentClock
     var quiet = false
+    var presentationDuration: Double?
     @ViewBuilder let content: (Double) -> Content
     @Environment(\.scenePhase) private var scene
     @Environment(\.directionPageVisible) private var visible
@@ -73,7 +74,7 @@ struct AscentPlayback<Content: View>: View {
                 while !Task.isCancelled && clock.playing {
                     do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
                     let now = ContinuousClock.now
-                    clock.advance(seconds: last.duration(to: now) / Duration.seconds(1), duration: change.duration)
+                    clock.advance(seconds: last.duration(to: now) / Duration.seconds(1), duration: presentationDuration ?? change.duration)
                     last = now
                 }
             }

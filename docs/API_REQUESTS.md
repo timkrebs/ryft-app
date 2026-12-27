@@ -32,6 +32,45 @@ must survive a local wipe or move to another device, the platform needs to
 identify that import, its end date, time zone and coverage for the same owner.
 See also the optional companion profile request for a verified current form.
 
+### Weekly task and collection follow-up (open, 2026-12-26)
+
+Checked [platform main at 5dd4388d](https://github.com/timkrebs/ryft-platform/blob/5dd4388d511b490569acd19feff0844af12194c4/docs/API.md#L10906)
+through D468 step 3b and D469. The first review can reuse
+[90-day trends](https://github.com/timkrebs/ryft-platform/blob/5dd4388d511b490569acd19feff0844af12194c4/docs/API.md#L4928)
+and [visible workouts](https://github.com/timkrebs/ryft-platform/blob/5dd4388d511b490569acd19feff0844af12194c4/docs/API.md#L4832).
+Profile `focus_metrics` is read-only. The task requires neither dated plan
+occurrences nor a companion. [PR #480](https://github.com/timkrebs/ryft-platform/pull/480)
+at `7ca3a092` remains open. Its disabled C1 pilot covers preference, mode,
+motion and revision only. Please confirm independent access decisions for manual
+tasks without a tracker, preferences, progression and collection. Missing approval
+keeps the respective live feature off.
+
+- **W1–W2.** Confirm a fixed IANA zone for each Monday–Sunday week, earliest
+  editable date, partial weeks and permitted actions per day. Distinguish day
+  pause from week pause. Keep entries on resizing or resuming, archive them
+  on task replacement. Count confirmed days even above target. Require atomic
+  revision checks and replay of the original result across retries, including
+  a way to reconcile a lost response without retargeting another week.
+- **W3.** Return the current week, previous review if eligible and any confirmed
+  future week separately. Freeze a voluntary close even at zero entries. Persist
+  an unfinished follow-up choice across interruption. Protect any existing next
+  plan and never fabricate missed weeks. Confirm Sunday and delayed close rules.
+- **C2.** The proposed focus-v1 rules supersede the generic goal-slot key below.
+  Deduplicate by account and local focus date or account and reviewed week,
+  independent of task, character, rule version, device and retry. Confirm accepted
+  order, limits and actual credited delta, including partial credit at the cap.
+  A pending award must not invalidate a successful task. Supply both level bounds,
+  a maximum state and weekly credit breakdown. Clarify text participation,
+  opt-out intervals and corrections. No client awards or retrospective grants.
+- **C3.** Supply account rights for the 25 logical card IDs, selected ID or
+  default and revision. Confirm idempotent selection and reset, preserving
+  selection across character changes and unlocks. Reject locked, unknown and
+  form IDs. Revert to default if correction removes an active right.
+
+Please publish fixture JSON, grant and conflict errors, withdrawal, export and
+deletion semantics, including lost replies, concurrent devices and delayed
+awards. The design fixtures are proposals pending approval.
+
 ## First Apple Health import (open, 2026-12-25)
 
 The app uses local confirmed stream days and existing sent counters. If product

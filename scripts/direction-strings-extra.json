@@ -10535,6 +10535,614 @@
     "week_remap": {
       "en": "Replacing the mapping resets the current week and its edits. Continue?",
       "de": "Die neue Zuordnung ersetzt die aktuelle Woche und ihre Änderungen. Fortfahren?"
+    },
+    "week_intro_title": {
+      "en": "Your last 90 days",
+      "de": "Deine letzten 90 Tage"
+    },
+    "week_intro_complete": {
+      "en": "Import complete",
+      "de": "Import abgeschlossen"
+    },
+    "week_intro_editor": {
+      "en": "What fits your week?",
+      "de": "Was passt in deine Woche?"
+    },
+    "week_intro_span": {
+      "en": "Monday to Sunday",
+      "de": "Montag bis Sonntag"
+    },
+    "week_intro_badge": {
+      "en": "%@ · Level 1 · 0 XP",
+      "de": "%@ · Level 1 · 0 XP"
+    },
+    "week_intro_back": {
+      "en": "Review",
+      "de": "Rückblick"
+    },
+    "week_intro_choose": {
+      "en": "Choose weekly focus",
+      "de": "Wochenfokus wählen"
+    },
+    "week_intro_save": {
+      "en": "Save focus",
+      "de": "Fokus speichern"
+    },
+    "week_intro_task": {
+      "en": "Your weekly focus",
+      "de": "Dein Wochenfokus"
+    },
+    "week_intro_task_sleep": {
+      "en": "Put your phone away 15 minutes before bed.",
+      "de": "15 Minuten vor dem Schlafengehen das Handy weglegen."
+    },
+    "week_intro_task_training": {
+      "en": "Reserve a time for a workout.",
+      "de": "Einen festen Trainingstermin reservieren."
+    },
+    "week_intro_task_steps": {
+      "en": "Take a ten-minute walk after lunch.",
+      "de": "Nach dem Mittagessen zehn Minuten spazieren gehen."
+    },
+    "week_intro_nights": {
+      "en": "On %lld evenings",
+      "de": "An %lld Abenden"
+    },
+    "week_intro_days": {
+      "en": "On %lld days",
+      "de": "An %lld Tagen"
+    },
+    "week_intro_night": {
+      "en": "On one evening",
+      "de": "An einem Abend"
+    },
+    "week_intro_day": {
+      "en": "On one day",
+      "de": "An einem Tag"
+    },
+    "week_intro_less": {
+      "en": "One day less",
+      "de": "Einen Tag weniger"
+    },
+    "week_intro_more": {
+      "en": "One more day",
+      "de": "Einen Tag mehr"
+    },
+    "week_intro_pause": {
+      "en": "Each day is your choice. You can pause at any time.",
+      "de": "Du entscheidest jeden Tag neu. Pausen sind jederzeit möglich."
+    },
+    "week_intro_plan": {
+      "en": "Each planning day counts once, regardless of how many workouts you do.",
+      "de": "Jeder Planungstag zählt einmal, unabhängig von der Anzahl deiner Trainings."
+    },
+    "week_intro_chart_sleep": {
+      "en": "Sleep per night",
+      "de": "Schlaf pro Nacht"
+    },
+    "week_intro_chart_training": {
+      "en": "Workouts",
+      "de": "Trainingseinheiten"
+    },
+    "week_intro_chart_steps": {
+      "en": "Steps per day",
+      "de": "Schritte pro Tag"
+    },
+    "week_intro_min": {
+      "en": "%@ min",
+      "de": "%@ Min."
+    },
+    "week_intro_more_sleep": {
+      "en": "You slept longer.",
+      "de": "Du schläfst länger."
+    },
+    "week_intro_more_training": {
+      "en": "More workouts recorded.",
+      "de": "Mehr Trainings im Kalender."
+    },
+    "week_intro_more_steps": {
+      "en": "More steps in your day.",
+      "de": "Mehr Schritte im Alltag."
+    },
+    "week_intro_comparison": {
+      "en": "Your comparison",
+      "de": "Dein Vergleich"
+    },
+    "week_intro_diff_sleep": {
+      "en": "In the last 30 days you slept %@ min longer per recorded night than in the first 30.",
+      "de": "In den letzten 30 Tagen hast du pro erfasster Nacht %@ Minuten länger geschlafen als in den ersten 30."
+    },
+    "week_intro_diff_training": {
+      "en": "Recorded workouts in the last 30 days: %1$@. In the first 30 days: %2$@.",
+      "de": "Erfasste Trainings in den letzten 30 Tagen: %1$@. In den ersten 30 Tagen: %2$@."
+    },
+    "week_intro_diff_steps": {
+      "en": "Your daily average was %1$@ steps on recorded days, up %2$@ from the first 30 days.",
+      "de": "Zuletzt bist du im Schnitt %1$@ Schritte pro erfasstem Tag gegangen. Das sind %2$@ mehr als zu Beginn."
+    },
+    "week_intro_why_sleep": {
+      "en": "How reliable is this comparison?",
+      "de": "Wie verlässlich ist der Vergleich?"
+    },
+    "week_intro_why_training": {
+      "en": "What does this count tell me?",
+      "de": "Was sagt die Anzahl aus?"
+    },
+    "week_intro_why_steps": {
+      "en": "Do days without data count?",
+      "de": "Zählen Tage ohne Messung mit?"
+    },
+    "week_intro_info_sleep": {
+      "en": "Only recorded nights count. Duration alone does not measure sleep quality.",
+      "de": "Nur erfasste Nächte zählen. Die Dauer allein sagt nichts über deine Schlafqualität aus."
+    },
+    "week_intro_info_training": {
+      "en": "Only visible workouts count. The number says nothing about duration or intensity.",
+      "de": "Nur sichtbare Trainings zählen. Die Anzahl sagt nichts über Dauer oder Intensität aus."
+    },
+    "week_intro_info_steps": {
+      "en": "Only days with step data count. Missing days do not count as zero.",
+      "de": "Nur Tage mit Schrittwerten zählen. Fehlende Tage gehen nicht als null Schritte ein."
+    },
+    "focus_card_02": {
+      "en": "First light",
+      "de": "Morgenlicht"
+    },
+    "focus_card_03": {
+      "en": "Dew",
+      "de": "Tau"
+    },
+    "focus_card_04": {
+      "en": "Early bird",
+      "de": "Früher Vogel"
+    },
+    "focus_card_06": {
+      "en": "Sunbeam",
+      "de": "Sonnenstrahl"
+    },
+    "focus_card_07": {
+      "en": "Meadow path",
+      "de": "Wiesenpfad"
+    },
+    "focus_card_08": {
+      "en": "Blossoms",
+      "de": "Blüten"
+    },
+    "focus_card_09": {
+      "en": "Fern",
+      "de": "Farn"
+    },
+    "focus_card_11": {
+      "en": "Clearing",
+      "de": "Lichtung"
+    },
+    "focus_card_12": {
+      "en": "Forest edge",
+      "de": "Waldrand"
+    },
+    "focus_card_13": {
+      "en": "Lakeshore",
+      "de": "Seeufer"
+    },
+    "focus_card_14": {
+      "en": "Ripples",
+      "de": "Kieselkreise"
+    },
+    "focus_card_15": {
+      "en": "Reeds",
+      "de": "Schilf"
+    },
+    "focus_card_16": {
+      "en": "Reflection",
+      "de": "Spiegelung"
+    },
+    "focus_card_17": {
+      "en": "Sail",
+      "de": "Segel"
+    },
+    "focus_card_18": {
+      "en": "Island",
+      "de": "Insel"
+    },
+    "focus_card_19": {
+      "en": "Mountain trail",
+      "de": "Bergpfad"
+    },
+    "focus_card_21": {
+      "en": "Stone arch",
+      "de": "Steinbogen"
+    },
+    "focus_card_22": {
+      "en": "Snowfield",
+      "de": "Schneefeld"
+    },
+    "focus_card_23": {
+      "en": "Summit glow",
+      "de": "Gipfellicht"
+    },
+    "focus_card_24": {
+      "en": "Sunset",
+      "de": "Abendrot"
+    },
+    "focus_card_25": {
+      "en": "Moonrise",
+      "de": "Mondaufgang"
+    },
+    "focus_card_26": {
+      "en": "Constellation",
+      "de": "Sternbild"
+    },
+    "focus_card_27": {
+      "en": "Shooting star",
+      "de": "Sternschnuppe"
+    },
+    "focus_card_28": {
+      "en": "Aurora",
+      "de": "Nordlicht"
+    },
+    "focus_card_29": {
+      "en": "Milky Way",
+      "de": "Milchstraße"
+    },
+    "focus_gallery_collection": {
+      "en": "My collection",
+      "de": "Meine Sammlung"
+    },
+    "focus_gallery_back": {
+      "en": "Collection",
+      "de": "Sammlung"
+    },
+    "focus_gallery_profile": {
+      "en": "Profile",
+      "de": "Profil"
+    },
+    "focus_gallery_companion": {
+      "en": "Your companion",
+      "de": "Dein Begleiter"
+    },
+    "focus_gallery_switch": {
+      "en": "Change companion",
+      "de": "Begleiter wechseln"
+    },
+    "focus_gallery_use": {
+      "en": "Use as background",
+      "de": "Als Hintergrund verwenden"
+    },
+    "focus_gallery_reset": {
+      "en": "Use default background",
+      "de": "Standardhintergrund verwenden"
+    },
+    "focus_gallery_without": {
+      "en": "View artwork only",
+      "de": "Nur Motiv ansehen"
+    },
+    "focus_gallery_with": {
+      "en": "Show companion",
+      "de": "Begleiter einblenden"
+    },
+    "focus_gallery_all": {
+      "en": "All 25 collected",
+      "de": "Alle 25 Motive gesammelt"
+    },
+    "focus_gallery_next": {
+      "en": "%lld XP to the next card",
+      "de": "Noch %lld XP bis zur nächsten Karte"
+    },
+    "focus_gallery_new": {
+      "en": "Just unlocked",
+      "de": "Neu freigeschaltet"
+    },
+    "focus_gallery_later": {
+      "en": "Later",
+      "de": "Später"
+    },
+    "focus_gallery_new_info": {
+      "en": "Level %1$lld reached. You now have %2$lld cards. Your profile remains unchanged until you choose.",
+      "de": "Level %1$lld erreicht. Deine Sammlung umfasst jetzt %2$lld Karten. Dein Profil bleibt bis zur Auswahl unverändert."
+    },
+    "focus_gallery_active": {
+      "en": "Active background",
+      "de": "Aktiver Hintergrund"
+    },
+    "focus_gallery_locked": {
+      "en": "Unlocks at level %lld",
+      "de": "Ab Level %lld"
+    },
+    "focus_gallery_available": {
+      "en": "Available",
+      "de": "Verfügbar"
+    },
+    "focus_gallery_remaining": {
+      "en": "%lld XP to go",
+      "de": "Noch %lld XP"
+    },
+    "focus_gallery_card_number": {
+      "en": "Card %lld / 25",
+      "de": "Karte %lld / 25"
+    },
+    "focus_gallery_prev": {
+      "en": "Previous card",
+      "de": "Vorherige Karte"
+    },
+    "focus_gallery_forward": {
+      "en": "Next card",
+      "de": "Nächste Karte"
+    },
+    "focus_gallery_simulate": {
+      "en": "Simulate unlock · +10 XP",
+      "de": "Freischalten simulieren · +10 XP"
+    },
+    "focus_gallery_jump": {
+      "en": "Simulate level %lld",
+      "de": "Level %lld simulieren"
+    },
+    "focus_gallery_restart": {
+      "en": "Restart demo",
+      "de": "Demo neu starten"
+    },
+    "focus_gallery_open": {
+      "en": "Open collection",
+      "de": "Zur Sammlung"
+    },
+    "focus_gallery_total": {
+      "en": "%lld XP total",
+      "de": "%lld XP gesamt"
+    },
+    "focus_gallery_xp": {
+      "en": "Level %1$lld · %2$lld XP",
+      "de": "Level %1$lld · %2$lld XP"
+    },
+    "focus_gallery_maximum": {
+      "en": "Highest level reached",
+      "de": "Höchste Stufe erreicht"
+    },
+    "focus_gallery_error": {
+      "en": "Couldn’t save. Select the background to try again.",
+      "de": "Speichern fehlgeschlagen. Wähle den Hintergrund erneut."
+    },
+    "focus_gallery_conflict": {
+      "en": "Profile updated. Check the selection and try again.",
+      "de": "Profil aktualisiert. Prüfe die Auswahl und versuche es erneut."
+    },
+    "focus_gallery_week": {
+      "en": "Your week",
+      "de": "Deine Woche"
+    },
+    "focus_gallery_first": {
+      "en": "Week 1",
+      "de": "Woche 1"
+    },
+    "focus_gallery_done": {
+      "en": "Week 1 complete",
+      "de": "Woche 1 abgeschlossen"
+    },
+    "focus_gallery_reached": {
+      "en": "Level %lld reached!",
+      "de": "Level %lld erreicht!"
+    },
+    "focus_gallery_score": {
+      "en": "%1$lld of %2$lld",
+      "de": "%1$lld von %2$lld"
+    },
+    "focus_gallery_task": {
+      "en": "Wind down · %lld× confirmed",
+      "de": "Abends abschalten · %lld× bestätigt"
+    },
+    "focus_gallery_review": {
+      "en": "+%1$lld XP for reflecting · %2$lld XP total",
+      "de": "+%1$lld XP für den Rückblick · %2$lld XP gesamt"
+    },
+    "focus_gallery_learn": {
+      "en": "Every step counts.",
+      "de": "Jeder Schritt zählt."
+    },
+    "focus_gallery_hint": {
+      "en": "The first three focus days each earn 10 XP. Reflecting on your week earns 20 XP even in quiet weeks.",
+      "de": "Die ersten drei Fokustage bringen je 10 XP. Dein Wochenrückblick bringt 20 XP, auch in ruhigen Wochen."
+    },
+    "focus_gallery_steady": {
+      "en": "Stay in rhythm",
+      "de": "Im Rhythmus bleiben"
+    },
+    "focus_gallery_tip": {
+      "en": "You can keep this goal for next week.",
+      "de": "Du kannst dieses Ziel für die nächste Woche übernehmen."
+    },
+    "focus_gallery_keep": {
+      "en": "Keep focus",
+      "de": "Fokus beibehalten"
+    },
+    "focus_gallery_return": {
+      "en": "Back to 90-day review",
+      "de": "Zurück zum 90-Tage-Rückblick"
+    },
+    "focus_gallery_close": {
+      "en": "Back",
+      "de": "Zurück"
+    },
+    "focus_gallery_view": {
+      "en": "View",
+      "de": "Ansehen"
+    },
+    "focus_gallery_replay": {
+      "en": "Replay animation",
+      "de": "Animation wiederholen"
+    },
+    "focus_gallery_remaining_level": {
+      "en": "%1$lld XP to level %2$lld",
+      "de": "%1$lld XP bis Level %2$lld"
+    },
+    "focus_gallery_form": {
+      "en": "Level %1$lld · %2$@",
+      "de": "Level %1$lld · %2$@"
+    },
+    "focus_gallery_reveal": {
+      "en": "%1$@ · Level %2$lld · %3$@",
+      "de": "%1$@ · Level %2$lld · %3$@"
+    },
+    "focus_gallery_standard": {
+      "en": "Standard",
+      "de": "Standard"
+    },
+    "focus_gallery_skip": {
+      "en": "Skip",
+      "de": "Überspringen"
+    },
+    "wf_title": {
+      "en": "Weekly focus",
+      "de": "Wochenfokus"
+    },
+    "wf_today": {
+      "en": "Today",
+      "de": "Heute"
+    },
+    "wf_name_sleep": {
+      "en": "Wind down at night",
+      "de": "Abends abschalten"
+    },
+    "wf_name_training": {
+      "en": "Plan your training",
+      "de": "Training planen"
+    },
+    "wf_name_steps": {
+      "en": "Walk after lunch",
+      "de": "Mittags bewegen"
+    },
+    "wf_done_sleep": {
+      "en": "Phone put away",
+      "de": "Handy weggelegt"
+    },
+    "wf_done_training": {
+      "en": "Time reserved",
+      "de": "Termin reserviert"
+    },
+    "wf_done_steps": {
+      "en": "Walk completed",
+      "de": "Runde gegangen"
+    },
+    "wf_count": {
+      "en": "%1$lld of %2$lld",
+      "de": "%1$lld von %2$lld"
+    },
+    "wf_next": {
+      "en": "Your next step",
+      "de": "Dein nächster Schritt"
+    },
+    "wf_undo": {
+      "en": "Undo entry",
+      "de": "Eintrag zurücknehmen"
+    },
+    "wf_pause": {
+      "en": "Log a break",
+      "de": "Pause eintragen"
+    },
+    "wf_rest": {
+      "en": "Rest day",
+      "de": "Pausentag"
+    },
+    "wf_paused": {
+      "en": "Week paused",
+      "de": "Woche pausiert"
+    },
+    "wf_open": {
+      "en": "Open",
+      "de": "Offen"
+    },
+    "wf_change": {
+      "en": "Edit focus",
+      "de": "Fokus ändern"
+    },
+    "wf_switch": {
+      "en": "Changing the task resets its count. Existing entries do not count toward another task.",
+      "de": "Bei einer neuen Aufgabe beginnt der Zähler von vorn. Bisherige Einträge zählen nicht für die neue Aufgabe."
+    },
+    "wf_stop": {
+      "en": "Pause week",
+      "de": "Woche pausieren"
+    },
+    "wf_resume": {
+      "en": "Resume week",
+      "de": "Woche fortsetzen"
+    },
+    "wf_back": {
+      "en": "Your week in review",
+      "de": "Deine Woche im Rückblick"
+    },
+    "wf_rate": {
+      "en": "How did your goal feel?",
+      "de": "Wie war dein Ziel für dich?"
+    },
+    "wf_keep": {
+      "en": "Manageable",
+      "de": "Gut machbar"
+    },
+    "wf_less": {
+      "en": "A bit too much",
+      "de": "Etwas zu viel"
+    },
+    "wf_break": {
+      "en": "I need a break",
+      "de": "Ich brauche eine Pause"
+    },
+    "wf_end": {
+      "en": "Finish week",
+      "de": "Woche abschließen"
+    },
+    "wf_follow": {
+      "en": "Next week",
+      "de": "Folgewoche"
+    },
+    "wf_accept": {
+      "en": "Confirm next week",
+      "de": "Folgewoche bestätigen"
+    },
+    "wf_scheduled": {
+      "en": "Scheduled for Monday",
+      "de": "Für Montag vorgemerkt"
+    },
+    "wf_unavailable": {
+      "en": "Read only",
+      "de": "Schreibgeschützt"
+    },
+    "wf_nextday": {
+      "en": "Next day",
+      "de": "Nächster Tag"
+    },
+    "wf_sunday": {
+      "en": "Go to Sunday",
+      "de": "Zum Sonntag"
+    },
+    "wf_error": {
+      "en": "Confirmation pending. Check again before continuing.",
+      "de": "Bestätigung ausstehend. Prüfe den Stand vor dem Fortfahren."
+    },
+    "wf_conflict": {
+      "en": "Another change was saved. Review the current week again.",
+      "de": "Eine andere Änderung wurde gespeichert. Prüfe die Woche erneut."
+    },
+    "wf_retry": {
+      "en": "Check again",
+      "de": "Erneut prüfen"
+    },
+    "wf_example": {
+      "en": "Example",
+      "de": "Beispiel"
+    },
+    "wf_badge": {
+      "en": "Pli · Level %1$lld · %2$lld XP",
+      "de": "Pli · Level %1$lld · %2$lld XP"
+    },
+    "wf_more": {
+      "en": "Your entry counts toward this week.",
+      "de": "Dein Eintrag zählt für diese Woche."
+    },
+    "wf_choose": {
+      "en": "Choose manually",
+      "de": "Manuell wählen"
+    },
+    "wf_close": {
+      "en": "Close",
+      "de": "Schließen"
     }
   }
 }
