@@ -276,6 +276,11 @@ struct DirectionLiveMeasurements {
         let rows = weekRows(days)
         let values = weekValues(.hrv, days: days, rows: rows, value: \.hrvMs)
         let scoreMetric = Self.hrvName(score)
+        // A value without a recognised method can stand alone, but it must not
+        // inherit an older method or be compared with previous nights.
+        if scoreMetric == nil, let current = Self.validHRV(score) {
+            return (days.map { $0 == days.last ? current : nil }, nil, nil)
+        }
         let metric = scoreMetric ?? days.dropLast().reversed().lazy.compactMap { Self.hrvName(rows[$0]) }.first
         let series = zip(days, values).map { id, value -> Double? in
             let isShownDay = id == days.last
@@ -313,6 +318,11 @@ struct DirectionLiveMeasurements {
         return String(format: key, locale: locale, nights, DailyScore.baselineNightsRequired)
     }
 
+    private func comparableHRV(_ row: DailyScore?, metric: String?) -> Double? {
+        guard let metric, Self.hrvName(row) == metric else { return nil }
+        return Self.validHRV(row)
+    }
+
     private func recovery(_ today: DirectionTodayData, score: DailyScore, day: Date, briefing: CoachBriefPresentation?,
                           band: DirectionRecoveryBand?, drivers: [DayDriver]?) -> DirectionRecoveryData {
         let keys = recentDays(Self.historyDays, endingAt: day)
@@ -325,7 +335,7 @@ struct DirectionLiveMeasurements {
         let week = zip(keys, rows).map { id, row in
             DirectionScoreDay(recovery: id == score.day ? today.recovery : row?.recovery, strain: row?.strain,
                               target: id == score.day ? today.strainTarget : TodayStrainBand.targetZone(score: row, brief: nil),
-                              hrv: today.hrvMetric != nil && Self.hrvName(row) == today.hrvMetric ? row?.hrvMs : nil,
+                              hrv: id == score.day ? Self.validHRV(row) : comparableHRV(row, metric: today.hrvMetric),
                               pulse: row?.details?.rhrCarried == true ? nil : Self.positivePulse(row))
         }
         let recent = week.map { $0.recovery.map(Double.init) }

@@ -9,7 +9,7 @@ import UIKit
         @State var metric = DirectionFocusMetric.hrv
         @State var day: Date?
         @State var week = false
-        let data = HealthWeekPreview.data
+        var data = HealthWeekPreview.data
         var body: some View {
             DirectionTabPage(.health, day: data.trendDays?.dates.last ?? .now,
                              calendar: data.trendDays?.calendar ?? .current, showsWeek: true) {
@@ -46,6 +46,33 @@ import UIKit
             #expect(try item("week.open").activate())
             try await host.settle()
             #expect(route == .focusDetail(.sleep))
+        }
+    }
+
+    @Test func unrecognisedHRVIsShownWithoutBorrowingYesterdaysMethod() async throws {
+        let rig = DirectionProfileTestRig()
+        let live = DirectionLiveMeasurementTests.reads(rig.state)
+        let previous = DayFormat.shift(live.day, days: -1, calendar: live.calendar)
+        let yesterday = DayFormat.string(from: previous, calendar: live.calendar)
+        rig.state.history = [DailyScore(day: yesterday, hrvMs: 42, coverage: ScoreCoverage(hrvMetric: .rmssd))]
+        let json = """
+        {"day":"\(live.key)","hrv_ms":57,"hrv_baseline_ms":40,"coverage":{"hrv_metric":"future"}}
+        """
+        let score = try APIClient.jsonDecoder.decode(DailyScore.self, from: Data(json.utf8))
+        rig.state.today = DayDetail(score: score, sleep: nil, workouts: [])
+        let health = try #require(live.health)
+        let pages = try #require(live.pages(today: rig.screens.today))
+        #expect(pages.today.hrv == 57 && health.hrv == 57)
+        #expect(pages.recovery.hrv == 57 && pages.sleep.hrv == 57)
+        #expect(health.hrvMetric == nil && pages.today.hrvMetric == nil)
+        #expect(health.hrvComparisonCount == 0 && health.hrvDelta == nil)
+        #expect(pages.recovery.hrvDelta == nil && pages.sleep.hrvDelta == nil)
+        #expect(health.hrvTrend == [nil, nil, nil, nil, nil, nil, 57])
+        #expect(pages.recovery.scores.week.map(\.hrv) == health.hrvTrend)
+        let page = Page(data: health).environment(\.locale, Locale(identifier: "de_DE"))
+        try await HostedWindow.run(width: 393, height: 1120, page) { host in
+            try await host.settle()
+            try await shot(host, "unknown-method")
         }
     }
 

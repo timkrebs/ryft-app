@@ -60,6 +60,26 @@ struct NutritionDiaryCacheTests {
         #expect(env.todayDiarySummary(timezone: zone) == nil)
     }
 
+    @Test func midnightOfflineDropsTheTodaySummaryButKeepsYesterdaysDiary() async throws {
+        let env = try await saved()
+        let clock = try #require(env.clock as? TestClock)
+        let calendar = NutritionDay.calendar(zone)
+        let next = try #require(calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)))
+        clock.advance(by: .seconds(next.timeIntervalSince(now) - 1))
+        let yesterday = try #require(env.todayDiarySummary(timezone: zone)?.0.localDate)
+        clock.advance(by: .seconds(1))
+        #expect(env.todayDiarySummary(timezone: zone) == nil)
+
+        let diary = try model(env)
+        await diary.load(allowOffline: true)
+        #expect(diary.day != yesterday && diary.daily == nil && diary.meals.isEmpty)
+        diary.move(-1)
+        await diary.load(allowOffline: true)
+        #expect(diary.day == yesterday && diary.daily?.localDate == yesterday)
+        #expect(diary.isOfflineSnapshot && diary.meals.count == 1)
+        #expect(env.todayDiarySummary(timezone: zone) == nil)
+    }
+
     @Test func savedDaySurvivesRelaunchWithoutScoresAndRevalidatesWhenOnline() async throws {
         let env = try await saved()
         let diary = try model(env)

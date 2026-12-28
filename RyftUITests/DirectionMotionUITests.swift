@@ -14,6 +14,16 @@ final class DirectionMotionUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: .zero).withOffset(.init(dx: point.x, dy: point.y)).tap()
     }
 
+    private func revealAboveDock(_ item: XCUIElement, in app: XCUIApplication) {
+        // Bring the interaction point above the fixed tab bar first.
+        for _ in 0..<3 where item.frame.midY > app.frame.maxY - 112 {
+            app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.68))
+                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.43)),
+                       withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        XCTAssertLessThan(item.frame.midY, app.frame.maxY - 90)
+    }
+
     func testSleepQualityAndCoverageOpenTheSameNight() throws {
         continueAfterFailure = false
         let app = launchDemo(extra: ["-RyftDirection", "1"])
@@ -70,7 +80,7 @@ final class DirectionMotionUITests: XCTestCase {
         func follow(_ id: String) {
             let item = button(id)
             XCTAssertTrue(item.exists || item.waitForExistence(timeout: 12), id)
-            if item.frame.midY > app.frame.maxY - 90 { app.swipeUp(velocity: .slow) }
+            revealAboveDock(item, in: app)
             tapVisible(item, in: app)
         }
         let hrv = button("direction.focus.segment.hrv")
@@ -193,6 +203,10 @@ final class DirectionMotionUITests: XCTestCase {
                 app.swipeUp(velocity: .fast)
                 XCTAssertLessThan(load.frame.minY, start - 100)
                 app.swipeDown(velocity: .fast)
+                let returned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                    abs(load.frame.minY - start) <= 3
+                }, object: load)
+                XCTAssertEqual(XCTWaiter.wait(for: [returned], timeout: 5), .completed)
                 XCTAssertEqual(load.frame.minY, start, accuracy: 3)
             }
         }
@@ -263,6 +277,7 @@ final class DirectionMotionUITests: XCTestCase {
                                      "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"])
         let chart = app.descendants(matching: .any)["direction.health.trend.rhr"].firstMatch
         XCTAssertTrue(chart.waitForExistence(timeout: 20))
+        revealAboveDock(chart, in: app)
         let latest = try XCTUnwrap(chart.value as? String)
         let first = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.5))
         let last = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5))
@@ -282,12 +297,7 @@ final class DirectionMotionUITests: XCTestCase {
                                      "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"])
         let chart = app.scrollViews.descendants(matching: .any)["direction.health.trend.rhr"].firstMatch
         XCTAssertTrue(chart.waitForExistence(timeout: 20))
-        // The large type layout stacks the metric cards. Bring the plot above the fixed tab bar first.
-        for _ in 0..<3 where chart.frame.midY > app.frame.maxY - 112 {
-            app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.68))
-                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.43)),
-                       withVelocity: .slow, thenHoldForDuration: 0.3)
-        }
+        revealAboveDock(chart, in: app)
         let original = chart.frame
         XCTAssertGreaterThan(original.midY, 190)
         XCTAssertLessThan(original.midY, app.frame.maxY - 90)
