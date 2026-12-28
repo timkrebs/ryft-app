@@ -65,7 +65,9 @@ struct DirectionAppIconTests {
             client.activeName = nil
             throw Refused()
         }
-        await picker.selectIcon(.tinted)
+        var failures = 0
+        await picker.selectIcon(.tinted) { failures += 1 }
+        #expect(failures == 1)
         #expect(client.requests == ["AppIconTinted"])
         #expect(picker.active == .standard && !picker.isChanging)
         client.onRequest = nil

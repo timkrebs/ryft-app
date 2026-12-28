@@ -1758,6 +1758,23 @@
         }
       }
     },
+    "app_icon_failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das App-Icon konnte nicht geändert werden. Tippe erneut auf das gewünschte Icon."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app icon couldn’t be changed. Select the icon again to retry."
+          }
+        }
+      }
+    },
     "app_icon_tinted" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15439,13 +15456,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keine Messwerte"
+            "value" : "Für heute liegen noch keine Messwerte vor."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No measurements"
+            "value" : "No measurements available for today yet."
           }
         }
       }
@@ -37873,6 +37890,23 @@
         }
       }
     },
+    "sleep_time_format" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib die Uhrzeit im 24-Stunden-Format ein, zum Beispiel 22:30."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use a 24-hour time, for example 22:30."
+          }
+        }
+      }
+    },
     "sleep_time_range" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -38005,6 +38039,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SpO₂"
+          }
+        }
+      }
+    },
+    "sports_no_match" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine passende Sportart."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matching sports."
           }
         }
       }
@@ -45250,13 +45301,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prüfe deine Quellen im Profil."
+            "value" : "Prüfe deine Datenquellen unter Profil → Geräte und Sync."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Check your sources in Profile."
+            "value" : "Check your data sources in Profile → Devices and sync."
           }
         }
       }
@@ -45284,13 +45335,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wir warten auf eine Verbindung."
+            "value" : "Verbinde dich mit dem Internet, um den Import fortzusetzen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Waiting for a connection."
+            "value" : "Reconnect to the internet to continue the import."
           }
         }
       }
@@ -45437,13 +45488,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bitte versuche es später erneut."
+            "value" : "Prüfe deine Verbindung und starte den Import erneut. Wenn das nicht hilft, prüfe deine Datenquellen im Profil."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Please try again later."
+            "value" : "Check your connection and try the import again. If it still fails, check your data sources in Profile."
           }
         }
       }
@@ -55613,19 +55664,36 @@
         }
       }
     },
+    "workout_catalog_offline_empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du bist offline. Verbinde dich mit dem Internet, um Übungen zu laden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’re offline. Reconnect to load exercises."
+          }
+        }
+      }
+    },
     "workout_catalog_refresh_failed" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT konnte deine Trainingsdaten nicht aktualisieren."
+            "value" : "Übungen konnten nicht aktualisiert werden. Prüfe deine Verbindung."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t update your workout data."
+            "value" : "Couldn’t update exercises. Check your connection."
           }
         }
       }
@@ -57397,13 +57465,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sync fehlgeschlagen"
+            "value" : "Training nicht synchronisiert. Prüfe deine Verbindung."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t sync"
+            "value" : "Workout sync failed. Check your connection."
           }
         }
       }

@@ -40,7 +40,7 @@ struct DirectionWorkoutPicker: View {
             if catalog.offline || catalog.refreshFailed {
                 HStack(spacing: 8) {
                     DirectionIconView(.info, size: 16).accessibilityHidden(true)
-                    Text(catalog.offline ? "workout_catalog_offline" : "workout_catalog_refresh_failed", tableName: "Direction")
+                    Text(catalog.readNotice, tableName: "Direction")
                         .directionText(.label)
                 }
                 .foregroundStyle(DirectionColor.muted)

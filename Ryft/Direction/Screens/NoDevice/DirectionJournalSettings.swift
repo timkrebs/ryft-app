@@ -71,6 +71,7 @@ struct DirectionJournalSettings: View {
     @State private var habitID = UUID()
     @State private var failure: String?
     @State private var saving = false
+    @State private var discardPrompt = false
 
     var body: some View {
         VStack(spacing: DirectionProfileMetrics.contentTop) {
@@ -97,9 +98,10 @@ struct DirectionJournalSettings: View {
                         .accessibilityLabel(Text("close", tableName: "Direction"))
                         .disabled(saving)
                     overlayPanel(overlay).directionPresented()
-                }.transition(.opacity)
+                }.directionEscape(closeOverlay).transition(.opacity)
             }
         }
+        .directionDiscardChanges($discardPrompt) { show(nil) }
         .task { await input.load() }
     }
 
@@ -159,10 +161,12 @@ struct DirectionJournalSettings: View {
                     }
                     if let failure {
                         Text(String(failure)).directionText(.caption).foregroundStyle(DirectionColor.muted)
+                            .directionIssueAnchor()
                     }
                 }.padding(.horizontal, DirectionSpacing.controlPadding).padding(.bottom, DirectionSpacing.controlPadding)
             }
         }
+        .directionRevealIssue(failure)
         .scrollBounceBehavior(.basedOnSize)
         .frame(maxHeight: height(overlay))
         .disabled(saving)
@@ -232,7 +236,14 @@ struct DirectionJournalSettings: View {
         show(.add)
     }
 
-    private func closeOverlay() { show(nil) }
+    private func closeOverlay() {
+        guard !saving else { return }
+        if overlay == .add && (!name.allSatisfy(\.isWhitespace) || kind != (input.kinds.first?.id ?? "") || category != input.defaultCategory) {
+            discardPrompt = true
+        } else {
+            show(nil)
+        }
+    }
 
     private func show(_ next: Overlay?) {
         guard !saving else { return }
@@ -246,7 +257,7 @@ struct DirectionJournalSettings: View {
         saving = true
         let error = await action()
         saving = false
-        if let error { failure = error } else { closeOverlay() }
+        if let error { failure = error } else { show(nil) }
     }
 }
 

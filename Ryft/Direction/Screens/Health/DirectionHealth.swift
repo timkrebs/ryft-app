@@ -165,7 +165,13 @@ struct DirectionHealth: View {
     }
 
     private var empty: some View {
-        Text("health_empty", tableName: "Direction").directionText(.bodyM).foregroundStyle(DirectionColor.muted)
+        VStack(alignment: .leading, spacing: DirectionOnboardingMetrics.smallGap) {
+            Text("health_empty", tableName: "Direction").directionText(.bodyM).foregroundStyle(DirectionColor.muted)
+            if navigation?.active == true {
+                DirectionQuietButton("check_devices") { route(.devices) }
+                    .accessibilityIdentifier("direction.health.devices")
+            }
+        }
     }
 
     private func list(week: Bool) -> some View {

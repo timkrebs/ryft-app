@@ -20,15 +20,21 @@ struct DirectionMorningCheckIn: View {
     @Environment(\.directionFinishEntry) private var finish
     @Environment(\.locale) private var locale
     private let times: DirectionCheckInTimes?
+    @State private var initial: DirectionNoDeviceEntry
+    @State private var discardPrompt = false
+    @State private var skipRequested = false
+    private let saving: Bool
     private let canSave: Bool
     private let issue: Text?
     private let actions: (save: () -> Void, skip: () -> Void)?
 
     /// Pass `times` to show the editable bedtime and wake dial with its optional zone and source captions.
     init(ratings: ClosedRange<Int>, entry: Binding<DirectionNoDeviceEntry>, times: DirectionCheckInTimes? = nil, canSave: Bool = true,
-         issue: Text? = nil, actions: (save: () -> Void, skip: () -> Void)? = nil) {
+         saving: Bool = false, issue: Text? = nil, actions: (save: () -> Void, skip: () -> Void)? = nil) {
         self.ratings = ratings
         _entry = entry
+        _initial = State(initialValue: entry.wrappedValue)
+        self.saving = saving
         self.times = times
         self.canSave = canSave
         self.issue = issue
@@ -37,7 +43,7 @@ struct DirectionMorningCheckIn: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            DirectionCoverHeader { finish(false) }
+            DirectionCoverHeader { leave() }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
@@ -54,14 +60,29 @@ struct DirectionMorningCheckIn: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.bottom, DirectionSpacing.controlPadding)
-                .directionEscape { finish(false) }
+                .directionEscape { leave() }
             }
             .scrollIndicators(.hidden)
             .clipped()
             footer
         }
         .directionCoverSurface()
-        .directionEscape { finish(false) }
+        .interactiveDismissDisabled(saving || initial != entry)
+        .directionDiscardChanges($discardPrompt) { completeExit(skip: skipRequested) }
+        .directionEscape { leave() }
+    }
+
+    private func leave(skip: Bool = false) {
+        guard !saving else { return }
+        if initial == entry { completeExit(skip: skip) } else {
+            skipRequested = skip
+            discardPrompt = true
+        }
+    }
+
+    private func completeExit(skip: Bool) {
+        if actions == nil, entry != initial { entry = initial }
+        if skip, let actions { actions.skip() } else { finish(false) }
     }
 
     private func sleepTimes(_ times: DirectionCheckInTimes) -> some View {
@@ -94,11 +115,12 @@ struct DirectionMorningCheckIn: View {
                 issue.directionText(.caption).foregroundStyle(DirectionColor.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            DirectionPrimaryButton("save_check_in") {
+            DirectionActionButton(text: Text(saving ? "live_saving" : "save_check_in", tableName: "Direction"),
+                                  fill: DirectionColor.volt, ink: DirectionColor.carbon, busy: saving) {
                 if let actions { actions.save() } else { finish(true) }
             }.disabled(!canSave).accessibilityIdentifier("direction.checkIn.save")
             DirectionQuietButton("skip_today") {
-                if let actions { actions.skip() } else { finish(false) }
+                leave(skip: true)
             }.accessibilityIdentifier("direction.checkIn.skip")
         }.padding(.horizontal, DirectionSpacing.controlPadding)
     }

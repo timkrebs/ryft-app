@@ -56,6 +56,7 @@ struct DirectionConsentGate: View {
         }
         .presentationBackground(DirectionColor.cloud)
         .presentationDragIndicator(header.dismissible ? .visible : .hidden)
+        .directionRevealIssue(error.message)
         .task { await loadPolicy() }
         .onChange(of: version) { old, new in
             if old != nil, old != new {

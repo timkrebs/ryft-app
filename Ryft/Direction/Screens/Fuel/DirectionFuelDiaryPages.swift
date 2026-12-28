@@ -146,14 +146,36 @@ struct DirectionFuelGoals: View {
     let retry: () -> Void
     let close: () -> Void
     @State private var changes: [String: String] = [:]
+    @State private var discardPrompt = false
+    @State private var reloadRequested = false
+
+    private var hasChanges: Bool {
+        fields.contains { field in changes[field.id].map { $0 != field.value } ?? false }
+    }
+
+    private func leave(reloading: Bool = false) {
+        guard !busy else { return }
+        focus = nil
+        if hasChanges {
+            reloadRequested = reloading
+            discardPrompt = true
+        } else if reloading {
+            retry()
+        } else {
+            close()
+        }
+    }
+
     @FocusState private var focus: String?
 
     var body: some View {
         VStack(spacing: 12) {
-            DirectionCoverHeader("fuel_live_goals", back: true, close: close).disabled(busy)
+            DirectionCoverHeader("fuel_live_goals", back: true) { leave() }.disabled(busy)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    if fields.isEmpty && failure == nil { ProgressView() }
+                    if fields.isEmpty && failure == nil {
+                        ProgressView().accessibilityLabel(Text("live_loading", tableName: "Direction"))
+                    }
                     ForEach(fields) { field in
                         DirectionCard {
                             VStack(alignment: .leading, spacing: 6) {
@@ -175,7 +197,7 @@ struct DirectionFuelGoals: View {
                         .disabled(busy || reload)
                     }
                     if let failure {
-                        Text(String(failure)).directionText(.bodyMStrong)
+                        Text(String(failure)).directionText(.bodyMStrong).directionIssueAnchor()
                     } else if !fields.isEmpty {
                         Text("fuel_live_goals_help", tableName: "Direction").directionText(.caption)
                     }
@@ -183,23 +205,25 @@ struct DirectionFuelGoals: View {
             }
             .scrollDismissesKeyboard(.interactively)
             if reload {
-                DirectionPrimaryButton("workout_try_again") {
-                    changes = [:]
-                    retry()
-                }
+                DirectionPrimaryButton("try_again") { leave(reloading: true) }.disabled(busy)
             } else {
                 DirectionActionButton(text: Text("save", tableName: "Direction"), fill: DirectionColor.volt,
                                       ink: DirectionColor.carbon, busy: busy) {
                     focus = nil
                     save(changes)
                 }
-                .disabled(fields.isEmpty || changes.isEmpty || busy)
+                .disabled(!hasChanges || busy)
                 .accessibilityIdentifier("direction.fuel.target.save")
             }
         }
         .padding(.horizontal, 14).padding(.bottom, 8)
         .directionCoverSurface()
-        .directionEscape { if !busy { close() } }
+        .directionRevealIssue(failure)
+        .directionEscape { leave() }
+        .directionDiscardChanges($discardPrompt) {
+            guard !busy else { return }
+            if reloadRequested { changes = [:]; retry() } else { close() }
+        }
     }
 }
 

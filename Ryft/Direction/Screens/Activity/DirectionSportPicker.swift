@@ -7,6 +7,7 @@ struct DirectionSportPicker: View {
     @State var query = ""
     @State private var filter: String?
     @State private var listOrigin: CGFloat = 0
+    @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var size
     @FocusState private var focused: Bool
@@ -133,9 +134,14 @@ struct DirectionSportPicker: View {
 
     private func empty(_ data: DirectionActivityData) -> some View {
         VStack(spacing: DirectionSpacing.cardPadding) {
-            Text(String(selection.noMatch(query))).directionText(.bodyLMedium)
+            Text(String(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        ? DirectionUnwiredNotice.localized("sports_no_match", locale: locale) : selection.noMatch(query))).directionText(.bodyLMedium)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("sportPicker.noResults")
+            if filter != nil {
+                DirectionQuietButton("training_reset") { filter = nil }
+                    .accessibilityIdentifier("sportPicker.resetFilter")
+            }
             if data.offersOther {
                 DirectionSecondaryButton("use_other") { choose("other") }
                     .accessibilityIdentifier("sportPicker.useOther")

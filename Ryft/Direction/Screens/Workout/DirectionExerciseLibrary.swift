@@ -75,6 +75,7 @@ struct DirectionExerciseLibrary: View {
     var body: some View {
         let catalog = input.catalog()
         let rows = catalog.matching(query, muscle: filter)
+        let filtered = !query.isEmpty || filter != nil
         VStack(spacing: 10) {
             DirectionCoverHeader("training_library", back: true) { dismiss() }
             VStack(spacing: 10) {
@@ -98,12 +99,15 @@ struct DirectionExerciseLibrary: View {
                     if loading {
                         ProgressView().accessibilityLabel(Text("workout_loading", tableName: "Direction"))
                     } else if failed || catalog.offline {
-                        Text(catalog.offline ? "workout_catalog_offline" : "workout_catalog_refresh_failed", tableName: "Direction")
+                        Text(catalog.readNotice, tableName: "Direction")
                             .directionText(.bodyM)
-                        DirectionQuietButton("workout_try_again") { refresh += 1 }
+                        if !catalog.offline { DirectionQuietButton("workout_try_again") { refresh += 1 } }
                     }
                     if rows.isEmpty {
-                        if !loading && (!catalog.rows.isEmpty || (!failed && !catalog.offline)) {
+                        if !loading && catalog.rows.isEmpty && !failed && !catalog.offline {
+                            Text("workout_catalog_unavailable", tableName: "Direction").directionText(.cardTitle)
+                            DirectionQuietButton("try_again") { refresh += 1 }
+                        } else if !loading && !catalog.rows.isEmpty && filtered {
                             Text("training_no_matches", tableName: "Direction").directionText(.cardTitle)
                             DirectionQuietButton("training_reset") {
                                 query = ""
@@ -144,7 +148,11 @@ struct DirectionExerciseLibrary: View {
         .background(DirectionColor.cloud.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .background { DirectionBackSwipe().allowsHitTesting(false) }
-        .task(id: refresh) {
+        .task(id: input.catalog().offline ? nil : refresh) {
+            guard !input.catalog().offline else {
+                loading = false
+                return
+            }
             loading = true
             let success = await input.refresh(refresh > 0)
             guard !Task.isCancelled else { return }

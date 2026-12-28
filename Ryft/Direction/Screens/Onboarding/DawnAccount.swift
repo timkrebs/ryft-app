@@ -69,6 +69,7 @@ struct DawnAccount<Actions: View>: View {
             }
             .scrollIndicators(.hidden)
         }
+        .directionRevealIssue(error)
         .background(DirectionColor.cloud.ignoresSafeArea())
         .directionEscape { if !busy { back() } }
         .accessibilityIdentifier("direction.signIn")

@@ -279,6 +279,11 @@ struct DirectionWorkoutCatalog {
 
     var showsLoading: Bool { loading && rows.isEmpty && !offline }
 
+    var readNotice: LocalizedStringKey {
+        guard offline else { return "workout_catalog_refresh_failed" }
+        return rows.isEmpty ? "workout_catalog_offline_empty" : "workout_catalog_offline"
+    }
+
     func matching(_ query: String, excluding id: UUID? = nil, muscle: String? = nil) -> [DirectionWorkoutChoice] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return rows.filter { row in

@@ -56,6 +56,7 @@ struct DirectionProfilePage: View {
     @Environment(\.profileLinks) private var links
     @AccessibilityFocusState var focusedAction: String?
     @State var optionsShown = false
+    @State private var iconFailed = false
     @State var requestedGoalID: String?
 
     func finishGoalSelection() {
@@ -341,11 +342,16 @@ struct DirectionProfilePage: View {
             ForEach(Array(choices.enumerated()), id: \.element) { index, choice in
                 DirectionSelectRow(.init(choice.titleKey), kind: .radio, selected: appIcons.active == choice,
                                    preview: Image(choice.previewName)) {
-                    Task { await appIcons.selectIcon(choice) }
+                    iconFailed = false
+                    Task { await appIcons.selectIcon(choice) { iconFailed = true } }
                 }
                 .disabled(appIcons.isChanging)
                 .accessibilityIdentifier("direction.profile.icon." + choice.rawValue)
                 .directionStaggeredAppear(index: index, count: choices.count, active: optionsShown)
+            }
+            if iconFailed {
+                DirectionGateError(message: DirectionUnwiredNotice.localized("app_icon_failed", locale: locale))
+                    .accessibilityIdentifier("direction.profile.icon.failure")
             }
             Text("changes_the_icon_on_your_home_screen", tableName: "Direction").directionText(.labelParagraph)
                 .foregroundStyle(DirectionColor.muted)

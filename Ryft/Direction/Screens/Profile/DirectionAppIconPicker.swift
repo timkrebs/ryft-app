@@ -49,12 +49,18 @@ final class DirectionAppIconPicker {
 
     func refresh() { withMutation(keyPath: \.active) {} }
 
-    func selectIcon(_ choice: DirectionAppIconChoice) async {
+    func selectIcon(_ choice: DirectionAppIconChoice, onFailure: () -> Void = {}) async {
         guard isSupported, !isChanging, active != choice else { return }
         isChanging = true
         // iOS supplies its own confirmation. Read its selection again after either outcome.
-        try? await client.request(choice.alternateName)
-        isChanging = false
-        refresh()
+        defer {
+            isChanging = false
+            refresh()
+        }
+        do {
+            try await client.request(choice.alternateName)
+        } catch {
+            if !Task.isCancelled, !(error is CancellationError), active != choice { onFailure() }
+        }
     }
 }

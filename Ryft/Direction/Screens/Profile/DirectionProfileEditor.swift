@@ -65,10 +65,8 @@ struct DirectionProfileEditor: View {
         }
         .interactiveDismissDisabled(working || hasChanges)
         .directionEscape(cancel)
-        .alert(Text("profile_unsaved", tableName: "Direction"), isPresented: $discardPrompt) {
-            Button(role: .cancel) {} label: { Text("profile_keep_editing", tableName: "Direction") }
-            Button(role: .destructive) { dismiss() } label: { Text("profile_discard_edits", tableName: "Direction") }
-        }
+        .directionDiscardChanges($discardPrompt) { dismiss() }
+        .directionRevealIssue(failure)
         .sheet(item: $authorization) { request in
             request.content {
                 authorization = nil

@@ -228,7 +228,7 @@ struct DirectionLiveCheckIn: View {
             }
             DirectionMorningCheckIn(ratings: 1...5, entry: entry(model),
                                     times: DirectionCheckInTimes(zone: model.timeZoneName, source: source, elapsedMinutes: model.duration),
-                                    canSave: model.canSave,
+                                    canSave: model.canSave, saving: model.saving,
                                     issue: (model.error?.message ?? model.validation?.message).map { Text(verbatim: $0) },
                                     actions: (save: {
                                         Task {

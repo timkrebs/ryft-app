@@ -119,6 +119,7 @@ struct WeekStudio: View {
                 }
                 if let error {
                     Text(String(t(error))).bold().weekCard(C.strain.opacity(0.13)).accessibilityIdentifier("week.error")
+                        .directionIssueAnchor()
                 }
                 if inputs.current() {
                     switch page {
@@ -138,6 +139,7 @@ struct WeekStudio: View {
         .background(C.cloud)
         .foregroundStyle(C.carbon)
         .scrollDismissesKeyboard(.interactively)
+        .directionRevealIssue(path.last == page ? error.map(t) : nil)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(page == .saved || busy)
         .toolbar {
@@ -152,7 +154,7 @@ struct WeekStudio: View {
             }
         }
         .disabled(busy)
-        .overlay { if busy { ProgressView().weekCard() } }
+        .overlay { if busy { ProgressView().accessibilityLabel(Text("live_loading", tableName: "Direction")).weekCard() } }
         .onChange(of: path) { error = nil }
         .onChange(of: inputs.current()) { _, current in
             if !current { task?.cancel(); editing = nil; offer = nil; dismiss() }
@@ -271,7 +273,7 @@ struct WeekHost: View {
                 WeekStudio(inputs: inputs)
             } else {
                 VStack {
-                    ProgressView()
+                    ProgressView().accessibilityLabel(Text("live_loading", tableName: "Direction"))
                     Button { dismiss() } label: { Text("week_close", tableName: "Direction").frame(minHeight: 44) }
                 }
             }

@@ -18,6 +18,7 @@ struct DirectionEffort: View {
     @Environment(\.directionFinishEffort) private var finish
     @Environment(\.locale) private var locale
     @State private var draft: Int?
+    @State private var discardPrompt = false
     @State private var submitted: Int?
 
     init(data: DirectionEffortData) {
@@ -33,11 +34,21 @@ struct DirectionEffort: View {
     private var value: Double? { draft.map(Double.init) ?? data?.initial }
     private var saving: Bool { submitted != nil || input?.saving == true }
 
+    private var changed: Bool {
+        guard input != nil, let draft else { return false }
+        return Double(draft) != data?.initial
+    }
+
+    private func close() {
+        guard !saving else { return }
+        if changed { discardPrompt = true } else { finish() }
+    }
+
     var body: some View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
-                    DirectionCoverHeader(showsSync: true, close: finish)
+                    DirectionCoverHeader(showsSync: true, close: close).disabled(saving)
                     if let data {
                         editor(data)
                     } else {
@@ -46,13 +57,16 @@ struct DirectionEffort: View {
                     }
                 }
                 .frame(minHeight: proxy.size.height, alignment: .top)
-                .directionEscape(finish)
+                .directionEscape(close)
             }
             .scrollIndicators(.hidden)
             .directionPullToRefresh(.effort)
         }
         .directionCoverSurface()
-        .directionEscape(finish)
+        .interactiveDismissDisabled(changed || saving)
+        .directionRevealIssue(input?.error)
+        .directionDiscardChanges($discardPrompt, discard: finish)
+        .directionEscape(close)
         .task(id: submitted) {
             guard let input, let submitted else { return }
             let saved = await input.save(submitted)
@@ -74,6 +88,7 @@ struct DirectionEffort: View {
                 if let error = input?.error {
                     Text(String(error)).directionText(.label)
                         .accessibilityIdentifier("direction.effort.error")
+                        .directionIssueAnchor()
                 }
                 if let details = input?.details { Text(String(details)).directionText(.caption) }
                 if input != nil {
@@ -86,7 +101,7 @@ struct DirectionEffort: View {
                 } else {
                     DirectionPrimaryButton("save", action: finish)
                 }
-                DirectionQuietButton("skip", action: finish)
+                DirectionQuietButton("skip", action: close).disabled(saving)
             }.padding(.horizontal, DirectionSpacing.controlPadding)
         }
     }

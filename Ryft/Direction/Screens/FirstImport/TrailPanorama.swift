@@ -11,6 +11,7 @@ struct TrailPanorama: View {
 
     var body: some View {
         let wide = size > .xxLarge
+        let backed = wide || model.warning || model.phase == .empty
         VStack(alignment: .leading, spacing: 10) {
             if let kind = model.companion {
                 let text = model.level.map { kind.name + " · " + DirectionDetailFormat.text("trail_level", locale: locale, $0) } ?? kind.name
@@ -21,8 +22,8 @@ struct TrailPanorama: View {
             Spacer(minLength: wide ? 80 : 24)
             Text(String(model.text(model.message, locale))).font(.caption.weight(.semibold))
                 .foregroundStyle(DirectionColor.pure).fixedSize(horizontal: false, vertical: true)
-                .padding(wide ? 6 : 0)
-                .background(wide ? DirectionColor.trailHills[3] : Color.clear, in: RoundedRectangle(cornerRadius: 9))
+                .padding(backed ? 6 : 0)
+                .background(backed ? DirectionColor.trailHills[3] : Color.clear, in: RoundedRectangle(cornerRadius: 9))
         }
         .foregroundStyle(DirectionColor.carbon)
         .padding(.leading, 21).padding(.trailing, model.companion == nil ? 20 : (wide ? 100 : 138))
