@@ -39,6 +39,19 @@ struct DirectionLiveRecordingTests {
         #expect(DirectionRecordingAccess.sports(log: false, manual: false, strength: true, recording: false) == [.strength])
     }
 
+    @Test func aManualGrantNeverOffersTimerSportsAsLiveStarts() {
+        for manual in [true, false] {
+            for strength in [true, false] {
+                for recording in [true, false] {
+                    let starts = DirectionRecordingAccess.sports(log: false, manual: manual, strength: strength, recording: recording)
+                    let logs = DirectionRecordingAccess.sports(log: true, manual: manual, strength: strength, recording: recording)
+                    #expect(starts == Sport.allCases.filter { $0 == .strength ? strength : recording })
+                    #expect(logs == (manual ? Sport.allCases : []))
+                }
+            }
+        }
+    }
+
     @Test func previewRequiresExactOptInAndNeverJoinsTheAccountQueue() async throws {
         let rig = try await ready()
         let key = "-RyftRecordingPreview"
@@ -253,6 +266,34 @@ struct DirectionLiveRecordingTests {
         #expect(presentation.minimize(next))
         pill.resume()
         #expect(presentation.recording == nil && presentation.minimized === next)
+    }
+
+    @Test func pinningASportUpdatesTheLivePickerWithoutStartingAWorkout() async throws {
+        let rig = try await ready(recording: true)
+        let root = rig.hosting(DirectionLiveTabs().directionPresented(), locale: Locale(identifier: "de"))
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, root) { window in
+            @MainActor func node(_ id: String) -> HostedWindow.Node? {
+                (window.presentedNodes() ?? window.nodes()).first { $0.identifier == id }
+            }
+            @MainActor func tap(_ id: String) async throws {
+                try await window.wait(id) { node(id)?.isEnabled == true }
+                try await window.waitForTransitions()
+                try #require(node(id)?.activate() == true)
+            }
+            try await tap("direction.quick-add")
+            try await tap("direction.quick.start")
+            try await tap("direction.workout.sheet.close")
+            let favorite = "direction.favorite.walking"
+            try await tap(favorite)
+            try await window.wait("Favorite is selected") { node(favorite)?.isSelected == true }
+            let preferences = ActivityPreferences(env: rig.env)
+            #expect(preferences.favoriteSports == [.walking])
+            #expect(preferences.recentSports.isEmpty)
+            #expect(node("direction.recording.timer") == nil && rig.train.live == nil)
+            try await tap(favorite)
+            try await window.wait("Favorite is removed") { node(favorite)?.isSelected == false }
+            #expect(preferences.favoriteSports.isEmpty)
+        }
     }
 
     @Test func pausedTimerReturnsThroughThePillAndQuickStartWithoutCreatingStrength() async throws {

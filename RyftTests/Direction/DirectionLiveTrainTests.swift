@@ -587,6 +587,51 @@ struct DirectionLiveTrainTests {
         #expect(next.pages(readState: reads).data.activities.map(\.title) == ["New day session"])
     }
 
+    @Test(arguments: ["en", "de"])
+    func trainingPickerPreviewShowsIndependentFavoriteButtons(language: String) async throws {
+        let preview = TrainingPickerPreview().environment(\.locale, Locale(identifier: language))
+        let insets = UIEdgeInsets(top: 59, left: 0, bottom: 34, right: 0)
+        try await HostedWindow.run(width: 393, height: 852, deviceInsets: insets, preview) { window in
+            try await window.waitForTransitions()
+            try await window.settle()
+            let nodes = window.nodes()
+            let row = try #require(nodes.first { $0.identifier == "direction.activity.running" })
+            let star = try #require(nodes.first { $0.identifier == "direction.favorite.running" })
+            #expect(row.label.contains(language == "de" ? "GPS oder Timer" : "GPS or timer"))
+            #expect(star.isSelected && star.frame.width >= 44 && star.frame.height >= 44)
+            #expect(!row.frame.intersects(star.frame))
+            let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent().appendingPathComponent("build/training-preview")
+            if FileManager.default.fileExists(atPath: folder.path) {
+                let image = UIGraphicsImageRenderer(bounds: window.window.bounds).image { _ in
+                    window.window.drawHierarchy(in: window.window.bounds, afterScreenUpdates: true)
+                }
+                try #require(image.pngData()).write(to: folder.appendingPathComponent("picker-\(language).png"))
+            }
+        }
+    }
+
+    @Test func favoriteAndRecentGroupsDoNotDuplicateOrExposeUnavailableSports() {
+        let locale = Locale(identifier: "de")
+        let data = DirectionLiveTrain.catalog(recents: [.running, .walking], query: "", filter: nil, locale: locale,
+                                              purpose: .start([.yoga, .running]))
+        let rows = data.groups.flatMap(\.rows)
+        #expect(rows.compactMap(\.id).count == Sport.allCases.count)
+        #expect(data.groups.first?.rows.compactMap(\.id) == ["yoga", "running"])
+        #expect(data.groups.dropFirst().first?.rows.compactMap(\.id) == ["walking"])
+        #expect(rows.first { $0.id == "running" }?.modeTitle == "GPS oder Timer")
+        #expect(rows.first { $0.id == "yoga" }?.modeTitle == "Nur Zeit")
+        #expect(rows.first { $0.id == "strength" }?.modeTitle == "Übungen und Sätze")
+        let log = DirectionLiveTrain.catalog(recents: [.yoga], query: "pad", filter: "ball", locale: locale,
+                                             purpose: .log([.padel, .running]))
+        #expect(log.logging && log.groups.flatMap(\.rows).compactMap(\.id) == ["padel"])
+        #expect(log.groups.first?.rows.first?.isFavorite == true && log.groups.first?.rows.first?.modeTitle == nil)
+        let restricted = DirectionLiveTrain.catalog(recents: [.running], query: "", filter: "ball", locale: locale,
+                                                    sports: [.strength], purpose: .start([.padel]))
+        #expect(restricted.groups.flatMap(\.rows).compactMap(\.id) == ["strength"])
+        #expect(!restricted.offersOther)
+    }
+
     @Test func activityCatalogUsesRecentsAndSearchesBothLanguages() {
         let en = Locale(identifier: "en_US")
         let de = Locale(identifier: "de_DE")

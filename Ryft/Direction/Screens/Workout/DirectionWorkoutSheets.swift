@@ -396,15 +396,16 @@ struct DirectionWorkoutStart: View {
         Text("training_activity", tableName: "Direction").directionText(.cardTitle).accessibilityAddTraits(.isHeader)
         DirectionCard(radius: 23) {
             VStack(spacing: 0) {
-                sport("strength_training", icon: .dumbbell, subtitle: "training_strength") { start(data.startEmpty) }
+                sport(Text("strength_training", tableName: "Direction"), icon: .dumbbell,
+                      subtitle: Text("training_strength", tableName: "Direction")) { start(data.startEmpty) }
                     .accessibilityIdentifier(data.hasChoices ? "direction.workout.startEmpty" : "direction.activity.strength")
                 if let chooseSport {
                     ForEach(quickSports, id: \.id) { item in
                         if let id = item.id {
                             DirectionWorkoutDivider()
-                            sport(id == "running" ? "running" : id == "walking" ? "walking" : "training_mobility",
-                                  icon: id == "mobility" ? .leaf : item.icon,
-                                  subtitle: data.liveSports ? (id == "mobility" ? "training_timer" : "training_tracking") : "training_log_only") {
+                            let title = item.formattedTitle.map { Text(String($0)) } ?? Text(item.title, tableName: "Direction")
+                            let mode = item.modeTitle.map { Text(String($0)) } ?? Text("training_timer", tableName: "Direction")
+                            sport(title, icon: id == "mobility" ? .leaf : item.icon, subtitle: mode) {
                                 resolve { chooseSport(id) }
                             }
                             .accessibilityIdentifier("direction.activity." + id)
@@ -415,7 +416,8 @@ struct DirectionWorkoutStart: View {
         }
         if data.library != nil {
             DirectionCard(radius: 23) {
-                sport("training_discover", icon: .book, subtitle: "training_by_muscle") { browsing = true }
+                sport(Text("training_discover", tableName: "Direction"), icon: .book,
+                      subtitle: Text("training_by_muscle", tableName: "Direction")) { browsing = true }
             }
             .accessibilityIdentifier("direction.library.open")
         }
@@ -428,7 +430,11 @@ struct DirectionWorkoutStart: View {
 
     private var quickSports: [DirectionActivity] {
         let rows = sports?.groups.flatMap(\.rows) ?? []
-        return ["running", "walking", "mobility"].compactMap { id in rows.first { $0.id == id } }
+        var choices = rows.filter { $0.isFavorite && $0.id != "strength" }
+        for id in ["running", "walking", "mobility"] where !choices.contains(where: { $0.id == id }) {
+            if let row = rows.first(where: { $0.id == id }) { choices.append(row) }
+        }
+        return Array(choices.prefix(3))
     }
 
     private func repeatWorkout() {
@@ -437,7 +443,7 @@ struct DirectionWorkoutStart: View {
         begin(.repeatLast)
     }
 
-    private func sport(_ title: LocalizedStringKey, icon: DirectionIcon, subtitle: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+    private func sport(_ title: Text, icon: DirectionIcon, subtitle: Text, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {
                 DirectionIconView(icon, size: 23)
@@ -446,8 +452,8 @@ struct DirectionWorkoutStart: View {
                                 in: RoundedRectangle(cornerRadius: 14))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title, tableName: "Direction").directionText(.bodyLMedium)
-                    Text(subtitle, tableName: "Direction").directionText(.caption).foregroundStyle(DirectionColor.muted)
+                    title.directionText(.bodyLMedium)
+                    subtitle.directionText(.caption).foregroundStyle(DirectionColor.muted)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)

@@ -3692,6 +3692,50 @@
       "en": "Mobility",
       "de": "Mobilität"
     },
+    "train_mode_sets": {
+      "en": "Exercises and sets",
+      "de": "Übungen und Sätze"
+    },
+    "train_mode_gps": {
+      "en": "GPS or timer",
+      "de": "GPS oder Timer"
+    },
+    "train_mode_timer": {
+      "en": "Timer only",
+      "de": "Nur Zeit"
+    },
+    "train_favorites": {
+      "en": "Favorites",
+      "de": "Favoriten"
+    },
+    "train_pin_sport": {
+      "en": "Add to favorites",
+      "de": "Zu Favoriten hinzufügen"
+    },
+    "train_unpin_sport": {
+      "en": "Remove from favorites",
+      "de": "Aus Favoriten entfernen"
+    },
+    "train_fitness_classes": {
+      "en": "Fitness and classes",
+      "de": "Fitness und Kurse"
+    },
+    "train_ball_sports": {
+      "en": "Ball sports",
+      "de": "Ballsport"
+    },
+    "train_mountain_sports": {
+      "en": "Mountain sports",
+      "de": "Berg- und Wintersport"
+    },
+    "train_rowing": {
+      "en": "Rowing",
+      "de": "Rudern"
+    },
+    "train_other_sports": {
+      "en": "Other",
+      "de": "Sonstiges"
+    },
     "training_timer": {
       "en": "Free session with timer",
       "de": "Freie Einheit mit Timer"

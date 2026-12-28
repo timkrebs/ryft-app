@@ -7,6 +7,15 @@ import UIKit
 @MainActor
 @Suite(.serialized)
 struct DirectionRecoveryUXTests {
+    @Test func emptyActivityFilterHasNoQuotedBlankQuery() async throws {
+        let device = DirectionDeviceFixtures.device
+        let view = DirectionSelectActivity(data: device.activityData, effort: device.effortData, query: "", noResults: true)
+        try await review(view) { host in
+            try await host.wait("Empty activity filter") { host.nodes().contains { $0.label.contains("Keine passende Sportart") } }
+            try await capture(host, "sport")
+        }
+    }
+
     @Test func manualTimeUsesAnUnambiguousClock() {
         #expect(DirectionAddSleep.minutes("0:00") == 0)
         #expect(DirectionAddSleep.minutes(" 23:59 ") == 1439)

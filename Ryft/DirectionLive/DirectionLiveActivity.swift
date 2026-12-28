@@ -78,7 +78,7 @@ struct DirectionLiveActivity: Identifiable {
             guard isCurrent() else { return .init(chips: [], groups: [], available: false, offersOther: false) }
             let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
             return DirectionLiveTrain.catalog(recents: recents, query: term, filter: term.isEmpty ? filter : nil,
-                                              locale: locale, sports: sports, changingSport: true)
+                                              locale: locale, sports: sports, purpose: .change)
         }, noMatch: { query in
             String(format: copy("No sport matches “%@”", locale), locale: locale, query)
         }, choose: { id in

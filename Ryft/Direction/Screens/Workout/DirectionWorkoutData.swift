@@ -376,7 +376,6 @@ struct DirectionWorkoutStartData {
     let startEmpty: () -> Void
 
     var library: DirectionExerciseLibraryInput?
-    var liveSports = false
     var planName: String?
     var planCounts: String?
     var lastCounts: String?
