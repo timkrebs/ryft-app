@@ -47,7 +47,7 @@ struct DirectionAddActivity: View {
     @State var expanded: Endpoint?
     @FocusState var focus: Field?
 
-    enum Endpoint { case start, end }
+    enum Endpoint { case start, end, duration }
     enum Field { case notes, distance }
 
     var body: some View {

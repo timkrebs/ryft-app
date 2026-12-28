@@ -17,6 +17,7 @@ extension DirectionActivityForm {
         let end = start.addingTimeInterval(32 * 60)
         return .init(editing: false, sport: run, picker: samplePicker, strength: nil, logInTrain: { false }, measured: nil,
                      start: .constant(start), end: .constant(end), range: start...end, duration: end.timeIntervalSince(start),
+                     durationMinutes: .constant(32), durationRange: 1...1440,
                      nextDay: nil, timeIssues: [],
                      distance: .init(value: .constant("5.0"), unit: "km", spokenUnit: "kilometers", placeholder: "Optional", measuredValue: nil, warning: nil),
                      effort: .constant(7), spokenEffort: "7 of 10, Hard", notes: .constant(""), notesCount: nil, notesMessage: nil,

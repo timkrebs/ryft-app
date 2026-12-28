@@ -28,8 +28,6 @@ struct DirectionProfileEdit: Identifiable {
 struct DirectionProfileEditor: View {
     let edit: DirectionProfileEdit
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.locale) private var locale
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var draft: String
     @State private var working = false
     @State private var discardPrompt = false
@@ -116,48 +114,9 @@ struct DirectionProfileEditor: View {
         }
     }
 
-    // Retain every served minute, including learned baselines that aren't multiples of 15.
     private func duration(_ range: ClosedRange<Int>) -> some View {
-        let value = min(range.upperBound, max(range.lowerBound, Int(draft) ?? range.lowerBound))
-        let hours = Binding(get: { value / 60 }, set: { draft = String(min(range.upperBound, $0 * 60 + value % 60)) })
-        let minutes = Binding(get: { value % 60 }, set: { draft = String(value / 60 * 60 + $0) })
-        // At accessibility sizes two menus and their units don't fit side by side: the minutes wrapped and clipped (AX5).
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
-        return layout {
-            durationPart(hours, values: (range.lowerBound / 60)...(range.upperBound / 60), hours: true)
-            durationPart(minutes, values: 0...min(59, range.upperBound - value / 60 * 60), hours: false)
-        }
-        .padding(.horizontal, DirectionSpacing.controlPadding)
-        .background(DirectionColor.pure, in: RoundedRectangle(cornerRadius: DirectionRadius.field))
-    }
-
-    private func durationPart(_ selection: Binding<Int>, values: ClosedRange<Int>, hours: Bool) -> some View {
-        let unit = hours ? DirectionUnwiredNotice.localized("unit_h", locale: locale) : UnitDuration.minutes.symbol
-        let duration = Duration.seconds(selection.wrappedValue * (hours ? 3600 : 60))
-        let allowed: Set<Duration.UnitsFormatStyle.Unit> = hours ? [.hours] : [.minutes]
-        let spoken = duration.formatted(.units(allowed: allowed, width: .wide).locale(locale))
-        return HStack(spacing: DirectionControlMetrics.tickGap) {
-            Picker(selection: selection) {
-                ForEach(values, id: \.self) { value in Text(String(value)).tag(value) }
-            } label: { Text(String(unit)) }
-                .pickerStyle(.menu)
-                .tint(DirectionColor.carbon)
-                .frame(minWidth: DirectionHeight.hitArea, minHeight: DirectionHeight.hitArea)
-                // Menu pickers supply their own numeric value. Give VoiceOver an adjustable control with the full unit.
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(edit.title)
-                .accessibilityValue(Text(String(spoken)))
-                .accessibilityAdjustableAction { direction in
-                    switch direction {
-                    case .increment: selection.wrappedValue = min(values.upperBound, selection.wrappedValue + 1)
-                    case .decrement: selection.wrappedValue = max(values.lowerBound, selection.wrappedValue - 1)
-                    @unknown default: break
-                    }
-                }
-                .accessibilityIdentifier(hours ? "direction.profile.edit.hours" : "direction.profile.edit.minutes")
-            Text(String(unit)).directionText(.label).foregroundStyle(DirectionColor.muted).accessibilityHidden(true)
-        }
-        .frame(maxWidth: .infinity)
+        let minutes = Binding(get: { Int(draft) ?? range.lowerBound }, set: { draft = String($0) })
+        return DirectionDurationPicker(total: minutes, range: range, title: edit.title, idPrefix: "direction.profile.edit")
     }
 
     // The draft is a wall-clock minute, independent of DST or the day the editor opened.

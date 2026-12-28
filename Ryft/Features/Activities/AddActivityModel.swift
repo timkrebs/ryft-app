@@ -133,6 +133,21 @@ final class AddActivityModel: Identifiable {
 
     var distanceM: Double? { ActivityFormat.meters(fromInput: distanceText) }
     var duration: TimeInterval { max(0, end.timeIntervalSince(start)) }
+    nonisolated static let durationMinutes = 1...Int(maxDuration / 60)
+
+    /// Preserve elapsed time across midnight and daylight saving changes. An invalid interval
+    /// keeps its end so the user can repair it by changing the start alone.
+    func moveStart(to date: Date) {
+        guard enabled, !measured, !isSaving, !didSave else { return }
+        let elapsed = duration
+        start = date
+        if elapsed > 0, elapsed <= Self.maxDuration { end = date.addingTimeInterval(elapsed) }
+    }
+
+    func setDuration(minutes: Int) {
+        guard enabled, !measured, !isSaving, !didSave, Self.durationMinutes.contains(minutes) else { return }
+        end = start.addingTimeInterval(TimeInterval(minutes * 60))
+    }
     var crossesMidnight: Bool { !Calendar.current.isDate(start, inSameDayAs: end) }
 
     /// Whether the platform makes strain from the effort rating for `sport` (open question 4, plan D2-4; API request R2): the
