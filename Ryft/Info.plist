@@ -86,7 +86,7 @@
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>RYFT saves your strength workouts, and the water and caffeine of drinks you log, to Apple Health, each only if you turn it on. It writes nothing else.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>RYFT uses your location while recording an activity to track your route, distance and pace.</string>
+	<string>During GPS recording, RYFT uses your location for route, distance and pace, even when your iPhone is locked.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>RyftAPIURL</key>
@@ -119,6 +119,7 @@
 		<string>fetch</string>
 		<string>processing</string>
 		<string>remote-notification</string>
+		<string>location</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict>
