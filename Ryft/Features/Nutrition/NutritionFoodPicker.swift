@@ -408,7 +408,8 @@ struct NutritionFoodPicker: View {
                 }
                 editing = false
                 items.append(food.draft(barcode: searchesBarcode))
-                review()
+                // Keep the list available for the next food. The existing Review action shows the count.
+                quickAddFeedback += 1
             }
             .disabled(items.count >= NutritionMealEditor.maximumItems)
         } else if !model.online {

@@ -8,7 +8,9 @@ A signed-in, consenting user can select a metric amount from recent complete loc
 
 No new persistent cache, analytics fields or API contracts. Photo access still follows server flags, age, consent and confirmed entitlement. The optional camera never gates manual logging.
 
-iPhone 17 simulator passed 136 tests across 13 suites. Hosted SwiftUI captures were checked in German and English including accessibility sizes against Direction components and the Fuel reference 116:1024. Preview content ran in hosted tests. Xcode Canvas and physical devices were not used. Local lint and style passed with existing style warnings.
+Offline selection stays open for multiple foods. Review allows adding another item even after the last removal. Saved meals and pending requests stay locked offline. The three changes passed 244 tests across 17 suites together in an isolated iPhone 17e simulator build.
+
+iPhone 17 simulator passed 137 tests across 13 suites. Hosted SwiftUI captures were checked in German and English including accessibility sizes against Direction components and the Fuel reference 116:1024. Preview content ran in hosted tests. Xcode Canvas and physical devices were not used. Local lint and style passed with existing style warnings.
 
 ## Open
 

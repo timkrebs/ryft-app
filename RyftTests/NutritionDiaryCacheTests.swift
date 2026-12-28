@@ -66,8 +66,12 @@ struct NutritionDiaryCacheTests {
         let env = try await saved()
         let diary = try model(env)
         let food = try #require(diary.offlineDiaryFoods().first)
+        let second = NutritionMealItem(id: UUID(), foodId: UUID(), foodName: "Milk", brand: "", quantity: 250,
+                                       unit: "ml", portionId: nil, weightG: nil, nutrients: [:], qualityProfile: nil)
+        let drink = try #require(FuelOfflineFood(second))
         let write = NutritionMealEditor.mealWrite(consumedAt: now, timezone: zone, mealType: .lunch, name: "", notes: "",
-                                                  items: [food.draft(barcode: false)])
+                                                  items: [food.draft(barcode: false), drink.draft(barcode: false)])
+        #expect(write.items.count == 2)
         do {
             _ = try await diary.create(write)
             Issue.record("Unexpected successful offline send")

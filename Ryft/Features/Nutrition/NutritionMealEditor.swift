@@ -122,6 +122,7 @@ struct NutritionMealEditor: View {
     private var directionReview: some View {
         FuelEditorPage(title: saved == nil ? Text("Log meal") : Text("Edit meal"), back: goBack) {
             FuelMealFields(items: $items, name: $name, consumedAt: $consumedAt, type: $type, notes: $notes,
+                           canReuseOffline: saved == nil && model.offlineFoodScope != nil,
                            zone: NutritionDay.calendar(saved?.timezone ?? model.timezone).timeZone,
                            online: model.online, quantity: itemQuantity, add: { isAdding = true })
                 .disabled(mealDetailsLocked)

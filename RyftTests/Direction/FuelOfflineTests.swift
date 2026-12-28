@@ -16,6 +16,26 @@ extension DirectionFuelReviewTests {
         try await check(flow.dynamicTypeSize(.accessibility2), "offline-large", width: 320, language: "en_US")
     }
 
+    @Test func offlineReviewCanAddAfterRemovalWithoutUnlockingSavedMeals() async throws {
+        for (count, allowed, enabled) in [(0, true, true), (2, true, true), (1, false, false), (50, true, false)] {
+            let items = (0..<count).map { _ in
+                NutritionDraftItem(name: "Apple", inputMethod: "manual_search",
+                                   selection: .init(foodId: UUID(), quantity: 150, unit: "g"))
+            }
+            let view = ScrollView {
+                FuelMealFields(items: .constant(items), name: .constant(""), consumedAt: .constant(.now),
+                               type: .constant(.lunch), notes: .constant(""), canReuseOffline: allowed,
+                               zone: .current, online: false, quantity: { _ in Text("150 g") }, add: {})
+            }.directionPresented()
+            try await HostedWindow.run(width: 393, height: 852, view) { host in
+                try await host.settle()
+                try await host.wait("Offline add food availability") {
+                    host.nodes().first { $0.identifier == "nutrition.addFood" }?.isEnabled == enabled
+                }
+            }
+        }
+    }
+
     @Test func drinkAtSixtyPerHundredAndUnknownProtein() throws {
         let value = NutritionFoodNutrient(code: "energy_kcal", amount: 60, unit: "kcal", referenceAmount: 100,
                                           referenceUnit: "ml", sourceId: UUID(), method: "label", quality: "source_reported")
