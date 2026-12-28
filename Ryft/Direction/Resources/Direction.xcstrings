@@ -582,6 +582,57 @@
         }
       }
     },
+    "activities_offline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du bist offline. Einige Aktivitäten fehlen möglicherweise. Verbinde dich mit dem Internet, um sie zu aktualisieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’re offline. Some activities may be missing. Reconnect to update them."
+          }
+        }
+      }
+    },
+    "activities_unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivitäten können gerade nicht geladen werden. Prüfe dein Konto im Profil."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t load activities right now. Check your account in Profile."
+          }
+        }
+      }
+    },
+    "activities_update_failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht alle Aktivitäten konnten aktualisiert werden. Prüfe deine Verbindung und versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t update all activities. Check your connection and try again."
+          }
+        }
+      }
+    },
     "activity" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14328,6 +14379,23 @@
         }
       }
     },
+    "fuel_retry_water" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wasser erneut synchronisieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry water sync"
+          }
+        }
+      }
+    },
     "fuel_review" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14375,6 +14443,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scan"
+          }
+        }
+      }
+    },
+    "fuel_undo_water" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letztes Getränk rückgängig machen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo last drink"
+          }
+        }
+      }
+    },
+    "fuel_water_offline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ml Wasser auf diesem Gerät gespeichert. Die Synchronisierung geht weiter, sobald du wieder online bist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ml of water saved on this device. Sync will resume when you’re online."
           }
         }
       }

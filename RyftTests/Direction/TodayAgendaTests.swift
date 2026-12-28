@@ -28,9 +28,9 @@ struct TodayAgendaInteractionTests {
         let days = TodayAgenda.dates(today: today, calendar: calendar)
         var requests: [Date] = []
         let source = DirectionTrainBrowserSource(calendar: calendar, historyDays: days[0]...today, isCurrent: { true },
-                                                 online: { true }, includesActivities: { true }, rows: { _ in [] },
+                                                 access: { .available }, includesActivities: { true }, rows: { _ in [] },
                                                  refresh: { day, _ in requests.append(day); return true },
-                                                 history: Text(""), activities: Text(""), date: Text(""), empty: Text(""), offline: Text(""))
+                                                 history: Text(""), activities: Text(""), date: Text(""), empty: Text(""))
         let root = DirectionTodayWeek()
             .environment(\.todayAgenda, TodayAgenda(source: source, canAdd: true))
             .environment(\.todayActions, TodayActions(log: {}, resume: nil, meal: nil, water: nil))
