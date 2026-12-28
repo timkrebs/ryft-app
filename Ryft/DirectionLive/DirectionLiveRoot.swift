@@ -63,8 +63,6 @@ private struct DirectionLiveShell: View {
     @State private var workoutExport = DirectionLiveWorkoutExport()
     @State private var trainReads = DirectionLiveTrainReads()
     @State private var trainRetry = 0
-    // DirectionLiveShell is keyed by AccountBinding. Read persisted favorites on first presentation.
-    @State private var favoriteSports: [Sport]?
     @State private var todayTrainLoadMounted = false
     @State private var activity = DirectionActivityPresentation()
     private var recordingMotion = DirectionInteractionMotion()
@@ -434,14 +432,15 @@ private struct DirectionLiveShell: View {
             let sports = DirectionRecordingAccess.sports(log: log, manual: canLog, strength: env.flags.isOn(.trainEnabled),
                                                          recording: recordingAccess != nil)
             let preferences = ActivityPreferences(env: env)
-            let favorites = favoriteSports ?? preferences.favoriteSports
+            _ = activity.favoriteRevision
+            let favorites = preferences.favoriteSports
             var data = DirectionLiveTrain.catalog(recents: preferences.recentSports, query: query, filter: filter,
                                                   locale: locale, sports: sports, purpose: log ? .log(favorites) : .start(favorites))
             data.setFavorite = { id, selected in
                 guard adapter.isCurrent, preferences.account == env.activities.account,
                       let sport = Sport(rawValue: id), sports.contains(sport) else { return }
                 preferences.setFavorite(sport, selected: selected)
-                favoriteSports = preferences.favoriteSports
+                activity.favoriteRevision += 1
             }
             return data
         }, choose: { id, log in

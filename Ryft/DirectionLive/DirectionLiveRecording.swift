@@ -4,6 +4,8 @@ import SwiftUI
 @MainActor
 @Observable
 final class DirectionActivityPresentation {
+    /// Invalidate the open picker without keeping a second copy of this account's preferences.
+    var favoriteRevision = 0
     var manual: DirectionLiveActivity?
     var recording: DirectionLiveRecording?
     var isPresented: Bool { manual != nil || recording != nil }
