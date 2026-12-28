@@ -1,0 +1,59 @@
+﻿Gruppe;Auswahl im Prototyp;Heutiger App-Wert (kein bestätigter Vertrag);Heutiger Code bei Freischaltung;Zusätzlicher Health-Importtyp außerhalb Sport;Prototyp;Empfohlener Weg nach Katalogfreigabe;Hinweis
+Laufen & Gehen;Laufen;running;GPS oder Zeit;—;GPS oder Zeit;C1 · GPS-Pilot;Indoor und Outdoor nur bei ausreichender Herkunft unterscheiden
+Laufen & Gehen;Gehen;walking;GPS oder Zeit;—;GPS oder Zeit;C1 · GPS-Pilot;
+Laufen & Gehen;Trailrunning;trail_running;GPS oder Zeit;—;GPS oder Zeit;C2 · GPS nach Profiltest;
+Laufen & Gehen;Wandern;hiking;GPS oder Zeit;—;GPS oder Zeit;C2 · GPS nach Profiltest;
+Laufen & Gehen;Nordic Walking;—;Kein eigener Eintrag;—;GPS oder Zeit;C2 · GPS nach Profiltest;
+Laufen & Gehen;Rucking;—;Kein eigener Eintrag;—;GPS oder Zeit;C2 · GPS nach Profiltest;
+Radfahren;Radfahren;cycling;GPS oder Zeit;—;GPS oder Zeit;C2 · GPS nach Profiltest;
+Radfahren;Rennrad;—;Kein eigener Eintrag;—;GPS oder Zeit;C2 · GPS nach Profiltest;Radfahren als Suchalternative
+Radfahren;Mountainbike;mountain_biking;GPS oder Zeit;—;GPS oder Zeit;C2 · GPS nach Profiltest;
+Radfahren;Gravel;gravel;GPS oder Zeit;—;GPS oder Zeit;C2 · GPS nach Profiltest;
+Radfahren;E-Bike;—;Kein eigener Eintrag;—;GPS oder Zeit;C2 · GPS nach Profiltest;Kein Leistungswert aus Geschwindigkeit
+Kraft & Fitness;Krafttraining;strength;Sätze;—;Sätze;A · Sätze;Zeitnachtrag ohne Sätze liefert kein Volumen
+Intervalle;HIIT;hiit;Timer;—;Intervalle oder Zeit;D · Intervalle als Option;
+Intervalle;Zirkeltraining;—;Kein eigener Eintrag;—;Intervalle oder Zeit;D · Intervalle als Option;
+Intervalle;Funktionelles Training;—;Kein eigener Eintrag;functional_strength;Intervalle oder Zeit;D · Intervalle als Option;Health-Typ nicht automatisch in Intervalle umwandeln
+Intervalle;HYROX;—;Kein eigener Eintrag;—;Intervalle oder Zeit;D · Intervalle als Option;Format getrennt von Sport und Last prüfen
+Intervalle;Seilspringen;—;Kein eigener Eintrag;—;Intervalle oder Zeit;D · Intervalle als Option;
+Indoor-Cardio;Laufband;indoor_running;Timer;—;Timer + Gerätedistanz;B · Timer + optionale Gerätedistanz;Keine Schrittmessung voraussetzen
+Indoor-Cardio;Indoor-Rad;indoor_cycling;Timer;—;Timer + Gerätedistanz;B · Timer + optionale Gerätedistanz;
+Indoor-Cardio;Spinning;—;Kein eigener Eintrag;—;Timer + Gerätedistanz;B · Timer + optionale Gerätedistanz;Indoor-Rad als Suchalternative
+Indoor-Cardio;Ruderergometer;—;Kein eigener Eintrag;—;Timer + Gerätedistanz;B · Timer + optionale Gerätedistanz;
+Indoor-Cardio;Crosstrainer;—;Kein eigener Eintrag;elliptical;Timer + Gerätedistanz;B · Timer, Distanz nur falls fachlich passend;
+Indoor-Cardio;Treppensteiger;—;Kein eigener Eintrag;stairs;Timer + Gerätedistanz;B · Timer, Distanz nur falls fachlich passend;
+Indoor-Cardio;Laufbandgehen;—;Kein eigener Eintrag;—;Timer + Gerätedistanz;B · Timer + optionale Gerätedistanz;
+Kurse & Erholung;Yoga;yoga;Timer;—;Timer;B · Timer;
+Kurse & Erholung;Pilates;pilates;Timer;—;Timer;B · Timer;
+Kurse & Erholung;Mobility;mobility;Timer;—;Timer;B · Timer;
+Kurse & Erholung;Stretching;—;Kein eigener Eintrag;—;Timer;B · Timer;
+Kurse & Erholung;Core;—;Kein eigener Eintrag;core;Timer;B · Timer;
+Kurse & Erholung;Cool-down;—;Kein eigener Eintrag;cooldown;Timer;B · Timer;
+Kurse & Erholung;Tanz;—;Kein eigener Eintrag;—;Timer;B · Timer;
+Kurse & Erholung;Barre;—;Kein eigener Eintrag;—;Timer;B · Timer;
+Kurse & Erholung;Calisthenics;—;Kein eigener Eintrag;—;Timer;B · Timer;
+Ballsport;Fußball;football;Timer;—;Uhr / Nachtrag;A · Nachtrag oder Import;
+Ballsport;Tennis;tennis;Timer;—;Uhr / Nachtrag;A · Nachtrag oder Import;Padel und Tennis nicht automatisch gleichsetzen
+Ballsport;Padel;padel;Timer;—;Uhr / Nachtrag;A · Nachtrag oder Import;Nicht als Tennis umbenennen
+Ballsport;Badminton;—;Kein eigener Eintrag;—;Uhr / Nachtrag;A · Nachtrag oder Import;
+Ballsport;Basketball;—;Kein eigener Eintrag;—;Uhr / Nachtrag;A · Nachtrag oder Import;
+Ballsport;Volleyball;—;Kein eigener Eintrag;—;Uhr / Nachtrag;A · Nachtrag oder Import;
+Ballsport;Handball;—;Kein eigener Eintrag;—;Uhr / Nachtrag;A · Nachtrag oder Import;
+Ballsport;Squash;—;Kein eigener Eintrag;—;Uhr / Nachtrag;A · Nachtrag oder Import;
+Ballsport;Tischtennis;—;Kein eigener Eintrag;—;Uhr / Nachtrag;A · Nachtrag oder Import;
+Ballsport;Golf;—;Kein eigener Eintrag;—;Uhr / Nachtrag;A · Nachtrag oder Import;
+Wasser;Schwimmen;swimming;Timer;—;Uhr / Nachtrag;A · Nachtrag oder Import;Becken und unbekannte Schwimmart unterscheiden
+Wasser;Freiwasserschwimmen;—;Kein eigener Eintrag;—;Uhr / Nachtrag;A · Nachtrag oder Import;
+Wasser;Rudern;rowing;Timer;—;Uhr / Nachtrag;A · Nachtrag oder Import;Ort nicht aus dem Namen ableiten
+Wasser;Kajak;—;Kein eigener Eintrag;—;Uhr / Nachtrag;A · Nachtrag oder Import;
+Wasser;Stand-up-Paddling;—;Kein eigener Eintrag;—;Uhr / Nachtrag;A · Nachtrag oder Import;
+Berg & Winter;Klettern;climbing;Timer;—;Uhr / Nachtrag;A · Nachtrag oder Import;
+Berg & Winter;Bouldern;—;Kein eigener Eintrag;—;Uhr / Nachtrag;A · Nachtrag oder Import;
+Berg & Winter;Ski alpin;skiing;GPS oder Zeit;—;Uhr / Nachtrag;A · Nachtrag oder Import;Kein GPS-Start trotz vorhandenem Profil
+Berg & Winter;Skitour;ski_touring;GPS oder Zeit;—;Uhr / Nachtrag;A · Nachtrag oder Import;Kein GPS-Start trotz vorhandenem Profil
+Berg & Winter;Langlauf;—;Kein eigener Eintrag;xc_skiing;Uhr / Nachtrag;A · Nachtrag oder Import;
+Berg & Winter;Snowboard;—;Kein eigener Eintrag;snowboarding;Uhr / Nachtrag;A · Nachtrag oder Import;
+Kampfsport & mehr;Boxen;—;Kein eigener Eintrag;—;Uhr / Nachtrag;A · Nachtrag oder Import;
+Kampfsport & mehr;Kickboxen;—;Kein eigener Eintrag;—;Uhr / Nachtrag;A · Nachtrag oder Import;
+Kampfsport & mehr;Kampfsport;—;Kein eigener Eintrag;—;Uhr / Nachtrag;A · Nachtrag oder Import;
+Kampfsport & mehr;Sonstiges;other;Timer;—;Uhr / Nachtrag;A · Nachtrag;Unbekannte Werte beim Bearbeiten erhalten
