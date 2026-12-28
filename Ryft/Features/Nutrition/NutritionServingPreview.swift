@@ -6,6 +6,16 @@ extension NutritionFoodMatch {
         return FeedbackPost(message: "Food catalog issue: \(id.uuidString.lowercased())", category: .data)
     }
 
+    /// Keep a supermarket brand visible when the catalog also supplies a preparation or product variant.
+    func productDescription(detail: NutritionFoodDetail? = nil) -> String {
+        let maker = [detail?.brand, brand].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty } ?? ""
+        let variant = [detail?.subtitle, subtitle].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty } ?? ""
+        if maker.isEmpty || variant.localizedCaseInsensitiveContains(maker) { return variant }
+        return variant.isEmpty ? maker : maker + " · " + variant
+    }
+
     var quickSelection: NutritionCatalogSelection? {
         [lastUsedPortion, defaultPortion].compactMap { $0 }.first(where: \.isSupported)
     }

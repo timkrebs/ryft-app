@@ -29,6 +29,7 @@ struct NutritionMealEditor: View {
     let onBack: () -> Void
     let finished: () -> Void
     private let startsWithBarcode: Bool
+    private let startsWithManual: Bool
     private let startsWithScan: Bool
     @Environment(\.directionDiary) private var direction
     @State private var leaveDraft = false
@@ -54,12 +55,14 @@ struct NutritionMealEditor: View {
 
     init(model: NutritionDiaryModel, api: APIClient, meal: NutritionMeal?, suggested: NutritionFoodMatch? = nil,
          startsWithBarcode: Bool = false, mealType: NutritionMealType? = nil, startsWithScan: Bool = false,
+         startsWithManual: Bool = false,
          onBack: @escaping () -> Void, finished: @escaping () -> Void) {
         self.model = model
         self.api = api
         self.onBack = onBack
         self.startsWithBarcode = startsWithBarcode
         self.startsWithScan = startsWithScan
+        self.startsWithManual = startsWithManual
         _suggestion = State(initialValue: suggested)
         self.finished = finished
         _saved = State(initialValue: meal)
@@ -75,7 +78,14 @@ struct NutritionMealEditor: View {
 
     var body: some View {
         Group {
-            if isAdding {
+            if isAdding && startsWithManual && !hasReviewed {
+                FuelManualFood(model: model, api: api, close: goBack) { item in
+                    guard model.hasCurrentAccount, items.isEmpty else { return }
+                    items.append(item)
+                    hasReviewed = true
+                    isAdding = false
+                }
+            } else if isAdding {
                 NutritionFoodPicker(model: model, api: api, initialFood: $suggestion, items: $items,
                                     mealType: $type, mealTypeDisabled: mealDetailsLocked,
                                     startsWithBarcode: startsWithBarcode && !hasReviewed,

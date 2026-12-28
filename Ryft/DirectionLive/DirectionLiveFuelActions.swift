@@ -80,14 +80,21 @@ extension DirectionLiveFuelModel {
         undoFailure = !hydration.undo(id) && hydration.hasUnsavedWrites
     }
 
-    func actions() -> FuelHomeActions {
+    func actions(user: User? = nil) -> FuelHomeActions {
         var result = FuelHomeActions()
         let key = day
         if let diary, diary.hasCurrentAccount {
             result.day = move
             if !diary.diaryUnavailable {
                 result.search = { slot in self.openEditor(slot: slot, source: .search) }
-                result.scan = { self.openEditor(slot: nil, source: .scan) }
+                result.barcode = { self.openEditor(slot: nil, source: .barcode) }
+                if diary.online {
+                    result.manual = { self.openEditor(slot: nil, source: .manual) }
+                    if env.flags.isOn(.nutritionRecognition), env.mealPhotoTransport != nil,
+                       MealPhotoAvailability.allowsCapture(env: env, user: user) {
+                        result.scan = { self.openEditor(slot: nil, source: .scan) }
+                    }
+                }
                 result.meal = { slot in
                     guard self.current, self.day == key, self.dayReady, !self.covered else { return }
                     if self.entries(slot).isEmpty {
@@ -136,7 +143,7 @@ extension DirectionLiveFuelModel {
         guard current, !busy, !covered else { return }
         failure = nil
         switch request {
-        case .scan, .barcode, .search: openEditor(slot: nil, source: request)
+        case .manual, .scan, .barcode, .search: openEditor(slot: nil, source: request)
         case .entry: entryRequest = UUID()
         case .water: waterPresented = canLogWater
         case .balance: balanceRequest = UUID()

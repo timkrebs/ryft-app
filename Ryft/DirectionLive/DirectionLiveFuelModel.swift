@@ -183,7 +183,11 @@ final class DirectionLiveFuelModel {
             let correctUnits = section.meals.allSatisfy { meal in
                 meal.items.allSatisfy { $0.nutrients[NutritionNutrient.energy.rawValue]?.unit == NutritionNutrient.energy.unit }
             }
-            result[slot] = FuelMealSummary(count: section.meals.count, kcal: correctUnits && energy?.complete == true ? energy?.kcal : nil)
+            var seen = Set<String>()
+            let names = section.meals.flatMap { $0.items.map(\.foodName) }.filter { !$0.isEmpty && seen.insert($0).inserted }
+            result[slot] = FuelMealSummary(count: section.meals.count,
+                                           kcal: correctUnits && energy?.complete == true ? energy?.kcal : nil,
+                                           foods: Array(names.prefix(3)))
         }
         return result
     }
@@ -217,7 +221,7 @@ final class DirectionLiveFuelModel {
                score.day == day, let kcal = score.activeKcal, kcal >= 0 {
                 result.activeEnergy = Double(kcal)
             }
-            if daily.itemCount > 0, [result.energy, result.carbs, result.protein, result.fat].contains(where: { $0.actual == nil }) {
+            if daily.itemCount > 0, result.energy.actual == nil {
                 result.notice = DirectionUnwiredNotice.localized("fuel_live_partial", locale: locale)
             }
         }

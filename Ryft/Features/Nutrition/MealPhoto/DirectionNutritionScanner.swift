@@ -106,7 +106,7 @@ private struct DirectionScanHost: View {
             guard owner == nil else { return }
             owner = AccountBinding(env)
             guard current else { finish(.cancel); return }
-            if !startsWithBarcode && availability == .ready { choosePhoto() }
+            if !startsWithBarcode && (availability == .ready || availability == .askConsent) { choosePhoto() }
         }
         .onDisappear {
             if !closed { presentation.reset() }
