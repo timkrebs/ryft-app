@@ -1962,6 +1962,23 @@
         }
       }
     },
+    "arc_without_hrv" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne HRV"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without HRV"
+          }
+        }
+      }
+    },
     "arrives_on_garmin_schedule" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14572,13 +14589,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für diese Nacht liegt noch keine HRV vor."
+            "value" : "Garmin-Daten empfangen. In der Auswertung dieser Nacht fehlt der HRV-Wert."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No HRV available for this night yet."
+            "value" : "Garmin data received. This night’s summary has no HRV value."
           }
         }
       }
@@ -28184,13 +28201,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aktuell"
+            "value" : "Synchronisiert"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Up to date"
+            "value" : "Synced"
           }
         }
       }
@@ -28473,13 +28490,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alles aktuell"
+            "value" : "Sync abgeschlossen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "All up to date"
+            "value" : "Sync complete"
           }
         }
       }
@@ -44254,13 +44271,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aktuell"
+            "value" : "Synchronisiert"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Up to date"
+            "value" : "Synced"
           }
         }
       }

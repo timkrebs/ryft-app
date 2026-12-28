@@ -191,7 +191,7 @@ extension DirectionLiveDirectConnection {
                 let notes = deliveryNotes(report, connection: connection, locale: locale)
                 if !notes.isEmpty || report.state != "known" { summary.status = .connected }
                 if let received = connection.lastDataAt {
-                    let time = received.formatted(.dateTime.month().day().hour().minute().locale(locale))
+                    let time = DirectionDetailFormat.sourceStamp(received, locale: locale)
                     summary.notes.append(String(format: text("direct_last_data"), locale: locale, time))
                 }
                 summary.notes.append(contentsOf: notes)
@@ -199,7 +199,7 @@ extension DirectionLiveDirectConnection {
                 summary.status = .connected
                 summary.notes.append(text("garmin_sync_processing"))
             } else if let received = row.connection?.lastDataAt {
-                let time = received.formatted(.dateTime.month().day().hour().minute().locale(locale))
+                let time = DirectionDetailFormat.sourceStamp(received, locale: locale)
                 summary.notes.append(String(format: text("direct_last_data"), locale: locale, time))
             } else if summary.status == .waitingForData {
                 summary.notes.append(text("arrives_on_garmin_schedule"))

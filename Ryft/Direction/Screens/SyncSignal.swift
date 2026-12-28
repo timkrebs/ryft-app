@@ -27,7 +27,8 @@ struct SyncSignal {
         case .updating: "pulse_running"
         case .catchingUp: "pulse_history"
         case .scoresPending: "pulse_pending"
-        case .synced, .upToDate: "pulse_done"
+        case .synced: "pulse_last"
+        case .upToDate: "pulse_done"
         case .stale: line.syncedTo == nil ? "pulse_none" : "pulse_last"
         case .offline: interrupted ? "pulse_paused" : "sync_banner_offline"
         case .error: "pulse_failed"
@@ -57,7 +58,7 @@ struct SyncSignal {
         guard let date = line.syncedTo else { return nil }
         var calendar = Calendar.autoupdatingCurrent
         calendar.timeZone = zone
-        var style = Date.FormatStyle(locale: locale, timeZone: zone).hour().minute()
+        var style = DirectionDetailFormat.syncTime(locale: locale, timeZone: zone)
         if !calendar.isDate(date, inSameDayAs: now) { style = style.day().month(.abbreviated) }
         if !calendar.isDate(date, equalTo: now, toGranularity: .year) { style = style.year() }
         return date.formatted(style)

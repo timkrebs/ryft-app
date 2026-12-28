@@ -275,7 +275,7 @@ struct DirectionLiveMeasurements {
 
     private func calibrationText(score: DailyScore, today: TodayContent, todayKey: String) -> String? {
         guard score.calibrating else { return nil }
-        if score.day == todayKey, score.calibratingReason == .noHrv, score.hrvMs == nil,
+        if score.day == todayKey, score.calibratingReason == .noHrv, score.validHRV == nil,
            let garmin = state.syncStatus?.sources?.first(where: { $0.source == "garmin" }) {
             switch garmin.status {
             case .pending: return localized("garmin_sync_processing")

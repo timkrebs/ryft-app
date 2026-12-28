@@ -25,7 +25,7 @@ struct SyncPulse: View {
             return String(format: copy("pulse_coverage"), locale: locale, Int64((part * 90).rounded()))
         }
         guard let stamp else { return "" }
-        if signal.line.kind == .garmin { return copy("garmin_sync_received") + " · " + stamp }
+        // The sync timestamp is independent of receipt at a direct provider.
         return copy(signal.line.kind == .catchingUp ? "pulse_record" : "pulse_last") + " · " + stamp
     }
 
@@ -56,12 +56,11 @@ struct SyncPulse: View {
         Button(action: toggle) {
             HStack(spacing: 7) {
                 if !size.isAccessibilitySize {
-                    ViewThatFits(in: .horizontal) {
-                        Text(String(label)).fixedSize()
-                        Text(String(copy(signal.caption))).fixedSize()
-                        Text(String(copy(signal.caption))).lineLimit(1)
-                    }
-                    .font(.caption.weight(.semibold))
+                    Text(String(label))
+                        .font(.caption.weight(.semibold))
+                        .multilineTextAlignment(.trailing)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 ring
             }

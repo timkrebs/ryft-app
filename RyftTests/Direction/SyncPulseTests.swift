@@ -122,6 +122,25 @@ struct SyncPulseTests {
         #expect(DirectionSyncHeader(line: .scoresPending(lastSynced: now), hidesUpdatingOn: .today).todayLine != nil)
     }
 
+    @Test func germanReadingsKeepLocalTimeAcrossRegions() throws {
+        let locale = Locale(identifier: "de_US")
+        let english = Locale(identifier: "en_US")
+        let zone = try #require(TimeZone(secondsFromGMT: 3600))
+        let stamp = Date(timeIntervalSince1970: 12 * 3600 + 300)
+        let signal = SyncSignal(line: .synced(stamp))
+        #expect(signal.caption == "pulse_last")
+        #expect(signal.stamp(locale, zone, stamp) == "13:05")
+        #expect(signal.stamp(locale, .gmt, stamp) == "12:05")
+        #expect(signal.line.text(locale: locale, timeZone: zone) == "Synchronisiert 13:05")
+        #expect(DirectionDetailFormat.sourceStamp(stamp, locale: locale, timeZone: zone).contains("13:05"))
+        #expect(DirectionDetailFormat.decimal(12.5, locale: locale) == "12,5")
+        #expect(DirectionDetailFormat.integer(10000, locale: locale) == "10.000")
+        #expect(DirectionDetailFormat.integer(10000, locale: english) == "10,000")
+        #expect(DirectionDetailFormat.decimal(12.5, locale: english) == "12.5")
+        #expect(signal.stamp(english, zone, stamp)?.contains("PM") == true)
+        #expect(DirectionSyncLine.upToDate.text(locale: locale, timeZone: zone) == "Synchronisiert")
+    }
+
     @Test func signalStops() {
         for index in 0..<45 {
             let error = SyncSignal(line: .offline(lastSynced: nil))

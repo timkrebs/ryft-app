@@ -174,8 +174,10 @@ struct DirectionTodayScores: View {
         if recovery {
             if let source = data.recoverySource {
                 labels(localized("estimated"), source)
-            } else {
+            } else if let hrv {
                 labels(hrv, delta("arc_delta"))
+            } else if percent != nil {
+                labels(localized("arc_without_hrv"), nil)
             }
         } else if let range {
             labels(range.replacingOccurrences(of: " – ", with: "–"), localized("arc_target"))
@@ -208,11 +210,12 @@ struct DirectionTodayScores: View {
                 fields += [localized("estimated"), source]
             } else {
                 if let hrv {
-                    fields += [hrv, data.hrvMetric]
+                    fields += [hrv, data.hrvMetric, delta(comparison)]
+                } else if percent != nil {
+                    fields.append(localized("recovery_without_hrv"))
                 } else {
                     fields += [localized("hrv"), localized("live_not_available")]
                 }
-                fields.append(delta(comparison))
             }
         } else {
             fields.append(number.map { format.text("arc_strain_value", locale: locale, $0) } ?? missing)

@@ -39,7 +39,7 @@ struct DirectionTrendSeries: Hashable {
         guard indices.contains(index), let value = values[index] else { return "" }
         let format = Date.FormatStyle(date: .omitted, time: .omitted, locale: locale, calendar: days.calendar,
                                       timeZone: days.calendar.timeZone).month(.abbreviated).day()
-        let number = value.formatted(.number.servedPrecision(.fractionLength(0...2)).locale(locale))
+        let number = value.formatted(.number.servedPrecision(.fractionLength(0...2)).locale(DirectionDetailFormat.readingLocale(locale)))
         return "\(days.dates[index].formatted(format)) · \(number) \(unit)"
     }
 }

@@ -154,7 +154,7 @@ struct DirectionRecoveryDetail: View {
         let notes = [context, change].compactMap { $0 }.joined(separator: " · ")
         let note = carried ? format.text("health_week_carried", locale: locale) : (notes.isEmpty ? nil : notes)
         return DirectionScoreRow(icon: icon, title: format.text(key, locale: locale), note: note,
-                                 value: reading ?? missing, series: series, link: true)
+                                 value: reading ?? (context == nil ? missing : nil), series: series, link: true)
     }
 
     @ViewBuilder private var driverRows: some View {
