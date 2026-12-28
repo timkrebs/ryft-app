@@ -149,20 +149,22 @@ struct DirectionWorkoutSyncLine: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
-            Text(label, tableName: "Direction").directionText(.caption)
-                .foregroundStyle(DirectionColor.muted)
-                .frame(minHeight: 44)
-            if sync == .failed {
-                Spacer()
-                Button(action: retry) {
-                    Text("workout_try_again", tableName: "Direction").directionText(.captionMedium)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            status
+            if sync == .failed { retryButton }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var status: some View {
+        Text(label, tableName: "Direction").directionText(.caption)
+            .foregroundStyle(DirectionColor.muted)
+            .frame(minHeight: DirectionHeight.hitArea)
+    }
+
+    private var retryButton: some View {
+        DirectionSecondaryButton("workout_try_again", action: retry)
+            .accessibilityIdentifier("direction.workout.retrySync")
     }
 
     private var label: LocalizedStringKey {

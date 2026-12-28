@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A private label entry has one reference basis. Never infer a density or zero-fill unknown nutrients.
-struct FuelLabelEntry {
+struct FuelLabelEntry: Equatable {
     var name = ""
     var brand = ""
     var volume = false
@@ -76,6 +76,7 @@ struct FuelLabelForm: View {
     let save: () -> Void
     @Environment(\.locale) private var locale
 
+    @State private var discardPrompt = false
     private enum Field { case name, brand, energy, amount }
     @FocusState private var focus: Field?
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -84,8 +85,14 @@ struct FuelLabelForm: View {
     // Keep the scroll view usable even with a large keyboard and accessibility text.
     private var inline: Bool { typeSize.isAccessibilitySize || height == .compact }
 
+    private func leave() {
+        guard !busy else { return }
+        focus = nil
+        if entry == FuelLabelEntry() { close() } else { discardPrompt = true }
+    }
+
     var body: some View {
-        FuelEditorPage(title: Text("fuel_diary_private", tableName: "Direction"), back: { if !busy { close() } }) {
+        FuelEditorPage(title: Text("fuel_diary_private", tableName: "Direction"), back: leave) {
             DirectionCard {
                 VStack(spacing: 0) {
                     TextField("Food name", text: $entry.name, prompt: Text("Food name").foregroundColor(DirectionColor.muted))
@@ -126,6 +133,8 @@ struct FuelLabelForm: View {
             }
         }
         .disabled(busy)
+        .directionRevealIssue(failure)
+        .directionDiscardChanges($discardPrompt) { if !busy { close() } }
         .navigationBarBackButtonHidden()
     }
 
@@ -147,8 +156,8 @@ struct FuelLabelForm: View {
             } else if !entry.energy.isEmpty && !entry.amount.isEmpty {
                 Text("fuel_diary_invalid", tableName: "Direction").directionText(.bodyM)
             }
-            if let failure { Text(String(failure)).directionText(.bodyM) }
-            if busy { ProgressView() }
+            if let failure { Text(String(failure)).directionText(.bodyM).directionIssueAnchor() }
+            if busy { ProgressView().accessibilityLabel(Text("live_saving", tableName: "Direction")) }
             DirectionPrimaryButton("fuel_diary_save") {
                 focus = nil
                 save()

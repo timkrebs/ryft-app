@@ -1,5 +1,17 @@
 {
   "strings": {
+    "sleep_time_format": {
+      "en": "Use a 24-hour time, for example 22:30.",
+      "de": "Gib die Uhrzeit im 24-Stunden-Format ein, zum Beispiel 22:30."
+    },
+    "workout_catalog_offline_empty": {
+      "en": "You’re offline. Reconnect to load exercises.",
+      "de": "Du bist offline. Verbinde dich mit dem Internet, um Übungen zu laden."
+    },
+    "sports_no_match": {
+      "en": "No matching sports.",
+      "de": "Keine passende Sportart."
+    },
     "delivery_unused": {
       "en": "Not used for your scores yet.",
       "de": "Noch nicht für deine Scores verwendet."
@@ -736,6 +748,10 @@
     "an_easy_day_helps_most": {
       "en": "Give yourself time to rest today.",
       "de": "Gönn dir heute etwas Ruhe."
+    },
+    "app_icon_failed": {
+      "en": "The app icon couldn’t be changed. Select the icon again to retry.",
+      "de": "Das App-Icon konnte nicht geändert werden. Tippe erneut auf das gewünschte Icon."
     },
     "app_icon": {
       "en": "App icon",
@@ -2062,8 +2078,8 @@
       "de": "Du bist offline. Hier sind deine gespeicherten Übungen."
     },
     "workout_catalog_refresh_failed": {
-      "en": "Couldn’t update your workout data.",
-      "de": "RYFT konnte deine Trainingsdaten nicht aktualisieren."
+      "en": "Couldn’t update exercises. Check your connection.",
+      "de": "Übungen konnten nicht aktualisiert werden. Prüfe deine Verbindung."
     },
     "workout_catalog_unavailable": {
       "en": "No exercises available.",
@@ -2418,8 +2434,8 @@
       "de": "Schritte"
     },
     "workout_sync_failed": {
-      "en": "Couldn’t sync",
-      "de": "Sync fehlgeschlagen"
+      "en": "Workout sync failed. Check your connection.",
+      "de": "Training nicht synchronisiert. Prüfe deine Verbindung."
     },
     "workout_sync_pending": {
       "en": "Saved on this iPhone. Not synced yet.",
@@ -4545,8 +4561,8 @@
       "de": "Tageswert"
     },
     "health_empty": {
-      "en": "No measurements",
-      "de": "Keine Messwerte"
+      "en": "No measurements available for today yet.",
+      "de": "Für heute liegen noch keine Messwerte vor."
     },
     "health_missing": {
       "en": "No data",
@@ -5589,8 +5605,8 @@
       "de": "Kurze Pause."
     },
     "trail_connect": {
-      "en": "Waiting for a connection.",
-      "de": "Wir warten auf eine Verbindung."
+      "en": "Reconnect to the internet to continue the import.",
+      "de": "Verbinde dich mit dem Internet, um den Import fortzusetzen."
     },
     "trail_ready": {
       "en": "Ready!",
@@ -5645,8 +5661,8 @@
       "de": "Import fehlgeschlagen"
     },
     "trail_failed": {
-      "en": "Please try again later.",
-      "de": "Bitte versuche es später erneut."
+      "en": "Check your connection and try the import again. If it still fails, check your data sources in Profile.",
+      "de": "Prüfe deine Verbindung und starte den Import erneut. Wenn das nicht hilft, prüfe deine Datenquellen im Profil."
     },
     "trail_lock": {
       "en": "Waiting for unlock",
@@ -5661,8 +5677,8 @@
       "de": "Keine Daten übernommen"
     },
     "trail_check": {
-      "en": "Check your sources in Profile.",
-      "de": "Prüfe deine Quellen im Profil."
+      "en": "Check your data sources in Profile → Devices and sync.",
+      "de": "Prüfe deine Datenquellen unter Profil → Geräte und Sync."
     },
     "trail_of": {
       "en": "of 90",

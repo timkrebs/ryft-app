@@ -170,6 +170,7 @@ struct DirectionGateError: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(DirectionSpacing.cardPadding)
             }
+            .directionIssueAnchor()
         }
     }
 }

@@ -113,6 +113,7 @@ struct DirectionJournal: View {
                     if let notice {
                         VStack(alignment: .leading, spacing: choose == nil ? 4 : 0) {
                             Text(String(notice)).directionText(.caption).foregroundStyle(DirectionColor.muted)
+                                .directionIssueAnchor()
                             if let retry {
                                 DirectionQuietButton("try_again", action: retry)
                                     .accessibilityIdentifier("direction.journal.retry")
@@ -140,15 +141,16 @@ struct DirectionJournal: View {
         }
         .directionCoverSurface()
         .directionEscape(close)
+        .directionRevealIssue(retry == nil ? nil : notice)
         .disabled(working)
     }
 
     private var footer: some View {
         VStack(spacing: 4) {
-            DirectionActionButton(text: Text("save", tableName: "Direction"),
+            DirectionActionButton(text: Text(working ? "live_saving" : "save", tableName: "Direction"),
                                   fill: canSave ? DirectionColor.volt : DirectionColor.journalSaveDisabledFill,
                                   ink: canSave ? DirectionColor.carbon : DirectionColor.journalSaveDisabledInk,
-                                  disabledOpacity: 1, action: save)
+                                  busy: working, disabledOpacity: 1, action: save)
                 .disabled(!canSave)
                 .accessibilityIdentifier("direction.journal.save")
             DirectionQuietButton("skip_today", action: close)

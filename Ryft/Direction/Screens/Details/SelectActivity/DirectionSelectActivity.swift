@@ -12,6 +12,7 @@ struct DirectionSelectActivity: View {
 
     private let metrics = DirectionCoverMetrics.self
     @State private var path: [DirectionRoute] = []
+    @Environment(\.locale) private var locale
     @State private var selected: String?
     @State private var listOrigin: CGFloat = 0
     @FocusState private var searchFocused: Bool
@@ -102,7 +103,9 @@ struct DirectionSelectActivity: View {
     }
 
     private func emptyResult(offersOther: Bool) -> some View {
-        let title = DirectionDetailFormat.text("no_results_for_query", query)
+        let title = query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? DirectionUnwiredNotice.localized("sports_no_match", locale: locale)
+            : DirectionDetailFormat.text("no_results_for_query", locale: locale, query)
         let message: LocalizedStringKey = offersOther ? "try_another_word_or_log_it_as_other" : "train_try_another_search"
         return DirectionEmptyState(title: Text(String(title)), message: Text(message, tableName: "Direction"),
                                   icon: .search, layout: .results, onGround: true,

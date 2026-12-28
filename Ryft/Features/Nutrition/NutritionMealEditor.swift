@@ -103,7 +103,9 @@ struct NutritionMealEditor: View {
         }
         // Add food from a reviewed meal is a step inside this page, not a page of its own: the back swipe would pop
         // the whole editor and drop the draft, so it's off there (BackSwipeRule), and the header's Back returns to the review.
-        .navigationBarBackButtonHidden(Self.blocksBackSwipe(isAdding: isAdding, hasReviewed: hasReviewed))
+        // A direct label entry has its own draft before a meal exists. Use the same guarded back action there.
+        .navigationBarBackButtonHidden(Self.blocksBackSwipe(isAdding: isAdding, hasReviewed: hasReviewed,
+                                                           startsWithManual: startsWithManual))
         .onAppear(perform: reportReopen)
         .confirmationDialog(Text("fuel_leave_question", tableName: "Direction"), isPresented: $leaveDraft, titleVisibility: .visible) {
             Button(role: .destructive, action: onBack) { Text("fuel_leave", tableName: "Direction") }
@@ -151,7 +153,9 @@ struct NutritionMealEditor: View {
         env.analytics.track(.nutritionDiaryReopened(hasPreservedPortionLabel: items.contains { $0.portionLabel != nil }))
     }
 
-    nonisolated static func blocksBackSwipe(isAdding: Bool, hasReviewed: Bool) -> Bool { isAdding && hasReviewed }
+    nonisolated static func blocksBackSwipe(isAdding: Bool, hasReviewed: Bool, startsWithManual: Bool = false) -> Bool {
+        isAdding && (hasReviewed || startsWithManual)
+    }
 
     /// After a failed create, the request "Retry save" resends with the same `client_request_id`, or nil when RYFT refused
     /// it for good (a 4xx other than auth, conflict and rate limit: the payload itself is wrong, so the rows edit again).

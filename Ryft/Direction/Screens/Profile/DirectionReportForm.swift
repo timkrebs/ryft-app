@@ -65,6 +65,7 @@ struct DirectionReportForm: View {
                 form
             }
         }
+        .directionRevealIssue(input.notice)
         .interactiveDismissDisabled(input.sending)
         .sensoryFeedback(.success, trigger: input.outcome != nil) { _, sent in sent }
     }

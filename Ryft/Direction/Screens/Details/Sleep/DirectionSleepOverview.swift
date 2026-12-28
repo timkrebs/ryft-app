@@ -32,7 +32,7 @@ struct DirectionSleepOverview: View {
                     .directionText(night.coverage == nil ? .titleScreen : .button)
                     .foregroundStyle(DirectionColor.nightDuration)
             } else if !night.hasMeasurements {
-                Text("night_empty", tableName: "Direction").directionText(.headline)
+                Text("live_no_sleep_for_night", tableName: "Direction").directionText(.headline)
             }
             if let score = night.score {
                 let quality = Format.integer(score, locale: locale)
