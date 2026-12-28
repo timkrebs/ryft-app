@@ -85,10 +85,7 @@ enum DirectionSyncLine: Equatable {
 
     private static func text(_ key: String, at date: Date?, fallback: String, locale: Locale, timeZone: TimeZone, now: Date? = nil) -> String {
         guard let date else { return DirectionUnwiredNotice.localized(fallback, locale: locale) }
-        let clock = Date.FormatStyle(locale: locale, timeZone: timeZone)
-        let uses24Hours = locale.hourCycle == .zeroToTwentyThree || locale.hourCycle == .oneToTwentyFour
-        var style = uses24Hours ? clock.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)
-            : clock.hour(.defaultDigits(amPM: .abbreviated)).minute(.twoDigits)
+        var style = DirectionDetailFormat.syncTime(locale: locale, timeZone: timeZone)
         if let now {
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = timeZone

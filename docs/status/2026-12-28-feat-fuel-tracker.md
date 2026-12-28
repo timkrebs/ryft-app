@@ -29,6 +29,8 @@ suites. Local lint and style passed with existing style warnings.
 Reconciled the string table test with #315 at `e08a5f3a`. The catalog generator and a separate
 comparison against both branches confirm all 3,363 keys, including the offline water actions.
 
+The next sync through #317 and #318 at `3fb17c18` preserves all 3,364 keys from both branches.
+
 ## Open
 
 Verify device camera and barcode scans, VoiceOver interaction and a complete live save with test accounts.

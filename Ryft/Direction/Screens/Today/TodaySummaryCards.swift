@@ -34,6 +34,7 @@ extension EnvironmentValues {
 struct TodaySummaryCards: View {
     @Environment(\.todaySummary) private var summary
     @Environment(\.todayActions) private var actions
+    @Environment(\.timeZone) private var zone
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var size
 
@@ -66,7 +67,7 @@ struct TodaySummaryCards: View {
                     }
                     if let saved = food.saved {
                         Text(String(DirectionDetailFormat.text("today_saved", locale: locale,
-                                                              saved.formatted(.dateTime.hour().minute().locale(locale)))))
+                                                              saved.formatted(DirectionDetailFormat.syncTime(locale: locale, timeZone: zone)))))
                             .directionText(.captionMedium)
                     } else {
                         Text(String(title("open"))).directionText(.labelStrong)
@@ -98,7 +99,7 @@ struct TodaySummaryCards: View {
     }
 
     private func amount(_ number: Double, _ unit: String) -> String {
-        number.formatted(.number.servedPrecision(.fractionLength(0...1)).locale(locale)) + " " + unit
+        number.formatted(.number.servedPrecision(.fractionLength(0...1)).locale(DirectionDetailFormat.readingLocale(locale))) + " " + unit
     }
 
     @ViewBuilder private func nutrient(_ key: String, _ number: Double?) -> some View {
