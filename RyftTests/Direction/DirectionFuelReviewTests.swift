@@ -62,7 +62,8 @@ import UIKit
         try await check(home, "home", height: 960, required: ["fuel.add.search", "fuel.add.manual", "fuel.add.barcode", "fuel.add.photo"])
         let label = FuelLabelForm(entry: .constant(.init(name: "Skyr", energy: "63", amount: "150")),
                                   busy: false, failure: nil, close: {}, save: {})
-        try await check(label, "manual", required: ["fuel.label.name", "fuel.label.save"])
+        try await check(label, "manual", required: ["fuel.label.name", "fuel.label.kcal", "fuel.label.amount", "fuel.label.total", "fuel.label.save"])
+        try await check(label.dynamicTypeSize(.accessibility2), "manual-large", width: 320, height: 1400, language: "en_US")
         try await check(home.dynamicTypeSize(.accessibility5), "large", width: 375)
         try await check(home, "english", width: 375, language: "en_US")
         try await check(DirectionScanBoard.controls(barcode: false), "photo")
@@ -85,7 +86,7 @@ import UIKit
             #expect(!host.window.subviews.isEmpty)
             for id in required {
                 try await host.wait(id) {
-                    if id == "fuel.label.name" { return hasField(id, in: host.window) }
+                    if ["fuel.label.name", "fuel.label.kcal", "fuel.label.amount"].contains(id) { return hasField(id, in: host.window) }
                     return host.nodes().contains { $0.identifier == id }
                 }
             }

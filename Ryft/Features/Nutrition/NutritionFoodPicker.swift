@@ -428,9 +428,9 @@ struct NutritionFoodPicker: View {
 
     private func resultRow(_ food: NutritionFoodMatch, lookup: Lookup) -> some View {
         let inputMethod = lookup.inputMethod
-        let choice = food.quickSelection
+        let choice = direction && inputMethod == "barcode" ? nil : food.quickSelection
         let amount = food.describedSelection?.summary(locale: locale) ?? ""
-        let descriptions = [food.subtitle ?? food.brand, amount].filter { !$0.isEmpty }
+        let descriptions = [food.productDescription(), amount].filter { !$0.isEmpty }
         return HStack(spacing: 0) {
             Button {
                 editing = false
@@ -444,7 +444,7 @@ struct NutritionFoodPicker: View {
             .accessibilityIdentifier("nutrition.food.\(food.id.uuidString.lowercased())")
             Button {
                 guard canAdd, model.hasCurrentAccount else { return }
-                guard let choice, !(direction && inputMethod == "barcode") else {
+                guard let choice else {
                     editing = false
                     open(food, lookup: lookup)
                     return
@@ -832,7 +832,7 @@ struct NutritionFoodDetailView: View {
     }
 
     @ViewBuilder private func foodSummary(_ detail: NutritionFoodDetail) -> some View {
-        let subtitle = detail.subtitle ?? food.subtitle ?? food.brand
+        let subtitle = food.productDescription(detail: detail)
         if !subtitle.isEmpty || favorite != nil {
             HStack {
                 if !subtitle.isEmpty {

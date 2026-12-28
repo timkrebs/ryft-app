@@ -1,6 +1,6 @@
 # Nutrition diary · 28 December 2026
 
-Branch `feat/fuel-tracker` from `40284815`
+PR #320 · `feat/fuel-tracker` from `40284815`
 
 ## Done
 
@@ -15,6 +15,14 @@ The updated design puts tracking shortcuts above the list and keeps secondary de
 German and English previews, accessible text, label entry, meal review and scanner controls use fixtures.
 The [German catalog handoff](../work/2026-12-28-fuel-tracker/Deutschland.md) includes results of the local
 BLS transformation and a proposed retailer validation sample.
+
+### Food entry follow-up
+
+Compact label rows put the value beside its unit. The bottom action shows the portion and calories
+together, with an inline layout for accessibility sizes and compact height. Product variants retain
+their brand. The barcode action announces the amount review. Compared hosted German and English
+renders, including accessible type at 320 pt. Final iPhone 17 simulator run passed 186 tests in 14
+suites. Local lint and style passed with existing style warnings.
 
 ## Open
 
