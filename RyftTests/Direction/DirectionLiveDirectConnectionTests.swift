@@ -400,13 +400,14 @@ struct DirectionLiveDirectConnectionTests {
                                           lastDataAt: date, provides: ["sleep", "hrv"], history: "none")
         connection.deliveries = .init(state: "known", kinds: [.init(kind: "hrv", state: .held, at: date),
                                                                .init(kind: "sleep", state: .applied, at: date)], lastAppliedAt: date)
-        let summary = Live.summary(Self.facts(Self.row(connection)), locale: Locale(identifier: "de"))
+        let summary = Live.summary(Self.facts(Self.row(connection)), locale: Locale(identifier: "de_US"))
         let view = Self.rows(summary, calls: Calls(), language: "de").padding(14).background(DirectionColor.cloud)
         try await HostedWindow.run(width: 390, height: 600, view) { window in
             try await window.wait("delivery status") { Self.node(in: window) != nil }
             let status = try #require(Self.node(in: window))
             #expect(status.label.contains("HRV") && status.label.contains("Schlaf"))
             #expect(status.label.contains("Zuletzt erfolgreich verarbeitet"))
+            #expect(!status.label.contains("AM") && !status.label.contains("PM"))
             let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
                 .deletingLastPathComponent().appendingPathComponent("build/GarminPreview")
             if FileManager.default.fileExists(atPath: folder.path) {

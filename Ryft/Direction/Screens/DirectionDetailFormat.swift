@@ -18,8 +18,25 @@ enum DirectionDetailFormat {
         String(format: DirectionUnwiredNotice.localized(key, locale: locale), locale: locale, arguments: arguments)
     }
 
+    /// Keep German readings consistent on devices with a US region. Do not change input parsing or the local time zone.
+    static func readingLocale(_ locale: Locale) -> Locale {
+        locale.language.languageCode == .german ? dateLocale(locale) : locale
+    }
+
+    static func syncTime(locale: Locale, timeZone: TimeZone) -> Date.FormatStyle {
+        let display = readingLocale(locale)
+        let clock = Date.FormatStyle(locale: display, timeZone: timeZone)
+        let uses24Hours = display.hourCycle == .zeroToTwentyThree || display.hourCycle == .oneToTwentyFour
+        return uses24Hours ? clock.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)
+            : clock.hour(.defaultDigits(amPM: .abbreviated)).minute(.twoDigits)
+    }
+
+    static func sourceStamp(_ date: Date, locale: Locale, timeZone: TimeZone = .autoupdatingCurrent) -> String {
+        date.formatted(syncTime(locale: locale, timeZone: timeZone).month().day())
+    }
+
     static func decimal(_ value: Double, locale: Locale) -> String {
-        value.formatted(.number.served(digits: 1).locale(locale)).replacingOccurrences(of: "-", with: "−")
+        value.formatted(.number.served(digits: 1).locale(readingLocale(locale))).replacingOccurrences(of: "-", with: "−")
     }
 
     static func breathingRate(_ value: Double, locale: Locale) -> String {
@@ -27,19 +44,19 @@ enum DirectionDetailFormat {
     }
 
     static func signed(_ value: Int, locale: Locale) -> String {
-        let style = IntegerFormatStyle<Int>(locale: locale).sign(strategy: .always(includingZero: false))
+        let style = IntegerFormatStyle<Int>(locale: readingLocale(locale)).sign(strategy: .always(includingZero: false))
         return value.formatted(style).replacingOccurrences(of: "-", with: "−")
     }
 
     static func percentChange(_ value: Int, locale: Locale) -> String {
-        value.formatted(.percent.scale(1).sign(strategy: .always()).locale(locale))
+        value.formatted(.percent.scale(1).sign(strategy: .always()).locale(readingLocale(locale)))
     }
 
     static func integer(_ value: Int, locale: Locale) -> String {
-        value.formatted(IntegerFormatStyle<Int>(locale: locale))
+        value.formatted(IntegerFormatStyle<Int>(locale: readingLocale(locale)))
     }
 
-    static func percent(_ value: Int, locale: Locale) -> String { value.formatted(.percent.scale(1).locale(locale)) }
+    static func percent(_ value: Int, locale: Locale) -> String { value.formatted(.percent.scale(1).locale(readingLocale(locale))) }
 
     // The stage and debt rows use compact h/m unit labels in both frame languages.
     static func duration(minutes: Int, locale: Locale, includeZeroHours: Bool = false) -> String {

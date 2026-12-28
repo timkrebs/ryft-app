@@ -1770,8 +1770,8 @@
       "de": "Synchronisiert %1$@"
     },
     "sync_up_to_date": {
-      "en": "Up to date",
-      "de": "Aktuell"
+      "en": "Synced",
+      "de": "Synchronisiert"
     },
     "sync_updating": {
       "en": "Updating…",
@@ -5417,12 +5417,12 @@
       "de": "In Berechnung"
     },
     "pulse_done": {
-      "en": "Up to date",
-      "de": "Aktuell"
+      "en": "Synced",
+      "de": "Synchronisiert"
     },
     "pulse_success": {
-      "en": "All up to date",
-      "de": "Alles aktuell"
+      "en": "Sync complete",
+      "de": "Sync abgeschlossen"
     },
     "pulse_offline": {
       "en": "You’re offline",
@@ -6121,8 +6121,8 @@
       "de": "Importtage mit Daten"
     },
     "garmin_hrv_missing": {
-      "en": "No HRV available for this night yet.",
-      "de": "Für diese Nacht liegt noch keine HRV vor."
+      "en": "Garmin data received. This night’s summary has no HRV value.",
+      "de": "Garmin-Daten empfangen. In der Auswertung dieser Nacht fehlt der HRV-Wert."
     },
     "garmin_sync_problem": {
       "en": "Check Garmin sync",
@@ -6147,6 +6147,10 @@
     "recovery_hrv_history": {
       "en": "%1$@ · Baseline from %2$lld of %3$lld nights",
       "de": "%1$@ · Basis aus %2$lld von %3$lld Nächten"
+    },
+    "arc_without_hrv": {
+      "en": "Without HRV",
+      "de": "Ohne HRV"
     },
     "recovery_without_hrv": {
       "en": "Recovery calculated without HRV",

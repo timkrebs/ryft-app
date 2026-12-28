@@ -120,7 +120,7 @@ extension DirectionProfilePage {
     }
 
     private func sourceRow(_ source: DirectionDeviceSource) -> some View {
-        let seen = source.lastSeen.formatted(.dateTime.month().day().hour().minute().locale(locale))
+        let seen = DirectionDetailFormat.sourceStamp(source.lastSeen, locale: locale)
         let samples: String = switch source.samples {
         case let count?: String(format: DirectionUnwiredNotice.localized("live_week_samples", locale: locale), locale: locale, count)
         case nil: DirectionUnwiredNotice.localized("live_samples_unavailable", locale: locale)
