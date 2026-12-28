@@ -43,7 +43,7 @@ xcrun simctl privacy "$device" grant location "$app"
 xcrun simctl location "$device" start --speed=1.6 --interval=1 37.330,-122.030 37.340,-122.030
 
 log="$scratch/run.log"
-xcodebuild -xctestrun "$configRun" -destination "id=$device" -parallel-testing-enabled NO \
+xcodebuild -derivedDataPath "build/GPS-switch" -xctestrun "$configRun" -destination "id=$device" -parallel-testing-enabled NO \
   -only-testing:RyftTests/ActivityBackgroundSwitchTests test-without-building >"$log" 2>&1 &
 job=$!
 switched=false

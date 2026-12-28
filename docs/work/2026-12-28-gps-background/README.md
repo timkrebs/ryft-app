@@ -10,11 +10,11 @@ Der in der [Geräteprüfung zu #323](../2026-12-28-beta-device-323/README.md) fe
 
 ## Nachweise
 
-Die App wurde über Xcode unter „Signing & Capabilities → Background Modes → Location Updates“ für alle Konfigurationen eingestellt. Der lokale Garmin-Debugschalter wurde mit beiden Werten geprüft. Der Test für das ausgelieferte App-Bundle erwartet die vier Modi fetch, processing, remote-notification und location.
+Die App wurde über Xcode unter „Signing & Capabilities → Background Modes → Location Updates“ für alle Konfigurationen eingestellt. Der lokale Garmin-Debugschalter wurde mit beiden Werten geprüft. Im signierten Debug- und Release-Build 1.1.0 (20261228.215312) waren die Standorttexte in beiden Sprachen und alle vier Modi vorhanden. Der Test für das App-Bundle erwartet die vier Modi fetch, processing, remote-notification und location.
 
 148 ausgewählte Tests auf dem iPhone-17e-Simulator mit iOS 27.3 bestanden ohne Auslassungen. Geprüft wurden unter anderem Freigabe, fehlerhafte Eingaben, Widerruf, Hintergrundwechsel, spätere Positionsereignisse, Pause, Start ohne GPS und Beenden. Die deutschen und englischen Hinweise sind auch bei kleinem Bildschirm und mit vergrößerter Schrift erreichbar.
 
-Der zusätzliche Test mit dem echten iOS-Standortdienst im Simulator lief zweimal erfolgreich. Er sieht zunächst mindestens zwei Streckenpunkte, wechselt zu den Einstellungen und verlangt dort drei weitere Punkte während RYFT im Hintergrund ist. Dann prüft er Pause, Fortsetzung und Ende. Alle Positionen sind künstlich. Es werden keine Koordinaten ausgegeben.
+Der zusätzliche Test mit dem echten iOS-Standortdienst im Simulator lief dreimal erfolgreich. Er sieht zunächst mindestens zwei Streckenpunkte, wechselt zu den Einstellungen und verlangt dort drei weitere Punkte während RYFT im Hintergrund ist. Dann prüft er Pause, Fortsetzung und Ende. Alle Positionen sind künstlich. Es werden keine Koordinaten ausgegeben.
 
 ### Test wiederholen
 
