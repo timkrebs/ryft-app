@@ -3,6 +3,28 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Activity summaries (open, 2026-12-28)
+
+For the [recording review](work/2026-12-28-activity-recording/README.md), please
+prioritize a summary-only first release of [Activities and My Day](#activities-and-my-day-open-2026-10-22).
+The live client still reports `publishesActivities == false`. No new route,
+sport token or scoring rule is assumed here.
+
+- Document availability and consent, supported sports and variants, validation,
+  retry, edit and delete semantics, day reads and scoring for a manual entry,
+  a timer and a GPS summary. Include a timer with a paused interval and a
+  distance transcribed from a treadmill after finishing. Keep measured,
+  user-entered and absent values distinguishable. Can earlier local-only rows
+  be uploaded, and under what consent and user action?
+- Give examples of a later HealthKit match in both arrival orders, an ambiguous
+  overlap, and deletion of one source. Which identity survives in history and
+  how do notes and effort follow it? How is double counting prevented for
+  duration, calories and load? The workout and strength-session matching rules
+  differ today. Neither specifies the treatment of a new activity.
+- Confirm what a user sees before scoring, after scoring without heart rate,
+  and when only perceived effort is available. Include an example with no
+  score. Route storage, raw sensor uploads and splits can be decided separately.
+
 ## Today timeline (open, 2026-12-26)
 
 Today reuses recorded activities, workouts and sessions. To distinguish an
