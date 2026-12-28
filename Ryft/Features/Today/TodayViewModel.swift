@@ -248,10 +248,10 @@ final class TodayViewModel {
         let p = TodayPresentation.decide(f.scores, recovery: ring)
         // The opened detail's night belongs to its own row: only the day the detail was opened for, and never under a
         // demo scenario, whose row stands for the whole day (a row without a night shows "–", not demo data's night).
-        let ownDetail = state.todayScenario == nil && state.today?.score.day == f.today?.day
+        let night = state.todayScenario == nil ? state.today?.sleep(matching: f.today) : nil
         return TodayContent(facts: f, presentation: p, hero: TodayStates.hero(f, presentation: p),
                             hasDataSource: hasDataSource, readinessWeek: readinessWeek,
-                            detailSleepMin: ownDetail ? state.today?.sleep?.totalMin : nil)
+                            detailSleepMin: night?.totalMin)
     }
     /// The import's slim row under the header, once a day is scored and the backfill goes on.
     var importRow: ImportProgress? { TodayStates.importRow(facts) }

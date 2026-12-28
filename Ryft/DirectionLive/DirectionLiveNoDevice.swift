@@ -160,7 +160,8 @@ struct DirectionLiveNoDevice {
         let key = DayFormat.string(from: day)
         let existing: (String) -> AddSleepModel.Night = { key in
             if env.activities.manualSleep(onDay: key) != nil { return .added }
-            if self.state.repository.day(key)?.sleep != nil || self.state.repository.latestScore(key)?.sleepActualMin != nil { return .recorded }
+            let score = self.state.repository.latestScore(key)
+            if score?.sleepActualMin != nil || self.state.repository.day(key)?.sleep(matching: score) != nil { return .recorded }
             return .none
         }
         if let edited = env.activities.manualSleep(onDay: key) { return AddSleepModel(env: env, editing: edited, night: existing, onDeviceOnly: true) }
