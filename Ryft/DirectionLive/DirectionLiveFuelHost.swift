@@ -80,7 +80,7 @@ struct DirectionLiveFuelHost: View {
         let modal = Binding(get: { model.page != nil || model.editor != nil }, set: { showing in
             if !showing { model.page = nil }
         })
-        return DirectionFuelHome(data: data, actions: model.actions())
+        return DirectionFuelHome(data: data, actions: model.actions(user: state.user))
             .environment(\.directionPageVisible, active && !model.covered)
             .onChange(of: active, initial: true) { _, value in refresh.set(model, active: value) }
             .onDisappear { refresh.set(model, active: false) }
@@ -153,7 +153,7 @@ struct DirectionLiveFuelHost: View {
     @ViewBuilder private func destination(_ model: Model) -> some View {
         if let editor = model.editor, let diary = model.diary, let api = diary.api {
             DirectionLiveFuelEditor(diary: diary, api: api, slot: editor.slot, meal: editor.meal,
-                                    scan: editor.source == .scan, barcode: editor.source == .barcode,
+                                    manual: editor.source == .manual, scan: editor.source == .scan, barcode: editor.source == .barcode,
                                     saved: { model.closeEditor(editor.id, saved: true) },
                                     close: { model.closeEditor(editor.id, saved: false) })
                 .id(editor.id)

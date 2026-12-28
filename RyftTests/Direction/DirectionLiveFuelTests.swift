@@ -69,6 +69,7 @@ struct DirectionLiveFuelTests {
         let meals = try [sample("breakfast"), sample("breakfast"), sample("other"), sample("lunch", kcal: nil)]
         let grouped = Model.groups(meals)
         #expect(grouped[.breakfast]?.count == 2)
+        #expect(grouped[.breakfast]?.foods == ["Apple"])
         #expect(grouped[.breakfast]?.kcal == 312)
         #expect(grouped[.other]?.count == 1)
         #expect(grouped[.lunch]?.count == 1 && grouped[.lunch]?.kcal == nil)

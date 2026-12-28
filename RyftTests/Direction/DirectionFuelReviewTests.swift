@@ -35,6 +35,10 @@ import UIKit
         let account = try #require(env.auth.accountID)
         let api = APIClient(tokens: FakeTokens(), baseURL: URL(string: "https://nutrition-review.test"))
         let diary = NutritionDiaryModel(env: env, api: api, account: account, timezone: meal.timezone)
+        let manual = DirectionLiveFuelEditor(diary: diary, api: api, slot: .snack, meal: nil,
+                                             manual: true, scan: false, barcode: false, saved: {}, close: {})
+            .environment(\.appEnvironment, env)
+        try await check(manual, "manual-start", required: ["fuel.label.name", "fuel.label.save"])
         let review = DirectionLiveFuelEditor(diary: diary, api: api, slot: .dinner, meal: meal,
                                              scan: false, barcode: false, saved: {}, close: {})
             .environment(\.appEnvironment, env)
@@ -49,12 +53,16 @@ import UIKit
     @Test func previewSurfaces() async throws {
         let home = ScrollView {
             DirectionFuelHome(data: .orchardPreview,
-                              actions: FuelHomeActions(day: { _ in }, search: { _ in }, scan: {}, meal: { _ in }, water: {}, glass: {}))
+                              actions: FuelHomeActions(day: { _ in }, search: { _ in }, manual: {}, barcode: {}, scan: {},
+                                                       meal: { _ in }, water: {}, glass: {}))
                 .padding(.horizontal, 14)
         }
         .background(DirectionColor.cloud)
         .environment(\.companionSample, .constant(CompanionSample(kind: .pli, mode: .illustrated)))
-        try await check(home, "home", height: 1240)
+        try await check(home, "home", height: 960, required: ["fuel.add.search", "fuel.add.manual", "fuel.add.barcode", "fuel.add.photo"])
+        let label = FuelLabelForm(entry: .constant(.init(name: "Skyr", energy: "63", amount: "150")),
+                                  busy: false, failure: nil, close: {}, save: {})
+        try await check(label, "manual", required: ["fuel.label.name", "fuel.label.save"])
         try await check(home.dynamicTypeSize(.accessibility5), "large", width: 375)
         try await check(home, "english", width: 375, language: "en_US")
         try await check(DirectionScanBoard.controls(barcode: false), "photo")
@@ -64,6 +72,11 @@ import UIKit
         try await check(FuelCalendar(data: .orchardPreview, choose: { _ in }), "calendar")
     }
 
+    private func hasField(_ id: String, in view: UIView) -> Bool {
+        if let field = view as? UITextField, field.accessibilityIdentifier == id { return true }
+        return view.subviews.contains { hasField(id, in: $0) }
+    }
+
     private func check<V: View>(_ view: V, _ name: String, width: CGFloat = 393, height: CGFloat = 852,
                                 language: String = "de_DE", required: [String] = []) async throws {
         let page = view.directionPresented().environment(\.locale, Locale(identifier: language))
@@ -71,7 +84,10 @@ import UIKit
             try await host.settle()
             #expect(!host.window.subviews.isEmpty)
             for id in required {
-                try await host.wait(id) { host.nodes().contains { $0.identifier == id } }
+                try await host.wait(id) {
+                    if id == "fuel.label.name" { return hasField(id, in: host.window) }
+                    return host.nodes().contains { $0.identifier == id }
+                }
             }
             let folder = DirectionSources.repo.appendingPathComponent("build/FuelReview")
             guard FileManager.default.fileExists(atPath: folder.path) else { return }

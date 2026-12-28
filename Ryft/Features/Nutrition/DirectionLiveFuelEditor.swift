@@ -5,6 +5,7 @@ struct DirectionLiveFuelEditor: View {
     let api: APIClient
     let slot: FuelSlot
     let meal: NutritionMeal?
+    var manual = false
     let scan: Bool
     let barcode: Bool
     let saved: () -> Void
@@ -14,6 +15,7 @@ struct DirectionLiveFuelEditor: View {
         NavigationStack {
             NutritionMealEditor(model: diary, api: api, meal: meal, startsWithBarcode: barcode,
                                 mealType: NutritionMealType(rawValue: slot.rawValue), startsWithScan: scan || barcode,
+                                startsWithManual: manual,
                                 onBack: close, finished: saved)
                 .environment(\.directionDiary, true)
                 .toolbar(.hidden, for: .navigationBar)
