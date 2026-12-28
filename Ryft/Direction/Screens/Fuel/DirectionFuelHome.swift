@@ -103,6 +103,14 @@ struct DirectionFuelHome: View {
                 .disabled(data.busy)
             }
         }.padding(.horizontal, 4)
+        .contentShape(Rectangle())
+        .simultaneousGesture(DragGesture(minimumDistance: 28).onEnded { drag in
+            guard let change = actions.day, !data.busy, sheet == nil,
+                  abs(drag.translation.width) > max(56, abs(drag.translation.height) * 2),
+                  let next = data.calendar.date(byAdding: .day, value: drag.translation.width < 0 ? 1 : -1, to: data.day),
+                  data.calendar.startOfDay(for: next) <= data.calendar.startOfDay(for: data.today) else { return }
+            change(next)
+        })
     }
 
     @ViewBuilder private var feedback: some View {

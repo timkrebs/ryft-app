@@ -78,8 +78,8 @@ import UIKit
         return view.subviews.contains { hasField(id, in: $0) }
     }
 
-    private func check<V: View>(_ view: V, _ name: String, width: CGFloat = 393, height: CGFloat = 852,
-                                language: String = "de_DE", required: [String] = []) async throws {
+    func check<V: View>(_ view: V, _ name: String, width: CGFloat = 393, height: CGFloat = 852,
+                        language: String = "de_DE", required: [String] = []) async throws {
         let page = view.directionPresented().environment(\.locale, Locale(identifier: language))
         try await HostedWindow.run(width: width, height: height, page) { host in
             try await host.settle()

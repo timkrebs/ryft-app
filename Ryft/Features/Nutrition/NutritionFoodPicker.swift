@@ -68,6 +68,7 @@ struct NutritionFoodPicker: View {
     @State private var didPresent = false
     @State private var cameraCode: String?
     @State private var barcodeMode = false
+    @State private var copying = false
     @State private var scanner = false
     @State private var detail: FoodRoute?
     @State private var quickAddition: QuickAddition?
@@ -115,7 +116,7 @@ struct NutritionFoodPicker: View {
     private var lookup: Lookup? {
         guard model.online, !direction || !scanner else { return nil }
         if searchesBarcode {
-            guard FuelMeasure.isCode(barcode) else { return nil }
+            guard FuelBarcodeCheck.valid(barcode) else { return nil }
             return .barcode(barcode)
         }
         guard Self.queryLength.contains(typedName.unicodeScalars.count) else { return nil }
@@ -149,6 +150,19 @@ struct NutritionFoodPicker: View {
                     .background(DirectionColor.pure, in: RoundedRectangle(cornerRadius: 18))
             }
             directionSearchControls
+            if !searchesBarcode, typedName.isEmpty, canAdd {
+                Button {
+                    editing = false
+                    copying = true
+                } label: {
+                    Label("Copy from diary", systemImage: "doc.on.doc")
+                        .directionText(.bodyMStrong).frame(maxWidth: .infinity, minHeight: 44)
+                        .background(DirectionColor.pure, in: Capsule())
+                }
+                .buttonStyle(DirectionPressStyle())
+                .foregroundStyle(DirectionColor.carbon)
+                .accessibilityIdentifier("fuel.copy.open")
+            }
             if !items.isEmpty {
                 DirectionPrimaryButton("fuel_review") { editing = false; review() }
                     .accessibilityIdentifier("nutrition.reviewMeal")
@@ -166,13 +180,22 @@ struct NutritionFoodPicker: View {
                 }.frame(minHeight: 48)
             }.disabled(!canAdd)
         }
+        .navigationDestination(isPresented: $copying) {
+            FuelCopyMeal(model: model, api: api, room: NutritionMealEditor.maximumItems - items.count,
+                         close: { copying = false }) { copied in
+                guard canAdd, model.hasCurrentAccount, items.count + copied.count <= NutritionMealEditor.maximumItems else { return }
+                items.append(contentsOf: copied)
+                copying = false
+                review()
+            }
+        }
         .modifier(DirectionNutritionScanner(isPresented: $scanner, context: photoContext, api: api,
                                              startsWithBarcode: barcodeMode, onBarcode: receiveCode, manual: {
             searchesBarcode = true
             barcode = ""
             editing = true
         }, search: focusPhotoSearch, cancel: {
-            if opensScanner && items.isEmpty && !editing && query.isEmpty && barcode.isEmpty { onBack() }
+            if opensScanner && !editing && query.isEmpty && barcode.isEmpty { onBack() }
         }))
         .onAppear {
             guard opensScanner, !didPresent, model.hasCurrentAccount else { return }
@@ -234,6 +257,12 @@ struct NutritionFoodPicker: View {
                 if searchesBarcode {
                     TextField("Barcode digits", text: $barcode).keyboardType(.numberPad).focused($editing)
                         .accessibilityIdentifier("nutrition.barcodeDigits")
+                        .toolbar {
+                            ToolbarItemGroup(placement: .keyboard) {
+                                Spacer()
+                                Button("Done") { editing = false }
+                            }
+                        }
                 } else {
                     TextField("Search foods", text: $query).focused($editing).autocorrectionDisabled().submitLabel(.search)
                         .accessibilityIdentifier("nutrition.foodQuery")
@@ -390,6 +419,10 @@ struct NutritionFoodPicker: View {
     @ViewBuilder private var searchResults: some View {
         if !model.online {
             GroupFooter(Text("Connect to the internet to search the food catalog."))
+        } else if direction && searchesBarcode && !barcode.isEmpty && !FuelBarcodeCheck.valid(barcode) {
+            if !editing || barcode.count >= 14 {
+                Text("Check the barcode digits.").directionText(.bodyM)
+            }
         } else if !searchesBarcode && typedName.unicodeScalars.count > Self.queryLength.upperBound {
             GroupFooter(Text("Use up to \(Self.queryLength.upperBound) characters to search."))
         } else if let lookup {
@@ -408,6 +441,10 @@ struct NutritionFoodPicker: View {
                 } else if failure == nil {
                     if direction && searchesBarcode {
                         Text("fuel_diary_missing", tableName: "Direction").directionText(.bodyM)
+                        Button("Search by name") { focusPhotoSearch() }
+                            .directionText(.bodyMStrong).frame(minHeight: 44)
+                            .accessibilityIdentifier("fuel.barcode.name")
+                        Text("The barcode isn’t saved with this private food.").directionText(.captionMedium)
                     } else {
                         GroupFooter(Text("No matches"))
                     }
@@ -566,7 +603,8 @@ struct NutritionFoodPicker: View {
         failure = nil
         guard let requested else { return }
         do {
-            try await Task.sleep(for: Self.debounce)
+            if case .name = requested { try await Task.sleep(for: Self.debounce) }
+            if case .barcode(let code) = requested, cameraCode != code { try await Task.sleep(for: Self.debounce) }
             try model.needsCurrentAccount()
             // `latency_ms`: from after the debounce to the result, what the person waits for.
             let clock = env.clock
@@ -1011,6 +1049,7 @@ struct NutritionFoodDetailView: View {
                                                                             language: food.mealInputLanguage(language)),
                                           portionLabel: portion?.displayLabel(language: language), weightG: preview?.weightG,
                                           volumeMl: portion?.volumeMl == nil ? nil : preview?.volumeMl)
+            item.previewEnergy(preview?.amounts[.energy])
             item.logContext = entryPoint.map { NutritionLogContext($0, lastUsed: food.lastUsedSelection) }
             addFailure = NutritionServingAddition.submit(item, online: model.online, choice: chosenMealType,
                                                          mealType: mealTypeDisabled ? nil : mealChoice,

@@ -137,6 +137,30 @@ struct NutritionDraftItem: Identifiable {
     /// `nutrition_food_logged`. nil for a row loaded from a saved meal.
     var logContext: NutritionLogContext?
 
+    // Advisory only. The API calculates the saved meal. Missing values never contribute zero.
+    private var energyPerUnit: Double?
+
+    mutating func previewEnergy(_ kcal: Double?) {
+        guard let kcal, kcal.isFinite, kcal >= 0, let quantity = selection.quantity, quantity > 0 else { return }
+        energyPerUnit = kcal / quantity
+    }
+
+    var estimatedEnergy: Double? {
+        guard let energyPerUnit, let quantity = selection.quantity else { return nil }
+        let energy = energyPerUnit * quantity
+        return energy.isFinite && energy >= 0 ? energy : nil
+    }
+
+    static func estimatedTotal(_ items: [NutritionDraftItem]) -> Double? {
+        guard !items.isEmpty else { return nil }
+        var total = 0.0
+        for item in items {
+            guard let value = item.estimatedEnergy else { return nil }
+            total += value
+        }
+        return total.isFinite ? total : nil
+    }
+
     init(name: String, inputMethod: String, selection: NutritionMealSelection,
          portionLabel: String? = nil, weightG: Double? = nil, volumeMl: Double? = nil) {
         self.name = name
@@ -157,6 +181,7 @@ struct NutritionDraftItem: Identifiable {
                   selection: NutritionMealSelection(itemId: saved.id, foodId: saved.foodId, quantity: saved.quantity,
                                                     unit: saved.unit, portionId: saved.portionId),
                   portionLabel: saved.portionLabel ?? saved.portionShortLabel, weightG: saved.weightG, volumeMl: saved.volumeMl)
+        if let energy = saved.nutrients[NutritionNutrient.energy.rawValue], energy.unit == "kcal" { previewEnergy(energy.amount) }
     }
 
     var request: NutritionMealSelection {
