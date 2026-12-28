@@ -31,7 +31,8 @@ extension DirectionLiveFuelModel {
         guard waterToday else { return nil }
         if let message = hydration.syncState.issueMessage { return message }
         if let drink, canUndo {
-            let template = DirectionUnwiredNotice.localized("fuel_live_water_logged", locale: locale)
+            let key = hydration.hasOfflineWrites ? "fuel_water_offline" : "fuel_live_water_logged"
+            let template = DirectionUnwiredNotice.localized(key, locale: locale)
             return String(format: template, locale: locale, drink.amount)
         }
         if hydration.canReadFromDiary && !hydration.canLogFromDiary {
@@ -110,7 +111,9 @@ extension DirectionLiveFuelModel {
             result.glass = { self.log(250, on: key) }
         }
         if let id = drink?.id, canUndo { result.undo = { self.undoDrink(id) } }
-        if drinkFailure != nil || undoFailure || (scope.hydration && hydration.syncState.issueMessage != nil) {
+        if drinkFailure != nil || undoFailure {
+            result.retryWater = { Task { await self.retryWater() } }
+        } else if scope.hydration, waterToday, case .failed = hydration.syncState {
             result.retryWater = { Task { await self.retryWater() } }
         }
         return result

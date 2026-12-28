@@ -20181,13 +20181,13 @@
         }
       }
     },
-    "Plus couldn't be turned on yet. Your purchase is safe with Apple, and RYFT tries again the next time it opens." : {
+    "RYFT couldn’t activate Plus. If you already paid, restore purchases or contact support." : {
       "comment" : "RYFT Plus failure notice: the server refused the confirmation. The request ID is shown behind \"Details\".",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plus konnte noch nicht aktiviert werden. Dein Kauf ist bei Apple sicher, und RYFT versucht es beim nächsten Öffnen erneut."
+            "value" : "RYFT konnte Plus nicht aktivieren. Falls du schon bezahlt hast, stelle deine Käufe wieder her oder kontaktiere den Support."
           }
         }
       }
@@ -21452,13 +21452,13 @@
         }
       }
     },
-    "RYFT can't be reached right now. Your purchase is safe with Apple, and Plus turns on once RYFT can confirm it. Try again later." : {
+    "RYFT can’t check your Plus status right now. Check your connection and try again later." : {
       "comment" : "RYFT Plus failure notice: RYFT's server did not answer. No button.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT ist gerade nicht erreichbar. Dein Kauf ist bei Apple sicher, und Plus wird aktiviert, sobald RYFT ihn bestätigen kann. Versuche es später erneut."
+            "value" : "RYFT kann deinen Plus-Status gerade nicht prüfen. Prüfe deine Verbindung und versuche es später erneut."
           }
         }
       }
@@ -23980,13 +23980,13 @@
         }
       }
     },
-    "The App Store isn't available right now. Try again later." : {
+    "The App Store couldn’t complete the request. If you already paid, restore purchases before trying to buy again." : {
       "comment" : "RYFT Plus failure notice. A Try again button sits under it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der App Store ist gerade nicht verfügbar. Versuche es später erneut."
+            "value" : "Der App Store konnte die Anfrage nicht abschließen. Falls du schon bezahlt hast, stelle zuerst deine Käufe wieder her."
           }
         }
       }

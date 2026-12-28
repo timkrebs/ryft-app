@@ -84,6 +84,30 @@
       "en": "Weight",
       "de": "Gewicht"
     },
+    "activities_offline": {
+      "en": "You’re offline. Some activities may be missing. Reconnect to update them.",
+      "de": "Du bist offline. Einige Aktivitäten fehlen möglicherweise. Verbinde dich mit dem Internet, um sie zu aktualisieren."
+    },
+    "activities_update_failed": {
+      "en": "Couldn’t update all activities. Check your connection and try again.",
+      "de": "Nicht alle Aktivitäten konnten aktualisiert werden. Prüfe deine Verbindung und versuche es erneut."
+    },
+    "activities_unavailable": {
+      "en": "Can’t load activities right now. Check your account in Profile.",
+      "de": "Aktivitäten können gerade nicht geladen werden. Prüfe dein Konto im Profil."
+    },
+    "fuel_water_offline": {
+      "en": "%d ml of water saved on this device. Sync will resume when you’re online.",
+      "de": "%d ml Wasser auf diesem Gerät gespeichert. Die Synchronisierung geht weiter, sobald du wieder online bist."
+    },
+    "fuel_retry_water": {
+      "en": "Retry water sync",
+      "de": "Wasser erneut synchronisieren"
+    },
+    "fuel_undo_water": {
+      "en": "Undo last drink",
+      "de": "Letztes Getränk rückgängig machen"
+    },
     "agenda_rest": {
       "en": "Time to wind down. See you tomorrow!",
       "de": "Zeit zum Abschalten. Bis morgen!"
