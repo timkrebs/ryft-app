@@ -80,7 +80,7 @@ struct PlusCopy {
         let resource: LocalizedStringResource
         switch failure {
         case .couldNotActivate:
-            resource = LocalizedStringResource("Plus couldn't be turned on yet. Your purchase is safe with Apple, and RYFT tries again the next time it opens.",
+            resource = LocalizedStringResource("RYFT couldn’t activate Plus. If you already paid, restore purchases or contact support.",
                                                locale: locale, comment: "RYFT Plus failure notice: the server refused the confirmation. The request ID is shown behind \"Details\".")
         case .notConfirmed:
             resource = LocalizedStringResource("Plus could not be confirmed with the App Store.", locale: locale,
@@ -95,11 +95,13 @@ struct PlusCopy {
             resource = LocalizedStringResource("This purchase isn't linked to a RYFT account yet. Support can link it with the order ID from Apple's receipt email.",
                                                locale: locale, comment: "RYFT Plus failure notice. The order ID is on Apple's receipt email (Bestellnummer).")
         case .unavailable:
-            resource = LocalizedStringResource("RYFT can't be reached right now. Your purchase is safe with Apple, and Plus turns on once RYFT can confirm it. Try again later.",
+            resource = LocalizedStringResource("RYFT can’t check your Plus status right now. Check your connection and try again later.",
                                                locale: locale, comment: "RYFT Plus failure notice: RYFT's server did not answer. No button.")
         case .storeUnavailable:
-            resource = LocalizedStringResource("The App Store isn't available right now. Try again later.", locale: locale,
-                                               comment: "RYFT Plus failure notice. A Try again button sits under it.")
+            resource = LocalizedStringResource(
+                "The App Store couldn’t complete the request. If you already paid, restore purchases before trying to buy again.",
+                locale: locale, comment: "RYFT Plus failure notice. A Try again button sits under it."
+            )
         case .unverified:
             resource = LocalizedStringResource("The App Store couldn't verify this purchase, so Plus stays off. Restore purchases to check again.",
                                                locale: locale, comment: "RYFT Plus failure notice when Apple's signature could not be verified.")

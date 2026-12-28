@@ -18,11 +18,15 @@ extension DirectionLiveTrain {
     var activitySource: DirectionTrainBrowserSource {
         DirectionTrainBrowserSource(
             calendar: reads.calendar, historyDays: historyDays, isCurrent: { isCurrent },
-            online: { online && reads.state.hasDataSource }, includesActivities: { strain.showsMyDayList },
+            access: {
+                guard reads.state.hasDataSource else { return .unavailable }
+                return online ? .available : .offline
+            },
+            includesActivities: { strain.showsMyDayList },
             rows: { date in browserRows(activityEntries(on: date)) },
             refresh: { day, manual in await readActivities(on: day, userInitiated: manual) },
             history: Text("History"), activities: Text("Activities"), date: Text("Date"),
-            empty: Text("No workouts recorded on this day."), offline: Text("Offline")
+            empty: Text("agenda_empty", tableName: "Direction")
         )
     }
 

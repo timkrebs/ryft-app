@@ -24,6 +24,11 @@ their brand. The barcode action announces the amount review. Compared hosted Ger
 renders, including accessible type at 320 pt. Final iPhone 17 simulator run passed 186 tests in 14
 suites. Local lint and style passed with existing style warnings.
 
+### Integration with main
+
+Reconciled the string table test with #315 at `e08a5f3a`. The catalog generator and a separate
+comparison against both branches confirm all 3,363 keys, including the offline water actions.
+
 ## Open
 
 Verify device camera and barcode scans, VoiceOver interaction and a complete live save with test accounts.

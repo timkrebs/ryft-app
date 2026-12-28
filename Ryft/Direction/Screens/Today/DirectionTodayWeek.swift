@@ -153,7 +153,7 @@ private struct TodayWeekCard: View {
         }
         .buttonStyle(.plain)
         .directionSelectionStep(selected)
-        .task(id: Read(day: selected, retry: retry, online: source.online(), visible: visible)) {
+        .task(id: Read(day: selected, retry: retry, access: source.access(), visible: visible)) {
             let day = selected
             revealed = day
             let manual = failed == day && retry > 0
@@ -196,7 +196,7 @@ private struct TodayWeekCard: View {
     private struct Read: Equatable {
         let day: Date
         let retry: Int
-        let online: Bool
+        let access: ActivityReadAccess
         let visible: Bool
     }
 
@@ -235,8 +235,8 @@ private struct TodayWeekCard: View {
                     Button { if source.isCurrent() { detail = Detail(id: target) } } label: { content }
                 } else { content }
             }
-            if failed == selected {
-                DirectionTrainReadNotice(offline: source.offline, online: source.online(), retry: { retry += 1 })
+            if failed == selected || (selected <= today && loading != selected && source.access() != .available) {
+                DirectionTrainReadNotice(access: source.access(), retry: { retry += 1 })
             } else if rows.isEmpty && (selected != today || actions?.resume == nil) {
                 if loading == selected { ProgressView().frame(minHeight: 44) } else {
                     Text(String(selected > today ? label("agenda_future") : label("agenda_empty")))
@@ -275,7 +275,7 @@ private struct TodayWeekCard: View {
 
 #Preview("Today week") {
     let source = DirectionTrainBrowserSource(calendar: .current, historyDays: Date.now...Date.now, isCurrent: { true },
-                                            online: { true }, includesActivities: { true }, rows: { _ in [] }, refresh: { _, _ in true },
-                                            history: Text(String("")), activities: Text(String("")), date: Text(String("")), empty: Text(String("")), offline: Text(String("")))
+                                            access: { .available }, includesActivities: { true }, rows: { _ in [] }, refresh: { _, _ in true },
+                                            history: Text(String("")), activities: Text(String("")), date: Text(String("")), empty: Text(String("")))
     DirectionTodayWeek().environment(\.todayAgenda, TodayAgenda(source: source, canAdd: true)).directionPresented()
 }

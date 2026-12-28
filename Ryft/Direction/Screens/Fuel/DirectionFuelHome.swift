@@ -115,8 +115,12 @@ struct DirectionFuelHome: View {
                         Text("fuel_home_failed", tableName: "Direction").directionText(.bodyM)
                         feedbackAction("fuel_home_retry", retry)
                     }
-                    if let retry = actions.retryWater { feedbackAction("fuel_home_retry", retry) }
-                    else if let undo = actions.undo { feedbackAction("fuel_home_undo", undo) }
+                    if let retry = actions.retryWater {
+                        feedbackAction("fuel_retry_water", retry).accessibilityIdentifier("fuel.retryWater")
+                    }
+                    if let undo = actions.undo {
+                        feedbackAction("fuel_undo_water", undo).accessibilityIdentifier("fuel.undoWater")
+                    }
                     if data.pending, let pending = actions.pending { feedbackAction("fuel_home_pending", pending) }
                 }.padding(14)
             }

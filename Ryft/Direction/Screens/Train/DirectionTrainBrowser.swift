@@ -16,11 +16,15 @@ struct DirectionTrainBrowserRow {
     let destination: DirectionTrainBrowserLink?
 }
 
+enum ActivityReadAccess: Equatable {
+    case available, offline, unavailable
+}
+
 struct DirectionTrainBrowserSource {
     let calendar: Calendar
     let historyDays: ClosedRange<Date>
     let isCurrent: () -> Bool
-    let online: () -> Bool
+    let access: () -> ActivityReadAccess
     let includesActivities: () -> Bool
     let rows: (Date) -> [DirectionTrainBrowserRow]
     let refresh: @MainActor (Date, Bool) async -> Bool
@@ -28,7 +32,6 @@ struct DirectionTrainBrowserSource {
     let activities: Text
     let date: Text
     let empty: Text
-    let offline: Text
 }
 
 struct DirectionTrainBrowser: View {
@@ -87,7 +90,8 @@ struct DirectionTrainBrowser: View {
     private var controls: some View {
         VStack(spacing: DirectionSpacing.cardGap) {
             if showsToday {
-                if !entries.isEmpty || (!loading && !unavailable) {
+                let needsNotice = unavailable || source.access() != .available
+                if !entries.isEmpty || (!loading && !needsNotice) {
                     DirectionTrainActivityList(rows: entries.map(\.row), unavailable: unavailable, open: { id in
                         if let target = entries.first(where: { $0.row.id == id })?.destination {
                             present(.detail(target))
@@ -96,8 +100,8 @@ struct DirectionTrainBrowser: View {
                 }
                 if loading && entries.isEmpty {
                     ProgressView()
-                } else if unavailable && !loading {
-                    DirectionTrainReadNotice(offline: source.offline, online: source.online(), retry: retry)
+                } else if needsNotice && !loading {
+                    DirectionTrainReadNotice(access: source.access(), retry: retry)
                 }
             }
             ViewThatFits(in: .horizontal) {
@@ -145,18 +149,36 @@ struct DirectionTrainBrowser: View {
 }
 
 struct DirectionTrainReadNotice: View {
-    let offline: Text
-    let online: Bool
+    let access: ActivityReadAccess
     let retry: () -> Void
 
     var body: some View {
-        if online {
-            Text("live_sync_error", tableName: "Direction").directionText(.small)
-            DirectionActionButton(title: "try_again", fill: DirectionColor.pure, ink: DirectionColor.carbon, action: retry)
-        } else {
-            offline.directionText(.small)
+        VStack(alignment: .leading, spacing: 4) {
+            switch access {
+            case .available:
+                Text("activities_update_failed", tableName: "Direction").directionText(.small)
+                DirectionActionButton(title: "try_again", fill: DirectionColor.pure, ink: DirectionColor.carbon, bordered: true, action: retry)
+                    .accessibilityIdentifier("activities.retry")
+            case .offline:
+                Text("activities_offline", tableName: "Direction").directionText(.small)
+                    .accessibilityIdentifier("activities.offline")
+            case .unavailable:
+                Text("activities_unavailable", tableName: "Direction").directionText(.small)
+                    .accessibilityIdentifier("activities.unavailable")
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
+}
+
+#Preview("Activities · recovery") {
+    DirectionCard {
+        VStack(spacing: DirectionSpacing.cardGap) {
+            DirectionTrainReadNotice(access: .offline, retry: {})
+            DirectionTrainReadNotice(access: .unavailable, retry: {})
+            DirectionTrainReadNotice(access: .available, retry: {})
+        }.padding(DirectionSpacing.cardPadding)
+    }.directionPresented()
 }
 
 private struct DirectionTrainActivityHistory: View {
@@ -171,7 +193,7 @@ private struct DirectionTrainActivityHistory: View {
 
     private struct Request: Equatable {
         let day: Date
-        let online: Bool
+        let access: ActivityReadAccess
         let activities: Bool
         let retry: Int
     }
@@ -183,7 +205,7 @@ private struct DirectionTrainActivityHistory: View {
     }
 
     var body: some View {
-        let request = Request(day: date, online: source.online(), activities: source.includesActivities(), retry: retry)
+        let request = Request(day: date, access: source.access(), activities: source.includesActivities(), retry: retry)
         let entries = source.rows(date)
         let loading = answered != request
         NavigationStack {
@@ -193,7 +215,7 @@ private struct DirectionTrainActivityHistory: View {
                     VStack(spacing: DirectionSpacing.cardGap) {
                         source.history.directionText(.cardTitle).accessibilityAddTraits(.isHeader)
                         dateControls
-                        if !entries.isEmpty || (!loading && !failed) {
+                        if !entries.isEmpty || (!loading && !failed && request.access == .available) {
                             DirectionTrainActivityList(rows: entries.map(\.row), unavailable: failed,
                                                        title: source.activities, empty: source.empty,
                                                        open: { id in
@@ -203,8 +225,8 @@ private struct DirectionTrainActivityHistory: View {
                         }
                         if loading {
                             ProgressView()
-                        } else if failed || !request.online {
-                            DirectionTrainReadNotice(offline: source.offline, online: request.online) { retry += 1 }
+                        } else if failed || request.access != .available {
+                            DirectionTrainReadNotice(access: request.access) { retry += 1 }
                         }
                     }
                     .padding(.horizontal, DirectionSpacing.cardPadding)
