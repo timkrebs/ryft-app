@@ -254,8 +254,7 @@ final class ProfileViewModel {
 
     var sendFirst: SendFirst { sendFirst(for: logOutLoss) }
 
-    /// The same for what a confirmation lists (`ProfilePrompts.lossAtLogOut`): no queue is read, so the dialog can ask
-    /// on every render.
+    /// Use the confirmation's counts, rechecking which pending operations can still be sent.
     func sendFirst(for loss: LogOutLoss) -> SendFirst {
         if env.isDemo { return .unavailable }
         // Offline is said first: it's true whatever else holds the queues.

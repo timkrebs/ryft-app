@@ -45,6 +45,23 @@ private struct SendFirstGraph {
 @Suite("Profile: Send first before logging out")
 @MainActor
 struct SendFirstTests {
+    @Test(arguments: [true, false])
+    func mixedQueueStillWarnsAboutTheUnpublishedItem(activities: Bool) async throws {
+        let g = SendFirstGraph()
+        g.api.activitySource.publishesActivities = activities
+        g.api.activitySource.publishesManualSleep = !activities
+        let wake = g.clock.now()
+        let day = DayFormat.string(from: wake)
+        try #require(g.env.activities.saveSleep(day: day, bed: wake.addingTimeInterval(-28_800), wake: wake) != nil)
+        try #require(g.saveRun() != nil)
+        #expect(g.profile.logOutLoss[.activities] == 2 && g.profile.sendFirst == .available)
+        #expect(await g.profile.sendFirstThenLogOut() == .unsent(1))
+        #expect(g.auth.isSignedIn && g.profile.logOutLoss[.activities] == 1)
+        #expect(g.profile.sendFirst == .unavailable)
+        #expect(g.api.count("putActivity") == (activities ? 1 : 0))
+        #expect(g.api.count("putManualSleep") == (activities ? 0 : 1))
+    }
+
     @Test func whenEverythingWentUpTheAccountIsLoggedOut() async throws {
         let g = SendFirstGraph()
         try #require(g.saveRun() != nil)

@@ -24,6 +24,7 @@ final class MockActivitiesSource: ActivitiesAPI, @unchecked Sendable {
     var now: @Sendable () -> Date
     /// False: a platform before the contract (`ActivitiesAPI.publishesActivities`).
     var publishesActivities = true
+    var publishesManualSleep = true
     /// Seconds from a `PUT` until reads report a strain (tests: 0; demo: 15).
     var scoreDelay: TimeInterval
     /// A platform that ignores R16 and sends route and samples in lists and `PUT` answers (tests).

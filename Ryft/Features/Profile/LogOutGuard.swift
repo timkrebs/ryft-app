@@ -141,7 +141,7 @@ final class LogOutGuard {
     }
 
     /// Whether "Send first" could send any of what `loss` lists: a kind with something, a source that sends it, and
-    /// nothing holding that source now. Reads no queue, so a confirmation on screen can ask on every render.
+    /// nothing holding that source now. A shared source can check which of its requests are currently supported.
     func canSend(anyOf loss: LogOutLoss) -> Bool {
         sources.contains { loss[$0.kind] > 0 && $0.send != nil && $0.canSend() }
     }
@@ -196,7 +196,7 @@ extension LogOutSource {
                 let nights = try context.fetch(FetchDescriptor<LocalManualSleep>(predicate: #Predicate { $0.account == account }))
                 return rows.filter(\.isUnconfirmedOrRecording).count + nights.filter(\.isUnconfirmed).count
             } catch { return nil }
-        }, canSend: { env.api.publishesActivities && env.uploader.gate(.data) == nil },
+        }, canSend: { env.uploader.canSendBeforeLogout },
         send: { limit in _ = await env.uploader.flush(upTo: limit) })
     }
 
