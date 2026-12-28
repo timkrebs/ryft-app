@@ -79,6 +79,8 @@ struct NutritionFoodPicker: View {
     @State private var resultFor: Lookup?
     @State private var requestID = UUID()
     @State private var loadingMore = false
+    @State private var offlineRows: [FuelOfflineFood] = []
+    @State private var offlineOwner: NutritionDiaryCache.Scope?
     @State private var failure: String?
     @State private var cameraFailure: String?
     @State private var mealPhoto = MealPhotoPickerPresentation()
@@ -174,6 +176,10 @@ struct NutritionFoodPicker: View {
         }, search: focusPhotoSearch, cancel: {
             if opensScanner && items.isEmpty && !editing && query.isEmpty && barcode.isEmpty { onBack() }
         }))
+        .task(id: model.offlineFoodScope) {
+            offlineOwner = model.offlineFoodScope
+            offlineRows = model.offlineDiaryFoods()
+        }
         .onAppear {
             guard opensScanner, !didPresent, model.hasCurrentAccount else { return }
             didPresent = true
@@ -388,7 +394,24 @@ struct NutritionFoodPicker: View {
     }
 
     @ViewBuilder private var searchResults: some View {
-        if !model.online {
+        if direction && !model.online, let owner = model.offlineFoodScope, offlineOwner == owner, !mealTypeDisabled {
+            let cached = model.offlineCatalogFoods(code: searchesBarcode ? barcode : nil, locale: catalogLocale)
+            let choices = FuelOfflineFood.filtered(searchesBarcode ? cached : offlineRows + cached,
+                                                  query: searchesBarcode ? "" : typedName, locale: locale)
+            FuelOfflineFoods(foods: choices) { food in
+                guard model.offlineFoodScope == owner, items.count < NutritionMealEditor.maximumItems else { return }
+                if searchesBarcode {
+                    guard model.offlineCatalogFoods(code: barcode, locale: catalogLocale).contains(food) else { return }
+                } else {
+                    guard model.offlineDiaryFoods().contains(food)
+                        || model.offlineCatalogFoods(code: nil, locale: catalogLocale).contains(food) else { return }
+                }
+                editing = false
+                items.append(food.draft(barcode: searchesBarcode))
+                review()
+            }
+            .disabled(items.count >= NutritionMealEditor.maximumItems)
+        } else if !model.online {
             GroupFooter(Text("Connect to the internet to search the food catalog."))
         } else if !searchesBarcode && typedName.unicodeScalars.count > Self.queryLength.upperBound {
             GroupFooter(Text("Use up to \(Self.queryLength.upperBound) characters to search."))

@@ -4407,6 +4407,125 @@
         }
       }
     },
+    "Available offline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline verfügbar"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Available offline"
+          }
+        }
+      }
+    },
+    "Saved amounts from this device. Review before saving. Totals update after syncing." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespeicherte Mengen auf diesem Gerät. Prüfe sie vor dem Speichern. Die Bilanz aktualisiert sich nach der Synchronisierung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved amounts from this device. Review before saving. Totals update after syncing."
+          }
+        }
+      }
+    },
+    "No saved match. Reconnect to search all foods." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein gespeicherter Treffer. Verbinde dich, um alle Lebensmittel zu durchsuchen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No saved match. Reconnect to search all foods."
+          }
+        }
+      }
+    },
+    "Saved on this device. RYFT will retry when you’re online." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem Gerät gespeichert. RYFT versucht es erneut, sobald du online bist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved on this device. RYFT will retry when you’re online."
+          }
+        }
+      }
+    },
+    "Offline draft" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline-Entwurf"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline draft"
+          }
+        }
+      }
+    },
+    "Add saved amount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespeicherte Menge hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add saved amount"
+          }
+        }
+      }
+    },
+    "Check your connection to save changes to an existing meal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für Änderungen an einer bestehenden Mahlzeit brauchst du eine Internetverbindung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your connection to save changes to an existing meal."
+          }
+        }
+      }
+    },
     "7-day coefficient of variation" : {
       "localizations" : {
         "de" : {

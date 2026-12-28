@@ -125,7 +125,14 @@ struct NutritionMealEditor: View {
                            zone: NutritionDay.calendar(saved?.timezone ?? model.timezone).timeZone,
                            online: model.online, quantity: itemQuantity, add: { isAdding = true })
                 .disabled(mealDetailsLocked)
-            if let failure { FuelMealProblem(message: failure) }
+            if let request, model.pending == request, !model.online {
+                Text("Saved on this device. RYFT will retry when you’re online.").directionText(.bodyM)
+                    .accessibilityIdentifier("fuel.offline.pending")
+            } else if let failure {
+                FuelMealProblem(message: failure)
+            } else if saved != nil && !model.online {
+                Text("Check your connection to save changes to an existing meal.").directionText(.bodyM)
+            }
             if conflict {
                 DirectionSecondaryButton("fuel_reload") { Task { await reload() } }.disabled(busy)
             }
@@ -136,7 +143,7 @@ struct NutritionMealEditor: View {
         }
         .safeAreaInset(edge: .bottom) {
             DirectionPrimaryButton(request == nil ? "fuel_save" : "workout_try_again") { Task { await save() } }
-                .disabled(items.isEmpty || busy || conflict || (saved != nil && !model.online))
+                .disabled(items.isEmpty || busy || conflict || ((saved != nil || request != nil) && !model.online))
                 .accessibilityIdentifier("nutrition.meal.save")
                 .padding(14).background(DirectionColor.cloud)
         }

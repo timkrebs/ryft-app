@@ -44,6 +44,42 @@ struct NutritionDiaryCacheTests {
         return environment(reopening: env)
     }
 
+    @Test func offlineReuseIsBoundToConsentAccountAndAge() async throws {
+        let env = try await saved()
+        let diary = try model(env)
+        let food = try #require(diary.offlineDiaryFoods().first)
+        #expect(food.name == "Apple")
+        #expect(food.draft(barcode: false).request.itemId == nil)
+        #expect(food.draft(barcode: false).request.quantity == 150)
+        let other = try model(env, account: "other")
+        #expect(other.offlineDiaryFoods().isEmpty)
+        env.nutritionDiaryGate = { .policyUnknown }
+        #expect(diary.offlineDiaryFoods().isEmpty)
+        env.nutritionDiaryGate = { nil }
+        #expect(diary.offlineDiaryFoods().count == 1)
+        let clock = try #require(env.clock as? TestClock)
+        clock.advance(by: .seconds(7 * 86400))
+        #expect(diary.offlineDiaryFoods().isEmpty)
+    }
+
+    @Test func savedAmountOfflineCreatesOnlyOnePendingDraft() async throws {
+        let env = try await saved()
+        let diary = try model(env)
+        let food = try #require(diary.offlineDiaryFoods().first)
+        let write = NutritionMealEditor.mealWrite(consumedAt: now, timezone: zone, mealType: .lunch, name: "", notes: "",
+                                                  items: [food.draft(barcode: false)])
+        do {
+            _ = try await diary.create(write)
+            Issue.record("Unexpected successful offline send")
+        } catch {
+            #expect(error as? NutritionInputError == .offline)
+        }
+        #expect(diary.pending == write)
+        #expect(diary.offlineDiaryFoods().isEmpty)
+        let newDiary = try model(environment(reopening: env))
+        #expect(newDiary.pending == write)
+    }
+
     @Test func todaySummaryRechecksScopeAfterReadingSavedDay() async throws {
         let env = try await saved()
         let read = try #require(env.todayDiarySummary(timezone: zone))
