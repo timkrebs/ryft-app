@@ -170,7 +170,7 @@ struct ReviewScreen: View {
                         .background(panel, in: RoundedRectangle(cornerRadius: 20))
                 }.matchedGeometryEffect(id: "insight", in: shared).accessibilityIdentifier("review.highlight")
             } else {
-                Text(String(copy(data.refreshing.isEmpty ? "empty" : "wait")))
+                Text(String(copy.introStatus))
                 if let checkSource { action(copy("check"), "source", perform: checkSource) }
                 if data.refreshing.isEmpty { action(data.trail.text("trail_retry", locale), "reload") { retry(nil) } }
             }
