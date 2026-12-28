@@ -56,6 +56,28 @@ struct FirstReviewTests {
         #expect(state.history.isEmpty && state.period == 2)
     }
 
+    @Test(arguments: ["de", "en"])
+    func distinguishMissingFailedAndCached(_ language: String) {
+        var data = ReviewData.fixture(kind: nil, partial: true)
+        var session = ReviewSession()
+        session.select(.steps)
+        func copy() -> ReviewCopy { ReviewCopy(data: data, session: session, locale: Locale(identifier: language)) }
+        let failed = copy()
+        #expect(!failed.hasExplanation && failed.sample(2) == "–")
+        #expect(failed.explanation == failed("failed") && failed.answer(1) == failed("failed"))
+        data.sleep = [:]
+        data.workouts = nil
+        #expect(copy().introStatus == failed("failed"))
+        data.refreshing = [.steps]
+        #expect(copy().explanation == failed("wait") && copy().introStatus == failed("wait"))
+        data.refreshing = []
+        data.steps = [88: 0, 89: 500]
+        #expect(copy().hasExplanation && copy().value() == "250" && copy().sample(2) != "–")
+        data.failures = []
+        data.steps = [:]
+        #expect(copy().hasExplanation && copy().explanation == failed("empty") && copy().introStatus == failed("empty"))
+    }
+
     @Test func missingAndZero() {
         var data = ReviewData.fixture(kind: nil, partial: true)
         #expect(data.trail.companion == nil && data.trail.level == nil)

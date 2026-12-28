@@ -222,11 +222,13 @@ final class ScreenModels {
         // A withdrawal takes the check-in's queued answers in its own step (D8), before its DELETE leaves: no view has
         // to see the gate close, and a replay once consent is back can't come first. Hydration's queued data writes go in
         // the same step (its erasures stay). The brief's cached copy goes in the same step (one hook, so both: an
-        // agreement again the same day can't show the old copy), and the status's memory.
-        state.env.consent.withdrawalRecorded = { [weak recoveryCheckin, weak hydration, weak coachBrief, weak athleteStatus, weak journal, weak state] in
+        // agreement again the same day can't show the old copy), the status's memory and the first review.
+        state.env.consent.withdrawalRecorded = { [weak recoveryCheckin, weak hydration, weak coachBrief, weak athleteStatus,
+                                                  weak journal, weak firstReview, weak state] in
             if let state {
                 SessionRPEOutbox.shared(in: state.env).consentClosed(in: state.env)
                 ProfileOutbox.discard(in: state)
+                firstReview?.consentClosed(in: state.env)
             }
             journal?.consentClosed()
             recoveryCheckin?.consentClosed()
