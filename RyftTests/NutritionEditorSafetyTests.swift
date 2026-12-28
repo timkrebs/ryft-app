@@ -39,7 +39,9 @@ struct NutritionEditorSafetyTests {
 
     // MARK: Add food from a reviewed draft keeps the draft
 
-    @Test func backSwipeIsOffOnlyWhileAddingToAReviewedMeal() {
+    @Test func backSwipeProtectsAReviewedMealOrManualLabel() {
+        #expect(NutritionMealEditor.blocksBackSwipe(isAdding: true, hasReviewed: false, startsWithManual: true))
+        #expect(!NutritionMealEditor.blocksBackSwipe(isAdding: false, hasReviewed: true, startsWithManual: true))
         #expect(NutritionMealEditor.blocksBackSwipe(isAdding: true, hasReviewed: true))
         #expect(!NutritionMealEditor.blocksBackSwipe(isAdding: true, hasReviewed: false), "the first search: Back leaves")
         #expect(!NutritionMealEditor.blocksBackSwipe(isAdding: false, hasReviewed: true), "the review: Back leaves")

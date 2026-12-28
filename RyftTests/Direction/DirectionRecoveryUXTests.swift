@@ -143,6 +143,25 @@ struct DirectionRecoveryUXTests {
         }
     }
 
+    @Test(arguments: [false, true])
+    func manualFoodProtectsOnlyAnEditedLabel(edited: Bool) async throws {
+        var closed = false
+        let entry = edited ? FuelLabelEntry(name: "Skyr", energy: "63", amount: "150") : FuelLabelEntry()
+        let view = FuelLabelForm(entry: .constant(entry), busy: false, failure: nil, close: { closed = true }, save: {})
+        try await review(view) { host in
+            try await host.wait("Back") { host.nodes().contains { $0.label == "Zurück" } }
+            let back = try #require(host.nodes().first { $0.label == "Zurück" })
+            try #require(back.activate())
+            if edited {
+                try await host.wait("Protect label") { alert(host.host) != nil }
+                try await capture(host, "food")
+            } else {
+                try await host.wait("Close") { closed }
+            }
+            #expect(closed != edited)
+        }
+    }
+
     @Test func reloadingTargetsWithLocalEditsNeedsConfirmation() async throws {
         var reloads = 0
         let draft = Draft()
