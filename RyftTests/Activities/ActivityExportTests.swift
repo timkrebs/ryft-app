@@ -94,6 +94,22 @@ struct ActivityExportTests {
         #expect(archive.activities.map(\.id) == [id]) // the platform still has it
     }
 
+    @Test(arguments: [true, false])
+    func exportingMixedLocalDataOnlyReadsSupportedActivities(activities: Bool) async throws {
+        let h = UploadHarness()
+        h.platform.publishesActivities = activities
+        h.platform.publishesManualSleep = !activities
+        let id = try #require(h.save())
+        let night = h.night()
+        try #require(h.store.saveSleep(day: night.day, bed: night.bed, wake: night.wake) != nil)
+        let archive = try await DataExport.archive(source: h.api, train: h.api, activities: h.api, onPhone: h.store,
+                                                   now: h.clock.now())
+        #expect((h.api.count("activities") > 0) == activities)
+        #expect(archive.unconfirmedActivities.map(\.activity.id) == [id])
+        #expect(archive.manualSleep.map(\.day) == [night.day])
+        #expect(h.puts() == 0 && h.api.count("putManualSleep") == 0)
+    }
+
     @Test func beforeTheContractThePlatformIsntAskedAndTheRowsAreThere() async throws {
         let h = UploadHarness()
         h.platform.publishesActivities = false

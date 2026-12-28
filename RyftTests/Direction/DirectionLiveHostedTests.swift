@@ -485,7 +485,7 @@ struct DirectionLiveHostedTests {
     @Test(arguments: [false, true])
     func logOutWarnsAboutAQueuedNightAndOffersSendFirstWhenOnline(online: Bool) async throws {
         // Its own Train store: a workout another suite left in the shared preview store would be listed too (D1).
-        let rig = Rig(authEntry: .legacy, online: online, isolatedTrain: true)
+        let rig = Rig(authEntry: .legacy, extraFlags: [.activitiesManual: true], online: online, isolatedTrain: true)
         rig.state.user = MockData.user
         rig.env.uploader.gate = { _ in nil }
         // Keep the mock write pending so an online retry can't clear the queue before the prompt.

@@ -304,6 +304,80 @@ struct ActivityUploaderErrorTests {
 @Suite("Activity uploader: offline, contract, account")
 @MainActor
 struct ActivityUploaderScopeTests {
+    @Test(arguments: [false, true], [false, true])
+    func eachContractOnlySendsItsOwnRows(activities: Bool, nights: Bool) async throws {
+        let h = UploadHarness()
+        h.platform.publishesActivities = activities
+        h.platform.publishesManualSleep = nights
+        let id = try #require(h.save(sport: .padel, notes: "Doppel"))
+        let night = h.night()
+        try #require(h.store.saveSleep(day: night.day, bed: night.bed, wake: night.wake) != nil)
+        await h.uploader.flush()
+        await h.uploader.flush(userInitiated: true)
+        await h.uploader.appBecameActive()
+        #expect(h.puts() == (activities ? 1 : 0))
+        #expect(h.api.count("putManualSleep") == (nights ? 1 : 0))
+        #expect(h.uploader.state(of: id) == (activities ? .confirmed : .pending(.notAvailableYet)))
+        #expect(h.uploader.sleepState(day: night.day) == (nights ? .confirmed : .pending(.notAvailableYet)))
+        #expect(h.store.snapshot(id: id)?.sentAt == nil)
+        #expect(h.store.manualSleep(onDay: night.day)?.sentAt == nil)
+        #expect(!APIClient.shared.publishesManualSleep && !APIClient.shared.publishesActivities)
+    }
+
+    @Test func missingActivityRouteDoesNotBlockPublishedSleep() async throws {
+        let h = UploadHarness()
+        let id = try #require(h.save())
+        let other = try #require(h.save(minutesAgo: 120))
+        let night = h.night()
+        try #require(h.store.saveSleep(day: night.day, bed: night.bed, wake: night.wake) != nil)
+        h.api.failNext = APIError.http(404, "not found")
+        await h.uploader.flush()
+        #expect(h.puts() == 1 && h.api.count("putManualSleep") == 1)
+        #expect(h.uploader.state(of: id) == .pending(.notAvailableYet))
+        #expect(h.uploader.state(of: other) == .pending(.notAvailableYet))
+        #expect(h.uploader.sleepState(day: night.day) == .confirmed)
+        await h.uploader.appBecameActive()
+        #expect(h.uploader.pendingCount == 0 && h.api.count("putManualSleep") == 1)
+    }
+
+    @Test func missingSleepRouteDoesNotHoldANewActivity() async throws {
+        let h = UploadHarness()
+        let night = h.night()
+        try #require(h.store.saveSleep(day: night.day, bed: night.bed, wake: night.wake) != nil)
+        h.api.failNext = ActivitiesError.notPublished
+        await h.uploader.flush()
+        let id = try #require(h.save())
+        await h.uploader.flush()
+        #expect(h.uploader.state(of: id) == .confirmed)
+        #expect(h.uploader.sleepState(day: night.day) == .pending(.notAvailableYet))
+        #expect(h.api.count("putManualSleep") == 1)
+    }
+
+    @Test(arguments: [true, false])
+    func onlyPublishedDeletesLeaveTheDevice(activities: Bool) async throws {
+        let h = UploadHarness()
+        let id = try #require(h.save())
+        let night = h.night()
+        try #require(h.store.saveSleep(day: night.day, bed: night.bed, wake: night.wake) != nil)
+        await h.uploader.flush()
+        try #require(h.uploader.pendingCount == 0)
+        h.platform.publishesActivities = activities
+        h.platform.publishesManualSleep = !activities
+        h.uploader.gate = { $0 == .data ? .gate(.consentRequired) : nil }
+        h.uploader.deleted(id)
+        h.uploader.sleepDeleted(day: night.day)
+        await h.uploader.flush(userInitiated: true)
+        #expect(h.deletes() == (activities ? 1 : 0))
+        #expect(h.api.count("deleteManualSleep") == (activities ? 0 : 1))
+        #expect(h.uploader.pendingCount == 1)
+        #expect((h.store.snapshot(id: id)?.isTombstone == true) == !activities)
+        #expect((h.store.manualSleep(onDay: night.day)?.isTombstone == true) == activities)
+        h.platform.publishesActivities = true
+        h.platform.publishesManualSleep = true
+        await h.uploader.appBecameActive()
+        #expect(h.uploader.pendingCount == 0 && h.deletes() == 1 && h.api.count("deleteManualSleep") == 1)
+    }
+
     @Test func offlineNothingIsSentAndReconnectSends() async throws {
         let h = UploadHarness(online: false)
         let id = try #require(h.save())

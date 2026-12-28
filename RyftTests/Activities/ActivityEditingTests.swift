@@ -284,7 +284,7 @@ struct AddSleepModelTests {
 
     @Test func aMovedNightIsSavedFirstAndTheOldOneGoesAfter() throws {
         let g = Graph()
-        g.api.activitySource.publishesActivities = false // never sent: the old night goes at once
+        g.api.activitySource.publishesManualSleep = false // never sent: the old night goes at once
         let yesterday = try addNight(g, daysBack: 1)
         // Today is loaded, without a night.
         g.state.repository.seed(.detail(DayDetail(score: .empty(day: DayFormat.string(from: g.today)), sleep: nil, workouts: [])))

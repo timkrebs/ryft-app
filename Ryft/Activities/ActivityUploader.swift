@@ -35,8 +35,7 @@ import os
 ///   account), and every answer is dropped unless the generation (an account counter, the account, the Demo data
 ///   switch and the store's wipe epoch) is still the one the request started under. So a demo row never goes
 ///   through the live client, and an answer for A never confirms anything for B.
-/// - **Before the contract** (`ActivitiesAPI.publishesActivities == false`) nothing is sent: rows wait as "not
-///   available yet".
+/// - **Separate contracts:** a missing activity or manual sleep endpoint holds only its own rows, including deletes.
 @MainActor
 @Observable
 final class ActivityUploader {
@@ -54,6 +53,17 @@ final class ActivityUploader {
         case activity(UUID)
         /// A night, by its wake day (`yyyy-MM-dd`).
         case sleep(String)
+
+        fileprivate var endpoint: Endpoint {
+            switch self {
+            case .activity: .activities
+            case .sleep: .manualSleep
+            }
+        }
+    }
+
+    fileprivate enum Endpoint: Hashable {
+        case activities, manualSleep
     }
 
     /// Whose rows a replay sends, and through which client: every answer is checked against it. (The same idea as
@@ -95,8 +105,17 @@ final class ActivityUploader {
     private(set) var inFlight: Item?
     /// Per item after transient failures (in memory: a relaunch starts over).
     private(set) var backoffs: [Item: Backoff] = [:]
-    /// The platform doesn't take uploads yet (a `404` on `PUT`): nothing is sent until the app is active again.
-    private var notAvailable = false
+    /// An unavailable route is probed again on foreground or an explicit retry.
+    private var unavailable: Set<Endpoint> = []
+
+    private func available(_ endpoint: Endpoint) -> Bool {
+        guard let env, !unavailable.contains(endpoint) else { return false }
+        switch endpoint {
+        case .activities: return env.api.publishesActivities
+        case .manualSleep: return env.api.publishesManualSleep
+        }
+    }
+
     /// A gate refused the last request (a `403` with a code): tried again on the next trigger. (`gate` is asked
     /// live.)
     private var gated = false
@@ -134,6 +153,20 @@ final class ActivityUploader {
     /// Activities and nights the platform hasn't confirmed yet (edits, new rows, deletes) for the account the store
     /// reads as.
     var pendingCount: Int { store.unconfirmed().count + store.unconfirmedSleeps().count }
+
+    /// The loss warning counts both queues. Offer Send first only for a pending request this client can send.
+    /// The actual replay checks publication, consent and account ownership again before every request.
+    var canSendBeforeLogout: Bool {
+        guard store.account != nil, !isHeld(by: gate(.data)) else { return false }
+        if available(.activities), store.unconfirmed().contains(where: { row in
+            let work = row.isTombstone ? Work.delete(row) : .put(row)
+            return row.lastAttempt?.isRefusal != true && permits(work, item: .activity(row.id)) && !isHeld(by: gate(work.write))
+        }) { return true }
+        return available(.manualSleep) && store.unconfirmedSleeps().contains { night in
+            let work = Work.night(night)
+            return night.lastAttempt?.isRefusal != true && permits(work, item: .sleep(night.day)) && !isHeld(by: gate(work.write))
+        }
+    }
 
     // MARK: triggers
 
@@ -183,7 +216,7 @@ final class ActivityUploader {
 
     /// The app became active: "not available yet" is asked again, and the queue runs.
     func appBecameActive() async {
-        notAvailable = false
+        unavailable.removeAll()
         await flush()
     }
 
@@ -213,7 +246,7 @@ final class ActivityUploader {
         retryTask = nil
         inFlight = nil
         backoffs = [:]
-        notAvailable = false
+        unavailable.removeAll()
         gated = false
         lostConnection = false
     }
@@ -279,13 +312,10 @@ final class ActivityUploader {
                 || store.unconfirmedSleeps().contains(where: { $0.isTombstone }) else { return nil }
         if userInitiated {
             makeEverythingDue()
-            notAvailable = false
+            unavailable.removeAll()
         }
         // Before the contract nothing is sent, not even tried (the live stub would throw without a request).
-        guard env.api.publishesActivities, !notAvailable else {
-            notAvailable = true
-            return nil
-        }
+        guard available(.activities) || available(.manualSleep) else { return nil }
         guard env.connectivity.isOnline else { return nil }
         // Consent and the invite gate first, as for HealthKit data: nothing starts while both kinds hold. A policy
         // this phone doesn't know right now is asked for before the first `PUT` (`ConsentState.revalidate`), and
@@ -369,7 +399,7 @@ final class ActivityUploader {
                 passedOver.insert(item)
                 continue
             }
-            guard permits(work) else {
+            guard permits(work, item: item) else {
                 passedOver.insert(item)
                 continue
             }
@@ -380,7 +410,7 @@ final class ActivityUploader {
                 guard generation == self.generation else { return .stopped }
                 hold = gate(work.write)
             }
-            guard permits(work) else {
+            guard permits(work, item: item) else {
                 passedOver.insert(item)
                 continue
             }
@@ -406,14 +436,15 @@ final class ActivityUploader {
             case .passOver:
                 passedOver.insert(item)
             case .stop:
-                if permits(work) { return .stopped }
+                if permits(work, item: item) { return .stopped }
                 passedOver.insert(item)
             }
         }
         return .stopped
     }
 
-    private func permits(_ work: Work) -> Bool {
+    private func permits(_ work: Work, item: Item) -> Bool {
+        guard available(item.endpoint) else { return false }
         if work.write == .erasure { return true }
         return env?.flags.newest(work.feature) == true
     }
@@ -425,10 +456,10 @@ final class ActivityUploader {
         func ready(_ item: Item, _ attempt: UploadAttempt?) -> Bool {
             !passedOver.contains(item) && attempt?.isRefusal != true && (backoffs[item]?.due ?? .distantPast) <= now
         }
-        if let row = store.unconfirmed().first(where: { ready(.activity($0.id), $0.lastAttempt) }) {
+        if available(.activities), let row = store.unconfirmed().first(where: { ready(.activity($0.id), $0.lastAttempt) }) {
             return .activity(row.id)
         }
-        if let night = store.unconfirmedSleeps().first(where: { ready(.sleep($0.day), $0.lastAttempt) }) {
+        if available(.manualSleep), let night = store.unconfirmedSleeps().first(where: { ready(.sleep($0.day), $0.lastAttempt) }) {
             return .sleep(night.day)
         }
         return nil
@@ -544,9 +575,9 @@ final class ActivityUploader {
         let api = error as? APIError
         // No contract yet: the live stub, or a platform without the route (`404` on a `PUT`). Nothing was stored.
         if error as? ActivitiesError == .notPublished || (request == .put && api?.status == 404) {
-            notAvailable = true
+            unavailable.insert(item.endpoint)
             nothingStored()
-            return .stop
+            return .passOver
         }
         switch api {
         case .signedOut?, .notConfigured?:
@@ -610,6 +641,7 @@ final class ActivityUploader {
     }
 
     private func enabled(_ item: Item) -> Bool {
+        guard available(item.endpoint) else { return false }
         let flag: FeatureFlag
         switch item {
         case .sleep(let day):
@@ -671,7 +703,7 @@ final class ActivityUploader {
         if let lastAttempt, lastAttempt.isRefusal { return .failed(lastAttempt) }
         let backoff = backoffs[item]
         if let lastAttempt, let backoff, backoff.failures >= Self.failedAfter { return .failed(lastAttempt) }
-        guard let env, env.api.publishesActivities, !notAvailable else { return .pending(.notAvailableYet) }
+        guard let env, available(item.endpoint) else { return .pending(.notAvailableYet) }
         let online = env.connectivity.isOnline
         let hold = gate(write) // once per row (My Day renders every row)
         if gated || isHeld(by: hold) {

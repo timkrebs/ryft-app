@@ -1464,6 +1464,7 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     // MARK: activities (draft)
 
     var publishesActivities: Bool { activitySource.publishesActivities }
+    var publishesManualSleep: Bool { activitySource.publishesManualSleep }
 
     func putActivity(_ a: SportActivity) async throws -> SportActivity {
         try enter("putActivity"); return try await activitySource.putActivity(a)
