@@ -1108,7 +1108,7 @@ final class SyncDetailsModel {
             await sync.fullResync()
             guard owner.isCurrent(in: env) else { return }
             let now = env.clock.now()
-            try? await state.source.recompute(from: DayFormat.shift(now, days: -90), to: now)
+            try? await state.source.recompute(from: BodySettingsEditor.rescoreStart(ending: now), to: now)
             guard owner.isCurrent(in: env) else { return }
             await state.refresh()
         }
@@ -1793,6 +1793,23 @@ final class BodySettingsEditor {
 
     // MARK: rescoring
 
+    /// Both dates are inclusive. Use the same fixed local window for the request and its follow-up.
+    static func rescoreStart(ending today: Date) -> Date {
+        DayFormat.shift(today, days: -(AppState.historyDays - 1))
+    }
+
+    /// The recompute endpoint only acknowledges queuing. A successful GET can still contain the old values.
+    /// Compare server timestamps to server timestamps, never to the phone's clock.
+    static func rescoreStillPending(previous: [DailyScore], refreshed: [DailyScore]) -> Bool {
+        guard !refreshed.isEmpty, !refreshed.contains(where: { $0.scoringState == .pending }) else { return true }
+        let byDay = Dictionary(refreshed.map { ($0.day, $0) }, uniquingKeysWith: { _, latest in latest })
+        return previous.contains { row in
+            guard let before = row.computedAt else { return false }
+            guard let after = byDay[row.day]?.computedAt else { return true }
+            return after <= before
+        }
+    }
+
     /// Rescores the last 90 days with the settings as they are (`POST /v1/recompute`), waits for scoring and reloads.
     /// Offline nothing is sent. After the `202` the status stays "Rescoring — scores update in a few seconds." unless the
     /// reload ran and brought scores back: only then does it say they're rescored.
@@ -1812,25 +1829,27 @@ final class BodySettingsEditor {
         // Only this rescore ends here: a forgetting (the Demo data switch, another account) may have let another begin.
         defer { if mine == rescores { rescoring = false } }
         let now = env.clock.now()
+        let from = Self.rescoreStart(ending: now)
+        let previous = state.repository.history(from: from, to: now)
         do {
-            try await state.source.recompute(from: DayFormat.shift(now, days: -90), to: now)
+            try await state.source.recompute(from: from, to: now)
             guard owns(owner) else { return }
             rescoreStatus = String(localized: "Rescoring — scores update in a few seconds.")
             let accepted = env.clock.now()
             try? await env.clock.sleep(for: SyncService.rescoreDelay)
             // Offline the reload doesn't run, and nothing says rescored.
-            guard owns(owner), isOnline else { return }
-            // Seen, not assumed: the 90 days of scores asked for after the platform took the rescore, and answered.
-            let today = env.clock.now()
+            guard owns(owner), isOnline, !Task.isCancelled else { return }
+            state.repository.trendsChanged(at: env.clock.now())
             do {
-                try await state.repository.refreshHistory(from: DayFormat.shift(today, days: -(AppState.historyDays - 1)), to: today,
-                                                          mode: .changed(since: accepted))
+                try await state.repository.refreshHistory(from: from, to: now, mode: .changed(since: accepted))
             } catch {
                 return
             }
-            // Today's own numbers too, as the reload did (not part of what's said).
-            _ = try? await state.repository.refreshDay(today, mode: .changed(since: accepted))
-            guard owns(owner) else { return }
+            guard owns(owner), isOnline, !Task.isCancelled else { return }
+            _ = try? await state.repository.refreshDay(env.clock.now(), mode: .changed(since: accepted))
+            guard owns(owner), !Task.isCancelled else { return }
+            let refreshed = state.repository.history(from: from, to: now)
+            guard env.isDemo || !Self.rescoreStillPending(previous: previous, refreshed: refreshed) else { return }
             rescoreStatus = String(localized: "The last 90\u{00A0}days are rescored with your settings.")
             rescored = true
             savedWrite = nil

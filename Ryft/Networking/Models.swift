@@ -539,15 +539,27 @@ struct ScoreCoverage: Codable, Hashable, Sendable {
     /// (API.md reads an absent key on an older row with HRV as SDNN; a reader that needs that checks the row's age.)
     let hrvMetric: HRVMetric?
 
-    private enum CodingKeys: String, CodingKey { case hrvMetric }
+    // Coverage can be a metric-only projection. Neither a provider nor finality follows from RMSSD.
+    enum Status: String, Codable, Sendable { case provisional, final }
+    let sleepSource: String?
+    let sleepOrigin: UserSource.Origin?
+    let status: Status?
+
+    private enum CodingKeys: String, CodingKey { case hrvMetric, sleepSource, sleepOrigin, status }
 
     init(hrvMetric: HRVMetric?) {
         self.hrvMetric = hrvMetric
+        sleepSource = nil
+        sleepOrigin = nil
+        status = nil
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         hrvMetric = try? c.decodeIfPresent(HRVMetric.self, forKey: .hrvMetric)
+        sleepSource = try? c.decodeIfPresent(String.self, forKey: .sleepSource)
+        sleepOrigin = try? c.decodeIfPresent(UserSource.Origin.self, forKey: .sleepOrigin)
+        status = try? c.decodeIfPresent(Status.self, forKey: .status)
     }
 }
 
@@ -795,7 +807,13 @@ struct DailyScore: Codable, Identifiable, Hashable {
         sleepActualMin = try c.decodeLenientInt(.sleepActualMin)
         sleepDebtMin = try c.decodeLenientInt(.sleepDebtMin)
         hrvMs = try c.decodeIfPresent(Double.self, forKey: .hrvMs)
-        coverage = try? c.decodeIfPresent(ScoreCoverage.self, forKey: .coverage)
+        // An absent or null coverage belongs to the legacy SDNN contract. A malformed
+        // object must stay ambiguous through the cache, even when hrv_ms is usable.
+        do {
+            coverage = try c.decodeIfPresent(ScoreCoverage.self, forKey: .coverage)
+        } catch {
+            coverage = ScoreCoverage(hrvMetric: nil)
+        }
         if let source = try? c.decodeIfPresent(RestingPulseDetails.self, forKey: .details), source.rhrCarried == true {
             details = source
         }

@@ -1,5 +1,18 @@
 import Foundation
 
+extension DailyScore {
+    // These are already nightly aggregates. SpO₂ is a percentage on the wire, never a fraction to scale.
+    var nightOxygen: Double? {
+        guard let spo2, spo2.isFinite, spo2.rounded(Rounding.rule) >= 1, spo2 <= 100 else { return nil }
+        return spo2
+    }
+
+    var nightRespiration: Double? {
+        guard let respRate, respRate.isFinite, respRate > 0, respRate <= 100 else { return nil }
+        return respRate
+    }
+}
+
 @MainActor
 struct DirectionLiveSleep {
     let day: Date
@@ -63,8 +76,12 @@ struct DirectionLiveSleep {
         return DirectionSleepDetailData(day: day, night: night, stages: stages,
                                         inBedMinutes: detail?.inBedMin ?? rangeNight?.inBedMin, efficiency: detail?.efficiency ?? rangeNight?.efficiency,
                                         efficiencyChange: changes.efficiency, hrv: hrv, hrvDelta: hrvDelta, hrvMetric: hrvMetric,
-                                        respiratoryRate: score.respRate, debtMinutes: score.sleepDebtMin, debtChange: changes.debt,
-                                        comparisonDays: DirectionLiveMeasurements.historyDays)
+                                        respiratoryRate: score.nightRespiration, debtMinutes: score.sleepDebtMin, debtChange: changes.debt,
+                                        comparisonDays: DirectionLiveMeasurements.historyDays,
+                                        oxygenPercent: DirectionLiveMeasurements.whole(score.nightOxygen),
+                                        sleepSource: score.coverage?.sleepSource?.trimmingCharacters(in: .whitespacesAndNewlines),
+                                        directSleep: score.coverage?.sleepOrigin.map { $0 == .direct },
+                                        provisional: score.coverage?.status == .provisional)
     }
 
     /// One denominator including awake. Break equal remainders in served order for a stable total of 100.

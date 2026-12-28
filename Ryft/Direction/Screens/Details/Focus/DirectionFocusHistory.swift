@@ -33,7 +33,7 @@ extension DirectionHealthData {
         }
         let clean = values.map { raw -> Double? in
             guard let raw, raw.isFinite, raw >= 0, Int(exactly: raw.rounded()) != nil else { return nil }
-            if metric == .spo2 && raw > 100 { return nil }
+            if metric == .spo2 && (raw.rounded() < 1 || raw > 100) { return nil }
             if metric == .sleep && Int(exactly: (raw * 60).rounded()) == nil { return nil }
             return raw
         }
@@ -44,12 +44,14 @@ extension DirectionHealthData {
         let reading = reading(for: metric, locale: locale)
         let delta: Int? = switch metric {
         case .hrv: hrvDelta
-        case .rhr: heartRateDelta
+        case .rhr: pulseCarried ? nil : heartRateDelta
         default: nil
         }
         return DirectionTodayFocus(metric: metric, reading: reading, basedOnGoals: false,
                                    delta: comparisonDays > 0 && reading.value != nil ? delta : nil, comparisonDays: comparisonDays,
                                    sleepCoverage: metric == .sleep ? focus.coverage : nil,
-                                   sleepEstimated: metric == .sleep && sleepEstimated, sleepDuration: metric == .sleep ? sleepDuration : nil)
+                                   sleepEstimated: metric == .sleep && sleepEstimated, sleepDuration: metric == .sleep ? sleepDuration : nil,
+                                   observationCount: metric == .hrv ? hrvComparisonCount : (metric == .rhr ? pulseComparisonCount : nil),
+                                   pulseCarried: metric == .rhr && pulseCarried, hrvMetric: hrvMetric)
     }
 }

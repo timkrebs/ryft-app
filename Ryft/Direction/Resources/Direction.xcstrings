@@ -9812,23 +9812,6 @@
         }
       }
     },
-    "direct_hrv_week" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "RMSSD · %lld Messwerte in 7 Tagen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "RMSSD · %lld readings in 7 days"
-          }
-        }
-      }
-    },
     "direct_kinds" : {
       "comment" : "Devices & sync, under a connected provider: the data kinds the platform says this connection provides.",
       "extractionState" : "manual",
@@ -9878,6 +9861,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Manage connection"
+          }
+        }
+      }
+    },
+    "direct_metric_week" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$lld Messungen in 7 Tagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$lld readings in 7 days"
+          }
+        }
+      }
+    },
+    "direct_metric_week_one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 1 Messung in 7 Tagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 1 reading in 7 days"
           }
         }
       }
@@ -37295,6 +37312,23 @@
         }
       }
     },
+    "sleep_debt_window" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dein Schlafdefizit zählt der fehlende Schlaf der sieben Nächte vor dieser Nacht. Die jüngste zählt am stärksten. Nächte ohne Messung erhöhen das Defizit nicht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleep debt reflects lost sleep over the seven nights before this one. The most recent night carries the most weight. Nights without measurements add no debt."
+          }
+        }
+      }
+    },
     "sleep_efficiency_info" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -37448,6 +37482,23 @@
         }
       }
     },
+    "sleep_night_readings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächtliche Messwerte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overnight readings"
+          }
+        }
+      }
+    },
     "sleep_no_stages_info" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -37495,6 +37546,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "/100"
+          }
+        }
+      }
+    },
+    "sleep_provisional" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Werte dieser Nacht sind vorläufig. Sie können sich mit weiteren Daten ändern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This night’s values are provisional. They may change as more data arrives."
           }
         }
       }
@@ -37563,6 +37631,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sleep quality"
+          }
+        }
+      }
+    },
+    "sleep_record_source" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafaufzeichnung · %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleep record · %@"
           }
         }
       }

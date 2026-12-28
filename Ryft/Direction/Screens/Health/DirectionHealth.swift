@@ -142,7 +142,7 @@ struct DirectionHealth: View {
                     }.frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("direction.health.history")
-                if readings.isEmpty { empty }
+                if readings.isEmpty && health.respiratoryRate == nil { empty }
                 if readings.contains(.sleep) {
                     row(.sleep, week: false) { route(.sleepDetail) }
                         .accessibilityIdentifier("direction.health.timeline.sleep")
@@ -150,8 +150,18 @@ struct DirectionHealth: View {
                 if let metric = readings.first(where: { $0 != .sleep }) {
                     row(metric, week: false) { focus(metric) }
                 }
+                respiration
             }.padding(.horizontal, 16).padding(.vertical, 10)
         }.buttonStyle(.plain)
+    }
+
+    @ViewBuilder private var respiration: some View {
+        if let rate = health.respiratoryRate {
+            DirectionScoreRow(icon: .wind, title: DirectionDetailFormat.text("intro_respiratory", locale: locale),
+                              note: DirectionDetailFormat.text("health_night", locale: locale),
+                              value: DirectionDetailFormat.breathingRate(rate, locale: locale))
+                .accessibilityIdentifier("direction.health.respiration")
+        }
     }
 
     private var empty: some View {
@@ -173,10 +183,11 @@ struct DirectionHealth: View {
                     let start = week ? days.dates.first.map { DirectionDetailFormat.dayLabel($0, locale: locale, calendar: days.calendar) } : nil
                     Text(String([start, end].compactMap { $0 }.joined(separator: " – "))).directionText(.label)
                 }
-                if !week && readings.isEmpty { empty }
+                if !week && readings.isEmpty && health.respiratoryRate == nil { empty }
                 ForEach(week ? DirectionFocusMetric.allCases : readings, id: \.self) { metric in
                     row(metric, week: week) { focus(metric) }
                 }
+                if !week { respiration }
                 if !week && readings.contains(.sleep) {
                     DirectionPrimaryButton("health_to_sleep") { route(.sleepDetail) }
                 }

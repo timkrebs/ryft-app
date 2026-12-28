@@ -30,6 +30,15 @@ struct HealthWeekChart: View {
                 .onChange(of: week.dates, initial: true) { _, _ in
                     day = week.explicitSelection(day)
                 }
+                if selected == .sleep, data.respiratoryRates.count == week.dates.count,
+                   data.respiratoryRates.contains(where: { $0 != nil }) {
+                    let rate = data.respiratoryRates[index].map { DirectionDetailFormat.breathingRate($0, locale: locale) }
+                    let label = DirectionDetailFormat.text("intro_respiratory", locale: locale)
+                    let reading = rate ?? DirectionDetailFormat.text("health_week_gap", locale: locale)
+                    Text(String(label + " · " + reading))
+                        .directionText(.captionStrong)
+                        .accessibilityIdentifier("direction.health.week.respiration")
+                }
             } else {
                 Text(String(title)).directionText(.button)
                 Text("health_week_gap", tableName: "Direction").directionText(.bodyM)
