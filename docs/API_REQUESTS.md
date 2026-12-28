@@ -3,6 +3,28 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Activity summaries (open, 2026-12-28)
+
+For the [recording review](work/2026-12-28-activity-recording/README.md), please
+prioritize a summary-only first release of [Activities and My Day](#activities-and-my-day-open-2026-10-22).
+The live client still reports `publishesActivities == false`. No new route,
+sport token or scoring rule is assumed here.
+
+- Document availability and consent, supported sports and variants, validation,
+  retry, edit and delete semantics, day reads and scoring for a manual entry,
+  a timer and a GPS summary. Include a timer with a paused interval and a
+  distance transcribed from a treadmill after finishing. Keep measured,
+  user-entered and absent values distinguishable. Can earlier local-only rows
+  be uploaded, and under what consent and user action?
+- Give examples of a later HealthKit match in both arrival orders, an ambiguous
+  overlap, and deletion of one source. Which identity survives in history and
+  how do notes and effort follow it? How is double counting prevented for
+  duration, calories and load? The workout and strength-session matching rules
+  differ today. Neither specifies the treatment of a new activity.
+- Confirm what a user sees before scoring, after scoring without heart rate,
+  and when only perceived effort is available. Include an example with no
+  score. Route storage, raw sensor uploads and splits can be decided separately.
+
 ## Today timeline (open, 2026-12-26)
 
 Today reuses recorded activities, workouts and sessions. To distinguish an
@@ -117,6 +139,35 @@ which source won that night's score. The sync header still follows /me/sync.
 - History remains none. Confirm whether retrospective access is supported,
   its interval and consent, correction and retry rules before offering it.
   The existing Apple Health import is independent of Garmin direct.
+
+## Training delivery (open, 2026-12-28)
+
+The [delivery plan](work/2026-12-28-training-delivery/README.md) sequences the
+[existing activity requests](#activities-and-my-day-open-2026-10-22). Please
+resolve these cross-cutting questions in the platform contract with examples.
+
+1. Can manual activity, timer, GPS start and manual sleep be enabled independently?
+   The current client shares a publication check and queue with manual sleep.
+   Define the handling of existing local-only entries, in-progress recordings,
+   retries and deletes when availability or consent changes.
+2. Which of the [58 prototype choices](work/2026-12-28-training-delivery/Sportarten.csv)
+   are sports, variants or search aliases? Separate sport from interval format
+   and input method. Specify unknown-value round trips and matching with less
+   specific HealthKit types. A timer may receive a transcribed distance after
+   completion, while a partial GPS measurement must stay distinguishable.
+3. Please reconcile the draft's integer effort with workout RPE in half steps
+   and define notes on imported workouts. Cover a late watch record in both
+   orders, an explicit separate decision, a new primary, conflicting notes and
+   removal of one source. Preserve existing source ownership and describe who
+   can edit or remove which values.
+4. Provide expected daily and history results for 45 minutes of Padel overlapping
+   the same 45-minute workout, and a paused activity crossing local midnight.
+   Define active time, rating, load, calories and affected days after an edit or
+   deletion. Clarify whether summary-only moving time suffices for day clipping
+   and which pause information is needed. No invented measurements.
+5. For later releases, confirm the semantics of laps and actual versus planned
+   work/rest intervals, including a partial round. These should not block an
+   initial manual entry without laps or heart-rate samples.
 
 ## Direction training (open, 2026-12-24)
 

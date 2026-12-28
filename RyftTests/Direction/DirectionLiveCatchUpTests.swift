@@ -423,9 +423,9 @@ struct DirectionLiveCatchUpTests {
         let calendar = DirectionDetailFormat.utcCalendar
         let date = calendar.startOfDay(for: .now)
         let source = DirectionTrainBrowserSource(calendar: calendar, historyDays: date...date, isCurrent: { true },
-                                                 online: { false }, includesActivities: { false }, rows: { _ in [] },
+                                                 access: { .offline }, includesActivities: { false }, rows: { _ in [] },
                                                  refresh: { _, _ in false }, history: Text(""), activities: Text(""),
-                                                 date: Text(""), empty: Text(""), offline: Text(""))
+                                                 date: Text(""), empty: Text(""))
         let tab = todayTab(screen: .empty, locale: Locale(identifier: "de_DE"), date: date)
             .background(DirectionColor.cloud.ignoresSafeArea()).directionPresented()
             .environment(\.todayAgenda, TodayAgenda(source: source, canAdd: false))
