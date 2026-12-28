@@ -61,6 +61,26 @@ struct ActivityPreferences {
         defaults.set(on, forKey: key)
     }
 
+    // MARK: favorite sports
+
+    /// A separate, ordered list. Pinning a sport never counts as a workout.
+    var favoriteSports: [Sport] {
+        guard let key = key("favoriteSports") else { return [] }
+        return (defaults.stringArray(forKey: key) ?? []).compactMap(Sport.init(rawValue:))
+    }
+
+    func setFavorite(_ sport: Sport, selected: Bool) {
+        guard let key = key("favoriteSports") else { return }
+        var values = defaults.stringArray(forKey: key) ?? []
+        guard values.contains(sport.rawValue) != selected else { return }
+        if selected {
+            values.insert(sport.rawValue, at: 0)
+        } else {
+            values.removeAll { $0 == sport.rawValue }
+        }
+        defaults.set(values, forKey: key)
+    }
+
     // MARK: recent sports
 
     /// The last sports used, newest first, at most `recentLimit`.

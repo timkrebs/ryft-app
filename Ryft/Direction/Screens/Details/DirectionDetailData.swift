@@ -378,6 +378,8 @@ struct DirectionActivity {
     let formattedTitle: String?
     let icon: DirectionIcon
     let tint: Color
+    var modeTitle: String?
+    var isFavorite = false
 
     init(title: LocalizedStringKey, icon: DirectionIcon, tint: Color, id: String? = nil, formattedTitle: String? = nil) {
         self.title = title
@@ -404,6 +406,8 @@ struct DirectionActivityData {
     let groups: [DirectionActivityGroup]
     let available: Bool
     let offersOther: Bool
+    var setFavorite: ((String, Bool) -> Void)?
+    var logging = false
 
     init(chips: [DirectionActivityChip], groups: [DirectionActivityGroup], available: Bool = true, offersOther: Bool = true) {
         self.chips = chips

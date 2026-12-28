@@ -89,6 +89,7 @@ struct DirectionQuickAdd: View {
         switch action {
         case .logMeal, .barcode: access?.meals ?? !comingSoon.contains(.fuel)
         case .water: access?.water == true && fuel != nil
+        case .startWorkout: !comingSoon.contains(.workoutStart)
         case .addActivity: !comingSoon.contains(.activities)
         default: true
         }

@@ -24,41 +24,72 @@ extension DirectionLiveTrain {
         .init(id: "cycling", title: "cycling", width: 78, sports: [.cycling, .indoorCycling, .mountainBiking, .gravel]),
         .init(id: "strength", title: "strength", width: 87, sports: [.strength]),
         .init(id: "swimming", title: "swimming", width: 98, sports: [.swimming]),
+        .init(id: "fitness", title: "train_fitness_classes", width: 155, sports: [.hiit, .yoga, .pilates, .mobility]),
+        .init(id: "ball", title: "train_ball_sports", width: 117, sports: [.football, .tennis, .padel]),
+        .init(id: "mountain", title: "train_mountain_sports", width: 167, sports: [.climbing, .skiing, .skiTouring]),
+        .init(id: "rowing", title: "train_rowing", width: 91, sports: [.rowing]),
+        .init(id: "other", title: "train_other_sports", width: 118, sports: [.other]),
     ]
 
+    enum PickerPurpose {
+        case start([Sport])
+        case log([Sport])
+        case change
+
+        var favorites: [Sport] {
+            switch self {
+            case let .start(sports), let .log(sports): sports
+            case .change: []
+            }
+        }
+
+        func mode(_ sport: Sport, locale: Locale) -> String? {
+            switch self {
+            case .change, .log: return nil
+            case .start:
+                let key = sport == .strength ? "train_mode_sets" : sport.hasGPS ? "train_mode_gps" : "train_mode_timer"
+                return DirectionDetailFormat.text(key, locale: locale)
+            }
+        }
+    }
+
     static func catalog(recents: [Sport], query: String, filter: String?, locale: Locale,
-                        sports: [Sport] = Sport.allCases, changingSport: Bool = false) -> DirectionActivityData {
-        // 253:3281 keeps the chip order, but lists Cycling before Walking and shows each recent sport only once.
-        let selected = categories.first { $0.id == filter }
-        let all = selected?.sports.filter(sports.contains) ?? sports
+                        sports: [Sport] = Sport.allCases, purpose: PickerPurpose = .start([])) -> DirectionActivityData {
+        let changingSport = if case .change = purpose { true } else { false }
+        let selected = categories.first { $0.id == filter && $0.sports.contains(where: sports.contains) }
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let chips = categories.filter { $0.sports.contains(where: sports.contains) }
             .map { DirectionActivityChip(title: $0.title, width: $0.width, id: $0.id) }
-        let recent = recents.filter(sports.contains)
+        let favorites = purpose.favorites.filter(sports.contains)
         var groups: [DirectionActivityGroup] = []
-        let showsRecent = term.isEmpty && selected == nil && !recent.isEmpty
-        if showsRecent {
-            groups.append(.init(title: "recent", rows: recent.map { activity($0, locale: locale, changingSport: changingSport) }))
+        var shown = Set<Sport>()
+        func append(_ title: LocalizedStringKey, _ choices: [Sport]) {
+            let rows = choices.compactMap { sport -> DirectionActivity? in
+                guard sports.contains(sport), matches(sport, query: term, locale: locale, changingSport: changingSport),
+                      shown.insert(sport).inserted else { return nil }
+                var row = activity(sport, locale: locale, changingSport: changingSport)
+                row.isFavorite = favorites.contains(sport)
+                row.modeTitle = purpose.mode(sport, locale: locale)
+                return row
+            }
+            if !rows.isEmpty { groups.append(.init(title: title, rows: rows)) }
         }
-        let results = all.filter { sport in
-            if changingSport, showsRecent, recent.contains(sport) { return false }
-            return matches(sport, query: term, locale: locale, changingSport: changingSport)
+        if term.isEmpty, selected == nil {
+            append("train_favorites", favorites)
+            append("recent", recents)
         }
         var sections = categories
+        // Frame 253:3281 lists Cycling before Walking in the editor.
         if changingSport, let walk = sections.firstIndex(where: { $0.id == "walking" }),
            let bike = sections.firstIndex(where: { $0.id == "cycling" }) {
             sections.swapAt(walk, bike)
         }
-        for category in sections {
-            let sports = category.sports.filter(results.contains)
-            if !sports.isEmpty { groups.append(.init(title: category.title, rows: sports.map { activity($0, locale: locale, changingSport: changingSport) })) }
+        for category in sections where selected == nil || selected?.id == category.id {
+            append(category.title, category.sports)
         }
-        let uncategorized = results.filter { sport in !categories.contains { $0.sports.contains(sport) } }
-        if !uncategorized.isEmpty {
-            let sorted = uncategorized.sorted { name($0, locale: locale).compare(name($1, locale: locale), locale: locale) == .orderedAscending }
-            groups.append(.init(title: "train_more_activities", rows: sorted.map { activity($0, locale: locale, changingSport: changingSport) }))
-        }
-        return DirectionActivityData(chips: chips, groups: groups, available: !sports.isEmpty, offersOther: sports.contains(.other))
+        var data = DirectionActivityData(chips: chips, groups: groups, available: !sports.isEmpty, offersOther: sports.contains(.other))
+        if case .log = purpose { data.logging = true }
+        return data
     }
 
     private static func name(_ sport: Sport, locale: Locale) -> String {

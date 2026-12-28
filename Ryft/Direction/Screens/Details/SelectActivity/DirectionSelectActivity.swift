@@ -12,7 +12,7 @@ struct DirectionSelectActivity: View {
 
     private let metrics = DirectionCoverMetrics.self
     @State private var path: [DirectionRoute] = []
-    @State private var selected: Int?
+    @State private var selected: String?
     @State private var listOrigin: CGFloat = 0
     @FocusState private var searchFocused: Bool
     @Environment(\.dismiss) private var dismiss
@@ -41,9 +41,7 @@ struct DirectionSelectActivity: View {
 
     private var data: DirectionActivityData? {
         guard let catalog else { return fixture }
-        let chips = catalog("", nil)?.chips ?? []
-        let filter = selected.flatMap { chips.indices.contains($0) ? chips[$0].id : nil }
-        return catalog(query, filter)
+        return catalog(query, selected)
     }
 
     var body: some View {
@@ -52,7 +50,7 @@ struct DirectionSelectActivity: View {
             NavigationStack(path: $path) {
                 ScrollView {
                     VStack(spacing: 0) {
-                        DirectionCoverHeader("select_activity", close: closePicker)
+                        DirectionCoverHeader(data.logging ? "training_log" : "select_activity", close: closePicker)
                         chips(data)
                         if !data.available {
                             Text("train_activity_unavailable", tableName: "Direction")
@@ -116,8 +114,9 @@ struct DirectionSelectActivity: View {
             HStack(spacing: metrics.filterGap) {
                 ForEach(data.chips.indices, id: \.self) { index in
                     let item = data.chips[index]
-                    DirectionFilterChip(item.title, selected: selected == index, width: item.width, large: true) {
-                        if !fixtureNoResults { selected = selected == index ? nil : index }
+                    let key = item.id ?? String(index)
+                    DirectionFilterChip(item.title, selected: selected == key, width: item.width, large: true) {
+                        if !fixtureNoResults { selected = selected == key ? nil : key }
                     }
                 }
             }.padding(.horizontal, DirectionSpacing.controlPadding)
@@ -138,18 +137,23 @@ struct DirectionSelectActivity: View {
                         ForEach(group.rows.indices, id: \.self) { item in
                             let row = group.rows[item]
                             let title = row.formattedTitle.map { Text(String($0)) } ?? Text(row.title, tableName: "Direction")
-                            DirectionSettingsRow(text: title, icon: row.icon, tint: row.tint,
-                                                 tile: row.tint.opacity(DirectionSurfaceMetrics.factorTileOpacity), accessory: .chevron {
-                                                     if catalog != nil || index == 0 { select(row.id) }
-                                                 })
-                                .accessibilityIdentifier(row.id.map { "direction.activity.\($0)" } ?? "")
-                                .overlay(alignment: .bottom) {
-                                    if item < group.rows.count - 1 {
-                                        DirectionColor.hairline.frame(height: DirectionStroke.hairline)
-                                            .padding(.leading, DirectionSpacing.cardPadding + DirectionHeight.hitArea)
-                                            .padding(.trailing, DirectionSpacing.controlPadding)
-                                    }
+                            HStack(spacing: 0) {
+                                DirectionSettingsRow(text: title, icon: row.icon, subtitle: row.modeTitle, tint: row.tint,
+                                                     tile: row.tint.opacity(DirectionSurfaceMetrics.factorTileOpacity), accessory: .chevron {
+                                                         if catalog != nil || index == 0 { select(row.id) }
+                                                     })
+                                    .accessibilityIdentifier(row.id.map { "direction.activity.\($0)" } ?? "")
+                                if let setFavorite = data.setFavorite, let id = row.id {
+                                    favorite(row, title: title, id: id, setFavorite: setFavorite)
                                 }
+                            }
+                            .overlay(alignment: .bottom) {
+                                if item < group.rows.count - 1 {
+                                    DirectionColor.hairline.frame(height: DirectionStroke.hairline)
+                                        .padding(.leading, DirectionSpacing.cardPadding + DirectionHeight.hitArea)
+                                        .padding(.trailing, DirectionSpacing.controlPadding)
+                                }
+                            }
                         }
                     }
                 }
@@ -157,6 +161,26 @@ struct DirectionSelectActivity: View {
                 .padding(.bottom, metrics.groupTop + DirectionCoverMetrics.selectedStroke)
             }
         }.padding(.top, DirectionSpacing.cardPadding)
+    }
+
+    private func favorite(_ row: DirectionActivity, title: Text, id: String, setFavorite: @escaping (String, Bool) -> Void) -> some View {
+        let label: LocalizedStringKey = row.isFavorite ? "train_unpin_sport" : "train_pin_sport"
+        return Button {
+            setFavorite(id, !row.isFavorite)
+        } label: {
+            DirectionIconView(.star, size: DirectionControlMetrics.circleIcon)
+                .foregroundStyle(row.isFavorite ? DirectionColor.carbon : DirectionColor.muted)
+                .frame(width: DirectionHeight.chip, height: DirectionHeight.chip)
+                .background(row.isFavorite ? DirectionColor.volt : DirectionColor.pure, in: Circle())
+                .frame(width: DirectionHeight.hitArea, height: DirectionHeight.hitArea)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.trailing, DirectionSpacing.cardPadding)
+        .accessibilityLabel(Text(label, tableName: "Direction"))
+        .accessibilityValue(title)
+        .accessibilityAddTraits(row.isFavorite ? .isSelected : [])
+        .accessibilityIdentifier("direction.favorite.\(id)")
     }
 
     private func search(_ data: DirectionActivityData, noResults: Bool) -> some View {
