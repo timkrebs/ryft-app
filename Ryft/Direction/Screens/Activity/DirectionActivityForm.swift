@@ -39,6 +39,8 @@ struct DirectionActivityForm {
     let end: Binding<Date>
     let range: ClosedRange<Date>
     let duration: TimeInterval
+    let durationMinutes: Binding<Int>?
+    let durationRange: ClosedRange<Int>
     let nextDay: String?
     let timeIssues: [Issue]
     let distance: Distance?

@@ -53,12 +53,46 @@ extension DirectionAddActivity {
                 DirectionColor.hairline.frame(height: DirectionStroke.hairline)
                 time(.end, form: form)
                 DirectionColor.hairline.frame(height: DirectionStroke.hairline)
-                row("workout_duration", value: [units, form.nextDay].compactMap { $0 }.joined(separator: " "))
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("workout_duration", tableName: "Direction"))
-                    .accessibilityValue(Text(String([spoken, form.nextDay].compactMap { $0 }.joined(separator: " "))))
-                    .accessibilityIdentifier("addActivity.duration")
+                let value = [units, form.nextDay].compactMap { $0 }.joined(separator: " ")
+                let voice = Text(String([spoken, form.nextDay].compactMap { $0 }.joined(separator: " ")))
+                let label = Text("workout_duration", tableName: "Direction")
+                if let minutes = form.durationMinutes {
+                    Button {
+                        focus = nil
+                        expanded = expanded == .duration ? nil : .duration
+                    } label: { row("workout_duration", value: value, editable: true) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(label).accessibilityValue(voice)
+                        .accessibilityIdentifier("addActivity.duration")
+                    if expanded == .duration {
+                        durationPresets(minutes, duration: duration)
+                        DirectionDurationPicker(total: minutes, range: form.durationRange, title: label, idPrefix: "addActivity.duration")
+                    }
+                } else {
+                    row("workout_duration", value: value)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(label).accessibilityValue(voice)
+                        .accessibilityIdentifier("addActivity.duration")
+                }
             }
+        }
+    }
+
+    private func durationPresets(_ selection: Binding<Int>, duration: Duration) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: DirectionSurfaceMetrics.iconGap) {
+                ForEach([15, 30, 45, 60], id: \.self) { minutes in
+                    let preset = Duration.seconds(minutes * 60)
+                    let title = DirectionDetailFormat.activityDuration(preset, locale: locale)
+                    let spoken = preset.formatted(.units(allowed: [.hours, .minutes], width: .wide).locale(locale))
+                    DirectionFilterChip(Text(String(title)), selected: duration == preset, width: DirectionHeight.hitArea) {
+                        selection.wrappedValue = minutes
+                    }
+                    .accessibilityLabel(Text(String(spoken)))
+                    .accessibilityIdentifier("addActivity.duration.preset.\(minutes)")
+                }
+            }
+            .padding(.horizontal, DirectionSpacing.controlPadding)
         }
     }
 

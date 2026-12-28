@@ -46,7 +46,13 @@ struct DirectionLiveActivity: Identifiable {
             editing: model.mode != .add, sport: DirectionLiveTrain.activity(model.sport, locale: locale, changingSport: true),
             picker: model.sportLocked ? nil : selection(locale), strength: strength(locale), logInTrain: logInTrain,
             measured: model.measured ? copy("Measured by RYFT. Times and distance can't be changed.", locale) : nil,
-            start: fields.start, end: fields.end, range: model.earliest...model.now, duration: model.duration,
+            start: Binding(get: { model.start }, set: { if isCurrent() { model.moveStart(to: $0) } }),
+            end: Binding(get: { model.end }, set: { if isCurrent(), !model.measured, !model.isSaving, !model.didSave { model.end = $0 } }),
+            range: model.earliest...model.now, duration: model.duration,
+            durationMinutes: model.measured ? nil : Binding(get: { Int((model.duration / 60).rounded(.toNearestOrEven)) }, set: {
+                if isCurrent() { model.setDuration(minutes: $0) }
+            }),
+            durationRange: AddActivityModel.durationMinutes,
             nextDay: endsNextDay ? copy("(next day)", locale) : nil,
             timeIssues: timeIssues.map { .init(id: "addActivity.issue.\($0)", text: AddActivityModel.message($0)) },
             distance: model.showsDistance ? distance(locale, issues: issues) : nil,

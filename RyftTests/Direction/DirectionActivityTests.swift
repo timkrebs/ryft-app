@@ -222,6 +222,9 @@ struct DirectionActivityTests {
         let live = DirectionLiveActivity(model: model, env: rig.env) {}
         let form = try #require(live.form(locale: en))
         try await hosted(live) { window in
+            #expect(form.durationMinutes == nil)
+            let duration = try await node("addActivity.duration", window)
+            #expect(!duration.traits.contains(.button))
             let lock = try await node("addActivity.measured", window)
             #expect(lock.label == "Measured by RYFT. Times and distance can't be changed.")
             #expect(window.node("Edit activity", exactly: true) != nil)
@@ -317,6 +320,117 @@ struct DirectionActivityTests {
         }
     }
 
+    @Test(arguments: ["de", "en"])
+    func offlinePadelKeepsItsDurationAndIdentityAfterALostReply(_ language: String) async throws {
+        let disk = try StoreOnDisk()
+        try #require(disk.store.isDurable)
+        let monday = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 21, hour: 18)))
+        let clock = TestClock(now: monday.addingTimeInterval(86_400))
+        let api = MockPlatformAPI()
+        let auth = AuthService.preview()
+        let flags: [FeatureFlag: Bool] = [.activitiesManual: true]
+        let id: UUID
+        do {
+            let offline = AppEnvironment.test(api: api, clock: clock, auth: auth, flags: flags, online: false, persistence: disk.store)
+            try await enterPadel(at: monday, language: language, env: offline)
+            let row = try #require(offline.activities.allSnapshots().first)
+            #expect(offline.activities.allSnapshots().count == 1 && row.needsUpload && api.count("putActivity") == 0)
+            id = row.id
+        }
+        disk.relaunch()
+        try #require(disk.store.isDurable)
+        let online = AppEnvironment.test(api: api, clock: clock, auth: auth, flags: flags, persistence: disk.store)
+        try #require(online.activities.snapshot(id: id)?.needsUpload == true)
+        api.activitySource.loseNextPutAnswer = true
+        online.uploader.gate = { _ in nil }
+        await online.uploader.flush()
+        try #require(online.activities.snapshot(id: id)?.needsUpload == true)
+        let replay = ActivityUploader(env: online, store: online.activities)
+        replay.gate = { _ in nil }
+        await replay.flush()
+        #expect(api.activitySource.puts.map(\.id) == [id, id])
+        let persisted = try await api.activitySource.activity(id: id)
+        #expect(persisted.sport == .padel && persisted.start == monday && persisted.end == monday.addingTimeInterval(2700))
+        #expect(persisted.perceivedEffort == 6 && persisted.notes == "Doppel")
+        #expect(online.activities.snapshot(id: id)?.needsUpload == false)
+    }
+
+    private func enterPadel(at monday: Date, language: String, env: AppEnvironment) async throws {
+        let model = AddActivityModel(env: env, day: monday)
+        let live = DirectionLiveActivity(model: model, env: env) {}
+        let locale = Locale(identifier: language)
+        let form = try #require(live.form(locale: locale))
+        form.picker?.choose("padel")
+        form.start.wrappedValue = monday
+        form.effort.wrappedValue = 6
+        form.notes.wrappedValue = "Doppel"
+        let sheet = DirectionAddActivity { live.form(locale: locale) }.directionPresented().environment(\.locale, locale)
+        let insets = UIEdgeInsets(top: 59, left: 0, bottom: 34, right: 0)
+        try await HostedWindow.run(width: 393, height: 852, deviceInsets: insets, sheet) { window in
+            let duration = try await node("addActivity.duration", window)
+            try #require(duration.activate())
+            let minutes = try await node("addActivity.duration.minutes", window)
+            minutes.increment()
+            try await window.wait("61 minutes") { model.duration == 61 * 60 }
+            let preset = try await node("addActivity.duration.preset.45", window)
+            try #require(preset.activate())
+            try await window.wait("45 minutes") { model.end == monday.addingTimeInterval(2700) }
+            try await window.waitForTransitions()
+            try await window.settle()
+            let chosen = try await node("addActivity.duration.preset.45", window)
+            #expect(chosen.isSelected && chosen.frame.height >= 44)
+            let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent().appendingPathComponent("build/training-preview")
+            if FileManager.default.fileExists(atPath: folder.path) {
+                let image = UIGraphicsImageRenderer(bounds: window.window.bounds).image { _ in
+                    window.window.drawHierarchy(in: window.window.bounds, afterScreenUpdates: true)
+                }
+                try #require(image.pngData()).write(to: folder.appendingPathComponent("duration-\(language).png"))
+            }
+            let save = try await node("addActivity.save", window)
+            try #require(save.activate())
+        }
+    }
+
+    @Test func manualEditPreservesElapsedTimeAndRevalidatesTheEnd() throws {
+        let rig = rig()
+        let run = activity(rig, origin: .manual)
+        let model = AddActivityModel(env: rig.env, editing: run, merged: false)
+        let live = DirectionLiveActivity(model: model, env: rig.env) {}
+        let form = try #require(live.form(locale: en))
+        let minutes = try #require(form.durationMinutes)
+        #expect(minutes.wrappedValue == 32)
+        let midnight = Calendar.current.startOfDay(for: run.start)
+        minutes.wrappedValue = 80
+        form.start.wrappedValue = midnight.addingTimeInterval(-2400)
+        #expect(model.end == midnight.addingTimeInterval(2400) && live.form(locale: en)?.nextDay != nil)
+        minutes.wrappedValue = 1440
+        #expect(model.duration == 86_400 && model.canSave)
+        minutes.wrappedValue = 1441
+        minutes.wrappedValue = 0
+        #expect(model.duration == 86_400)
+        form.start.wrappedValue = model.now.addingTimeInterval(-120)
+        #expect(model.issues.contains(.endInFuture) && form.save() == .invalid)
+        form.end.wrappedValue = model.now
+        #expect(minutes.wrappedValue == 2 && model.canSave)
+        minutes.wrappedValue = 1
+        #expect(model.duration == 60 && model.canSave)
+    }
+
+    @Test(arguments: [3, 10])
+    func durationAcrossBerlinClockChangesUsesElapsedMinutes(_ month: Int) throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: month, day: month == 3 ? 29 : 25, hour: 1, minute: 30)))
+        let rig = rig()
+        rig.clock.set(start.addingTimeInterval(86_400))
+        let model = AddActivityModel(env: rig.env, day: start)
+        model.setDuration(minutes: 120)
+        model.moveStart(to: start)
+        #expect(model.duration == 7200 && model.canSave)
+        #expect(calendar.component(.hour, from: model.end) == (month == 3 ? 4 : 2))
+    }
+
     @Test func doubleTapSavesOnePendingRowWhileOfflineAndHonorsConsentOnReconnect() async throws {
         let rig = rig()
         rig.env.connectivityMonitor.update(false)
@@ -345,6 +459,12 @@ struct DirectionActivityTests {
         let old = try #require(live.form(locale: en))
         try await rig.switchToB()
         #expect(live.form(locale: en) == nil && old.save() == .ignored)
+        let start = model.start
+        let end = model.end
+        old.start.wrappedValue = start.addingTimeInterval(-60)
+        old.end.wrappedValue = end.addingTimeInterval(-60)
+        old.durationMinutes?.wrappedValue = 15
+        #expect(model.start == start && model.end == end)
         old.picker?.choose("cycling")
         #expect(!old.logInTrain())
         await Task.yield()
