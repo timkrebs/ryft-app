@@ -186,6 +186,20 @@ struct NutritionDiaryCacheTests {
         #expect(cache.read(daily.localDate, for: newScope, in: env) == nil)
     }
 
+    @Test func recentAmountsFollowLoadedDaysAndAccountAccess() async throws {
+        let env = environment()
+        let diary = try model(env)
+        await diary.load()
+        #expect(diary.recentFoods.first?.lastUsedPortion?.quantity == 150)
+        let api = try #require(diary.api)
+        let view = DirectionLiveFuelEditor(diary: diary, api: api, slot: .breakfast, meal: nil,
+                                           scan: false, barcode: false, saved: {}, close: {}).environment(\.appEnvironment, env)
+        try await DirectionFuelReviewTests().check(view, "loaded-foods", required: ["fuel.shelf.recent"])
+        await env.auth.signOut()
+        #expect(diary.recentFoods.isEmpty)
+        #expect(diary.sessionFoods.isEmpty)
+    }
+
     @Test func onlySevenDistinctDaysRemainAndLogoutHidesTheOpenDay() async throws {
         let env = environment()
         let cache = env.mealOutbox.diaryCache

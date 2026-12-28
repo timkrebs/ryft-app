@@ -204,6 +204,16 @@ separate native verification. The existing exercise response already supplies
 equipment, so the app can filter a complete local catalog without assuming that
 the server's name search covers equipment.
 
+## Food picker shortcuts (open, 2026-12-28)
+
+The Direction picker can reuse the selected day's loaded meal rows and surface
+favorites and private foods it has already seen in the open diary. To support
+an account-wide list on a fresh install, please document bounded, paginated
+reads for recent foods, favorites and private foods. Include the same portion,
+language, brand, variant, market, visibility and retirement guarantees as
+catalog search. Explain ordering, un-favoriting and deletion, and give JSON
+examples. The app does not load the privacy export as a picker data source.
+
 ## Direction nutrition diary and scanner (open, 2026-12-24)
 
 - **Optional image regions.** A recognition draft's `NutritionRecognitionItem` has no
