@@ -89,7 +89,7 @@ struct DirectionLiveMeasurements {
             day: todayDate, briefingSubtitle: Self.briefing(band: band, calibrating: score.calibrating, estimated: tiles.recoverySource != nil,
                                                           coachLine: morning?.line, locale: locale), recovery: tiles.recovery,
             strain: score.strain, strainTarget: target,
-            hrv: Self.whole(Self.validHRV(score)), hrvDelta: hrv.delta,
+            hrv: Self.whole(score.validHRV), hrvDelta: hrv.delta,
             comparisonDays: Self.historyDays, hrvBars: Self.bars(Array(hrv.values.suffix(Self.historyDays)), height: DirectionTodayMetrics.barSize.height),
             night: night,
             recoveryBand: current.presentation.tiles.calibrating || tiles.recoverySource != nil ? nil : band.map { localized($0.rawValue) },
@@ -160,12 +160,6 @@ struct DirectionLiveMeasurements {
     /// A tracker account's Health.
     var health: DirectionHealthData? { health(hasTracker: true) }
 
-    /// `hasTracker`: Health's Sleep then reads the entered night where Today does (`enteredStandIn`).
-    var todayRespiration: Double? {
-        guard let rate = dayScore(key)?.respRate, rate.isFinite, rate > 0 else { return nil }
-        return rate
-    }
-
     func health(hasTracker: Bool) -> DirectionHealthData? {
         guard canRead else { return nil }
         let score = dayScore(key)
@@ -189,11 +183,9 @@ struct DirectionLiveMeasurements {
             guard let minutes, minutes >= 0, minutes <= Int.max / 60 else { return nil }
             return Double(minutes)
         }
-        let oxygen = visible.map { id -> Double? in
-            guard let raw = history[id]?.spo2, (0...100).contains(raw) else { return nil }
-            return raw
-        }
-        guard score != nil || nights[key] != nil || [hrv.values, resting, sleepTrend, oxygen].contains(where: { $0.contains { $0 != nil } })
+        let oxygen = visible.map { history[$0]?.nightOxygen }
+        let respiration = visible.map { history[$0]?.nightRespiration }
+        guard score != nil || nights[key] != nil || [hrv.values, resting, sleepTrend, oxygen, respiration].contains(where: { $0.contains { $0 != nil } })
         else { return nil }
         let carried = score?.details?.rhrCarried == true
         let currentPulse = resting.last.flatMap { $0 }
@@ -213,7 +205,8 @@ struct DirectionLiveMeasurements {
                                    oxygenBars: Self.bars(oxygen, height: DirectionInstrumentMetrics.barsSize.height),
                                    trendDays: DirectionTrendDays(dates: dates, calendar: calendar), sleepEstimated: score?.sleepEstimated == true,
                                    focus: focus, hrvComparisonCount: hrv.values.dropLast().compactMap { $0 }.count,
-                                   pulseComparisonCount: resting.dropLast().compactMap { $0 }.count, pulseCarried: carried)
+                                   pulseComparisonCount: resting.dropLast().compactMap { $0 }.count, pulseCarried: carried,
+                                   respiratoryRates: respiration)
     }
 
     private static func positivePulse(_ score: DailyScore?) -> Double? {
@@ -237,7 +230,7 @@ struct DirectionLiveMeasurements {
             let days = health.comparisonDays
             return DirectionTodayFocus(metric: metric, reading: reading, basedOnGoals: basedOnGoals,
                                        delta: days > 0 ? delta : nil, comparisonDays: delta != nil && days > 0 ? days : nil,
-                                       observationCount: count, pulseCarried: carried)
+                                       observationCount: count, pulseCarried: carried, hrvMetric: health.hrvMetric)
         case .sleep:
             let coverage = sleepPerformance.flatMap { (0...100).contains($0) ? $0 : nil }
             return DirectionTodayFocus(metric: metric, reading: reading, basedOnGoals: basedOnGoals,
@@ -273,24 +266,11 @@ struct DirectionLiveMeasurements {
     }
 
     private func hrvWeek(endingAt score: DailyScore?, days: [String]) -> (values: [Double?], metric: String?, delta: Int?) {
-        let rows = weekRows(days)
-        let values = weekValues(.hrv, days: days, rows: rows, value: \.hrvMs)
-        let scoreMetric = Self.hrvName(score)
-        // A value without a recognised method can stand alone, but it must not
-        // inherit an older method or be compared with previous nights.
-        if scoreMetric == nil, let current = Self.validHRV(score) {
-            return (days.map { $0 == days.last ? current : nil }, nil, nil)
-        }
-        let metric = scoreMetric ?? days.dropLast().reversed().lazy.compactMap { Self.hrvName(rows[$0]) }.first
-        let series = zip(days, values).map { id, value -> Double? in
-            let isShownDay = id == days.last
-            let row = isShownDay ? score : rows[id]
-            guard let metric, Self.hrvName(row) == metric, let raw = isShownDay ? score?.hrvMs : value,
-                  raw.isFinite, raw > 0 else { return nil }
-            return raw
-        }
-        let delta = scoreMetric.flatMap { _ in Self.relativeChange(score?.hrvMs, prior: series.dropLast()) }
-        return (series, metric, delta)
+        // A cached TrendPoint alone has no method. Pair each value with its own day's coverage.
+        let rows = days.map { $0 == days.last ? score : dayScore($0) }
+        let history = DailyScore.hrvHistory(rows)
+        let delta = score?.hrvMethod == nil ? nil : Self.relativeChange(score?.validHRV, prior: history.values.dropLast())
+        return (history.values, history.method?.rawValue.uppercased(), delta)
     }
 
     private func calibrationText(score: DailyScore, today: TodayContent, todayKey: String) -> String? {
@@ -320,7 +300,7 @@ struct DirectionLiveMeasurements {
 
     private func comparableHRV(_ row: DailyScore?, metric: String?) -> Double? {
         guard let metric, Self.hrvName(row) == metric else { return nil }
-        return Self.validHRV(row)
+        return row?.validHRV
     }
 
     private func recovery(_ today: DirectionTodayData, score: DailyScore, day: Date, briefing: CoachBriefPresentation?,
@@ -335,7 +315,7 @@ struct DirectionLiveMeasurements {
         let week = zip(keys, rows).map { id, row in
             DirectionScoreDay(recovery: id == score.day ? today.recovery : row?.recovery, strain: row?.strain,
                               target: id == score.day ? today.strainTarget : TodayStrainBand.targetZone(score: row, brief: nil),
-                              hrv: id == score.day ? Self.validHRV(row) : comparableHRV(row, metric: today.hrvMetric),
+                              hrv: id == score.day ? row?.validHRV : comparableHRV(row, metric: today.hrvMetric),
                               pulse: row?.details?.rhrCarried == true ? nil : Self.positivePulse(row))
         }
         let recent = week.map { $0.recovery.map(Double.init) }
@@ -346,20 +326,25 @@ struct DirectionLiveMeasurements {
         let pulse = Self.positivePulse(score)
         let carried = pulse != nil && score.details?.rhrCarried == true
         let liveDrivers = drivers?.filter {
-            if $0.metric == "hrv" { return today.hrvMetric != nil && today.hrv != nil }
+            if $0.metric == "hrv" {
+                return today.hrvMetric != nil && today.hrv != nil && $0.unit == "ms" && Self.whole($0.value) == today.hrv
+            }
             return $0.metric != "rhr" || (!carried && pulse != nil)
         }
-        let respiration = drivers?.first { $0.metric == "resp_rate" }
+        let rate = score.nightRespiration
+        let stable = drivers?.contains {
+            $0.metric == "resp_rate" && $0.unit == "per_min" && $0.value == rate?.servedRounded(toPlaces: 1) && $0.position == .within
+        } == true
         return DirectionRecoveryData(day: day, recovery: today.recovery,
                                      briefingTitle: today.calibration ?? estimate ?? briefing?.stanceWord ?? fallbackBand.map { localized($0.detailTitleKey) },
                                      briefingSubtitle: today.recoverySource ?? briefing?.line ?? fallbackBand.map { localized($0.detailSubtitleKey) },
                                      scoreState: today.recoveryBand, change: change,
                                      days: Self.historyDays, bars: Self.bars(recent, height: DirectionDetailMetrics.recoveryPlot.height),
                                      hrv: today.hrv, hrvMetric: today.hrvMetric,
-                                     hrvDelta: today.hrvMetric == nil || score.calibrating ? nil : Self.delta(score.hrvMs, baseline: score.hrvBaselineMs),
+                                     hrvDelta: Self.hrvDelta(score),
                                      hrvContext: hrvContext(score, showsRecovery: today.recovery != nil && today.recoverySource == nil),
                                      restingHeartRate: Self.whole(pulse), restingDelta: carried ? nil : Self.delta(pulse, baseline: score.rhrBaseline),
-                                     respiratoryRate: respiration?.value ?? score.respRate, respiratoryStable: respiration?.position == .within,
+                                     respiratoryRate: rate, respiratoryStable: stable,
                                      drivers: liveDrivers?.compactMap { Self.recoveryDriver($0, hrvMetric: today.hrvMetric) },
                                      scores: scores, pulseCarried: carried)
     }
@@ -397,7 +382,7 @@ struct DirectionLiveMeasurements {
 
     private func hrvContext(_ score: DailyScore, showsRecovery: Bool) -> String? {
         guard let metric = Self.hrvName(score) else {
-            guard showsRecovery, Self.validHRV(score) == nil else { return nil }
+            guard showsRecovery, score.validHRV == nil else { return nil }
             return localized("recovery_without_hrv")
         }
         guard score.calibrating, let count = score.baselineHrvDays,
@@ -405,16 +390,13 @@ struct DirectionLiveMeasurements {
         return String(format: localized("recovery_hrv_history"), locale: locale, metric, count, DailyScore.baselineNightsRequired)
     }
 
-    private static func validHRV(_ score: DailyScore?) -> Double? {
-        guard let value = score?.hrvMs, value.isFinite, value > 0 else { return nil }
-        return value
+    static func hrvName(_ score: DailyScore?) -> String? {
+        score?.hrvMethod?.rawValue.uppercased()
     }
 
-    static func hrvName(_ score: DailyScore?) -> String? {
-        guard let score, validHRV(score) != nil else { return nil }
-        if let metric = score.coverage?.hrvMetric { return metric.rawValue.uppercased() }
-        // Rows predating coverage served SDNN. A present coverage object without a known metric is ambiguous.
-        return score.coverage == nil ? "SDNN" : nil
+    private static func hrvDelta(_ score: DailyScore) -> Int? {
+        guard !score.calibrating, score.hrvMethod != nil, let baseline = score.hrvBaselineMs, baseline > 0 else { return nil }
+        return delta(score.validHRV, baseline: baseline)
     }
 
     static func duration(_ minutes: Int) -> Duration { .seconds(Double(minutes) * 60) }
@@ -480,6 +462,8 @@ struct DirectionLiveDayPresentation {
         let losesValue = (old.recovery != nil && new.recovery == nil)
             || (old.strain != nil && new.strain == nil)
             || (old.hrv != nil && new.hrv == nil)
+            || (old.respiratoryRate != nil && new.respiratoryRate == nil)
+            || (old.oxygenPercent != nil && new.oxygenPercent == nil)
             || (old.restingHeartRate != nil && new.restingHeartRate == nil)
             || (old.sleepScore != nil && new.sleepScore == nil)
             || (old.sleepCoverage != nil && new.sleepCoverage == nil)
@@ -496,6 +480,7 @@ struct DirectionLiveDayPresentation {
             || (health.restingHeartRate != nil && incoming.restingHeartRate == nil)
             || (health.sleepScore != nil && incoming.sleepScore == nil)
             || (health.sleepDuration != nil && incoming.sleepDuration == nil)
+            || (health.respiratoryRate != nil && incoming.respiratoryRate == nil)
             || (health.oxygenPercent != nil && incoming.oxygenPercent == nil)
         return losesValue ? health : incoming
     }

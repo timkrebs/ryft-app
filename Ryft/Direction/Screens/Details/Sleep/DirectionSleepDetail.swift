@@ -30,6 +30,14 @@ struct DirectionSleepDetail: View {
             if let readStatus { readStatus }
             DirectionSleepOverview(night: night, dateLabel: dayCaption ?? format.dayLabel(data.day, locale: locale, calendar: calendar),
                                    awakeMinutes: night.awakeMinutes ?? data.stages.first(where: { $0.stage == .awake })?.minutes)
+            if let sourceLine {
+                Text(String(sourceLine)).directionText(.captionStrong)
+                    .accessibilityIdentifier("direction.sleep.source")
+            }
+            if data.provisional {
+                Text("sleep_provisional", tableName: "Direction").directionText(.bodyM)
+                    .accessibilityIdentifier("direction.sleep.provisional")
+            }
             if !data.stages.isEmpty || !night.stages.isEmpty {
                 DirectionSleepPhases(data: data).id(data.day).directionDetailGroup(0)
             }
@@ -38,17 +46,25 @@ struct DirectionSleepDetail: View {
                 summary(sleepDebtTile, name: "sleep_debt")
             }.directionDetailGroup(1)
             if night.bedBy != nil || data.hrv != nil { links.directionDetailGroup(2) }
-            if night.score != nil || night.coverage != nil || night.need != nil {
+            if night.score != nil || night.coverage != nil || night.need != nil || data.debtMinutes != nil {
                 DirectionDisclosure("sleep_explained", identifier: "direction.sleep.explain", scroll: scroll) {
                     explanation
                 }
                 .id(data.day.timeIntervalSince1970)
             }
-            if data.hrv != nil || data.respiratoryRate != nil {
-                DirectionDisclosure("sleep_biometrics", identifier: "direction.sleep.biometrics", scroll: scroll, isExpanded: expansion) {
-                    DirectionDetailPair {
-                        DirectionMetricTile(hrvTile)
-                        DirectionMetricTile(.respiration(data.respiratoryRate, locale: locale))
+            if data.hrv != nil || data.respiratoryRate != nil || data.oxygenPercent != nil {
+                DirectionDisclosure(data.oxygenPercent == nil ? "sleep_biometrics" : "sleep_night_readings",
+                                    identifier: "direction.sleep.biometrics", scroll: scroll, isExpanded: expansion) {
+                    if data.hrv != nil || data.respiratoryRate != nil {
+                        DirectionDetailPair {
+                            DirectionMetricTile(hrvTile)
+                            DirectionMetricTile(.respiration(data.respiratoryRate, locale: locale))
+                        }
+                    }
+                    if let oxygen = data.oxygenPercent {
+                        DirectionMetricTile("health_week_oxygen", icon: .drop, value: format.percent(oxygen, locale: locale),
+                                            unit: "", delta: "", state: nil, numericValue: Double(oxygen))
+                            .accessibilityIdentifier("direction.sleep.oxygen")
                     }
                 }
                 .id(data.day)
@@ -56,6 +72,13 @@ struct DirectionSleepDetail: View {
                 DirectionDetailHeading("sleep_biometrics", note: format.text("live_not_available", locale: locale), style: .label)
             }
         }
+    }
+
+    private var sourceLine: String? {
+        let route = data.directSleep.map { format.text($0 ? "live_direct_source" : "via_apple_health", locale: locale) }
+        let parts = [data.sleepSource, route].compactMap { $0 }.filter { !$0.isEmpty }
+        guard !parts.isEmpty else { return nil }
+        return format.text("sleep_record_source", locale: locale, parts.joined(separator: " · "))
     }
 
     private var explanation: some View {
@@ -69,6 +92,9 @@ struct DirectionSleepDetail: View {
                         term("sleep_debt_term", parts.debt, sign: "+")
                         term("sleep_nap_term", parts.napCredit, sign: "−")
                     }
+                }
+                if data.debtMinutes != nil {
+                    Text("sleep_debt_window", tableName: "Direction").directionText(.bodyM)
                 }
                 if let coverage = night.coverage {
                     let value = format.percent(coverage, locale: locale)
@@ -113,7 +139,7 @@ struct DirectionSleepDetail: View {
                 }
                 if let hrv = data.hrv {
                     if night.bedBy != nil { Divider().padding(.horizontal, DirectionSpacing.controlPadding) }
-                    let subtitle = format.text("detail_night_last", locale: locale)
+                    let subtitle = [format.text("detail_night_last", locale: locale), data.hrvMetric].compactMap { $0 }.joined(separator: " · ")
                     let value = format.integer(hrv, locale: locale) + " " + UnitDuration.milliseconds.symbol
                     DirectionSettingsRow.detailLink("hrv", icon: .pulse, subtitle: subtitle, formattedValue: value,
                                                     size: typeSize) { open(.focusDetail(.hrv)) }
@@ -174,6 +200,16 @@ struct DirectionSleepDetail: View {
 #if DEBUG
 #Preview {
     DirectionSleepDetail(data: DirectionDeviceFixtures.device.sleepData).directionPresented()
+}
+
+#Preview("Overnight readings") {
+    let night = DirectionNightData(score: 83, duration: .seconds(425 * 60), bedBy: nil, ticks: [], stages: [])
+    DirectionSleepDetail(data: .init(day: DirectionDeviceFixtures.device.day, night: night, stages: [], efficiency: nil,
+                                     efficiencyChange: nil, hrv: 55, hrvDelta: nil, hrvMetric: "RMSSD", respiratoryRate: 14.2,
+                                     debtMinutes: nil, debtChange: nil, comparisonDays: 7, oxygenPercent: 97,
+                                     sleepSource: "Garmin", directSleep: true, provisional: true))
+        .environment(\.directionDetailExpanded, .constant(true))
+        .directionPresented()
 }
 
 #Preview("Estimated duration") {

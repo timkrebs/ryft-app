@@ -6152,9 +6152,29 @@
       "en": "Recovery calculated without HRV",
       "de": "Erholung ohne HRV berechnet"
     },
-    "direct_hrv_week": {
-      "en": "RMSSD · %lld readings in 7 days",
-      "de": "RMSSD · %lld Messwerte in 7 Tagen"
+    "direct_metric_week": {
+      "en": "%1$@ · %2$lld readings in 7 days",
+      "de": "%1$@ · %2$lld Messungen in 7 Tagen"
+    },
+    "direct_metric_week_one": {
+      "en": "%@ · 1 reading in 7 days",
+      "de": "%@ · 1 Messung in 7 Tagen"
+    },
+    "sleep_debt_window": {
+      "en": "Sleep debt reflects lost sleep over the seven nights before this one. The most recent night carries the most weight. Nights without measurements add no debt.",
+      "de": "Für dein Schlafdefizit zählt der fehlende Schlaf der sieben Nächte vor dieser Nacht. Die jüngste zählt am stärksten. Nächte ohne Messung erhöhen das Defizit nicht."
+    },
+    "sleep_record_source": {
+      "en": "Sleep record · %@",
+      "de": "Schlafaufzeichnung · %@"
+    },
+    "sleep_provisional": {
+      "en": "This night’s values are provisional. They may change as more data arrives.",
+      "de": "Die Werte dieser Nacht sind vorläufig. Sie können sich mit weiteren Daten ändern."
+    },
+    "sleep_night_readings": {
+      "en": "Overnight readings",
+      "de": "Nächtliche Messwerte"
     },
     "summit_plan_goal_0": {
       "en": "5 km in under 25 min",

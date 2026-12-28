@@ -61,6 +61,14 @@ struct DirectionLiveDevices {
                 "live_sync_error"
             } else if active, model.isSyncing {
                 "sync_updating"
+            } else if env.settings.healthIntroDeclined, let garmin {
+                // In a direct-only setup the Apple Health indicator can be intentionally absent.
+                // Receipt does not imply scoring and must not set the Apple Health upload clock.
+                switch garmin.status {
+                case .ok: garmin.lastSyncAt == nil ? "garmin_sync_waiting" : "garmin_sync_received"
+                case .pending: "garmin_sync_processing"
+                case .error: garmin.reason == "needs_reauth" ? "garmin_sync_reconnect" : "garmin_sync_problem"
+                }
             } else {
                 "last_sync"
             }
@@ -98,14 +106,39 @@ struct DirectionLiveDevices {
             }
             let ref = SourceRef(name: source.name, bundleID: source.bundleId, deviceModel: nil)
             var subtitle = DirectionUnwiredNotice.localized(origin, locale: locale)
-            if source.origin == .direct, let count = source.samples7D?["hrv_rmssd"], count > 0 {
-                let key = DirectionUnwiredNotice.localized("direct_hrv_week", locale: locale)
-                subtitle += "\n" + String(format: key, locale: locale, count)
-            }
+            if source.origin == .direct { subtitle += directReadings(source) }
             return DirectionDeviceSource(name: catalog.displayName(ref), origin: subtitle,
                                          lastSeen: source.lastSeen,
-                                         samples: source.samples7D.map { $0.values.reduce(0, +) }, icon: Self.icon(for: source))
+                                         samples: source.samples7D.flatMap { Self.totalSamples($0) },
+                                         icon: Self.icon(for: source))
         }
+    }
+
+    private func directReadings(_ source: UserSource) -> String {
+        func text(_ key: String) -> String { DirectionUnwiredNotice.localized(key, locale: locale) }
+        guard let counts = source.samples7D else {
+            // Kinds describe the source, without a seven-day count or any particular night's provenance.
+            let labels = source.kinds.compactMap { DirectionLiveWearDirect.reading($0.rawValue) }.map { text($0.rawValue) }
+            return labels.isEmpty ? "" : "\n" + labels.formatted(.list(type: .and).locale(locale))
+        }
+        let fields = [("hrv_rmssd", "RMSSD"), ("hrv_sdnn", "SDNN"),
+                      ("respiratory_rate", text("intro_respiratory")), ("spo2", text("spo2"))]
+        return fields.compactMap { type, label -> String? in
+            guard let count = counts[type], count > 0 else { return nil }
+            if count == 1 { return "\n" + String(format: text("direct_metric_week_one"), locale: locale, label) }
+            return "\n" + String(format: text("direct_metric_week"), locale: locale, label, Int64(count))
+        }.joined()
+    }
+
+    // samples_7d has open keys. Future types are ignored, and malformed totals stay unavailable.
+    private static func totalSamples(_ counts: [String: Int]) -> Int? {
+        var total = 0
+        for (type, count) in counts where SampleType(rawValue: type) != nil ||
+            ["hrv_rmssd", "basal_energy", "heart_rate_recovery"].contains(type) {
+            guard count >= 0, count <= Int.max - total else { return nil }
+            total += count
+        }
+        return total
     }
 
     static func icon(for source: UserSource) -> DirectionIcon {

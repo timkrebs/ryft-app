@@ -40,6 +40,9 @@ struct DirectionHealthTiles: View {
                 HStack(spacing: 5) {
                     icon(metric).foregroundStyle(metric.healthTint)
                     Text(String(metric.healthTitle(locale))).directionText(.bodyMStrong)
+                    if metric == .hrv, data.hrv != nil, let method = data.hrvMetric {
+                        Text(String(method)).directionText(.captionStrong).foregroundStyle(HealthWeekStyle.muted)
+                    }
                     Spacer(minLength: 0)
                     DirectionIconView(.down, size: 15)
                         .foregroundStyle(selected ? metric.healthTint : HealthWeekStyle.muted)
@@ -104,6 +107,11 @@ struct DirectionHealthTiles: View {
         case .sleep: return reading.change
         case .rhr where data.pulseCarried: return reading.change
         default:
+            let count = metric == .hrv ? data.hrvComparisonCount : data.pulseComparisonCount
+            if let count, (1..<7).contains(count), let change = reading.change {
+                let partial = DirectionDetailFormat.text("health_week_partial", locale: locale, DirectionDetailFormat.integer(count, locale: locale))
+                return change + " · " + partial
+            }
             return reading.change.map { DirectionDetailFormat.text("health_week_delta", locale: locale, $0) }
         }
     }

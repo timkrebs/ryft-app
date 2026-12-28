@@ -128,11 +128,17 @@ struct DirectionDayRevision: Equatable {
     let recovery: Int?
     let strain: Double?
     let hrv: Int?
+    let hrvMetric: String?
+    let respiratoryRate: Double?
+    let oxygenPercent: Int?
     let restingHeartRate: Int?
     let sleepScore: Int?
     let sleepCoverage: Int?
     let sleepNeed: DirectionSleepNeed?
     let sleepEstimated: Bool
+    let provisional: Bool
+    let sleepSource: String?
+    let directSleep: Bool?
     let sleepDuration: Duration?
     let sleepStages: [DirectionStageStart]
 
@@ -141,11 +147,17 @@ struct DirectionDayRevision: Equatable {
         recovery = pages.today.recovery
         strain = pages.today.strain
         hrv = pages.today.hrv
+        hrvMetric = pages.today.hrvMetric
+        respiratoryRate = pages.sleep.respiratoryRate
+        oxygenPercent = pages.sleep.oxygenPercent
         restingHeartRate = pages.recovery.restingHeartRate
         sleepScore = pages.today.night.score
         sleepCoverage = pages.today.night.coverage
         sleepNeed = pages.today.night.need
         sleepEstimated = pages.today.night.estimated
+        provisional = pages.sleep.provisional
+        sleepSource = pages.sleep.sleepSource
+        directSleep = pages.sleep.directSleep
         sleepDuration = pages.today.night.duration
         sleepStages = pages.today.night.stages
     }

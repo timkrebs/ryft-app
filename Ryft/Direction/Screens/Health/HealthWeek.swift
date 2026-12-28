@@ -103,7 +103,8 @@ enum HealthWeekPreview {
                                    hrvTrend: [64, 59, 65, 58, 66, 61, 68], heartRateTrend: [53, 55, 57, 54, 55, 55, 52],
                                    sleepBars: [], oxygenBars: [], trendDays: DirectionTrendDays(dates: dates, calendar: calendar),
                                    focus: DirectionFocusHistory(sleepMinutes: [453, 407, 472, 430, 409, 428, 452],
-                                                                oxygen: [97, 96, 98, 97, 99, 97, 98]))
+                                                                oxygen: [97, 96, 98, 97, 99, 97, 98]),
+                                   respiratoryRates: [13, nil, 13.8, 14.1, nil, 14.3, 14.2])
     }
 }
 #endif

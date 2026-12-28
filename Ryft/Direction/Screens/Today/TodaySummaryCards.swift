@@ -15,7 +15,6 @@ struct TodaySummary {
     let reference: Int
     let health: DirectionHealthData?
     var food: Food?
-    var respiration: Double?
 
     var progress: Double? {
         guard let steps, steps >= 0, reference > 0 else { return nil }
@@ -24,7 +23,7 @@ struct TodaySummary {
 
     var hasVitals: Bool {
         guard let health else { return false }
-        return respiration != nil || health.hrv != nil || health.oxygenPercent != nil || (!health.pulseCarried && health.restingHeartRate != nil)
+        return health.respiratoryRate != nil || health.hrv != nil || health.oxygenPercent != nil || (!health.pulseCarried && health.restingHeartRate != nil)
     }
 }
 
@@ -79,18 +78,17 @@ struct TodaySummaryCards: View {
                 }
             }
             if let health = summary.health, summary.hasVitals {
+                let vitals = readings(health)
+                let spoken = [title("body")] + vitals.map { $0.label + ", " + $0.value }
                 card("body", .health) {
-                    layout {
-                        if !health.pulseCarried { reading("pulse", health, .rhr) }
-                        reading("hrv", health, .hrv)
-                        if let rate = summary.respiration {
-                            metric(DirectionDetailFormat.text("intro_respiratory", locale: locale),
-                                   amount(rate, DirectionDetailFormat.text("per_minute", locale: locale)))
-                        } else {
-                            reading("oxygen", health, .spo2)
+                    let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: size >= .xxLarge ? 1 : 2)
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
+                        ForEach(vitals, id: \.label) { item in
+                            metric(item.label, item.value)
                         }
                     }
                 }
+                .accessibilityLabel(Text(String(spoken.joined(separator: ", "))))
             }
         }
     }
@@ -107,9 +105,22 @@ struct TodaySummaryCards: View {
         if let number { value(key, amount(number, "g")) }
     }
 
-    @ViewBuilder private func reading(_ key: String, _ health: DirectionHealthData, _ metric: DirectionFocusMetric) -> some View {
-        let item = health.reading(for: metric, locale: locale)
-        if let number = item.value { value(key, [number, item.unit].compactMap { $0 }.joined(separator: " ")) }
+    private func readings(_ health: DirectionHealthData) -> [(label: String, value: String)] {
+        var items: [(String, String)] = []
+        func add(_ key: String, _ metric: DirectionFocusMetric) {
+            let item = health.reading(for: metric, locale: locale)
+            guard let number = item.value else { return }
+            let method = metric == .hrv ? health.hrvMetric : nil
+            items.append((title(key), [number, item.unit, method].compactMap { $0 }.joined(separator: " ")))
+        }
+        if !health.pulseCarried { add("pulse", .rhr) }
+        add("hrv", .hrv)
+        if let rate = health.respiratoryRate {
+            items.append((DirectionDetailFormat.text("intro_respiratory", locale: locale),
+                          DirectionDetailFormat.breathingRate(rate, locale: locale)))
+        }
+        add("oxygen", .spo2)
+        return items
     }
 
     private func value(_ key: String, _ number: String) -> some View {
@@ -143,7 +154,7 @@ struct TodaySummaryCards: View {
 #Preview("Today totals") {
     ScrollView {
         TodaySummaryCards()
-            .environment(\.todaySummary, TodaySummary(steps: 4260, reference: 10000, health: nil,
+            .environment(\.todaySummary, TodaySummary(steps: 4260, reference: 10000, health: HealthWeekPreview.data,
                 food: .init(energy: 810, protein: 42, carbs: 108, fat: 24, saved: .now, water: 830)))
     }.background(DirectionColor.cloud).directionPresented()
 }

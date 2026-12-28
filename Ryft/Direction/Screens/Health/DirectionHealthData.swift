@@ -30,6 +30,9 @@ struct DirectionHealthData: Equatable {
     let sleepEstimated: Bool
     let sleepDuration: Duration?
     let oxygenPercent: Int?
+    /// Aligned to trendDays. The most recent slot is today's, even when it is empty.
+    let respiratoryRates: [Double?]
+    var respiratoryRate: Double? { respiratoryRates.last.flatMap { $0 } }
     /// Raw readings when dated by the live adapter. Undated fixture curves are artwork only.
     let trendDays: DirectionTrendDays?
     let hrvTrend: [Double?]
@@ -44,7 +47,8 @@ struct DirectionHealthData: Equatable {
          oxygenPercent: Int?, hrvMetric: String? = nil, hrvTrend: [Double?], heartRateTrend: [Double?],
          sleepBars: [CGFloat], oxygenBars: [CGFloat], trendDays: DirectionTrendDays? = nil, sleepEstimated: Bool = false,
          focus: DirectionFocusHistory = .init(), hrvComparisonCount: Int? = nil, pulseComparisonCount: Int? = nil,
-         pulseCarried: Bool = false) {
+         pulseCarried: Bool = false, respiratoryRates: [Double?] = []) {
+        self.respiratoryRates = respiratoryRates
         self.hrvComparisonCount = hrvComparisonCount
         self.pulseComparisonCount = pulseComparisonCount
         self.pulseCarried = pulseCarried

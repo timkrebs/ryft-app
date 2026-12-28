@@ -264,7 +264,10 @@ final class Repository {
                                                sortBy: [SortDescriptor(\.date)])
             d.fetchLimit = Self.maxHistoryRows
             return ((try? context.fetch(d)) ?? []).compactMap { row in
-                WireCoding.decode(DayDetail.self, row.detailData)?.score ?? WireCoding.decode(DailyScore.self, row.scoreData)
+                // A late direct delivery or rescore can update the range while the opened night stays cached.
+                // Match latestScore without issuing one query per day. Ties still prefer the detail.
+                Self.newest(detail: WireCoding.decode(DayDetail.self, row.detailData)?.score,
+                            row: WireCoding.decode(DailyScore.self, row.scoreData))
             }
         }
     }
