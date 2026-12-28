@@ -4,6 +4,7 @@ import SwiftUI
 extension DirectionRecordingPage {
     init(recorder: ActivityRouteRecorder, sport: Sport, showsLiveActivity: Binding<Bool>? = nil,
          minimize: (() -> Void)? = nil, canControl: @escaping () -> Bool = { true },
+         durable: Bool = true, checkpointFailed: Bool = false, discard: @escaping () -> Bool = { true },
          save: @escaping (Date, TrackSnapshot, Bool) -> Bool, close: @escaping () -> Void) {
         self.init(input: DirectionRecordingInput(
             title: { locale in
@@ -43,7 +44,8 @@ extension DirectionRecordingPage {
             close: { if canControl() { close() } },
             minimize: minimize,
             walking: sport == .walking || sport == .hiking,
-            mobility: sport == .mobility || sport == .yoga || sport == .pilates
+            mobility: sport == .mobility || sport == .yoga || sport == .pilates,
+            durable: durable, checkpointFailed: checkpointFailed, discard: { canControl() && discard() }
         ))
     }
 

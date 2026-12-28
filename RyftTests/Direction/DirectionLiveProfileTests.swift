@@ -815,7 +815,8 @@ final class DirectionProfileTestRig {
     /// process and keeps what another suite left in it; a workout in progress there is listed by every later rig's
     /// log-out confirmation (D1), so tests of that confirmation ask for their own. A relaunch keeps the first rig's choice.
     init(flags: [FeatureFlag: Bool] = [:], analyticsSink: AnalyticsSink = NoopAnalyticsSink(), welcomeOpen: Bool = false,
-         provider: String = "apple", ownTrain: Bool = false, relaunching previous: DirectionProfileTestRig? = nil) {
+         provider: String = "apple", ownTrain: Bool = false, relaunching previous: DirectionProfileTestRig? = nil,
+         recordingStore: TrainStore? = nil) {
         let isolated = previous?.ownTrain ?? ownTrain
         self.ownTrain = isolated
         session = .preview(id: MockData.user.id, email: "a@example.test", provider: provider)
@@ -823,7 +824,7 @@ final class DirectionProfileTestRig {
             api = previous.api
             clock = previous.clock
             defaults = previous.defaults
-            store = previous.store
+            store = recordingStore ?? previous.store
         } else {
             guard let defaults = UserDefaults(suiteName: "ryft.test.direction.profile.\(UUID().uuidString)") else {
                 preconditionFailure("Could not create the Direction profile defaults suite")
@@ -831,7 +832,7 @@ final class DirectionProfileTestRig {
             api = MockPlatformAPI()
             clock = TestClock(now: MockData.today)
             self.defaults = defaults
-            store = TrainStore(inMemory: true)
+            store = recordingStore ?? TrainStore(inMemory: true)
         }
         client = MockAuthClient(session: session)
         auth = Self.auth(client: client, api: api, store: store, clock: clock, defaults: defaults)

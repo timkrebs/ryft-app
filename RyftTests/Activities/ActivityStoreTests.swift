@@ -600,6 +600,43 @@ struct ActivityStoreRecordingTests {
         #expect(save(pending) == nil && h.store.snapshot(id: pending)?.localRevision == 0)
     }
 
+    @Test func draftGuardsOwnerGrantAndRevisionAcrossFailedCommits() throws {
+        let disk = RefusingPersistence()
+        let clock = TestClock()
+        let store = ActivityStore(store: disk, clock: clock, account: { "account-a" })
+        let start = clock.now().addingTimeInterval(-360)
+        var pipeline = TrackPipeline(configuration: .indoor(.run, autoPause: false, pedometer: false))
+        pipeline.start(at: start)
+        let id = UUID()
+        let state = try #require(pipeline.checkpoint)
+        let first = RecordingCheckpoint(id: id, sport: .running, grant: "grant-a", time: start, gps: false, paused: false, pipeline: state)
+        let last = RecordingCheckpoint(id: id, sport: .running, grant: "grant-a", time: clock.now(), gps: false, paused: false, pipeline: state)
+        func current() -> RecordingCheckpoint? { store.interruptedRecording(owner: "account-a", grant: "grant-a") }
+        #expect(!store.checkpointRecording(first, owner: "account-b", replacing: nil))
+        #expect(store.checkpointRecording(first, owner: "account-a", replacing: nil))
+        #expect(!store.tombstone(id) && store.unconfirmed().isEmpty)
+        #expect(store.interruptedRecording(owner: "account-b", grant: "grant-a") == nil)
+        #expect(store.interruptedRecording(owner: "account-a", grant: "grant-b") == nil)
+        disk.refuses = true
+        #expect(!store.checkpointRecording(last, owner: "account-a", replacing: first))
+        #expect(!store.discardRecording(first, owner: "account-a"))
+        #expect(current() == first && !disk.context.hasChanges)
+        disk.refuses = false
+        #expect(store.checkpointRecording(last, owner: "account-a", replacing: first))
+        #expect(!store.discardRecording(first, owner: "account-a"))
+        #expect(!store.checkpointRecording(first, owner: "account-a", replacing: last))
+        _ = pipeline.finish(at: clock.now())
+        func finish() -> LocalActivitySnapshot? {
+            store.saveRecording(id: id, owner: "account-a", sport: .running, startedAt: start, endedAt: clock.now(),
+                                snapshot: pipeline.snapshot(at: clock.now()), gps: false, replacing: last)
+        }
+        disk.refuses = true
+        #expect(finish() == nil && current() == last && store.unconfirmed().isEmpty)
+        disk.refuses = false
+        #expect(finish()?.id == id && current() == nil)
+        #expect(!store.discardRecording(last, owner: "account-a") && store.unconfirmed().count == 1)
+    }
+
     @Test func refusedCommitLeavesNoPhantomRecordingAndCanRetry() {
         let disk = RefusingPersistence()
         let clock = TestClock()

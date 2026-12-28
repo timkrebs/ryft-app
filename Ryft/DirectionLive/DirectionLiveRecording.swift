@@ -13,6 +13,12 @@ final class DirectionActivityPresentation {
     @ObservationIgnored private var accessWatch: ObservationWatch?
     @ObservationIgnored private var afterManual: UUID?
 
+    func recoverIfNeeded(access: DirectionRecordingAccess, train: TrainCoordinator) {
+        guard !isPresented, minimized == nil, let saved = access.interrupted,
+              let session = DirectionLiveRecording(sport: saved.sport, access: access, restoring: saved) else { return }
+        present(session, train: train)
+    }
+
     func present(_ session: DirectionLiveRecording, train: TrainCoordinator) {
         guard !isPresented, minimized == nil, session.isCurrent else { return }
         recording = session
@@ -38,6 +44,7 @@ final class DirectionActivityPresentation {
     func minimize(_ session: DirectionLiveRecording) -> Bool {
         guard recording === session, minimized == nil, session.isCurrent, session.recorder.startedAt != nil,
               let snapshot = session.recorder.snapshot(at: .now), snapshot.state != .finished else { return false }
+        session.checkpointNow()
         minimized = session
         recording = nil
         // The cover no longer observes consent and account changes. Watch even while another sheet is above the tabs.
@@ -101,6 +108,12 @@ struct DirectionRecordingAccess {
     let env: AppEnvironment
     let account: String
     let preview: Bool
+    let grantID: String
+
+    var interrupted: RecordingCheckpoint? {
+        guard !preview, isCurrent(), env.activities.isDurable else { return nil }
+        return env.activities.interruptedRecording(owner: account, grant: grantID)
+    }
 
     init?(env: AppEnvironment, train: TrainCoordinator, onboarding: OnboardingCoordinator,
           arguments: [String] = ProcessInfo.processInfo.arguments) {
@@ -133,6 +146,7 @@ struct DirectionRecordingAccess {
         self.env = env
         self.account = account
         self.preview = preview
+        grantID = "\(withdrawal)|\(grant.policyVersion)|\(grant.grant)"
     }
 
     /// The picker has separate Start and Log intents. Strength always has its own coordinator.
@@ -148,7 +162,13 @@ struct DirectionRecordingAccess {
 @MainActor
 @Observable
 final class DirectionLiveRecording: Identifiable {
-    let id = UUID()
+    let id: UUID
+    private(set) var recovery: RecordingCheckpoint?
+    private(set) var checkpointFailed = false
+    @ObservationIgnored private var lastSaved: RecordingCheckpoint?
+    @ObservationIgnored private var timer: Task<Void, Never>?
+    var durable: Bool { store?.isDurable == true }
+    var now: Date { access.env.clock.now() }
     let sport: Sport
     let recorder: ActivityRouteRecorder
     private let access: DirectionRecordingAccess
@@ -162,8 +182,9 @@ final class DirectionLiveRecording: Identifiable {
         }
     }
 
-    init?(sport: Sport, access: DirectionRecordingAccess) {
-        guard sport != .strength, access.isCurrent() else { return nil }
+    init?(sport: Sport, access: DirectionRecordingAccess, restoring saved: RecordingCheckpoint? = nil) {
+        guard sport != .strength, access.isCurrent(), access.interrupted == saved else { return nil }
+        id = saved?.id ?? UUID()
         self.sport = sport
         self.access = access
         let env = access.env
@@ -180,6 +201,15 @@ final class DirectionLiveRecording: Identifiable {
         #else
         store = env.activities
         #endif
+        if let saved {
+            guard saved.sport == sport, recorder.restore(saved) else { return nil }
+            recovery = saved
+            lastSaved = saved
+        }
+        recorder.onRecordingChange = { [weak self] date in
+            self?.recordingChanged(at: date)
+            self?.liveActivity?.recordingChanged(at: date)
+        }
         guard env.isLive, !AppLauncher.isUnitTestHost else { return }
         location.session = self
         guard let registry = OutdoorActivityRegistry.live(in: env) else { return }
@@ -190,9 +220,71 @@ final class DirectionLiveRecording: Identifiable {
             self?.canShowLiveActivity = enabled
             if !enabled { self?.showsLiveActivity = false }
         })
-        recorder.onRecordingChange = { [weak self] date in
-            self?.liveActivity?.recordingChanged(at: date)
+    }
+
+    deinit { timer?.cancel() }
+
+    // Fixes also notify this host. Only phase changes write immediately. The timer belongs to the
+    // session, so minimizing the cover does not stop or duplicate the periodic writes.
+    private func recordingChanged(at date: Date) {
+        guard durable, isCurrent, recorder.sport == sport else { return }
+        guard recorder.snapshot(at: date)?.state != .finished else {
+            timer?.cancel()
+            timer = nil
+            return
         }
+        if recorder.paused {
+            timer?.cancel()
+            timer = nil
+            writeCheckpoint(at: date)
+        } else if timer == nil {
+            writeCheckpoint(at: date)
+            let clock = access.env.clock
+            let first = clock.uptime() + .seconds(30)
+            timer = Task { [weak self] in
+                var deadline = first
+                while !Task.isCancelled {
+                    do { try await clock.sleep(untilUptime: deadline) } catch { return }
+                    guard !Task.isCancelled, self?.isCurrent == true else { return }
+                    self?.checkpointNow()
+                    deadline = clock.uptime() + .seconds(30)
+                }
+            }
+        }
+    }
+
+    func checkpointNow() {
+        guard recovery == nil, !recorder.paused || checkpointFailed else { return }
+        writeCheckpoint(at: now)
+    }
+
+    private func writeCheckpoint(at date: Date) {
+        guard isCurrent, let store, store.isDurable, recorder.sport == sport,
+              let next = recorder.checkpoint(id: id, grant: access.grantID, at: date) else { return }
+        checkpointFailed = !store.checkpointRecording(next, owner: access.account, replacing: lastSaved)
+        if !checkpointFailed { lastSaved = next }
+    }
+
+    func resumeRecovered() {
+        guard isCurrent, let recovery, recovery.canResume(at: now), recorder.paused else { return }
+        self.recovery = nil
+        recorder.resume(at: now)
+    }
+
+    func saveRecovered() -> Bool {
+        guard isCurrent, let recovery, recovery.time <= now,
+              let partial = recorder.snapshot(at: recovery.time), partial.movingSec > 0 else { return false }
+        if partial.state != .finished { recorder.finish(at: recovery.time) }
+        guard let frozen = recorder.snapshot(at: recovery.time) else { return false }
+        return save(endedAt: recovery.time, snapshot: frozen, gps: recovery.gps)
+    }
+
+    func discard() -> Bool {
+        guard isCurrent, let store else { return false }
+        guard let lastSaved else { return true }
+        guard store.discardRecording(lastSaved, owner: access.account) else { return false }
+        self.lastSaved = nil
+        return true
     }
 
     var isCurrent: Bool {
@@ -203,12 +295,14 @@ final class DirectionLiveRecording: Identifiable {
         guard let store, isCurrent, recorder.sport == sport, let start = recorder.startedAt,
               snapshot.state == .finished, snapshot == recorder.snapshot(at: endedAt),
               store.saveRecording(id: id, owner: access.account, sport: sport, startedAt: start,
-                                  endedAt: endedAt, snapshot: snapshot, gps: gps && sport.hasGPS) != nil else { return false }
+                                  endedAt: endedAt, snapshot: snapshot, gps: gps && sport.hasGPS, replacing: lastSaved) != nil else { return false }
         if !preview { ActivityPreferences(env: access.env).noteUsed(sport) }
         return true
     }
 
     func close() {
+        timer?.cancel()
+        timer = nil
         store = nil
         recorder.onRecordingChange = nil
         liveActivity?.end()
@@ -267,13 +361,26 @@ struct DirectionRecordingHost: View {
         let current = canControl()
         ZStack {
             if current {
-                DirectionRecordingPage(recorder: session.recorder, sport: session.sport,
-                                       showsLiveActivity: session.canShowLiveActivity ? Bindable(session).showsLiveActivity : nil,
-                                       minimize: minimize == nil ? nil : minimizeRecording, canControl: canControl,
-                                       save: { end, snapshot, gps in
-                    guard presented === session else { return false }
-                    return session.save(endedAt: end, snapshot: snapshot, gps: gps)
-                }, close: close)
+                Group {
+                    if let saved = session.recovery, let snapshot = session.recorder.snapshot(at: saved.time) {
+                        DirectionRecordingRecovery(
+                            title: DirectionLiveTrain.activity(session.sport, locale: locale, changingSport: true).formattedTitle ?? session.sport.name,
+                            seconds: snapshot.movingSec, savedAt: saved.time, gps: saved.gps, now: { session.now },
+                            canResume: { saved.canResume(at: session.now) && session.recorder.paused },
+                            resume: { if canControl() { session.resumeRecovered() } },
+                            save: { complete(session.saveRecovered) }, discard: { complete(session.discard) }
+                        )
+                    } else {
+                        DirectionRecordingPage(recorder: session.recorder, sport: session.sport,
+                                               showsLiveActivity: session.canShowLiveActivity ? Bindable(session).showsLiveActivity : nil,
+                                               minimize: minimize == nil ? nil : minimizeRecording, canControl: canControl,
+                                               durable: session.durable || session.preview, checkpointFailed: session.checkpointFailed,
+                                               discard: session.discard, save: { end, snapshot, gps in
+                            guard presented === session else { return false }
+                            return session.save(endedAt: end, snapshot: snapshot, gps: gps)
+                        }, close: close)
+                    }
+                }
                 #if DEBUG
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if session.preview {
@@ -297,6 +404,12 @@ struct DirectionRecordingHost: View {
             if !valid { close() }
         }
         .onDisappear { if !transferred { session.close() } }
+    }
+
+    private func complete(_ action: () -> Bool) -> Bool {
+        guard canControl(), action() else { return false }
+        close()
+        return true
     }
 
     private func canControl() -> Bool {

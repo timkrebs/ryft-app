@@ -65,6 +65,7 @@ private struct DirectionLiveShell: View {
     @State private var trainRetry = 0
     @State private var todayTrainLoadMounted = false
     @State private var activity = DirectionActivityPresentation()
+    @Environment(\.scenePhase) private var recordingScene
     private var recordingMotion = DirectionInteractionMotion()
     @State private var checkInHistory: [RecoveryCheckin] = []
     @State private var refresh = DirectionLiveRefresh()
@@ -331,7 +332,15 @@ private struct DirectionLiveShell: View {
         let reviewed = hosted.modifier(DirectionLiveFirstReview(trail: trail?.model, firstName: profileInput.data.firstName,
                                                                  today: showsToday && !state.showsProfile, hasTracker: hasTracker,
                                                                  checkSource: { showProfile(true) }))
+        let canRecover = recordingAccess != nil && !activity.isPresented && activity.minimized == nil
+            && sheet == nil && !(showsWhatsNew && profileInput.releaseNotes != nil)
         return appPresentations(reviewed)
+            .onChange(of: canRecover, initial: true) { _, available in
+                if available, let recordingAccess { activity.recoverIfNeeded(access: recordingAccess, train: train) }
+            }
+            .onChange(of: recordingScene) { _, phase in
+                if phase == .background { (activity.recording ?? activity.minimized)?.checkpointNow() }
+            }
             #if DEBUG
             .environment(\.companionSample, owner.demo && ProcessInfo.processInfo.arguments.contains("-RyftCompanions") ? $demoCompanion : nil)
             .preference(key: TrainingDemoChoice.self, value: owner.demo && ProcessInfo.processInfo.arguments.contains("-RyftCompanions")
