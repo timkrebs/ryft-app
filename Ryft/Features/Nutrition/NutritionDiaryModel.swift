@@ -324,6 +324,7 @@ final class NutritionDiaryModel {
     private(set) var savedGoals: SavedGoals?
     @ObservationIgnored private var readID = UUID()
     @ObservationIgnored private var days = NutritionReadCache<String, DayRead>(lifetime: 120, capacity: 7)
+    @ObservationIgnored private var barcodes = NutritionReadCache<NutritionBarcodeQuery, NutritionBarcodeResult>(lifetime: 120, capacity: 24)
     @ObservationIgnored private var searches = NutritionReadCache<NutritionFoodSearch, NutritionFoodSearchPage>(lifetime: 120, capacity: 24)
     private struct FoodDetailKey: Hashable {
         let id: UUID
@@ -533,6 +534,20 @@ final class NutritionDiaryModel {
         nextOffset = read.firstPage.nextOffset
     }
 
+    /// Short-lived, in this diary only. An unknown or ambiguous code always gets a fresh lookup.
+    func barcode(_ query: NutritionBarcodeQuery) async throws -> NutritionBarcodeResult {
+        try needsCurrentAccount()
+        guard online, let api else { throw NutritionInputError.offline }
+        if let cached = barcodes.value(for: query, at: now) { return cached }
+        let generation = catalogGeneration
+        let result = try await api.lookupNutritionBarcode(query)
+        try needsCurrentAccount()
+        if generation == catalogGeneration, result.matches.count == 1, !result.conflicted, !result.truncated {
+            barcodes.insert(result, for: query, at: now)
+        }
+        return result
+    }
+
     func searchFoods(_ query: NutritionFoodSearch) async throws -> NutritionFoodSearchPage {
         try needsCurrentAccount()
         guard online, let api else { throw NutritionInputError.offline }
@@ -565,6 +580,7 @@ final class NutritionDiaryModel {
     func catalogUsageChanged() {
         guard hasCurrentAccount else { return }
         catalogGeneration += 1
+        barcodes.clear()
         searches.clear()
         foods.clear()
     }

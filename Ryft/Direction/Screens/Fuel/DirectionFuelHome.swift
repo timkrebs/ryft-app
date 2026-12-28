@@ -7,7 +7,7 @@ struct DirectionFuelHome: View {
     }
 
     private enum Sheet: String, Identifiable {
-        case calendar, balance, macros, entry
+        case calendar, balance, entry
         var id: String { rawValue }
     }
 
@@ -29,7 +29,6 @@ struct DirectionFuelHome: View {
 
     private var reduceMotion: Bool { motion.paused }
     private var wideText: Bool { size >= .xxLarge }
-    private var pair: AnyLayout { wideText ? AnyLayout(VStackLayout(spacing: 9)) : AnyLayout(HStackLayout(alignment: .top, spacing: 9)) }
     private var canEnter: Bool { data.state == .ready && visible && !covered }
     private var waterAction: (() -> Void)? { data.canLogWater ? actions.water : nil }
     private var glassAction: (() -> Void)? { data.canLogWater ? actions.glass : nil }
@@ -70,8 +69,8 @@ struct DirectionFuelHome: View {
                 switch destination {
                 case .calendar:
                     FuelCalendar(data: data) { date in finish { actions.day?(date) } }
-                case .balance, .macros:
-                    FuelBalanceSheet(data: data, actions: actions, macrosFirst: destination == .macros, finish: finish)
+                case .balance:
+                    FuelBalanceSheet(data: data, actions: actions, macrosFirst: false, finish: finish)
                 case .entry:
                     FuelSheet(title: "fuel_home_entry") { entryChoices }
                 }
@@ -137,37 +136,83 @@ struct DirectionFuelHome: View {
 
     private var contents: some View {
         VStack(spacing: 9) {
-            panorama.fuelGroup(0, visible: entered, reduceMotion: reduceMotion)
-            pair {
-                if data.diary {
-                    FuelMetric(amount: data.energy, water: false, visible: entered, action: { sheet = .balance })
-                        .fuelGroup(1, visible: entered, reduceMotion: reduceMotion)
-                }
-                if let water = data.water {
-                    FuelMetric(amount: water, water: true, visible: entered, action: waterAction)
-                        .fuelGroup(2, visible: entered, reduceMotion: reduceMotion)
-                }
+            if data.diary {
+                calories.fuelGroup(0, visible: entered, reduceMotion: reduceMotion)
+                shortcuts.fuelGroup(1, visible: entered, reduceMotion: reduceMotion)
+                diary.fuelGroup(2, visible: entered, reduceMotion: reduceMotion)
+            } else {
+                panorama.fuelGroup(0, visible: entered, reduceMotion: reduceMotion)
             }
-            .id(data.calendar.startOfDay(for: data.day))
+            if let water = data.water {
+                FuelMetric(amount: water, water: true, visible: entered, action: waterAction)
+                    .fuelGroup(3, visible: entered, reduceMotion: reduceMotion)
+                if data.diary, let glassAction { heroAction("fuel_home_glass", .drop, glassAction) }
+            }
             if let guide = data.waterGuide, !guide.isEmpty {
                 Text(String(guide)).directionText(.captionMedium).foregroundStyle(DirectionColor.muted)
             }
-            if data.diary {
-                FuelMacros(data: data, visible: entered, action: { sheet = .macros })
-                    .id(data.calendar.startOfDay(for: data.day)).fuelGroup(3, visible: entered, reduceMotion: reduceMotion)
-                shortcuts.fuelGroup(4, visible: entered, reduceMotion: reduceMotion)
-                Grid(horizontalSpacing: 9, verticalSpacing: 9) {
-                    ForEach(0..<(wideText ? data.slots.count : (data.slots.count + 1) / 2), id: \.self) { row in
-                        GridRow {
-                            let index = row * (wideText ? 1 : 2)
-                            meal(index)
-                            if !wideText && index + 1 < data.slots.count { meal(index + 1) }
+        }
+        .id(data.calendar.startOfDay(for: data.day))
+    }
+
+    private var calories: some View {
+        let amount = data.energy
+        let format = FuelFormat(locale: locale)
+        return FuelTile(action: { sheet = .balance }) {
+            DirectionCard {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("fuel_home_eaten", tableName: "Direction").directionText(.bodyMStrong)
+                            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                Text(String(format.number(amount.actual))).directionText(.scoreM)
+                                    .monospacedDigit().fuelNumber(amount.actual, reduceMotion: reduceMotion)
+                                Text("fuel_home_kcal", tableName: "Direction").directionText(.labelStrong)
+                            }
                         }
+                        .padding(DirectionSpacing.cardPadding)
+                        Spacer(minLength: 0)
                     }
+                    .frame(minHeight: 132, alignment: .top)
+                    .background { if size <= .large { FuelOrchard(paused: sheet != nil, sunUp: entered) } }
+                    .background(DirectionColor.fuelSky[0])
+                    progress
                 }
-                .id(data.calendar.startOfDay(for: data.day))
             }
         }
+        .accessibilityIdentifier("fuel.energy")
+    }
+
+    private var progress: some View {
+        let amount = data.energy
+        let format = FuelFormat(locale: locale)
+        let layout = wideText ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+        return VStack(spacing: 8) {
+            if let fraction = amount.fraction {
+                Capsule().fill(DirectionColor.cloud)
+                    .overlay {
+                        Capsule().fill(DirectionColor.carbon)
+                            .scaleEffect(x: fraction, anchor: .leading)
+                            .animation(reduceMotion ? nil : DirectionMotion.Nutrition.update, value: fraction)
+                    }
+                    .frame(height: 8).accessibilityHidden(true)
+            }
+            layout {
+                if amount.goal != nil {
+                    Text(String(DirectionDetailFormat.text("fuel_home_target", locale: locale, format.number(amount.goal))))
+                        .directionText(.captionMedium).foregroundStyle(DirectionColor.muted)
+                } else {
+                    Text("fuel_home_goals", tableName: "Direction").directionText(.bodyMStrong)
+                }
+                if !wideText { Spacer(minLength: 0) }
+                if let delta = amount.remaining {
+                    let key = delta == 0 ? "fuel_home_reached" : delta > 0 ? "fuel_home_remaining" : "fuel_home_above"
+                    Text(String(DirectionDetailFormat.text(key, locale: locale, format.energy(amount))))
+                        .directionText(.captionStrong)
+                }
+                if !wideText { DirectionIconView(.right, size: 14).accessibilityHidden(true) }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }.padding(DirectionSpacing.cardPadding)
     }
 
     private var hint: LocalizedStringKey {
@@ -234,23 +279,27 @@ struct DirectionFuelHome: View {
     }
 
     private var shortcuts: some View {
-        let layout = size > .large ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
+        let layout = wideText ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         return layout {
-            if let scan = actions.scan { shortcut("fuel_home_scan", .scan, scan) }
-            if let search = actions.search { shortcut("fuel_home_search", .search) { search(nil) } }
-            if canChoose { shortcut("fuel_home_entry", .plus) { sheet = .entry } }
+            if let search = actions.search { shortcut("fuel_diary_search", .search, "search") { search(nil) } }
+            if let barcode = actions.barcode { shortcut("fuel_diary_barcode", .scan, "barcode", barcode) }
+            if let manual = actions.manual { shortcut("fuel_diary_manual", .plus, "manual", manual) }
+            if let scan = actions.scan { shortcut("fuel_diary_photo", .sparkle, "photo", scan) }
         }
     }
 
-    private func shortcut(_ title: LocalizedStringKey, _ icon: DirectionIcon, _ action: @escaping () -> Void) -> some View {
+    private func shortcut(_ title: LocalizedStringKey, _ icon: DirectionIcon, _ id: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 5) {
-                DirectionIconView(icon, size: 18).accessibilityHidden(true)
-                Text(title, tableName: "Direction").directionText(.labelStrong).fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 6) {
+                DirectionIconView(icon, size: DirectionControlMetrics.tabIcon).accessibilityHidden(true)
+                Text(title, tableName: "Direction").directionText(.captionMedium).fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(DirectionColor.pure, in: Capsule())
-        }.buttonStyle(.plain)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: DirectionFuelMetrics.shortcutHeight)
+            .background(icon == .sparkle ? DirectionColor.volt : DirectionColor.pure, in: RoundedRectangle(cornerRadius: DirectionRadius.banner))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("fuel.add." + id)
     }
 
     @ViewBuilder private var entryChoices: some View {
@@ -269,39 +318,52 @@ struct DirectionFuelHome: View {
         if let waterAction { DirectionPrimaryButton("fuel_home_add_water") { finish(waterAction) } }
     }
 
-    private func meal(_ index: Int) -> some View {
-        let slot = data.slots[index]
+    private var diary: some View {
+        DirectionCard {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("meals", tableName: "Direction").directionText(.cardTitle).padding(.bottom, 6)
+                ForEach(data.slots, id: \.self) { slot in
+                    if slot != data.slots.first { Divider().padding(.leading, DirectionFuelMetrics.mealIconSlot) }
+                    meal(slot)
+                }
+            }
+            .padding(.horizontal, DirectionSpacing.cardPadding).padding(.vertical, 12)
+        }
+    }
+
+    private func meal(_ slot: FuelSlot) -> some View {
         let summary = data.meals[slot]
         let filled = (summary?.count ?? 0) > 0
         let action: (() -> Void)? = filled ? actions.meal.map { open in { open(slot) } } : actions.search.map { search in { search(slot) } }
         return FuelTile(action: action) {
-            DirectionCard(radius: 23) {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack {
-                        FuelMealArt(slot: slot)
-                        Spacer(minLength: 4)
-                        if action != nil {
-                            if filled { DirectionIconView(.right, size: 14).accessibilityHidden(true) }
-                            else { DirectionIconView(.plus).frame(width: 29, height: 29).background(DirectionColor.volt, in: Circle()).accessibilityHidden(true) }
-                        }
-                    }.padding(.bottom, 2)
-                    Text(slot.title, tableName: "Direction").directionText(.cardTitle)
-                    Group {
+            HStack(spacing: 10) {
+                DirectionIconView(slot == .lunch || slot == .dinner ? .fork : .bowl).accessibilityHidden(true)
+                let layout = wideText ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+                layout {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(slot.title, tableName: "Direction").directionText(.bodyMStrong)
                         if let summary, filled {
-                            Text(String(FuelFormat(locale: locale).count(summary)))
-                                .fuelNumber(summary, reduceMotion: reduceMotion)
+                            Text(String(summary.foods.isEmpty ? FuelFormat(locale: locale).count(summary) : summary.foods.joined(separator: ", ")))
+                                .directionText(.small).foregroundStyle(DirectionColor.muted).lineLimit(wideText ? nil : 2)
                         } else {
                             Text(action == nil ? "fuel_home_empty" : "fuel_home_log", tableName: "Direction")
+                                .directionText(.small).foregroundStyle(DirectionColor.muted)
                         }
                     }
-                    .directionText(.captionMedium).foregroundStyle(DirectionColor.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if filled, let kcal = summary?.kcal {
+                        DirectionJournalBadge(DirectionDetailFormat.text("energy_kcal", locale: locale, FuelFormat(locale: locale).number(kcal)),
+                                              energyMinWidth: 64)
+                            .fixedSize(horizontal: !wideText, vertical: true)
+                    }
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.vertical, 9).padding(.horizontal, 14)
+                if action != nil {
+                    DirectionIconView(filled ? .right : .plus, size: 16).accessibilityHidden(true)
+                }
             }
+            .padding(.vertical, 6).frame(minHeight: DirectionHeight.listRow)
         }
         .fuelConfirmation(summary, color: DirectionColor.fuelGreen, reduceMotion: reduceMotion)
-        .fuelGroup(index + 5, visible: entered, reduceMotion: reduceMotion)
         .accessibilityIdentifier("fuel.meal." + slot.rawValue)
     }
 }
@@ -313,14 +375,16 @@ extension FuelHomeData {
                      energy: FuelAmount(value: 1420, target: 2200), protein: FuelAmount(value: 92, target: 140),
                      carbs: FuelAmount(value: 155, target: 230), fat: FuelAmount(value: 48, target: 80),
                      water: FuelAmount(value: 1250, target: 2000),
-                     meals: [.breakfast: .init(count: 1, kcal: 460), .lunch: .init(count: 1, kcal: 710), .snack: .init(count: 1, kcal: 250)])
+                     meals: [.breakfast: .init(count: 1, kcal: 460, foods: ["Skyr", "Müsli"]),
+                             .lunch: .init(count: 1, kcal: 710, foods: ["Reis", "Brokkoli", "Tofu"]),
+                             .snack: .init(count: 1, kcal: 250, foods: ["Apfel", "Mandeln"])])
     }
 }
 
 #Preview {
     ScrollView {
         DirectionFuelHome(data: .orchardPreview,
-                          actions: FuelHomeActions(day: { _ in }, search: { _ in }, scan: {}, meal: { _ in }, water: {}, glass: {}))
+                          actions: FuelHomeActions(day: { _ in }, search: { _ in }, manual: {}, barcode: {}, scan: {}, meal: { _ in }, water: {}, glass: {}))
             .padding(.horizontal, 14)
     }
     .background(DirectionColor.cloud)

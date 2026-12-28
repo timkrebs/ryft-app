@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum FuelEntryPoint: Equatable {
-    case scan, barcode, search, entry, water, balance, score, quality
+    case manual, scan, barcode, search, entry, water, balance, score, quality
 }
 
 struct DirectionFuelAccess {

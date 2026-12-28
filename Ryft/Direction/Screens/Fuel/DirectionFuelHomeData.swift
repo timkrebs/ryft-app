@@ -17,6 +17,7 @@ enum FuelSlot: String, CaseIterable {
 struct FuelMealSummary: Equatable {
     var count: Int
     var kcal: Double?
+    var foods: [String] = []
 }
 
 struct FuelAmount: Equatable {
@@ -70,6 +71,8 @@ struct FuelHomeActions {
     var day: ((Date) -> Void)?
     var retry: (() -> Void)?
     var search: ((FuelSlot?) -> Void)?
+    var manual: (() -> Void)?
+    var barcode: (() -> Void)?
     var scan: (() -> Void)?
     var meal: ((FuelSlot) -> Void)?
     var water: (() -> Void)?

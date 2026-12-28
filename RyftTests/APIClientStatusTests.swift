@@ -603,6 +603,34 @@ struct APIClientStatusTests {
     }
 
     @MainActor
+    @Test func nutritionBarcodeCacheIsMarketScopedAndSkipsMisses() async throws {
+        let miss = NutritionCatalogFixtures.barcodeMiss
+        let hit = miss.replacingOccurrences(of: "[]", with: """
+        [{"id":"a7e40c6e-bfb4-47eb-ad64-aea61136db03","name":"Skyr","brand":"","type":"branded","quality":"source_reported"}]
+        """)
+        StubURLProtocol.script([miss, hit, hit, hit, hit].map { .init(status: 200, body: Data($0.utf8)) })
+        let clock = TestClock()
+        let env = AppEnvironment.test(clock: clock, flags: [.nutritionDiaryEnabled: true])
+        let account = try #require(env.auth.accountID)
+        let model = NutritionDiaryModel(env: env, api: client(), account: account, timezone: "Europe/Berlin")
+        let query = NutritionBarcodeQuery(barcode: "012345678905", market: "DE")
+        let missing = try await model.barcode(query)
+        #expect(missing.matches.isEmpty)
+        let match = try await model.barcode(query)
+        #expect(match.matches.first?.name == "Skyr")
+        _ = try await model.barcode(query)
+        #expect(StubURLProtocol.requests.count == 2)
+        _ = try await model.barcode(.init(barcode: query.barcode, market: "AT"))
+        #expect(StubURLProtocol.requests.count == 3)
+        clock.advance(by: .seconds(121))
+        _ = try await model.barcode(query)
+        #expect(StubURLProtocol.requests.count == 4)
+        model.catalogUsageChanged()
+        _ = try await model.barcode(query)
+        #expect(StubURLProtocol.requests.count == 5)
+    }
+
+    @MainActor
     @Test func nutritionReusesFreshReadsAndReloadsAfterInvalidation() async throws {
         let daily = NutritionDiaryFixtures.daily.trimmingCharacters(in: .whitespacesAndNewlines)
         let combined = daily.dropLast() + #","meals":[],"next_offset":null}"#

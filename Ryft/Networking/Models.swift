@@ -3859,7 +3859,7 @@ struct NutritionFoodSearchPage: Decodable, Equatable {
     let nextOffset: Int?
 }
 
-struct NutritionBarcodeQuery: Encodable, Equatable {
+struct NutritionBarcodeQuery: Encodable, Hashable {
     let barcode: String
     var market: String?
 }
