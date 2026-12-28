@@ -63,6 +63,8 @@ private struct DirectionLiveShell: View {
     @State private var workoutExport = DirectionLiveWorkoutExport()
     @State private var trainReads = DirectionLiveTrainReads()
     @State private var trainRetry = 0
+    // DirectionLiveShell is keyed by AccountBinding. Read persisted favorites on first presentation.
+    @State private var favoriteSports: [Sport]?
     @State private var todayTrainLoadMounted = false
     @State private var activity = DirectionActivityPresentation()
     private var recordingMotion = DirectionInteractionMotion()
@@ -153,8 +155,6 @@ private struct DirectionLiveShell: View {
         let recordingAccess = trainAdapter.isCurrent ? DirectionRecordingAccess(env: env, train: train, onboarding: screens.onboarding) : nil
         let recordingPill = activity.pill(locale: locale)
         let picker = trainPages(trainAdapter, recordingAccess: recordingAccess, recordingPill: recordingPill)
-        var startInput = workoutStart
-        startInput.liveSports = recordingAccess != nil
         let pending: Set<DirectionLoadingScreen> = picker.status == .loading ? [.train, .trainLoad] : []
         let loading = DirectionLoading(run: 0, pending: pending, animatesPlaceholders: !pending.isEmpty, repeatsShimmer: true)
         var comingSoon: Set<DirectionComingSoonArea> = [.fuel, .nutrition, .plus]
@@ -173,6 +173,9 @@ private struct DirectionLiveShell: View {
         if age?.visibility != .available { comingSoon.insert(.ryftAge) }
         // Quick Add's Add activity opens the picker to log; with `activities.manual` off it has no sport to offer (beta, D433).
         if !(screens.myDay.isEnabled && screens.myDay.addsManually) { comingSoon.insert(.activities) }
+        if picker.resume == nil, !env.flags.isOn(.trainEnabled), recordingAccess == nil {
+            comingSoon.insert(.workoutStart)
+        }
         let navigationRevision = screens.router.navigationRevision
         // Fuel without an app tab of its own shows over `selectedTab == .today`: Today's own reads and overlays wait.
         let onFuel = fuelNavigationRevision == navigationRevision
@@ -193,7 +196,7 @@ private struct DirectionLiveShell: View {
                                       }, set: select),
                                       profile: Binding(get: { state.showsProfile || state.selectedTab == .profile }, set: showProfile),
                                       actions: actions, liveProfile: profileInput, measurements: measurements, train: picker,
-                                      workoutStart: env.flags.isOn(.trainEnabled) && activity.minimized == nil ? startInput : nil,
+                                      workoutStart: env.flags.isOn(.trainEnabled) && activity.minimized == nil ? workoutStart : nil,
                                       runningWorkout: runningWorkout)
         let refreshPage = refreshAction(owner: owner, reads: reads, trainAdapter: trainAdapter)
         // The banner's retry is a tap, not a pull: no spinner stands in for its "Updating", so the banner keeps it.
@@ -430,8 +433,17 @@ private struct DirectionLiveShell: View {
             let canLog = screens.myDay.isEnabled && screens.myDay.canAdd(on: adapter.reads.day)
             let sports = DirectionRecordingAccess.sports(log: log, manual: canLog, strength: env.flags.isOn(.trainEnabled),
                                                          recording: recordingAccess != nil)
-            return DirectionLiveTrain.catalog(recents: ActivityPreferences(env: env).recentSports, query: query, filter: filter,
-                                              locale: locale, sports: sports)
+            let preferences = ActivityPreferences(env: env)
+            let favorites = favoriteSports ?? preferences.favoriteSports
+            var data = DirectionLiveTrain.catalog(recents: preferences.recentSports, query: query, filter: filter,
+                                                  locale: locale, sports: sports, purpose: log ? .log(favorites) : .start(favorites))
+            data.setFavorite = { id, selected in
+                guard adapter.isCurrent, preferences.account == env.activities.account,
+                      let sport = Sport(rawValue: id), sports.contains(sport) else { return }
+                preferences.setFavorite(sport, selected: selected)
+                favoriteSports = preferences.favoriteSports
+            }
+            return data
         }, choose: { id, log in
             guard adapter.isCurrent, !activity.isPresented, let sport = Sport(rawValue: id) else { return }
             if !log, let current = activity.minimized {
@@ -454,7 +466,7 @@ private struct DirectionLiveShell: View {
                 train.refreshActive()
                 guard let session = DirectionLiveRecording(sport: sport, access: recordingAccess) else { return }
                 withTransaction(\.disablesAnimations, recordingMotion.reduceMotion) { activity.present(session, train: train) }
-            } else if screens.myDay.isEnabled, screens.myDay.canAdd(on: adapter.reads.day) {
+            } else if log, screens.myDay.isEnabled, screens.myDay.canAdd(on: adapter.reads.day) {
                 let model = screens.myDay.addActivityModel(on: adapter.reads.day)
                 model.sport = sport
                 let slot = activity

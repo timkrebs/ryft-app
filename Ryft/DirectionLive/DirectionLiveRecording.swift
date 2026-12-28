@@ -137,7 +137,6 @@ struct DirectionRecordingAccess {
     static func sports(log: Bool, manual: Bool, strength: Bool, recording: Bool) -> [Sport] {
         if log { return manual ? Sport.allCases : [] }
         if recording { return Sport.allCases.filter { $0 != .strength || strength } }
-        if manual { return Sport.allCases }
         return strength ? [.strength] : []
     }
 }

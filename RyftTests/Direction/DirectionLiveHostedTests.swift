@@ -349,6 +349,19 @@ struct DirectionLiveHostedTests {
         }
     }
 
+    @Test func manualOnlyQuickAddOffersLoggingWithoutAnEmptyWorkoutPicker() async throws {
+        let rig = Rig(extraFlags: [.trainEnabled: false, .activitiesRecording: false, .todayMyDay: true, .activitiesManual: true])
+        try await rig.withWindow(DirectionLiveTabs().directionPresented()) { window in
+            try await tapLive("direction.quick-add", in: window)
+            try await window.wait("Quick Add offers manual logging") { Self.liveNode("direction.quick.activity", in: window) != nil }
+            #expect(Self.liveNode("direction.quick.start", in: window) == nil)
+            try await tapLive("direction.quick.activity", in: window)
+            try await tapLive("direction.activity.running", in: window)
+            try await window.wait("Add activity opens") { Self.liveNode("addActivity.sport", in: window) != nil }
+            #expect(rig.train.live == nil)
+        }
+    }
+
     @Test(arguments: [false, true])
     func quickAddShowsActivityOnlyWhenManualLoggingIsOn(manual: Bool) async throws {
         let rig = Rig(extraFlags: [.trainEnabled: true, .todayMyDay: true, .activitiesManual: manual])

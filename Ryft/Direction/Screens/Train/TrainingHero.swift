@@ -27,6 +27,7 @@ struct TrainingHero: View {
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.directionOpen) private var open
     @Environment(\.trainingCompanion) private var companion
+    @Environment(\.directionComingSoon) private var comingSoon
     let data: DirectionTrainData
     let running: Bool
 
@@ -54,7 +55,7 @@ struct TrainingHero: View {
             .padding(14)
             .background(size >= .xLarge ? DirectionColor.nightDuration.opacity(0.94) : .clear)
             Spacer(minLength: size.isAccessibilitySize && companion != nil ? 128 : 0)
-            start.padding([.leading, .bottom], 12)
+            if running || !comingSoon.contains(.workoutStart) { start.padding([.leading, .bottom], 12) }
         }
         .frame(minHeight: 178, alignment: .leading)
         .foregroundStyle(DirectionColor.carbon)

@@ -11,6 +11,21 @@ struct ActivityPreferencesTests {
         ActivityPreferences(defaults: defaults, account: account)
     }
 
+    @Test func favoritesAreOrderedAccountScopedAndIndependentOfRecents() {
+        let first = prefs()
+        first.noteUsed(.walking)
+        first.setFavorite(.running, selected: true)
+        first.setFavorite(.rowing, selected: true)
+        first.setFavorite(.running, selected: true)
+        #expect(prefs().favoriteSports == [.rowing, .running])
+        #expect(prefs("account-b").favoriteSports.isEmpty)
+        #expect(first.recentSports == [.walking])
+        first.setFavorite(.running, selected: false)
+        #expect(prefs().favoriteSports == [.rowing])
+        ActivityPreferences.wipe(defaults: defaults)
+        #expect(first.favoriteSports.isEmpty)
+    }
+
     @Test func theRouteDefaultIsUnsetUntilChosen() {
         #expect(prefs().recordsRouteByDefault == nil)
         prefs().setRecordsRouteByDefault(false)
@@ -48,6 +63,7 @@ struct ActivityPreferencesTests {
     @Test func signedOutReadsTheDefaultsAndWritesNothing() {
         let p = prefs(nil)
         p.setRecordsRouteByDefault(true)
+        p.setFavorite(.yoga, selected: true)
         p.noteUsed(.yoga)
         p.setAutoPause(false, for: .running)
         #expect(p.recordsRouteByDefault == nil && p.recentSports.isEmpty && p.autoPause(for: .running))

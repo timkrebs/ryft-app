@@ -4,6 +4,7 @@ enum DirectionComingSoonArea: String {
     case fuel, nutrition, plus, ryftAge, garmin
     /// Logging an activity after the fact (Quick Add's Add activity) while the live app can't log one.
     case activities
+    case workoutStart
 }
 
 extension EnvironmentValues {
