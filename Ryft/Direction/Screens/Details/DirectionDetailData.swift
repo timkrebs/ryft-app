@@ -78,13 +78,22 @@ struct DirectionSleepDetailData {
     let hrvMetric: String?
     let hrvDelta: Int?
     let respiratoryRate: Double?
+    let oxygenPercent: Int?
+    let sleepSource: String?
+    let directSleep: Bool?
+    let provisional: Bool
     let debtMinutes: Int?
     let debtChange: Int?
     let comparisonDays: Int
 
     init(day: Date, night: DirectionNightData, stages: [DirectionStageShare], inBedMinutes: Int? = nil,
          efficiency: Int?, efficiencyChange: Int?, hrv: Int?,
-         hrvDelta: Int?, hrvMetric: String? = nil, respiratoryRate: Double?, debtMinutes: Int?, debtChange: Int?, comparisonDays: Int) {
+         hrvDelta: Int?, hrvMetric: String? = nil, respiratoryRate: Double?, debtMinutes: Int?, debtChange: Int?, comparisonDays: Int,
+         oxygenPercent: Int? = nil, sleepSource: String? = nil, directSleep: Bool? = nil, provisional: Bool = false) {
+        self.sleepSource = sleepSource
+        self.directSleep = directSleep
+        self.provisional = provisional
+        self.oxygenPercent = oxygenPercent
         self.day = day
         self.night = night
         self.stages = stages

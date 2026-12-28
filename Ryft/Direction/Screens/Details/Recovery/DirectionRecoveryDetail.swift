@@ -136,7 +136,7 @@ struct DirectionRecoveryDetail: View {
                                       value: sleepValue ?? (minutes == nil ? missing : nil), link: true)
                         .directionRoute(.sleepDetail, id: "direction.recovery.sleep")
                     Divider()
-                    let rate = data.respiratoryRate.map { format.decimal($0, locale: locale) + " " + format.text("per_minute", locale: locale) }
+                    let rate = data.respiratoryRate.map { format.breathingRate($0, locale: locale) }
                     DirectionScoreRow(icon: .wind, title: format.text("resp_rate", locale: locale),
                                       note: data.respiratoryStable ? format.text("usual_range_within", locale: locale) : nil,
                                       value: rate ?? missing)

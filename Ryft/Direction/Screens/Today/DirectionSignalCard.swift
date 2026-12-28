@@ -55,6 +55,9 @@ struct DirectionSignalCard: View {
                 let fullName = focus.metric == .hrv && !typeSize.isAccessibilitySize
                 Text(fullName ? "focus_hrv_name" : focus.metric.measurementTitle, tableName: "Direction")
                     .directionText(.bodyMMedium)
+                if let method = focus.hrvMetric, focus.reading.value != nil {
+                    Text(String(method)).directionText(.captionMedium)
+                }
             } else {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .firstTextBaseline, spacing: Metrics.titleGap) {
@@ -179,7 +182,7 @@ struct DirectionSignalCard: View {
         let title = focus.metric == .rhr ? "resting_heart_rate" : focus.metric.rawValue
         var parts = [Format.text("my_focus", locale: locale), Format.text(title, locale: locale)]
         if let value = focus.reading.value {
-            parts.append([value, focus.reading.unit].compactMap { $0 }.joined(separator: " "))
+            parts.append([value, focus.reading.unit, focus.hrvMetric].compactMap { $0 }.joined(separator: " "))
             switch focus.metric {
             case .hrv, .rhr:
                 if focus.pulseCarried {

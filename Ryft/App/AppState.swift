@@ -76,6 +76,8 @@ final class AppState {
             if syncStatus?.effectiveFreshness(now: now) != .current
                 || oldValue?.effectiveFreshness(now: now) != .current
                 || oldValue?.lastSyncAt != syncStatus?.lastSyncAt
+                // A direct receipt can change without advancing Apple Health's upload timestamp.
+                || oldValue?.sources != syncStatus?.sources
                 || oldValue?.today != syncStatus?.today
                 || oldValue?.gate != syncStatus?.gate {
                 syncStatusRevision += 1

@@ -22,6 +22,10 @@ enum DirectionDetailFormat {
         value.formatted(.number.served(digits: 1).locale(locale)).replacingOccurrences(of: "-", with: "−")
     }
 
+    static func breathingRate(_ value: Double, locale: Locale) -> String {
+        decimal(value, locale: locale) + " " + text("per_minute", locale: locale)
+    }
+
     static func signed(_ value: Int, locale: Locale) -> String {
         let style = IntegerFormatStyle<Int>(locale: locale).sign(strategy: .always(includingZero: false))
         return value.formatted(style).replacingOccurrences(of: "-", with: "−")

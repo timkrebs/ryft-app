@@ -225,7 +225,7 @@ private struct DirectionLiveShell: View {
                 ? TodayAgenda(source: trainAdapter.activitySource, canAdd: screens.myDay.isEnabled && screens.myDay.canAdd(on: reads.day)) : nil)
             .modifier(DirectionLiveTodayFood(summary: reads.canRead && owner.isCurrent(in: env)
                 ? TodaySummary(steps: trainAdapter.isCurrent ? picker.data.steps : nil, reference: picker.data.stepGoal,
-                               health: health, respiration: reads.todayRespiration) : nil,
+                               health: health) : nil,
                 enabled: fuelAvailable, zone: diaryZone))
             .environment(\.directionFuelAccess, fuelAccess)
             #if DEBUG

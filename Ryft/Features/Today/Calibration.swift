@@ -185,6 +185,29 @@ struct CalibrationProgress: Equatable, Sendable {
 
 // Here, not in Models.swift (the contract keeper's): what Today reads from the row's reason and counts.
 extension DailyScore {
+    var validHRV: Double? {
+        guard let hrvMs, hrvMs.isFinite, hrvMs > 0 else { return nil }
+        return hrvMs
+    }
+
+    /// The pre-coverage contract used SDNN. With coverage, only the explicit method is comparable.
+    var hrvMethod: HRVMetric? {
+        guard validHRV != nil else { return nil }
+        return coverage == nil ? .sdnn : coverage?.hrvMetric
+    }
+
+    /// Oldest first, preserving gaps. If the newest reading has no known method it stands
+    /// alone on its own date, including when today's score is still missing.
+    static func hrvHistory(_ rows: [DailyScore?]) -> (values: [Double?], method: HRVMetric?) {
+        let latest = rows.lastIndex { $0?.validHRV != nil }
+        let method = latest.flatMap { rows[$0]?.hrvMethod }
+        let values = rows.indices.map { index -> Double? in
+            guard index == latest || (method != nil && rows[index]?.hrvMethod == method) else { return nil }
+            return rows[index]?.validHRV
+        }
+        return (values, method)
+    }
+
     /// More nights end the calibration: not for `no_hrv` / `no_rhr`, where the window has no such signal at all.
     var waitingEndsCalibration: Bool { calibratingReason != .noHrv && calibratingReason != .noRhr }
 

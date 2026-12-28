@@ -83,6 +83,15 @@ profile request below. The app does not infer a level from health records.
 
 ## Garmin coverage and scoring provenance (remaining gaps, 2026-12-27)
 
+On 2026-12-28, platform main (96dd43b3, #498) added disabled optional
+sleep series. A processed sleep delivery cannot verify oxygen or breathing.
+Please confirm a per-wake-day read for presence, origin and actual use of
+each signal, including after correction or recompute. UserSource.kinds is
+source-level only. API.md describes samples_7d but the current UserSource
+implementation omits it. Please reconcile this before promising counts.
+Confirm the completion signal for a requested recompute range. A queued
+request and timestamps for today cannot prove all older days are finished.
+
 D468 step 3b exposes receipt and processing in GET /v1/me/connections.
 Please reconcile API.md's scoring wording with store/deliveries.go. The retained
 processed inbox rows behind applied and last_applied_at do not establish which
@@ -92,9 +101,10 @@ The app reads the latest state per advertised kind and the last use across
 the connection. Neither timestamp identifies a particular night or proves
 which source won that night's score. The sync header still follows /me/sync.
 
-- For the two earlier parse failures, please verify the owner-only replay
-  and scoring effect using the D468 operations runbook before 30 Dec 06:00 UTC.
-  Return counts only. No account IDs, raw payloads or health values in issues.
+- The head architect confirmed the earlier parse failures were replayed on
+  26 Dec. No second replay is requested. Recomputing stored data cannot
+  reconstruct a previously discarded sleep series. Keep the one-account
+  pilot and wait for independent activation under D471 and D472.
 - For a matching wake day, confirm which direct sleep source and revision won,
   the HRV method and window used for recovery, and how to identify a stored
   but unused RMSSD. Keep SDNN and RMSSD independent. Publish examples before

@@ -67,6 +67,8 @@ struct DayAndSourceDecodingTests {
         let json = #"{"day":"2026-10-18","hrv_ms":58.2,"coverage":\#(coverage)}"#
         let score = try APIClient.jsonDecoder.decode(DailyScore.self, from: Data(json.utf8))
         #expect(score.coverage?.hrvMetric == .sdnn)
+        #expect(score.coverage?.sleepOrigin == .healthkit && score.coverage?.sleepSource == "Garmin Connect")
+        #expect(score.coverage?.status == .final)
 
         // API.md:3459–3461, the provisional ScoreCoverage example.
         let provisional = """
@@ -78,6 +80,7 @@ struct DayAndSourceDecodingTests {
         let pendingScore = try APIClient.jsonDecoder.decode(DailyScore.self, from: Data(pending.utf8))
         let pendingCoverage = try #require(pendingScore.coverage)
         #expect(pendingCoverage.hrvMetric == nil)
+        #expect(pendingCoverage.status == .provisional && pendingCoverage.sleepOrigin == .healthkit)
     }
 
     @Test func olderScoresHaveNoHrvMetric() throws {

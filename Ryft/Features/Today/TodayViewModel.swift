@@ -534,7 +534,7 @@ struct TodayContent {
 
     /// The recovery tile's sparkline (§P4-4 T10): each day's `hrv_ms`, the last the tiles' day; a gap is nil, never
     /// interpolated. Fewer than two values draw the pending line (`Sparkline.isPending`).
-    var hrvWeek: [Double?] { week.map { $0?.hrvMs } }
+    var hrvWeek: [Double?] { DailyScore.hrvHistory(week).values }
 
     /// The sleep tile's dots (§P4-4 T12, L24).
     var sleepWeek: TodaySleepWeek { TodaySleepWeek(week) }
@@ -1357,7 +1357,12 @@ struct TodayPresentation: Equatable, Sendable {
     /// Path L, rows D and B for a calibrating row without a reason, as they were before `calibrating_reason`.
     /// `vitals`, `.recalculating` and `.needsVitals` serve only this path (design.md §7 rev. 2, Lead's calls 4).
     private static func legacy(_ today: DailyScore, prior: [DailyScore], latestPrior: DailyScore?) -> TodayPresentation {
-        let vitals = prior.suffix(vitalsWindow).count { $0.hrvMs != nil && $0.rhr != nil }
+        let window = prior.suffix(vitalsWindow)
+        let latest = today.validHRV != nil ? today : window.last { $0.validHRV != nil }
+        let vitals = window.count { row in
+            guard let method = latest?.hrvMethod, row.hrvMethod == method else { return false }
+            return row.rhr != nil && row.details?.rhrCarried != true
+        }
         // 3 (D): the platform's flag against its own history; the latest scored day stands in.
         if vitals >= DailyScore.baselineNightsRequired {
             let source = today.readiness != nil ? today : latestPrior
