@@ -75,6 +75,11 @@ enum ReadModelWrites {
             if let stored, !isNewer(detail.score, than: stored) {
                 // A range requested later supplied the score. This detail can still fill in the day’s other fields.
                 // A detail computed after that score (a rescore between the two reads) still wins (`Repository.newest`).
+                // Never re-label an older hypnogram with the timestamp of a newer range score.
+                if detail.score.computedAt != stored.computedAt {
+                    let cached = WireCoding.decode(DayDetail.self, row.detailData)
+                    detail.sleep = cached?.sleep(matching: stored)
+                }
                 detail.score = stored
             } else {
                 row.scoreData = WireCoding.encode(detail.score)

@@ -78,6 +78,106 @@ struct HealthWeekTests {
         #expect(pages.recovery.scores.week.compactMap(\.pulse) == [60])
     }
 
+    @Test(arguments: [false, true])
+    func aRescoredNightNeverReusesOldStagesOrEfficiency(lateDetail: Bool) throws {
+        let rig = DirectionProfileTestRig()
+        let live = DirectionLiveMeasurementTests.reads(rig.state)
+        let now = rig.clock.now()
+        let old = DailyScore(day: live.key, sleepActualMin: 360, computedAt: now.addingTimeInterval(-120))
+        let stages = [StageShare(stage: .light, min: 360), StageShare(stage: .awake, min: 40)]
+        let detail = DayDetail(score: old, sleep: SleepDetail(totalMin: 360, inBedMin: 400, efficiency: 90, stages: stages), workouts: [])
+        let range = SleepNight(day: live.key, totalMin: 360, stages: stages, quality: 80, inBedMin: 400, efficiency: 90)
+        rig.state.repository.seed(.sleepRange(SleepRange(range: "week", days: [range], avgTotalMin: nil, avgQuality: nil)))
+        let current = DailyScore(day: live.key, sleepActualMin: 480, computedAt: now, scoringState: .scored)
+        if lateDetail {
+            rig.state.repository.seed(.scores([current]), .detail(detail, keepsScore: true))
+        } else {
+            rig.state.repository.seed(.detail(detail), .scores([current]))
+        }
+        let pages = try #require(live.pages(today: rig.screens.today))
+        #expect(pages.today.night.duration == Duration.seconds(480 * 60))
+        #expect(live.health?.sleepDuration == pages.today.night.duration)
+        #expect(pages.today.night.awakeMinutes == nil)
+        #expect(pages.sleep.stages.isEmpty)
+        #expect(pages.sleep.inBedMinutes == nil)
+        #expect(pages.sleep.efficiency == nil)
+
+        let fresh = SleepDetail(totalMin: 480, inBedMin: 500, efficiency: 96, stages: [StageShare(stage: .light, min: 480)])
+        rig.state.repository.seed(.detail(DayDetail(score: current, sleep: fresh, workouts: [])))
+        let updated = try #require(live.pages(today: rig.screens.today))
+        #expect(updated.sleep.efficiency == 96 && updated.sleep.stages.first?.minutes == 480)
+        #expect(updated.sleep.night.awakeMinutes == nil)
+    }
+
+    @Test func aNewerDayWithoutANightCannotInheritOldSleepMinutes() throws {
+        let rig = DirectionProfileTestRig()
+        let live = DirectionLiveMeasurementTests.reads(rig.state)
+        let now = rig.clock.now()
+        let old = DailyScore(day: live.key, sleepActualMin: 410, computedAt: now.addingTimeInterval(-60))
+        let current = DailyScore(day: live.key, computedAt: now, scoringState: .scored, recoveryMissing: .noNight)
+        rig.state.repository.seed(.detail(DayDetail(score: old, sleep: SleepDetail(totalMin: 410), workouts: [])), .scores([current]))
+        let pages = try #require(live.pages(today: rig.screens.today))
+        #expect(pages.today.night.duration == nil)
+        #expect(live.health?.sleepDuration == nil)
+        #expect(rig.screens.today.content.sleepMinutes == nil)
+    }
+
+    @Test func aCachedWeekYieldsToANewNoNightUntilTrackerDataArrives() throws {
+        let rig = DirectionProfileTestRig()
+        let live = DirectionLiveMeasurementTests.reads(rig.state)
+        let old = SleepNight(day: live.key, totalMin: 430, stages: [], quality: 82)
+        rig.state.repository.seed(.sleepRange(SleepRange(range: "week", days: [old], avgTotalMin: nil, avgQuality: nil)))
+        rig.clock.advance(by: .seconds(2))
+        let missing = DailyScore(day: live.key, computedAt: rig.clock.now(), scoringState: .scored, recoveryMissing: .noNight)
+        rig.state.repository.seed(.scores([missing]))
+        let initial = try #require(live.pages(today: rig.screens.today))
+        #expect(initial.today.night.duration == nil && live.health?.sleepDuration == nil)
+        let wake = try #require(live.calendar.date(bySettingHour: 7, minute: 0, second: 0, of: live.day))
+        let bed = wake.addingTimeInterval(-390 * 60)
+        try #require(rig.env.activities.saveSleep(day: live.key, bed: bed, wake: wake, localOnly: true) != nil)
+        #expect(live.standInNight(hasTracker: true) == DateInterval(start: bed, end: wake))
+        #expect(live.health?.sleepDuration == Duration.seconds(390 * 60))
+        rig.clock.advance(by: .seconds(2))
+        let new = SleepNight(day: live.key, totalMin: 411, stages: [], quality: nil)
+        rig.state.repository.seed(.sleepRange(SleepRange(range: "week", days: [new], avgTotalMin: nil, avgQuality: nil)))
+        #expect(live.standInNight(hasTracker: true) == nil)
+        let updated = try #require(live.pages(today: rig.screens.today))
+        #expect(updated.today.night.duration == Duration.seconds(411 * 60))
+        #expect(live.health?.sleepDuration == updated.today.night.duration)
+        #expect(updated.today.night.score == nil)
+    }
+
+    @Test func theSameNumberOfMinutesDoesNotProveTheWeeklyBreakdownIsCurrent() throws {
+        let rig = DirectionProfileTestRig()
+        let live = DirectionLiveMeasurementTests.reads(rig.state)
+        let stages = [StageShare(stage: .light, min: 400)]
+        let old = SleepNight(day: live.key, totalMin: 400, stages: stages, quality: 80, efficiency: 93)
+        rig.state.repository.seed(.sleepRange(SleepRange(range: "week", days: [old], avgTotalMin: nil, avgQuality: nil)))
+        rig.clock.advance(by: .seconds(60))
+        let recalculated = DailyScore(day: live.key, sleepActualMin: 400, computedAt: rig.clock.now())
+        rig.state.repository.seed(.scores([recalculated]))
+        let pending = try #require(live.pages(today: rig.screens.today))
+        #expect(pending.sleep.night.duration == Duration.seconds(400 * 60))
+        #expect(pending.sleep.efficiency == nil && pending.sleep.stages.isEmpty)
+        let measured = SleepNight(day: live.key, totalMin: 400, stages: stages, quality: 82, efficiency: 97)
+        rig.state.repository.seed(.sleepRange(SleepRange(range: "week", days: [measured], avgTotalMin: nil, avgQuality: nil)))
+        let updated = try #require(live.pages(today: rig.screens.today))
+        #expect(updated.sleep.efficiency == 97 && updated.sleep.stages.first?.minutes == 400)
+    }
+
+    @Test func aLateResponseCannotDisplaceTheMatchingDetailEvenWithTheSameDuration() throws {
+        let rig = DirectionProfileTestRig()
+        let live = DirectionLiveMeasurementTests.reads(rig.state)
+        let now = rig.clock.now()
+        let current = DailyScore(day: live.key, sleepActualMin: 400, computedAt: now)
+        let old = DailyScore(day: live.key, sleepActualMin: 400, computedAt: now.addingTimeInterval(-30))
+        let good = DayDetail(score: current, sleep: SleepDetail(totalMin: 400, efficiency: 96), workouts: [])
+        let late = DayDetail(score: old, sleep: SleepDetail(totalMin: 400, efficiency: 75), workouts: [])
+        rig.state.repository.seed(.detail(good), .detail(late, keepsScore: true))
+        #expect(rig.state.repository.day(live.key)?.sleep?.efficiency == 96)
+        #expect(live.pages(today: rig.screens.today)?.sleep.efficiency == 96)
+    }
+
     @Test func laterScoreCannotInheritEarlierDrivers() throws {
         let rig = DirectionProfileTestRig()
         let live = DirectionLiveMeasurementTests.reads(rig.state)

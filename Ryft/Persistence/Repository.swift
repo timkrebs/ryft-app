@@ -376,12 +376,15 @@ final class Repository {
         }
     }
 
-    func sleepRange(_ kind: SleepRangeKind) -> SleepRange? {
+    func sleepRange(_ kind: SleepRangeKind) -> SleepRange? { sleepRead(kind).range }
+
+    func sleepRead(_ kind: SleepRangeKind) -> (range: SleepRange?, fetchedAt: Date?) {
         let k = kind.rawValue
         return memoized(.sleep, k) {
             var d = FetchDescriptor<CachedSleepRange>(predicate: #Predicate { $0.kind == k })
             d.fetchLimit = 1
-            return WireCoding.decode(SleepRange.self, (try? context.fetch(d))?.first?.data)
+            let row = (try? context.fetch(d))?.first
+            return (WireCoding.decode(SleepRange.self, row?.data), row?.fetchedAt)
         }
     }
 

@@ -62,9 +62,9 @@ struct DirectionLiveMeasurements {
                                sleepPerformance: score.day == key ? score.sleepPerformance : nil)
         let todayDate = day
         let measurementDetail = state.todayScenario == nil ? dayDetail(score.day) : nil
-        let detail = measurementDetail?.sleep
+        let detail = measurementDetail?.sleep(matching: score)
         let nights = sleepNights
-        let rangeNight = nights[score.day]
+        let rangeNight = detail == nil ? nights[score.day] : nil
         let entered = tiles.sleepMinutes == nil
             ? enteredStandIn(score: score, hasTracker: hasTracker, detail: detail, rangeNight: rangeNight) : nil
         let sleep = DirectionLiveSleep(day: todayDate, calendar: calendar, detail: detail, rangeNight: rangeNight, entered: entered)
@@ -152,7 +152,8 @@ struct DirectionLiveMeasurements {
     /// or a morning that stops being `no_night` during a sync, changes it, and then neither Today nor Health keeps the
     /// old night (second review of #257).
     func standInNight(hasTracker: Bool) -> DateInterval? {
-        enteredStandIn(score: dayScore(key), hasTracker: hasTracker, detail: dayDetail(key)?.sleep, rangeNight: sleepNights[key])
+        let score = dayScore(key)
+        return enteredStandIn(score: score, hasTracker: hasTracker, detail: dayDetail(key)?.sleep(matching: score), rangeNight: sleepNights[key])
     }
 
     private static func minutes(_ night: DateInterval) -> Int { Int(night.duration / 60) }
@@ -176,7 +177,7 @@ struct DirectionLiveMeasurements {
         let visible = days.suffix(Self.historyDays)
         // Apply Today's priority to every wake day. A cached range must not move the bar after midnight.
         let sleepTrend = visible.map { id -> Double? in
-            let detail = dayDetail(id)?.sleep
+            let detail = dayDetail(id)?.sleep(matching: history[id])
             let range = nights[id]
             let entered = enteredStandIn(score: history[id], hasTracker: hasTracker, detail: detail, rangeNight: range)
             let minutes = history[id]?.sleepActualMin ?? detail?.totalMin ?? range?.totalMin ?? entered.map(Self.minutes)
@@ -253,7 +254,19 @@ struct DirectionLiveMeasurements {
     }
 
     private var sleepNights: [String: SleepNight] {
-        Dictionary(state.cachedSleepRange(.week)?.days.map { ($0.day, $0) } ?? [], uniquingKeysWith: { _, latest in latest })
+        let read = state.repository.sleepRead(.week)
+        let nights = Dictionary((read.range?.days ?? []).map { ($0.day, $0) }, uniquingKeysWith: { _, latest in latest })
+        return nights.filter { id, night in
+            guard let score = dayScore(id) else { return true }
+            // GET /v1/sleep has no scoring timestamp. Discard conflicting totals and stale nights,
+            // but keep a new tracker night that arrived before the next score.
+            if let computed = score.computedAt, let fetched = read.fetchedAt, fetched < computed { return false }
+            if let minutes = score.sleepActualMin, night.totalMin != minutes { return false }
+            if score.sleepEstimated && night.hasStages { return false }
+            if score.recoveryMissing == .noNight, let fetched = read.fetchedAt,
+               let received = state.repository.scoreFetchedAt(id), fetched < received { return false }
+            return true
+        }
     }
 
     private func weekValues(_ metric: TrendMetric, days: [String], rows: [String: DailyScore], value: KeyPath<DailyScore, Double?>) -> [Double?] {
