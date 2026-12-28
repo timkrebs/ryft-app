@@ -483,11 +483,11 @@ private struct DirectionTodayFocusPreview: View {
     let fixture = DirectionDeviceFixtures.device
     ScrollView {
         VStack(spacing: DirectionSpacing.cardGap) {
-            ForEach(0..<6, id: \.self) { index in
-                let score = [82, 60, 33, 100, 68, 0][index]
+            ForEach(0..<7, id: \.self) { index in
+                let score = [82, 60, 33, 100, 68, 0, 59][index]
                 let source = index == 4 ? "Check-in" : nil
                 let row = DirectionTodayData(day: fixture.day, recovery: index == 5 ? nil : score,
-                                             strain: [6.5, 11.7, 17.4, 21, 0, 13.7][index], strainTarget: index == 3 ? nil : 9.7...13.7,
+                                             strain: [6.5, 11.7, 17.4, 21, 0, 13.7, 3.2][index], strainTarget: index == 3 ? nil : 9.7...13.7,
                                              hrv: index < 4 ? fixture.hrv : nil, hrvDelta: index < 4 ? fixture.delta : nil,
                                              comparisonDays: fixture.comparisonDays, hrvBars: [], night: fixture.night,
                                              recoveryBand: index < 4 ? DirectionRecoveryBand.from(score: score).rawValue : nil,

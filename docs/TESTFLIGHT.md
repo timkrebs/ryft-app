@@ -1,6 +1,6 @@
 # TestFlight
 
-For the **19 January 2027 public beta candidate**, follow the [release checks](work/2026-12-25-beta19-reliability/README.md) before expanding invitations. The pilot instructions below describe the smaller group.
+For the **19 January 2027 public beta candidate**, cover all free RYFT features. Follow the [release checks](work/2026-12-25-beta19-reliability/README.md) before expanding invitations. The pilot instructions below describe the smaller group.
 
 ## Friends pilot
 

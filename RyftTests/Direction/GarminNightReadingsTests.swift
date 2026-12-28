@@ -101,7 +101,75 @@ struct GarminNightReadingsTests {
         }
     }
 
-    @Test func sourceReceiptIsReadableApartFromAppleHealth() async throws {
+    @Test(arguments: ["de_US", "en_US"])
+    func syncAndRecoveryDescribeDifferentFacts(_ identifier: String) async throws {
+        let rig = DirectionProfileTestRig()
+        let locale = Locale(identifier: identifier)
+        let german = identifier == "de_US"
+        let live = DirectionLiveMeasurementTests.reads(rig.state, locale: locale)
+        let now = rig.clock.now()
+        rig.state.user = MockData.user
+        let score = DailyScore(day: live.key, state: .calibrating, recovery: 59, strain: 3.2, rhr: 50, calibrating: true,
+                               computedAt: now, scoringState: .scored, baselineHrvDays: 0, baselineRhrDays: 8, calibratingReason: .noHrv)
+        rig.state.today = DayDetail(score: score, sleep: nil, workouts: [])
+        let previous = now.addingTimeInterval(-3600)
+        rig.state.syncStatus = SyncStatus(gate: nil, lastSyncAt: now, lastSyncDevice: nil, latest: [:],
+                                          today: TodayState(day: live.key, state: .scored, scoredAt: now, modelVersion: "test"),
+                                          pendingDays: [], expectedWithinSec: 30, resyncRequestedAt: nil,
+                                          sources: [SyncSource(source: "garmin", lastSyncAt: previous, status: .ok, reason: nil)])
+        let pages = try #require(live.pages(today: rig.screens.today))
+        #expect(pages.recovery.briefingTitle == (german
+            ? "Garmin-Daten empfangen. In der Auswertung dieser Nacht fehlt der HRV-Wert."
+            : "Garmin data received. This night’s summary has no HRV value."))
+        let stamp = Date(timeIntervalSince1970: 13 * 3600 + 300)
+        let content = DirectionTabPage(.today, day: live.day, calendar: live.calendar) {
+            HStack(spacing: DirectionSpacing.cardGap) {
+                DirectionTodayScores(data: pages.today, recovery: true)
+                DirectionTodayScores(data: pages.today, recovery: false)
+            }
+        }
+        .environment(\.directionSyncHeader, DirectionSyncHeader(line: .synced(stamp), now: { stamp }))
+        .padding(.vertical).background(DirectionColor.cloud).directionPresented()
+        .environment(\.locale, locale).environment(\.timeZone, .gmt)
+        try await HostedWindow.run(width: 375, height: 350, content) { host in
+            try await host.settle()
+            let labels = host.nodes().map(\.label)
+            let chip = try #require(host.nodes().first { $0.identifier == "direction.sync.current" })
+            let day = DirectionDetailFormat.dayLabel(live.day, locale: locale, calendar: live.calendar)
+            #expect(labels.contains(day))
+            #expect(chip.label.contains(german ? "Letzter Sync · 13:05" : "Last sync · 1:05"))
+            #expect(labels.contains { $0.contains(german ? "Erholung ohne HRV berechnet" : "Recovery calculated without HRV") })
+            #expect(labels.contains { $0.contains(german ? "3,2" : "3.2") })
+            try shot(host, "sync-" + identifier)
+        }
+        let panels = VStack {
+            SyncPulse(signal: SyncSignal(line: .synced(stamp)), now: stamp, sample: 1)
+            SyncPulse(signal: SyncSignal(line: .garmin(.processing, lastSynced: stamp)), now: stamp, sample: 1)
+        }.padding().background(DirectionColor.cloud).directionPresented()
+            .environment(\.locale, locale).environment(\.timeZone, .gmt)
+        try await HostedWindow.run(width: 375, height: 320, panels) { host in
+            try await host.settle()
+            let labels = host.nodes().map(\.label)
+            #expect(labels.contains(german ? "Sync abgeschlossen" : "Sync complete"))
+            #expect(labels.contains(german ? "Garmin-Daten werden verarbeitet" : "Processing Garmin data"))
+            #expect(!labels.contains { $0.contains(german ? "Daten empfangen" : "Data received") })
+            try shot(host, "panels-" + identifier)
+        }
+        let detail = DirectionRecoveryDetail(data: pages.recovery, calendar: live.calendar)
+            .directionPresented().environment(\.locale, locale)
+        try await HostedWindow.run(width: 375, height: 890, detail) { host in
+            try await host.settle()
+            let day = DirectionDetailFormat.dayLabel(live.day, locale: locale, calendar: live.calendar)
+            #expect(host.nodes().contains { $0.label.contains(day) })
+            let hrv = try #require(host.nodes().first { $0.identifier == "direction.recovery.hrv" })
+            #expect(hrv.label.contains(german ? "Erholung ohne HRV berechnet" : "Recovery calculated without HRV"))
+            #expect(!hrv.label.contains(german ? "Kein Messwert" : "No reading"))
+            try shot(host, "recovery-" + identifier)
+        }
+    }
+
+    @Test(arguments: ["de_US", "en_US"])
+    func sourceReceiptIsReadableApartFromAppleHealth(_ identifier: String) async throws {
         let rig = DirectionProfileTestRig()
         await rig.ready()
         var user = MockData.user
@@ -112,12 +180,15 @@ struct GarminNightReadingsTests {
             UserSource(name: "Garmin Connect", bundleId: nil, kinds: [.hrv, .sleep], lastSeen: now.addingTimeInterval(-60), origin: .healthkit),
         ]
         rig.state.user = user
-        let page = DirectionProfilePage(.devices, profile: rig.input()).directionPresented().environment(\.locale, rig.locale)
+        let locale = Locale(identifier: identifier)
+        let input = DirectionLiveProfile(state: rig.state, screens: rig.screens, locale: locale)
+            .input(prompts: ProfilePrompts(), appIcons: DirectionAppIconPicker(client: DirectionMemoryAppIcons()), policy: {}, signInMethods: {})
+        let page = DirectionProfilePage(.devices, profile: input).directionPresented().environment(\.locale, locale)
         try await HostedWindow.run(width: 375, height: 980, page) { host in
             try await host.settle()
             let text = host.nodes().map { [$0.label, $0.value].compactMap { $0 }.joined(separator: " ") }.joined(separator: " ")
             #expect(text.contains("RMSSD") && text.contains("SpO₂") && text.contains("Apple Health"))
-            try shot(host, "devices-en")
+            try shot(host, "devices-" + identifier)
         }
     }
 
