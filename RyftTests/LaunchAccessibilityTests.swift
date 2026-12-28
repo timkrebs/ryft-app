@@ -13,6 +13,11 @@ import UIKit
 @MainActor
 @Suite("Launch: accessibility and strings", .serialized)
 struct LaunchAccessibilityTests {
+    // The test host uses the app's preferred language, including on a German iPhone.
+    private var german: Bool { Bundle.main.preferredLocalizations.first == "de" }
+    private var loadingLabel: String { german ? "RYFT wird geladen" : "Loading RYFT" }
+    private var skipLabel: String { german ? "Überspringen" : "Skip" }
+
     /// A model that is playing, on a clock that never moves: the phase is whatever the test makes it, whatever the real time.
     private func playingModel(_ variant: LaunchSequence.Variant = .full) -> LaunchSequenceModel {
         let model = LaunchSequenceModel(decision: .play(variant), clock: TestClock(now: Date()), signposts: false)
@@ -30,12 +35,12 @@ struct LaunchAccessibilityTests {
         try await HostedWindow.run(width: 402, height: 874, LaunchOverlay(model: model)) { w in
             try await w.settle()
             let nodes = w.nodes()
-            #expect(nodes.map(\.label) == ["Loading RYFT"], "\(variant): elements \(nodes.map(\.label))")
+            #expect(nodes.map(\.label) == [loadingLabel], "\(variant): elements \(nodes.map(\.label))")
             let node = try #require(nodes.first)
             #expect((node.value ?? "").isEmpty, "a status with no value: \(String(describing: node.value))")
             #expect(node.isModal, "the modal trait: the screen beneath is not reachable")
             #expect(node.identifier == LaunchOverlay.identifier && node.identifier == "launch.sequence")
-            #expect(node.actionNames == ["Skip"], "the rotor's actions: \(node.actionNames)")
+            #expect(node.actionNames == [skipLabel], "the rotor's actions: \(node.actionNames)")
             // It covers the whole screen, including the safe areas.
             #expect(node.frame == CGRect(x: 0, y: 0, width: 402, height: 874), "frame \(node.frame)")
             // The mark, the wordmark and the tagline are not elements of their own.
@@ -48,7 +53,7 @@ struct LaunchAccessibilityTests {
         let model = playingModel()
         try await HostedWindow.run(width: 402, height: 874, LaunchOverlay(model: model)) { w in
             try await w.settle()
-            let node = try #require(w.node("Loading RYFT", exactly: true))
+            let node = try #require(w.node(loadingLabel, exactly: true))
             #expect(node.activate(), "VoiceOver's double tap is handled")
             #expect(model.phase == .handingOff && model.ending == .tapped)
         }
@@ -58,8 +63,8 @@ struct LaunchAccessibilityTests {
         let model = playingModel()
         try await HostedWindow.run(width: 402, height: 874, LaunchOverlay(model: model)) { w in
             try await w.settle()
-            let node = try #require(w.node("Loading RYFT", exactly: true))
-            #expect(node.perform(action: "Skip"))
+            let node = try #require(w.node(loadingLabel, exactly: true))
+            #expect(node.perform(action: skipLabel))
             #expect(model.phase == .handingOff && model.ending == .tapped)
         }
     }
@@ -69,7 +74,7 @@ struct LaunchAccessibilityTests {
         try await HostedWindow.run(width: 402, height: 874, LaunchOverlay(model: model)) { w in
             try await w.settle()
             // A touch is not synthesised here: the gesture is what the element's activation runs, and both end the same way.
-            #expect(w.node("Loading RYFT", exactly: true) != nil)
+            #expect(w.node(loadingLabel, exactly: true) != nil)
             model.send(.tap)
             #expect(model.phase == .handingOff)
         }
@@ -92,9 +97,9 @@ struct LaunchAccessibilityTests {
         try await HostedWindow.run(width: 402, height: 874, host) { w in
             try await w.settle()
             #expect(model.phase == .playing, "the host forwards an active scene, which does nothing while playing")
-            #expect(w.nodes().map(\.label) == ["Loading RYFT"], "first focus is the overlay: \(w.nodes().map(\.label))")
+            #expect(w.nodes().map(\.label) == [loadingLabel], "first focus is the overlay: \(w.nodes().map(\.label))")
 
-            w.node("Loading RYFT", exactly: true)?.activate()
+            w.node(loadingLabel, exactly: true)?.activate()
             try await w.settle()
             #expect(model.phase == .handingOff && !model.coversRoot)
             let labels = w.nodes().map(\.label)
@@ -108,7 +113,7 @@ struct LaunchAccessibilityTests {
         try await HostedWindow.run(width: 402, height: 874, host) { w in
             try await w.settle()
             #expect(w.nodes().map(\.label) == ["Today root"])
-            #expect(w.node("Loading RYFT") == nil)
+            #expect(w.node(loadingLabel) == nil)
         }
     }
 

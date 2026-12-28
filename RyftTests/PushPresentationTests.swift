@@ -229,6 +229,22 @@ struct PushPresentationTests {
             && PushRecipient.placeholder(content.categoryIdentifier) == content.body
     }
 
+    // Check both installed translations. The source catalog is on the build Mac.
+    private func previewStrings(_ key: String) throws -> (en: String, de: String) {
+        func installed(_ language: String) throws -> String {
+            let locale = Locale(identifier: language)
+            let value = Bundle.main.localizedString(forKey: key, value: nil, table: nil, localizations: [locale.language])
+            try #require(value != key, "Missing hidden preview in \(language)")
+            return value
+        }
+        let pair = try (en: installed("en"), de: installed("de"))
+        #if targetEnvironment(simulator)
+        let source = try #require(try PushStringsTests.catalogEntries()[key])
+        #expect(pair.en == source.en && pair.de == source.de)
+        #endif
+        return pair
+    }
+
     @Test("Demo data on: the account's own health push shows its hidden-preview text, never its value (EN, DE)")
     func demoShowsTheHiddenPreviewText() throws {
         let mine = "i1." + String(repeating: "a", count: 64)
@@ -246,9 +262,8 @@ struct PushPresentationTests {
             #expect(shown.body == placeholder && shown.title == "RYFT")
             #expect(NSDictionary(dictionary: shown.userInfo).isEqual(to: original.userInfo))
         }
-        let catalog = try PushStringsTests.catalogEntries()
         for key in ["HIDDEN_PREVIEW_ACTIVITY_SCORED", "HIDDEN_PREVIEW_SESSION_SCORED", "HIDDEN_PREVIEW_MORNING_SCORE"] {
-            let entry = try #require(catalog[key])
+            let entry = try previewStrings(key)
             #expect(!entry.en.isEmpty && !entry.de.isEmpty && entry.en != entry.de, "\(key)")
             #expect((entry.en + entry.de).rangeOfCharacter(from: .decimalDigits) == nil, "\(key)")
         }
@@ -353,7 +368,7 @@ struct PushPresentationTests {
 
         let registered = try #require(PushCategories.all.first { $0.identifier == PushRecipient.morningNoNight })
         #expect(["Your daily overview", "Dein Tagesüberblick"].contains(registered.hiddenPreviewsBodyPlaceholder))
-        let entry = try #require(try PushStringsTests.catalogEntries()["HIDDEN_PREVIEW_MORNING_NO_NIGHT"])
+        let entry = try previewStrings("HIDDEN_PREVIEW_MORNING_NO_NIGHT")
         #expect(entry.en == "Your daily overview" && entry.de == "Dein Tagesüberblick")
         // No hidden-preview text promises a score where the no-night push is the one shown.
         #expect(!(entry.en + entry.de).localizedCaseInsensitiveContains("score"))
