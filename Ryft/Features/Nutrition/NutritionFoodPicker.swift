@@ -160,7 +160,10 @@ struct NutritionFoodPicker: View {
             }
             searchResults
             Button { editing = false; createsFood = true } label: {
-                Label("Create private food", systemImage: "plus").directionText(.bodyMStrong).frame(minHeight: 48)
+                HStack {
+                    DirectionIconView(.plus).accessibilityHidden(true)
+                    Text("fuel_diary_private", tableName: "Direction").directionText(.bodyMStrong)
+                }.frame(minHeight: 48)
             }.disabled(!canAdd)
         }
         .modifier(DirectionNutritionScanner(isPresented: $scanner, context: photoContext, api: api,
@@ -205,8 +208,11 @@ struct NutritionFoodPicker: View {
             }
         }
         .navigationDestination(isPresented: $createsFood) {
-            NutritionCustomFoodView(model: model, api: api) { item in
-                if append(item) { createsFood = false }
+            FuelManualFood(model: model, api: api, close: { createsFood = false }) { item in
+                if append(item) {
+                    createsFood = false
+                    review()
+                }
             }
         }
     }
@@ -400,7 +406,11 @@ struct NutritionFoodPicker: View {
                         }
                     }
                 } else if failure == nil {
-                    GroupFooter(Text("No matches"))
+                    if direction && searchesBarcode {
+                        Text("fuel_diary_missing", tableName: "Direction").directionText(.bodyM)
+                    } else {
+                        GroupFooter(Text("No matches"))
+                    }
                 }
                 if let failure {
                     InlineMessage(message: failure, systemImage: "exclamationmark.circle", retry: {
@@ -418,9 +428,9 @@ struct NutritionFoodPicker: View {
 
     private func resultRow(_ food: NutritionFoodMatch, lookup: Lookup) -> some View {
         let inputMethod = lookup.inputMethod
-        let choice = food.quickSelection
+        let choice = direction && inputMethod == "barcode" ? nil : food.quickSelection
         let amount = food.describedSelection?.summary(locale: locale) ?? ""
-        let descriptions = [food.subtitle ?? food.brand, amount].filter { !$0.isEmpty }
+        let descriptions = [food.productDescription(), amount].filter { !$0.isEmpty }
         return HStack(spacing: 0) {
             Button {
                 editing = false
@@ -434,7 +444,7 @@ struct NutritionFoodPicker: View {
             .accessibilityIdentifier("nutrition.food.\(food.id.uuidString.lowercased())")
             Button {
                 guard canAdd, model.hasCurrentAccount else { return }
-                guard let choice, !(direction && inputMethod == "barcode") else {
+                guard let choice else {
                     editing = false
                     open(food, lookup: lookup)
                     return
@@ -571,7 +581,7 @@ struct NutritionFoodPicker: View {
                 nextOffset = page.nextOffset
                 count = page.foods.count
             case .barcode(let code):
-                let result = try await api.lookupNutritionBarcode(.init(barcode: code, market: catalogLocale.market))
+                let result = try await model.barcode(.init(barcode: code, market: catalogLocale.market))
                 try model.needsCurrentAccount()
                 guard id == requestID, lookup == requested, !Task.isCancelled else { return }
                 barcodeResult = result
@@ -822,7 +832,7 @@ struct NutritionFoodDetailView: View {
     }
 
     @ViewBuilder private func foodSummary(_ detail: NutritionFoodDetail) -> some View {
-        let subtitle = detail.subtitle ?? food.subtitle ?? food.brand
+        let subtitle = food.productDescription(detail: detail)
         if !subtitle.isEmpty || favorite != nil {
             HStack {
                 if !subtitle.isEmpty {

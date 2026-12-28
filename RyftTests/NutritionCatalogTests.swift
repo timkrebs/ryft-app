@@ -107,6 +107,15 @@ struct NutritionCatalogTests {
         #expect(try decoder.decode([String: String].self, from: barcode) == ["barcode": "012345678905"])
     }
 
+    @Test func productVariantKeepsTheSupermarketBrand() {
+        var food = NutritionFoodMatch(id: UUID(), name: "Skyr", brand: "Hausmarke", type: "branded", quality: "source_reported")
+        #expect(food.productDescription() == "Hausmarke")
+        food.subtitle = "Natur"
+        #expect(food.productDescription() == "Hausmarke · Natur")
+        food.subtitle = "Hausmarke · Natur"
+        #expect(food.productDescription() == food.subtitle)
+    }
+
     @Test func catalogLanguageFollowsAppAndPrefersDachMarkets() {
         let german = NutritionCatalogLocale(locale: Locale(identifier: "en_US"), appLanguage: "de")
         #expect(german.language == "de" && german.market == "DE")

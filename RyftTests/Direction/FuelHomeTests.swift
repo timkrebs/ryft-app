@@ -65,6 +65,29 @@ struct FuelHomeTests {
         #expect(day.canLogWater)
     }
 
+    @Test func germanLabelEntryKeepsReferenceUnitsAndUnknownNutrients() throws {
+        let locale = Locale(identifier: "de_DE")
+        var entry = FuelLabelEntry(name: "  Haferdrink ", volume: true, energy: "42,5", amount: "250")
+        let id = UUID()
+        let food = try #require(entry.request(id: id, locale: locale))
+        #expect(food.name == "Haferdrink" && food.clientRequestId == id)
+        #expect(food.qualityProfile == nil && food.nutrients.count == 1)
+        let energy = try #require(food.nutrients.first)
+        #expect(energy.referenceAmount == 100 && energy.referenceUnit == "ml")
+        #expect(energy.amount == 42.5 && energy.unit == "kcal")
+        #expect(entry.values(locale: locale)?.quantity == 250)
+        entry.volume = false
+        entry.energy = "0"
+        #expect(entry.request(id: id, locale: locale)?.nutrients.first?.referenceUnit == "g")
+        for invalid in ["", "-3", "1.5", "NaN"] {
+            entry.energy = invalid
+            #expect(entry.request(id: id, locale: locale) == nil)
+        }
+        entry.energy = "24"
+        entry.amount = "0"
+        #expect(entry.request(id: id, locale: locale) == nil)
+    }
+
     @Test func cloudReversesWithoutDrift() {
         #expect(DirectionMotion.Nutrition.cloud(0) == 0)
         #expect(DirectionMotion.Nutrition.cloud(9) == -22)
@@ -73,7 +96,7 @@ struct FuelHomeTests {
 
     @Test(arguments: [false, true])
     func orchardAndDateButton(large: Bool) async throws {
-        let actions = FuelHomeActions(day: { _ in }, search: { _ in }, scan: {}, meal: { _ in }, water: {}, glass: {})
+        let actions = FuelHomeActions(day: { _ in }, search: { _ in }, manual: {}, barcode: {}, meal: { _ in }, water: {}, glass: {})
         let view = ScrollView {
             DirectionFuelHome(data: .orchardPreview, actions: actions).padding(.horizontal, 14)
         }
@@ -86,6 +109,7 @@ struct FuelHomeTests {
                                    typeSize: large ? .accessibility2 : .large,
                                    category: large ? .accessibilityLarge : .large, view) { host in
             try await host.wait("calendar") { host.nodes().contains { $0.identifier == "fuel.calendar" } }
+            #expect(!host.nodes().contains { $0.identifier == "fuel.add.photo" })
             let calendar = try #require(host.nodes().first { $0.identifier == "fuel.calendar" })
             #expect(calendar.frame.width >= 44 && calendar.frame.height >= 44)
             #expect(calendar.frame.minX >= 0 && calendar.frame.maxX <= (large ? 320 : 378))

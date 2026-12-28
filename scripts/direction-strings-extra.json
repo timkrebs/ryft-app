@@ -4304,6 +4304,54 @@
       "en": "%@ kcal left",
       "de": "%@ kcal noch offen"
     },
+    "fuel_diary_amount": {
+      "en": "Your amount",
+      "de": "Deine Menge"
+    },
+    "fuel_diary_barcode": {
+      "en": "Barcode",
+      "de": "Barcode"
+    },
+    "fuel_diary_calories": {
+      "en": "kcal per 100 g",
+      "de": "kcal pro 100 g"
+    },
+    "fuel_diary_invalid": {
+      "en": "Check calories and amount.",
+      "de": "Prüfe Kalorien und Menge."
+    },
+    "fuel_diary_manual": {
+      "en": "Manual",
+      "de": "Manuell"
+    },
+    "fuel_diary_measure": {
+      "en": "Reference unit",
+      "de": "Bezugsmenge"
+    },
+    "fuel_diary_missing": {
+      "en": "Unknown barcode. Search by name or brand, or enter the values from the label.",
+      "de": "Barcode unbekannt. Suche nach Name oder Marke oder trage die Packungsangaben ein."
+    },
+    "fuel_diary_photo": {
+      "en": "AI photo",
+      "de": "KI-Foto"
+    },
+    "fuel_diary_private": {
+      "en": "Custom food",
+      "de": "Eigenes Lebensmittel"
+    },
+    "fuel_diary_save": {
+      "en": "Save privately and add",
+      "de": "Privat speichern und hinzufügen"
+    },
+    "fuel_diary_search": {
+      "en": "Search",
+      "de": "Suche"
+    },
+    "fuel_diary_volume": {
+      "en": "kcal per 100 ml",
+      "de": "kcal pro 100 ml"
+    },
     "fuel_home_above": {
       "en": "%@ kcal over goal",
       "de": "%@ kcal über dem Ziel"
