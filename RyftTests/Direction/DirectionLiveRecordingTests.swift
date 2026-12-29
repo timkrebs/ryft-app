@@ -221,6 +221,26 @@ struct DirectionLiveRecordingTests {
         #expect(next.preview && next.id != recording.id)
     }
 
+    @Test func aTimerSavedBeforePublicationStaysLocalAfterAnUpgrade() async throws {
+        let rig = try await ready(recording: true)
+        rig.api.activitySource.publishesActivities = false
+        let recording = try session(rig)
+        #expect(recording.localOnly)
+        let end = rig.clock.now()
+        recording.recorder.start(.pilates, gps: false, at: end.addingTimeInterval(-90))
+        recording.recorder.finish(at: end)
+        let frozen = try #require(recording.recorder.snapshot(at: end))
+        try #require(recording.save(endedAt: end, snapshot: frozen, gps: false))
+        recording.close()
+        rig.api.activitySource.publishesActivities = true
+        let store = ActivityStore(env: rig.env)
+        let uploader = ActivityUploader(env: rig.env, store: store)
+        uploader.gate = { _ in nil }
+        await uploader.flush(userInitiated: true)
+        #expect(store.snapshot(id: recording.id)?.localOnly == true)
+        #expect(rig.api.activitySource.puts.isEmpty)
+    }
+
     @Test func offlineFinishIsLocalAndRetryKeepsOneIdentity() async throws {
         let rig = try await ready(recording: true)
         rig.env.connectivityMonitor.update(false)

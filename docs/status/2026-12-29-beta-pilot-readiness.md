@@ -1,0 +1,8 @@
+## App safeguards for the single-account pilot · 2026-12-29
+
+Branch `fix/beta-pilot-readiness`
+
+- **Done.** Merged #350 at 5bc68f3c. Added a narrow veto for diary and hydration writes under the 2026-12-17 policy or grant. Preserved lookup, reads, erasure and pending meal review. Clarified shortcuts and local activity storage in DE and EN. Persisted upload eligibility on creation. A later client keeps unsent legacy rows and local summaries on device. Added [acceptance cases](../work/2026-12-29-beta-pilot-readiness/README.md).
+- **Verification.** `make lint` with the platform exercise seed, both catalogs, simulator unit and hosted UI checks on iPhone 16 Pro (iOS 27.2). Reviewed the English and German Fuel previews, Quick Add and the activity form against Direction frames 116:1024, 148:1864, 148:2092 and 253:3094. The new notices have no dedicated frame. Checked token usage and wrapping, then replaced the read-only water plus with a chevron. Covered 16 Quick Add configurations, an A1 store migration and re-authentication with legacy, local and upload-capable rows. Synthetic data only.
+- **Open.** Per-purpose eligibility contract, platform pilot protection, synthetic staging evidence, activity summary API, reconciliation and a new TestFlight candidate. No production settings, account grants, platform files, device state or distributed builds changed.
+- **Blocked on Apple, Supabase or the owner.** Owner approval of policy scope and rollout. Public beta stays on hold pending device checks including camera, locked-screen outdoor GPS, HealthKit, push, provider sign-in, a control account and iOS 18.6.

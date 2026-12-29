@@ -33,6 +33,7 @@ struct ActivityUploaderIdempotencyTests {
         let recording = LocalActivity(account: try #require(h.account), sport: .running, origin: .recorded,
                                       start: now.addingTimeInterval(-600), end: now, movingSec: 600,
                                       localRevision: 1, createdAt: now.addingTimeInterval(1))
+        recording.createdWithUploadSupport = true
         h.env.persistence.context.insert(recording)
         h.env.persistence.save()
         await h.uploader.flush()
@@ -410,10 +411,23 @@ struct ActivityUploaderScopeTests {
         #expect(h.uploader.state(of: id) == .pending(.notAvailableYet))
         // The live client is the stub until C1.
         #expect(APIClient.shared.publishesActivities == false)
-        // The contract arrives: the next active app sends.
+        // A later client can send new activities. Editing a local one does not authorize an import.
         h.platform.publishesActivities = true
-        await h.uploader.appBecameActive()
-        #expect(h.uploader.state(of: id) == .confirmed)
+        try #require(h.store.update(id, h.draft(notes: "still local")) != nil)
+        let reopened = ActivityStore(env: h.env)
+        let uploader = ActivityUploader(env: h.env, store: reopened)
+        uploader.gate = { _ in nil }
+        await uploader.appBecameActive()
+        #expect(!uploader.canSendBeforeLogout)
+        #expect(uploader.state(of: id) == .pending(.notAvailableYet))
+        let newID = try #require(h.save(minutesAgo: 120))
+        await uploader.flush(userInitiated: true)
+        #expect(h.platform.puts.map(\.id) == [newID])
+        #expect(reopened.snapshot(id: id)?.localOnly == true)
+        uploader.deleted(id)
+        await uploader.flush()
+        #expect(reopened.snapshot(id: id) == nil)
+        #expect(h.deletes() == 0)
     }
 
     @Test func signedOutNothingIsSent() async {

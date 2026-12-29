@@ -118,7 +118,7 @@ struct NutritionMealEditor: View {
     private func goBack() {
         guard direction else { onBack(); return }
         guard !busy else { return }
-        if !items.isEmpty || saved != nil { leaveDraft = true } else { onBack() }
+        if !model.isReadOnly && (!items.isEmpty || saved != nil) { leaveDraft = true } else { onBack() }
     }
 
     private var directionReview: some View {
@@ -129,7 +129,10 @@ struct NutritionMealEditor: View {
                            online: model.online, quantity: itemQuantity, add: { scanNext = false; isAdding = true },
                            scan: { scanNext = true; isAdding = true })
                 .disabled(mealDetailsLocked)
-            if let request, model.pending == request, !model.online {
+            if model.isReadOnly {
+                Text("fuel_read_only_meals", tableName: "Direction").directionText(.bodyM)
+            }
+            if let request, !model.isReadOnly, model.pending == request, !model.online {
                 Text("Saved on this device. RYFT will retry when you’re online.").directionText(.bodyM)
                     .accessibilityIdentifier("fuel.offline.pending")
             } else if let failure {
@@ -147,7 +150,7 @@ struct NutritionMealEditor: View {
         }
         .safeAreaInset(edge: .bottom) {
             DirectionPrimaryButton(request == nil ? "fuel_save" : "workout_try_again") { Task { await save() } }
-                .disabled(items.isEmpty || busy || conflict || ((saved != nil || request != nil) && !model.online))
+                .disabled(model.isReadOnly || items.isEmpty || busy || conflict || ((saved != nil || request != nil) && !model.online))
                 .accessibilityIdentifier("nutrition.meal.save")
                 .padding(14).background(DirectionColor.cloud)
         }
@@ -225,7 +228,7 @@ struct NutritionMealEditor: View {
         .disabled(mealDetailsLocked)
     }
 
-    private var mealDetailsLocked: Bool { busy || request != nil }
+    private var mealDetailsLocked: Bool { model.isReadOnly || busy || request != nil }
 
     private var foods: some View {
         GroupedCard(Text("Foods")) {
@@ -278,7 +281,7 @@ struct NutritionMealEditor: View {
         failure = nil
         defer { busy = false }
         do {
-            try model.needsCurrentAccount()
+            try model.requireMealWrite()
             // What goes out: an untouched saved row is only its `item_id`, so a stored quantity never blocks a save.
             guard Self.writableQuantities(items.map(\.request)) else { throw NutritionInputError.invalidNumber }
             if let saved {

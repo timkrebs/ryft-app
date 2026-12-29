@@ -31,12 +31,25 @@ struct DirectionFuelHome: View {
     private var wideText: Bool { size >= .xxLarge }
     private var canEnter: Bool { data.state == .ready && visible && !covered }
     private var waterAction: (() -> Void)? { data.canLogWater ? actions.water : nil }
-    private var glassAction: (() -> Void)? { data.canLogWater ? actions.glass : nil }
+    private var glassAction: (() -> Void)? { !data.readOnly && data.canLogWater ? actions.glass : nil }
     private var canChoose: Bool { data.diary && actions.search != nil || waterAction != nil }
 
     var body: some View {
         VStack(spacing: 9) {
             header
+            if data.readOnly && data.state == .ready {
+                DirectionCard(radius: 23) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("fuel_read_only_title", tableName: "Direction").directionText(.bodyMStrong)
+                        Text(data.diary ? (data.water == nil ? "fuel_read_only_meals" : "fuel_read_only_both")
+                             : "fuel_read_only_water", tableName: "Direction")
+                            .directionText(.bodyM).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(14)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("fuel.readOnly")
+                }
+            }
             feedback
             switch data.state {
             case .loading:
@@ -152,7 +165,7 @@ struct DirectionFuelHome: View {
                 panorama.fuelGroup(0, visible: entered, reduceMotion: reduceMotion)
             }
             if let water = data.water {
-                FuelMetric(amount: water, water: true, visible: entered, action: waterAction)
+                FuelMetric(amount: water, water: true, readOnly: data.readOnly, visible: entered, action: waterAction)
                     .fuelGroup(3, visible: entered, reduceMotion: reduceMotion)
                 if data.diary, let glassAction { heroAction("fuel_home_glass", .drop, glassAction) }
             }
@@ -224,6 +237,7 @@ struct DirectionFuelHome: View {
     }
 
     private var hint: LocalizedStringKey {
+        if data.readOnly { return "fuel_home_day" }
         guard glassAction != nil || waterAction != nil else {
             return data.diary && actions.search != nil ? "fuel_home_add_meal" : "fuel_home_day"
         }
@@ -323,7 +337,7 @@ struct DirectionFuelHome: View {
                 }.buttonStyle(.plain)
             }
         }
-        if let waterAction { DirectionPrimaryButton("fuel_home_add_water") { finish(waterAction) } }
+        if !data.readOnly, let waterAction { DirectionPrimaryButton("fuel_home_add_water") { finish(waterAction) } }
     }
 
     private var diary: some View {
@@ -342,7 +356,7 @@ struct DirectionFuelHome: View {
     private func meal(_ slot: FuelSlot) -> some View {
         let summary = data.meals[slot]
         let filled = (summary?.count ?? 0) > 0
-        let action: (() -> Void)? = filled ? actions.meal.map { open in { open(slot) } } : actions.search.map { search in { search(slot) } }
+        let action: (() -> Void)? = filled ? actions.meal.map { open in { open(slot) } } : data.readOnly ? nil : actions.search.map { search in { search(slot) } }
         return FuelTile(action: action) {
             HStack(spacing: 10) {
                 DirectionIconView(slot == .lunch || slot == .dinner ? .fork : .bowl).accessibilityHidden(true)
@@ -378,6 +392,12 @@ struct DirectionFuelHome: View {
 
 #if DEBUG
 extension FuelHomeData {
+    static var readOnlyPreview: Self {
+        var data = orchardPreview
+        data.readOnly = true
+        return data
+    }
+
     static var orchardPreview: FuelHomeData {
         FuelHomeData(day: .now, today: .now, calendar: .current, state: .ready,
                      energy: FuelAmount(value: 1420, target: 2200), protein: FuelAmount(value: 92, target: 140),
@@ -387,6 +407,16 @@ extension FuelHomeData {
                              .lunch: .init(count: 1, kcal: 710, foods: ["Reis", "Brokkoli", "Tofu"]),
                              .snack: .init(count: 1, kcal: 250, foods: ["Apfel", "Mandeln"])])
     }
+}
+
+#Preview("Fuel · Read only") {
+    ScrollView {
+        DirectionFuelHome(data: .readOnlyPreview, actions: FuelHomeActions(day: { _ in }, search: { _ in }, barcode: {}, meal: { _ in }, water: {}))
+            .padding(.horizontal, 14)
+    }
+    .background(DirectionColor.cloud)
+    .environment(\.companionSample, .constant(CompanionSample(kind: .pli, mode: .illustrated)))
+    .directionPresented()
 }
 
 #Preview {

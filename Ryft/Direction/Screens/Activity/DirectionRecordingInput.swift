@@ -20,6 +20,7 @@ struct DirectionRecordingInput {
     var minimize: (() -> Void)?
     var walking = false
     var mobility = false
+    var localOnly = false
     var durable = true
     var checkpointFailed = false
     var discard: () -> Bool = { true }

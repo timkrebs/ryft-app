@@ -1038,6 +1038,7 @@ struct ConsentUploadTests {
             let row = LocalActivity(account: h.account ?? "-", sport: .cycling, origin: .manual,
                                     start: end.addingTimeInterval(-1_800), end: end, movingSec: 1_800, localRevision: 1,
                                     createdAt: end)
+            row.createdWithUploadSupport = true
             h.env.persistence.context.insert(row)
             h.env.persistence.save()
             return row.id

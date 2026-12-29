@@ -57,6 +57,7 @@ struct FuelHomeData {
     var balanceRequest: UUID?
     var entryRequest: UUID?
     var diary = true
+    var readOnly = false
     var waterGuide: String?
 
     var isToday: Bool { calendar.isDate(day, inSameDayAs: today) }

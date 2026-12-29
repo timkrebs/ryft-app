@@ -204,6 +204,7 @@ final class DirectionLiveFuelModel {
         }
         var result = FuelHomeData(day: date, today: now, calendar: calendar, state: status)
         result.diary = available
+        result.readOnly = env.fuelWritesPaused
         result.busy = busy
         result.pending = pending
         result.balanceRequest = balanceRequest
@@ -227,7 +228,9 @@ final class DirectionLiveFuelModel {
         }
         if pageFailure { result.notice = DirectionUnwiredNotice.localized("fuel_home_failed", locale: locale) }
         if let error = diary?.error, diary?.isOfflineSnapshot != true { result.notice = error }
-        if let message = waterNotice(locale: locale) { result.notice = message }
+        if let message = waterNotice(locale: locale) {
+            result.notice = [result.notice, message].compactMap { $0 }.joined(separator: "\n")
+        }
         if ready, let date = diary?.savedAt {
             let notice = DirectionUnwiredNotice.localized("fuel_live_cached", locale: locale)
             let stamp = date.formatted(.dateTime.day().month().year().hour().minute().locale(locale))

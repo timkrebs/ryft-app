@@ -1,5 +1,37 @@
 {
   "strings": {
+    "fuel_read_only_search": {
+      "de": "Lebensmittel suchen",
+      "en": "Search foods"
+    },
+    "activity_local_delete": {
+      "de": "Die Aktivität wird von diesem iPhone gelöscht.",
+      "en": "This removes the activity from this iPhone."
+    },
+    "activity_local_save": {
+      "de": "RYFT speichert diese Aktivität nur auf diesem iPhone. Sie zählt nicht zu deiner Belastung.",
+      "en": "RYFT saves this activity only on this iPhone. It won’t count toward your strain."
+    },
+    "fuel_read_only_both": {
+      "de": "Du kannst Lebensmittel suchen und Barcodes scannen. Mahlzeiten und Wasser kannst du in dieser Beta noch nicht speichern.",
+      "en": "You can search for foods and scan barcodes. You can’t log meals or water in this beta yet."
+    },
+    "fuel_read_only_meals": {
+      "de": "Du kannst Lebensmittel suchen und Barcodes scannen. Mahlzeiten kannst du in dieser Beta noch nicht speichern.",
+      "en": "You can search for foods and scan barcodes. You can’t save meals in this beta yet."
+    },
+    "fuel_read_only_pending": {
+      "de": "Dein Entwurf bleibt auf diesem iPhone. Speichern ist in dieser Beta noch nicht möglich.",
+      "en": "Your draft stays on this iPhone. Saving isn’t available in this beta yet."
+    },
+    "fuel_read_only_title": {
+      "de": "Speichern pausiert",
+      "en": "Saving paused"
+    },
+    "fuel_read_only_water": {
+      "de": "Du kannst deine Einträge ansehen. Wasser kannst du in dieser Beta noch nicht speichern.",
+      "en": "You can view your entries. You can’t log water in this beta yet."
+    },
     "sleep_time_format": {
       "en": "Use a 24-hour time, for example 22:30.",
       "de": "Gib die Uhrzeit im 24-Stunden-Format ein, zum Beispiel 22:30."

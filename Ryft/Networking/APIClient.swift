@@ -279,7 +279,11 @@ extension RyftDataSource {
 }
 
 final class APIClient: RyftDataSource {
-    static let shared = APIClient(appAttest: .live, allowsFeature: { $0.isAvailable(in: FlagStore.shared) })
+    static let shared = APIClient(appAttest: .live, allowsFeature: { $0.isAvailable(in: FlagStore.shared) },
+                                  fuelWritesPaused: { liveFuelWritesPaused() })
+
+    @MainActor private static func liveFuelWritesPaused() -> Bool { AppEnvironment.live.fuelWritesPaused }
+    private let fuelWritesPaused: (@MainActor @Sendable () -> Bool)?
 
     private let allowsFeature: (@MainActor @Sendable (FeatureRoute) -> Bool)?
 
@@ -377,7 +381,9 @@ final class APIClient: RyftDataSource {
          sleep: @escaping @Sendable (Int) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
          baseURL: URL? = nil, ingestURL: URL? = nil, status: APIStatus? = nil, settings: Settings? = nil,
          appAttest: AppAttestor? = nil, build: String? = AppInfo.bundleBuild,
-         allowsFeature: (@MainActor @Sendable (FeatureRoute) -> Bool)? = nil) {
+         allowsFeature: (@MainActor @Sendable (FeatureRoute) -> Bool)? = nil,
+         fuelWritesPaused: (@MainActor @Sendable () -> Bool)? = nil) {
+        self.fuelWritesPaused = fuelWritesPaused
         self.allowsFeature = allowsFeature
         self.session = session ?? URLSession(configuration: APIClient.defaultConfiguration)
         self.backgroundSession = backgroundSession ?? session
@@ -627,7 +633,9 @@ final class APIClient: RyftDataSource {
         }
         let feature = FeatureRoute.required(method: method, path: path, origin: Self.uploadFeature,
                                             accountExport: Self.accountExport, reconcilingPhoto: Self.reconcilingPhoto, body: encodedBody)
+        let storesFuel = FeatureRoute.storesFuel(method: method, path: path)
         func checkFeature() async throws {
+            if storesFuel, let fuelWritesPaused, await fuelWritesPaused() { throw CancellationError() }
             if let feature, let allowsFeature, !(await allowsFeature(feature)) { throw CancellationError() }
         }
         try await checkFeature()

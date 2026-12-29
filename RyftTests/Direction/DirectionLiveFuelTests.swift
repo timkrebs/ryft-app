@@ -25,6 +25,35 @@ struct DirectionLiveFuelTests {
         return Model(scope: scope, env: rig.env, hydration: rig.store, coach: CoachBriefModel(env: rig.env), repository: rig.repository)
     }
 
+    @Test func pilotPreservesWaterReadsAndUndoAndRejectsStaleActions() throws {
+        let rig = HydrationRig(online: false)
+        let model = try waterModel(rig)
+        let stale = try #require(model.actions().glass)
+        let at = rig.clock.now()
+        let config = RemoteConfig(flags: [:], evaluatedAt: at, ttlSec: 60, privacyPolicyVersion: "2026-12-17")
+        rig.env.consent.received(config, at: at, binding: AccountBinding(rig.env))
+        #expect(rig.store.canReadFromDiary && rig.store.canUndoFromDiary)
+        #expect(!rig.store.canLogFromDiary && !rig.store.scanAvailable)
+        #expect(model.actions().glass == nil && model.actions().water != nil)
+        #expect(model.data(locale: Locale(identifier: "de")).readOnly)
+        stale()
+        #expect(!rig.store.logDrink(tag: nil, volumeMl: 250, drinkType: "water", caffeineMg: nil, source: .manual).durable)
+        #expect(rig.store.setUpTag(UUID(), input: rig.tagInput) == nil)
+        #expect(rig.store.todayLogs.isEmpty && !rig.store.hasOfflineWrites)
+        model.actions().water?()
+        #expect(model.waterPresented)
+    }
+
+    @Test func pilotGrantAloneCanVetoButNeverAuthorize() {
+        let rig = HydrationRig()
+        let grant = Consent(policyVersion: "2026-12-17", grantedAt: rig.clock.now())
+        rig.env.confirmedConsent = { grant }
+        #expect(!rig.store.canLogFromDiary)
+        rig.env.confirmedConsent = { nil }
+        rig.env.hydrationGate = { _ in .policyUnknown }
+        #expect(!rig.store.canLogFromDiary)
+    }
+
     @Test func fuelRefreshFollowsOnlyTheVisiblePage() async throws {
         let rig = HydrationRig(online: false)
         let model = try waterModel(rig)

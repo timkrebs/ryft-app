@@ -847,6 +847,40 @@
         }
       }
     },
+    "activity_local_delete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Aktivität wird von diesem iPhone gelöscht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This removes the activity from this iPhone."
+          }
+        }
+      }
+    },
+    "activity_local_save" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT speichert diese Aktivität nur auf diesem iPhone. Sie zählt nicht zu deiner Belastung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT saves this activity only on this iPhone. It won’t count toward your strain."
+          }
+        }
+      }
+    },
     "activity_log_train" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14596,6 +14630,108 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Log water"
+          }
+        }
+      }
+    },
+    "fuel_read_only_both" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst Lebensmittel suchen und Barcodes scannen. Mahlzeiten und Wasser kannst du in dieser Beta noch nicht speichern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can search for foods and scan barcodes. You can’t log meals or water in this beta yet."
+          }
+        }
+      }
+    },
+    "fuel_read_only_meals" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst Lebensmittel suchen und Barcodes scannen. Mahlzeiten kannst du in dieser Beta noch nicht speichern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can search for foods and scan barcodes. You can’t save meals in this beta yet."
+          }
+        }
+      }
+    },
+    "fuel_read_only_pending" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Entwurf bleibt auf diesem iPhone. Speichern ist in dieser Beta noch nicht möglich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your draft stays on this iPhone. Saving isn’t available in this beta yet."
+          }
+        }
+      }
+    },
+    "fuel_read_only_search" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lebensmittel suchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search foods"
+          }
+        }
+      }
+    },
+    "fuel_read_only_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speichern pausiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving paused"
+          }
+        }
+      }
+    },
+    "fuel_read_only_water" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst deine Einträge ansehen. Wasser kannst du in dieser Beta noch nicht speichern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can view your entries. You can’t log water in this beta yet."
           }
         }
       }

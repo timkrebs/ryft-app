@@ -268,6 +268,11 @@ private struct DirectionRecordingFinish: View {
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityFocused($failureFocused)
+                if input.localOnly && input.durable {
+                    Text("activity_local_save", tableName: "Direction")
+                        .directionText(.bodyM).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("direction.recording.localOnly")
+                }
                 if let result = input.reading(requestedAt) {
                     TrainingTimerScene(input: input, seconds: result.seconds, paused: true, review: true)
                     let metrics = [result.length(locale)?.spoken, result.rate(speed: input.usesSpeed, locale: locale)?.spoken]

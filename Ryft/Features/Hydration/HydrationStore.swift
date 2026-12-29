@@ -161,7 +161,7 @@ final class HydrationStore {
     nonisolated static func deletesKey(_ account: String) -> String { "hydration.deletes.\(account)" }
 
     var enabled: Bool { env.hydrationEnabled }
-    var scanAvailable: Bool { enabled && hasActiveAccount }
+    var scanAvailable: Bool { enabled && hasActiveAccount && !env.fuelWritesPaused }
 
     /// The diary cannot infer rollout from a local flag. Reading, logging and undo have distinct gates.
     var canReadFromDiary: Bool {
@@ -357,7 +357,7 @@ final class HydrationStore {
     }
 
     func resendUnresolvedDrink(_ id: UUID) {
-        guard prepareAccount(), let index = unresolvedCreate(id) else { return }
+        guard !env.fuelWritesPaused, prepareAccount(), let index = unresolvedCreate(id) else { return }
         state.queue[index].unresolved = nil
         state.queue[index].attempted = false
         staged()
@@ -405,7 +405,7 @@ final class HydrationStore {
     func logDrink(tag: HydrationTag?, volumeMl: Int, drinkType: String, caffeineMg: Double?,
                   source: HydrationLogSource) -> DrinkStaging {
         let id = UUID()
-        guard prepareAccount() else { return DrinkStaging(id: id, durable: false) }
+        guard !env.fuelWritesPaused, prepareAccount() else { return DrinkStaging(id: id, durable: false) }
         let zone = TimeZone.current
         let now = now
         let format = DateFormatter()
@@ -428,7 +428,7 @@ final class HydrationStore {
     }
 
     func canAdjustToHalf(_ logID: UUID, serving: Serving) -> Bool {
-        guard hasCurrentAccount, let volume = state.visibleLogs[logID]?.volumeMl else { return false }
+        guard !env.fuelWritesPaused, hasCurrentAccount, let volume = state.visibleLogs[logID]?.volumeMl else { return false }
         return volume > Self.halfPortion(volumeMl: serving.volumeMl, caffeineMg: serving.caffeineMg).volumeMl
     }
 
@@ -515,14 +515,14 @@ final class HydrationStore {
 
     @discardableResult
     func setUpTag(_ id: UUID, input: HydrationTagInput, source: AnalyticsHydrationSource? = nil) -> UUID? {
-        guard prepareAccount() else { return nil }
+        guard !env.fuelWritesPaused, prepareAccount() else { return nil }
         problem = nil
         return enqueue(.putTag(id, input.atRevision(0)), setupSource: source).id
     }
 
     @discardableResult
     func updateTag(_ id: UUID, input: HydrationTagInput) -> UUID? {
-        guard prepareAccount(), tag(id) != nil else { return nil }
+        guard !env.fuelWritesPaused, prepareAccount(), tag(id) != nil else { return nil }
         problem = nil
         return enqueue(.putTag(id, input)).id
     }
@@ -536,7 +536,7 @@ final class HydrationStore {
 
     @discardableResult
     func restoreTag(_ id: UUID, input: HydrationTagInput, source: AnalyticsHydrationSource? = nil) -> UUID? {
-        guard prepareAccount(), let revision = restoreRevision(for: id) else { return nil }
+        guard !env.fuelWritesPaused, prepareAccount(), let revision = restoreRevision(for: id) else { return nil }
         problem = nil
         return enqueue(.restoreTag(id, input.revision == 0 ? input.atRevision(revision) : input), setupSource: source).id
     }
