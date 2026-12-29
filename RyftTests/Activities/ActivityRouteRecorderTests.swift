@@ -163,6 +163,45 @@ struct ActivityRouteRecorderTests {
         #expect(recorder.snapshot(at: time(5))?.movingSec == 5)
     }
 
+    @Test func evenAShortGapAcrossMidnightDoesNotOfferResume() throws {
+        let recorder = ActivityRouteRecorder(source: FakeActivityRouteSource())
+        let midnight = Calendar.current.startOfDay(for: start)
+        recorder.start(.yoga, gps: false, at: midnight.addingTimeInterval(-300))
+        let saved = try #require(recorder.checkpoint(id: UUID(), grant: "grant", at: midnight.addingTimeInterval(-30)))
+        #expect(saved.canResume(at: midnight.addingTimeInterval(-1)))
+        #expect(!saved.canResume(at: midnight))
+        #expect(!saved.canResume(at: midnight.addingTimeInterval(30)))
+    }
+
+    @Test func restoredGPSStartsPausedWithoutCoordinatesAndNeverBridgesTheGap() throws {
+        let source = FakeActivityRouteSource()
+        let recorder = ActivityRouteRecorder(source: source)
+        recorder.start(.cycling, gps: true, at: start)
+        let fixes = SyntheticTrack.fixes([.init(seconds: 140, speed: 8)])
+        for fix in fixes where fix.timestamp <= time(40) { source.emit(fix) }
+        let saved = try #require(recorder.checkpoint(id: UUID(), grant: "grant", at: time(40)))
+        try #require(saved.pipeline.distanceM > 0 && !recorder.route.isEmpty)
+        let data = try JSONEncoder().encode(saved)
+        let text = try #require(String(data: data, encoding: .utf8)).lowercased()
+        for key in ["latitude", "longitude", "coordinate", "anchorpoint", "lastposition", "kalman"] {
+            #expect(!text.contains(key))
+        }
+        let reopened = try JSONDecoder().decode(RecordingCheckpoint.self, from: data)
+        let next = FakeActivityRouteSource()
+        let restored = ActivityRouteRecorder(source: next)
+        try #require(restored.restore(reopened))
+        #expect(restored.paused && next.callbacks.isEmpty && restored.route.isEmpty)
+        #expect(restored.snapshot(at: time(120))?.movingSec == 40)
+        restored.resume(at: time(120))
+        #expect(next.callbacks.count == 1)
+        next.emit(fixes[120])
+        #expect(restored.snapshot(at: time(120))?.distanceM == saved.pipeline.distanceM)
+        for fix in fixes where fix.timestamp > time(120) { next.emit(fix) }
+        let result = try #require(restored.snapshot(at: time(140)))
+        #expect(result.movingSec == 60 && result.elapsedSec == 140)
+        #expect(result.distanceM > saved.pipeline.distanceM && result.distanceM < saved.pipeline.distanceM + 200)
+    }
+
     @Test func roadRideUsesOnlyAcceptedFilteredPointsAndSplitsGaps() throws {
         let source = FakeActivityRouteSource()
         let recorder = ActivityRouteRecorder(source: source)

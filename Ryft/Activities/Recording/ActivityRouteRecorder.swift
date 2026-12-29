@@ -62,6 +62,27 @@ final class ActivityRouteRecorder {
         onRecordingChange?(lastControl ?? time)
     }
 
+    func checkpoint(id: UUID, grant: String, at time: Date) -> RecordingCheckpoint? {
+        guard let sport, let pipeline, let saved = pipeline.checkpoint, let lastControl else { return nil }
+        let bounded = max(time, lastControl, lastPoint ?? lastControl)
+        return RecordingCheckpoint(id: id, sport: sport, grant: grant, time: bounded,
+                                   gps: pipeline.configuration.distance == .gps, paused: paused, pipeline: saved)
+    }
+
+    /// Keep location off until the owner explicitly resumes. The next fix starts a new route segment.
+    func restore(_ saved: RecordingCheckpoint) -> Bool {
+        guard sport == nil, saved.valid else { return false }
+        let configuration: TrackPipeline.Configuration = saved.gps
+            ? .gps(saved.sport.trackProfile, autoPause: false, barometer: false)
+            : .indoor(saved.sport.trackProfile, autoPause: false, pedometer: false)
+        sport = saved.sport
+        startedAt = saved.pipeline.start
+        lastControl = saved.time
+        pipeline = TrackPipeline(configuration: configuration, restoring: saved.pipeline, interruptedAt: saved.time)
+        paused = true
+        return true
+    }
+
     func pause(at time: Date) {
         if let change = pause(at: time, location: .off) { onRecordingChange?(change) }
     }

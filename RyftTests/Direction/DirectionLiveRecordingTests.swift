@@ -1,6 +1,7 @@
 #if DEBUG
 import SwiftUI
 import Testing
+import UIKit
 @testable import Ryft
 
 @MainActor
@@ -12,10 +13,26 @@ struct DirectionLiveRecordingTests {
         DirectionRecordingAccess(env: rig.env, train: rig.train, onboarding: rig.screens.onboarding, arguments: arguments)
     }
 
-    private func ready(recording: Bool = false) async throws -> DirectionProfileTestRig {
+    /// SwiftData and the hosted tabs may outlive the test body. Let the simulator clean its temporary
+    /// directory instead of unlinking SQLite files that a retiring graph still has open.
+    private func recordingFile() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("recording-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder.appendingPathComponent("Train.store")
+    }
+
+    private func ready(recording: Bool = false, file: URL? = nil,
+                       previous: DirectionProfileTestRig? = nil) async throws -> DirectionProfileTestRig {
         let rig = DirectionProfileTestRig(flags: [.designDirection: true, .activitiesRecording: recording,
-                                                  .trainEnabled: true, .activitiesManual: false], ownTrain: true)
+                                                  .trainEnabled: true, .activitiesManual: false], ownTrain: true,
+                                          relaunching: previous, recordingStore: file.map { TrainStore(url: $0) })
         try #require(await eventually { rig.auth.isSignedIn })
+        if file != nil { try #require(rig.store.isDurable) }
+        if file != nil, previous == nil {
+            // Set the clock before loading the account and its time-limited consent cache.
+            let noon = try #require(Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: rig.clock.now()))
+            rig.clock.set(noon)
+        }
         await rig.ready()
         try await rig.state.repository.refreshUser(mode: .latest)
         rig.env.consent.received(rig.api.remoteConfig, at: rig.clock.now(), binding: AccountBinding(rig.env))
@@ -26,6 +43,134 @@ struct DirectionLiveRecordingTests {
     private func session(_ rig: DirectionProfileTestRig, arguments: [String] = []) throws -> DirectionLiveRecording {
         let access = try #require(self.access(rig, arguments: arguments))
         return try #require(DirectionLiveRecording(sport: .pilates, access: access))
+    }
+
+    // B-02. Use a real file and a new graph, including the account and consent checks at launch.
+    @Test(arguments: [false, true])
+    func restartPreservesOnePartialWorkout(paused: Bool) async throws {
+        let file = try recordingFile()
+        let rig = try await ready(recording: true, file: file)
+        let session = try self.session(rig)
+        let start = rig.clock.now()
+        session.recorder.start(.pilates, gps: false, at: start)
+        let owner = try #require(self.access(rig, arguments: []))
+        #expect(owner.interrupted?.time == start)
+        #expect(rig.env.activities.unconfirmed().isEmpty)
+        let slot = DirectionActivityPresentation()
+        slot.present(session, train: rig.train)
+        try #require(slot.minimize(session))
+        rig.clock.advance(by: .seconds(30))
+        try #require(await eventually { owner.interrupted?.time == start.addingTimeInterval(30) })
+        if paused {
+            rig.clock.advance(by: .seconds(5))
+            session.recorder.pause(at: rig.clock.now())
+        }
+        let last = rig.clock.now()
+        let saved = try #require(owner.interrupted)
+        #expect(saved.paused == paused && saved.time == last)
+        #expect(DirectionLiveRecording(sport: .yoga, access: owner) == nil)
+        session.close()
+        rig.clock.advance(by: .seconds(180))
+        let next = try await ready(recording: true, file: file, previous: rig)
+        let access = try #require(self.access(next, arguments: []))
+        let presentation = DirectionActivityPresentation()
+        presentation.recoverIfNeeded(access: access, train: next.train)
+        let restored = try #require(presentation.recording)
+        #expect(restored.recorder.paused && restored.id == session.id && restored.recovery == saved)
+        #expect(restored.recorder.snapshot(at: next.clock.now())?.movingSec == last.timeIntervalSince(start))
+        #expect(restored.saveRecovered())
+        #expect(restored.saveRecovered())
+        let pending = next.env.activities.unconfirmed()
+        try #require(pending.count == 1)
+        #expect(pending[0].id == session.id && pending[0].localRevision == 1 && pending[0].end == last)
+        #expect(pending[0].movingSec == last.timeIntervalSince(start))
+        #expect(access.interrupted == nil && !restored.discard())
+        restored.close()
+    }
+
+    @Test func resumedYogaExcludesTheGapAndCanBeDiscarded() async throws {
+        let file = try recordingFile()
+        let rig = try await ready(recording: true, file: file)
+        let access = try #require(self.access(rig, arguments: []))
+        let start = rig.clock.now()
+        let original = try #require(DirectionLiveRecording(sport: .yoga, access: access))
+        original.recorder.start(.yoga, gps: false, at: start)
+        rig.clock.advance(by: .seconds(600))
+        original.checkpointNow()
+        let saved = try #require(access.interrupted)
+        original.close()
+        #expect(saved.canResume(at: saved.time.addingTimeInterval(21_599)))
+        #expect(!saved.canResume(at: saved.time.addingTimeInterval(21_600)))
+        #expect(!saved.canResume(at: saved.time.addingTimeInterval(-1)))
+        rig.clock.advance(by: .seconds(180))
+        let session = try #require(DirectionLiveRecording(sport: .yoga, access: access, restoring: saved))
+        session.resumeRecovered()
+        #expect(!session.recorder.paused && session.recorder.locationState == .off)
+        #expect(access.interrupted?.time == rig.clock.now())
+        rig.clock.advance(by: .seconds(300))
+        session.recorder.pause(at: rig.clock.now())
+        let snapshot = try #require(session.recorder.snapshot(at: rig.clock.now()))
+        #expect(snapshot.movingSec == 900 && snapshot.elapsedSec == 1080)
+        #expect(session.discard())
+        session.close()
+        let store = ActivityStore(store: TrainStore(url: file), clock: rig.clock, account: { access.account })
+        #expect(store.allSnapshots().isEmpty && store.unconfirmed().isEmpty)
+    }
+
+    @Test func retainedRecoveryActionsStopWhenConsentIsWithdrawn() async throws {
+        let file = try recordingFile()
+        let rig = try await ready(recording: true, file: file)
+        let access = try #require(self.access(rig, arguments: []))
+        let original = try session(rig)
+        original.recorder.start(.pilates, gps: false, at: rig.clock.now().addingTimeInterval(-240))
+        original.checkpointNow()
+        original.close()
+        let slot = DirectionActivityPresentation()
+        slot.recoverIfNeeded(access: access, train: rig.train)
+        let restored = try #require(slot.recording)
+        rig.env.consent.withdrawalRequestStarted()
+        defer { rig.env.consent.withdrawalRequestEnded() }
+        restored.resumeRecovered()
+        #expect(restored.recorder.paused && access.interrupted == nil)
+        #expect(!restored.saveRecovered() && !restored.discard())
+        #expect(rig.env.activities.unconfirmed().isEmpty)
+        restored.close()
+    }
+
+    @Test(arguments: ["de", "en"])
+    func shellOffersPausedRecoveryBeforeAnotherWorkout(_ language: String) async throws {
+        let file = try recordingFile()
+        let rig = try await ready(recording: true, file: file)
+        let access = try #require(self.access(rig, arguments: []))
+        let time = rig.clock.now()
+        let original = try #require(DirectionLiveRecording(sport: .yoga, access: access))
+        original.recorder.start(.yoga, gps: false, at: time.addingTimeInterval(-600))
+        original.checkpointNow()
+        original.close()
+        rig.clock.advance(by: .seconds(180))
+        let root = rig.hosting(DirectionLiveTabs().directionPresented(), locale: Locale(identifier: language))
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, root) { window in
+            @MainActor func node(_ id: String) -> HostedWindow.Node? {
+                (window.presentedNodes() ?? window.nodes()).first { $0.identifier == "direction.recording." + id }
+            }
+            try await window.wait("Recovery") { node("savePartial") != nil }
+            try await window.waitForTransitions()
+            try await window.settle()
+            #expect(node("gap") != nil && node("recoverResume") != nil && node("discard") != nil)
+            let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent().appendingPathComponent("build/training-preview")
+            if FileManager.default.fileExists(atPath: folder.path) {
+                let image = UIGraphicsImageRenderer(bounds: window.window.bounds).image { _ in
+                    window.window.drawHierarchy(in: window.window.bounds, afterScreenUpdates: true)
+                }
+                try #require(image.pngData()).write(to: folder.appendingPathComponent("recovery-\(language).png"))
+            }
+            try #require(node("savePartial")?.activate() == true)
+            try await window.wait("Saved") { rig.env.activities.unconfirmed().count == 1 }
+            try await window.wait("Recovery dismissed") { window.presentedNodes() == nil }
+            try await window.waitForTransitions()
+            #expect(rig.env.activities.unconfirmed().first?.end == time)
+        }
     }
 
     @Test func startAndLogKeepSeparateScopes() {
