@@ -39,6 +39,18 @@ struct MidnightAnchorTests {
 
         clock.advance(by: .seconds(86_400))
         #expect(fixture.value.lastDay == midnight)
+        let facts = screens.today.facts
+        #expect(facts.today?.day == key && facts.today?.readiness == scored.readiness)
+        #expect(facts.prior.allSatisfy { $0.day < key })
+        #expect(DayFormat.string(from: facts.now) == key)
+        #expect(calendar.component(.minute, from: facts.now) == 10)
+        #expect(screens.today.content.readinessDelta != nil)
+
+        env.settings.demoMode = false
+        state.reset()
+        let live = screens.today.facts
+        #expect(live.now == clock.now())
+        #expect(live.today?.day != key)
     }
 
     @Test func trainHistorySeedsOnlyOnFirstSessionUseAfterInitAndReset() async throws {
@@ -63,6 +75,19 @@ struct MidnightAnchorTests {
 
         #expect(try await train.session(id: session.id) == session)
         #expect(clock.uptime() == .seconds(2))
+    }
+
+    @Test @MainActor func sleepPreviewComparesNightsInTheSameFrozenWindow() throws {
+        let day = try #require(DayFormat.date(from: "2020-02-29"))
+        let window = MockData.Window(endingOn: day)
+        let latest = SleepPreviewScene(.latest, window: window)
+        let previous = try #require(window.nights.dropLast().last?.score.sleepDebtMin)
+        let debt = try #require(latest.board.tiles.first { $0.kind == .debt })
+        #expect(latest.date == window.lastDay && latest.score?.day == "2020-02-29")
+        #expect(debt == SleepTile.debt(window.today.score.sleepDebtMin, before: previous))
+        #expect(!debt.notes.isEmpty)
+        let older = SleepPreviewScene(.older, window: window)
+        #expect(older.score?.day == "2020-02-27" && older.sleep != nil)
     }
 
     @Test func aClockPinnedToTheWindowKeepsItsScoredDayAcrossMidnight() throws {
