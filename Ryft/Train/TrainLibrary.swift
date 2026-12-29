@@ -634,7 +634,7 @@ final class TrainLibrary {
         await outbox.exercisesSent(named, upTo: exerciseWait)
         guard outbox.binding == binding, !Task.isCancelled else { return false }
         do {
-            let saved = try await src.savePlan(p)
+            let saved = try await planWrite(.data, outbox: outbox, binding: binding) { try await src.savePlan(p) }
             guard outbox.binding == binding else { return false }
             store.cache(plans: [saved])
             bind(binding) { _ = $0.plans.insert(saved.id) }
@@ -657,7 +657,7 @@ final class TrainLibrary {
     /// of a plan that's gone.
     @discardableResult
     func deletePlan(_ p: Plan) async -> Bool {
-        await perform({ try await $0.deletePlan(id: p.id) }, then: { _ in
+        await perform(.erasure, { try await $0.deletePlan(id: p.id) }, then: { _ in
             store.removePlan(id: p.id)
             if activeEnrollment?.planId == p.id { enrollmentEnded() }
             if defaults.string(forKey: Self.pausedKey) == p.id.uuidString {
@@ -670,7 +670,7 @@ final class TrainLibrary {
     /// Enrol (switching replaces the active plan; the screen confirms first).
     @discardableResult
     func enroll(in p: Plan) async -> Bool {
-        await perform({ try await $0.enroll(planID: p.id) }, then: enrolled)
+        await perform(.data, { try await $0.enroll(planID: p.id) }, then: enrolled)
     }
 
     /// The plan paused last. `GET /v1/plans` only reports the active enrolment,
@@ -689,13 +689,22 @@ final class TrainLibrary {
     func setPaused(_ paused: Bool) async -> Bool {
         if paused {
             guard let planID = activeEnrollment?.planId else { return false }
-            return await perform({ try await $0.pauseEnrollment() }, then: { _ in
+            return await perform(.erasure, { try await $0.pauseEnrollment() }, then: { _ in
                 defaults.set(planID.uuidString, forKey: Self.pausedKey)
                 enrollmentEnded()
             })
         }
         guard let planID = pausedPlanID else { return false }
-        return await perform({ try await $0.enroll(planID: planID) }, then: enrolled)
+        return await perform(.data, { try await $0.enroll(planID: planID) }, then: enrolled)
+    }
+
+    private func planWrite<T>(_ write: UploadWrite, outbox: TrainSyncService, binding: TrainSyncService.Binding,
+                              _ action: () async throws -> T) async throws -> T {
+        if write == .data, outbox.gate(.data) == .policyUnknown {
+            try await outbox.revalidatePolicy?()
+        }
+        try Task.checkCancellation()
+        return try await outbox.withWrite(write, for: binding, action)
     }
 
     /// An action of the binding in use when it starts (security review N-A): its client is read first, and only while that
@@ -709,11 +718,13 @@ final class TrainLibrary {
     /// offered Pause again, a deleted plan stayed in the list). The read still follows for what this phone can't tell (the
     /// week and day after a switch, today's plan day), and a failure of it says nothing: the action itself worked, and the
     /// next refresh (app active, pull to refresh) reads the plans again.
-    private func perform<Answer>(_ action: (TrainDataSource) async throws -> Answer,
+    private func perform<Answer>(_ write: UploadWrite, _ action: (TrainDataSource) async throws -> Answer,
                                  then written: (Answer) -> Void) async -> Bool {
         let client = client()
         do {
-            let answer = try await action(client.source)
+            let answer = try await planWrite(write, outbox: client.outbox, binding: client.binding) {
+                try await action(client.source)
+            }
             guard client.isCurrent else { return false }
             written(answer)
             await reloadCatalog(from: client)

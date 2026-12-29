@@ -42,6 +42,9 @@ enum TrainSource {
 }
 
 extension APIClient: TrainDataSource {
+    /// Train's outbox, plan editor and import each supply their own binding and consent checks.
+    @TaskLocal static var trainWriteCheck: (@Sendable () async throws -> Void)?
+
     private static func idPath(_ id: UUID) -> String { id.uuidString.lowercased() }
 
     /// Archived exercises included (`include_archived=true`, API.md): the outbox needs them as evidence that a custom
@@ -52,7 +55,7 @@ extension APIClient: TrainDataSource {
     }
 
     func createExercise(_ e: Exercise) async throws -> Exercise {
-        try await send("POST", path: "/v1/exercises", body: ExerciseInput(e), beforeAttempt: Self.importWriteCheck)
+        try await send("POST", path: "/v1/exercises", body: ExerciseInput(e), beforeAttempt: Self.trainWriteCheck)
     }
 
     func exerciseHistory(id: UUID) async throws -> ExerciseHistory {
@@ -68,7 +71,7 @@ extension APIClient: TrainDataSource {
     }
 
     func savePlan(_ p: Plan) async throws -> Plan {
-        try await send("PUT", path: "/v1/plans/\(Self.idPath(p.id))", body: p)
+        try await send("PUT", path: "/v1/plans/\(Self.idPath(p.id))", body: p, beforeAttempt: Self.trainWriteCheck)
     }
 
     func deletePlan(id: UUID) async throws {
@@ -76,7 +79,7 @@ extension APIClient: TrainDataSource {
     }
 
     func enroll(planID: UUID) async throws -> Enrollment {
-        try await send("POST", path: "/v1/plans/\(Self.idPath(planID))/enroll", body: Optional<Int>.none, beforeAttempt: Self.importWriteCheck)
+        try await send("POST", path: "/v1/plans/\(Self.idPath(planID))/enroll", body: Optional<Int>.none, beforeAttempt: Self.trainWriteCheck)
     }
 
     func pauseEnrollment() async throws {
@@ -99,13 +102,14 @@ extension APIClient: TrainDataSource {
     }
 
     func putSession(_ s: TrainSession) async throws -> SessionPutResult {
-        let r = try await exchange("PUT", path: "/v1/sessions/\(Self.idPath(s.id))", body: s, accepting: [409])
+        let r = try await exchange("PUT", path: "/v1/sessions/\(Self.idPath(s.id))", body: s, accepting: [409],
+                                   beforeAttempt: Self.trainWriteCheck)
         guard r.status == 409 else { return .saved }
         return .conflict(try Self.decode(TrainSession.self, from: r), requestID: r.requestID)
     }
 
     func completeSession(id: UUID, _ body: SessionComplete) async throws -> TrainSession {
-        try await send("POST", path: "/v1/sessions/\(Self.idPath(id))/complete", body: body)
+        try await send("POST", path: "/v1/sessions/\(Self.idPath(id))/complete", body: body, beforeAttempt: Self.trainWriteCheck)
     }
 
     func deleteSession(id: UUID) async throws {
