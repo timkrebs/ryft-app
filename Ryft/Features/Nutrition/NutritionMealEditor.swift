@@ -34,6 +34,7 @@ struct NutritionMealEditor: View {
     @Environment(\.directionDiary) private var direction
     @State private var leaveDraft = false
     @State private var scanNext = false
+    @State private var searchMemory = FuelSearchMemory()
 
     @Environment(\.locale) private var locale
     @Environment(\.appEnvironment) private var env
@@ -91,7 +92,7 @@ struct NutritionMealEditor: View {
                                     mealType: $type, mealTypeDisabled: mealDetailsLocked,
                                     startsWithBarcode: scanNext || (startsWithBarcode && !hasReviewed),
                                     opensScanner: scanNext || (startsWithScan && !hasReviewed),
-                                    scanSaved: finished,
+                                    scanSaved: finished, searchMemory: searchMemory,
                                     onBack: hasReviewed ? { scanNext = false; isAdding = false } : goBack) {
                     scanNext = false
                     hasReviewed = true

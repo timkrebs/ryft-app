@@ -15663,6 +15663,23 @@
         }
       }
     },
+    "In this meal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In dieser Mahlzeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In this meal"
+          }
+        }
+      }
+    },
     "Foods in meal: %lld" : {
       "localizations" : {
         "de" : {
