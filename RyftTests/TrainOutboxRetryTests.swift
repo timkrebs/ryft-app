@@ -821,7 +821,10 @@ extension TrainSyncTests {
         #expect(store.pendingOps().map(\.kind) == [.exercise, .put, .complete])
         #expect(store.pendingOps().compactMap(\.account) == Array(repeating: TrainSyncService.demoOwner, count: 3))
         #expect(s.lastAttempt == nil)
-        // No gate holds an exercise: its replay started; offline here, so it ends with the POST.
+        // D338 also holds the exercise. The live demo gate opens for its in-memory account.
+        await outbox.flush()
+        #expect(requestsSent.isEmpty)
+        outbox.gate = { _ in nil }
         await outbox.flush()
         #expect(requestsSent == ["POST /v1/exercises"])
     }

@@ -172,21 +172,110 @@ extension TrainSyncTests {
         #expect(rows == 1)
     }
 
-    /// O1 (consent): a custom exercise is no data write (ADR 0008 §1). With consent missing, so that `PUT` and
-    /// `DELETE` both wait, it still goes; the workout's `PUT` stays queued, held.
-    @Test func theConsentGateDoesNotHoldAnExercise() async throws {
+    /// D338 requires consent for the exercise POST too. Keep both edits until they can go in order.
+    @Test func theConsentGateHoldsExercisesAndSessionsTogether() async throws {
         let outbox = makeOutbox()
-        outbox.gate = { _ in .gate(.consentRequired) }
+        outbox.gate = { $0 == .data ? .gate(.consentRequired) : nil }
         let s = session("Push")
         outbox.sessionChanged(s)
         let e = customExercise()
-        TrainStubURLProtocol.script([try saved(e, name: "Landmine press")])
+        TrainStubURLProtocol.script([try saved(e, name: "Landmine press"), .echo])
         outbox.queueExercise(e)
         await settled(outbox)
-        #expect(sent == ["POST /v1/exercises"])
-        #expect(store.pendingOps().map(\.kind) == [.put])
+        #expect(sent.isEmpty)
+        #expect(store.pendingOps().map(\.kind) == [.exercise, .put])
         #expect(outbox.heldAt == .gate(.consentRequired))
         #expect(outbox.state(of: s.id) == .pending(.gated))
+        outbox.gate = { _ in nil }
+        await outbox.flush()
+        await outbox.flush()
+        #expect(sent == ["POST /v1/exercises", "PUT \(path(s.id))"])
+        #expect(store.pendingOps().isEmpty)
+    }
+
+    private enum DataWrite: CaseIterable { case exercise, session, completion, plan, enrollment }
+
+    @Test(arguments: DataWrite.allCases, [false, true])
+    private func withdrawalOrWipeDuringCredentialLookupStopsEveryTrainWrite(_ write: DataWrite, wipe: Bool) async throws {
+        let tokens = HeldCredentials()
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [TrainStubURLProtocol.self]
+        let client = APIClient(session: URLSession(configuration: config), tokens: tokens, sleep: { _ in },
+                               baseURL: URL(string: "https://api.test"))
+        let outbox = TrainSyncService(store: store, remote: { client }, owner: { Self.account },
+                                      debounce: .seconds(3_600), monitorsNetwork: false)
+        outbox.gate = { _ in nil }
+        let lib = library(outbox, remote: client)
+        let task = Task {
+            switch write {
+            case .exercise:
+                outbox.queueExercise(customExercise())
+                await settled(outbox)
+            case .session:
+                outbox.sessionChanged(session("Push"))
+                await outbox.flush()
+            case .completion:
+                let s = session("Push")
+                s.pendingCompletion = true
+                s.uploaded = true
+                store.enqueue(.complete, sessionID: s.id, account: Self.account)
+                await outbox.flush()
+            case .plan: #expect(await lib.savePlan(MockTrain.fullBody) == false)
+            case .enrollment: #expect(await lib.enroll(in: MockTrain.fullBody) == false)
+            }
+        }
+        #expect(await eventually { tokens.hold.waiting == 1 })
+        if wipe {
+            store.wipe()
+        } else {
+            outbox.gate = { $0 == .data ? .gate(.consentRequired) : nil }
+        }
+        tokens.hold.release()
+        await task.value
+        #expect(sent.isEmpty)
+        if wipe {
+            #expect(store.pendingOps().isEmpty)
+        } else if write != .plan && write != .enrollment {
+            #expect(store.pendingOps().count == 1)
+            #expect(outbox.heldAt == .gate(.consentRequired))
+        }
+    }
+
+    @Test(arguments: [401, 409])
+    func withdrawalBeforeAnAuthRetryOrConflictMergeStopsTheNextPut(status: Int) async throws {
+        let outbox = makeOutbox()
+        let s = session("Push")
+        outbox.sessionChanged(s)
+        let body = status == 409 ? try APIClient.jsonEncoder.encode(s.wire) : Data()
+        TrainStubURLProtocol.script([.holdThen(status, body), .echo])
+        let attempt = Task { await outbox.flush() }
+        #expect(await eventually { TrainStubURLProtocol.requests.count == 1 })
+        outbox.gate = { $0 == .data ? .gate(.consentRequired) : nil }
+        TrainStubURLProtocol.release()
+        await attempt.value
+        #expect(sent == ["PUT \(path(s.id))"])
+        #expect(store.pendingOps().map(\.kind) == [.put])
+        outbox.gate = { _ in nil }
+        await outbox.flush()
+        #expect(sent == ["PUT \(path(s.id))", "PUT \(path(s.id))"])
+        #expect(store.pendingOps().isEmpty)
+    }
+
+    @Test func planPolicyRefreshCannotBypassWithdrawalOrPreventErasure() async {
+        let outbox = makeOutbox()
+        let platform = MockPlatformAPI()
+        let lib = library(outbox, remote: platform)
+        var asked = 0
+        outbox.gate = { _ in .policyUnknown }
+        outbox.revalidatePolicy = { [weak outbox] in
+            asked += 1
+            outbox?.gate = { $0 == .data ? .gate(.consentRequired) : nil }
+        }
+        #expect(await lib.savePlan(MockTrain.fullBody) == false)
+        #expect(await lib.enroll(in: MockTrain.fullBody) == false)
+        #expect(asked == 1 && platform.calls.isEmpty)
+        #expect(await lib.deletePlan(MockTrain.fullBody))
+        #expect(platform.count("deletePlan") == 1)
     }
 
     // MARK: O2, a refusal is a state
