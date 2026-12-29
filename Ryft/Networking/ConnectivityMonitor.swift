@@ -11,6 +11,8 @@ final class ConnectivityMonitor {
 
     /// Optimistic until the first path update arrives (a request then fails normally).
     private(set) var isOnline = true
+    /// An editor can span a disconnect and reconnect even when its view never saw the offline state.
+    private(set) var reconnectCount = 0
 
     private let monitor = NWPathMonitor()
     private var handlers: [(Bool) -> Void] = []
@@ -31,6 +33,7 @@ final class ConnectivityMonitor {
 
     func update(_ online: Bool) {
         guard online != isOnline else { return }
+        if online { reconnectCount += 1 }
         isOnline = online
         for h in handlers { h(online) }
     }

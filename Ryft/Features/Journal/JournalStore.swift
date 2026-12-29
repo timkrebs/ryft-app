@@ -384,7 +384,7 @@ final class JournalStore {
     /// `PUT /v1/journal/{day}` with every row the sheet showed. After saving
     /// yesterday, the impacts are refreshed in the background.
     /// The answer for an account that's gone ends like a cancelled save: nothing is kept, nothing is said.
-    func save(day: String, entries: [JournalEntry]) async throws {
+    func save(day: String, entries: [JournalEntry], recheck: JournalDay? = nil) async throws {
         let api = env.api, owner = self.owner
         let body = JournalPut(entries: entries)
         if env.isDemo {
@@ -406,7 +406,9 @@ final class JournalStore {
             guard previous == nil, draft?.base.answered == false, draft?.base.entries.isEmpty == true,
                   draft?.base.answeredAt == nil, !entries.isEmpty else { throw JournalError.offline }
         }
-        var baseline = startedLocally ? draft?.base : (previous?.base ?? cachedDay(day))
+        // A full-day PUT replaces every answer. After a reconnect, replay must compare against
+        // the version the editor showed, even if a background read refreshed the cache meanwhile.
+        var baseline = startedLocally ? draft?.base : (previous?.base ?? recheck ?? cachedDay(day))
         if baseline == nil, isOnline, hold == nil {
             baseline = try await bound(owner) { try await api.journal(day: day) }
             guard owns(owner), pending(day) == nil, hold == nil else { throw CancellationError() }
@@ -424,7 +426,7 @@ final class JournalStore {
         writes[day, default: 0] += 1
         let dependencies = Set(entries.map(\.behaviorId))
         let waiting = outbox.habits.contains { dependencies.contains($0.action.behaviorID) }
-        guard !startedLocally, isOnline, previous == nil, hold == nil, !waiting, sending.insert(day).inserted else {
+        guard !startedLocally, recheck == nil, isOnline, previous == nil, hold == nil, !waiting, sending.insert(day).inserted else {
             onAnswered?(day)
             if isOnline { Task { await flush() } }
             return
