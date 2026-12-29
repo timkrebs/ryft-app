@@ -65,6 +65,18 @@ struct DirectionLiveWorkoutTests {
         }
     }
 
+    @Test(arguments: ["de_DE", "en_US"])
+    func keypadPreviewOffersAFullSizeCloseButton(language: String) async throws {
+        let page = DirectionWorkoutFixtures.screen(keypad: true, locale: Locale(identifier: language))
+        try await HostedWindow.run(width: 393, height: 852, page) { window in
+            let id = "direction.workout.keypad.close"
+            try await window.wait(id) { node(id, in: window)?.isEnabled == true }
+            let close = try #require(node(id, in: window))
+            #expect(close.traits.contains(.button) && !close.label.isEmpty)
+            #expect(close.frame.width >= 44 && close.frame.height >= 44)
+        }
+    }
+
     @Test func aPausedTimedWorkoutShowsPausedAndResume() async throws {
         let locale = Locale(identifier: "en_US")
         let page = DirectionWorkoutFixtures.screen(timed: true, paused: true).environment(\.locale, locale)
