@@ -1074,14 +1074,16 @@ struct NutritionFoodDetailView: View {
 
     private func changeFavorite(_ enabled: Bool) async {
         guard !updatingFavorite else { return }
+        let before = favorite
         updatingFavorite = true
+        favorite = enabled
         failure = nil
         defer { updatingFavorite = false }
         do {
             try await model.setFavorite(enabled, foodID: food.id)
-            favorite = enabled
             if let detail { model.recordFavorite(enabled, for: detail) }
         } catch {
+            favorite = before
             if !error.isCancellation { failure = error.localizedDescription }
         }
     }

@@ -653,10 +653,9 @@ final class NutritionDiaryModel {
         let generation = catalogGeneration
         let page = try await api.searchNutritionFoods(query)
         try needsCurrentAccount()
-        if generation == catalogGeneration {
-            searches.insert(page, for: query, at: now)
-            updateShelf { shelf in for hit in page.foods.reversed() { shelf.record(hit) } }
-        }
+        guard generation == catalogGeneration, catalogReadScope == cacheScope else { throw CancellationError() }
+        searches.insert(page, for: query, at: now)
+        updateShelf { shelf in for hit in page.foods.reversed() { shelf.record(hit) } }
         return page
     }
 
@@ -669,16 +668,16 @@ final class NutritionDiaryModel {
         let generation = catalogGeneration
         let detail = try await api.nutritionFood(id: id, language: language)
         try needsCurrentAccount()
-        if catalogGeneration == generation {
-            foods.insert(detail, for: key, at: now)
-            updateShelf { $0.record(detail) }
-        }
+        guard generation == catalogGeneration, catalogReadScope == cacheScope else { throw CancellationError() }
+        foods.insert(detail, for: key, at: now)
+        updateShelf { $0.record(detail) }
         return detail
     }
 
     func addedFood(_ food: NutritionFoodDetail) {
         guard hasCurrentAccount else { return }
         catalogUsageChanged()
+        catalogReadScope = cacheScope
         updateShelf { $0.record(food) }
         foods.insert(food, for: FoodDetailKey(id: food.id, language: APIClient.acceptLanguage), at: now)
     }
@@ -695,11 +694,13 @@ final class NutritionDiaryModel {
         try needsCurrentAccount()
         guard online, let env, let api else { throw NutritionInputError.offline }
         let owner = AccountBinding(env)
+        let epoch = env.consent.withdrawalRevision
         try await env.auth.withBoundAccount(owner) {
             try await api.setNutritionFoodFavorite(id: foodID, favorite: enabled)
         }
         try needsCurrentAccount()
         catalogUsageChanged()
+        guard epoch == env.consent.withdrawalRevision else { throw CancellationError() }
     }
 
     func recordFavorite(_ enabled: Bool, for food: NutritionFoodDetail) {
