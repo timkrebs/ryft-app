@@ -22,7 +22,15 @@ struct DirectionLiveSleep {
     /// A night entered with Add sleep, used only when the tracker served none.
     let entered: DateInterval?
 
+    /// Follow the source of the duration. A range can arrive before its daily score.
+    static func estimated(score: DailyScore?, detail: SleepDetail?, range: SleepNight?) -> Bool {
+        if let score, score.sleepActualMin != nil { return score.sleepEstimated }
+        if let detail { return detail.totalMin != nil && detail.sleepEstimated == true }
+        return range?.totalMin != nil && range?.sleepEstimated == true
+    }
+
     func night(score: DailyScore, minutes: Int?, bedtime: Date?, wake: Date?) -> DirectionNightData {
+        let estimated = Self.estimated(score: score, detail: detail, range: rangeNight)
         let start = detail?.start ?? rangeNight?.start ?? detail?.segments.map(\.start).min() ?? entered?.start
         let end = detail?.end ?? rangeNight?.end ?? detail?.segments.map(\.end).max() ?? entered?.end
         let ticks: [DateComponents]
@@ -35,9 +43,9 @@ struct DirectionLiveSleep {
         }
         return DirectionNightData(score: score.sleepQuality, duration: minutes.map(DirectionLiveMeasurements.duration),
                                   bedBy: bedtime.map { calendar.dateComponents([.hour, .minute], from: $0) },
-                                  ticks: ticks, stages: segments(start: start, end: end), estimated: score.sleepEstimated,
+                                  ticks: ticks, stages: estimated ? [] : segments(start: start, end: end), estimated: estimated,
                                   wakeGoal: wake.map { calendar.dateComponents([.hour, .minute], from: $0) },
-                                  coverage: score.sleepPerformance, need: Self.need(score), awakeMinutes: awakeMinutes)
+                                  coverage: score.sleepPerformance, need: Self.need(score), awakeMinutes: estimated ? nil : awakeMinutes)
     }
 
     // A detail response wins as a whole, including an explicit absence of recorded stages.
@@ -72,7 +80,7 @@ struct DirectionLiveSleep {
 
     func page(score: DailyScore, night: DirectionNightData, hrv: Int?, hrvMetric: String?, hrvDelta: Int?,
               changes: Changes) -> DirectionSleepDetailData {
-        let stages = Self.stageShares(recordedStages)
+        let stages = night.estimated ? [] : Self.stageShares(recordedStages)
         return DirectionSleepDetailData(day: day, night: night, stages: stages,
                                         inBedMinutes: detail?.inBedMin ?? rangeNight?.inBedMin, efficiency: detail?.efficiency ?? rangeNight?.efficiency,
                                         efficiencyChange: changes.efficiency, hrv: hrv, hrvDelta: hrvDelta, hrvMetric: hrvMetric,

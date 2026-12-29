@@ -977,6 +977,8 @@ struct SleepDetail: Codable, Hashable {
     var start: Date?
     var end: Date?
     var totalMin: Int?
+    /// Present only when totalMin was estimated from time in bed.
+    var sleepEstimated: Bool?
     var inBedMin: Int?
     /// Whole percent 0–100.
     var efficiency: Int?
@@ -1010,7 +1012,7 @@ struct SleepDetail: Codable, Hashable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case start, end, totalMin, inBedMin, efficiency, stages, quality, qualityLabel, hasStages, segments,
+        case start, end, totalMin, sleepEstimated, inBedMin, efficiency, stages, quality, qualityLabel, hasStages, segments,
              restorative, need
     }
 
@@ -1019,6 +1021,7 @@ struct SleepDetail: Codable, Hashable {
         start = try? c.decodeIfPresent(Date.self, forKey: .start)
         end = try? c.decodeIfPresent(Date.self, forKey: .end)
         totalMin = try c.decodeLenientInt(.totalMin)
+        sleepEstimated = try c.decodeIfPresent(Bool.self, forKey: .sleepEstimated)
         inBedMin = try c.decodeLenientInt(.inBedMin)
         efficiency = try c.decodeLenientInt(.efficiency)
         stages = try c.decodeIfPresent([StageShare].self, forKey: .stages) ?? []
@@ -1069,6 +1072,7 @@ struct SleepNight: Codable, Hashable, Identifiable {
     var start: Date?
     var end: Date?
     var totalMin: Int?
+    var sleepEstimated: Bool?
     var inBedMin: Int?
     var efficiency: Int?
     var stages: [StageShare]
@@ -1102,7 +1106,7 @@ struct SleepNight: Codable, Hashable, Identifiable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case day, start, end, totalMin, inBedMin, efficiency, stages, quality, qualityLabel, hasStages,
+        case day, start, end, totalMin, sleepEstimated, inBedMin, efficiency, stages, quality, qualityLabel, hasStages,
              restorative, consistency, napMin
     }
 
@@ -1112,6 +1116,7 @@ struct SleepNight: Codable, Hashable, Identifiable {
         start = try? c.decodeIfPresent(Date.self, forKey: .start)
         end = try? c.decodeIfPresent(Date.self, forKey: .end)
         totalMin = try c.decodeLenientInt(.totalMin)
+        sleepEstimated = try c.decodeIfPresent(Bool.self, forKey: .sleepEstimated)
         inBedMin = try c.decodeLenientInt(.inBedMin)
         efficiency = try c.decodeLenientInt(.efficiency)
         stages = try c.decodeIfPresent([StageShare].self, forKey: .stages) ?? []

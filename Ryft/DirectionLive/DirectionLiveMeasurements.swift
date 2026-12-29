@@ -171,14 +171,15 @@ struct DirectionLiveMeasurements {
         let resting = days.map { Self.measuredPulse(history[$0]) }
         let visible = days.suffix(Self.historyDays)
         // Apply Today's priority to every wake day. A cached range must not move the bar after midnight.
-        let sleepTrend = visible.map { id -> Double? in
+        let sleepReadings = visible.map { id -> (minutes: Double?, estimated: Bool) in
             let detail = dayDetail(id)?.sleep(matching: history[id])
-            let range = nights[id]
+            let range = detail == nil ? nights[id] : nil
             let entered = enteredStandIn(score: history[id], hasTracker: hasTracker, detail: detail, rangeNight: range)
             let minutes = history[id]?.sleepActualMin ?? detail?.totalMin ?? range?.totalMin ?? entered.map(Self.minutes)
-            guard let minutes, minutes >= 0, minutes <= Int.max / 60 else { return nil }
-            return Double(minutes)
+            guard let minutes, minutes >= 0, minutes <= Int.max / 60 else { return (nil, false) }
+            return (Double(minutes), DirectionLiveSleep.estimated(score: history[id], detail: detail, range: range))
         }
+        let sleepTrend = sleepReadings.map(\.minutes)
         let oxygen = visible.map { history[$0]?.nightOxygen }
         let respiration = visible.map { history[$0]?.nightRespiration }
         guard score != nil || nights[key] != nil || [hrv.values, resting, sleepTrend, oxygen, respiration].contains(where: { $0.contains { $0 != nil } })
@@ -188,7 +189,8 @@ struct DirectionLiveMeasurements {
         let currentPulse = resting.last.flatMap { $0 }
         let dates = visible.compactMap { DayFormat.date(from: $0, calendar: calendar) }
         let duration = Self.whole(sleepTrend.last.flatMap { $0 })
-        let focus = DirectionFocusHistory(sleepMinutes: sleepTrend, oxygen: oxygen, coverage: score?.sleepPerformance,
+        let focus = DirectionFocusHistory(sleepMinutes: sleepTrend, sleepEstimates: sleepReadings.map(\.estimated),
+                                          oxygen: oxygen, coverage: score?.sleepPerformance,
                                           recovery: score?.recovery, hrvMean: Self.whole(Self.mean(hrv.values.dropLast())),
                                           pulseMean: Self.whole(Self.mean(resting.dropLast())))
         return DirectionHealthData(hrv: Self.whole(hrv.values.last.flatMap { $0 }), hrvDelta: hrv.delta,
@@ -199,7 +201,7 @@ struct DirectionLiveMeasurements {
                                    hrvTrend: Array(hrv.values.suffix(Self.historyDays)), heartRateTrend: Array(resting.suffix(Self.historyDays)),
                                    sleepBars: Self.bars(sleepTrend, height: DirectionInstrumentMetrics.barsSize.height),
                                    oxygenBars: Self.bars(oxygen, height: DirectionInstrumentMetrics.barsSize.height),
-                                   trendDays: DirectionTrendDays(dates: dates, calendar: calendar), sleepEstimated: score?.sleepEstimated == true,
+                                   trendDays: DirectionTrendDays(dates: dates, calendar: calendar), sleepEstimated: sleepReadings.last?.estimated == true,
                                    focus: focus, hrvComparisonCount: hrv.values.dropLast().compactMap { $0 }.count,
                                    pulseComparisonCount: resting.dropLast().compactMap { $0 }.count, pulseCarried: carried,
                                    respiratoryRates: respiration)
@@ -263,6 +265,7 @@ struct DirectionLiveMeasurements {
             // but keep a new tracker night that arrived before the next score.
             if let computed = score.computedAt, let fetched = read.fetchedAt, fetched < computed { return false }
             if let minutes = score.sleepActualMin, night.totalMin != minutes { return false }
+            if score.sleepActualMin != nil, !score.sleepEstimated, night.sleepEstimated == true { return false }
             if score.sleepEstimated && night.hasStages { return false }
             if score.recoveryMissing == .noNight, let fetched = read.fetchedAt,
                let received = state.repository.scoreFetchedAt(id), fetched < received { return false }

@@ -3,11 +3,13 @@ import Foundation
 /// Raw daily values. The previous window excludes today, the plotted week includes it.
 struct DirectionFocusHistory: Equatable {
     let sleepMinutes, oxygen: [Double?]
+    let sleepEstimates: [Bool]
     let coverage, recovery, hrvMean, pulseMean: Int?
 
-    init(sleepMinutes: [Double?] = [], oxygen: [Double?] = [], coverage: Int? = nil, recovery: Int? = nil,
+    init(sleepMinutes: [Double?] = [], sleepEstimates: [Bool] = [], oxygen: [Double?] = [], coverage: Int? = nil, recovery: Int? = nil,
          hrvMean: Int? = nil, pulseMean: Int? = nil) {
         self.sleepMinutes = sleepMinutes
+        self.sleepEstimates = sleepEstimates
         self.oxygen = oxygen
         self.coverage = coverage.flatMap { (0...100).contains($0) ? $0 : nil }
         self.recovery = recovery.flatMap { (0...100).contains($0) ? $0 : nil }
@@ -37,7 +39,7 @@ extension DirectionHealthData {
             if metric == .sleep && Int(exactly: (raw * 60).rounded()) == nil { return nil }
             return raw
         }
-        return DirectionTrendSeries(days: trendDays, values: clean)
+        return DirectionTrendSeries(days: trendDays, values: clean, estimates: metric == .sleep ? focus.sleepEstimates : [])
     }
 
     func detailFocus(_ metric: DirectionFocusMetric, locale: Locale) -> DirectionTodayFocus {
