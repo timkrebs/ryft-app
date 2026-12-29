@@ -19103,6 +19103,40 @@
         }
       }
     },
+    "live_sleep_changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Eintrag hat sich geändert. Öffne die Nacht erneut, bevor du sie bearbeitest."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This entry has changed. Reopen the night before editing it."
+          }
+        }
+      }
+    },
+    "live_sleep_deleting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Löschung steht noch aus. Sobald sie synchronisiert ist, kannst du diese Nacht erneut speichern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deletion is pending. Once it syncs, you can save this night again."
+          }
+        }
+      }
+    },
     "live_sleep_save_failed" : {
       "extractionState" : "manual",
       "localizations" : {
