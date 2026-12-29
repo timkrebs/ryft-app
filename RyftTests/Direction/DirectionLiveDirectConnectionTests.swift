@@ -394,6 +394,41 @@ struct DirectionLiveDirectConnectionTests {
         }
     }
 
+    @Test(arguments: ["de_US", "en_US"])
+    func morningDeliveryAndEveningWatchSync(language: String) async throws {
+        let locale = Locale(identifier: language)
+        let now = Date.now
+        let earlier = now.addingTimeInterval(-14 * 3600)
+        var link = DirectConnection(provider: "garmin", status: "connected", connectedAt: earlier.addingTimeInterval(-86400),
+                                    lastDataAt: earlier, provides: ["sleep", "hrv"], history: "none")
+        for state in [DeliveryState.applied, .processing, .failed] {
+            let receipt = state == .applied ? earlier : now
+            link.deliveries = .init(state: "known", kinds: [.init(kind: "hrv", state: state, at: receipt),
+                                                           .init(kind: "sleep", state: .applied, at: earlier)], lastAppliedAt: earlier)
+            let result = Live.summary(Self.facts(Self.row(link)), locale: locale)
+            let view = ScrollView {
+                Self.rows(result, calls: Calls(), language: language).padding(14)
+            }.background(DirectionColor.cloud.ignoresSafeArea())
+            try await HostedWindow.run(width: 393, height: 852, view) { window in
+                try await window.wait("Garmin delivery and storage times") { Self.node(in: window) != nil }
+                let status = try #require(Self.node(in: window))
+                #expect(status.label.contains(language == "de_US" ? "deine Uhr" : "your watch"))
+                #expect(status.label.contains(DirectionDetailFormat.sourceStamp(receipt, locale: locale)))
+                #expect(status.label.contains(DirectionDetailFormat.sourceStamp(earlier, locale: locale)))
+                let manage = try #require(Self.node(".manage", in: window))
+                #expect(manage.frame.minY >= status.frame.maxY - 1 && manage.frame.height >= 44)
+                let folder = DirectionSources.repo.appendingPathComponent("build/GarminPreview")
+                if FileManager.default.fileExists(atPath: folder.path) {
+                    try await window.settle()
+                    let image = UIGraphicsImageRenderer(bounds: window.window.bounds).image { _ in
+                        window.window.drawHierarchy(in: window.window.bounds, afterScreenUpdates: true)
+                    }
+                    try #require(image.pngData()).write(to: folder.appendingPathComponent("\(state.rawValue)-\(language).png"))
+                }
+            }
+        }
+    }
+
     @Test func germanDeliveryRows() async throws {
         let date = Date.now.addingTimeInterval(-3600)
         var connection = DirectConnection(provider: "garmin", status: "connected", connectedAt: date.addingTimeInterval(-86400),
@@ -639,7 +674,7 @@ struct DirectionLiveDirectConnectionTests {
                 Self.node(in: window)?.label.contains("Connected · Waiting for data") == true && Self.node(".primary", in: window) == nil
             }
             #expect(entry.api.confirmations == [Self.ticket] && entry.api.starts == 1)
-            #expect(Self.node(in: window)?.label.contains("Last data received") == false, "no data is claimed before any arrived")
+            #expect(Self.node(in: window)?.label.contains("Last saved in RYFT") == false, "no data is claimed before any arrived")
         }
     }
 
@@ -698,7 +733,7 @@ struct DirectionLiveDirectConnectionTests {
         connected.api.connections = [Self.connection()]
         connected.api.deregistered = false
         try await Self.run(connected) { window in
-            try await window.wait("the connection") { Self.node(in: window)?.label.contains("Last data received") == true }
+            try await window.wait("the connection") { Self.node(in: window)?.label.contains("Last saved in RYFT") == true }
             #expect(Self.node(".primary", in: window) == nil)
             try #require(Self.node(".manage", in: window)?.activate() == true)
             try await window.wait("Disconnect") { Self.node(".disconnect", in: window)?.isEnabled == true }

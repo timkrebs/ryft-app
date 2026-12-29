@@ -21,20 +21,20 @@
       "de": "Zuletzt erfolgreich verarbeitet %@"
     },
     "delivery_applied": {
-      "en": "%1$@ · Processed. Received %2$@",
-      "de": "%1$@ · Verarbeitet. Empfangen %2$@"
+      "en": "%1$@ · Processed. Received %2$@ (%3$@)",
+      "de": "%1$@ · Verarbeitet. Empfangen %2$@ (%3$@)"
     },
     "delivery_failed": {
-      "en": "%@ · The latest delivery couldn’t be used. The next one will be processed automatically.",
-      "de": "%@ · Die letzte Lieferung konnte nicht verwendet werden. Die nächste wird automatisch verarbeitet."
+      "en": "%1$@ · Received %2$@. RYFT couldn’t use this delivery. The next one will be processed automatically.",
+      "de": "%1$@ · Empfangen am %2$@. RYFT konnte diese Lieferung nicht verwenden. Die nächste wird automatisch verarbeitet."
     },
     "delivery_held": {
-      "en": "%@ · Received and saved. Not used for your scores yet.",
-      "de": "%@ · Empfangen und gespeichert. Noch nicht für deine Scores verwendet."
+      "en": "%1$@ · Received %2$@. Saved but not yet used for your scores.",
+      "de": "%1$@ · Empfangen am %2$@. Gespeichert und noch nicht für deine Scores verwendet."
     },
     "delivery_processing": {
-      "en": "%@ · Received. Processing…",
-      "de": "%@ · Empfangen. Wird verarbeitet …"
+      "en": "%1$@ · Received %2$@. Processing…",
+      "de": "%1$@ · Empfangen am %2$@. Wird verarbeitet …"
     },
     "delivery_empty": {
       "en": "Nothing received yet.",
@@ -410,9 +410,9 @@
       "comment": "Devices & sync, under a connected provider: the data kinds the platform says this connection provides."
     },
     "direct_last_data": {
-      "en": "Last data received %@",
-      "de": "Letzter Datenempfang: %@",
-      "comment": "Devices & sync, under a connected provider: the date and time the platform last received data from it."
+      "en": "Last saved in RYFT on %@.\nSyncing your watch with Garmin Connect doesn’t always send new data to RYFT. The receipt date can differ from the night measured.",
+      "de": "Zuletzt in RYFT gespeichert am %@.\nWenn du deine Uhr mit Garmin Connect synchronisierst, erhält RYFT nicht immer neue Daten. Die Empfangszeit kann von der Messnacht abweichen.",
+      "comment": "Garmin Connect. last_data_at is the platform storage timestamp. A watch sync does not guarantee another delivery."
     },
     "direct_manage": {
       "en": "Manage connection",
