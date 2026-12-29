@@ -258,6 +258,8 @@ final class SyncService {
             throw APIError.signedOut
         }
         let owner = AccountBinding(env)
+        // The policy read may span a withdrawal and a new agreement. Only a new run may use the latter.
+        let withdrawal = env.consent.withdrawalRevision
         let anchorScope = health.anchorScope
         guard settings.isConfigured else {
             lastError = APIError.notConfigured.localizedDescription
@@ -290,6 +292,10 @@ final class SyncService {
                 advance(to: .idle)
                 throw CancellationError()
             } catch {
+                guard owner.isCurrent(in: env), !Task.isCancelled else {
+                    advance(to: .idle)
+                    throw CancellationError()
+                }
                 // Not now tapped while the policy was read: as declined at the start, nothing to hold or show.
                 if settings.healthIntroDeclined { return declinedMidRun() }
                 lastError = error.localizedDescription
@@ -300,6 +306,10 @@ final class SyncService {
                 advance(to: .failed)
                 throw error
             }
+            guard owner.isCurrent(in: env), !Task.isCancelled else {
+                advance(to: .idle)
+                throw CancellationError()
+            }
             // Not now tapped while the policy was read: as declined at the start, before any HealthKit read.
             if settings.healthIntroDeclined { return declinedMidRun() }
             hold = gate()
@@ -307,6 +317,11 @@ final class SyncService {
         }
         if let hold {
             pausedFor = hold
+            return []
+        }
+        guard consentStillApplies(withdrawal) else {
+            pausedFor = .gate(.consentRequired)
+            advance(to: .idle)
             return []
         }
         pausedFor = nil
@@ -336,15 +351,13 @@ final class SyncService {
             // Reads check the account and Apple Health choice. Each send rechecks the gate and the consent
             // under which its page was prepared, including after a withdrawal that has already settled.
             let grant = env.confirmedConsent()
-            let withdrawal = env.consent.withdrawalRevision
             let declined: @Sendable (HealthStream?) async throws -> Bool = { @MainActor [weak self] stream in
                 guard let self, owner.isCurrent(in: self.env) else { throw CancellationError() }
                 if self.settings.healthIntroDeclined { return true }
-                guard let stream else { return false }
-                if let hold = self.gate() { throw SyncEngine.HeldAtGate(gate: hold) }
+                // A nil stream checks a HealthKit read, including the read ahead and the start of backfill.
+                if stream != nil, let hold = self.gate() { throw SyncEngine.HeldAtGate(gate: hold) }
                 let isBodyMass = stream == .quantity(.bodyMass)
-                guard env.confirmedConsent() == grant, env.consent.withdrawalRevision == withdrawal,
-                      env.consent.withdrawalUnresolvedSince == nil, !env.consent.withdrawalInFlight,
+                guard self.consentStillApplies(withdrawal), env.confirmedConsent() == grant,
                       !isBodyMass || grant != nil else {
                     throw SyncEngine.HeldAtGate(gate: .gate(.consentRequired))
                 }
@@ -411,6 +424,11 @@ final class SyncService {
             advance(to: .failed)
             throw error
         }
+    }
+
+    private func consentStillApplies(_ revision: Int) -> Bool {
+        env.consent.withdrawalRevision == revision && env.consent.withdrawalUnresolvedSince == nil &&
+            !env.consent.withdrawalInFlight && env.consent.withdrawnAt == nil
     }
 
     /// Not now on Connect Apple Health came during the policy read: the run ends before HealthKit, as at its start.
