@@ -1,42 +1,55 @@
-# Interne Beta · 29. Dezember 2026
+# Interne Beta · Geräteprüfung vom 29. Dezember 2026
 
-**1.1.0 (20261229.062118) · [d5ce4141](https://github.com/timkrebs/ryft-app/commit/d5ce414134a66b043b3ac888763b6e8d982b12ac) · Freigabe offen**
+**1.1.0 (20261229.075641) · [a61536b4](https://github.com/timkrebs/ryft-app/commit/a61536b4c52c0ca465cd870fff30a97c201dba12) · Keine Freigabe für die öffentliche Beta**
 
-Der [TestFlight-Lauf](https://github.com/timkrebs/ryft-app/actions/runs/52463558357) hat das Archiv exportiert, die Signatur und die Berechtigungen geprüft und das Paket hochgeladen. Die Verteilung an die Gruppe `Internal` ist für 06:33 UTC protokolliert. Der Tag `build/20261229.062118` zeigt auf den Merge von [#333](https://github.com/timkrebs/ryft-app/pull/333). Die späteren Ernährungsänderungen #330, #331 und #329 sind darin noch nicht enthalten.
+Der [interne TestFlight-Lauf](https://github.com/timkrebs/ryft-app/actions/runs/52476986639) prüfte die signierte App und verteilte den Build. Das iPhone 16 Pro mit iOS 27.2.1 meldete diese Version vor und nach den Testläufen. Sie enthält #333 sowie die Ernährungsänderungen #330, #331 und #329. Die spätere Wiederherstellung unterbrochener Aufzeichnungen aus #334 ist nicht enthalten. Die [Ergebnisse des Vorgängers 20261229.062118](https://github.com/timkrebs/ryft-app/blob/b9460b05fede2c4155d7adcd881db20f2f6dbe1b/docs/work/2026-12-29-testflight-gps-acceptance/README.md) bleiben separat.
 
-Die [Abnahmeliste](Abnahme.csv) führt die 13 P0- und 15 P1-Fälle aus dem [Beta-Prüfplan](../2026-12-25-beta19-reliability/README.md) mit den [offenen Nachweisen](../2026-12-28-beta-device-323/README.md) zusammen. Die Spalte „Kandidat“ benennt den zu prüfenden Build. Ein Teilnachweis lässt die Abnahme des jeweiligen Falls offen. Testergebnisse älterer Entwicklungsbuilds und Simulatoren wurden nicht übertragen.
+Die [Abnahmeliste](Abnahme.csv) umfasst die 28 Fälle aus dem [Beta-Prüfplan](../2026-12-25-beta19-reliability/README.md). „Blockiert“ bedeutet, dass ein notwendiger Zugang oder eine Funktion in diesem Testkonto fehlt. „Teilnachweis“ bedeutet, dass Schritte am Kandidaten belegt sind, aber weitere Kriterien fehlen. „Offen“ bezeichnet Fälle ohne ausreichenden Gerätenachweis.
 
-## Stand der Geräteprüfung
+| Priorität | Blockiert | Teilnachweis | Offen | Vollständig abgenommen |
+| --- | ---: | ---: | ---: | ---: |
+| P0 | 2 | 3 | 8 | 0 |
+| P1 | 6 | 4 | 5 | 0 |
+| Gesamt | 8 | 7 | 13 | 0 |
 
-**Ein UI-Test auf dem iPhone bestanden, sieben der 28 Abnahmefälle teilweise belegt. Kein Fall vollständig abgenommen.** Drei der 13 P0-Fälle und vier der 15 P1-Fälle haben Teilnachweise. Die übrigen 21 Fälle sind offen.
+## Geräteergebnisse
 
-Der Tester bestätigte das Update und öffnete das kostenlose Testkonto auf „Heute“. Vor und nach dem Test meldete das per Kabel verbundene iPhone 16 Pro mit iOS 27.2.1 den Build 20261229.062118. Ein separat signierter UI-Testrunner aktivierte die installierte App ohne Testdaten, Sprachwechsel oder geänderte Funktionsfreigaben. Der Lauf dauerte 35,6 Sekunden. Xcode meldete einen bestandenen Test ohne Fehler oder Auslassungen. Die App-Sprache wurde dabei nicht protokolliert.
+Ein lokaler, separat signierter XCUITest-Runner hat die installierte TestFlight-App per Bundle-ID bedient. Es gab keine Demo- oder Freigabeparameter. Die Sprach- und Schriftvarianten galten jeweils nur für den App-Start. Sensible Inhalte, Bildschirmaufnahmen und Protokolle des Geräts sind nicht Teil dieser Übergabe.
 
-| Prüfschritt | Beobachtung | Grenze |
+| Bereich | Beobachtung |
+| --- | --- |
+| Start und Navigation | Alle vier Tabs ließen sich auswählen. Nach dem Wechsel zum Home-Bildschirm und zurück war „Heute“ weiterhin ausgewählt. Wiederholte Starts gelangen. Bei einzelnen Starts waren die Tasten während des Aufbaus bereits im UI-Baum, aber noch nicht antippbar. |
+| Training | Über Minuten und Kalender die Woche geöffnet, einen Tag angetippt und beide Ansichten geschlossen. Mit großer Schrift war Scrollen nötig. Dieser Durchlauf gelang auf Deutsch und Englisch. Die Belastungsansicht ließ sich bei normaler Schrift öffnen und schließen. Mit großer Schrift erreichte der Test die Belastung nach drei Wischgesten auf Englisch und vier auf Deutsch. Der Rückweg funktionierte in beiden Fällen. |
+| Bedienbarkeit | In beiden Sprachen meldete der Test beschriftete Tabs und eine beschriftete Plus-Schaltfläche mit Rahmen von mindestens 44 × 44 pt. VoiceOver war aus. Gesprochene Ausgabe, reduzierte Bewegung und das kleine Display auf iOS 18.6 bleiben offen. |
+| Profil | Profil und Einstellungen geöffnet. Die Suche nach „Datenschutz“ zeigte den passenden Treffer. Nach dem Leeren war er verschwunden. Der Zugang zu Mitteilungen war vorhanden. Unter Geräte waren Apple Health, Synchronisierung und Hinzufügen auffindbar. Kein Sync erzwungen und keine Berechtigungen verändert. |
+| Journal und Gesundheit | Journal aus dem Plus-Menü geöffnet. Bei unveränderter Eingabe war Speichern deaktiviert. In Gesundheit wurde ein Wochentag angetippt und „Heute“ erneut geöffnet. Keine Gesundheitswerte überprüft. |
+| Begleiter | Kein Begleiterzugang im Profil gefunden. Die [Profilaktion](https://github.com/timkrebs/ryft-app/blob/a61536b4c52c0ca465cd870fff30a97c201dba12/Ryft/Direction/Screens/Profile/DirectionProfile.swift#L160-L165) ist nur in Debug verfügbar. XP und Sammlung sind nicht abgenommen. |
+
+Xcode meldete 22 erfolgreich abgeschlossene UI-Läufe. Ein erster Initialisierungsversuch scheiterte vor dem Start der App an der lokalen iOS-Authentifizierung. Der erneute Versuch gelang. Die Läufe enthalten Wiederholungen, Sprachvarianten und die Rückkehr zum Ausgangszustand. Bei fehlenden Aktionen beendete der Runner den jeweiligen Pfad ohne Eingabe. Ein erfolgreicher Xcode-Lauf belegt daher nicht jedes Prüfkriterium.
+
+
+## Warum die Schnellzugriffe fehlen
+
+Im internen Build 1.1.0 (20261229.075641) war der Befund nach mehreren Starts, einem Wechsel zum Home-Bildschirm sowie auf Deutsch und Englisch gleich. Training starten und Journal erschienen im Plus-Menü. Die drei untersuchten Aktionen fehlten auch außerhalb dieses Menüs. Die Plus-Schaltfläche in der Tab-Leiste ist der Schnellzugriff und sagt nichts über ein kostenpflichtiges Abo aus.
+
+| Aktion | Befund auf dem iPhone | Voraussetzung im App-Code |
 | --- | --- | --- |
-| Vier Hauptbereiche | Heute, Training, Ernährung und Gesundheit hatten jeweils eine nicht leere Beschriftung. Die Auswahl wechselte in der Reihenfolge Training, Gesundheit, Ernährung und Heute. | Geprüft wurde die Auswahl des Tabs. Die Inhalte der Seiten und die gesprochene Ausgabe bleiben offen. |
-| App-Wechsel | Nach dem Wechsel zum Home-Bildschirm und zurück war „Heute“ weiterhin ausgewählt. | Der Prozess blieb erhalten. Ein Neustart im Flugmodus steht aus. |
-| Schnellzugriff | Training starten und Journal waren beschriftet und bedienbar. Die Suche nach manueller Aktivität, Barcode und Wasser fand innerhalb von je zwei Sekunden kein entsprechendes UI-Element. | Die drei Suchen waren Beobachtungen. Ein grüner Test bestätigt ihre Verfügbarkeit nicht. Andere Einstiege, Kamera und Aufzeichnung wurden nicht ausgelöst. |
+| Barcode | Im Menü fehlen Barcode und Mahlzeit. Ernährung zeigt „Coming soon“. Dort fehlen auch die Schaltflächen für Scan und manuelle Eingabe. | Der [Zugang zum Tagebuch](https://github.com/timkrebs/ryft-app/blob/a61536b4c52c0ca465cd870fff30a97c201dba12/Ryft/Environment/Seams.swift#L323-L326) braucht `nutrition.diary_enabled` oder die bestätigte Freigabe `nutrition.enabled`. Die KI-Fotoerkennung ist für den Barcode nicht erforderlich. |
+| Wasser | Im Menü fehlt Wasser. Die Ernährungsansicht hat weder Wasserkachel noch Tagesbilanz. | Zusätzlich zu `hydration.enabled` müssen [Konto, Verfügbarkeit und Schreibfreigabe](https://github.com/timkrebs/ryft-app/blob/a61536b4c52c0ca465cd870fff30a97c201dba12/Ryft/Features/Hydration/HydrationStore.swift#L165-L183) passen. Die [App vergleicht auch den lokalen Tag](https://github.com/timkrebs/ryft-app/blob/a61536b4c52c0ca465cd870fff30a97c201dba12/Ryft/DirectionLive/DirectionLiveRoot.swift#L159-L166). |
+| Aktivität nachtragen | Kein Eintrag im Plus-Menü und keine Option zum Nachtragen im Trainingsdialog. | [Tagesbereich und manuelle Aktivitäten](https://github.com/timkrebs/ryft-app/blob/a61536b4c52c0ca465cd870fff30a97c201dba12/Ryft/DirectionLive/DirectionLiveRoot.swift#L172-L176) müssen aktiv sein. Die App prüft `today.my_day` und `activities.manual`. Beim Nachtragen gilt außerdem ein Datumsfenster. |
 
-### Drei Zugänge erneut prüfen
+Der auf dem Gerät identifizierte [„Coming soon“-Zustand](https://github.com/timkrebs/ryft-app/blob/a61536b4c52c0ca465cd870fff30a97c201dba12/Ryft/Direction/Screens/DirectionAppShell.swift#L833-L843) belegt, dass die App zu diesem Zeitpunkt keinen Live-Zugang für Ernährung bereitstellte. Dadurch entfallen Barcode und Wasser im [Schnellzugriff](https://github.com/timkrebs/ryft-app/blob/a61536b4c52c0ca465cd870fff30a97c201dba12/Ryft/Direction/Screens/QuickAdd/DirectionQuickAdd.swift#L88-L97). Das Konto, die Sitzungsprüfung und die Freigaben können diesen Zustand beeinflussen. Über den Kamerazugriff und die Scannerqualität lässt sich daraus nichts ableiten.
 
-Den Schnellzugriff über das Plus in der Tab-Leiste öffnen. Bei unverändertem Konto nach vollständiger Synchronisierung erneut prüfen und die alternativen Zugänge über Ernährung und Training vergleichen. Im [App-Code des Kandidaten](https://github.com/timkrebs/ryft-app/blob/d5ce414134a66b043b3ac888763b6e8d982b12ac/Ryft/DirectionLive/DirectionLiveRoot.swift#L158-L175) und in der [Auswahl der Kacheln](https://github.com/timkrebs/ryft-app/blob/d5ce414134a66b043b3ac888763b6e8d982b12ac/Ryft/Direction/Screens/QuickAdd/DirectionQuickAdd.swift#L89-L96) gelten unterschiedliche Voraussetzungen.
+### Aufzeichnung und Synchronisierung
 
-- Manuelles Nachtragen erfordert den aktivierten Tagesbereich und die Freigabe für manuelle Aktivitäten. Die [Aufzeichnung](https://github.com/timkrebs/ryft-app/blob/d5ce414134a66b043b3ac888763b6e8d982b12ac/Ryft/DirectionLive/DirectionLiveRecording.swift#L110-L143) hat eigene Voraussetzungen. Der sichtbare Trainingsstart bestätigt noch keinen GPS-Zugang.
-- Der Barcode-Einstieg hängt am Zugang zur Mahlzeitenerfassung. Für Wasser müssen zusätzlich die Buchung und der aktuelle Tag verfügbar sein.
-- Die tatsächlich für das Testkonto ausgewerteten Werte wurden nicht ausgelesen. Es ist offen, ob die fehlenden Zugänge an der Konfiguration, dem Ladezustand oder der Darstellung liegen.
+„Training starten“ öffnete die Krafttrainingsauswahl. Auch nach „Weitere Aktivitäten“ und Scrollen waren Gehen, Laufen, Radfahren und Mobilität nicht auffindbar. Die Suche und Krafttraining waren vorhanden. Damit war kein GPS-Start möglich. Es gibt keinen Befund zu Empfang, Genauigkeit oder Aufzeichnung bei Gerätesperre.
 
-Beim nächsten Lauf meldete die Geräteabfrage eine Sperre und eine WLAN-Verbindung. Der zweite Test startete deshalb nicht. Nach dem Entsperren zuerst den GPS-Auswahldialog, die Ernährungsansicht, die Wochennavigation und das Profil prüfen. Keine Testergebnisse anderer Builds übernehmen.
+Die [Aufzeichnungsprüfung](https://github.com/timkrebs/ryft-app/blob/a61536b4c52c0ca465cd870fff30a97c201dba12/Ryft/DirectionLive/DirectionLiveRecording.swift#L110-L143) verlangt unter anderem die angezeigte und die neueste Freigabe für `activities.recording`, ein passendes aktives Konto, aktuelle Einwilligung, einen offenen Uploadzugang und keine konkurrierende Einheit. Ein aktiver Trainingsbereich allein genügt nicht. Der [Live-Client](https://github.com/timkrebs/ryft-app/blob/a61536b4c52c0ca465cd870fff30a97c201dba12/Ryft/Activities/ActivitiesAPI.swift#L32-L42) weist die Veröffentlichung von Aktivitäten separat als nicht verfügbar aus. Freischalten allein würde deshalb keinen serverseitigen Verlauf nachweisen. Der [API-Bedarf](../../API_REQUESTS.md#activity-summaries-open-2026-12-28) ist bereits erfasst.
 
-## Nachweise und Grenzen
+### Gegenprobe und nächster Schritt
 
-- Der [App-Stand](https://github.com/timkrebs/ryft-app/blob/d5ce414134a66b043b3ac888763b6e8d982b12ac/Ryft/Info.plist) enthält den Hintergrundmodus `location`. Eine Aufzeichnung erfordert weiterhin die Freigabe für das konkrete Konto sowie die Wahl von GPS und die Standortberechtigung. Der Zustand ist über den sichtbaren Einstieg zu prüfen. Es wurde kein serverseitiger Schalter geändert.
-- [Datenschutz](https://ryftlab.de/privacy), [Nutzungsbedingungen](https://ryftlab.de/terms) und [Support](https://ryftlab.de/support) lieferten über HTTPS jeweils HTTP 200. Die Erreichbarkeit belegt keine inhaltliche Prüfung.
-- Für diesen Durchgang steht ein iPhone 16 Pro mit iOS 27.2.1 bereit. Ein zweites Gerät für iOS 18.6 und die kleine Displaygröße fehlt. Die Prüfung mit zwei Konten, eine frische Installation und der Löschablauf verlangen jeweils einen eigenen Nachweis. Das vorhandene Konto bleibt erhalten.
-- [Wochenfokus und Begleiter](../../API_REQUESTS.md) brauchen den Nachweis der kontobezogenen Speicherung und der bestätigten Belohnungen. Eine Vorschau genügt dafür nicht. Garmin bleibt auf den vorgesehenen Pilotzugang begrenzt.
+51 ausgewählte Tests in fünf Testsuiten auf einem separaten iPhone-16-Pro-Simulator mit iOS 27.2 bestanden. Ein temporärer Test renderte die deutsche Schnellzugriffsansicht in allen acht Kombinationen aus Mahlzeiten, Wasser und manuellem Nachtragen. Die Kacheln entsprachen bei allen acht Kombinationen den Eingaben. Mit allen drei Zugängen waren sie gleichzeitig sichtbar. Ohne alle drei blieb das am Gerät beobachtete Muster. Die weiteren Tests umfassten unter anderem manuelles Nachtragen ohne Aufzeichnungsrecht und die Rücknahme einer Freigabe. Diese Gegenprobe prüft die Anzeige mit Testdaten. Sie gibt keine Auskunft über eine konkrete Serverantwort.
 
-## Praxistest
-
-1. Im [GPS-Prüfablauf](../2026-12-28-gps-background/README.md) Zeitmessung, abgelehnte Freigabe und genaue Position getrennt prüfen. Im Freien bei gesperrtem Telefon mindestens zwei Minuten gehen und den App-Wechsel separat wiederholen. Pause, Fortsetzen, Ende, Widerruf und Verlauf kontrollieren.
-2. HealthKit nach Unterbrechung, erneutem Öffnen und am Folgetag auf Lücken und Duplikate prüfen. Die Anmeldung über Apple und Google sowie echte Push-Zustellung und gesperrte Vorschauen brauchen jeweils einen eigenen Versuch.
-3. Pro Fall nur Modell, System, Sprache, Build und anonymisierten Befund dokumentieren. Keine Kennungen, Orte, Gesundheitswerte, Zugangsdaten oder privaten Screenshots ablegen.
+1. **Plattform.** Für das freigegebene Testkonto die ausgewerteten Werte von `GET /v1/config` samt Auswertungszeitpunkt mit den genannten Schlüsseln abgleichen. Nur Ergebnis und Zeitpunkt festhalten. Die [Beta-Vorgaben](https://github.com/timkrebs/ryft-platform/blob/87ce6569e79ce978d0da37e375864e26a12cd974/scripts/beta_flags.py#L37-L47) sehen diese Funktionen überwiegend deaktiviert vor. Die Vorgaben sind kein Nachweis der aktuellen Kontoauswertung.
+2. **App.** Bei bestätigter Freigabe nach Aktualisierung der Konfiguration die Zugänge erneut prüfen. Falls sie fehlen, Kontobindung, Einwilligung, Schreibsperren, Tagesgrenze und laufende Einheit getrennt prüfen. Keine lokalen Overrides einsetzen.
+3. **Abnahme.** Erst nach sichtbarem Einstieg echte Kamera, Wasserabgleich und [GPS im Freien](../2026-12-28-gps-background/README.md) testen. Für die spätere Synchronisierung von Aktivitäten wird zusätzlich der Plattformvertrag benötigt.
