@@ -168,12 +168,7 @@ struct DirectionLiveMeasurements {
         let history = weekRows(days)
         let nights = sleepNights
         let hrv = hrvWeek(endingAt: score, days: days)
-        let rawPulse = weekValues(.rhr, days: days, rows: history, value: \.rhr)
-        // D339 carries yesterday's pulse for display only. Do not plot or count it as a new observation.
-        let resting = zip(days, rawPulse).map { id, raw -> Double? in
-            guard history[id]?.details?.rhrCarried != true, let raw, raw.isFinite, raw > 0 else { return nil }
-            return raw
-        }
+        let resting = days.map { Self.measuredPulse(history[$0]) }
         let visible = days.suffix(Self.historyDays)
         // Apply Today's priority to every wake day. A cached range must not move the bar after midnight.
         let sleepTrend = visible.map { id -> Double? in
@@ -188,9 +183,9 @@ struct DirectionLiveMeasurements {
         let respiration = visible.map { history[$0]?.nightRespiration }
         guard score != nil || nights[key] != nil || [hrv.values, resting, sleepTrend, oxygen, respiration].contains(where: { $0.contains { $0 != nil } })
         else { return nil }
-        let carried = score?.details?.rhrCarried == true
+        let rest = Self.positivePulse(score)
+        let carried = rest != nil && score?.details?.rhrCarried == true
         let currentPulse = resting.last.flatMap { $0 }
-        let rest = carried ? Self.positivePulse(score) : currentPulse
         let dates = visible.compactMap { DayFormat.date(from: $0, calendar: calendar) }
         let duration = Self.whole(sleepTrend.last.flatMap { $0 })
         let focus = DirectionFocusHistory(sleepMinutes: sleepTrend, oxygen: oxygen, coverage: score?.sleepPerformance,
@@ -208,6 +203,12 @@ struct DirectionLiveMeasurements {
                                    focus: focus, hrvComparisonCount: hrv.values.dropLast().compactMap { $0 }.count,
                                    pulseComparisonCount: resting.dropLast().compactMap { $0 }.count, pulseCarried: carried,
                                    respiratoryRates: respiration)
+    }
+
+    // A trend point has no rhr_carried flag. Only the day's score distinguishes a measurement
+    // from yesterday's display-only value (D339), including when two measurements are equal.
+    private static func measuredPulse(_ score: DailyScore?) -> Double? {
+        score?.details?.rhrCarried == true ? nil : positivePulse(score)
     }
 
     private static func positivePulse(_ score: DailyScore?) -> Double? {
@@ -269,15 +270,6 @@ struct DirectionLiveMeasurements {
         }
     }
 
-    private func weekValues(_ metric: TrendMetric, days: [String], rows: [String: DailyScore], value: KeyPath<DailyScore, Double?>) -> [Double?] {
-        let points = state.cachedTrend(metric, range: .week)?.points ?? []
-        let series = Dictionary(points.map { ($0.day, $0.value) }, uniquingKeysWith: { _, latest in latest })
-        return days.map { id in
-            if let row = rows[id] { return row[keyPath: value] }
-            return series[id].flatMap { $0 }
-        }
-    }
-
     private func hrvWeek(endingAt score: DailyScore?, days: [String]) -> (values: [Double?], metric: String?, delta: Int?) {
         // A cached TrendPoint alone has no method. Pair each value with its own day's coverage.
         let rows = days.map { $0 == days.last ? score : dayScore($0) }
@@ -329,7 +321,7 @@ struct DirectionLiveMeasurements {
             DirectionScoreDay(recovery: id == score.day ? today.recovery : row?.recovery, strain: row?.strain,
                               target: id == score.day ? today.strainTarget : TodayStrainBand.targetZone(score: row, brief: nil),
                               hrv: id == score.day ? row?.validHRV : comparableHRV(row, metric: today.hrvMetric),
-                              pulse: row?.details?.rhrCarried == true ? nil : Self.positivePulse(row))
+                              pulse: Self.measuredPulse(row))
         }
         let recent = week.map { $0.recovery.map(Double.init) }
         let scores = DirectionScoreContext(week: week, night: today.night, activeMinutes: score.activeMin, energy: score.activeKcal,
@@ -342,7 +334,11 @@ struct DirectionLiveMeasurements {
             if $0.metric == "hrv" {
                 return today.hrvMetric != nil && today.hrv != nil && $0.unit == "ms" && Self.whole($0.value) == today.hrv
             }
-            return $0.metric != "rhr" || (!carried && pulse != nil)
+            if $0.metric == "rhr" {
+                guard !carried, let pulse else { return false }
+                return $0.unit == "bpm" && $0.value == pulse.servedRounded()
+            }
+            return true
         }
         let rate = score.nightRespiration
         let stable = drivers?.contains {
