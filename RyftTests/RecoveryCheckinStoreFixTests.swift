@@ -22,8 +22,8 @@ private struct FixRig {
         store = RecoveryCheckinStore(env: env, apiStatus: apiStatus)
     }
 
-    func answer(rating: Int = 7) -> RecoveryCheckinPut {
-        let wake = store.now.addingTimeInterval(-15 * 60)
+    func answer(rating: Int = 7, daysAgo: Int = 0) -> RecoveryCheckinPut {
+        let wake = DayFormat.shift(store.now, days: -daysAgo).addingTimeInterval(-15 * 60)
         return RecoveryCheckinPut(bedtime: wake.addingTimeInterval(-8 * 3600), wakeTime: wake,
                                  tzOffsetSec: TimeZone.current.secondsFromGMT(for: wake),
                                  perceivedSleepQuality: rating, perceivedFreshness: rating, soreness: false)
@@ -271,6 +271,102 @@ struct RecoveryCheckinStoreFixTests {
     }
 
     // MARK: T6 — a status read overlapping a DELETE never writes the check-in back
+
+    @Test(arguments: [false, true])
+    func aDelayedHistoryReplyCannotRestoreAnErasedDay(startDuringDelete: Bool) async throws {
+        let rig = FixRig()
+        let date = rig.store.today
+        let older = DayFormat.string(from: DayFormat.shift(rig.clock.now(), days: -1))
+        _ = try await rig.api.putRecoveryCheckin(date: date, rig.answer())
+        _ = try await rig.api.putRecoveryCheckin(date: older, rig.answer(daysAgo: 1))
+        let held = RequestHold(), deleting = RequestHold()
+        defer { held.release(); deleting.release() }
+        rig.api.afterRecoveryHistoryRead = { await held.wait() }
+        rig.api.beforeDeleteRecoveryCheckin = { await deleting.wait() }
+        let startDelete = { @MainActor in
+            Task { try await rig.store.delete(date: date, scope: .everywhere) }
+        }
+        let early = startDuringDelete ? startDelete() : nil
+        if startDuringDelete {
+            await until { deleting.waiting == 1 }
+            try #require(deleting.waiting == 1)
+        }
+        let read = Task { try await rig.store.history() }
+        await until { held.waiting == 1 }
+        try #require(held.waiting == 1)
+        let deletion = early ?? startDelete()
+        deleting.release()
+        try await deletion.value
+        held.release()
+        let visible = try await read.value
+        #expect(visible.map(\.date) == [older])
+        #expect(await rig.serverHas(date) == false)
+    }
+
+    @Test func aNewAnswerForTheSameDaySurvivesALateOlderHistoryRead() async throws {
+        let rig = FixRig()
+        let date = rig.store.today
+        _ = try await rig.api.putRecoveryCheckin(date: date, rig.answer())
+        let held = RequestHold()
+        defer { held.release() }
+        let calls = CallCounter()
+        rig.api.afterRecoveryHistoryRead = { if calls.next() == 1 { await held.wait() } }
+        let old = Task { try await rig.store.history() }
+        await until { held.waiting == 1 }
+        try #require(held.waiting == 1)
+        try await rig.store.delete(date: date, scope: .everywhere)
+        let fresh = try await rig.api.putRecoveryCheckin(date: date, rig.answer(rating: 8))
+        #expect(try await rig.store.history() == [fresh])
+        held.release()
+        #expect(try await old.value == [fresh])
+        #expect(rig.store.recentHistory == [fresh])
+    }
+
+    @Test func switchingAccountsRejectsARangeReplyStillOnItsWay() async throws {
+        let rig = FixRig()
+        _ = try await rig.api.putRecoveryCheckin(date: rig.store.today, rig.answer())
+        let held = RequestHold()
+        defer { held.release() }
+        rig.api.afterRecoveryHistoryRead = { await held.wait() }
+        let model = CheckinHistoryModel(store: rig.store)
+        let loading = Task { await model.load() }
+        await until { held.waiting == 1 }
+        try #require(held.waiting == 1)
+        rig.store.accountChanged()
+        held.release()
+        await loading.value
+        #expect(model.rows.isEmpty && rig.store.recentHistory.isEmpty)
+    }
+
+    @Test func aRefusedErasureKeepsTheConfirmedHistoryRow() async throws {
+        let rig = FixRig()
+        let saved = try await rig.api.putRecoveryCheckin(date: rig.store.today, rig.answer())
+        let model = CheckinHistoryModel(store: rig.store)
+        await model.load()
+        rig.api.failNext = APIError.http(400, "")
+        await model.delete(saved)
+        #expect(model.error != nil && model.rows == [saved])
+    }
+
+    @Test func aSecondOpenHistoryCannotKeepAnOfflineDeletionOrAnotherAccount() async throws {
+        let rig = FixRig()
+        let answer = try await rig.api.putRecoveryCheckin(date: rig.store.today, rig.answer())
+        let first = CheckinHistoryModel(store: rig.store)
+        let second = CheckinHistoryModel(store: rig.store)
+        await first.load()
+        await second.load()
+        try #require(first.rows == [answer] && second.rows == [answer])
+        rig.env.connectivityMonitor.update(false)
+        await first.delete(answer)
+        #expect(first.rows.isEmpty && second.rows.isEmpty)
+        rig.env.connectivityMonitor.update(true)
+        try #require(try await rig.store.history().isEmpty)
+        _ = try await rig.api.putRecoveryCheckin(date: rig.store.today, rig.answer(rating: 8))
+        await second.load()
+        try #require(second.rows.first?.perceivedFreshness == 8)
+        rig.store.accountChanged()
+        #expect(second.rows.isEmpty)
+    }
 
     /// A load's status read starts while the DELETE is out and answers (with the check-in, as RYFT had it then) after
     /// RYFT confirmed the erasure, while the delete's own refresh is still out.

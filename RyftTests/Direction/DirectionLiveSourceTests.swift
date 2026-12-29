@@ -72,7 +72,7 @@ struct DirectionLiveSourceTests {
             "LaunchControlView.swift": ["confirmation"], // The choice of destructive confirmation dialog only.
             "DirectionLiveFuelHost.swift": ["model"],
             "DirectionLiveRoot.swift": ["demoCompanion", "showsAccount", "showsDeveloperFlags", "sheet", "clockTick", "effort", "trainReads", "trainRetry", "activity",
-                                        "checkInHistory", "refresh", "syncPresentation", "followsScoring", "visibleDay", "closedWelcome",
+                                        "refresh", "syncPresentation", "followsScoring", "visibleDay", "closedWelcome",
                                         // Which tab is drawn while Fuel (Coming soon) has no app tab: presentation only.
                                         "workoutExport", "fuelNavigationRevision", "pullHide",
                                         // A visibility preference from Today's load card, never its readings.

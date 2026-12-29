@@ -23,6 +23,46 @@ struct DirectionLiveNoDeviceTests {
         #expect(DirectionLiveNoDevice.soreness(true) == .little)
     }
 
+    @Test(arguments: [true, false])
+    func erasingYesterdayInProfileClearsBothWeekValuesWithoutReload(online: Bool) async throws {
+        let rig = try morning()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = rig.checkIn.timeZone
+        let today = rig.clock.now()
+        let wake = DayFormat.shift(today, days: -1, calendar: calendar)
+        let day = DayFormat.string(from: wake, calendar: calendar)
+        let body = RecoveryCheckinPut(bedtime: wake.addingTimeInterval(-8 * 3600), wakeTime: wake,
+                                      tzOffsetSec: calendar.timeZone.secondsFromGMT(for: wake),
+                                      perceivedSleepQuality: 7, perceivedFreshness: 6, soreness: false)
+        let answer = try await rig.api.putRecoveryCheckin(date: day, body)
+        let profile = CheckinHistoryModel(store: rig.checkIn)
+        await profile.load()
+        let before = try #require(rig.adapter.readings(day: today, calendar: calendar))
+        try #require(before.week[5]?.minutes == 480 && before.readinessWeek[5] == Double(answer.recoveryScore))
+        rig.env.connectivityMonitor.update(online)
+        await profile.delete(answer)
+        let after = try #require(rig.adapter.readings(day: today, calendar: calendar))
+        #expect(after.week[5] == nil && after.readinessWeek[5] == nil)
+        #expect(rig.api.count("recoveryCheckins") == 1 && rig.api.count("deleteRecoveryCheckin") == (online ? 1 : 0))
+        let folder = DirectionSources.repo.appendingPathComponent("build/HistoryReview")
+        guard FileManager.default.fileExists(atPath: folder.path) else { return }
+        let language = online ? "en" : "de"
+        for (name, data) in [("before", before), ("after", after)] {
+            let page = DirectionTabPage(.health, day: today, calendar: calendar) { DirectionNoDeviceHealth(live: data) }
+                .directionTabScroll()
+                .background(DirectionColor.cloud.ignoresSafeArea())
+                .directionPresented().environment(\.locale, Locale(identifier: language))
+            try await HostedWindow.run(width: 393, height: 852, page) { host in
+                try await host.waitForTransitions()
+                try await host.settle()
+                let image = UIGraphicsImageRenderer(bounds: host.window.bounds).image { _ in
+                    host.window.drawHierarchy(in: host.window.bounds, afterScreenUpdates: true)
+                }
+                try #require(image.pngData()).write(to: folder.appendingPathComponent("\(name)-\(language).png"))
+            }
+        }
+    }
+
     @Test func directionAndFlagOffShareTheSavedCheckin() async throws {
         let rig = Rig()
         await rig.checkIn.load()
