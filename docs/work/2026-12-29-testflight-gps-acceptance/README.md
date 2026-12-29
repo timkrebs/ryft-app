@@ -8,9 +8,9 @@ Die [Abnahmeliste](Abnahme.csv) umfasst die 28 Fälle aus dem [Beta-Prüfplan](.
 
 | Priorität | Blockiert | Teilnachweis | Offen | Vollständig abgenommen |
 | --- | ---: | ---: | ---: | ---: |
-| P0 | 2 | 3 | 8 | 0 |
+| P0 | 2 | 4 | 7 | 0 |
 | P1 | 6 | 4 | 5 | 0 |
-| Gesamt | 8 | 7 | 13 | 0 |
+| Gesamt | 8 | 8 | 12 | 0 |
 
 ## Geräteergebnisse
 
@@ -25,8 +25,13 @@ Ein lokaler, separat signierter XCUITest-Runner hat die installierte TestFlight-
 | Journal und Gesundheit | Journal aus dem Plus-Menü geöffnet. Bei unveränderter Eingabe war Speichern deaktiviert. In Gesundheit wurde ein Wochentag angetippt und „Heute“ erneut geöffnet. Keine Gesundheitswerte überprüft. |
 | Begleiter | Kein Begleiterzugang im Profil gefunden. Die [Profilaktion](https://github.com/timkrebs/ryft-app/blob/a61536b4c52c0ca465cd870fff30a97c201dba12/Ryft/Direction/Screens/Profile/DirectionProfile.swift#L160-L165) ist nur in Debug verfügbar. XP und Sammlung sind nicht abgenommen. |
 
-Xcode meldete 22 erfolgreich abgeschlossene UI-Läufe. Ein erster Initialisierungsversuch scheiterte vor dem Start der App an der lokalen iOS-Authentifizierung. Der erneute Versuch gelang. Die Läufe enthalten Wiederholungen, Sprachvarianten und die Rückkehr zum Ausgangszustand. Bei fehlenden Aktionen beendete der Runner den jeweiligen Pfad ohne Eingabe. Ein erfolgreicher Xcode-Lauf belegt daher nicht jedes Prüfkriterium.
+Xcode meldete 23 erfolgreich abgeschlossene UI-Läufe. Ein erster Initialisierungsversuch scheiterte vor dem Start der App an der lokalen iOS-Authentifizierung. Der erneute Versuch gelang. Im Flugmodus blockierte iOS den Start des separaten Runners wegen der Zertifikatsprüfung. Beide Fehlversuche betrafen die Testumgebung. Die Läufe enthalten Wiederholungen, Sprachvarianten und die Rückkehr zum Ausgangszustand. Bei fehlenden Aktionen beendete der Runner den jeweiligen Pfad ohne Eingabe. Ein erfolgreicher Xcode-Lauf belegt daher nicht jedes Prüfkriterium.
 
+### Flugmodus und Rückkehr ins Netz
+
+1. **Offline.** Bei aktivem Flugmodus und ausgeschaltetem WLAN wurde der laufende TestFlight-Prozess über USB beendet und RYFT direkt neu gestartet. Der Tester bestätigte auf Deutsch, dass sich Heute, Gesundheit und Training öffnen ließen und der Offline-Hinweis sichtbar war.
+2. **Wieder online.** Der UI-Test aktivierte die laufende App ohne Neustart. Heute → Gesundheit → Training → Heute gelang. Die Wochenansichten, das Briefing, der Verlauf und die Trainingseinstiege waren erreichbar. Auf Heute enthielt die Statusanzeige zu Beginn und am Ende „synchronisiert“ und keinen Offline-Hinweis.
+3. **Grenze des Nachweises.** Start, Navigation und Statuswechsel gelangen. Die Anzeige allein bestätigt keinen Datentransfer. Für die vollständige Abnahme fehlen ein kontrollierter Ausgangsstand, der Vergleich von Daten und Alter vor und nach der Verbindung sowie ein Lauf ohne gespeicherten Tag. Es wurden keine Offline-Eingaben vorgenommen.
 
 ## Warum die Schnellzugriffe fehlen
 
@@ -46,10 +51,24 @@ Der auf dem Gerät identifizierte [„Coming soon“-Zustand](https://github.com
 
 Die [Aufzeichnungsprüfung](https://github.com/timkrebs/ryft-app/blob/a61536b4c52c0ca465cd870fff30a97c201dba12/Ryft/DirectionLive/DirectionLiveRecording.swift#L110-L143) verlangt unter anderem die angezeigte und die neueste Freigabe für `activities.recording`, ein passendes aktives Konto, aktuelle Einwilligung, einen offenen Uploadzugang und keine konkurrierende Einheit. Ein aktiver Trainingsbereich allein genügt nicht. Der [Live-Client](https://github.com/timkrebs/ryft-app/blob/a61536b4c52c0ca465cd870fff30a97c201dba12/Ryft/Activities/ActivitiesAPI.swift#L32-L42) weist die Veröffentlichung von Aktivitäten separat als nicht verfügbar aus. Freischalten allein würde deshalb keinen serverseitigen Verlauf nachweisen. Der [API-Bedarf](../../API_REQUESTS.md#activity-summaries-open-2026-12-28) ist bereits erfasst.
 
-### Gegenprobe und nächster Schritt
+### Produktive Freigaben am 29. Dezember um 20:40 Uhr MEZ
+
+Die lesende Abfrage von `GET /v1/admin/flags` war erfolgreich (HTTP 200). Die [Plattform](https://github.com/timkrebs/ryft-platform/blob/87ce6569e79ce978d0da37e375864e26a12cd974/backend/internal/flags/flags.go#L46-L76) verlangt einen aktiven Schlüssel und eine passende Verteilung oder explizite Kontofreigabe. Die [App](https://github.com/timkrebs/ryft-app/blob/a61536b4c52c0ca465cd870fff30a97c201dba12/Ryft/Environment/Seams.swift#L264-L275) behandelt fehlende Aktivitätsschlüssel standardmäßig als ausgeschaltet.
+
+| Bereich | Produktive Einstellung | Folge für den Test |
+| --- | --- | --- |
+| Heute und Training | `today.my_day` und `train.enabled` aktiv für 100 % | Beide Bereiche stehen grundsätzlich bereit. |
+| Mahlzeit und Barcode | `nutrition.enabled` aktiv für 0 % ohne Kontofreigaben. `nutrition.diary_enabled` aus. | Beide Zugänge zum Tagebuch sind geschlossen. |
+| Wasser | `hydration.enabled` aus | Zusätzlich zum fehlenden Tagebuch fehlt die Wasserfreigabe. |
+| Aktivität nachtragen | `activities.manual` fehlt | Der aktivierte Tagesbereich reicht nicht aus. |
+| GPS-Aufzeichnung | `activities.recording` fehlt | Der aktivierte Trainingsbereich reicht nicht aus. |
+
+Diese Einstellungen erklären die fehlenden Zugänge bereits unabhängig vom Tarif. Die gerätespezifische Antwort von `GET /v1/config` und der lokale Zwischenspeicher wurden nicht ausgelesen. Für den [Konfigurationscache](https://github.com/timkrebs/ryft-app/blob/a61536b4c52c0ca465cd870fff30a97c201dba12/Ryft/Environment/FeatureFlags.swift#L41-L42) gilt standardmäßig eine Frist von sechs Stunden. Es wurden keine Freigaben verändert.
+
+### Gegenprobe und nächste Schritte
 
 51 ausgewählte Tests in fünf Testsuiten auf einem separaten iPhone-16-Pro-Simulator mit iOS 27.2 bestanden. Ein temporärer Test renderte die deutsche Schnellzugriffsansicht in allen acht Kombinationen aus Mahlzeiten, Wasser und manuellem Nachtragen. Die Kacheln entsprachen bei allen acht Kombinationen den Eingaben. Mit allen drei Zugängen waren sie gleichzeitig sichtbar. Ohne alle drei blieb das am Gerät beobachtete Muster. Die weiteren Tests umfassten unter anderem manuelles Nachtragen ohne Aufzeichnungsrecht und die Rücknahme einer Freigabe. Diese Gegenprobe prüft die Anzeige mit Testdaten. Sie gibt keine Auskunft über eine konkrete Serverantwort.
 
-1. **Plattform.** Für das freigegebene Testkonto die ausgewerteten Werte von `GET /v1/config` samt Auswertungszeitpunkt mit den genannten Schlüsseln abgleichen. Nur Ergebnis und Zeitpunkt festhalten. Die [Beta-Vorgaben](https://github.com/timkrebs/ryft-platform/blob/87ce6569e79ce978d0da37e375864e26a12cd974/scripts/beta_flags.py#L37-L47) sehen diese Funktionen überwiegend deaktiviert vor. Die Vorgaben sind kein Nachweis der aktuellen Kontoauswertung.
-2. **App.** Bei bestätigter Freigabe nach Aktualisierung der Konfiguration die Zugänge erneut prüfen. Falls sie fehlen, Kontobindung, Einwilligung, Schreibsperren, Tagesgrenze und laufende Einheit getrennt prüfen. Keine lokalen Overrides einsetzen.
+1. **Plattform.** Vor einem Pilotversuch die benötigten Dienste und Schreibwege bestätigen. Nach Freigabe nur das Testkonto für die jeweiligen Funktionen zulassen. Fehlende Aktivitätsschlüssel zuvor mit dem Plattformteam klären.
+2. **App.** Nach Aktualisierung die ausgewerteten Werte von `GET /v1/config` für das Testkonto samt Zeitpunkt prüfen und die Einstiege erneut testen. Falls sie fehlen, Kontobindung, Einwilligung, Schreibsperren, Tagesgrenze und laufende Einheit getrennt prüfen. Keine lokalen Overrides einsetzen.
 3. **Abnahme.** Erst nach sichtbarem Einstieg echte Kamera, Wasserabgleich und [GPS im Freien](../2026-12-28-gps-background/README.md) testen. Für die spätere Synchronisierung von Aktivitäten wird zusätzlich der Plattformvertrag benötigt.
