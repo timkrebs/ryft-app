@@ -5,6 +5,7 @@ struct HealthWeek {
     let dates: [Date]
     let calendar: Calendar
     let values: [Double?]
+    let estimatedIndices: Set<Int>
 
     init(data: DirectionHealthData, metric: DirectionFocusMetric) {
         let series = data.focusSeries(metric)
@@ -16,6 +17,7 @@ struct HealthWeek {
             dates = []
         }
         values = series?.values ?? Array(repeating: nil, count: dates.count)
+        estimatedIndices = series?.estimatedIndices ?? []
     }
 
     func index(_ selected: Date?) -> Int? {

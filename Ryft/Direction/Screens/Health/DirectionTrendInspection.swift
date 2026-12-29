@@ -11,12 +11,14 @@ struct DirectionTrendSeries: Hashable {
     let days: DirectionTrendDays
     let values: [Double?]
     let indices: [Int]
+    let estimatedIndices: Set<Int>
 
-    init?(days: DirectionTrendDays?, values: [Double?]) {
+    init?(days: DirectionTrendDays?, values: [Double?], estimates: [Bool] = []) {
         guard let days, days.dates.count == values.count,
               zip(days.dates, days.dates.dropFirst()).allSatisfy(<) else { return nil }
         indices = values.indices.filter { values[$0]?.isFinite == true }
         guard !indices.isEmpty else { return nil }
+        estimatedIndices = estimates.count == values.count ? Set(indices.filter { estimates[$0] }) : []
         self.days = days
         self.values = values
     }

@@ -7,6 +7,122 @@ import UIKit
 @MainActor
 @Suite(.serialized)
 struct DirectionSleepQualityTests {
+    // API.md SleepDetail example and the SleepDay from GET /v1/sleep. The latter expands the
+    // abbreviated stages array with the four zero values from the same example.
+    private let estimatedDetail = """
+    {
+      "start": "2026-10-17T21:00:00Z", "end": "2026-10-18T05:12:00Z",
+      "total_min": 427, "in_bed_min": 475, "efficiency": 90, "sleep_estimated": true,
+      "stages": [ {"stage":"deep","min":0,"pct":0}, {"stage":"light","min":0,"pct":0},
+                  {"stage":"rem","min":0,"pct":0}, {"stage":"awake","min":0,"pct":0} ],
+      "quality": 89, "quality_label": "good", "restorative": 89, "has_stages": false,
+      "need": { "base": 480, "strain": 0, "debt": 0, "nap_credit": 0, "total": 480 },
+      "segments": []
+    }
+    """
+
+    private let estimatedNight = """
+    { "day": "2026-10-12", "total_min": 427, "in_bed_min": 475, "efficiency": 90,
+      "stages": [ {"stage":"deep","min":0,"pct":0}, {"stage":"light","min":0,"pct":0},
+                  {"stage":"rem","min":0,"pct":0}, {"stage":"awake","min":0,"pct":0} ],
+      "quality": 89, "quality_label": "good", "restorative": 89,
+      "has_stages": false, "sleep_estimated": true, "consistency": 84, "nap_min": 0 }
+    """
+
+    @Test func estimateSurvivesBothWireAndCachedNightShapes() throws {
+        let detail = try #require(WireCoding.decode(SleepDetail.self, Data(estimatedDetail.utf8)))
+        let night = try #require(WireCoding.decode(SleepNight.self, Data(estimatedNight.utf8)))
+        #expect(detail.sleepEstimated == true && detail.totalMin == 427)
+        #expect(night.sleepEstimated == true && night.consistency == 84)
+        let savedDetail = try #require(WireCoding.encode(detail))
+        let savedNight = try #require(WireCoding.encode(night))
+        #expect(WireCoding.decode(SleepDetail.self, savedDetail) == detail)
+        #expect(WireCoding.decode(SleepNight.self, savedNight) == night)
+        let old = estimatedNight.replacingOccurrences(of: "\"sleep_estimated\": true,", with: "")
+        let measured = try #require(WireCoding.decode(SleepNight.self, Data(old.utf8)))
+        #expect(measured.sleepEstimated == nil && !measured.hasStages)
+    }
+
+    @Test(arguments: [false, true])
+    func aNightArrivingAheadOfItsScoreKeepsTheEstimate(fromRange: Bool) throws {
+        let rig = DirectionProfileTestRig()
+        let reads = DirectionLiveMeasurementTests.reads(rig.state)
+        var profile = MockData.user
+        profile.goalDetail = "health"
+        profile.focusMetrics = ["sleep"]
+        rig.state.user = profile
+        let score = DailyScore(day: reads.key, computedAt: rig.clock.now())
+        let detail = try #require(WireCoding.decode(SleepDetail.self, Data(estimatedDetail.utf8)))
+        rig.state.today = DayDetail(score: score, sleep: fromRange ? nil : detail, workouts: [])
+        if fromRange {
+            let json = estimatedNight.replacingOccurrences(of: "2026-10-12", with: reads.key)
+            let night = try #require(WireCoding.decode(SleepNight.self, Data(json.utf8)))
+            rig.state.repository.seed(.sleepRange(SleepRange(range: "week", days: [night], avgTotalMin: nil, avgQuality: nil)))
+        }
+        let health = try #require(reads.health)
+        let pages = try #require(reads.pages(today: rig.screens.today))
+        #expect(pages.today.night.duration == .seconds(427 * 60))
+        #expect(health.sleepDuration == pages.today.night.duration)
+        #expect(health.sleepEstimated && pages.sleep.night.estimated)
+        #expect(pages.today.focus?.sleepEstimated == true)
+        #expect(health.reading(for: .sleep, locale: Locale(identifier: "de_DE")).changeLabel == "Aus der Zeit im Bett geschätzt")
+        #expect(pages.sleep.stages.isEmpty && pages.today.night.awakeMinutes == nil)
+        #expect(health.sleepScore == nil && pages.today.night.coverage == nil)
+        #expect(HealthWeek(data: health, metric: .sleep).estimatedIndices == [6])
+
+        // A measured score with the same duration cannot inherit an older estimate's efficiency.
+        // The repository keeps an opened detail on a timestamp tie, so advance to a new scoring revision.
+        rig.clock.advance(by: .seconds(2))
+        let measured = DailyScore(day: reads.key, sleepActualMin: 427, computedAt: rig.clock.now(), sleepQuality: 85)
+        rig.state.repository.seed(.scores([measured]))
+        if fromRange {
+            let json = estimatedNight.replacingOccurrences(of: "2026-10-12", with: reads.key)
+            let stale = try #require(WireCoding.decode(SleepNight.self, Data(json.utf8)))
+            rig.state.repository.seed(.sleepRange(SleepRange(range: "week", days: [stale], avgTotalMin: nil, avgQuality: nil)))
+        } else {
+            let conflicting = DayDetail(score: measured, sleep: detail, workouts: [])
+            rig.state.repository.seed(.detail(conflicting))
+        }
+        let updated = try #require(reads.pages(today: rig.screens.today))
+        #expect(!updated.today.night.estimated && updated.sleep.efficiency == nil)
+        #expect(updated.today.night.score == 85 && updated.today.night.duration == .seconds(427 * 60))
+        #expect(reads.health?.sleepEstimated == false)
+    }
+
+    @Test(arguments: ["de_DE", "en_US"])
+    func weeklyEstimateStaysOnItsWakeDayInHealthAndFocus(language: String) async throws {
+        let locale = Locale(identifier: language)
+        let rig = DirectionProfileTestRig()
+        let reads = DirectionLiveMeasurementTests.reads(rig.state)
+        let date = DayFormat.shift(reads.day, days: -1, calendar: reads.calendar)
+        let prior = DayFormat.string(from: date, calendar: reads.calendar)
+        let json = estimatedNight.replacingOccurrences(of: "2026-10-12", with: prior)
+        let night = try #require(WireCoding.decode(SleepNight.self, Data(json.utf8)))
+        rig.state.today = DayDetail(score: DailyScore(day: reads.key, sleepActualMin: 427, spo2: 97), sleep: nil, workouts: [])
+        rig.state.repository.seed(.sleepRange(SleepRange(range: "week", days: [night], avgTotalMin: nil, avgQuality: nil)))
+        let data = try #require(reads.health)
+        let series = try #require(data.focusSeries(.sleep))
+        #expect(!data.sleepEstimated && series.estimatedIndices == [5])
+        #expect(HealthWeek(data: data, metric: .spo2).estimatedIndices.isEmpty)
+        let chart = VStack {
+            HealthWeekChart(data: data, selected: .sleep, day: .constant(date)) { _, _ in }
+            DirectionFocusPlot(metric: .sleep, series: series, selection: .constant(series.days.dates[5]))
+        }.padding(12).directionPresented()
+        try await HostedWindow.run(width: 393, height: 852, usesPreviewEnvironment: false, rig.hosting(chart, locale: locale)) { host in
+            let estimate = language == "de_DE" ? "geschätzt" : "estimated"
+            try await host.wait("Sleep estimate on yesterday's selected date") {
+                host.nodes().contains { $0.identifier == "direction.health.week.open" && $0.value?.lowercased().contains(estimate) == true }
+            }
+            for prefix in ["direction.health.week.day.", "direction.focus.day."] {
+                let yesterday = try #require(host.nodes().first { $0.identifier == prefix + "5" })
+                let today = try #require(host.nodes().first { $0.identifier == prefix + "6" })
+                #expect(yesterday.label.lowercased().contains(estimate))
+                #expect(!today.label.lowercased().contains(estimate))
+            }
+            try await capture(host, name: "estimates-" + language)
+        }
+    }
+
     private func mapped(_ score: DailyScore) -> DirectionNightData {
         let adapter = DirectionLiveSleep(day: MockData.today, calendar: .current, detail: nil, rangeNight: nil, entered: nil)
         return adapter.night(score: score, minutes: score.sleepActualMin, bedtime: nil, wake: nil)

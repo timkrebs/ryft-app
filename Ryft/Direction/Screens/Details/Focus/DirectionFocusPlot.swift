@@ -26,7 +26,8 @@ struct DirectionFocusPlot: View {
         case .sleep: Format.activityDuration(.seconds(Double(integer) * 60), locale: locale)
         case .spo2: Format.percent(integer, locale: locale)
         }
-        return date + " · " + reading
+        let estimate = series.estimatedIndices.contains(index) ? " · " + Format.text("estimated", locale: locale) : ""
+        return date + " · " + reading + estimate
     }
 
     var body: some View {

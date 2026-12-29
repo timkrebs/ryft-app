@@ -72,6 +72,10 @@ struct HealthWeekChart: View {
                         Text(String(title)).directionText(.button)
                         Text(String(DirectionDetailFormat.dayLabel(date, locale: locale, calendar: week.calendar)))
                             .directionText(.captionMedium).foregroundStyle(HealthWeekStyle.muted)
+                        if week.estimatedIndices.contains(index) {
+                            Text("estimated", tableName: "Direction").directionText(.captionMedium)
+                                .foregroundStyle(HealthWeekStyle.muted)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Group {
@@ -152,7 +156,8 @@ struct HealthWeekChart: View {
         let style = Date.FormatStyle(locale: locale, calendar: week.calendar, timeZone: week.calendar.timeZone)
         let label = date.formatted(style.weekday(.wide).day().month(.wide))
         let method = selected == .hrv ? data.hrvMetric : nil
-        return [label, selected.healthTitle(locale, spoken: true), method, selected.spokenValue(number, locale: locale)]
+        let estimate = week.estimatedIndices.contains(index) ? DirectionDetailFormat.text("live_estimated_sleep", locale: locale) : nil
+        return [label, selected.healthTitle(locale, spoken: true), method, selected.spokenValue(number, locale: locale), estimate]
             .compactMap { $0 }.joined(separator: ", ")
     }
 }
