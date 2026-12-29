@@ -118,6 +118,30 @@ final class NutritionDiaryCache {
         revision += 1
     }
 
+    /// Reuse existing complete day snapshots. There is no second persistent search or scan history.
+    func reusableFoods(for owner: Scope, in env: AppEnvironment) -> [FuelOfflineFood] {
+        guard !env.connectivity.isOnline, scope(env, account: owner.account, timezone: owner.timezone) == owner,
+              let document = env.accountDocuments?.document(Document.self, key: key(owner.account)),
+              document.scope == owner else { return [] }
+        let now = env.clock.now()
+        let days = document.snapshots.filter {
+            (0..<(7 * 86400.0)).contains(now.timeIntervalSince($0.savedAt))
+                && Self.matches($0.daily, day: $0.day, meals: $0.meals, offset: nil)
+        }
+        let meals = days.flatMap(\.meals).sorted { $0.consumedAt > $1.consumedAt }
+        var seen = Set<UUID>()
+        var result: [FuelOfflineFood] = []
+        for meal in meals {
+            for item in meal.items {
+                if let entry = FuelOfflineFood(item), seen.insert(entry.id).inserted {
+                    result.append(entry)
+                    if result.count == 60 { return result }
+                }
+            }
+        }
+        return result
+    }
+
     func read(_ day: String, for owner: Scope, in env: AppEnvironment) -> (NutritionDaily, [NutritionMeal], Date)? {
         guard scope(env, account: owner.account, timezone: owner.timezone) == owner,
               let document = env.accountDocuments?.document(Document.self, key: key(owner.account)), document.scope == owner,

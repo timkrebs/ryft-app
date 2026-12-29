@@ -7,6 +7,7 @@ struct FuelMealFields: View {
     @Binding var consumedAt: Date
     @Binding var type: NutritionMealType
     @Binding var notes: String
+    var canReuseOffline = false
     let zone: TimeZone
     let online: Bool
     let quantity: (NutritionDraftItem) -> Text
@@ -65,7 +66,7 @@ struct FuelMealFields: View {
                 .accessibilityIdentifier("fuel.scan.next")
             }
             DirectionSecondaryButton("fuel_live_add", action: add)
-                .disabled(items.count >= NutritionMealEditor.maximumItems || !online)
+                .disabled(items.count >= NutritionMealEditor.maximumItems || (!online && !canReuseOffline))
                 .accessibilityIdentifier("nutrition.addFood")
         }.fuelMealCard()
 

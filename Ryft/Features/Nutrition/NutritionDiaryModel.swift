@@ -25,6 +25,12 @@ struct NutritionReadCache<Key: Hashable, Value> {
         }
     }
 
+    func freshValues(at now: Date, matching predicate: (Key) -> Bool) -> [Value] {
+        entries.sorted { $0.value.at > $1.value.at }.compactMap { key, _ in
+            predicate(key) ? value(for: key, at: now) : nil
+        }
+    }
+
     mutating func clear() { entries.removeAll(keepingCapacity: true) }
 }
 
@@ -286,6 +292,28 @@ final class NutritionDiaryModel {
     private var cacheScope: NutritionDiaryCache.Scope? {
         guard let env, hasCurrentAccount, let account, storeEpoch == env.persistence.epoch.current else { return nil }
         return env.mealOutbox.diaryCache.scope(env, account: account, timezone: timezone)
+    }
+
+    var offlineFoodScope: NutritionDiaryCache.Scope? {
+        guard !online, !diaryUnavailable, pending == nil, let env, env.nutritionDiaryGate() == nil else { return nil }
+        return cacheScope
+    }
+
+    func offlineDiaryFoods() -> [FuelOfflineFood] {
+        guard let scope = offlineFoodScope, let env else { return [] }
+        return env.mealOutbox.diaryCache.reusableFoods(for: scope, in: env)
+    }
+
+    func offlineCatalogFoods(code: String?, locale: NutritionCatalogLocale) -> [FuelOfflineFood] {
+        guard let scope = offlineFoodScope, scope == catalogReadScope else { return [] }
+        if let code {
+            let query = NutritionBarcodeQuery(barcode: code, market: locale.market)
+            guard let result = barcodes.value(for: query, at: now), result.matches.count == 1,
+                  !result.truncated, !result.conflicted else { return [] }
+            return result.matches.compactMap(FuelOfflineFood.init)
+        }
+        let pages = searches.freshValues(at: now) { $0.language == locale.language && $0.market == locale.market }
+        return pages.flatMap { $0.foods }.filter { $0.favorited == true }.compactMap(FuelOfflineFood.init)
     }
 
     var canRestoreSnapshot: Bool { !online && cacheScope != nil }
@@ -592,14 +620,26 @@ final class NutritionDiaryModel {
     }
 
     /// Short-lived, in this diary only. An unknown or ambiguous code always gets a fresh lookup.
+    @ObservationIgnored private var catalogReadScope: NutritionDiaryCache.Scope?
+
+    private func prepareCatalogRead() {
+        let scope = cacheScope
+        if catalogReadScope != scope {
+            catalogUsageChanged()
+            catalogReadScope = scope
+        }
+    }
+
     func barcode(_ query: NutritionBarcodeQuery) async throws -> NutritionBarcodeResult {
         try needsCurrentAccount()
         guard online, let api else { throw NutritionInputError.offline }
+        prepareCatalogRead()
         if let cached = barcodes.value(for: query, at: now) { return cached }
         let generation = catalogGeneration
         let result = try await api.lookupNutritionBarcode(query)
         try needsCurrentAccount()
-        if generation == catalogGeneration, result.matches.count == 1, !result.conflicted, !result.truncated {
+        guard generation == catalogGeneration, catalogReadScope == cacheScope else { throw CancellationError() }
+        if result.matches.count == 1, !result.conflicted, !result.truncated {
             barcodes.insert(result, for: query, at: now)
         }
         return result
@@ -608,6 +648,7 @@ final class NutritionDiaryModel {
     func searchFoods(_ query: NutritionFoodSearch) async throws -> NutritionFoodSearchPage {
         try needsCurrentAccount()
         guard online, let api else { throw NutritionInputError.offline }
+        prepareCatalogRead()
         if let cached = searches.value(for: query, at: now) { return cached }
         let generation = catalogGeneration
         let page = try await api.searchNutritionFoods(query)
@@ -621,6 +662,7 @@ final class NutritionDiaryModel {
 
     func foodDetail(_ id: UUID, language: String = APIClient.acceptLanguage) async throws -> NutritionFoodDetail {
         try needsCurrentAccount()
+        prepareCatalogRead()
         let key = FoodDetailKey(id: id, language: language)
         if let cached = foods.value(for: key, at: now) { return cached }
         guard online, let api else { throw NutritionInputError.offline }
