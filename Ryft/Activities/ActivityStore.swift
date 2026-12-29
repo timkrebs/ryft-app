@@ -77,6 +77,15 @@ final class ActivityStore {
 
     // MARK: reads
 
+    /// Recovery drafts belong to the recorder and its pill. A history row would count wall time
+    /// through pauses and interruptions. Promotion clears the header and exposes the frozen totals.
+    private func historySnapshots(_ descriptor: FetchDescriptor<LocalActivity>) -> [LocalActivitySnapshot] {
+        fetch(descriptor).compactMap { row in
+            if row.phaseRaw != LocalActivity.savedPhase, row.headerData != nil { return nil }
+            return row.snapshot
+        }
+    }
+
     /// The account's activities that start on `day` (local, `yyyy-MM-dd`), oldest first: saved documents,
     /// tombstones and recordings. Confirmed rows are included until compaction; `needsUpload` tells them apart.
     func snapshots(onDay day: String) -> [LocalActivitySnapshot] {
@@ -86,7 +95,7 @@ final class ActivityStore {
         let d = FetchDescriptor<LocalActivity>(
             predicate: #Predicate { $0.account == account && $0.start >= start && $0.start < end },
             sortBy: [SortDescriptor(\.start)])
-        return fetch(d).map(\.snapshot)
+        return historySnapshots(d)
     }
 
     /// The account's activities among `ids`, in no particular order: one fetch, only those rows (My Day: where a
@@ -95,7 +104,7 @@ final class ActivityStore {
         _ = revision
         guard let account, !ids.isEmpty else { return [] }
         let d = FetchDescriptor<LocalActivity>(predicate: #Predicate { ids.contains($0.id) && $0.account == account })
-        return fetch(d).map(\.snapshot)
+        return historySnapshots(d)
     }
 
     /// One of the account's activities.

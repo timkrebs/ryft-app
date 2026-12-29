@@ -600,6 +600,32 @@ struct ActivityStoreRecordingTests {
         #expect(save(pending) == nil && h.store.snapshot(id: pending)?.localRevision == 0)
     }
 
+    @Test func historyExcludesRecoveryDraftsUntilTheirMeasuredTotalsAreSaved() throws {
+        let h = Harness()
+        let id = UUID()
+        let start = h.clock.now().addingTimeInterval(-4200)
+        let pausedAt = start.addingTimeInterval(600)
+        let day = DayFormat.string(from: start)
+        var pipeline = TrackPipeline(configuration: .indoor(.run, autoPause: false, pedometer: false))
+        pipeline.start(at: start)
+        let running = RecordingCheckpoint(id: id, sport: .running, grant: "grant", time: start, gps: false,
+                                          paused: false, pipeline: try #require(pipeline.checkpoint))
+        try #require(h.store.checkpointRecording(running, owner: "account-a", replacing: nil))
+        #expect(h.store.snapshots(onDay: day).isEmpty && h.store.snapshots(ids: [id]).isEmpty)
+        _ = pipeline.pause(at: pausedAt)
+        let paused = RecordingCheckpoint(id: id, sport: .running, grant: "grant", time: pausedAt, gps: false,
+                                         paused: true, pipeline: try #require(pipeline.checkpoint))
+        try #require(h.store.checkpointRecording(paused, owner: "account-a", replacing: running))
+        #expect(h.store.snapshots(onDay: day).isEmpty && h.store.snapshots(ids: [id]).isEmpty)
+        #expect(h.store.interruptedRecording(owner: "account-a", grant: "grant") == paused)
+        #expect(h.store.allSnapshots().map(\.id) == [id] && h.store.unconfirmed().isEmpty)
+        _ = pipeline.finish(at: h.clock.now())
+        let row = try #require(h.store.saveRecording(id: id, owner: "account-a", sport: .running, startedAt: start, endedAt: h.clock.now(),
+                                                    snapshot: pipeline.snapshot(at: h.clock.now()), gps: false, replacing: paused))
+        #expect(row.movingSec == 600 && row.isSaved)
+        #expect(h.store.snapshots(onDay: day) == [row] && h.store.snapshots(ids: [id]) == [row])
+    }
+
     @Test func draftGuardsOwnerGrantAndRevisionAcrossFailedCommits() throws {
         let disk = RefusingPersistence()
         let clock = TestClock()
