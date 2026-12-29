@@ -330,6 +330,11 @@ struct DirectionFuelHome: View {
         DirectionCard {
             VStack(alignment: .leading, spacing: 0) {
                 Text("meals", tableName: "Direction").directionText(.cardTitle).padding(.bottom, 6)
+                if data.slots.allSatisfy({ (data.meals[$0]?.count ?? 0) < 1 }), actions.search != nil, !data.pending {
+                    Text("fuel_first_food", tableName: "Direction").directionText(.bodyM)
+                        .padding(.bottom, 6)
+                        .accessibilityIdentifier("fuel.meal.first")
+                }
                 ForEach(data.slots, id: \.self) { slot in
                     if slot != data.slots.first { Divider().padding(.leading, DirectionFuelMetrics.mealIconSlot) }
                     meal(slot)
@@ -343,7 +348,25 @@ struct DirectionFuelHome: View {
         let summary = data.meals[slot]
         let filled = (summary?.count ?? 0) > 0
         let action: (() -> Void)? = filled ? actions.meal.map { open in { open(slot) } } : actions.search.map { search in { search(slot) } }
-        return FuelTile(action: action) {
+        return HStack(spacing: 4) {
+            mealContent(slot, summary: summary, filled: filled, action: action)
+            if filled, let search = actions.search, !data.pending {
+                Button { search(slot) } label: {
+                    DirectionIconView(.plus, size: 16)
+                        .frame(width: 36, height: 36)
+                        .background(DirectionColor.cloud, in: Circle())
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(DirectionPressStyle())
+                .accessibilityLabel(Text("fuel_home_add_meal", tableName: "Direction"))
+                .accessibilityValue(Text(slot.title, tableName: "Direction"))
+                .accessibilityIdentifier("fuel.meal.add." + slot.rawValue)
+            }
+        }
+    }
+
+    private func mealContent(_ slot: FuelSlot, summary: FuelMealSummary?, filled: Bool, action: (() -> Void)?) -> some View {
+        FuelTile(action: action) {
             HStack(spacing: 10) {
                 DirectionIconView(slot == .lunch || slot == .dinner ? .fork : .bowl).accessibilityHidden(true)
                 let layout = wideText ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())

@@ -12832,6 +12832,23 @@
         }
       }
     },
+    "fuel_first_food" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trage dein erstes Lebensmittel ein"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start with your first food"
+          }
+        }
+      }
+    },
     "fuel_home_above" : {
       "extractionState" : "manual",
       "localizations" : {
