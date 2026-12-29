@@ -330,10 +330,18 @@ struct DirectionFuelHome: View {
         DirectionCard {
             VStack(alignment: .leading, spacing: 0) {
                 Text("meals", tableName: "Direction").directionText(.cardTitle).padding(.bottom, 6)
-                if data.slots.allSatisfy({ (data.meals[$0]?.count ?? 0) < 1 }), actions.search != nil, !data.pending {
-                    Text("fuel_first_food", tableName: "Direction").directionText(.bodyM)
-                        .padding(.bottom, 6)
-                        .accessibilityIdentifier("fuel.meal.first")
+                if data.slots.allSatisfy({ (data.meals[$0]?.count ?? 0) < 1 }), let search = actions.search, !data.pending {
+                    Button { search(nil) } label: {
+                        HStack(spacing: 8) {
+                            DirectionIconView(.plus, size: 16).accessibilityHidden(true)
+                            Text("fuel_home_add_meal", tableName: "Direction").directionText(.bodyMStrong)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(DirectionColor.cloud, in: Capsule())
+                    }
+                    .buttonStyle(DirectionPressStyle())
+                    .accessibilityIdentifier("fuel.meal.first")
+                    .padding(.bottom, 6)
                 }
                 ForEach(data.slots, id: \.self) { slot in
                     if slot != data.slots.first { Divider().padding(.leading, DirectionFuelMetrics.mealIconSlot) }
