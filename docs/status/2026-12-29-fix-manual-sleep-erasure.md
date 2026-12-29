@@ -11,6 +11,8 @@ Branch `fix/manual-sleep-erasure` from `9111d4cd`
 - Xcode 27.2 and iOS 27.3 Simulator. 585 tests in 59 suites passed with coverage, including offline erasure and reconnect, account switching, uploader retries and editor conflicts. Selected failed-storage cases emitted Core Data diagnostics. Four UI tests passed for no-tracker check-in through Add sleep in German and English, sleep detail coverage and the HRV return path. No compiler warnings. Regenerated the Direction catalog from its source and passed `make lint` including 173 exercises.
 - Compared `build/captures/r5/248-3119-{en,de}.png` and `build/SleepErasure/{changed,deleting}-{en,de}.png` with Direction frames 248:3119 and 139:1376. Both conflict messages fit below the dial hints. The Save action stays disabled until safe. Hosted tests checked accessible text and automatic re-enabling for a new entry. No new view. Xcode Canvas and spoken VoiceOver were not exercised.
 
+- PR #347's first CI run failed the two catalog size assertions. Included the two new sleep messages in both exact counts and checked their keys explicitly. The expanded Unit selection passed 613 tests in 61 suites, including the generated key set and both languages. Lint passed again. Production code and resources are unchanged since the UI run.
+
 ## Open
 
 - Internal build 20261229.075641 predates this change. On a signed candidate verify local entry, relaunch, editing, return to Today and display with and without a tracker. A pending synchronized deletion can block a replacement for that date until the service confirms it.
