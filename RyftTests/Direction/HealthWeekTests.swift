@@ -40,6 +40,47 @@ struct HealthWeekTests {
         #expect(DirectionFocusMetric.sleep.columnValue(430, locale: Locale(identifier: "de")) == "7:10")
     }
 
+    @Test func aTrendWithoutItsDailyScoreCannotProveAFreshPulse() throws {
+        let rig = DirectionProfileTestRig()
+        let live = DirectionLiveMeasurementTests.reads(rig.state)
+        func key(_ offset: Int) -> String {
+            DayFormat.string(from: DayFormat.shift(live.day, days: offset, calendar: live.calendar), calendar: live.calendar)
+        }
+        rig.state.history = [DailyScore(day: key(-3), rhr: 52), DailyScore(day: key(-2), rhr: 60)]
+        let series = TrendSeries(metric: "rhr", range: "7d",
+                                 points: [TrendPoint(day: key(-1), value: 60), TrendPoint(day: live.key, value: 60)],
+                                 avg: nil, min: nil, max: nil, baseline: nil)
+        rig.state.repository.seed(.trend(series, key: Repository.trendKey(.rhr, .week)))
+        let partial = try #require(live.health)
+        #expect(partial.restingHeartRate == nil && !partial.pulseCarried)
+        #expect(partial.heartRateTrend == [nil, nil, nil, 52, 60, nil, nil])
+        #expect(partial.pulseComparisonCount == 2 && partial.focus.pulseMean == 56)
+
+        rig.state.today = DayDetail(score: DailyScore(day: live.key, rhr: 58), sleep: nil, workouts: [])
+        let current = try #require(live.health)
+        #expect(current.restingHeartRate == 58 && current.heartRateDelta == 2)
+        #expect(current.pulseComparisonCount == 2)
+
+        // Identical readings are valid once the missing day's score confirms the observation.
+        rig.state.repository.seed(.scores([DailyScore(day: key(-1), rhr: 60)]))
+        let complete = try #require(live.health)
+        #expect(complete.pulseComparisonCount == 3)
+        #expect(complete.heartRateTrend == [nil, nil, nil, 52, 60, 60, 58])
+    }
+
+    @Test func recoveryOnlyShowsPulseDriversMatchingTheDaysRoundedBPM() throws {
+        let rig = DirectionProfileTestRig()
+        let live = DirectionLiveMeasurementTests.reads(rig.state)
+        for (value, unit, expected) in [(77.0, "bpm", false), (53.0, "ms", false), (53.0, "bpm", true)] {
+            var score = DailyScore(day: live.key, readiness: 70, recovery: 70, rhr: 52.5)
+            score.drivers = [DayDriver(metric: "rhr", value: value, unit: unit, usual: nil, position: nil)]
+            rig.state.today = DayDetail(score: score, sleep: nil, workouts: [])
+            let recovery = try #require(live.pages(today: rig.screens.today)?.recovery)
+            #expect(recovery.restingHeartRate == 53)
+            #expect(recovery.drivers?.map(\.value) == (expected ? [53] : []))
+        }
+    }
+
     @Test func carriedPulseRetainsOnlyProvenanceAcrossCacheAndDoesNotCount() throws {
         // API.md, D339 DailyScore example (changed fields only), plus required day.
         let rig = DirectionProfileTestRig()
