@@ -302,6 +302,38 @@ final class NutritionDiaryModel {
     private(set) var saving = false
     private(set) var error: String?
     private(set) var diaryUnavailable = false
+    private var foodShelf = FuelFoodShelf()
+    private var shelfEpoch: Int?
+
+    var sessionFoods: [NutritionFoodMatch] {
+        guard let env, hasCurrentAccount, storeEpoch == env.persistence.epoch.current,
+              !env.consentWithdrawn, env.nutritionDiaryGate() == nil,
+              shelfEpoch == env.consent.withdrawalRevision else { return [] }
+        return foodShelf.known
+    }
+
+    private func updateShelf(_ record: (inout FuelFoodShelf) -> Void) {
+        guard let env, hasCurrentAccount, storeEpoch == env.persistence.epoch.current,
+              !env.consentWithdrawn, env.nutritionDiaryGate() == nil else { return }
+        if shelfEpoch != env.consent.withdrawalRevision {
+            shelfEpoch = env.consent.withdrawalRevision
+            foodShelf = FuelFoodShelf()
+        }
+        record(&foodShelf)
+    }
+
+    var recentFoods: [NutritionFoodMatch] {
+        guard hasCurrentAccount, !dailyIsStale, let scope = cacheScope, firstPageScope == scope else { return [] }
+        var entries = meals
+        let calendar = NutritionDay.calendar(timezone)
+        for offset in 1...6 {
+            guard let prior = calendar.date(byAdding: .day, value: -offset, to: date),
+                  let read = days.value(for: NutritionDay.key(prior, timezone: timezone), at: now),
+                  read.scope == scope else { continue }
+            entries += read.firstPage.meals
+        }
+        return FuelFoodShelf.recent(entries)
+    }
 
     static var unavailableMessage: String {
         String(localized: "Nutrition isn't available for this account yet.",
@@ -555,7 +587,10 @@ final class NutritionDiaryModel {
         let generation = catalogGeneration
         let page = try await api.searchNutritionFoods(query)
         try needsCurrentAccount()
-        if generation == catalogGeneration { searches.insert(page, for: query, at: now) }
+        if generation == catalogGeneration {
+            searches.insert(page, for: query, at: now)
+            updateShelf { shelf in for hit in page.foods.reversed() { shelf.record(hit) } }
+        }
         return page
     }
 
@@ -567,13 +602,17 @@ final class NutritionDiaryModel {
         let generation = catalogGeneration
         let detail = try await api.nutritionFood(id: id, language: language)
         try needsCurrentAccount()
-        if catalogGeneration == generation { foods.insert(detail, for: key, at: now) }
+        if catalogGeneration == generation {
+            foods.insert(detail, for: key, at: now)
+            updateShelf { $0.record(detail) }
+        }
         return detail
     }
 
     func addedFood(_ food: NutritionFoodDetail) {
         guard hasCurrentAccount else { return }
         catalogUsageChanged()
+        updateShelf { $0.record(food) }
         foods.insert(food, for: FoodDetailKey(id: food.id, language: APIClient.acceptLanguage), at: now)
     }
 
@@ -594,6 +633,11 @@ final class NutritionDiaryModel {
         }
         try needsCurrentAccount()
         catalogUsageChanged()
+    }
+
+    func recordFavorite(_ enabled: Bool, for food: NutritionFoodDetail) {
+        guard hasCurrentAccount else { return }
+        updateShelf { $0.record(food, favorite: enabled) }
     }
 
     func showError(_ failure: Error) {
