@@ -351,6 +351,8 @@ final class APIClient: RyftDataSource {
     @TaskLocal static var reconcilingPhoto = false
     /// Hydration checks the account and its write or read gate again immediately before dispatch.
     @TaskLocal static var hydrationRequestAllowed: (@MainActor @Sendable () -> Bool)? = nil
+    /// Journal edits stay bound to the consent in effect when the user confirmed them.
+    @TaskLocal static var journalWriteAllowed: (@MainActor @Sendable () -> Bool)?
     /// The Age screen's read guard, checked after the bearer and App Attest awaits.
     @TaskLocal static var ageRequestAllowed: (@MainActor @Sendable () -> Bool)?
     /// The hydration outbox checks which grant a data write's refusal belongs to.
@@ -682,6 +684,12 @@ final class APIClient: RyftDataSource {
                 try await controls.check(method, route, body: encodedBody, compressed: contentEncoding == "gzip",
                                          now: .now, admittedProbe: admittedProbe)
                 admittedProbe = method == "GET" && route == "/v1/config"
+                if let allowed = Self.journalWriteAllowed,
+                   (method == "PUT" && route.hasPrefix("/v1/journal/")) ||
+                    ((method == "POST" || method == "PATCH") && route == "/v1/behaviors"),
+                   !(await allowed()) {
+                    throw CancellationError()
+                }
                 if let allowed = Self.hydrationRequestAllowed, path.hasPrefix("/v1/hydration/"), !(await allowed()) {
                     throw CancellationError()
                 }

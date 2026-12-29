@@ -52,6 +52,52 @@ struct APIClientRoutingTests {
                          baseURL: api, ingestURL: ingest, status: await APIStatus(), settings: settings)
     }
 
+    private final class JournalTokens: AccessTokenProvider, Sendable {
+        let hold = RequestHold()
+        func accessToken() async throws -> String { await hold.wait(); return "example" }
+        func refreshedAccessToken() async throws -> String { "refreshed" }
+        func rejectedAfterRefresh() async {}
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["day", "create", "toggle"])
+    @MainActor func journalChecksTheOriginalGrantAfterTokenLookup(_ action: String) async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [RoutingStubURLProtocol.self]
+        let defaults = try #require(UserDefaults(suiteName: "ryft.test.journal.\(UUID().uuidString)"))
+        let settings = Settings(defaults: defaults)
+        let tokens = JournalTokens()
+        defer { tokens.hold.release() }
+        let client = APIClient(session: URLSession(configuration: config), tokens: tokens, sleep: { _ in },
+                               baseURL: api, status: APIStatus(), settings: settings)
+        let env = AppEnvironment(settings: settings, health: MockHealthStore(), liveAPI: client, demoAPI: MockPlatformAPI(),
+                                 auth: .preview(), persistence: TrainStore(inMemory: true), clock: TestClock(),
+                                 notifier: MockNotifier(), flags: StaticFlags([:]), connectivity: .preview(online: true),
+                                 defaults: defaults, demoOverride: false)
+        env.recoveryGate = { _ in nil }
+        let store = JournalStore(env: env)
+        let day = store.yesterday
+        let base = JournalDay(day: day, answered: false, answeredAt: nil, editable: true, entries: [])
+        env.persistence.saveDocument(base, key: JournalStore.dayKey(day), at: env.clock.now())
+        let write = Task {
+            switch action {
+            case "day": try await store.save(day: day, entries: [.init(behaviorId: MockJournal.sauna, valueBool: true)])
+            case "create": _ = try await store.create(name: "Walk", nameDe: nil, kind: .yesNo, category: .custom)
+            default: try await store.setEnabled(MockJournal.magnesium, true)
+            }
+        }
+        try #require(await eventually { tokens.hold.waiting == 1 })
+        env.consent.withdrawalUnresolved(since: env.clock.now())
+        store.consentClosed()
+        env.consent.setWithdrawalHolds(upload: nil, analytics: nil)
+        tokens.hold.release()
+        await #expect(throws: CancellationError.self) { try await write.value }
+        #expect(RoutingStubURLProtocol.urls.isEmpty)
+
+        // A fresh user decision after consent resumes is still admitted by the same client.
+        try await store.setEnabled(MockJournal.magnesium, true)
+        #expect(RoutingStubURLProtocol.urls == ["https://api.test/v1/behaviors"])
+    }
+
     @Test func firstReviewUsesTheOriginalWindowForEveryRead() async throws {
         let start = try #require(DayFormat.date(from: "2026-01-05"))
         let end = try #require(DayFormat.date(from: "2026-04-04"))

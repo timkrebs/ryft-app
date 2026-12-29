@@ -107,6 +107,45 @@ struct JournalOfflineTests {
         #expect(api.count("putJournal") == 1 && api.journalPuts[day]?.entries == first)
     }
 
+    @Test func aReplacedGrantCannotAdoptAQueueLeftByAnInterruptedWithdrawal() async throws {
+        let store = await ready()
+        let env = store.env
+        env.connectivityMonitor.update(false)
+        try await store.save(day: day, entries: first)
+        try await store.setEnabled(MockJournal.magnesium, true)
+        #expect(store.pending(day) != nil && store.hasQueuedHabits)
+        // No ScreenModels cleanup hook: simulate the process stopping after the durable revision changed.
+        env.consent.withdrawalUnresolved(since: clock.now())
+        env.consent.setWithdrawalHolds(upload: nil, analytics: nil)
+        #expect(store.pending(day) == nil && !store.hasQueuedHabits)
+        let reopened = JournalStore(env: env)
+        env.connectivityMonitor.update(true)
+        await reopened.flush()
+        #expect(api.count("putJournal") == 0 && api.count("patchBehaviors") == 0)
+        #expect(reopened.pending(day) == nil && !reopened.hasQueuedHabits)
+        // The account can still read confirmed history and explicitly save a new answer.
+        #expect(reopened.cachedDay(day) != nil)
+        try await reopened.save(day: day, entries: next)
+        #expect(api.count("putJournal") == 1 && api.journalPuts[day]?.entries == next)
+    }
+
+    @Test func aConflictCannotResendAHabitAfterWithdrawal() async throws {
+        let store = await ready()
+        let held = RequestHold()
+        defer { held.release() }
+        api.beforeBehaviorWrite = { _ in await held.wait() }
+        let write = Task {
+            try await store.create(name: "Walk", nameDe: nil, kind: .yesNo, category: .custom, id: MockJournal.alcohol)
+        }
+        try #require(await eventually { held.waiting == 1 })
+        store.env.consent.withdrawalUnresolved(since: clock.now())
+        store.consentClosed()
+        store.env.consent.setWithdrawalHolds(upload: nil, analytics: nil)
+        held.release()
+        await #expect(throws: CancellationError.self) { _ = try await write.value }
+        #expect(api.count("createBehavior") == 1)
+    }
+
     @Test func withdrawalAndWipeInvalidateReplay() async throws {
         let store = await ready()
         store.env.connectivityMonitor.update(false)
