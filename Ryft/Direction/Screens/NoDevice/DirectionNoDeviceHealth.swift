@@ -35,13 +35,13 @@ struct DirectionNoDeviceHealth: View {
                         .foregroundStyle(DirectionColor.muted).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Self.deviceRow("unlocks_everything_above") { open(.devices) }
+            Self.deviceRow("unlocks_everything_above", locale: locale) { open(.devices) }
         }
     }
 
     private func entries(_ data: DirectionNoDeviceData) -> some View {
         DirectionDetailCard(height: Metrics.entriesHeight) {
-                DirectionDetailHeading("from_your_entries", note: DirectionDetailFormat.text("last_days", data.nights))
+                DirectionDetailHeading("from_your_entries", note: DirectionDetailFormat.text("last_days", locale: locale, data.nights))
                     .frame(minHeight: Metrics.entriesHeadingSlot, alignment: .top)
                 if typeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: DirectionSurfaceMetrics.tileGap) {
@@ -62,7 +62,7 @@ struct DirectionNoDeviceHealth: View {
 
     private func liveEntries(_ input: DirectionNoDeviceReadings) -> some View {
         DirectionDetailCard(height: Metrics.entriesHeight) {
-            DirectionDetailHeading("from_your_entries", note: DirectionDetailFormat.text("last_days", input.week.count))
+            DirectionDetailHeading("from_your_entries", note: DirectionDetailFormat.text("last_days", locale: locale, input.week.count))
                 .frame(minHeight: Metrics.entriesHeadingSlot, alignment: .top)
             DirectionDetailPair {
                 VStack(alignment: .leading, spacing: DirectionSpacing.cardGap) {
@@ -89,6 +89,7 @@ struct DirectionNoDeviceHealth: View {
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
+            .padding(.bottom, DirectionSpacing.cardGap)
         }
     }
 
@@ -126,14 +127,15 @@ struct DirectionNoDeviceHealth: View {
         }
     }
 
-    static func deviceRow(_ subtitle: String.LocalizationValue, action: @escaping () -> Void) -> some View {
+    static func deviceRow(_ subtitle: String, locale: Locale = .current, action: @escaping () -> Void) -> some View {
         DirectionCard {
-            DirectionSettingsRow("add_a_device", icon: .watch, subtitle: DirectionDetailFormat.text(subtitle), accessory: .chevron(action))
+            DirectionSettingsRow("add_a_device", icon: .watch, subtitle: DirectionDetailFormat.text(subtitle, locale: locale), accessory: .chevron(action))
         }
     }
 }
 
 struct DirectionUnavailableMetrics: View {
+    @Environment(\.locale) private var locale
     let health: Bool
     var showsTemperature = true
     private var rows: [(String, DirectionIcon?)] {
@@ -144,7 +146,7 @@ struct DirectionUnavailableMetrics: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            DirectionDetailState(DirectionDetailFormat.text("needs_a_device"), tint: DirectionColor.inactive, style: .labelMedium)
+            DirectionDetailState(DirectionDetailFormat.text("needs_a_device", locale: locale), tint: DirectionColor.inactive, style: .labelMedium)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.leading, DirectionTodayMetrics.titleInset)
                 .frame(minHeight: Metrics.sectionLabelSlot, alignment: .topLeading)

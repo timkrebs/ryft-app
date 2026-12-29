@@ -55,7 +55,7 @@ struct DirectionLiveNoDevice {
         return nil
     }
 
-    func readings(day: Date, calendar: Calendar, history: [RecoveryCheckin] = []) -> DirectionNoDeviceReadings? {
+    func readings(day: Date, calendar: Calendar) -> DirectionNoDeviceReadings? {
         guard canRead else { return nil }
         let key = DayFormat.string(from: day, calendar: calendar)
         let status = checkInState
@@ -69,7 +69,7 @@ struct DirectionLiveNoDevice {
         let recent = (0..<7).reversed().compactMap { offset in
             calendar.date(byAdding: .day, value: -offset, to: day).map { DayFormat.string(from: $0, calendar: calendar) }
         }
-        let answers = Dictionary(history.filter { !$0.superseded }.map { ($0.date, $0) }, uniquingKeysWith: { first, _ in first })
+        let answers = Dictionary(checkIn.recentHistory.filter { !$0.superseded }.map { ($0.date, $0) }, uniquingKeysWith: { first, _ in first })
         let week = recent.map { night($0, fallback: answers[$0]) }
         let readinessWeek = recent.map { key -> Double? in
             guard checkIn.enabled else { return nil }

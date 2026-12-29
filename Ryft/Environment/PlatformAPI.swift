@@ -272,6 +272,8 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     /// Runs as each `GET /v1/trends` arrives, before it answers (tests change the trends while a read is out).
     var beforeTrends: (@Sendable () async -> Void)?
     var beforeRecoveryCheckin: (@Sendable () async -> Void)?
+    /// Delay a captured range reply across an erasure in simulator tests.
+    var afterRecoveryHistoryRead: (@Sendable () async -> Void)?
     var afterRecoveryCheckinDispatch: (@Sendable () async throws -> Void)?
     var beforeDeleteRecoveryCheckin: (@Sendable () async -> Void)?
     /// Runs as each `PUT /v1/recovery/checkins/{day}` arrives, before APIClient's dispatch check (tests close a gate
@@ -1085,7 +1087,11 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     func recoveryCheckins(from: String, to: String) async throws -> [RecoveryCheckin] {
         try enter("recoveryCheckins")
         if let allowed = APIClient.recoveryRequestAllowed, !(await allowed()) { throw CancellationError() }
-        return lock.withLock { checkins.values.filter { from <= $0.date && $0.date <= to }.sorted { $0.date < $1.date } }
+        let rows = lock.withLock { checkins.values.filter { from <= $0.date && $0.date <= to }.sorted { $0.date < $1.date } }
+        #if DEBUG
+        await afterRecoveryHistoryRead?()
+        #endif
+        return rows
     }
 
     func putRecoveryCheckin(date: String, _ body: RecoveryCheckinPut) async throws -> RecoveryCheckin {

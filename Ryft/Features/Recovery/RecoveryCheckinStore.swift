@@ -90,6 +90,12 @@ final class RecoveryCheckinStore {
     /// before that may carry the erased check-in, so its answer is never cached (`isCurrent`).
     @ObservationIgnored private var readsStarted = 0
     @ObservationIgnored private var readsBeforeErasure = 0
+    // History and the no-watch week share one session-only range. An erasure invalidates that day
+    // in replies already in flight. A later request can still return a new check-in for the same day.
+    private var historyOwner: Owner?
+    private var historyAnswers: [RecoveryCheckin] = []
+    @ObservationIgnored private var publishedHistoryRead = 0
+    @ObservationIgnored private var erasedDuringRead: [Int: Set<String>] = [:]
     private var skippedDate: String?
     private var statusReadOnDay: String?
     private(set) var status: RecoveryStatus?
@@ -200,6 +206,12 @@ final class RecoveryCheckinStore {
         return clock.day(at: noon, shifting: -14)
     }
 
+    var recentHistory: [RecoveryCheckin] {
+        guard historyOwner == owner, offersHistory else { return [] }
+        return historyAnswers.filter { !deletes.contains($0.date) }
+    }
+
+    @discardableResult
     func history() async throws -> [RecoveryCheckin] {
         let owner = self.owner
         guard env.isDemo || env.auth.isSignedIn else { throw CancellationError() }
@@ -208,13 +220,24 @@ final class RecoveryCheckinStore {
         // Erasures still open go first (flag off and without consent too): a day being erased never comes back here.
         await drainDeletes(owner: owner)
         guard owns(owner) else { throw CancellationError() }
+        try Task.checkCancellation()
+        readsStarted += 1
+        let read = readsStarted
+        erasedDuringRead[read] = []
+        defer { erasedDuringRead[read] = nil }
         let clock = accountClock()
         let now = now
         let answers = try await APIClient.$recoveryRequestAllowed.withValue({ self.owns(owner) }) {
             try await env.api.recoveryCheckins(from: clock.day(at: now, shifting: -29), to: clock.day(at: now))
         }
-        guard owns(owner) else { throw CancellationError() }
-        return answers.filter { !deletes.contains($0.date) }.sorted { $0.date > $1.date }
+        guard owns(owner), let erased = erasedDuringRead[read] else { throw CancellationError() }
+        try Task.checkCancellation()
+        if read > publishedHistoryRead {
+            publishedHistoryRead = read
+            historyOwner = owner
+            historyAnswers = answers.filter { !erased.contains($0.date) }.sorted { $0.date > $1.date }
+        }
+        return recentHistory
     }
 
     /// What a delete is of, as the caller knows it (#180 r2).
@@ -319,8 +342,10 @@ final class RecoveryCheckinStore {
             throw error
         }
         guard owns(owner) else { throw CancellationError() }
-        // Every status read started so far may predate the erasure.
+        // A pre-delete snapshot can arrive even after the pending erasure has been removed.
         readsBeforeErasure = readsStarted
+        historyAnswers.removeAll { $0.date == date }
+        for read in erasedDuringRead.keys { erasedDuringRead[read]?.insert(date) }
         deletes.removeAll { $0 == date }
         erasures[date] = nil
         persistDeletes()
@@ -493,6 +518,9 @@ final class RecoveryCheckinStore {
         availability = .unknown
         pending = []
         accepted = [:]
+        historyOwner = nil
+        historyAnswers = []
+        erasedDuringRead = [:]
         deletes = []
         erasures = [:]
         skippedDate = nil
