@@ -39039,6 +39039,47 @@
         }
       }
     },
+    "logOut.loss.hydration" : {
+      "comment" : "Unsent drink or hydration tag changes that signing out would delete.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld change to drinks or stickers"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld changes to drinks or stickers"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Änderung an Getränken oder Aufklebern"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Änderungen an Getränken oder Aufklebern"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "logOut.loss.intro" : {
       "comment" : "Log out with several kinds of unsent data: the line above the list.",
       "localizations" : {

@@ -14,6 +14,8 @@ struct LogOutLoss: Equatable, Sendable {
         case openWorkout
         /// Morning check-ins waiting in the check-in's outbox.
         case checkins
+        /// Drink and tag changes. Pending deletions survive a sign-out separately.
+        case hydration
         /// The edits kept for later: journal days and drafts, profile changes, how hard a workout felt.
         case edits
     }
@@ -102,6 +104,9 @@ extension LogOutLoss {
         case .checkins:
             String(localized: "logOut.loss.checkins", defaultValue: "\(count) check-ins",
                    comment: "Log out, the list of unsent data: morning check-ins waiting to be sent. 1: how many.")
+        case .hydration:
+            String(localized: "logOut.loss.hydration", defaultValue: "\(count) changes to drinks or stickers",
+                   comment: "Unsent drink or hydration tag changes that signing out would delete.")
         case .edits:
             String(localized: "logOut.loss.edits", defaultValue: "\(count) changes to your journal, profile or workout ratings",
                    comment: "Log out, the list of unsent data: journal days, profile changes and how hard a workout felt, kept here for later. 1: how many.")
@@ -120,6 +125,9 @@ struct LogOutSource {
     var canSend: @MainActor () -> Bool = { true }
     /// Sends what can go, waiting at most `limit` (the work goes on after it); nil when nothing can send this kind.
     var send: (@MainActor (_ limit: Duration) async -> Void)?
+    /// A definitive rejection can empty a queue. An empty queue alone then cannot authorize automatic logout.
+    typealias CompletionCheck = @MainActor () -> String?
+    var prepareCheck: (@MainActor () -> CompletionCheck)?
 }
 
 /// Log out's data-loss guard (D1): what the log-out would delete, counted across every local queue, and "Send first"
@@ -148,11 +156,18 @@ final class LogOutGuard {
 
     /// "Send first": every source with something of `account`'s sends at once, each waited for `limit` at most, so the
     /// whole wait is `limit` too. What's left afterwards is the caller's to count again.
-    func send(of account: String, upTo limit: Duration) async {
-        let work = sources.filter { ($0.count(account) ?? 0) > 0 && $0.canSend() }.compactMap { $0.send }.map { send in
-            Task { @MainActor in await send(limit) }
+    func send(of account: String, upTo limit: Duration, whileCurrent: @escaping @MainActor () -> Bool) async -> String? {
+        let selected = sources.filter { ($0.count(account) ?? 0) > 0 && $0.canSend() }
+        let checks = selected.compactMap { $0.prepareCheck?() }
+        let work = selected.compactMap { $0.send }.map { send in
+            Task { @MainActor in
+                guard whileCurrent() else { return }
+                await send(limit)
+            }
         }
         for task in work { await task.value }
+        guard whileCurrent() else { return nil }
+        return checks.compactMap { $0() }.first
     }
 
     /// Runs `work` and waits for it at most `limit` on `clock`. The work isn't cancelled at the limit: an upload half
@@ -230,6 +245,39 @@ extension LogOutSource {
             return days.count
         }, canSend: { store.enabled && env.recoveryGate(.data) == nil }, send: { limit in
             await LogOutGuard.wait(upTo: limit, on: env.clock) { await store.load(userInitiated: true) }
+        })
+    }
+
+    /// Decode just the queue, not the full drink history. Include writes staged during a failed save.
+    /// The deletion journal in defaults survives logout and is replayed only for its owner.
+    static func hydration(_ store: HydrationStore, env: AppEnvironment) -> LogOutSource {
+        struct Pending: Decodable { let queue: [HydrationStoreState.Entry] }
+        return LogOutSource(kind: .hydration, count: { account in
+            guard readable(env) else { return nil }
+            do {
+                let data = try env.persistence.committedDocumentData(key: HydrationStore.stateKey(account))
+                let saved = try data.map { try APIClient.jsonDecoder.decode(Pending.self, from: $0).queue } ?? []
+                let ids = saved.compactMap { $0.write.isErasure ? nil : $0.id }
+                return store.pendingChangesBeforeLogout(of: account).union(ids).count
+            } catch { return nil }
+        }, canSend: { store.canSendBeforeLogout }, send: { limit in
+            let owner = AccountBinding(env)
+            await LogOutGuard.wait(upTo: limit, on: env.clock) {
+                guard owner.isCurrent(in: env), store.canSendBeforeLogout else { return }
+                await store.sync()
+            }
+        }, prepareCheck: {
+            // Revalidating consent may discard obsolete writes without a transport error.
+            let grant = env.confirmedConsent()
+            let previousProblem = store.lastProblem
+            return {
+                guard store.syncState == .idle, store.canLogFromDiary,
+                      grant == nil || grant == env.confirmedConsent(),
+                      store.lastProblem == nil || store.lastProblem == previousProblem else {
+                    return String(localized: "Hydration couldn’t sync. Try again later.")
+                }
+                return nil
+            }
         })
     }
 

@@ -189,6 +189,20 @@ final class HydrationStore {
     var lastProblem: Problem? { hasCurrentAccount ? problem : nil }
     var syncFailureDetails: String? { hasCurrentAccount ? failureDetails : nil }
     var hasUnsavedWrites: Bool { hasCurrentAccount && needsSave }
+
+    /// Still count memory-only changes while push unregisters and auth.isLeaving is true.
+    func pendingChangesBeforeLogout(of account: String) -> Set<UUID> {
+        guard let binding, binding.account == account, !binding.demo, binding.isCurrent(in: env) else { return [] }
+        return Set(state.queue.compactMap { $0.write.isErasure ? nil : $0.id })
+    }
+
+    var canSendBeforeLogout: Bool {
+        guard canLogFromDiary, env.connectivity.isOnline, retryUntil.map({ env.clock.uptime() >= $0 }) != false else { return false }
+        let grant = env.confirmedConsent()
+        let pending = state.queue.filter { !$0.write.isErasure }
+        return pending.contains { $0.unresolved != true } && pending.allSatisfy { $0.grant == nil || $0.grant == grant }
+    }
+
     var hasOfflineWrites: Bool {
         hasSignedInAccount && !env.connectivity.isOnline && !state.queue.isEmpty && !needsSave
     }

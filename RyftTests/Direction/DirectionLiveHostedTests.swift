@@ -514,6 +514,32 @@ struct DirectionLiveHostedTests {
         }
     }
 
+    @Test func logOutWarnsAboutOfflineWater() async throws {
+        let rig = Rig(authEntry: .legacy, extraFlags: [.hydrationEnabled: true], online: false, isolatedTrain: true)
+        rig.state.user = MockData.user
+        let staged = rig.screens.hydration.logDrink(tag: nil, volumeMl: 250, drinkType: "water", caffeineMg: nil, source: .manual)
+        try #require(staged.durable)
+        try await rig.withWindow(DirectionLiveTabs().directionPresented()) { window in
+            rig.state.openProfile()
+            let logOut = try await Self.profileLogOut(in: window)
+            try #require(logOut.isEnabled && logOut.activate())
+            try await window.wait("Water loss warning") { Self.presentedAlert(window.host) != nil }
+            let alert = try #require(Self.presentedAlert(window.host))
+            #expect(alert.message == LogOutLoss([.hydration: 1]).message(offline: true))
+            #expect(alert.actions.contains { $0.title == String(localized: "Log out anyway") && $0.style == .destructive })
+            #expect(!alert.actions.contains { $0.title == String(localized: "Send first") })
+            #expect(rig.auth.isSignedIn && rig.screens.hydration.hasOfflineWrites)
+            let folder = DirectionSources.repo.appendingPathComponent("build/WaterReview")
+            if FileManager.default.fileExists(atPath: folder.path) {
+                try await window.waitForTransitions()
+                let image = UIGraphicsImageRenderer(bounds: window.window.bounds).image { _ in
+                    window.window.drawHierarchy(in: window.window.bounds, afterScreenUpdates: true)
+                }
+                try #require(image.pngData()).write(to: folder.appendingPathComponent("logout-\(Locale.current.identifier).png"))
+            }
+        }
+    }
+
     @Test func logOutIsHeldDuringConsentWithdrawal() async throws {
         let rig = Rig()
         rig.state.user = MockData.user

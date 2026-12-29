@@ -256,6 +256,154 @@ struct LogOutCheckinTests {
     }
 }
 
+@Suite("Log out: hydration changes")
+@MainActor
+struct LogOutWaterTests {
+    @Test func aDrinkSavedAfterThePromptNeedsFreshConfirmationEvenAfterRelaunch() async throws {
+        let rig = DirectionProfileTestRig(flags: [.hydrationEnabled: true], ownTrain: true)
+        rig.env.connectivityMonitor.update(false)
+        rig.env.consent.isProtectedDataAvailable = { true }
+        let model = rig.screens.profile
+        let prompts = ProfilePrompts()
+        prompts.confirmLogOut(model)
+        try #require(prompts.unsentAtLogOut == 0)
+        let entry = rig.screens.hydration.logDrink(tag: nil, volumeMl: 250, drinkType: "water", caffeineMg: nil, source: .manual)
+        try #require(entry.durable)
+        #expect(model.logOutLoss.verifiedTotal == 1)
+        let reopened = DirectionProfileTestRig(flags: [.hydrationEnabled: false], relaunching: rig)
+        reopened.env.consent.isProtectedDataAvailable = { true }
+        #expect(reopened.screens.profile.logOutLoss.verifiedTotal == 1)
+        prompts.showLogOutConfirm = false
+        await prompts.logOutAsConfirmed(model, isCurrent: { true })
+        #expect(rig.auth.isSignedIn && prompts.showLogOutConfirm && prompts.unsentAtLogOut == 1)
+        #expect(prompts.lossAtLogOut == LogOutLoss([.hydration: 1]))
+        let account = try #require(rig.auth.accountID)
+        let key = HydrationStore.stateKey(account)
+        #expect(try rig.store.committedDocumentData(key: key) != nil)
+        await prompts.logOutAsConfirmed(model, isCurrent: { true })
+        #expect(!rig.auth.isSignedIn)
+        #expect(try rig.store.committedDocumentData(key: key) == nil)
+    }
+
+    @Test func aFailedLocalSaveAndADurableStickerAreCountedOnceEach() throws {
+        let disk = HydrationDocumentStore()
+        let rig = HydrationRig(online: false, persistence: disk)
+        rig.env.consent.isProtectedDataAvailable = { true }
+        let account = try #require(rig.env.auth.accountID)
+        let source = LogOutSource.hydration(rig.store, env: rig.env)
+        try #require(rig.store.setUpTag(UUID(), input: rig.tagInput) != nil)
+        #expect(source.count(account) == 1)
+        disk.refusesWrites = true
+        let id = rig.drink()
+        #expect(rig.store.hasUnsavedWrites && source.count(account) == 2)
+        #expect(source.count(UUID().uuidString) == 0)
+        disk.refusesWrites = false
+        try #require(rig.store.retryDrinkSave(id))
+        #expect(source.count(account) == 2)
+        try #require(rig.store.undo(id))
+        #expect(source.count(account) == 1)
+    }
+
+    @Test func aDeletionSurvivesSignOutAndIsNotListedAsLoss() async throws {
+        let rig = HydrationRig()
+        let account = try #require(rig.env.auth.accountID)
+        rig.env.consent.isProtectedDataAvailable = { true }
+        let log = rig.log()
+        await rig.seed(logs: [log])
+        rig.env.connectivityMonitor.update(false)
+        try #require(rig.store.undo(log.clientLogId))
+        try #require(rig.defaultsHaveDeletes)
+        let source = LogOutSource.hydration(rig.store, env: rig.env)
+        #expect(source.count(account) == 0 && !source.canSend())
+    }
+
+    @Test func demoIgnoresSampleDrinksButKeepsTheOwnersWarning() throws {
+        let rig = HydrationRig(online: false, demo: true)
+        let account = try #require(rig.env.auth.accountID)
+        rig.env.consent.isProtectedDataAvailable = { true }
+        let source = LogOutSource.hydration(rig.store, env: rig.env)
+        _ = rig.drink()
+        #expect(source.count(account) == 0 && !source.canSend())
+        var saved = HydrationStoreState()
+        saved.queue = [.init(queuedAt: rig.clock.now(), write: .putTag(UUID(), rig.tagInput))]
+        rig.env.persistence.saveDocument(saved, key: HydrationStore.stateKey(account), at: rig.clock.now())
+        #expect(source.count(account) == 1)
+        rig.env.consent.isProtectedDataAvailable = { false }
+        #expect(source.count(account) == nil)
+        rig.env.consent.isProtectedDataAvailable = { true }
+        rig.env.persistence.saveDocumentData(Data([0xff]), key: HydrationStore.stateKey(account), at: rig.clock.now())
+        #expect(source.count(account) == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func sendFirstUsesTheHydrationGateAndRecountsAfterTheReply(fails: Bool) async throws {
+        let rig = HydrationRig(online: false)
+        rig.env.consent.isProtectedDataAvailable = { true }
+        let account = try #require(rig.env.auth.accountID)
+        let id = rig.drink()
+        if fails { rig.api.create = { _ in throw APIError.http(503, "") } }
+        let guardModel = LogOutGuard()
+        guardModel.add(.hydration(rig.store, env: rig.env))
+        let loss = guardModel.loss(of: account)
+        #expect(loss == LogOutLoss([.hydration: 1]) && !guardModel.canSend(anyOf: loss))
+        rig.env.hydrationGate = { _ in .policyUnknown }
+        rig.env.connectivityMonitor.update(true)
+        #expect(!guardModel.canSend(anyOf: loss))
+        rig.env.hydrationGate = { _ in nil }
+        #expect(guardModel.canSend(anyOf: loss))
+        _ = await guardModel.send(of: account, upTo: .seconds(10)) { false }
+        #expect(rig.api.calls.isEmpty)
+        _ = await guardModel.send(of: account, upTo: .seconds(10)) { true }
+        #expect(rig.api.creates.map(\.clientLogId) == [id])
+        #expect(guardModel.loss(of: account).verifiedTotal == (fails ? 1 : 0))
+    }
+
+    @Test(arguments: [false, true])
+    func anEmptyQueueAfterServerRejectionCannotAutoSignOut(rejected: Bool) async throws {
+        let g = LogOutGraph(online: false)
+        let flags = try #require(g.env.flags as? StaticFlags)
+        flags.overrides[.hydrationEnabled] = true
+        g.env.hydrationGate = { _ in nil }
+        let api = HydrationAPIFake()
+        api.create = { input in
+            if rejected { throw APIError.http(422, "") }
+            return HydrationRig.confirm(input, day: DayFormat.string(from: g.clock.now()))
+        }
+        let store = HydrationStore(env: g.env, api: api, refreshConsent: { _ in true })
+        let entry = store.logDrink(tag: nil, volumeMl: 250, drinkType: "water", caffeineMg: nil, source: .manual)
+        try #require(entry.durable)
+        g.profile.logOutGuard.add(.hydration(store, env: g.env))
+        g.env.connectivityMonitor.update(true)
+        let result = await g.profile.sendFirstThenLogOut()
+        #expect(api.creates.map(\.clientLogId) == [entry.id])
+        #expect(g.profile.logOutLoss.isEmpty)
+        #expect(result == (rejected ? .held : .loggedOut))
+        #expect(g.auth.isSignedIn == rejected)
+        if rejected { #expect(g.profile.accountError != nil) }
+    }
+
+    @Test func aReplacedGrantCannotLookLikeSuccessfulDelivery() async throws {
+        let g = LogOutGraph(online: false)
+        let flags = try #require(g.env.flags as? StaticFlags)
+        flags.overrides[.hydrationEnabled] = true
+        g.env.hydrationGate = { _ in nil }
+        let original = Consent(policyVersion: "2026-12-08", grantedAt: g.clock.now())
+        let replacement = Consent(policyVersion: "2026-12-08", grantedAt: g.clock.now().addingTimeInterval(60))
+        g.env.confirmedConsent = { original }
+        let api = HydrationAPIFake()
+        let store = HydrationStore(env: g.env, api: api, refreshConsent: { [env = g.env] _ in
+            env.confirmedConsent = { replacement }
+            return true
+        })
+        let entry = store.logDrink(tag: nil, volumeMl: 250, drinkType: "water", caffeineMg: nil, source: .manual)
+        try #require(entry.durable)
+        g.profile.logOutGuard.add(.hydration(store, env: g.env))
+        g.env.connectivityMonitor.update(true)
+        #expect(await g.profile.sendFirstThenLogOut() == .held)
+        #expect(g.auth.isSignedIn && api.creates.isEmpty && g.profile.logOutLoss.isEmpty)
+    }
+}
+
 @Suite("Log out: the edits kept for later (D1)")
 @MainActor
 struct LogOutEditsTests {
