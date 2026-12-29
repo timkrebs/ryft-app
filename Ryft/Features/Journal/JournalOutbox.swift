@@ -49,6 +49,8 @@ struct JournalOutbox: Codable {
         var conflict = false
     }
 
+    /// Legacy queues predate the first withdrawal. Only that original grant may adopt one.
+    private var withdrawal: Int?
     var habits: [Habit] = []
     var confirmed: [String: Save] = [:]
     var drafts: [String: Draft] = [:]
@@ -56,7 +58,8 @@ struct JournalOutbox: Codable {
     /// A separate context lets us fail a confirmation without rolling back another feature's edits.
     /// Use the same protected, wiped container as the journal read cache. Fail closed on decode errors.
     @MainActor
-    static func access(_ disk: Persistence, account: String, change: ((inout Self) -> Void)? = nil) throws -> Self {
+    static func access(_ disk: Persistence, account: String, withdrawal: Int? = nil,
+                       change: ((inout Self) -> Void)? = nil) throws -> Self {
         let key = "journal.outbox.v1.\(account)"
         let context = ModelContext(disk.container)
         context.autosaveEnabled = false
@@ -64,6 +67,11 @@ struct JournalOutbox: Codable {
         query.fetchLimit = 1
         let row = try context.fetch(query).first
         var box = try row.map { try JSONDecoder().decode(Self.self, from: $0.data) } ?? Self()
+        // Log-out inventory can count all stored edits. A writer or replay always supplies its revision.
+        if let withdrawal {
+            if (box.withdrawal ?? 0) != withdrawal { box = Self() }
+            box.withdrawal = withdrawal
+        }
         if let change {
             change(&box)
             let data = try JSONEncoder().encode(box)

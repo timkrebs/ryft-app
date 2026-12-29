@@ -2610,8 +2610,8 @@
       "de": "Ja"
     },
     "onboarding_activity_location_body": {
-      "en": "RYFT uses your location while recording an activity to track your route, distance and pace.",
-      "de": "RYFT nutzt deinen Standort während der Aufzeichnung, um deine Route, Distanz und dein Tempo zu ermitteln."
+      "en": "During GPS recording, RYFT uses your location for route, distance and pace, even when your iPhone is locked.",
+      "de": "Bei einer GPS-Aufzeichnung nutzt RYFT deinen Standort für Route, Distanz und Tempo, auch bei gesperrtem iPhone."
     },
     "onboarding_activity_location_title": {
       "en": "Activities with GPS",

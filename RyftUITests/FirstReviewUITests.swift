@@ -97,6 +97,8 @@ final class FirstReviewUITests: XCTestCase {
         XCTAssertTrue(app.buttons["review.retry"].firstMatch.waitForExistence(timeout: 5))
         app.swipeUp()
         try await shot("partial")
+        XCTAssertTrue(app.staticTexts["This series could not be loaded."].exists)
+        XCTAssertFalse(app.staticTexts["No measurements available for this period."].exists)
         tap("choose", app)
         tap("save", app)
         try await shot("failure")

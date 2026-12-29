@@ -67,7 +67,6 @@ private struct DirectionLiveShell: View {
     @State private var activity = DirectionActivityPresentation()
     @Environment(\.scenePhase) private var recordingScene
     private var recordingMotion = DirectionInteractionMotion()
-    @State private var checkInHistory: [RecoveryCheckin] = []
     @State private var refresh = DirectionLiveRefresh()
     @State private var syncPresentation = DirectionLiveSyncPresentation()
     /// The page whose pull spinner stands in for the banner's "Updating" (`DirectionLiveSyncLine.pullHide`).
@@ -136,7 +135,7 @@ private struct DirectionLiveShell: View {
         let day = visibleDay.resolve(measured, key: reads.key, preserve: updating && noNight == nil, entered: entered)
         let syncInput = DirectionLiveSyncPresentation.Input(line: bannerLine, key: reads.key, day: day.map(DirectionDayRevision.init))
         let journal = DirectionLiveJournal(store: screens.journal, notifications: screens.profileNotifications)
-        let noDevice = hasTracker ? nil : entries.readings(day: inputs.content.day, calendar: inputs.content.calendar, history: checkInHistory)
+        let noDevice = hasTracker ? nil : entries.readings(day: inputs.content.day, calendar: inputs.content.calendar)
         let measurements = DirectionMeasurements(hasTracker: hasTracker, day: day,
                                                  health: health, showsEffort: env.recoveryCheckinEnabled,
                                                  effort: effort.input(for: workout, from: reads),
@@ -307,9 +306,8 @@ private struct DirectionLiveShell: View {
                 ? reads.key + (screens.recoveryCheckin.status?.checkin?.updatedAt.description ?? "") : nil) {
                 guard !hasTracker, entries.canRead, connectivity.isOnline, state.selectedTab == .insights,
                       screens.recoveryCheckin.enabled else { return }
-                if let history = try? await screens.recoveryCheckin.history(), owner.isCurrent(in: env), entries.canRead, !Task.isCancelled {
-                    checkInHistory = history
-                }
+                guard owner.isCurrent(in: env), !Task.isCancelled else { return }
+                _ = try? await screens.recoveryCheckin.history()
             }
             .task(id: trainLoad) {
                 guard let trainLoad, !Task.isCancelled, owner.isCurrent(in: env) else { return }

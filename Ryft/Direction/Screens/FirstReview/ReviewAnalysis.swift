@@ -22,7 +22,9 @@ extension ReviewScreen {
                 Text(String(copy("failed")))
                 action(data.trail.text("trail_retry", locale), "retry") { retry(metric) }
             }
-            bubble(copy.explanation).id(metric).modifier(ReviewEntrance(delay: 0.15, duration: 0.36))
+            if copy.hasExplanation {
+                bubble(copy.explanation).id(metric).modifier(ReviewEntrance(delay: 0.15, duration: 0.36))
+            }
             action((copy.name.map { copy("talk", $0) } ?? copy("neutral")) + " →", "talk") { session.page = .chat }
             action(copy("choose"), "choose", fill: false) { session.choose() }
         }

@@ -5,7 +5,7 @@
 //   finish     ──▶ outbox `put` (still in_progress), `complete` ──now──▶ PUT, POST …/complete {ended_at}
 //   409        ──▶ merge with the server copy by set id (later updated_at) ──▶ PUT again
 //   offline    ──▶ ops stay queued; NWPathMonitor (and app active) replays them
-//   gate       ──▶ PUT and complete wait for consent to the policy in force; DELETE goes without it (ADR 0008)
+//   gate       ──▶ sessions and custom exercises wait for current consent. DELETE goes without it (D338)
 //   binding    ──▶ every op is its account's or demo's, and goes only through that binding's client
 //   owner      ──▶ a session's owner is on record (`owner`) or it's on the demo list; nothing else says whose it is: where
 //                  a copy went (`uploadedTo`) isn't (RFT-124)
@@ -136,13 +136,13 @@ final class TrainSyncService {
     }
     /// The latest completion the server answered, for the summary sheet.
     private(set) var lastCompletion: TrainSession?
-    /// The last replay's `PUT`s and completions waited at this gate (consent, invite, the policy not known); they
+    /// The last replay's data writes waited at this gate (consent, invite, the policy not known); they
     /// stay queued, in order (ADR 0008). Nil when they went, or none waited.
     private(set) var heldAt: UploadGate?
     /// Training logs (sessions, sets, body weight) are health data: every op asks this for its kind before it goes,
     /// and waits, never dropped (`OnboardingCoordinator.uploadGate(for: .train, write:)`, wired by ScreenModels). A
     /// `delete` asks for `.erasure`, which goes without a current consent. **Closed until the app connects it**;
-    /// tests open it explicitly. Reads, exercises and plans (TrainLibrary) don't ask it.
+    /// tests open it explicitly. Plan writes also ask it. Reads do not.
     @ObservationIgnored var gate: @MainActor (UploadWrite) -> UploadGate? = { _ in .gate(.consentRequired) }
     /// Asks for the policy in force before a `PUT` waits for `policyUnknown` (`ConsentState.revalidate`).
     @ObservationIgnored var revalidatePolicy: (@MainActor () async throws -> Void)?
@@ -191,6 +191,17 @@ final class TrainSyncService {
     }
 
     var binding: Binding { Binding(generation: generation, owner: owner()) }
+
+    /// D338. Check again after token lookup and attestation, including retries and conflict rounds.
+    /// The outbox retains interrupted writes. A plan editor can retry from the same draft.
+    func withWrite<T>(_ write: UploadWrite, for expected: Binding, _ operation: () async throws -> T) async throws -> T {
+        guard write == .data else { return try await operation() }
+        guard expected.owner != nil, binding == expected, gate(.data) == nil else { throw CancellationError() }
+        let check: @Sendable () async throws -> Void = { @MainActor [weak self] in
+            guard let self, self.binding == expected, self.gate(.data) == nil else { throw CancellationError() }
+        }
+        return try await APIClient.$trainWriteCheck.withValue(check) { try await operation() }
+    }
 
     /// Finish waits this long for the replay, then says "will sync" (the replay goes on).
     private let finishWait: Duration
@@ -1122,11 +1133,9 @@ final class TrainSyncService {
     /// Starts the replay, or has the running one go round once more; nil offline, or while the gate holds every op.
     private func startReplay() -> Task<Void, Never>? {
         guard !monitorsNetwork || connectivity.isOnline else { return nil }
-        // Consent first: while both kinds wait, nothing starts and the ops stay queued, unless a custom exercise is
-        // queued (no data write, ADR 0008 §1). A policy not known right now is asked for before the first `PUT`; a
-        // `delete` goes without a current consent.
+        // A custom exercise POST needs the same consent as a session (D338). Keep erasures independent.
         let data = gate(.data)
-        if let data, data != .policyUnknown, gate(.erasure) != nil, !hasUngatedOp {
+        if let data, data != .policyUnknown, gate(.erasure) != nil {
             heldAt = data
             return nil
         }
@@ -1240,7 +1249,8 @@ final class TrainSyncService {
                 passedOver.insert(op.seq)
                 continue
             }
-            if let write = Self.write(of: kind), let hold = await holdsBack(op, write, held: held, revalidated: &revalidated) {
+            let write: UploadWrite = kind == .delete ? .erasure : .data
+            if let hold = await holdsBack(op, write, held: held, revalidated: &revalidated) {
                 if case .gate(let closed) = hold { held = closed }
                 if hold != .askedAgain {
                     passedOver.insert(op.seq)
@@ -1276,7 +1286,9 @@ final class TrainSyncService {
                                                          "\(op.kindRaw, privacy: .public)")
             defer { Self.signposter.endInterval("train-op", signpost) }
             do {
-                try await perform(op, kind, generation, client, as: owner, session: session)
+                try await withWrite(write, for: Binding(generation: generation, owner: owner)) {
+                    try await perform(op, kind, generation, client, as: owner, session: session)
+                }
                 // Another account meanwhile: its queue and sessions aren't this replay's.
                 guard generation == self.generation else { return }
                 backoffs[seq] = nil
@@ -1284,7 +1296,15 @@ final class TrainSyncService {
                 reached()
             } catch is CancellationError {
                 // A cancelled request is never a refusal: the op stays queued for the next replay.
-                if generation == self.generation { refreshCount() }
+                guard generation == self.generation else { return }
+                refreshCount()
+                // A gate closed during dispatch. Keep the edit and still allow independent erasures.
+                if write == .data, let closed = gate(.data) {
+                    held = closed
+                    passedOver.insert(seq)
+                    if writesSession { waiting.insert(subject) }
+                    continue
+                }
                 return
             } catch where generation != self.generation {
                 return
@@ -1393,20 +1413,6 @@ final class TrainSyncService {
         }
         guard let hold else { return nil }
         return write == .data ? .gate(hold) : .heldBefore
-    }
-
-    /// `nil`: no gate asks for it (a custom exercise, ADR 0008 §1).
-    private static func write(of kind: PendingTrainOp.Kind) -> UploadWrite? {
-        switch kind {
-        case .put, .complete: return .data
-        case .delete: return .erasure
-        case .exercise: return nil
-        }
-    }
-
-    /// A custom exercise is queued that no refusal holds: the replay starts for it even while the gate holds the rest.
-    private var hasUngatedOp: Bool {
-        store.pendingOps().contains { $0.kind == .exercise && $0.lastAttempt?.isRefusal != true }
     }
 
     /// Refused and not cleared since: an exercise's op by its own attempt, a session's `PUT` and completion by the

@@ -97,7 +97,7 @@ struct DirectionHealthData: Equatable {
             let label = format.text("sleep_quality_title", locale: locale)
             let estimate = sleepEstimated ? format.text("live_estimated_sleep", locale: locale) : nil
             return DirectionHealthReading(value: value, change: quality ?? estimate,
-                                          changeLabel: spoken.map { [label, $0, estimate].compactMap { $0 }.joined(separator: ", ") })
+                                          changeLabel: spoken.map { [label, $0, estimate].compactMap { $0 }.joined(separator: ", ") } ?? estimate)
         case .spo2:
             return DirectionHealthReading(value: oxygenPercent.map { format.percent($0, locale: locale) })
         }

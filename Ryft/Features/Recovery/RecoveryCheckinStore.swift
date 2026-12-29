@@ -90,6 +90,12 @@ final class RecoveryCheckinStore {
     /// before that may carry the erased check-in, so its answer is never cached (`isCurrent`).
     @ObservationIgnored private var readsStarted = 0
     @ObservationIgnored private var readsBeforeErasure = 0
+    // History and the no-watch week share one session-only range. An erasure invalidates that day
+    // in replies already in flight. A later request can still return a new check-in for the same day.
+    private var historyOwner: Owner?
+    private var historyAnswers: [RecoveryCheckin] = []
+    @ObservationIgnored private var publishedHistoryRead = 0
+    @ObservationIgnored private var erasedDuringRead: [Int: Set<String>] = [:]
     private var skippedDate: String?
     private var statusReadOnDay: String?
     private(set) var status: RecoveryStatus?
@@ -120,6 +126,13 @@ final class RecoveryCheckinStore {
 
     var owner: Owner { Owner(binding: AccountBinding(env), generation: generation) }
     func owns(_ owner: Owner) -> Bool { owner == self.owner }
+
+    // A grant can close and reopen while a save waits. Scope only writes to it:
+    // the account can still read history and finish previously requested erasures.
+    @ObservationIgnored private var draftGeneration = 0
+    private var writeRevision: (withdrawal: Int, generation: Int) {
+        (env.consent.withdrawalRevision, draftGeneration)
+    }
 
     var now: Date { env.clock.now() }
     var timeZone: TimeZone { accountClock().timeZone }
@@ -193,6 +206,12 @@ final class RecoveryCheckinStore {
         return clock.day(at: noon, shifting: -14)
     }
 
+    var recentHistory: [RecoveryCheckin] {
+        guard historyOwner == owner, offersHistory else { return [] }
+        return historyAnswers.filter { !deletes.contains($0.date) }
+    }
+
+    @discardableResult
     func history() async throws -> [RecoveryCheckin] {
         let owner = self.owner
         guard env.isDemo || env.auth.isSignedIn else { throw CancellationError() }
@@ -201,13 +220,24 @@ final class RecoveryCheckinStore {
         // Erasures still open go first (flag off and without consent too): a day being erased never comes back here.
         await drainDeletes(owner: owner)
         guard owns(owner) else { throw CancellationError() }
+        try Task.checkCancellation()
+        readsStarted += 1
+        let read = readsStarted
+        erasedDuringRead[read] = []
+        defer { erasedDuringRead[read] = nil }
         let clock = accountClock()
         let now = now
         let answers = try await APIClient.$recoveryRequestAllowed.withValue({ self.owns(owner) }) {
             try await env.api.recoveryCheckins(from: clock.day(at: now, shifting: -29), to: clock.day(at: now))
         }
-        guard owns(owner) else { throw CancellationError() }
-        return answers.filter { !deletes.contains($0.date) }.sorted { $0.date > $1.date }
+        guard owns(owner), let erased = erasedDuringRead[read] else { throw CancellationError() }
+        try Task.checkCancellation()
+        if read > publishedHistoryRead {
+            publishedHistoryRead = read
+            historyOwner = owner
+            historyAnswers = answers.filter { !erased.contains($0.date) }.sorted { $0.date > $1.date }
+        }
+        return recentHistory
     }
 
     /// What a delete is of, as the caller knows it (#180 r2).
@@ -312,8 +342,10 @@ final class RecoveryCheckinStore {
             throw error
         }
         guard owns(owner) else { throw CancellationError() }
-        // Every status read started so far may predate the erasure.
+        // A pre-delete snapshot can arrive even after the pending erasure has been removed.
         readsBeforeErasure = readsStarted
+        historyAnswers.removeAll { $0.date == date }
+        for read in erasedDuringRead.keys { erasedDuringRead[read]?.insert(date) }
         deletes.removeAll { $0 == date }
         erasures[date] = nil
         persistDeletes()
@@ -375,8 +407,17 @@ final class RecoveryCheckinStore {
     }
 
     private func dropDrafts() {
+        draftGeneration += 1
         guard !pending.isEmpty else { return }
         pending = []
+        persistPending()
+    }
+
+    /// Also covers a standalone store without ScreenModels' withdrawal callback.
+    private func discardWithdrawnDrafts() {
+        let revision = env.consent.withdrawalRevision
+        guard pending.contains(where: { ($0.withdrawalRevision ?? 0) != revision }) else { return }
+        pending.removeAll { ($0.withdrawalRevision ?? 0) != revision }
         persistPending()
     }
 
@@ -477,6 +518,9 @@ final class RecoveryCheckinStore {
         availability = .unknown
         pending = []
         accepted = [:]
+        historyOwner = nil
+        historyAnswers = []
+        erasedDuringRead = [:]
         deletes = []
         erasures = [:]
         skippedDate = nil
@@ -527,17 +571,15 @@ final class RecoveryCheckinStore {
             }
         }
         let stored = disk.document([Pending].self, key: Self.pendingKey) ?? []
-        let revision = env.consent.withdrawalRevision
-        pending = stored.filter {
-            $0.account == nil || ($0.account == account && ($0.withdrawalRevision ?? 0) == revision)
-        }
-        let removedWithdrawn = stored.contains { $0.account == account && ($0.withdrawalRevision ?? 0) != revision }
+        // A legacy draft with no account or revision belongs only to the original grant.
+        pending = stored.filter { $0.account == nil || $0.account == account }
+        discardWithdrawnDrafts()
         skippedDate = disk.document(String.self, key: Self.skippedKey)
         // A draft for a day being erased stays only when it was staged after that very erasure. Any other is one the
         // erasure took, on disk still because the app ended between the two writes (`delete`): it goes now, before
         // the erasure can be confirmed and its day replayed. A draft from before #180 r3 has no token and goes too.
         let erased = pending.filter { deletes.contains($0.date) && ($0.erasure == nil || $0.erasure != erasures[$0.date]) }
-        guard removedWithdrawn || !erased.isEmpty else { return }
+        guard !erased.isEmpty else { return }
         pending.removeAll { erased.contains($0) }
         persistPending()
     }
@@ -651,12 +693,20 @@ final class RecoveryCheckinStore {
         guard restored else { throw RecoveryWriteError.notStored }
         if interactive, !(offersSheet && isEditableDay(date)) { throw RecoveryWriteError.dayChanged }
 
+        discardWithdrawnDrafts()
+        let started = writeRevision
         isSending = true
         writes += 1
-        defer { if owns(owner) { isSending = false; writes += 1 } }
+        defer {
+            if owns(owner) {
+                discardWithdrawnDrafts()
+                isSending = false
+                writes += 1
+            }
+        }
         // Nothing reaches this iPhone's disk before the flag and the consent allow it (D8): both are asked first.
         let hold = await currentHold()
-        guard owns(owner) else { throw CancellationError() }
+        guard owns(owner), started == writeRevision else { throw CancellationError() }
         guard enabled else {
             discardHeldDrafts()
             return .unavailable
@@ -675,7 +725,7 @@ final class RecoveryCheckinStore {
         // Staged after the day's open erasure, if any: a relaunch keeps it (`restore`).
         let entry = Pending(date: date, body: body, basis: origin.revision,
                             dispatched: Self.unconfirmed(origin.ours + (previous?.dispatched ?? [])),
-                            erasure: erasures[date], account: owner.binding.account, withdrawalRevision: env.consent.withdrawalRevision)
+                            erasure: erasures[date], account: owner.binding.account, withdrawalRevision: started.withdrawal)
         guard stage(entry) else {
             unstage(date, restoring: previous)
             throw RecoveryWriteError.notStored
@@ -685,7 +735,7 @@ final class RecoveryCheckinStore {
         // Remove an ineligible draft from disk even while the read or PUT is suspended. Never restore
         // over an erasure, a consent withdrawal or a successful PUT, all of which took the draft.
         func discardIfIneligible() {
-            guard owns(owner), whileAllowed?() == false,
+            guard owns(owner), started == writeRevision, whileAllowed?() == false,
                   let staged = pending.first(where: { $0.date == date }), staged != previous else { return }
             unstage(date, restoring: previous)
         }
@@ -704,7 +754,7 @@ final class RecoveryCheckinStore {
                 if error.isCancellation { throw error }
                 // Refused for good: the erasure is dropped, and the answer goes as any other.
             }
-            guard owns(owner) else { throw CancellationError() }
+            guard owns(owner), started == writeRevision else { throw CancellationError() }
             guard enabled else {
                 discardHeldDrafts()
                 return .unavailable
@@ -715,7 +765,7 @@ final class RecoveryCheckinStore {
             var sending = entry
             if checks {
                 let replay = try await reconcile(entry, owner: owner, api: api)
-                guard owns(owner) else { throw CancellationError() }
+                guard owns(owner), started == writeRevision else { throw CancellationError() }
                 guard enabled else {
                     discardHeldDrafts()
                     return .unavailable
@@ -740,7 +790,7 @@ final class RecoveryCheckinStore {
             // response then reads as this phone's own answer on the next replay, not another device's.
             guard stage(sending) else { throw RecoveryWriteError.notStored }
             let answer = try await send(sending, owner: owner, api: api, whileAllowed: whileAllowed)
-            guard owns(owner) else { throw CancellationError() }
+            guard owns(owner), started == writeRevision else { throw CancellationError() }
             // The flag went off meanwhile: nothing stays queued (D8); what RYFT took stays there.
             guard enabled else {
                 discardHeldDrafts()
@@ -749,7 +799,7 @@ final class RecoveryCheckinStore {
             accept(answer, for: date)
             return .saved
         } catch {
-            guard owns(owner) else { throw CancellationError() }
+            guard owns(owner), started == writeRevision else { throw CancellationError() }
             guard enabled else {
                 discardHeldDrafts()
                 return .unavailable
@@ -804,8 +854,15 @@ final class RecoveryCheckinStore {
         guard !isSending, !pending.isEmpty else { return true }
         guard await currentHold() == nil, owns(owner), enabled else { return true }
         guard !isSending else { return true }
+        discardWithdrawnDrafts()
+        let started = writeRevision
         isSending = true
-        defer { if owns(owner) { isSending = false } }
+        defer {
+            if owns(owner) {
+                discardWithdrawnDrafts()
+                isSending = false
+            }
+        }
         // A day whose erasure is open waits: its PUT goes only after RYFT confirmed the DELETE (`drainDeletes`).
         for entry in pending.sorted(by: { $0.date < $1.date }) where !deletes.contains(entry.date) {
             guard owns(owner), enabled, online, heldBy == nil, !Task.isCancelled else { return false }
@@ -813,7 +870,7 @@ final class RecoveryCheckinStore {
             guard pending.contains(where: { $0.date == entry.date }), !deletes.contains(entry.date) else { continue }
             do {
                 let replay = try await reconcile(entry, owner: owner, api: api)
-                guard owns(owner), enabled else { return false }
+                guard owns(owner), enabled, started == writeRevision else { return false }
                 switch replay {
                 case .landed(let answer):
                     accept(answer, for: entry.date)
@@ -833,11 +890,11 @@ final class RecoveryCheckinStore {
                         return false
                     }
                     let answer = try await send(sending, owner: owner, api: api)
-                    guard owns(owner) else { return false }
+                    guard owns(owner), started == writeRevision else { return false }
                     accept(answer, for: entry.date)
                 }
             } catch {
-                guard owns(owner), !error.isCancellation else { return false }
+                guard owns(owner), started == writeRevision, !error.isCancellation else { return false }
                 switch (error as? APIError)?.status {
                 case 404:
                     availability = .notLive
@@ -855,11 +912,16 @@ final class RecoveryCheckinStore {
         return true
     }
 
+    private func canDispatch(_ entry: Pending, owner: Owner) -> Bool {
+        owns(owner) && enabled && !deletes.contains(entry.date) && pending.contains(entry)
+            && (entry.withdrawalRevision ?? 0) == env.consent.withdrawalRevision
+    }
+
     private func send(_ entry: Pending, owner: Owner, api: PlatformAPI,
                       whileAllowed: (@MainActor @Sendable () -> Bool)? = nil) async throws -> RecoveryCheckin {
         try await SettingsWrite.answer(in: env) {
             // An erasure of the day queued meanwhile wins: no PUT for it leaves until RYFT confirmed the DELETE.
-            guard self.owns(owner), self.enabled, !self.deletes.contains(entry.date),
+            guard self.canDispatch(entry, owner: owner),
                   whileAllowed?() != false else { throw CancellationError() }
             guard self.online else { throw SettingsWrite.NoAnswer() }
             // The gate again, right before each attempt: it may have closed since the save began.
@@ -873,7 +935,7 @@ final class RecoveryCheckinStore {
             return try await APIClient.$recoveryRequestAllowed.withValue({
                 // The flag too: nothing but reads and DELETE leaves with it off (contract). A save stopped here
                 // drops its draft and returns `.unavailable` (D8).
-                self.owns(owner) && self.enabled && self.heldBy == nil && !self.deletes.contains(entry.date)
+                self.canDispatch(entry, owner: owner) && self.heldBy == nil
                     && whileAllowed?() != false
             }) {
                 try await api.putRecoveryCheckin(date: entry.date, entry.body)

@@ -53,10 +53,12 @@ extension NutritionCatalogSelection {
     }
 
     func draft(food: NutritionFoodMatch, inputMethod: String, language: String) -> NutritionDraftItem {
-        NutritionDraftItem(name: food.name, inputMethod: inputMethod,
-                           selection: .init(foodId: food.id, quantity: quantity, unit: unit, portionId: portionId, language: language),
-                           portionLabel: portionId == nil ? nil : (label ?? shortLabel),
-                           weightG: weightForDisplay, volumeMl: volumeForDisplay)
+        var item = NutritionDraftItem(name: food.name, inputMethod: inputMethod,
+                                      selection: .init(foodId: food.id, quantity: quantity, unit: unit, portionId: portionId, language: language),
+                                      portionLabel: portionId == nil ? nil : (label ?? shortLabel),
+                                      weightG: weightForDisplay, volumeMl: volumeForDisplay)
+        item.previewEnergy(kcal)
+        return item
     }
 }
 

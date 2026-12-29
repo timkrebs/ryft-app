@@ -59,6 +59,7 @@ struct FuelManualFood: View {
             guard model.online else { throw NutritionInputError.offline }
             var item = NutritionDraftItem(name: food.name, inputMethod: "manual_entry",
                                           selection: .init(foodId: food.id, quantity: values.quantity, unit: entry.unit))
+            item.previewEnergy(values.kcal * values.quantity / 100)
             item.logContext = NutritionLogContext(.privateFood)
             selected(item)
         } catch {

@@ -33,6 +33,7 @@ struct NutritionMealEditor: View {
     private let startsWithScan: Bool
     @Environment(\.directionDiary) private var direction
     @State private var leaveDraft = false
+    @State private var scanNext = false
 
     @Environment(\.locale) private var locale
     @Environment(\.appEnvironment) private var env
@@ -88,10 +89,11 @@ struct NutritionMealEditor: View {
             } else if isAdding {
                 NutritionFoodPicker(model: model, api: api, initialFood: $suggestion, items: $items,
                                     mealType: $type, mealTypeDisabled: mealDetailsLocked,
-                                    startsWithBarcode: startsWithBarcode && !hasReviewed,
-                                    opensScanner: startsWithScan && !hasReviewed,
+                                    startsWithBarcode: scanNext || (startsWithBarcode && !hasReviewed),
+                                    opensScanner: scanNext || (startsWithScan && !hasReviewed),
                                     scanSaved: finished,
-                                    onBack: hasReviewed ? { isAdding = false } : goBack) {
+                                    onBack: hasReviewed ? { scanNext = false; isAdding = false } : goBack) {
+                    scanNext = false
                     hasReviewed = true
                     isAdding = false
                 }
@@ -122,10 +124,19 @@ struct NutritionMealEditor: View {
     private var directionReview: some View {
         FuelEditorPage(title: saved == nil ? Text("Log meal") : Text("Edit meal"), back: goBack) {
             FuelMealFields(items: $items, name: $name, consumedAt: $consumedAt, type: $type, notes: $notes,
+                           canReuseOffline: saved == nil && model.offlineFoodScope != nil,
                            zone: NutritionDay.calendar(saved?.timezone ?? model.timezone).timeZone,
-                           online: model.online, quantity: itemQuantity, add: { isAdding = true })
+                           online: model.online, quantity: itemQuantity, add: { scanNext = false; isAdding = true },
+                           scan: { scanNext = true; isAdding = true })
                 .disabled(mealDetailsLocked)
-            if let failure { FuelMealProblem(message: failure) }
+            if let request, model.pending == request, !model.online {
+                Text("Saved on this device. RYFT will retry when you’re online.").directionText(.bodyM)
+                    .accessibilityIdentifier("fuel.offline.pending")
+            } else if let failure {
+                FuelMealProblem(message: failure)
+            } else if saved != nil && !model.online {
+                Text("Check your connection to save changes to an existing meal.").directionText(.bodyM)
+            }
             if conflict {
                 DirectionSecondaryButton("fuel_reload") { Task { await reload() } }.disabled(busy)
             }
@@ -136,7 +147,7 @@ struct NutritionMealEditor: View {
         }
         .safeAreaInset(edge: .bottom) {
             DirectionPrimaryButton(request == nil ? "fuel_save" : "workout_try_again") { Task { await save() } }
-                .disabled(items.isEmpty || busy || conflict || (saved != nil && !model.online))
+                .disabled(items.isEmpty || busy || conflict || ((saved != nil || request != nil) && !model.online))
                 .accessibilityIdentifier("nutrition.meal.save")
                 .padding(14).background(DirectionColor.cloud)
         }

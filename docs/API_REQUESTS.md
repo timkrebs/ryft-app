@@ -204,6 +204,16 @@ separate native verification. The existing exercise response already supplies
 equipment, so the app can filter a complete local catalog without assuming that
 the server's name search covers equipment.
 
+## Food picker shortcuts (open, 2026-12-28)
+
+The Direction picker can reuse the selected day's loaded meal rows and surface
+favorites and private foods it has already seen in the open diary. To support
+an account-wide list on a fresh install, please document bounded, paginated
+reads for recent foods, favorites and private foods. Include the same portion,
+language, brand, variant, market, visibility and retirement guarantees as
+catalog search. Explain ordering, un-favoriting and deletion, and give JSON
+examples. The app does not load the privacy export as a picker data source.
+
 ## Direction nutrition diary and scanner (open, 2026-12-24)
 
 - **Optional image regions.** A recognition draft's `NutritionRecognitionItem` has no
@@ -353,6 +363,15 @@ Follow-up to platform #342.
   write under, using `policy_version` and `granted_at` as returned by `GET /v1/me`. Compare it with the current grant
   inside the write transaction and return `403 consent_required` on a mismatch. When the header or field is absent,
   keep today's behaviour.
+
+## Personal barcode lookup (open, 2026-12-28)
+
+Creating a private food currently sends its label nutrients and name. The app
+cannot attach the missed barcode. Please specify an optional owner-only link to
+a validated code, including market, GTIN normalization and idempotent retry.
+Document the result when a public match later appears or another private
+food has that code. Include conflict, truncation, unlink, deletion and
+two-account examples. Never publish or silently prefer a private match.
 
 ## Meal recognition from a photo (D3, 2026-12-07)
 
@@ -540,6 +559,18 @@ fragen" (`c1`), the weekly review (`i5`), an expected VO₂ max band (`f6`), a s
 - Return `weeks_for_full` and `weeks_for_preliminary` with a preliminary answer, or document the thresholds as stable. The app uses 5 and 2 from the current contract.
 - Consider a `confidence_reasons` list of input names and `preliminary` so the explanations can follow future model changes. The app uses the current rules and the returned input states.
 - **Which policy version names RYFT Age.** API.md asks the app to send `POST /v1/recompute` for 180 days after a grant to a version that names RYFT Age, but nothing tells the app whether a version does. A flag on `GET /v1/config` (e.g. `privacy_policy_names_age`) or a list of the data a version names would let it. Until then the app sends no recompute for RYFT Age; the operator's one-off rescore after the January version covers it.
+
+## Journal day replacement after reconnect (open, 2026-12-29)
+
+The app compares a confirmed offline edit with `GET /v1/journal/{day}` before replay.
+If the answers already match, no write is needed. A different revision goes to
+review. Another device can still save between that read and the full-day PUT.
+
+Please document an atomic check on `PUT /v1/journal/{day}` for both an originally
+unanswered day and a specific saved revision. Include how to distinguish a stale
+edit from a lost reply, how to retrieve the current day for review, and examples
+for older clients. Keep the existing consent check at commit. The app sends only
+the current documented request.
 
 ## Recovery check-in: a conditional PUT (open, 2026-11-29)
 

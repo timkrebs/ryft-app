@@ -5,7 +5,7 @@ import SwiftUI
 final class CheckinHistoryModel {
     let store: RecoveryCheckinStore
     let owner: RecoveryCheckinStore.Owner
-    private(set) var rows: [RecoveryCheckin] = []
+    var rows: [RecoveryCheckin] { store.owns(owner) ? store.recentHistory : [] }
     private(set) var loading = false
     private(set) var deleting = false
     private(set) var error: String?
@@ -22,7 +22,7 @@ final class CheckinHistoryModel {
         error = nil
         defer { loading = false }
         do {
-            rows = try await store.history()
+            try await store.history()
         } catch where error.isCancellation {
             return
         } catch {
@@ -45,8 +45,6 @@ final class CheckinHistoryModel {
         do {
             // A row is RYFT's answer (possibly another device's): erased there, whatever draft this iPhone holds.
             try await store.delete(date: checkin.date, scope: .everywhere)
-            guard store.owns(owner) else { return }
-            rows.removeAll { $0.date == checkin.date }
         } catch where error.isCancellation {
             return
         } catch {

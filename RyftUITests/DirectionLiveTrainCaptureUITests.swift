@@ -158,9 +158,25 @@ final class DirectionLiveTrainCaptureUITests: XCTestCase {
         let checks = run.app.buttons.matching(identifier: "direction.workout.checkSet")
         XCTAssertTrue(run.element("direction.workout.volume").exists)
         XCTAssertFalse(run.element("direction.workout.heartRate").exists)
-        try run.tap(checks.firstMatch)
+        // The confirmation slides the rows up when it disappears. Wait for the new row and
+        // stable targets, then enter a real set even when there are no previous suggestions.
+        XCTAssertTrue(checks.element(boundBy: 3).waitForExistence(timeout: 20))
+        XCTAssertTrue(run.element("direction.workout.addedConfirmation").waitForNonExistence(timeout: 20))
+        let weight = run.app.buttons.matching(identifier: "direction.workout.set.weight").element(boundBy: 0)
+        let reps = run.app.buttons.matching(identifier: "direction.workout.set.reps").element(boundBy: 0)
+        try run.tap(weight)
+        try run.tap(run.app.buttons["5"].firstMatch)
+        try run.tap(run.app.buttons["0"].firstMatch)
+        try run.tap("direction.workout.keypad.next")
+        try run.tap(run.app.buttons["8"].firstMatch)
+        try run.tap("direction.workout.keypad.close")
+        XCTAssertTrue(run.element("direction.workout.keypad.close").waitForNonExistence(timeout: 20))
+        XCTAssertEqual(weight.value as? String, "50")
+        XCTAssertEqual(reps.value as? String, "8")
+        try run.tap(checks.element(boundBy: 0))
         try run.tap(skipRest)
         XCTAssertTrue(skipRest.waitForNonExistence(timeout: 20))
+        XCTAssertTrue(checks.element(boundBy: 0).isSelected)
         try run.capture("176-1897", at: checks.firstMatch)
 
         try run.tap("direction.workout.more")
@@ -254,11 +270,24 @@ final class DirectionLiveTrainCaptureUITests: XCTestCase {
         let banner = run.button("direction.noDevice.banner")
         try run.capture("139-1231", at: banner)
         try run.tap(banner)
-        try run.tap(run.button("direction.checkIn.sleep.4"))
-        try run.tap("direction.checkIn.rested.5")
-        try run.tap("direction.entry.a_little")
-        try run.capture("139-1318", at: run.element("direction.checkIn.save"))
-        try run.tap("direction.checkIn.save")
+        // The editable sleep dial can put ratings behind the pinned Save and Skip buttons.
+        let save = run.button("direction.checkIn.save")
+        XCTAssertTrue(save.waitForExistence(timeout: 20))
+        for id in ["direction.checkIn.sleep.4", "direction.checkIn.rested.5", "direction.entry.a_little"] {
+            let choice = run.button(id)
+            XCTAssertTrue(choice.waitForExistence(timeout: 20), id)
+            for _ in 0..<4 where choice.frame.maxY >= save.frame.minY {
+                // Drag outside the time dial, ending above the footer.
+                let start = run.app.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.76))
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -200)))
+            }
+            XCTAssertLessThan(choice.frame.maxY, save.frame.minY, id)
+            try run.tap(choice)
+            XCTAssertTrue(choice.isSelected, id)
+        }
+        XCTAssertTrue(save.isEnabled)
+        try run.capture("139-1318", at: save)
+        try run.tap(save)
         try run.capture("139-1468", at: run.element("direction.noDevice.saved"))
 
         try run.quickAdd("sleep")

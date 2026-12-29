@@ -7,15 +7,26 @@ struct FuelMealFields: View {
     @Binding var consumedAt: Date
     @Binding var type: NutritionMealType
     @Binding var notes: String
+    var canReuseOffline = false
     let zone: TimeZone
     let online: Bool
     let quantity: (NutritionDraftItem) -> Text
     let add: () -> Void
+    var scan: (() -> Void)?
+    @Environment(\.locale) private var displayLocale
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Foods").directionText(.cardTitle).accessibilityAddTraits(.isHeader)
+            HStack {
+                Text("Foods").directionText(.cardTitle).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 4)
+                if let total = NutritionDraftItem.estimatedTotal(items) {
+                    Text(verbatim: "≈ \(NutritionDisplay.number(total.rounded(), locale: displayLocale)) kcal")
+                        .directionText(.bodyMStrong).monospacedDigit()
+                        .accessibilityIdentifier("fuel.review.kcal")
+                }
+            }
             ForEach($items) { $item in
                 Divider()
                 HStack(spacing: 8) {
@@ -44,8 +55,18 @@ struct FuelMealFields: View {
                     .accessibilityIdentifier("nutrition.meal.remove")
                 }
             }
-            DirectionSecondaryButton("fuel_live_add", action: add)
+            if let scan {
+                Button(action: scan) {
+                    Label("Scan next product", systemImage: "barcode.viewfinder")
+                        .directionText(.bodyMStrong).frame(maxWidth: .infinity, minHeight: 48)
+                        .foregroundStyle(DirectionColor.pure).background(DirectionColor.scoreSurface, in: Capsule())
+                }
+                .buttonStyle(DirectionPressStyle())
                 .disabled(items.count >= NutritionMealEditor.maximumItems || !online)
+                .accessibilityIdentifier("fuel.scan.next")
+            }
+            DirectionSecondaryButton("fuel_live_add", action: add)
+                .disabled(items.count >= NutritionMealEditor.maximumItems || (!online && !canReuseOffline))
                 .accessibilityIdentifier("nutrition.addFood")
         }.fuelMealCard()
 

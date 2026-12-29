@@ -32,6 +32,67 @@ struct JournalOfflineTests {
         #expect(JournalStore(env: store.env).draft(day) == nil)
     }
 
+    @Test(arguments: ["offline", "interrupted", "restored", "unchangedRows"])
+    func reconnectBeforeSavingCachedDayKeepsBothVersions(_ path: String) async throws {
+        let store = await ready()
+        let network = store.env.connectivityMonitor
+        if path != "interrupted" { network.update(false) }
+        let editor = JournalSheetModel(store: store, day: day)
+        if path != "unchangedRows" { editor.set(MockJournal.sauna, on: true) }
+        network.update(false)
+        let intended = editor.put
+        let remote = JournalPut(entries: next)
+        _ = try await api.putJournal(day: day, remote)
+        network.update(true)
+        // The chooser can refresh the cache without changing the displayed rows.
+        if path == "unchangedRows" { await store.loadDay(day) }
+        let active = path == "restored" ? JournalStore(env: store.env) : store
+        let sheet = path == "restored" ? JournalSheetModel(store: active, day: day) : editor
+        #expect(sheet.put == intended)
+        #expect(await sheet.save())
+        await active.flush()
+        #expect(await eventually { active.pending(day)?.conflict == true })
+        #expect(api.count("putJournal") == 1 && api.journalPuts[day] == remote)
+        let reopened = JournalStore(env: store.env)
+        #expect(reopened.reviews.first?.entries == intended.entries)
+        #expect(reopened.pending(day)?.conflict == true)
+    }
+
+    @Test(arguments: [false, true])
+    func cachedDayReconnectWritesOnceAndOnlyWhenNeeded(alreadySaved: Bool) async throws {
+        let store = await ready()
+        store.env.connectivityMonitor.update(false)
+        let editor = JournalSheetModel(store: store, day: day)
+        editor.set(MockJournal.sauna, on: true)
+        let intended = editor.put
+        if alreadySaved { _ = try await api.putJournal(day: day, intended) }
+        store.env.connectivityMonitor.update(true)
+        #expect(await editor.save())
+        await store.flush()
+        #expect(await eventually { store.pending(day) == nil })
+        #expect(api.count("putJournal") == 1 && api.journalPuts[day] == intended)
+        #expect(store.cachedDay(day)?.entries == intended.entries)
+    }
+
+    @Test func reconnectComparisonFailureKeepsTheOriginalDayUntilRetry() async throws {
+        let store = await ready()
+        store.env.connectivityMonitor.update(false)
+        let editor = JournalSheetModel(store: store, day: day)
+        editor.set(MockJournal.sauna, on: true)
+        let intended = editor.put
+        store.env.connectivityMonitor.update(true)
+        api.failNext = APIError.transport(URLError(.timedOut))
+        #expect(await editor.save())
+        try #require(await eventually { clock.pendingSleeps > 0 })
+        #expect(api.count("putJournal") == 0)
+        let queued = try #require(JournalStore(env: store.env).pending(day))
+        #expect(!queued.base.answered && queued.local.entries == intended.entries)
+        _ = try await api.putJournal(day: day, JournalPut(entries: next))
+        clock.advance(by: .seconds(6))
+        #expect(await eventually { store.pending(day)?.conflict == true })
+        #expect(api.count("putJournal") == 1 && api.journalPuts[day]?.entries == next)
+    }
+
     @Test func offlineRelaunchAndLostResponse() async throws {
         let store = await ready()
         store.env.connectivityMonitor.update(false)
@@ -105,6 +166,45 @@ struct JournalOfflineTests {
         await store.flush()
         #expect(JournalStore(env: store.env).draft(day)?.entries == editor.put.entries)
         #expect(api.count("putJournal") == 1 && api.journalPuts[day]?.entries == first)
+    }
+
+    @Test func aReplacedGrantCannotAdoptAQueueLeftByAnInterruptedWithdrawal() async throws {
+        let store = await ready()
+        let env = store.env
+        env.connectivityMonitor.update(false)
+        try await store.save(day: day, entries: first)
+        try await store.setEnabled(MockJournal.magnesium, true)
+        #expect(store.pending(day) != nil && store.hasQueuedHabits)
+        // No ScreenModels cleanup hook: simulate the process stopping after the durable revision changed.
+        env.consent.withdrawalUnresolved(since: clock.now())
+        env.consent.setWithdrawalHolds(upload: nil, analytics: nil)
+        #expect(store.pending(day) == nil && !store.hasQueuedHabits)
+        let reopened = JournalStore(env: env)
+        env.connectivityMonitor.update(true)
+        await reopened.flush()
+        #expect(api.count("putJournal") == 0 && api.count("patchBehaviors") == 0)
+        #expect(reopened.pending(day) == nil && !reopened.hasQueuedHabits)
+        // The account can still read confirmed history and explicitly save a new answer.
+        #expect(reopened.cachedDay(day) != nil)
+        try await reopened.save(day: day, entries: next)
+        #expect(api.count("putJournal") == 1 && api.journalPuts[day]?.entries == next)
+    }
+
+    @Test func aConflictCannotResendAHabitAfterWithdrawal() async throws {
+        let store = await ready()
+        let held = RequestHold()
+        defer { held.release() }
+        api.beforeBehaviorWrite = { _ in await held.wait() }
+        let write = Task {
+            try await store.create(name: "Walk", nameDe: nil, kind: .yesNo, category: .custom, id: MockJournal.alcohol)
+        }
+        try #require(await eventually { held.waiting == 1 })
+        store.env.consent.withdrawalUnresolved(since: clock.now())
+        store.consentClosed()
+        store.env.consent.setWithdrawalHolds(upload: nil, analytics: nil)
+        held.release()
+        await #expect(throws: CancellationError.self) { _ = try await write.value }
+        #expect(api.count("createBehavior") == 1)
     }
 
     @Test func withdrawalAndWipeInvalidateReplay() async throws {

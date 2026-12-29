@@ -41,10 +41,18 @@ struct SleepPreviewScene {
     var numeralStyle: DotNumeral.Style { night == .thin ? .light : .dots }
     var reduceTransparency: Bool? { night == .reduceTransparency ? true : nil }
 
-    init(_ night: Night) {
-        let today = Calendar.current.startOfDay(for: .now)
+    init(_ night: Night, window: MockData.Window = MockData.window) {
+        // Anchor the displayed night, its predecessor and its week to one fixture.
+        let today = window.lastDay
+        func shift(_ day: Date, _ offset: Int) -> Date {
+            DayFormat.shift(day, days: offset, calendar: window.calendar)
+        }
+        func scoreOn(_ date: Date) -> DailyScore? {
+            let day = DayFormat.string(from: date, calendar: window.calendar)
+            return window.nights.first { $0.score.day == day }?.score
+        }
         var date = today
-        var detail: DayDetail? = MockData.todayDetail
+        var detail: DayDetail? = window.today
         var isLoading = false
         var failure: SleepLoadFailure?
         var rawNight: RawNight?
@@ -52,15 +60,15 @@ struct SleepPreviewScene {
         case .latest, .thin, .reduceTransparency:
             break
         case .older:
-            date = DayFormat.shift(today, days: -Self.olderNight)
-            detail = MockData.detail(for: date)
+            date = shift(today, -Self.olderNight)
+            detail = window.detail(for: date)
         case .oldest:
-            date = DayFormat.shift(today, days: -(MockData.historyDays - 1))
-            detail = MockData.detail(for: date)
+            date = shift(today, -(MockData.historyDays - 1))
+            detail = window.detail(for: date)
         case .noNeed:
             // MockData's night without a need (BoardWeek): no zone, no middle label, "Asleep" alone.
-            date = DayFormat.shift(today, days: -Self.noNeedNight)
-            detail = MockData.detail(for: date)
+            date = shift(today, -Self.noNeedNight)
+            detail = window.detail(for: date)
         case .loading:
             detail = nil
             isLoading = true
@@ -81,14 +89,14 @@ struct SleepPreviewScene {
             detail?.sleep = nil
         case .pending:
             // The raw night is in, the score isn't.
-            detail?.score = DailyScore(day: DayFormat.string(from: today), sleepActualMin: 468, scoringState: .pending)
+            detail?.score = DailyScore(day: DayFormat.string(from: today, calendar: window.calendar), sleepActualMin: 468, scoringState: .pending)
         case .pendingRaw, .pendingEmpty:
             // What `GET /v1/days/{day}` answers while the night is scored: the placeholder score, `sleep: null`.
-            detail = DayDetail(score: DailyScore(day: DayFormat.string(from: today), scoringState: .pending), sleep: nil,
+            detail = DayDetail(score: DailyScore(day: DayFormat.string(from: today, calendar: window.calendar), scoringState: .pending), sleep: nil,
                                workouts: [])
             rawNight = night == .pendingRaw ? Self.rawNight(today: today) : nil
         case .waitingForSleep:
-            detail = DayDetail(score: DailyScore(day: DayFormat.string(from: today), scoringState: .waitingForSleep),
+            detail = DayDetail(score: DailyScore(day: DayFormat.string(from: today, calendar: window.calendar), scoringState: .waitingForSleep),
                                sleep: nil, workouts: [])
             rawNight = Self.rawNight(today: today)
         case .noStages:
@@ -101,14 +109,14 @@ struct SleepPreviewScene {
         let score = detail?.score
         let marker = DayMarker.kind(for: score)
         let week = (0..<SleepBoard.weekNights).reversed().map { back in
-            Self.score(DayFormat.shift(date, days: -back))?.sleepConsistency
+            scoreOn(shift(date, -back))?.sleepConsistency
         }
         self.night = night
         self.date = date
         header = SleepHeaderContent(mode: .day, night: date, today: today, marker: marker,
                                     canStepBack: night != .oldest, canStepForward: date < today)
         board = SleepBoard(sleep: detail?.sleep, score: score,
-                           previousDebt: Self.score(DayFormat.shift(date, days: -1))?.sleepDebtMin,
+                           previousDebt: scoreOn(shift(date, -1))?.sleepDebtMin,
                            weekConsistency: week,
                            scoring: SleepBoard.NightScoring(score?.scoringState, isToday: date == today,
                                                             hasNight: detail?.sleep != nil,
@@ -117,11 +125,6 @@ struct SleepPreviewScene {
         sleep = detail?.sleep
         self.failure = failure
         self.score = score
-    }
-
-    private static func score(_ date: Date) -> DailyScore? {
-        let day = DayFormat.string(from: date)
-        return MockData.history.first { $0.day == day }
     }
 }
 

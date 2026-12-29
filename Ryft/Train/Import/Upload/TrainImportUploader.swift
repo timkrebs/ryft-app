@@ -168,7 +168,7 @@ final class TrainImportUploader {
             guard pending else { throw CancellationError() }
         }
         try await check()
-        return try await APIClient.$importWriteCheck.withValue(check) {
+        return try await APIClient.$trainWriteCheck.withValue(check) {
             try await importRequest(operation)
         }
     }

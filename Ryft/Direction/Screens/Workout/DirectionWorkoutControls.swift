@@ -390,7 +390,9 @@ struct DirectionWorkoutKeypad: View {
                 cap(Text(String("−" + DirectionWorkoutFormat.number(step, locale: locale)))) { actions.step(-1) }
                 cap(Text(String("+" + DirectionWorkoutFormat.number(step, locale: locale)))) { actions.step(1) }
                 Button(action: actions.closeKeypad) {
-                    DirectionIconView(.down, size: 18).frame(width: 44, height: 44)
+                    DirectionIconView(.down, size: 18)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityLabel(Text("close", tableName: "Direction"))
                 .accessibilityIdentifier("direction.workout.keypad.close")

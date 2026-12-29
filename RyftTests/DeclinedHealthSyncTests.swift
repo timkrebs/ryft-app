@@ -177,6 +177,79 @@ struct DeclinedMidRunSyncTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func aPolicyReadCannotMoveTheOriginalRunAcrossAWithdrawal() async throws {
+        let g = granted(pages: 1)
+        let consent = g.env.consent
+        consent.isProtectedDataAvailable = { true }
+        let clock = g.clock
+        let api = g.api
+        g.sync.gate = { api.count("config") == 0 ? .policyUnknown : nil }
+        api.beforeConfig = { @MainActor in
+            consent.withdrawalUnresolved(since: clock.now())
+            consent.setWithdrawalHolds(upload: nil, analytics: nil)
+        }
+
+        let touched = try await g.sync.upload()
+        #expect(api.count("config") == 1)
+        #expect(g.health.limits.isEmpty && g.health.dropped.isEmpty)
+        #expect(touched.isEmpty && api.count("sync") == 0 && g.health.committed.isEmpty)
+        #expect(g.sync.phase == .idle && g.env.settings.lastSync == nil)
+        #expect(g.sync.pausedFor == .gate(.consentRequired) && g.sync.lastError == nil)
+
+        api.beforeConfig = nil
+        _ = try await g.sync.upload()
+        #expect(g.sync.pausedFor == nil && api.count("sync") == 1 && g.health.committed.count == 1)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func aWithdrawalDuringTheRecentWindowStopsTheNextHealthRead(resolved: Bool) async throws {
+        let g = granted(pages: 2)
+        g.health.recent = [.quantity(.heartRate): [Self.page(58)]]
+        g.api.syncResponse = SyncResponse(samples: 1, sleep: 0, workouts: 0, daysTouched: [])
+        let consent = g.env.consent
+        let clock = g.clock
+        g.api.beforeSync = { @MainActor in
+            consent.withdrawalUnresolved(since: clock.now())
+            if resolved { consent.setWithdrawalHolds(upload: nil, analytics: nil) }
+        }
+
+        _ = try await g.sync.upload()
+        #expect(g.health.recentReads == 1 && g.api.count("sync") == 1)
+        #expect(g.health.anchoredReads == 0 && g.health.committed.isEmpty)
+        #expect(g.sync.pausedFor == .gate(.consentRequired) && g.sync.lastError == nil)
+        #expect(g.sync.engineState.recentDone && !g.sync.engineState.backfillDone)
+
+        g.api.beforeSync = nil
+        consent.setWithdrawalHolds(upload: nil, analytics: nil)
+        _ = try await g.sync.upload()
+        #expect(g.health.recentReads == 1 && g.health.committed.count == 2)
+        #expect(g.api.count("sync") == 3 && g.sync.engineState.backfillDone)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func acceptedAnchorSurvivesWithdrawalAndOnlyRemainingPagesResume() async throws {
+        let g = granted(pages: 3)
+        let consent = g.env.consent
+        let clock = g.clock
+        g.api.beforeSync = { @MainActor in
+            consent.withdrawalUnresolved(since: clock.now())
+        }
+        let accepted = try await g.sync.upload()
+        #expect(accepted == ["2026-10-19"])
+        #expect(g.sync.pausedFor == .gate(.consentRequired) && g.sync.lastError == nil)
+        #expect(g.health.pageReads <= 2 && g.health.committed.count == 1)
+        let reads = g.health.limits.count
+        _ = try await g.sync.upload()
+        #expect(g.health.limits.count == reads && g.api.count("sync") == 1)
+
+        g.api.beforeSync = nil
+        consent.setWithdrawalHolds(upload: nil, analytics: nil)
+        _ = try await g.sync.upload()
+        #expect(g.health.committed.count == 3 && g.sync.engineState.backfillDone)
+        #expect(g.api.syncRequests.flatMap(\.samples).map(\.value) == [60, 61, 62])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aDeclineDuringThePolicyReadReadsAndSendsNothing() async throws {
         let g = granted(pages: 1)
         g.env.consent.isProtectedDataAvailable = { true }

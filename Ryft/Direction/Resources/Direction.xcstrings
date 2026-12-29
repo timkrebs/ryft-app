@@ -21141,13 +21141,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT nutzt deinen Standort während der Aufzeichnung, um deine Route, Distanz und dein Tempo zu ermitteln."
+            "value" : "Bei einer GPS-Aufzeichnung nutzt RYFT deinen Standort für Route, Distanz und Tempo, auch bei gesperrtem iPhone."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT uses your location while recording an activity to track your route, distance and pace."
+            "value" : "During GPS recording, RYFT uses your location for route, distance and pace, even when your iPhone is locked."
           }
         }
       }

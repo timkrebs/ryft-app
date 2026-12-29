@@ -37,7 +37,23 @@ struct ReviewCopy {
         return compact ? "\(minutes / 60) h \(minute)" : self("time", minutes / 60, minute)
     }
 
+    var introStatus: String {
+        if !data.refreshing.isEmpty { return self("wait") }
+        return self(data.failures.isEmpty ? "empty" : "failed")
+    }
+
+    /// A failed read cannot establish a zero-day sample. Confirmed cached observations remain usable.
+    private var readStatus: String? {
+        if data.refreshing.contains(metric) { return self("wait") }
+        return data.failures.contains(metric) ? self("failed") : nil
+    }
+
+    var hasExplanation: Bool {
+        readStatus == nil || data.sample(metric, slot).value != nil
+    }
+
     func sample(_ i: Int) -> String {
+        if data.sample(metric, i).value == nil, readStatus != nil { return "–" }
         let n = metric == .workouts ? data.trail.days.reversed().dropFirst(i * 30).prefix(30).filter { $0.status == .filled }.count
             : data.sample(metric, i).count
         let key = (n == 1 ? "single" : "count") + metric.suffix
@@ -54,7 +70,7 @@ struct ReviewCopy {
     }
 
     var explanation: String {
-        guard data.sample(metric, slot).value != nil else { return self("empty") }
+        guard data.sample(metric, slot).value != nil else { return readStatus ?? self("empty") }
         let title = metric == .workouts && data.sample(metric, slot).value == 1
             ? self("singleWorkout") : self("line\(metric.suffix)", value(slot), sample(slot))
         guard data.difference(metric, slot) != nil else { return title + "\n" + self("missing") }
@@ -72,7 +88,7 @@ struct ReviewCopy {
         switch i {
         case 0: return times.joined(separator: " · ") + "\n" + self("a" + key)
         case 1:
-            guard sample.value != nil else { return self("empty") }
+            guard sample.value != nil else { return readStatus ?? self("empty") }
             if metric == .workouts { return self("math_training") + "\n" + times.joined(separator: " + ") + " = " + value() }
             if sample.count == 1 { return self(metric == .sleep ? "oneNight" : "oneDay", number(sample.sum)) }
             return self("math" + key, number(sample.sum), sample.count, value())

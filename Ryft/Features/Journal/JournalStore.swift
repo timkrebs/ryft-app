@@ -176,9 +176,13 @@ final class JournalStore {
         fileprivate let binding: AccountBinding
         fileprivate let generation: Int
         fileprivate let epoch: Int
+        fileprivate let withdrawal: Int
     }
 
-    var owner: Owner { Owner(binding: AccountBinding(env), generation: generation, epoch: env.persistence.epoch.current) }
+    var owner: Owner {
+        Owner(binding: AccountBinding(env), generation: generation, epoch: env.persistence.epoch.current,
+              withdrawal: env.consent.withdrawalRevision)
+    }
     func owns(_ owner: Owner) -> Bool { owner == self.owner }
 
     var isLive: Bool { availability == .live }
@@ -206,7 +210,7 @@ final class JournalStore {
     private func local() -> JournalOutbox? {
         guard keepsOfflineAnswers, let account = env.auth.accountID else { return nil }
         if loadedFor != owner {
-            guard let box = try? JournalOutbox.access(env.persistence, account: account) else { return nil }
+            guard let box = try? JournalOutbox.access(env.persistence, account: account, withdrawal: owner.withdrawal) else { return nil }
             outbox = box
             loadedFor = owner
         }
@@ -215,7 +219,7 @@ final class JournalStore {
 
     private func persist(_ change: @escaping (inout JournalOutbox) -> Void) throws {
         guard keepsOfflineAnswers, let account = env.auth.accountID else { throw JournalError.offline }
-        outbox = try JournalOutbox.access(env.persistence, account: account, change: change)
+        outbox = try JournalOutbox.access(env.persistence, account: account, withdrawal: owner.withdrawal, change: change)
         loadedFor = owner
     }
 
@@ -366,16 +370,21 @@ final class JournalStore {
 
     /// Bind token lookup (including refresh) to the session that confirmed the write.
     private func bound<T: Sendable>(_ owner: Owner, _ operation: @MainActor () async throws -> T) async throws -> T {
-        guard owns(owner), keepsOfflineAnswers, hold == nil, isOnline else { throw CancellationError() }
+        let allowed: @MainActor @Sendable () -> Bool = { [self] in
+            owns(owner) && keepsOfflineAnswers && hold == nil && isOnline && !Task.isCancelled
+        }
+        guard allowed() else { throw CancellationError() }
         return try await env.auth.withBoundAccount(owner.binding) {
-            try await APIClient.$singleAttempt.withValue(true) { try await operation() }
+            try await APIClient.$journalWriteAllowed.withValue(allowed) {
+                try await APIClient.$singleAttempt.withValue(true) { try await operation() }
+            }
         }
     }
 
     /// `PUT /v1/journal/{day}` with every row the sheet showed. After saving
     /// yesterday, the impacts are refreshed in the background.
     /// The answer for an account that's gone ends like a cancelled save: nothing is kept, nothing is said.
-    func save(day: String, entries: [JournalEntry]) async throws {
+    func save(day: String, entries: [JournalEntry], recheck: JournalDay? = nil) async throws {
         let api = env.api, owner = self.owner
         let body = JournalPut(entries: entries)
         if env.isDemo {
@@ -397,7 +406,9 @@ final class JournalStore {
             guard previous == nil, draft?.base.answered == false, draft?.base.entries.isEmpty == true,
                   draft?.base.answeredAt == nil, !entries.isEmpty else { throw JournalError.offline }
         }
-        var baseline = startedLocally ? draft?.base : (previous?.base ?? cachedDay(day))
+        // A full-day PUT replaces every answer. After a reconnect, replay must compare against
+        // the version the editor showed, even if a background read refreshed the cache meanwhile.
+        var baseline = startedLocally ? draft?.base : (previous?.base ?? recheck ?? cachedDay(day))
         if baseline == nil, isOnline, hold == nil {
             baseline = try await bound(owner) { try await api.journal(day: day) }
             guard owns(owner), pending(day) == nil, hold == nil else { throw CancellationError() }
@@ -415,7 +426,7 @@ final class JournalStore {
         writes[day, default: 0] += 1
         let dependencies = Set(entries.map(\.behaviorId))
         let waiting = outbox.habits.contains { dependencies.contains($0.action.behaviorID) }
-        guard !startedLocally, isOnline, previous == nil, hold == nil, !waiting, sending.insert(day).inserted else {
+        guard !startedLocally, recheck == nil, isOnline, previous == nil, hold == nil, !waiting, sending.insert(day).inserted else {
             onAnswered?(day)
             if isOnline { Task { await flush() } }
             return
@@ -747,6 +758,7 @@ final class JournalStore {
             do {
                 return try await api.createBehavior(first)
             } catch let e as APIError where e.isIDTaken {
+                guard self.mayWriteHabit(as: owner) else { throw CancellationError() }
                 do {
                     return try await api.createBehavior(retry)
                 } catch let again as APIError where again.isIDTaken {
@@ -772,17 +784,23 @@ final class JournalStore {
         completedWrites += 1
     }
 
+    private func mayWriteHabit(as owner: Owner) -> Bool {
+        guard owns(owner), !Task.isCancelled else { return false }
+        return owner.binding.demo || (activeAccount && !consentBlocked && settingsAllowed() && isOnline)
+    }
+
     /// One habit write, as every settings write waits (`SettingsWrite`). When it may have saved (no answer, a `5xx`) the
     /// list is asked again, outside the write, so the page's switch is free meanwhile: it then shows what RYFT holds.
     private func write<T: Sendable>(_ send: @escaping @MainActor () async throws -> T) async throws -> T {
         let owner = self.owner
         do {
             return try await SettingsWrite.answer(in: env) { [self] in
-                guard owns(owner) else { throw CancellationError() }
+                guard mayWriteHabit(as: owner) else { throw CancellationError() }
                 if owner.binding.demo { return try await send() }
                 // SettingsWrite owns singleAttempt and its deadline. Propagate HTTP failures unchanged.
-                guard activeAccount, !consentBlocked, settingsAllowed(), isOnline else { throw CancellationError() }
-                return try await env.auth.withBoundAccount(owner.binding, operation: send)
+                return try await APIClient.$journalWriteAllowed.withValue({ self.mayWriteHabit(as: owner) }) {
+                    try await env.auth.withBoundAccount(owner.binding, operation: send)
+                }
             }
         } catch {
             if !error.isCancellation, JournalSettingsFailure.kind(of: error).rereads, owns(owner), isOnline {
