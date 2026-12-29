@@ -34665,6 +34665,23 @@
         }
       }
     },
+    "recording_active_time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivzeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active time"
+          }
+        }
+      }
+    },
     "recording_checkpoint_failed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -34712,6 +34729,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "I expressly agree to show my workout metrics on the Lock Screen and connected devices. Others may see them."
+          }
+        }
+      }
+    },
+    "recording_current_lap" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktuelle Runde"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current lap"
           }
         }
       }
@@ -34767,6 +34801,91 @@
         }
       }
     },
+    "recording_goal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeitziel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time goal"
+          }
+        }
+      }
+    },
+    "recording_goal_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Timer läuft nach dem Ziel weiter."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The timer keeps running after your goal."
+          }
+        }
+      }
+    },
+    "recording_goal_left" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ left"
+          }
+        }
+      }
+    },
+    "recording_goal_met" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziel erreicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Goal reached"
+          }
+        }
+      }
+    },
+    "recording_goal_value" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziel: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Goal: %@"
+          }
+        }
+      }
+    },
     "recording_interrupted" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -34780,6 +34899,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recording interrupted. Resume when ready."
+          }
+        }
+      }
+    },
+    "recording_lap_number" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runde %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lap %@"
+          }
+        }
+      }
+    },
+    "recording_laps_note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rundenzeiten siehst du nur hier."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lap times are only available here."
+          }
+        }
+      }
+    },
+    "recording_last_lap" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzte Runde"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last lap"
           }
         }
       }
@@ -34852,6 +35022,40 @@
         }
       }
     },
+    "recording_mark_lap" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runde markieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark lap"
+          }
+        }
+      }
+    },
+    "recording_measured_distance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemessene Strecke"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Measured distance"
+          }
+        }
+      }
+    },
     "recording_memory_only" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -34865,6 +35069,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This workout will be lost if the app closes."
+          }
+        }
+      }
+    },
+    "recording_pauses" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausenzeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused time"
           }
         }
       }
@@ -35107,6 +35328,40 @@
         }
       }
     },
+    "recording_save_workout" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training speichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save workout"
+          }
+        }
+      }
+    },
+    "recording_saved_device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem iPhone gespeichert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved on this iPhone"
+          }
+        }
+      }
+    },
     "recording_searching" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -35175,6 +35430,23 @@
         }
       }
     },
+    "recording_temporary_result" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorübergehende Aufzeichnung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temporary workout"
+          }
+        }
+      }
+    },
     "recording_too_fast" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -35188,6 +35460,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Speed too high for this sport. Distance paused."
+          }
+        }
+      }
+    },
+    "recording_total_time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesamtzeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elapsed"
           }
         }
       }

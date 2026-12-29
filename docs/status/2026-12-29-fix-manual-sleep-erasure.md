@@ -15,6 +15,8 @@ Branch `fix/manual-sleep-erasure` from `9111d4cd`
 
 - Integrated main `a8eec192` after #334 landed. Resolved the one overlap in the string-count test. The generated catalog contains all 3,393 keys, including both new messages. Repeated the selection with 615 tests in 61 suites, all four UI paths and lint passing.
 
+- Integrated main `40046305` after #340 landed during CI. Kept all 3,410 keys and resolved the count overlap again. The same 615 tests in 61 suites, four UI paths and lint passed.
+
 ## Open
 
 - Internal build 20261229.075641 predates this change. On a signed candidate verify local entry, relaunch, editing, return to Today and display with and without a tracker. A pending synchronized deletion can block a replacement for that date until the service confirms it.

@@ -210,7 +210,10 @@ struct DirectionRecordingPageTests {
             #expect(node("keep", window, sheet: true) == nil)
             run.succeeds = true
             try await tap("retry", window, sheet: true)
-            try await window.wait("saved") { run.closes == 1 }
+            try await window.wait("saved") { node("saved", window, sheet: true) != nil }
+            #expect(run.closes == 0 && node("discard", window, sheet: true) == nil)
+            try await tap("done", window, sheet: true)
+            try await window.wait("closed") { run.closes == 1 }
             try #require(run.saves.count == 2)
             #expect(run.saves[0].0 == run.saves[1].0 && run.saves[0].1 == run.saves[1].1)
             #expect(!run.saves[1].2 && run.saves[1].1.state == .finished)
@@ -237,6 +240,97 @@ struct DirectionRecordingPageTests {
         #expect(rig.recorder.snapshot(at: start.addingTimeInterval(20))?.state == .paused)
     }
 
+    @Test func onlyActiveTimeCountsForGoalsAndLaps() throws {
+        let rig = Rig()
+        let input = rig.page(.yoga).input
+        input.goal?.wrappedValue = 0
+        #expect(rig.recorder.goalMinutes == nil)
+        input.goal?.wrappedValue = 1
+        input.start(false, start)
+        input.goal?.wrappedValue = 5
+        #expect(rig.recorder.goalMinutes == 1)
+        let mark = try #require(input.markLap)
+        mark(start)
+        mark(start.addingTimeInterval(30))
+        mark(start.addingTimeInterval(30.5))
+        input.pause(start.addingTimeInterval(40))
+        mark(start.addingTimeInterval(50))
+        input.resume(start.addingTimeInterval(60))
+        mark(start.addingTimeInterval(90))
+        let end = start.addingTimeInterval(120)
+        input.finish(end)
+        mark(end.addingTimeInterval(20))
+        let reading = try #require(input.reading(end))
+        #expect(reading.lapSeconds == [30, 40])
+        #expect(reading.pauseSeconds == 20 && reading.seconds == 100)
+        #expect(reading.finalLaps == [30, 40, 30])
+    }
+
+    @MainActor
+    @Observable
+    fileprivate final class DisplayClock {
+        var time = SyntheticTrack.t0
+    }
+
+    @Test(arguments: ["de", "en"])
+    func timerToSavedSummary(_ language: String) async throws {
+        let rig = Rig()
+        let clock = DisplayClock()
+        let page = DirectionRecordingPage(recorder: rig.recorder, sport: .yoga, minimize: {}, now: { clock.time }, save: { end, snapshot, gps in
+            rig.saves.append((end, snapshot, gps))
+            return true
+        }, close: { rig.closes += 1 })
+            .directionPresented().environment(\.locale, Locale(identifier: language))
+            .environment(\.scenePhase, .active).environment(\.directionQuietMotion, true)
+        let insets = UIEdgeInsets(top: 59, left: 0, bottom: 34, right: 0)
+        try await HostedWindow.run(width: 393, height: 852, deviceInsets: insets, page) { window in
+            try await tap("goal", window)
+            #expect(rig.recorder.goalMinutes == 30)
+            try await capture(window, "prep-" + language)
+            try await tap("timer", window)
+            clock.time.addTimeInterval(360)
+            try await tap("lap", window)
+            clock.time.addTimeInterval(240)
+            try await window.wait("lap times") { node("currentLap", window)?.value?.contains("4") == true }
+            #expect(node("progress", window)?.value?.contains("20") == true)
+            try await capture(window, "live-" + language)
+            try await tap("pause", window)
+            clock.time.addTimeInterval(180)
+            try await window.wait("paused time") { node("pauses", window)?.value?.contains("3") == true }
+            #expect(node("lap", window)?.isEnabled != true)
+            try await capture(window, "paused-" + language)
+            try await tap("resume", window)
+            clock.time.addTimeInterval(300)
+            try await window.wait("active time") { node("elapsed", window)?.value?.contains("15") == true }
+            try await tap("finish", window)
+            try await window.wait("review") { node("confirm", window, sheet: true) != nil }
+            #expect(rig.saves.isEmpty)
+            try await capture(window, "review-" + language)
+            try await tap("confirm", window, sheet: true)
+            try await window.wait("saved") { node("saved", window, sheet: true) != nil }
+            #expect(node("progress", window, sheet: true)?.value?.contains("15") == true)
+            #expect(node("lap.2", window, sheet: true)?.value?.contains("9") == true)
+            try await capture(window, "saved-" + language)
+            #expect(rig.saves.count == 1 && rig.closes == 0 && rig.source.requests == 0)
+            let snapshot = try #require(rig.saves.first?.1)
+            #expect(snapshot.movingSec == 900 && snapshot.elapsedSec == 1080)
+            try await tap("done", window, sheet: true)
+            #expect(rig.closes == 1)
+        }
+    }
+
+    private func capture(_ host: HostedWindow, _ name: String) async throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("build/training-preview")
+        guard FileManager.default.fileExists(atPath: folder.path) else { return }
+        try await host.waitForTransitions()
+        try await host.settle()
+        let image = UIGraphicsImageRenderer(bounds: host.window.bounds).image { _ in
+            host.window.drawHierarchy(in: host.window.bounds, afterScreenUpdates: true)
+        }
+        try #require(image.pngData()).write(to: folder.appendingPathComponent("b2-\(name).png"))
+    }
+
     @Test func noFixOrAuthorizationIsNeverMeasuredGPS() throws {
         for event in [ActivityLocationEvent.denied, .unavailable] {
             let rig = Rig()
@@ -253,6 +347,9 @@ struct DirectionRecordingPageTests {
             var review = DirectionRecordingReview()
             review.confirm(input, at: end)
             review.confirm(input, at: end.addingTimeInterval(10))
+            #expect(review.saved && !review.closed && rig.closes == 0)
+            review.close(input)
+            review.close(input)
             #expect(rig.saves.count == 1 && rig.saves.first?.2 == false && rig.closes == 1)
         }
     }

@@ -1561,6 +1561,74 @@
       "en": "%1$@ · %2$@ %%",
       "de": "%1$@ · %2$@ %%"
     },
+    "recording_active_time": {
+      "en": "Active time",
+      "de": "Aktivzeit"
+    },
+    "recording_goal": {
+      "en": "Time goal",
+      "de": "Zeitziel"
+    },
+    "recording_goal_hint": {
+      "en": "The timer keeps running after your goal.",
+      "de": "Der Timer läuft nach dem Ziel weiter."
+    },
+    "recording_goal_met": {
+      "en": "Goal reached",
+      "de": "Ziel erreicht"
+    },
+    "recording_goal_value": {
+      "en": "Goal: %@",
+      "de": "Ziel: %@"
+    },
+    "recording_goal_left": {
+      "en": "%@ left",
+      "de": "Noch %@"
+    },
+    "recording_total_time": {
+      "en": "Elapsed",
+      "de": "Gesamtzeit"
+    },
+    "recording_pauses": {
+      "en": "Paused time",
+      "de": "Pausenzeit"
+    },
+    "recording_measured_distance": {
+      "en": "Measured distance",
+      "de": "Gemessene Strecke"
+    },
+    "recording_mark_lap": {
+      "en": "Mark lap",
+      "de": "Runde markieren"
+    },
+    "recording_current_lap": {
+      "en": "Current lap",
+      "de": "Aktuelle Runde"
+    },
+    "recording_last_lap": {
+      "en": "Last lap",
+      "de": "Letzte Runde"
+    },
+    "recording_lap_number": {
+      "en": "Lap %@",
+      "de": "Runde %@"
+    },
+    "recording_save_workout": {
+      "en": "Save workout",
+      "de": "Training speichern"
+    },
+    "recording_saved_device": {
+      "en": "Saved on this iPhone",
+      "de": "Auf diesem iPhone gespeichert"
+    },
+    "recording_temporary_result": {
+      "en": "Temporary workout",
+      "de": "Vorübergehende Aufzeichnung"
+    },
+    "recording_laps_note": {
+      "en": "Lap times are only available here.",
+      "de": "Rundenzeiten siehst du nur hier."
+    },
     "recording_active": {
       "en": "GPS active",
       "de": "GPS aktiv"

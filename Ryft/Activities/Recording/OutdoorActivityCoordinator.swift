@@ -84,8 +84,8 @@ final class OutdoorActivityRegistry {
         }
     }
 
-    fileprivate func start(state: OutdoorActivityHandle.State, staleDate: Date) throws -> OutdoorActivityHandle {
-        let handle = try client.request(id: UUID(), state: state, staleDate: staleDate)
+    fileprivate func start(id: UUID, state: OutdoorActivityHandle.State, staleDate: Date) throws -> OutdoorActivityHandle {
+        let handle = try client.request(id: id, state: state, staleDate: staleDate)
         known.insert(handle.id)
         return handle
     }
@@ -107,6 +107,12 @@ final class OutdoorActivityCoordinator {
     private var refresh: Task<Void, Never>?
     private var writer: Task<Void, Never>?
     private var activity: OutdoorActivityHandle?
+    private let returnID = UUID()
+
+    var activeReturnID: UUID? {
+        guard !ended, activity != nil, client.enabled, permitted() else { return nil }
+        return returnID
+    }
     private var pending: (state: State, staleDate: Date)?
     private var last: State?
     private var tooFast = false
@@ -182,7 +188,7 @@ final class OutdoorActivityCoordinator {
             guard transition || (metrics && elapsed >= .seconds(10)) || (gps && !state.paused && elapsed >= .seconds(60)) else { return }
             enqueue(state, staleDate: staleDate)
         } else {
-            guard let handle = try? registry.start(state: state, staleDate: staleDate) else {
+            guard let handle = try? registry.start(id: returnID, state: state, staleDate: staleDate) else {
                 end()
                 return
             }
