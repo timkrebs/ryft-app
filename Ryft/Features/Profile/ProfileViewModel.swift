@@ -270,8 +270,7 @@ final class ProfileViewModel {
         /// Another session by the time the queue was sent (the tapping account's ended, maybe someone else's
         /// began): nobody is logged out.
         case accountChanged
-        /// A consent withdrawal began while the queue went up (D6, security review S-1): nobody is logged out, and the
-        /// confirmation isn't asked again under a held Log out.
+        /// A consent withdrawal or a rejected send holds logout. Keep the session open.
         case held
     }
 
@@ -289,11 +288,15 @@ final class ProfileViewModel {
         let owner = AccountBinding(env)
         guard !withdrawingConsent else { return .held }
         guard let account = owner.account, sendFirst == .available else { return .unsent(logOutLoss.total) }
-        await logOutGuard.send(of: account, upTo: ActivityUploader.sendFirstLimit)
+        let failure = await logOutGuard.send(of: account, upTo: ActivityUploader.sendFirstLimit) { [env] in owner.isCurrent(in: env) }
         guard owner.isCurrent(in: env) else { return .accountChanged }
         guard !withdrawingConsent else { return .held }
         let left = logOutLoss.total
         guard left == 0 else { return .unsent(left) }
+        if let failure {
+            auth.errorMessage = failure
+            return .held
+        }
         return await finishLogOut(discarding: LogOutLoss(), owner: owner).outcome
     }
 

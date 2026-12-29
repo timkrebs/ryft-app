@@ -334,6 +334,7 @@ final class ScreenModels {
         // warning up: `verifiedPendingEditCount`).
         profile.logOutPush = push
         profile.logOutGuard.add(.checkins(recoveryCheckin, env: state.env))
+        profile.logOutGuard.add(.hydration(hydration, env: state.env))
         profile.logOutGuard.add(.edits(env: state.env, count: { [weak self] in self?.verifiedPendingEditCount },
                                        send: { [weak self] in await self?.flushPendingEdits() }))
     }
