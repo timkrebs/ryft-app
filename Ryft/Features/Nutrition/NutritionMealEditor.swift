@@ -33,6 +33,7 @@ struct NutritionMealEditor: View {
     private let startsWithScan: Bool
     @Environment(\.directionDiary) private var direction
     @State private var leaveDraft = false
+    @State private var scanNext = false
 
     @Environment(\.locale) private var locale
     @Environment(\.appEnvironment) private var env
@@ -88,10 +89,11 @@ struct NutritionMealEditor: View {
             } else if isAdding {
                 NutritionFoodPicker(model: model, api: api, initialFood: $suggestion, items: $items,
                                     mealType: $type, mealTypeDisabled: mealDetailsLocked,
-                                    startsWithBarcode: startsWithBarcode && !hasReviewed,
-                                    opensScanner: startsWithScan && !hasReviewed,
+                                    startsWithBarcode: scanNext || (startsWithBarcode && !hasReviewed),
+                                    opensScanner: scanNext || (startsWithScan && !hasReviewed),
                                     scanSaved: finished,
-                                    onBack: hasReviewed ? { isAdding = false } : goBack) {
+                                    onBack: hasReviewed ? { scanNext = false; isAdding = false } : goBack) {
+                    scanNext = false
                     hasReviewed = true
                     isAdding = false
                 }
@@ -123,7 +125,8 @@ struct NutritionMealEditor: View {
         FuelEditorPage(title: saved == nil ? Text("Log meal") : Text("Edit meal"), back: goBack) {
             FuelMealFields(items: $items, name: $name, consumedAt: $consumedAt, type: $type, notes: $notes,
                            zone: NutritionDay.calendar(saved?.timezone ?? model.timezone).timeZone,
-                           online: model.online, quantity: itemQuantity, add: { isAdding = true })
+                           online: model.online, quantity: itemQuantity, add: { scanNext = false; isAdding = true },
+                           scan: { scanNext = true; isAdding = true })
                 .disabled(mealDetailsLocked)
             if let failure { FuelMealProblem(message: failure) }
             if conflict {

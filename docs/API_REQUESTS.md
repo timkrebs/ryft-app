@@ -364,6 +364,15 @@ Follow-up to platform #342.
   inside the write transaction and return `403 consent_required` on a mismatch. When the header or field is absent,
   keep today's behaviour.
 
+## Personal barcode lookup (open, 2026-12-28)
+
+Creating a private food currently sends its label nutrients and name. The app
+cannot attach the missed barcode. Please specify an optional owner-only link to
+a validated code, including market, GTIN normalization and idempotent retry.
+Document the result when a public match later appears or another private
+food has that code. Include conflict, truncation, unlink, deletion and
+two-account examples. Never publish or silently prefer a private match.
+
 ## Meal recognition from a photo (D3, 2026-12-07)
 
 From building the app side of platform #334 (D370–D374) against the contract and its fixtures (nothing served yet).
