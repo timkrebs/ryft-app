@@ -382,6 +382,35 @@ struct LogOutWaterTests {
         if rejected { #expect(g.profile.accountError != nil) }
     }
 
+    @Test(arguments: [false, true])
+    func aSecondStickerReplyIsCheckedEvenAfterAnIdenticalProblem(rejectAgain: Bool) async throws {
+        let g = LogOutGraph(online: false)
+        let flags = try #require(g.env.flags as? StaticFlags)
+        flags.overrides[.hydrationEnabled] = true
+        g.env.hydrationGate = { _ in nil }
+        let api = HydrationAPIFake()
+        let store = HydrationStore(env: g.env, api: api, refreshConsent: { _ in true })
+        let first = UUID(), second = UUID()
+        let input = HydrationTagInput(revision: 0, name: "Bottle", volumeMl: 500, drinkType: "water", defaultMode: .instant, caffeineMg: nil)
+        try #require(store.setUpTag(first, input: input) != nil)
+        try #require(store.setUpTag(second, input: input) != nil)
+        g.profile.logOutGuard.add(.hydration(store, env: g.env))
+        api.put = { id, _ in
+            if id == first { throw APIError.http(409, "", code: .hydrationTagLimit) }
+            throw APIError.http(503, "")
+        }
+        g.env.connectivityMonitor.update(true)
+        await store.sync()
+        try #require(store.lastProblem == .tagLimit && g.profile.logOutLoss[.hydration] == 1)
+        api.put = nil
+        if rejectAgain { api.put = { _, _ in throw APIError.http(409, "", code: .hydrationTagLimit) } }
+        let result = await g.profile.sendFirstThenLogOut()
+        #expect(api.calls.filter { $0 == .put(second, 0) }.count == 2)
+        #expect(g.profile.logOutLoss.isEmpty)
+        #expect(result == (rejectAgain ? .held : .loggedOut))
+        #expect(g.auth.isSignedIn == rejectAgain)
+    }
+
     @Test func aReplacedGrantCannotLookLikeSuccessfulDelivery() async throws {
         let g = LogOutGraph(online: false)
         let flags = try #require(g.env.flags as? StaticFlags)

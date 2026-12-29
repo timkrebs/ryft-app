@@ -269,11 +269,11 @@ extension LogOutSource {
         }, prepareCheck: {
             // Revalidating consent may discard obsolete writes without a transport error.
             let grant = env.confirmedConsent()
-            let previousProblem = store.lastProblem
+            let before = store.rejectionRevision
             return {
                 guard store.syncState == .idle, store.canLogFromDiary,
                       grant == nil || grant == env.confirmedConsent(),
-                      store.lastProblem == nil || store.lastProblem == previousProblem else {
+                      store.rejectionRevision == before else {
                     return String(localized: "Hydration couldn’t sync. Try again later.")
                 }
                 return nil

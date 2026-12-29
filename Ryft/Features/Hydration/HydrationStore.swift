@@ -133,6 +133,8 @@ final class HydrationStore {
     @ObservationIgnored private var deletionLookupFlag: Bool?
     @ObservationIgnored private var deletionLookupFlagGeneration = 0
     private var problem: Problem?
+    /// Two attempts can hit the same conflict. Logout needs to know whether this send lost a write.
+    @ObservationIgnored private(set) var rejectionRevision = 0
     private var failureDetails: String?
     private var confirmedTagWrites: [UUID: HydrationTag] = [:]
     @ObservationIgnored private var syncTask: Task<Void, Never>?
@@ -556,13 +558,17 @@ final class HydrationStore {
     }
 
     private func dropDataWrites() {
+        rejectionRevision += 1
         state.queue.removeAll { !$0.write.isErasure }
     }
 
     private func dropObsoleteGrants(comparedTo grant: Consent?) throws {
         let count = state.queue.count
         state.queue.removeAll { !$0.write.isErasure && $0.grant.map { $0 != grant } == true }
-        if state.queue.count != count { try persist() }
+        if state.queue.count != count {
+            rejectionRevision += 1
+            try persist()
+        }
     }
 
     func accountChanged() {
@@ -1004,7 +1010,10 @@ extension HydrationStore {
                             state.queue.removeAll {
                                 !$0.write.isErasure && ($0.grant == rejectedGrant || $0.grant == nil)
                             }
-                            if state.queue.count != count { try persist() }
+                            if state.queue.count != count {
+                                rejectionRevision += 1
+                                try persist()
+                            }
                         }
                         if hasReplacement { continue }
                         status = .waitingForConsent
@@ -1043,7 +1052,7 @@ extension HydrationStore {
                             showFailure(error)
                             return false
                         }
-                        problem = .conflictResolved
+                        recordRejection(.conflictResolved)
                         try remove(entry)
                         continue
                     }
@@ -1054,6 +1063,7 @@ extension HydrationStore {
                         rejected = error
                         continue
                     }
+                    rejectionRevision += 1
                     try remove(entry)
                     rejected = error
                 }
@@ -1248,10 +1258,15 @@ extension HydrationStore {
         return true
     }
 
+    private func recordRejection(_ reason: Problem) {
+        rejectionRevision += 1
+        problem = reason
+    }
+
     private func recordConflict(_ code: APIErrorCode, for entry: Entry) throws -> Bool {
         switch (code, entry.write) {
         case (.hydrationTagLimit, .putTag), (.hydrationTagLimit, .restoreTag):
-            problem = .tagLimit
+            recordRejection(.tagLimit)
             try remove(entry)
         case (.hydrationTagDeleted, .putTag),
              (.hydrationConflict, .createLog), (.hydrationConflict, .patchLog),
@@ -1334,9 +1349,9 @@ extension HydrationStore {
             try persist()
         } else {
             if conflict == .hydrationTagDeleted, let id = entry.write.tagID {
-                problem = .tagDeleted(id)
+                recordRejection(.tagDeleted(id))
             } else {
-                problem = .conflictResolved
+                recordRejection(.conflictResolved)
             }
             try remove(entry)
         }
