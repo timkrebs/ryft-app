@@ -77,6 +77,15 @@ final class ActivityStore {
 
     // MARK: reads
 
+    /// Recovery drafts belong to the recorder and its pill. A history row would count wall time
+    /// through pauses and interruptions. Promotion clears the header and exposes the frozen totals.
+    private func historySnapshots(_ descriptor: FetchDescriptor<LocalActivity>) -> [LocalActivitySnapshot] {
+        fetch(descriptor).compactMap { row in
+            if row.phaseRaw != LocalActivity.savedPhase, row.headerData != nil { return nil }
+            return row.snapshot
+        }
+    }
+
     /// The account's activities that start on `day` (local, `yyyy-MM-dd`), oldest first: saved documents,
     /// tombstones and recordings. Confirmed rows are included until compaction; `needsUpload` tells them apart.
     func snapshots(onDay day: String) -> [LocalActivitySnapshot] {
@@ -86,7 +95,7 @@ final class ActivityStore {
         let d = FetchDescriptor<LocalActivity>(
             predicate: #Predicate { $0.account == account && $0.start >= start && $0.start < end },
             sortBy: [SortDescriptor(\.start)])
-        return fetch(d).map(\.snapshot)
+        return historySnapshots(d)
     }
 
     /// The account's activities among `ids`, in no particular order: one fetch, only those rows (My Day: where a
@@ -95,7 +104,7 @@ final class ActivityStore {
         _ = revision
         guard let account, !ids.isEmpty else { return [] }
         let d = FetchDescriptor<LocalActivity>(predicate: #Predicate { ids.contains($0.id) && $0.account == account })
-        return fetch(d).map(\.snapshot)
+        return historySnapshots(d)
     }
 
     /// One of the account's activities.
@@ -139,7 +148,7 @@ final class ActivityStore {
     @discardableResult
     // swiftlint:disable:next function_parameter_count
     func saveRecording(id: UUID, owner: String, sport: Sport, startedAt: Date, endedAt: Date,
-                       snapshot: TrackSnapshot, gps: Bool) -> LocalActivitySnapshot? {
+                       snapshot: TrackSnapshot, gps: Bool, replacing checkpoint: RecordingCheckpoint? = nil) -> LocalActivitySnapshot? {
         let savedAt = now
         let elapsed = endedAt.timeIntervalSince(startedAt)
         guard !owner.isEmpty, !isDemo(), owner == account, canFinishRecording(), snapshot.state == .finished,
@@ -161,31 +170,41 @@ final class ActivityStore {
         let context = persistence.context
         // SwiftData upserts a unique UUID even across owners. A failed lookup must never
         // be treated as an empty result. A retry must not resurrect or revise a saved row.
-        var lookup = FetchDescriptor<LocalActivity>(predicate: #Predicate { $0.id == id })
-        lookup.fetchLimit = 1
-        guard let rows = try? context.fetch(lookup) else { return nil }
-        if let row = rows.first {
+        guard let rows = try? recordingRows(id: id) else { return nil }
+        if let row = rows.first, row.phaseRaw == LocalActivity.savedPhase {
             guard row.account == owner, row.parkedAt == nil, row.deletedAt == nil,
-                  row.origin == .recorded, row.phaseRaw == LocalActivity.savedPhase, row.localRevision > 0,
+                  row.origin == .recorded, row.localRevision > 0,
                   row.sport == sport, row.start == startedAt, row.end == endedAt,
                   row.movingSec == snapshot.movingSec, row.distanceM == distance, row.ascentM == ascent,
                   row.descentM == descent else { return nil }
             return row.snapshot
         }
 
-        // As for manual sleep, isolate this insert before a possible rollback of the shared context.
+        // Promote the exact draft in place. A failed commit leaves its previous checkpoint recoverable.
         if context.hasChanges, !persistence.save() { return nil }
-        let row = LocalActivity(id: id, account: owner, sport: sport, origin: .recorded,
+        let row: LocalActivity
+        if let draft = rows.first {
+            guard let checkpoint, self.checkpoint(draft, owner: owner) == checkpoint,
+                  checkpoint.sport == sport, checkpoint.pipeline.start == startedAt,
+                  checkpoint.time <= endedAt else { return nil }
+            row = draft
+            row.phaseRaw = LocalActivity.savedPhase
+            row.headerData = nil
+            row.end = endedAt
+            row.movingSec = snapshot.movingSec
+            row.localRevision = 1
+            row.updatedAt = savedAt
+        } else {
+            guard checkpoint == nil else { return nil }
+            row = LocalActivity(id: id, account: owner, sport: sport, origin: .recorded,
                                 start: startedAt, end: endedAt, movingSec: snapshot.movingSec,
-                                distanceM: distance, ascentM: ascent, descentM: descent,
                                 localRevision: 1, createdAt: savedAt)
-        context.insert(row)
-        guard persistence.save() else {
-            if let train = persistence as? TrainStore { train.rollBack() } else { context.rollback() }
-            return nil
+            context.insert(row)
         }
-        revision += 1
-        return row.snapshot
+        row.distanceM = distance
+        row.ascentM = ascent
+        row.descentM = descent
+        return commitRecording() ? row.snapshot : nil
     }
 
     /// Edit: a manual activity takes every field; a recorded one only its effort, notes and a sport of the same
@@ -251,7 +270,7 @@ final class ActivityStore {
     /// account's id.
     @discardableResult
     func tombstone(_ id: UUID) -> Bool {
-        guard let row = row(id) else { return false }
+        guard let row = row(id), row.phaseRaw == LocalActivity.savedPhase else { return false }
         if row.deletedAt == nil {
             row.deletedAt = now
             row.updatedAt = now
@@ -608,5 +627,73 @@ final class ActivityStore {
             Self.log.error("activity fetch failed: \(e.domain, privacy: .public) \(e.code, privacy: .public)")
             return []
         }
+    }
+}
+
+extension ActivityStore {
+    // Look up the UUID across owners to prevent SwiftData upserts. Only the exact owner's draft may change.
+    private func recordingRows(id: UUID) throws -> [LocalActivity] {
+        var lookup = FetchDescriptor<LocalActivity>(predicate: #Predicate { $0.id == id })
+        lookup.fetchLimit = 1
+        return try context.fetch(lookup)
+    }
+
+    private func checkpoint(_ row: LocalActivity, owner: String) -> RecordingCheckpoint? {
+        guard row.account == owner, row.parkedAt == nil, row.deletedAt == nil, row.origin == .recorded,
+              row.localRevision == 0, row.confirmedRevision == 0, row.end == nil, let data = row.headerData,
+              let saved = try? JSONDecoder().decode(RecordingCheckpoint.self, from: data),
+              saved.valid, saved.id == row.id, saved.sport.rawValue == row.sportRaw,
+              saved.pipeline.start == row.start, saved.phase == row.phaseRaw else { return nil }
+        return saved
+    }
+
+    func interruptedRecording(owner: String, grant: String) -> RecordingCheckpoint? {
+        guard !isDemo(), !owner.isEmpty, account == owner, canFinishRecording() else { return nil }
+        let lookup = FetchDescriptor<LocalActivity>(
+            predicate: #Predicate { $0.account == owner && $0.localRevision == 0 && $0.headerData != nil },
+            sortBy: [SortDescriptor(\.updatedAt, order: .reverse)])
+        for row in fetch(lookup) {
+            if let saved = checkpoint(row, owner: owner), saved.grant == grant { return saved }
+        }
+        return nil
+    }
+
+    func checkpointRecording(_ saved: RecordingCheckpoint, owner: String, replacing previous: RecordingCheckpoint?) -> Bool {
+        guard !owner.isEmpty, !isDemo(), owner == account, canFinishRecording(), saved.valid,
+              let data = try? JSONEncoder().encode(saved), let rows = try? recordingRows(id: saved.id),
+              !context.hasChanges || store.save() else { return false }
+        let row: LocalActivity
+        if let draft = rows.first {
+            guard let previous, checkpoint(draft, owner: owner) == previous,
+                  previous.grant == saved.grant, previous.sport == saved.sport, previous.gps == saved.gps,
+                  previous.pipeline.start == saved.pipeline.start, previous.time <= saved.time else { return false }
+            row = draft
+        } else {
+            guard previous == nil, interruptedRecording(owner: owner, grant: saved.grant) == nil else { return false }
+            row = LocalActivity(id: saved.id, account: owner, sport: saved.sport, origin: .recorded,
+                                phase: saved.phase, start: saved.pipeline.start, end: nil, movingSec: 0,
+                                localRevision: 0, createdAt: saved.time)
+            context.insert(row)
+        }
+        row.phaseRaw = saved.phase
+        row.headerData = data
+        row.updatedAt = saved.time
+        return commitRecording()
+    }
+
+    func discardRecording(_ saved: RecordingCheckpoint, owner: String) -> Bool {
+        guard !isDemo(), owner == account, canFinishRecording(), let draft = row(saved.id),
+              checkpoint(draft, owner: owner) == saved, !context.hasChanges || store.save() else { return false }
+        context.delete(draft)
+        return commitRecording()
+    }
+
+    private func commitRecording() -> Bool {
+        guard store.save() else {
+            if let train = store as? TrainStore { train.rollBack() } else { context.rollback() }
+            return false
+        }
+        revision += 1
+        return true
     }
 }

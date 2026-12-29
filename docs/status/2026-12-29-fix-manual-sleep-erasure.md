@@ -13,6 +13,8 @@ Branch `fix/manual-sleep-erasure` from `9111d4cd`
 
 - PR #347's first CI run failed the two catalog size assertions. Included the two new sleep messages in both exact counts and checked their keys explicitly. The expanded Unit selection passed 613 tests in 61 suites, including the generated key set and both languages. Lint passed again. Production code and resources are unchanged since the UI run.
 
+- Integrated main `a8eec192` after #334 landed. Resolved the one overlap in the string-count test. The generated catalog contains all 3,393 keys, including both new messages. Repeated the selection with 615 tests in 61 suites, all four UI paths and lint passing.
+
 ## Open
 
 - Internal build 20261229.075641 predates this change. On a signed candidate verify local entry, relaunch, editing, return to Today and display with and without a tracker. A pending synchronized deletion can block a replacement for that date until the service confirms it.

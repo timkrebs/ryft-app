@@ -1593,6 +1593,54 @@
       "en": "Waiting for location access",
       "de": "Warte auf Standortzugriff"
     },
+    "recording_checkpoint_failed": {
+      "en": "Your progress couldn’t be backed up on this device. Keep the app open.",
+      "de": "Dein Zwischenstand konnte nicht gesichert werden. Lass die App geöffnet."
+    },
+    "recording_memory_only": {
+      "en": "This workout will be lost if the app closes.",
+      "de": "Wenn die App geschlossen wird, geht diese Aufzeichnung verloren."
+    },
+    "recording_recovery_title": {
+      "en": "Recording interrupted",
+      "de": "Aufzeichnung unterbrochen"
+    },
+    "recording_recovery_last": {
+      "en": "Last saved on this device",
+      "de": "Zuletzt auf diesem Gerät gesichert"
+    },
+    "recording_recovery_gap": {
+      "en": "Unrecorded time",
+      "de": "Nicht erfasste Zeit"
+    },
+    "recording_recovery_explanation": {
+      "en": "The gap won’t count as active time or distance.",
+      "de": "Die Lücke zählt weder zur aktiven Zeit noch zur Strecke."
+    },
+    "recording_recovery_expired": {
+      "en": "You can still save the recorded part. It’s too late to resume this workout.",
+      "de": "Du kannst den aufgezeichneten Teil noch speichern. Zum Fortsetzen ist es zu spät."
+    },
+    "recording_recovery_empty": {
+      "en": "No active time was recorded before the interruption.",
+      "de": "Vor der Unterbrechung wurde keine aktive Zeit erfasst."
+    },
+    "recording_recovery_clock": {
+      "en": "Check your device’s clock. The last save is in the future.",
+      "de": "Prüfe die Uhrzeit deines Geräts. Der letzte Zwischenstand liegt in der Zukunft."
+    },
+    "recording_resume_gps": {
+      "en": "Resume with GPS",
+      "de": "Mit GPS fortsetzen"
+    },
+    "recording_save_partial": {
+      "en": "Save recorded part",
+      "de": "Teilaufzeichnung speichern"
+    },
+    "recording_discard_failed": {
+      "en": "Couldn’t discard your workout. Try again.",
+      "de": "Die Aufzeichnung konnte nicht verworfen werden. Versuch es erneut."
+    },
     "recording_save_failed": {
       "en": "Couldn’t save your workout. Try again.",
       "de": "Workout konnte nicht gespeichert werden. Versuch es erneut."

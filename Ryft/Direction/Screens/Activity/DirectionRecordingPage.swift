@@ -24,6 +24,12 @@ struct DirectionRecordingPage: View {
         ScrollView {
             VStack(spacing: DirectionSpacing.controlPadding) {
                 header(started: started)
+                if !input.durable || input.checkpointFailed {
+                    Text(input.checkpointFailed ? "recording_checkpoint_failed" : "recording_memory_only", tableName: "Direction")
+                        .directionText(.bodyMMedium)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("direction.recording.storageWarning")
+                }
                 if started {
                     DirectionRecordingFace(input: input, paused: paused, ticking: scene == .active && !paused && reviewTime == nil)
                     if scene == .active, input.hasGPS {
@@ -250,6 +256,7 @@ private struct DirectionRecordingFinish: View {
     @Environment(\.locale) private var locale
     @State private var review = DirectionRecordingReview()
     @State private var discarding = false
+    @State private var discardFailed = false
     @AccessibilityFocusState private var failureFocused: Bool
 
     var body: some View {
@@ -275,6 +282,9 @@ private struct DirectionRecordingFinish: View {
                     DirectionSecondaryButton("workout_keep_going", action: keepGoing)
                         .accessibilityIdentifier("direction.recording.keep")
                 }
+                if discardFailed {
+                    Text("recording_discard_failed", tableName: "Direction").directionText(.bodyMMedium)
+                }
                 DirectionQuietButton("workout_discard") { discarding = true }
                     .accessibilityIdentifier("direction.recording.discard")
             }
@@ -284,7 +294,9 @@ private struct DirectionRecordingFinish: View {
         .foregroundStyle(DirectionColor.carbon)
         .alert(Text("recording_discard_question", tableName: "Direction"), isPresented: $discarding) {
             Button(role: .cancel) { discarding = false } label: { Text("cancel", tableName: "Direction") }
-            Button(role: .destructive) { review.close(input) } label: { Text("workout_discard", tableName: "Direction") }
+            Button(role: .destructive) {
+                if input.discard() { review.close(input) } else { discardFailed = true }
+            } label: { Text("workout_discard", tableName: "Direction") }
         }
     }
 }

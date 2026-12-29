@@ -34665,6 +34665,23 @@
         }
       }
     },
+    "recording_checkpoint_failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Zwischenstand konnte nicht gesichert werden. Lass die App geöffnet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your progress couldn’t be backed up on this device. Keep the app open."
+          }
+        }
+      }
+    },
     "recording_consent_gps" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -34712,6 +34729,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Location access denied. Time continues."
+          }
+        }
+      }
+    },
+    "recording_discard_failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Aufzeichnung konnte nicht verworfen werden. Versuch es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t discard your workout. Try again."
           }
         }
       }
@@ -34818,6 +34852,23 @@
         }
       }
     },
+    "recording_memory_only" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn die App geschlossen wird, geht diese Aufzeichnung verloren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This workout will be lost if the app closes."
+          }
+        }
+      }
+    },
     "recording_per_km" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -34869,6 +34920,125 @@
         }
       }
     },
+    "recording_recovery_clock" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe die Uhrzeit deines Geräts. Der letzte Zwischenstand liegt in der Zukunft."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your device’s clock. The last save is in the future."
+          }
+        }
+      }
+    },
+    "recording_recovery_empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vor der Unterbrechung wurde keine aktive Zeit erfasst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No active time was recorded before the interruption."
+          }
+        }
+      }
+    },
+    "recording_recovery_expired" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst den aufgezeichneten Teil noch speichern. Zum Fortsetzen ist es zu spät."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can still save the recorded part. It’s too late to resume this workout."
+          }
+        }
+      }
+    },
+    "recording_recovery_explanation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Lücke zählt weder zur aktiven Zeit noch zur Strecke."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The gap won’t count as active time or distance."
+          }
+        }
+      }
+    },
+    "recording_recovery_gap" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht erfasste Zeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unrecorded time"
+          }
+        }
+      }
+    },
+    "recording_recovery_last" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt auf diesem Gerät gesichert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last saved on this device"
+          }
+        }
+      }
+    },
+    "recording_recovery_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufzeichnung unterbrochen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording interrupted"
+          }
+        }
+      }
+    },
     "recording_requesting" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -34886,6 +35056,23 @@
         }
       }
     },
+    "recording_resume_gps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit GPS fortsetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume with GPS"
+          }
+        }
+      }
+    },
     "recording_save_failed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -34899,6 +35086,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn’t save your workout. Try again."
+          }
+        }
+      }
+    },
+    "recording_save_partial" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teilaufzeichnung speichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save recorded part"
           }
         }
       }
