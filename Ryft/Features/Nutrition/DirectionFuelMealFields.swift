@@ -119,11 +119,19 @@ struct FuelMealQuantity: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @State private var quantity = ""
-    @State private var failure: String?
+    private func choose(_ value: Double) {
+        quantity = NutritionDisplay.editableQuantity(value, locale: locale)
+    }
 
     var body: some View {
+        let proposed = item.previewChangingQuantity(quantity, locale: locale)
         FuelEditorPage(title: Text(verbatim: item.name), back: { dismiss() }) {
             VStack(alignment: .leading, spacing: 12) {
+                if let energy = proposed?.estimatedEnergy {
+                    Text(verbatim: "≈ \(NutritionDisplay.number(energy.rounded(), locale: locale)) kcal")
+                        .directionText(.titleSection).monospacedDigit()
+                        .accessibilityIdentifier("fuel.quantity.energy")
+                }
                 FuelMealInput(title: Text("Quantity"), value: $quantity)
                     .keyboardType(.decimalPad)
                     .accessibilityIdentifier("nutrition.quantity.value")
@@ -132,16 +140,25 @@ struct FuelMealQuantity: View {
                     Spacer()
                     Text(verbatim: item.displayUnit).directionText(.bodyM)
                 }.accessibilityElement(children: .combine)
-            }.fuelMealCard()
-            if let failure { FuelMealProblem(message: failure) }
-            DirectionPrimaryButton("fuel_apply_food") {
-                do {
-                    try item.applyQuantity(quantity, locale: locale)
-                    dismiss()
-                } catch {
-                    failure = error.localizedDescription
+                if let unit = item.selection.unit, unit == "g" || unit == "ml" {
+                    FuelAmountChoices(unit: unit, quantity: proposed?.selection.quantity, choose: choose)
                 }
-            }.accessibilityIdentifier("nutrition.quantity.apply")
+                FuelAmountScale(current: proposed?.selection.quantity, original: item.selection.quantity, choose: choose)
+                if proposed == nil && !quantity.isEmpty {
+                    Text("Check the amount. Use a positive number with up to six decimal places.")
+                        .directionText(.bodyM)
+                }
+            }.fuelMealCard()
+        }
+        .safeAreaInset(edge: .bottom) {
+            DirectionPrimaryButton("fuel_apply_food") {
+                guard let proposed else { return }
+                item = proposed
+                dismiss()
+            }
+            .disabled(proposed == nil)
+            .accessibilityIdentifier("nutrition.quantity.apply")
+            .padding(14).background(DirectionColor.cloud)
         }
         .onAppear { quantity = item.selection.quantity.map { NutritionDisplay.editableQuantity($0, locale: locale) } ?? "" }
     }
