@@ -8,11 +8,32 @@ Die [Abnahmeliste](Abnahme.csv) umfasst die 28 Fälle aus dem [Beta-Prüfplan](.
 
 | Priorität | Blockiert | Teilnachweis | Offen | Vollständig abgenommen |
 | --- | ---: | ---: | ---: | ---: |
-| P0 | 2 | 4 | 7 | 0 |
-| P1 | 6 | 4 | 5 | 0 |
-| Gesamt | 8 | 8 | 12 | 0 |
+| P0 | 0 | 5 | 8 | 0 |
+| P1 | 4 | 6 | 5 | 0 |
+| Gesamt | 4 | 11 | 13 | 0 |
 
-## Geräteergebnisse
+## Nachprüfung mit Testkonto ab 20:54 Uhr MEZ
+
+Der Abgleich des angemeldeten Profils lieferte genau ein Plattformkonto. Der zweite Durchlauf bestätigte dasselbe Konto. Bei den Kontrollen um 20:54 und 20:59 Uhr enthielt jeder der vier Schlüssel genau dieses Konto und 0 % allgemeine Verteilung. Alle übrigen Schlüssel blieben unverändert. Die Vierergruppe gilt ausschließlich für diesen internen Test. Keine Änderung an Plus, KI-Funktionen, Zugriffsrechten des iPhones oder Einwilligungen.
+
+| Zugang | Änderung gegenüber 20:40 Uhr | Befund im selben TestFlight-Build |
+| --- | --- | --- |
+| `activities.manual` | Fehlenden Schlüssel angelegt | Im Plus-Menü „Aktivität nachtragen“ und danach „Gehen“ geöffnet. Dauer, Distanz, Notizen und Speichern waren verfügbar. Kein Eintrag gespeichert. |
+| `activities.recording` | Fehlenden Schlüssel angelegt | Gehen und Laufen erschienen im Startdialog. Bei Gehen waren GPS-Hinweis, Start mit GPS, Timer ohne GPS und Abbrechen erreichbar. |
+| `nutrition.diary_enabled` | Von aus auf das Testkonto begrenzt | In Ernährung ersetzten Kalender, Bilanz, Barcode und manuelle Eingabe „Coming soon“. Mahlzeit und Barcode waren im Plus-Menü antippbar. |
+| `hydration.enabled` | Von aus auf das Testkonto begrenzt | Wasserformular über das Plus-Menü geöffnet. Bei einer zu großen Menge erschienen der gültige Bereich von 1 bis 5.000 ml und eine deaktivierte Speichertaste. Schließen ohne Buchung gelang. |
+
+Elf weitere XCUITest-Läufe gelangen, darunter zwei Kontoabgleiche und die abschließende Rückkehr zu Heute in der Systemsprache. Auf Deutsch und Englisch waren im Plus-Menü Training starten, Nachtragen, Journal, Barcode, Mahlzeit und Wasser antippbar. Die folgenden Einzelprüfungen liefen auf Deutsch. Der Test startete Gehen ohne GPS, pausierte, setzte fort, öffnete die Abschlussansicht und verwarf ausschließlich die neue Testeinheit mit Bestätigung. Danach war die Tab-Leiste wieder vorhanden. Unter Gesundheit ließ sich die Atempause starten, pausieren, fortsetzen und schließen. Danach gelang die Rückkehr zu Heute. Keine Kamera, Ortung oder Änderung einer Systemberechtigung.
+
+Die Suche nach „Apfel“ lieferte Katalogtreffer. Nach dem Wechsel zur manuellen Barcode-Eingabe und der Eingabe von 14 Nullen zeigte die App „Überprüfe die Ziffern des Barcodes.“ und entfernte die vorherigen Treffer. Beim Wechsel zurück blieb „Apfel“ erhalten. Damit ist der manuelle Fehlerfall belegt. Ein gültiger Scan mit Kamera und die Rückkehr aus dem iOS-Berechtigungsdialog stehen aus.
+
+### Grenzen und nächste Schritte
+
+- **Ernährung und Wasser.** Die aktive API-Revision verwendete die Einwilligungsversion vom 17. Dezember 2026. Die [Regel für das Tagebuch](https://github.com/timkrebs/ryft-platform/blob/87ce6569e79ce978d0da37e375864e26a12cd974/backend/internal/model/account.go#L113-L124) und die [Regel für Wasser](https://github.com/timkrebs/ryft-platform/blob/87ce6569e79ce978d0da37e375864e26a12cd974/backend/internal/model/hydration.go#L14-L25) schließen diese Version aus. Die API prüft das vor [Mahlzeitenänderungen](https://github.com/timkrebs/ryft-platform/blob/87ce6569e79ce978d0da37e375864e26a12cd974/backend/cmd/api/nutrition.go#L114-L125) und [Wasserbuchungen](https://github.com/timkrebs/ryft-platform/blob/87ce6569e79ce978d0da37e375864e26a12cd974/backend/cmd/api/hydration.go#L60-L76). Das ist ein Befund aus Konfiguration und Code. Der Test hat keine Buchung an die API geschickt. Vor Schreibtests muss die Plattform eine passende Version veröffentlichen und unterstützen. Das Testkonto muss der Version selbst zustimmen. Bis dahin sollte die App eine gesperrte Speicherung vor der Eingabe erklären.
+- **Aktivitäten.** Der [Client des Kandidaten](https://github.com/timkrebs/ryft-app/blob/a61536b4c52c0ca465cd870fff30a97c201dba12/Ryft/Activities/ActivitiesAPI.swift#L32-L42) veröffentlicht keine Aktivitäten. Für Verlauf, Wiederholung nach Netzverlust und Duplikatprüfung fehlt der [Plattformvertrag](../../API_REQUESTS.md#activity-summaries-open-2026-12-28). Den [Außentest](../2026-12-28-gps-background/README.md) getrennt prüfen.
+- **Betrieb.** Das [Beta-Skript](https://github.com/timkrebs/ryft-platform/blob/87ce6569e79ce978d0da37e375864e26a12cd974/scripts/beta_flags.py#L42-L46) würde bei erneuter Anwendung [auch die Testlisten leeren](https://github.com/timkrebs/ryft-platform/blob/87ce6569e79ce978d0da37e375864e26a12cd974/scripts/beta_flags.py#L153-L157). Vor einem weiteren Lauf „Coming soon“ prüfen. Bei einer gezielten Rücknahme zuerst auf zwischenzeitliche Änderungen prüfen. Nur bei unveränderten Listen die beiden neu angelegten Aktivitätsschlüssel entfernen und Tagebuch sowie Wasser auf deaktiviert mit 0 % und leerer Liste zurückstellen. Anschließend zurücklesen und die App erneut öffnen.
+
+## Geräteergebnisse vor der Pilotfreigabe
 
 Ein lokaler, separat signierter XCUITest-Runner hat die installierte TestFlight-App per Bundle-ID bedient. Es gab keine Demo- oder Freigabeparameter. Die Sprach- und Schriftvarianten galten jeweils nur für den App-Start. Sensible Inhalte, Bildschirmaufnahmen und Protokolle des Geräts sind nicht Teil dieser Übergabe.
 
@@ -33,7 +54,7 @@ Xcode meldete 23 erfolgreich abgeschlossene UI-Läufe. Ein erster Initialisierun
 2. **Wieder online.** Der UI-Test aktivierte die laufende App ohne Neustart. Heute → Gesundheit → Training → Heute gelang. Die Wochenansichten, das Briefing, der Verlauf und die Trainingseinstiege waren erreichbar. Auf Heute enthielt die Statusanzeige zu Beginn und am Ende „synchronisiert“ und keinen Offline-Hinweis.
 3. **Grenze des Nachweises.** Start, Navigation und Statuswechsel gelangen. Die Anzeige allein bestätigt keinen Datentransfer. Für die vollständige Abnahme fehlen ein kontrollierter Ausgangsstand, der Vergleich von Daten und Alter vor und nach der Verbindung sowie ein Lauf ohne gespeicherten Tag. Es wurden keine Offline-Eingaben vorgenommen.
 
-## Warum die Schnellzugriffe fehlen
+## Ausgangslage vor der Freigabe
 
 Im internen Build 1.1.0 (20261229.075641) war der Befund nach mehreren Starts, einem Wechsel zum Home-Bildschirm sowie auf Deutsch und Englisch gleich. Training starten und Journal erschienen im Plus-Menü. Die drei untersuchten Aktionen fehlten auch außerhalb dieses Menüs. Die Plus-Schaltfläche in der Tab-Leiste ist der Schnellzugriff und sagt nichts über ein kostenpflichtiges Abo aus.
 
@@ -63,12 +84,8 @@ Die lesende Abfrage von `GET /v1/admin/flags` war erfolgreich (HTTP 200). Die [P
 | Aktivität nachtragen | `activities.manual` fehlt | Der aktivierte Tagesbereich reicht nicht aus. |
 | GPS-Aufzeichnung | `activities.recording` fehlt | Der aktivierte Trainingsbereich reicht nicht aus. |
 
-Diese Einstellungen erklären die fehlenden Zugänge bereits unabhängig vom Tarif. Die gerätespezifische Antwort von `GET /v1/config` und der lokale Zwischenspeicher wurden nicht ausgelesen. Für den [Konfigurationscache](https://github.com/timkrebs/ryft-app/blob/a61536b4c52c0ca465cd870fff30a97c201dba12/Ryft/Environment/FeatureFlags.swift#L41-L42) gilt standardmäßig eine Frist von sechs Stunden. Es wurden keine Freigaben verändert.
+Diese Einstellungen erklären die fehlenden Zugänge bereits unabhängig vom Tarif. Die gerätespezifische Antwort von `GET /v1/config` und der lokale Zwischenspeicher wurden nicht ausgelesen. Für den [Konfigurationscache](https://github.com/timkrebs/ryft-app/blob/a61536b4c52c0ca465cd870fff30a97c201dba12/Ryft/Environment/FeatureFlags.swift#L41-L42) gilt standardmäßig eine Frist von sechs Stunden. Bei dieser ersten Abfrage um 20:40 Uhr wurden keine Freigaben verändert.
 
-### Gegenprobe und nächste Schritte
+### Frühere Gegenprobe im Simulator
 
 51 ausgewählte Tests in fünf Testsuiten auf einem separaten iPhone-16-Pro-Simulator mit iOS 27.2 bestanden. Ein temporärer Test renderte die deutsche Schnellzugriffsansicht in allen acht Kombinationen aus Mahlzeiten, Wasser und manuellem Nachtragen. Die Kacheln entsprachen bei allen acht Kombinationen den Eingaben. Mit allen drei Zugängen waren sie gleichzeitig sichtbar. Ohne alle drei blieb das am Gerät beobachtete Muster. Die weiteren Tests umfassten unter anderem manuelles Nachtragen ohne Aufzeichnungsrecht und die Rücknahme einer Freigabe. Diese Gegenprobe prüft die Anzeige mit Testdaten. Sie gibt keine Auskunft über eine konkrete Serverantwort.
-
-1. **Plattform.** Vor einem Pilotversuch die benötigten Dienste und Schreibwege bestätigen. Nach Freigabe nur das Testkonto für die jeweiligen Funktionen zulassen. Fehlende Aktivitätsschlüssel zuvor mit dem Plattformteam klären.
-2. **App.** Nach Aktualisierung die ausgewerteten Werte von `GET /v1/config` für das Testkonto samt Zeitpunkt prüfen und die Einstiege erneut testen. Falls sie fehlen, Kontobindung, Einwilligung, Schreibsperren, Tagesgrenze und laufende Einheit getrennt prüfen. Keine lokalen Overrides einsetzen.
-3. **Abnahme.** Erst nach sichtbarem Einstieg echte Kamera, Wasserabgleich und [GPS im Freien](../2026-12-28-gps-background/README.md) testen. Für die spätere Synchronisierung von Aktivitäten wird zusätzlich der Plattformvertrag benötigt.
