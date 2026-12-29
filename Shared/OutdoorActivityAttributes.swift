@@ -4,6 +4,15 @@ import Foundation
 struct OutdoorActivityAttributes: Codable {
     let id: UUID
 
+    /// A one-recording navigation hint only. Never encode a user, position or stored activity ID.
+    var returnURL: URL? { URL(string: "ryft://recording/\(id.uuidString)") }
+
+    static func returnID(for url: URL) -> UUID? {
+        guard let id = UUID(uuidString: url.lastPathComponent),
+              OutdoorActivityAttributes(id: id).returnURL == url else { return nil }
+        return id
+    }
+
     struct ContentState: Codable, Hashable {
         let elapsedSeconds: Int
         let runningSince: Date?

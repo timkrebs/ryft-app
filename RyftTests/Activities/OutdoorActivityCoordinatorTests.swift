@@ -87,6 +87,21 @@ private final class OutdoorRecordingRig {
 
 @MainActor
 struct OutdoorActivityCoordinatorTests {
+    @Test func returnIDRequiresAnActiveAndPermittedLiveActivity() throws {
+        let rig = OutdoorRecordingRig()
+        rig.optedIn = true
+        let session = rig.open()
+        #expect(session.activeReturnID == nil)
+        rig.recorder.start(.yoga, gps: false, at: rig.clock.now())
+        let id = try #require(rig.client.starts.first?.id)
+        #expect(session.activeReturnID == id)
+        rig.current = false
+        #expect(session.activeReturnID == nil)
+        rig.current = true
+        session.end()
+        #expect(session.activeReturnID == nil)
+    }
+
     @Test func coldLaunchCleansOnceWithoutOpeningRecordingEvenIfPermissionIsOff() async throws {
         let client = OutdoorClientSpy()
         client.enabled = false
