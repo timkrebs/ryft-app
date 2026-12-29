@@ -9,10 +9,13 @@ struct RecordingCheckpoint: Codable, Equatable, Sendable {
     let gps: Bool
     let paused: Bool
     let pipeline: TrackPipeline.Resume
+    var goalMinutes: Int?
+    static let goalRange = 1...1440
 
     var phase: String { paused ? "paused" : "recording" }
 
     var valid: Bool {
+        if let goalMinutes, !Self.goalRange.contains(goalMinutes) { return false }
         let elapsed = time.timeIntervalSince(pipeline.start)
         guard sport != .strength, !grant.isEmpty, !gps || sport.hasGPS,
               elapsed.isFinite, (0...86_400).contains(elapsed), pipeline.distanceM >= 0,
@@ -22,6 +25,12 @@ struct RecordingCheckpoint: Codable, Equatable, Sendable {
             let end = pause.end ?? time
             guard pause.start >= previous, pause.start <= end, end <= time else { return false }
             previous = end
+        }
+        previous = pipeline.start
+        for (index, lap) in pipeline.laps.enumerated() {
+            guard lap.index == index + 1, lap.start == previous, lap.end > lap.start, lap.end <= time,
+                  lap.movingSec >= 1, lap.movingSec <= lap.end.timeIntervalSince(lap.start) + 0.001 else { return false }
+            previous = lap.end
         }
         return paused == (pipeline.pauses.last.map { $0.end == nil } ?? false)
     }

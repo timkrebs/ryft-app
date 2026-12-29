@@ -6,11 +6,12 @@ import WidgetKit
 // Both targets share the Codable model. Only their ActivityKit adapters need this conformance.
 extension OutdoorActivityAttributes: ActivityAttributes {}
 
-/// The system's default tap returns to the app. No activity actions, links or per-second updates.
+/// A tap opens the matching recording. No controls can change it from the lock screen.
 struct OutdoorLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: OutdoorActivityAttributes.self) { context in
             OutdoorBanner(display: OutdoorDisplay(context))
+                .widgetURL(context.attributes.returnURL)
                 .activityBackgroundTint(Brand.background)
                 .activitySystemActionForegroundColor(Brand.textPrimary)
         } dynamicIsland: { context in
@@ -37,6 +38,7 @@ struct OutdoorLiveActivity: Widget {
             } minimal: {
                 OutdoorStatus(display: display, iconOnly: true)
             }
+            .widgetURL(context.attributes.returnURL)
             .keylineTint(Color.white.opacity(WorkoutActivityLook.keylineOpacity))
         }
     }
