@@ -8,9 +8,25 @@ Die [Abnahmeliste](Abnahme.csv) führt die 13 P0- und 15 P1-Fälle aus dem [Beta
 
 ## Stand der Geräteprüfung
 
-Beim Abgleich nach der internen Verteilung meldete das iPhone wiederholt den Vorgänger 1.1.0 (20261228.222148). TestFlight war installiert. Die Versionsprüfung stoppte den vorbereiteten UI-Lauf vor der ersten Aktion. Das Gerät erhielt keine Entwicklungs-App. Kein Test des Vorgängers wird dem Kandidaten zugerechnet.
+**Ein UI-Test auf dem iPhone bestanden, sieben der 28 Abnahmefälle teilweise belegt. Kein Fall vollständig abgenommen.** Drei der 13 P0-Fälle und vier der 15 P1-Fälle haben Teilnachweise. Die übrigen 21 Fälle sind offen.
 
-Damit ist die interne Bereitstellung als Teil von „Release und Freischaltung“ belegt. **0 von 28 Fällen vollständig abgenommen.** Es gibt bislang keinen Befund zu einem Funktionsfehler auf diesem Kandidaten. Als Nächstes in TestFlight aktualisieren, die Buildnummer am Gerät erneut vergleichen und den Start mit dem freigegebenen kostenlosen Testkonto prüfen.
+Der Tester bestätigte das Update und öffnete das kostenlose Testkonto auf „Heute“. Vor und nach dem Test meldete das per Kabel verbundene iPhone 16 Pro mit iOS 27.2.1 den Build 20261229.062118. Ein separat signierter UI-Testrunner aktivierte die installierte App ohne Testdaten, Sprachwechsel oder geänderte Funktionsfreigaben. Der Lauf dauerte 35,6 Sekunden. Xcode meldete einen bestandenen Test ohne Fehler oder Auslassungen. Die App-Sprache wurde dabei nicht protokolliert.
+
+| Prüfschritt | Beobachtung | Grenze |
+| --- | --- | --- |
+| Vier Hauptbereiche | Heute, Training, Ernährung und Gesundheit hatten jeweils eine nicht leere Beschriftung. Die Auswahl wechselte in der Reihenfolge Training, Gesundheit, Ernährung und Heute. | Geprüft wurde die Auswahl des Tabs. Die Inhalte der Seiten und die gesprochene Ausgabe bleiben offen. |
+| App-Wechsel | Nach dem Wechsel zum Home-Bildschirm und zurück war „Heute“ weiterhin ausgewählt. | Der Prozess blieb erhalten. Ein Neustart im Flugmodus steht aus. |
+| Schnellzugriff | Training starten und Journal waren beschriftet und bedienbar. Die Suche nach manueller Aktivität, Barcode und Wasser fand innerhalb von je zwei Sekunden kein entsprechendes UI-Element. | Die drei Suchen waren Beobachtungen. Ein grüner Test bestätigt ihre Verfügbarkeit nicht. Andere Einstiege, Kamera und Aufzeichnung wurden nicht ausgelöst. |
+
+### Drei Zugänge erneut prüfen
+
+Den Schnellzugriff über das Plus in der Tab-Leiste öffnen. Bei unverändertem Konto nach vollständiger Synchronisierung erneut prüfen und die alternativen Zugänge über Ernährung und Training vergleichen. Im [App-Code des Kandidaten](https://github.com/timkrebs/ryft-app/blob/d5ce414134a66b043b3ac888763b6e8d982b12ac/Ryft/DirectionLive/DirectionLiveRoot.swift#L158-L175) und in der [Auswahl der Kacheln](https://github.com/timkrebs/ryft-app/blob/d5ce414134a66b043b3ac888763b6e8d982b12ac/Ryft/Direction/Screens/QuickAdd/DirectionQuickAdd.swift#L89-L96) gelten unterschiedliche Voraussetzungen.
+
+- Manuelles Nachtragen erfordert den aktivierten Tagesbereich und die Freigabe für manuelle Aktivitäten. Die [Aufzeichnung](https://github.com/timkrebs/ryft-app/blob/d5ce414134a66b043b3ac888763b6e8d982b12ac/Ryft/DirectionLive/DirectionLiveRecording.swift#L110-L143) hat eigene Voraussetzungen. Der sichtbare Trainingsstart bestätigt noch keinen GPS-Zugang.
+- Der Barcode-Einstieg hängt am Zugang zur Mahlzeitenerfassung. Für Wasser müssen zusätzlich die Buchung und der aktuelle Tag verfügbar sein.
+- Die tatsächlich für das Testkonto ausgewerteten Werte wurden nicht ausgelesen. Es ist offen, ob die fehlenden Zugänge an der Konfiguration, dem Ladezustand oder der Darstellung liegen.
+
+Beim nächsten Lauf meldete die Geräteabfrage eine Sperre und eine WLAN-Verbindung. Der zweite Test startete deshalb nicht. Nach dem Entsperren zuerst den GPS-Auswahldialog, die Ernährungsansicht, die Wochennavigation und das Profil prüfen. Keine Testergebnisse anderer Builds übernehmen.
 
 ## Nachweise und Grenzen
 
