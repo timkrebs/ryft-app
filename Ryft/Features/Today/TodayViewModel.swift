@@ -174,9 +174,23 @@ final class TodayViewModel {
 
     // MARK: in-between states
 
-    /// What the states below are decided from: live, or a demo scenario's (`-RyftScenario`).
-    var facts: TodaySyncFacts {
+    /// The demo history ends on its first day, even when a preview stays open overnight.
+    /// Keep the local time of day for the demo's freshness and greeting scenarios.
+    private var boardTime: Date {
         let now = env.clock.now()
+        guard env.isDemo else { return now }
+        let calendar = Calendar.current
+        let day = env.daySelectionNow(in: calendar)
+        guard !calendar.isDate(now, inSameDayAs: day) else { return now }
+        let time = calendar.dateComponents([.hour, .minute, .second], from: now)
+        guard let shifted = calendar.date(bySettingHour: time.hour ?? 0, minute: time.minute ?? 0,
+                                          second: time.second ?? 0, of: day),
+              calendar.isDate(shifted, inSameDayAs: day) else { return day }
+        return shifted
+    }
+
+    var facts: TodaySyncFacts {
+        let now = boardTime
         let todayKey = DayFormat.string(from: now)
         let history = state.history
         var f = TodaySyncFacts(now: now)

@@ -199,7 +199,7 @@ struct NocturneTodaySleepA11yTests {
     @Test(arguments: [false, true])
     func borrowedReadinessShowsAndSpeaksItsDate(ax3: Bool) async throws {
         let state = AppState.preview(scenario: .recalculatingYesterday)
-        let date = Fmt.spokenDate(DayFormat.shift(state.env.clock.now(), days: -1))
+        let date = Fmt.spokenDate(DayFormat.shift(state.env.daySelectionNow(in: .current), days: -1))
         let text = String(localized: "Readiness from \(date). Recalculating your baselines.")
         try await today(state, ax3: ax3, height: Self.noteWindowHeight) { w in
             let gauge = try node(w, "today.readinessGauge")
@@ -211,7 +211,7 @@ struct NocturneTodaySleepA11yTests {
     @Test(arguments: [false, true])
     func scoredInBedOnlyNightExplainsUnavailableReadiness(ax3: Bool) async throws {
         let state = AppState.preview()
-        let now = state.env.clock.now()
+        let now = state.env.daySelectionNow(in: .current)
         var score = DailyScore(day: DayFormat.string(from: now), state: .calibrating, sleepPerformance: 89,
                                sleepNeedMin: 480, sleepActualMin: 427, baselineDays: 30, computedAt: now,
                                sleepQuality: 89, scoringState: .scored, baselineHrvDays: 30, baselineRhrDays: 30)
