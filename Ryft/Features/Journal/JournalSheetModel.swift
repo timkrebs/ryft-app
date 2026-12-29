@@ -67,7 +67,7 @@ final class JournalSheetModel {
 
     /// Profile → Journal's page opens on it (the no-habits link).
     let store: JournalStore
-    private let saver: Saver
+    private let saver: Saver?
     /// Whose rows these are: the account and side the sheet opened on, before anything was forgotten since.
     private let opened: JournalStore.Owner
     /// Up to 14 days back (`editable`); the sheet opens on yesterday.
@@ -96,6 +96,7 @@ final class JournalSheetModel {
     /// Every change of a row counts here: a read that answers after one doesn't rebuild over it.
     private var edits = 0
     private var baseline: JournalDay?
+    private var baselineConnection: Int?
     private var draftID: UUID?
 
     private(set) var startedLocally = false
@@ -152,7 +153,7 @@ final class JournalSheetModel {
 
     init(store: JournalStore, day: String? = nil, saver: Saver? = nil) {
         self.store = store
-        self.saver = saver ?? { [store] day, entries in try await store.save(day: day, entries: entries) }
+        self.saver = saver
         opened = store.owner
         self.day = day ?? store.yesterday
         rebuild()
@@ -315,6 +316,8 @@ final class JournalSheetModel {
         startedLocally = draft?.startedLocally == true
         hasDay = journal != nil || startedLocally
         baseline = draft?.base ?? journal
+        // A restored draft may predate this process. Its original answers must still be compared.
+        baselineConnection = draft == nil && isOnline ? store.env.connectivityMonitor.reconnectCount : nil
         draftID = draft?.id
         isDirty = draft != nil
         editable = (startedLocally || (journal?.editable ?? true)) && Self.isEditable(day, yesterday: store.yesterday)
@@ -380,7 +383,12 @@ final class JournalSheetModel {
         clearError()
         defer { isSaving = false }
         do {
-            try await saver(asked, entries)
+            if let saver {
+                try await saver(asked, entries)
+            } else {
+                let uninterrupted = baselineConnection == store.env.connectivityMonitor.reconnectCount
+                try await store.save(day: asked, entries: entries, recheck: uninterrupted ? nil : baseline)
+            }
             // Answered after the account or side changed: nothing is rebuilt from the other side's journal.
             guard staysOnItsSide(), asked == day else { return false }
             store.discardDraft(day, id: draftID)

@@ -541,6 +541,18 @@ fragen" (`c1`), the weekly review (`i5`), an expected VO₂ max band (`f6`), a s
 - Consider a `confidence_reasons` list of input names and `preliminary` so the explanations can follow future model changes. The app uses the current rules and the returned input states.
 - **Which policy version names RYFT Age.** API.md asks the app to send `POST /v1/recompute` for 180 days after a grant to a version that names RYFT Age, but nothing tells the app whether a version does. A flag on `GET /v1/config` (e.g. `privacy_policy_names_age`) or a list of the data a version names would let it. Until then the app sends no recompute for RYFT Age; the operator's one-off rescore after the January version covers it.
 
+## Journal day replacement after reconnect (open, 2026-12-29)
+
+The app compares a confirmed offline edit with `GET /v1/journal/{day}` before replay.
+If the answers already match, no write is needed. A different revision goes to
+review. Another device can still save between that read and the full-day PUT.
+
+Please document an atomic check on `PUT /v1/journal/{day}` for both an originally
+unanswered day and a specific saved revision. Include how to distinguish a stale
+edit from a lost reply, how to retrieve the current day for review, and examples
+for older clients. Keep the existing consent check at commit. The app sends only
+the current documented request.
+
 ## Recovery check-in: a conditional PUT (open, 2026-11-29)
 
 From #153 (morning check-in), Codex's second review. The app queues a check-in offline and replays it later, after a
