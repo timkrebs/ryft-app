@@ -45,7 +45,8 @@ struct DirectionLiveActivity: Identifiable {
         return DirectionActivityForm(
             editing: model.mode != .add, sport: DirectionLiveTrain.activity(model.sport, locale: locale, changingSport: true),
             picker: model.sportLocked ? nil : selection(locale), strength: strength(locale), logInTrain: logInTrain,
-            measured: model.measured ? copy("Measured by RYFT. Times and distance can't be changed.", locale) : nil,
+            measured: model.editsTreadmill ? DirectionDetailFormat.text("recording_treadmill_edit", locale: locale)
+                : model.measured ? copy("Measured by RYFT. Times and distance can't be changed.", locale) : nil,
             start: Binding(get: { model.start }, set: { if isCurrent() { model.moveStart(to: $0) } }),
             end: Binding(get: { model.end }, set: { if isCurrent(), !model.measured, !model.isSaving, !model.didSave { model.end = $0 } }),
             range: model.earliest...model.now, duration: model.duration,
@@ -61,7 +62,7 @@ struct DirectionLiveActivity: Identifiable {
             notesMessage: count >= limit ? AddActivityModel.message(.notesTooLong) : nil,
             footer: footer(locale), validation: issues.map(AddActivityModel.message),
             canSave: model.canSave, saving: model.isSaving, save: save, failure: AddActivitySheet.saveErrorMessage,
-            waitForMinute: waitForMinute
+            recordedActive: model.recordedActive, waitForMinute: waitForMinute
         )
     }
 
@@ -102,7 +103,8 @@ struct DirectionLiveActivity: Identifiable {
         }
         return .init(value: Bindable(model).distanceText, unit: ActivityFormat.distanceSymbol(locale),
                      spokenUnit: AddActivitySheet.unitName(locale), placeholder: copy("Optional", locale),
-                     measuredValue: model.measured ? Fmt.distance(meters: model.draft.distanceM, locale: locale) : nil, warning: warning)
+                     measuredValue: model.measured && !model.editsTreadmill ? Fmt.distance(meters: model.draft.distanceM, locale: locale) : nil,
+                     warning: warning, treadmill: model.editsTreadmill)
     }
 
     private func strength(_ locale: Locale) -> DirectionActivityForm.Strength? {
@@ -117,7 +119,7 @@ struct DirectionLiveActivity: Identifiable {
     }
 
     private func footer(_ locale: Locale) -> String? {
-        guard model.sport != .strength else { return nil }
+        guard model.sport != .strength, !model.editsTreadmill else { return nil }
         return copy(model.effortMakesStrain
             ? "Strain comes from the heart rate your tracker syncs for this time. Without it, your effort rating is used."
             : "Without heart rate there is no strain for this activity.", locale)

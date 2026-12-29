@@ -34,7 +34,7 @@ struct DirectionLiveActivityDetail: View {
     }
 
     private func edit() {
-        guard adapter.isCurrent, let draft = model.editModel() else { return }
+        guard adapter.isCurrent, let draft = model.editModel(locale: locale) else { return }
         editing = DirectionLiveActivity(model: draft, env: adapter.env) { await coordinator.quickStart(.auto) }
     }
 
@@ -70,7 +70,9 @@ struct DirectionLiveActivityDetail: View {
 
 extension DirectionTrainDetail {
     static func activity(_ model: ActivityDetailViewModel, locale: Locale) -> Self {
-        var page = Self(prefix: "activityDetail", title: model.title)
+        let title = model.local?.treadmillTimer == true && model.activity?.sport == .indoorRunning
+            ? DirectionDetailFormat.text("indoor_run", locale: locale) : model.title
+        var page = Self(prefix: "activityDetail", title: title)
         guard let activity = model.activity else {
             page.notice = String(localized: "This activity isn't on this iPhone any more.")
             return page
@@ -82,8 +84,15 @@ extension DirectionTrainDetail {
         page.metrics = model.stats(locale: locale).sorted { $0.id == "duration" && $1.id != "duration" }.map {
             .init(id: $0.id, label: $0.title, value: $0.value, unit: $0.unit, spoken: $0.spoken)
         }
-        page.syncMessage(model)
-        page.strainMessage(model, locale: locale)
+        if activity.origin == .recorded {
+            page.recordedTimes(activity, entered: model.local?.hasEnteredDistance == true, locale: locale)
+        }
+        if model.local?.hasEnteredDistance == true, model.serverCopy == nil {
+            page.notice = DirectionDetailFormat.text("recording_treadmill_local", locale: locale)
+        } else {
+            page.syncMessage(model)
+            page.strainMessage(model, locale: locale)
+        }
         if let splits = activity.splits, !splits.isEmpty {
             let lines = splitLines(splits, style: activity.sport.paceStyle, locale: locale)
             var group = Grouping(id: "splits", title: Text("Splits"), lines: lines)
@@ -96,6 +105,30 @@ extension DirectionTrainDetail {
             page.groups.append(.init(id: "notes", title: Text("Notes"), message: text))
         }
         return page
+    }
+
+    private mutating func recordedTimes(_ activity: SportActivity, entered: Bool, locale: Locale) {
+        let active = activity.movingSec
+        let elapsed = activity.end.timeIntervalSince(activity.start)
+        guard active.isFinite, active >= 0, active <= elapsed, elapsed <= 86_400 else { return }
+        func time(_ id: String, _ key: String, _ value: Double) -> Metric {
+            let spoken = Duration.seconds(Int(value)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide).locale(locale))
+            return Metric(id: id, label: DirectionDetailFormat.text(key, locale: locale),
+                          value: DirectionWorkoutFormat.clock(value, padded: true), spoken: spoken)
+        }
+        let other = metrics.filter { $0.id != "duration" }.map { item in
+            guard entered else { return item }
+            if item.id == "pace" {
+                return Metric(id: item.id, label: DirectionDetailFormat.text("workout_pace", locale: locale),
+                              value: item.value, unit: item.unit, spoken: item.spoken)
+            }
+            guard item.id == "distance" else { return item }
+            return Metric(id: item.id, label: DirectionDetailFormat.text("recording_treadmill", locale: locale),
+                          value: ActivityFormat.treadmillInput(activity.distanceM, locale: locale), unit: ActivityFormat.distanceSymbol(locale),
+                          spoken: item.spoken)
+        }
+        metrics = [time("duration", "recording_active_time", active), time("pauses", "recording_pauses", elapsed - active),
+                   time("elapsed", "recording_total_time", elapsed)] + other
     }
 
     private mutating func syncMessage(_ model: ActivityDetailViewModel) {

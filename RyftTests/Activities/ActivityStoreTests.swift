@@ -525,6 +525,24 @@ struct ActivityStoreRecordingTests {
         #expect(save() == nil && h.store.snapshot(id: id)?.isTombstone == true)
     }
 
+    @Test func changingSportNeverUnlocksGPSDistance() throws {
+        let h = Harness()
+        let end = h.clock.now()
+        let start = end.addingTimeInterval(-360)
+        let id = UUID()
+        let rejected = h.store.saveRecording(id: id, owner: "account-a", sport: .running, startedAt: start, endedAt: end,
+                                             snapshot: finished(), gps: true, treadmillMetres: 5_000)
+        #expect(rejected == nil && h.store.snapshot(id: id) == nil)
+        let row = try #require(h.store.saveRecording(id: id, owner: "account-a", sport: .running, startedAt: start, endedAt: end,
+                                                   snapshot: finished(), gps: true))
+        var draft = ActivityDraft(sport: .indoorRunning, start: start, end: end, distanceM: 5_000)
+        let updated = try #require(h.store.update(row.id, draft))
+        #expect(updated.sport == .indoorRunning && updated.distanceM == 1_000 && !updated.treadmillTimer)
+        draft.treadmillRevision = updated.localRevision
+        #expect(h.store.update(id, draft) == nil)
+        #expect(h.store.snapshot(id: id) == updated)
+    }
+
     @Test func timerAndPilatesNeverCarryLocationTotals() throws {
         let h = Harness()
         let end = h.clock.now()

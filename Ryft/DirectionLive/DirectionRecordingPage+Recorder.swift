@@ -6,7 +6,7 @@ extension DirectionRecordingPage {
          minimize: (() -> Void)? = nil, canControl: @escaping () -> Bool = { true },
          durable: Bool = true, checkpointFailed: Bool = false, discard: @escaping () -> Bool = { true },
          now: @escaping () -> Date = { .now }, preview: Bool = false,
-         save: @escaping (Date, TrackSnapshot, Bool) -> Bool, close: @escaping () -> Void) {
+         save: @escaping (Date, TrackSnapshot, Bool, Double?) -> Bool, close: @escaping () -> Void) {
         self.init(input: DirectionRecordingInput(
             title: { locale in
                 DirectionLiveTrain.activity(sport, locale: locale, changingSport: true).formattedTitle ?? sport.name
@@ -36,12 +36,12 @@ extension DirectionRecordingPage {
             pause: { date in if canControl(), recorder.sport == sport { recorder.pause(at: date) } },
             resume: { date in if canControl(), recorder.sport == sport { recorder.resume(at: date) } },
             finish: { date in if canControl(), recorder.sport == sport { recorder.finish(at: date) } },
-            save: { date in
+            save: { date, metres in
                 guard canControl(), recorder.sport == sport, let start = recorder.startedAt,
                       let snapshot = recorder.snapshot(at: date), snapshot.state == .finished else { return false }
                 // The recorder bounds control times against the most recent fix, including after clock changes.
                 let end = date.timeIntervalSince(start) == snapshot.elapsedSec ? date : start.addingTimeInterval(snapshot.elapsedSec)
-                return save(end, snapshot, Self.measured(recorder, snapshot: snapshot))
+                return save(end, snapshot, Self.measured(recorder, snapshot: snapshot), metres)
             },
             close: { if canControl() { close() } },
             minimize: minimize,
@@ -50,8 +50,19 @@ extension DirectionRecordingPage {
             durable: durable, checkpointFailed: checkpointFailed, discard: { canControl() && discard() }, now: now,
             goal: Binding(get: { recorder.goalMinutes }, set: { if canControl() { recorder.setGoal(minutes: $0) } }),
             goalRange: RecordingCheckpoint.goalRange,
-            markLap: { date in if canControl(), recorder.sport == sport { recorder.markLap(at: date) } }, preview: preview
+            markLap: { date in if canControl(), recorder.sport == sport { recorder.markLap(at: date) } },
+            treadmill: sport == .indoorRunning ? Self.treadmillReading : nil, preview: preview
         ))
+    }
+
+    private static func treadmillReading(_ text: String, _ locale: Locale, _ active: Double) -> DirectionTreadmillReading {
+        let metres = ActivityFormat.treadmillMetres(text, locale: locale)
+        let invalid = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && metres == nil
+        let tooFast = AddActivityModel.isTooFast(sport: .indoorRunning, distanceM: metres, duration: active)
+        return .init(metres: metres, unit: ActivityFormat.distanceSymbol(locale), spokenUnit: AddActivitySheet.unitName(locale),
+                     invalid: invalid, tooFast: tooFast,
+                     pace: ActivityFormat.pace(movingSec: active, distanceM: metres, locale: locale),
+                     spokenPace: ActivityFormat.spokenPace(movingSec: active, distanceM: metres, locale: locale))
     }
 
     /// An opt-in with no accepted location is still a timer. A later interruption does not erase measured distance.
@@ -84,7 +95,7 @@ private func makePreviewRecorder() -> ActivityRouteRecorder {
     @Previewable @State var previewRecording: ActivityRouteRecorder? = makePreviewRecorder()
     Group {
         if let recorder = previewRecording {
-            DirectionRecordingPage(recorder: recorder, sport: .running, save: { _, _, _ in true }) {
+            DirectionRecordingPage(recorder: recorder, sport: .running, save: { _, _, _, _ in true }) {
                 recorder.reset()
                 previewRecording = nil
             }

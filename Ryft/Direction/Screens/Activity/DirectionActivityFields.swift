@@ -68,6 +68,12 @@ extension DirectionAddActivity {
                         durationPresets(minutes, duration: duration)
                         DirectionDurationPicker(total: minutes, range: form.durationRange, title: label, idPrefix: "addActivity.duration")
                     }
+                } else if let active = form.recordedActive {
+                    recordedTime("recording_active_time", active, id: "active")
+                    DirectionColor.hairline.frame(height: DirectionStroke.hairline)
+                    recordedTime("recording_pauses", form.duration - active, id: "pauses")
+                    DirectionColor.hairline.frame(height: DirectionStroke.hairline)
+                    recordedTime("recording_total_time", form.duration, id: "duration")
                 } else {
                     row("workout_duration", value: value)
                         .accessibilityElement(children: .ignore)
@@ -76,6 +82,14 @@ extension DirectionAddActivity {
                 }
             }
         }
+    }
+
+    private func recordedTime(_ key: LocalizedStringKey, _ seconds: Double, id: String) -> some View {
+        let spoken = Duration.seconds(Int(seconds)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide).locale(locale))
+        return row(key, value: DirectionWorkoutFormat.clock(seconds, padded: true))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(key, tableName: "Direction")).accessibilityValue(Text(String(spoken)))
+            .accessibilityIdentifier("addActivity." + id)
     }
 
     private func durationPresets(_ selection: Binding<Int>, duration: Duration) -> some View {
@@ -144,7 +158,7 @@ extension DirectionAddActivity {
                     .accessibilityIdentifier("addActivity.measuredDistance")
             } else {
                 let spoken = [distance.value.wrappedValue, distance.spokenUnit].joined(separator: " ")
-                let label = Text("activity_distance", tableName: "Direction")
+                let label = Text(distance.treadmill ? "recording_treadmill" : "activity_distance", tableName: "Direction")
                 let shape = RoundedRectangle(cornerRadius: DirectionRadius.field, style: .circular)
                 VStack(alignment: .leading, spacing: DirectionControlMetrics.tickGap) {
                     label.directionText(.smallMedium).foregroundStyle(DirectionColor.muted)

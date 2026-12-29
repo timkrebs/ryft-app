@@ -48,7 +48,7 @@ struct TrainingOverviewTests {
                                             paused: { false }, reading: { _ in
                                                 .init(seconds: 4342, signal: .active, distance: 0, secondsPerKilometre: nil, metresPerSecond: nil)
                                             }, trace: { nil }, start: { _, _ in }, pause: { _ in }, resume: { _ in },
-                                            finish: { _ in }, save: { _ in false }, close: {}, minimize: {})
+                                            finish: { _ in }, save: { _, _ in false }, close: {}, minimize: {})
         let page = DirectionRecordingPage(input: input).directionPresented()
             .environment(\.locale, locale).environment(\.trainingCompanion, companion)
         try await HostedWindow.run(width: 393, height: 852, page) { host in
