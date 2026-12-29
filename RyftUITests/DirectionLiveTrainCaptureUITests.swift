@@ -254,11 +254,24 @@ final class DirectionLiveTrainCaptureUITests: XCTestCase {
         let banner = run.button("direction.noDevice.banner")
         try run.capture("139-1231", at: banner)
         try run.tap(banner)
-        try run.tap(run.button("direction.checkIn.sleep.4"))
-        try run.tap("direction.checkIn.rested.5")
-        try run.tap("direction.entry.a_little")
-        try run.capture("139-1318", at: run.element("direction.checkIn.save"))
-        try run.tap("direction.checkIn.save")
+        // The editable sleep dial can put ratings behind the pinned Save and Skip buttons.
+        let save = run.button("direction.checkIn.save")
+        XCTAssertTrue(save.waitForExistence(timeout: 20))
+        for id in ["direction.checkIn.sleep.4", "direction.checkIn.rested.5", "direction.entry.a_little"] {
+            let choice = run.button(id)
+            XCTAssertTrue(choice.waitForExistence(timeout: 20), id)
+            for _ in 0..<4 where choice.frame.maxY >= save.frame.minY {
+                // Drag outside the time dial, ending above the footer.
+                let start = run.app.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.76))
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -200)))
+            }
+            XCTAssertLessThan(choice.frame.maxY, save.frame.minY, id)
+            try run.tap(choice)
+            XCTAssertTrue(choice.isSelected, id)
+        }
+        XCTAssertTrue(save.isEnabled)
+        try run.capture("139-1318", at: save)
+        try run.tap(save)
         try run.capture("139-1468", at: run.element("direction.noDevice.saved"))
 
         try run.quickAdd("sleep")

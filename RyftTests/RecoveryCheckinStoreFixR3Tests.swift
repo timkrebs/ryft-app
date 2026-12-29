@@ -213,6 +213,100 @@ struct RecoveryCheckinWithdrawalTests {
         #expect((try? await graph.api.recoveryCheckin(date: day)) == nil)
     }
 
+    @Test(arguments: [false, true], [false, true])
+    func reconsentCannotResumeAnOldSave(replay: Bool, atDispatch: Bool) async throws {
+        let graph = Graph()
+        await graph.screens.onboarding.check(force: true)
+        try #require(graph.gate == nil)
+        let store = graph.store
+        await store.load()
+        let day = store.today
+        let body = r3Answer(now: store.now)
+        let hold = RequestHold()
+        defer { hold.release() }
+        if atDispatch {
+            graph.api.beforePutRecoveryCheckin = { await hold.wait() }
+        } else {
+            graph.api.beforeRecoveryCheckin = { await hold.wait() }
+        }
+        if replay {
+            graph.env.connectivityMonitor.update(false)
+            try #require(try await store.save(date: day, body: body, as: store.owner) == .waiting)
+            graph.env.connectivityMonitor.update(true)
+        }
+        let operation = Task {
+            if replay {
+                await store.load()
+            } else {
+                _ = try? await store.save(date: day, body: body, as: store.owner, from: store.origin(for: day))
+            }
+        }
+        try #require(await eventually { hold.waiting == 1 })
+        try #require(graph.diskPending?.count == 1)
+        try #require(await graph.screens.onboarding.withdrawConsent())
+        try #require(graph.diskPending == nil && store.pending.isEmpty)
+        try #require(await graph.screens.onboarding.agree())
+        try #require(graph.gate == nil)
+        hold.release()
+        await operation.value
+        graph.api.beforePutRecoveryCheckin = nil
+        graph.api.beforeRecoveryCheckin = nil
+        await store.load()
+        #expect(!store.isSending && store.pending.isEmpty && graph.diskPending == nil)
+        #expect((try? await graph.api.recoveryCheckin(date: day)) == nil)
+        #expect(try await store.save(date: day, body: r3Answer(now: store.now, rating: 8), as: store.owner) == .saved)
+        #expect(try await graph.api.recoveryCheckin(date: day).perceivedFreshness == 8)
+    }
+
+    @Test(arguments: [false, true])
+    func aGateClosureAloneOrAWithdrawalMarkerAloneStopsAReplacement(markerOnly: Bool) async throws {
+        let rig = R3Rig()
+        await rig.store.load()
+        let day = rig.store.today
+        let hold = RequestHold()
+        defer { hold.release() }
+        rig.api.beforeRecoveryCheckin = { await hold.wait() }
+        let operation = Task {
+            try await rig.store.save(date: day, body: rig.answer(), as: rig.store.owner, from: rig.store.origin(for: day))
+        }
+        try #require(await eventually { hold.waiting == 1 })
+        if markerOnly {
+            // A standalone store has no ScreenModels hook.
+            rig.env.consent.withdrawalUnresolved(since: rig.clock.now())
+            rig.env.consent.setWithdrawalHolds(upload: nil, analytics: nil)
+        } else {
+            // A refusal from another route closes the gate without changing the local withdrawal marker.
+            rig.apiStatus.observe([.consentRequired], enforced: true)
+            rig.store.consentClosed()
+            rig.apiStatus.resolved(.consentRequired)
+        }
+        hold.release()
+        await #expect(throws: CancellationError.self) { _ = try await operation.value }
+        #expect(rig.puts == 0 && rig.diskPending == nil && rig.store.pending.isEmpty)
+    }
+
+    @Test func legacyAnswersStillReplayOnTheOriginalGrant() async throws {
+        let rig = R3Rig()
+        let day = rig.store.today
+        rig.writeDiskPending([.init(date: day, body: rig.answer())])
+        await rig.relaunch().load()
+        #expect(rig.puts == 1 && rig.diskPending == nil)
+        #expect(await rig.serverHas(day))
+    }
+
+    @Test func legacyAnswerCannotResumeAfterWithdrawalOnRelaunch() async throws {
+        let rig = R3Rig()
+        let day = rig.store.today
+        rig.writeDiskPending([.init(date: day, body: rig.answer())])
+        // The withdrawal marker was durable but the process ended before the outbox was cleared.
+        rig.env.consent.withdrawalUnresolved(since: rig.clock.now())
+        rig.env.consent.setWithdrawalHolds(upload: nil, analytics: nil)
+        let next = rig.relaunch()
+        await next.load()
+        #expect(rig.puts == 0 && next.pending.isEmpty && rig.diskPending == nil)
+        #expect(await rig.serverHas(day) == false)
+    }
+
     /// The gate closes without a withdrawal on this iPhone (another request's `403 consent_required`): RootView's closing
     /// edge takes the queued answer from memory and disk in that step, with no load.
     @Test func theConsentGatesClosingEdgeTakesTheQueuedAnswer() async throws {
