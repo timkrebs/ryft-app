@@ -135,6 +135,7 @@ enum DataExport {
         let activity: SportActivity
         /// Export metadata only. The platform activity shape has no distance provenance yet.
         let distanceEnteredFromTreadmill: Bool?
+        let partialGPS: Bool?
     }
 
     /// A night the user added.
@@ -431,6 +432,7 @@ extension DataExport.UnconfirmedActivity {
         }
         activity = row.activity
         distanceEnteredFromTreadmill = row.hasEnteredDistance ? true : nil
+        partialGPS = row.partialGPS ? true : nil
     }
 }
 

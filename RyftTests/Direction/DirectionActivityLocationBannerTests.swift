@@ -6,6 +6,7 @@ import XCTest
 
 /// XCTest keeps the hosted pages and the standalone static art in the architect's result bundle.
 final class DirectionActivityLocationBannerTests: XCTestCase {
+    private let gpsPreview = ["-RyftRecordingPreview", "1", "-RyftGPSPreview", "1"]
     private let titleID = "onboarding.activityLocation.title"
     private let bodyID = "onboarding.activityLocation.body"
     private let continueID = "onboarding.activityLocation.continue"
@@ -30,13 +31,18 @@ final class DirectionActivityLocationBannerTests: XCTestCase {
     }
 
     @MainActor
+    func testTimerAloneSkipsGPSExplanation() async throws {
+        try await capture(language: "de", tracker: true, height: 667, gps: false)
+    }
+
+    @MainActor
     func testWithdrawalSkipsLocationWithoutFinishing() async throws {
         try await capture(language: "en", tracker: true, height: 667, withdraw: true)
     }
 
     @MainActor
     private func capture(language: String, tracker: Bool, height: CGFloat, accessibility: Bool = false,
-                         withdraw: Bool = false) async throws {
+                         withdraw: Bool = false, gps: Bool = true) async throws {
         let rig = DirectionProfileTestRig(flags: [.designDirection: true, .activitiesRecording: true], ownTrain: true)
         let signedIn = await eventually { rig.auth.isSignedIn }
         XCTAssertTrue(signedIn)
@@ -54,7 +60,7 @@ final class DirectionActivityLocationBannerTests: XCTestCase {
 
         let locale = Locale(identifier: language)
         let suffix = "\(language)-" + (tracker ? "tracker" : "no-device") + (accessibility ? "-AX3" : "-375x\(Int(height))")
-        let page = DirectionLiveMilestone(milestone: .allSet, model: model) { owner.isCurrent(in: rig.env) }
+        let page = DirectionLiveMilestone(milestone: .allSet, model: model, arguments: gps ? gpsPreview : []) { owner.isCurrent(in: rig.env) }
             .environment(rig.state)
             .environment(rig.screens)
             .environment(rig.train)
@@ -69,6 +75,11 @@ final class DirectionActivityLocationBannerTests: XCTestCase {
                                    usesPreviewEnvironment: false, page) { window in
             window.window.overrideUserInterfaceStyle = .light
             try await window.settle()
+            if !gps {
+                XCTAssertFalse(window.nodes().contains { $0.identifier == titleID })
+                _ = try await timeline(in: window, locale: locale)
+                return
+            }
             let action = try await location(in: window, locale: locale, accessibility: accessibility,
                                             name: withdraw ? nil : "ActivityLocation-" + suffix)
             XCTAssertNil(window.presentedView)
@@ -191,16 +202,15 @@ final class DirectionActivityLocationBannerTests: XCTestCase {
 
     @MainActor
     func testDebugAllSetRequiresRecordingAndKeepsOpenTodayAction() async throws {
-        let off = StaticFlags([.activitiesRecording: false])
         let key = "-RyftRecordingPreview"
         for args in [[], [key], [key, "0"], [key, "true"], [key, "1", key, "1"]] {
-            XCTAssertFalse(DirectionLiveMilestone.fixtureRecordingAvailable(flags: off, arguments: args))
+            XCTAssertFalse(DirectionRecordingAccess.previewOptions(args).gps)
         }
-        let on = StaticFlags([.activitiesRecording: true])
-        XCTAssertTrue(DirectionLiveMilestone.fixtureRecordingAvailable(flags: on, arguments: []))
+        XCTAssertFalse(DirectionRecordingAccess.previewOptions([key, "1"]).gps)
+        XCTAssertTrue(DirectionRecordingAccess.previewOptions(gpsPreview).gps)
         for enabled in [false, true] {
             var opens = 0
-            let available = DirectionLiveMilestone.fixtureRecordingAvailable(flags: off, arguments: enabled ? [key, "1"] : [])
+            let available = DirectionRecordingAccess.previewOptions(enabled ? gpsPreview : []).gps
             let page = DirectionOnboardingPage(route: .allSet, data: DirectionOnboardingFixtures.data,
                                                 flow: .constant(.init()), signInFailed: false,
                                                 handlers: .init(finish: { opens += 1 }))

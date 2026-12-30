@@ -11,7 +11,7 @@ extension DirectionRecordingPage {
             title: { locale in
                 DirectionLiveTrain.activity(sport, locale: locale, changingSport: true).formattedTitle ?? sport.name
             },
-            hasGPS: sport.hasGPS,
+            hasGPS: recorder.allowsGPS(sport),
             usesSpeed: sport.paceStyle == .speed,
             showsLiveActivity: showsLiveActivity,
             startedAt: { recorder.startedAt },
@@ -19,11 +19,12 @@ extension DirectionRecordingPage {
             reading: { date in
                 guard recorder.sport == sport, let snapshot = recorder.snapshot(at: date) else { return nil }
                 let signal = Self.signal(recorder.locationState, snapshot: snapshot)
-                let measured = Self.measured(recorder, snapshot: snapshot)
+                let measured = Self.measured(snapshot)
                 return DirectionRecordingReading(seconds: snapshot.movingSec, signal: signal,
                                                  distance: measured ? snapshot.distanceM : nil,
                                                  secondsPerKilometre: snapshot.currentPace, metresPerSecond: snapshot.currentSpeed,
-                                                 goalMinutes: recorder.goalMinutes, elapsed: snapshot.elapsedSec, lapSeconds: recorder.laps.map(\.movingSec))
+                                                 goalMinutes: recorder.goalMinutes, elapsed: snapshot.elapsedSec, lapSeconds: recorder.laps.map(\.movingSec),
+                                                 partialGPS: measured && snapshot.partialGPS)
             },
             trace: {
                 guard recorder.sport == sport else { return nil }
@@ -41,7 +42,7 @@ extension DirectionRecordingPage {
                       let snapshot = recorder.snapshot(at: date), snapshot.state == .finished else { return false }
                 // The recorder bounds control times against the most recent fix, including after clock changes.
                 let end = date.timeIntervalSince(start) == snapshot.elapsedSec ? date : start.addingTimeInterval(snapshot.elapsedSec)
-                return save(end, snapshot, Self.measured(recorder, snapshot: snapshot), metres)
+                return save(end, snapshot, Self.measured(snapshot), metres)
             },
             close: { if canControl() { close() } },
             minimize: minimize,
@@ -67,8 +68,8 @@ extension DirectionRecordingPage {
     }
 
     /// An opt-in with no accepted location is still a timer. A later interruption does not erase measured distance.
-    private static func measured(_ recorder: ActivityRouteRecorder, snapshot: TrackSnapshot) -> Bool {
-        snapshot.gps != .off && (snapshot.distanceM > 0 || !recorder.route.isEmpty)
+    private static func measured(_ snapshot: TrackSnapshot) -> Bool {
+        snapshot.gps != .off && snapshot.distanceM > 0
     }
 
     private static func signal(_ location: ActivityRouteRecorder.LocationState, snapshot: TrackSnapshot) -> DirectionRecordingReading.Signal {

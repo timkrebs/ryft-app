@@ -63,7 +63,9 @@ struct DirectionRecordingRoute: View {
         if let trace = trace() {
             DirectionCard {
                 Canvas { context, size in
-                    let drawing = trace.fitted(in: size)
+                    let inset = DirectionSpacing.cardGap
+                    context.translateBy(x: inset, y: inset)
+                    let drawing = trace.fitted(in: CGSize(width: max(0, size.width - 2 * inset), height: max(0, size.height - 2 * inset)))
                     let style = StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)
                     context.stroke(drawing.path, with: .color(DirectionColor.carbon), style: style)
                     let dot = CGRect(origin: drawing.end, size: .zero).insetBy(dx: -6, dy: -6)
@@ -78,3 +80,13 @@ struct DirectionRecordingRoute: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Recording route · interrupted signal") {
+    DirectionRecordingRoute {
+        DirectionRecordingTrace([[SIMD2(0.0, 0.0), SIMD2(0.5, 0.2)], [SIMD2(0.7, 0.3), SIMD2(1.0, 0.8)]],
+                                latitude: \.x, longitude: \.y)
+    }
+    .directionPresented()
+}
+#endif

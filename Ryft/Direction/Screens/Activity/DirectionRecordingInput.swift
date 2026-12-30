@@ -59,6 +59,7 @@ struct DirectionRecordingReading {
     var goalMinutes: Int?
     var elapsed: Double?
     var lapSeconds: [Double] = []
+    var partialGPS = false
 
     var pauseSeconds: Double { max(0, (elapsed ?? seconds) - seconds) }
     var openLap: Double { max(0, seconds - lapSeconds.reduce(0, +)) }

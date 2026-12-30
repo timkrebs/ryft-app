@@ -188,6 +188,7 @@ struct TrackSnapshot: Sendable, Equatable {
     /// Since when the filter's speed is above the sport's limit (`.tooFast`); nil otherwise. Distance pauses
     /// meanwhile, and the current pace and speed are nil.
     let tooFastSince: Date?
+    var partialGPS = false
 }
 
 /// The location pipeline (design §3.3, ADR 0003): gates, the Kalman filter, distance, gaps, rolling pace, splits
@@ -303,6 +304,12 @@ struct TrackPipeline: Sendable {
         var distance: DistanceSource
         var elevation: ElevationFusion.Mode
         var tuning: Tuning = .standard
+        var measuredOnly = false
+
+        /// Phone recordings never infer distance across lost signal or present unverified elevation.
+        static func liveGPS(_ profile: TrackProfile) -> Configuration {
+            Configuration(profile: profile, autoPause: false, distance: .gps, elevation: .none, measuredOnly: true)
+        }
 
         /// An outdoor GPS recording. Elevation per design §3.4: barometric when the altimeter is usable for this
         /// sport (`barometer`: primary sports, or secondary ones with Motion allowed), else GPS altitude.
@@ -625,17 +632,17 @@ struct TrackPipeline: Sendable {
 
     /// The screen's values. While an auto-pause is pending the clock holds at its start (no moving anchor), so a
     /// confirmed auto-pause, backdated to that moment, never moves the shown time back (design §3.3, ui.md G3).
-    func snapshot(at time: Date) -> TrackSnapshot {
+    func snapshot(at time: Date, partialGPS: Bool = false) -> TrackSnapshot {
         let held = pendingAutoPause(at: time)
         let moving = movingTime(at: held ?? time)
-        let average = averagePace(at: time)
+        let average = partialGPS ? nil : averagePace(at: time)
         return TrackSnapshot(
             state: state, movingSec: moving, elapsedSec: elapsedTime(at: time), distanceM: distanceM,
             currentPace: currentPace, averagePace: average, currentSpeed: currentSpeed,
             averageSpeed: average.flatMap { $0 > 0 ? 1000 / $0 : nil }, ascentM: ascentM, descentM: descentM, altitudeM: altitudeM,
             steps: steps, lastSplit: splits.last, gps: gpsQuality(at: time),
             movingAnchor: state == .recording && held == nil ? time.addingTimeInterval(-moving) : nil,
-            tooFastSince: tooFastSince
+            tooFastSince: tooFastSince, partialGPS: partialGPS
         )
     }
 
@@ -786,6 +793,20 @@ struct TrackPipeline: Sendable {
         if let last = lastAccepted, t <= last.time { return reject(.outOfOrder) }
         if let latestSeen, t < latestSeen.addingTimeInterval(-tuning.staleAfter) { return reject(.stale) }
         observe(t)
+        var events: [PipelineEvent] = []
+        if configuration.measuredOnly, let last = lastAccepted, t.timeIntervalSince(last.time) > tuning.gapAfter {
+            // Settle only the fixes on the near side. Neither the old velocity nor a plausible
+            // straight line to the new position is evidence of movement through the gap.
+            let gap = t.timeIntervalSince(last.time)
+            settle(&events)
+            stopCounting(at: last.time, &events)
+            stepFrom = nil
+            paceSamples.removeAll()
+            kalman = KalmanTrack(tuning: KalmanTrack.Tuning(sigmaA: configuration.profile.sigmaA ?? 1.5))
+            diagnostics.longestGapSec = max(diagnostics.longestGapSec, gap)
+            diagnostics.gapsNotBridged += 1
+            events.append(.gap(seconds: gap, bridged: false))
+        }
         let fixDoppler = doppler(of: fix)
         // The last settled point: a provisional re-init keeps it as its anchor (design §3.3 step 4).
         let settled = settling == nil ? stepFrom : nil
@@ -803,7 +824,6 @@ struct TrackPipeline: Sendable {
         }
 
         // 3 Filter.
-        var events: [PipelineEvent] = []
         let previousFixTime = kalman.lastTime
         let outcome = speedGated ? kalman.rejectedElsewhere(fix) : kalman.update(fix)
         switch outcome {
@@ -814,7 +834,12 @@ struct TrackPipeline: Sendable {
             diagnostics.reinitialisations += 1
             if speedGated || rejectedRunHadSpeedGate { diagnostics.speedGateReinits += 1 }
             events.append(.reinitialised)
-            beginProvisional(from: settled)
+            if configuration.measuredOnly {
+                stopCounting(at: lastAccepted?.time ?? t, &events)
+                paceSamples.removeAll()
+            } else {
+                beginProvisional(from: settled)
+            }
             beginSettling(with: fix, doppler: fixDoppler)
         case .initialised:
             beginSettling(with: fix, doppler: fixDoppler)

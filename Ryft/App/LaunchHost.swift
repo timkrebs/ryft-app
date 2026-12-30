@@ -137,7 +137,7 @@ struct AppLaunchRoot: View {
                 CrewMotionStudio().directionPresented()
             } else if DirectionSwitch.requestsFixtures(ProcessInfo.processInfo.arguments) {
                 DirectionRoot()
-                    .environment(\.directionOnboardingRecordingAvailable, DirectionLiveMilestone.fixtureRecordingAvailable(flags: flags))
+                    .environment(\.directionOnboardingRecordingAvailable, DirectionRecordingAccess.previewOptions(ProcessInfo.processInfo.arguments).gps)
                     .onAppear { LaunchSignpost.firstScreen.screenAppeared(ready: launchContentReady) }
             } else {
                 DirectionLiveRoot()

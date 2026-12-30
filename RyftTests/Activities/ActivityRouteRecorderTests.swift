@@ -202,6 +202,52 @@ struct ActivityRouteRecorderTests {
         #expect(result.distanceM > saved.pipeline.distanceM && result.distanceM < saved.pipeline.distanceM + 200)
     }
 
+    @Test(arguments: [Sport.walking, .running])
+    func plausibleMovementAcrossMissingSamplesIsNotDistance(_ sport: Sport) throws {
+        let source = FakeActivityRouteSource()
+        let recorder = ActivityRouteRecorder(source: source)
+        let speed = sport == .walking ? 1.5 : 3.0
+        recorder.start(sport, gps: true, at: start)
+        let fixes = SyntheticTrack.fixes([.init(seconds: 85, speed: speed)])
+        for fix in fixes where fix.timestamp <= time(25) { source.emit(fix) }
+        let first = try #require(recorder.snapshot(at: time(25)))
+        #expect(!first.partialGPS && first.distanceM > 0)
+        let lost = try #require(recorder.snapshot(at: time(50)))
+        #expect(lost.partialGPS && lost.averagePace == nil)
+        for fix in fixes where fix.timestamp >= time(55) {
+            source.emit(fix)
+            if fix.timestamp == time(55) {
+                let acquired = try #require(recorder.snapshot(at: time(55)))
+                #expect(acquired.distanceM == first.distanceM && acquired.currentPace == nil)
+            }
+        }
+        recorder.finish(at: time(85))
+        let result = try #require(recorder.snapshot(at: time(100)))
+        #expect(result.movingSec == 85 && result.partialGPS && recorder.route.count == 2)
+        #expect(result.averagePace == nil && result.averageSpeed == nil)
+        #expect(result.distanceM > first.distanceM && result.distanceM < speed * 65)
+        #expect(OutdoorActivityCoordinator.content(result, sport: sport, location: .off).distanceMetres == nil)
+    }
+
+    @Test func lateFirstFixAndMissingTailSurviveFinishButNotReset() throws {
+        let source = FakeActivityRouteSource()
+        let recorder = ActivityRouteRecorder(source: source)
+        let fixes = SyntheticTrack.fixes([.init(seconds: 60, speed: 3)])
+        for missing in [0, 15, 45] {
+            recorder.start(.running, gps: true, at: start)
+            for fix in fixes {
+                if missing == 15, fix.timestamp < time(15) { continue }
+                if missing == 45, fix.timestamp > time(45) { continue }
+                source.emit(fix)
+            }
+            recorder.finish(at: time(60))
+            let result = try #require(recorder.snapshot(at: time(600)))
+            #expect(result.partialGPS == (missing != 0))
+            #expect((result.averagePace == nil) == (missing != 0))
+            recorder.reset()
+        }
+    }
+
     @Test func roadRideUsesOnlyAcceptedFilteredPointsAndSplitsGaps() throws {
         let source = FakeActivityRouteSource()
         let recorder = ActivityRouteRecorder(source: source)
@@ -213,7 +259,7 @@ struct ActivityRouteRecorderTests {
         source.emit(fixes[1], received: start)
         source.emit(SyntheticTrack.fixes([], accuracy: 80)[0])
         #expect(recorder.locationState == .searching && recorder.route.isEmpty)
-        var reference = TrackPipeline(configuration: .gps(Sport.cycling.trackProfile, autoPause: false, barometer: false))
+        var reference = TrackPipeline(configuration: .liveGPS(Sport.cycling.trackProfile))
         reference.start(at: start)
         var filtered: [Coordinate] = []
         for fix in fixes where fix.timestamp <= time(15) || fix.timestamp >= time(30) {
