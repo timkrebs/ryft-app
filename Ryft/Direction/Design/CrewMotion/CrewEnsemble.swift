@@ -76,6 +76,12 @@ struct CrewEnsemble {
         curl = frame.kind == .bloc && training ? pow(0.5 - 0.5 * cos(3 * theta + 0.28 * sin(3 * theta)), 1.22) : 0
         breathIn = 0.5 - 0.5 * cos(theta)
         compose()
+        let response = frame.attention
+        dx += response.shift
+        dy -= response.lift
+        r += response.turn
+        kx += response.compression
+        ky -= response.compression
     }
 
     static func ease(_ x: Double) -> Double { 0.5 - 0.5 * cos(.pi * min(1, max(0, x))) }
