@@ -1,6 +1,6 @@
 import Foundation
 
-/// Scoped to Today in the account-bound shell. Disclosure never starts a data operation.
+/// Scoped to each tab in the account-bound shell. Disclosure never starts a data operation.
 struct SyncDisclosure {
     private(set) var expanded = false
     private(set) var manual = false

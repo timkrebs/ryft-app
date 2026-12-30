@@ -54,10 +54,15 @@ struct DirectionLiveFuelHost: View {
         Group {
             if let scope, let model, model.scope == scope {
                 content(model).id(scope)
-            } else if scope != nil {
-                ProgressView().frame(maxWidth: .infinity, minHeight: 140)
             } else {
-                DirectionUnwiredNotice(comingSoon: true)
+                VStack(spacing: 0) {
+                    DirectionTabHeader(tab: .fuel, day: env.clock.now(), calendar: NutritionDay.calendar(zone))
+                    if scope != nil {
+                        ProgressView().frame(maxWidth: .infinity, minHeight: 140)
+                    } else {
+                        DirectionUnwiredNotice(comingSoon: true)
+                    }
+                }
             }
         }
         .task(id: scope) {
