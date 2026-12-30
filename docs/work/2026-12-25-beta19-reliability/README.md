@@ -2,6 +2,8 @@
 
 The date is a target. This change does not enable public access. Use [the device checks](Geraetecheck.csv) on the same signed candidate intended for distribution. Record build number, commit, OS, device, language, result and a redacted issue link per case. Never include a tester identifier, health record, token or invite code.
 
+The [30 December simulator results](2026-12-30-simulator.md) cover five fixes on main after the [29 December internal build](../2026-12-29-testflight-gps-acceptance/Abnahme.csv). Keep the signed build's results separate.
+
 ## Scope confirmed on 28 December 2026
 
 The public beta targets **all free RYFT features**. Test them with an account without a Plus subscription. A feature shared by both tiers stays in scope. This replaces the earlier core-only shortlist for this candidate. The [device checklist](Geraetecheck.csv) covers the main paths. If a free feature is missing, unverified, blocked by a flag or only available in a preview, record the gap and its owner before deciding on release.
