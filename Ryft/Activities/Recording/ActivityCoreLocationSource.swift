@@ -137,7 +137,7 @@ final class ActivityCoreLocationSource: NSObject, ActivityRouteSource, CLLocatio
         case .denied, .restricted:
             end(.denied)
         case .authorizedWhenInUse, .authorizedAlways:
-            guard manager.accuracyAuthorization == .fullAccuracy else { end(.denied); return }
+            guard manager.accuracyAuthorization == .fullAccuracy else { end(.reducedAccuracy); return }
             let active = UIApplication.shared.applicationState == .active
             guard active, updates == nil, receive != nil else { return }
             background.beginIfAllowed(recording: receive != nil, authorized: Self.hasPreciseAccess(manager), foregroundActive: active)
@@ -147,7 +147,7 @@ final class ActivityCoreLocationSource: NSObject, ActivityRouteSource, CLLocatio
                 guard !Task.isCancelled, let manager, self?.manager === manager else { return }
                 // Access can change while this task is queued.
                 guard Self.hasPreciseAccess(manager) else {
-                    self?.end(.denied)
+                    self?.end(Self.accessFailure(manager))
                     return
                 }
                 do {
@@ -171,10 +171,20 @@ final class ActivityCoreLocationSource: NSObject, ActivityRouteSource, CLLocatio
             (manager.authorizationStatus == .authorizedWhenInUse || manager.authorizationStatus == .authorizedAlways)
     }
 
+    private static func accessFailure(_ manager: CLLocationManager) -> ActivityLocationEvent {
+        switch manager.authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways: .reducedAccuracy
+        default: .denied
+        }
+    }
+
     private func handle(_ update: CLLocationUpdate, manager: CLLocationManager) {
-        guard !update.authorizationDenied, !update.authorizationDeniedGlobally, !update.authorizationRestricted,
-              !update.accuracyLimited, Self.hasPreciseAccess(manager) else {
+        guard !update.authorizationDenied, !update.authorizationDeniedGlobally, !update.authorizationRestricted else {
             end(.denied)
+            return
+        }
+        guard !update.accuracyLimited, Self.hasPreciseAccess(manager) else {
+            end(Self.accessFailure(manager))
             return
         }
         guard !update.insufficientlyInUse,

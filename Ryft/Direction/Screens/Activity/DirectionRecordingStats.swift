@@ -27,6 +27,7 @@ struct DirectionRecordingGoal: View {
 struct DirectionRecordingStats: View {
     let reading: DirectionRecordingReading
     var summary = false
+    var usesSpeed = false
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var size
 
@@ -45,7 +46,13 @@ struct DirectionRecordingStats: View {
                 if summary, let length = reading.length(locale) {
                     divider
                     // Gaps may leave only partial distance. Never pair it with the full active time for a rate.
-                    metric(reading.partialGPS ? "recording_partial_distance" : "recording_measured_distance", length)
+                    layout {
+                        metric(reading.partialGPS ? "recording_partial_distance" : "recording_measured_distance", length)
+                        if let rate = reading.averageRate(speed: usesSpeed, locale: locale) {
+                            metric(usesSpeed ? "recording_average_speed" : "recording_average_pace", rate)
+                                .accessibilityIdentifier("direction.recording.average")
+                        }
+                    }
                 }
                 if !summary, let last = reading.lapSeconds.last {
                     divider
@@ -143,6 +150,13 @@ struct DirectionRecordingLaps: View {
 #Preview("Recording totals") {
     DirectionRecordingStats(reading: .init(seconds: 900, signal: .off, distance: nil, secondsPerKilometre: nil,
                                            metresPerSecond: nil, goalMinutes: 30, elapsed: 1080, lapSeconds: [600]))
+        .directionPresented()
+}
+
+#Preview("Outdoor ride summary") {
+    DirectionRecordingStats(reading: .init(seconds: 900, signal: .off, distance: 5250, secondsPerKilometre: nil,
+                                           metresPerSecond: nil, elapsed: 1080, averageMetresPerSecond: 5250.0 / 900),
+                            summary: true, usesSpeed: true)
         .directionPresented()
 }
 
