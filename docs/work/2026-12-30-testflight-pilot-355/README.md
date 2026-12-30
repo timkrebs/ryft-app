@@ -1,6 +1,6 @@
 # RYFT 1.1.0 · Interne Geräteabnahme vom 30. Dezember 2026
 
-[28 Prüffälle](Abnahme.csv) · [Prüfplan für den Pilotbetrieb](../2026-12-29-beta-pilot-readiness/README.md) · [Plattformauftrag](../2026-12-29-platform-pilot-handoff/README.md) · [Vorheriger Build](../2026-12-29-testflight-gps-acceptance/README.md)
+[28 Prüffälle](Abnahme.csv) · [Flugmodus, Kamera und GPS vor Ort](Vor-Ort.md) · [Prüfplan für den Pilotbetrieb](../2026-12-29-beta-pilot-readiness/README.md) · [Plattformauftrag](../2026-12-29-platform-pilot-handoff/README.md) · [Vorheriger Build](../2026-12-29-testflight-gps-acceptance/README.md)
 
 ## Welcher Build wurde verteilt?
 
@@ -16,7 +16,7 @@ Jeder Fall startet für diesen Build neu. Ein Teilnachweis belegt nur die in der
 
 ## Geräteprüfung im Pilotkonto
 
-**Die öffentliche Beta bleibt zurückgestellt.** Von 28 vollständigen Szenarien haben 12 einen Teilnachweis, 13 sind offen und 3 blockiert. Noch kein Szenario ist über alle geforderten Varianten abgenommen.
+**Die öffentliche Beta bleibt zurückgestellt.** Von den 28 Szenarien haben 14 einen Teilnachweis, 10 sind offen und 3 blockiert. Ein Szenario ist fehlgeschlagen (Barcode-Kamera). Noch kein Szenario ist über alle geforderten Varianten abgenommen.
 
 Prüfumgebung war ein iPhone 16 Pro mit iOS 27.2.1, per USB verbunden und mit dem freigegebenen Testkonto ohne Plus. Die installierte Version wurde mit dem Build-Tag abgeglichen. Der getrennt signierte UI-Test-Runner startete die bereits installierte TestFlight-App über ihre Bundle-ID. Keine Entwicklungsfassung wurde über die TestFlight-App installiert.
 
@@ -47,4 +47,10 @@ Prüfumgebung war ein iPhone 16 Pro mit iOS 27.2.1, per USB verbunden und mit de
 
 ## Verbleibende Grenzen
 
-Die bisherigen automatischen Tests decken weder einen echten Flugmodus noch die Kamera oder GPS unter Displaysperre ab. Für diese Fälle sind Beobachtungen vor Ort erforderlich. Ausstehend sind auch der Abgleich über den Tageswechsel, echte Push-Zustellung, Provider-Anmeldung, Kontrollkonto, iOS 18.6 und die Nachweise des Plattform-Builders.
+Der [Vor-Ort-Bericht](Vor-Ort.md) dokumentiert den Offline-Neustart, die Kameraversuche und die GPS-Prüfung mit dem Owner. Beim echten Offline-Neustart waren alle vier Tabs, Datenstand und Tagewechsel erreichbar. Nach der Wiederverbindung aktualisierte sich die App. Der Fall ohne gespeicherten Tag bleibt offen.
+
+**Der Barcode-Scanner ist ein Freigabeproblem.** Das Livebild fiel wiederholt aus. Ein Code wurde offline korrekt gelesen. Dieselbe Packung ergab weder offline noch online ein Produkt. Beim erneuten Scan war die Vorschau wieder schwarz. Auch ohne Kabel zeigte sie bereits beim ersten Öffnen kein bewegtes Bild. Laut Owner dauerte das Öffnen des Scanners über neun Sekunden. Die Ursache ist noch ungeklärt.
+
+Der GPS-Kernablauf im Freien gelang unter Displaysperre mit Pause und Fortsetzen. Der Owner verwarf die Testaufnahme nach Kontrolle der Zusammenfassung. Die Wiederöffnung eines gespeicherten GPS-Ergebnisses bleibt ungeprüft.
+
+Ausstehend sind auch der Abgleich über den Tageswechsel, echte Push-Zustellung, Provider-Anmeldung, Kontrollkonto, iOS 18.6 und die Nachweise des Plattform-Builders.

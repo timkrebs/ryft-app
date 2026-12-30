@@ -40,6 +40,9 @@ final class ActivityRouteRecorder {
     @ObservationIgnored private var lastControl: Date?
     @ObservationIgnored private var lastPoint: Date?
     private var incompleteGPS = false
+    private(set) var gpsRevoked = false
+    private var beganGPS = false
+    var trackingGPS: Bool { beganGPS && !gpsRevoked && pipeline?.configuration.distance == .gps }
 
     private func signalMissing(at time: Date) -> Bool {
         guard subscription != nil, let anchor = lastPoint ?? lastControl else { return false }
@@ -130,16 +133,35 @@ final class ActivityRouteRecorder {
         return time
     }
 
+    /// Preserve measured totals and the timer, but never silently reacquire location on a later grant.
+    func revokeGPS(at date: Date) {
+        guard trackingGPS, let time = controlTime(date) else { return }
+        gpsRevoked = true
+        incompleteGPS = true
+        stopListening()
+        locationState = .unavailable
+        onRecordingChange?(time)
+    }
+
     func resume(at time: Date) {
         guard paused, let sport, let configuration = pipeline?.configuration,
-              configuration.distance != .gps || allowsGPS(sport),
-              let saved = pipeline?.checkpoint, let time = controlTime(time) else { return }
+              let saved = pipeline?.checkpoint else { return }
+        if configuration.distance == .gps, !gpsRevoked, !allowsGPS(sport) {
+            // A restored checkpoint still needs an explicit authorized first resume.
+            guard beganGPS else { return }
+            revokeGPS(at: time)
+        }
+        guard let time = controlTime(time) else { return }
         // A paused phone can move arbitrarily far. Drop even the filter's old position and
         // speed, retaining the pipeline's totals, splits and open pause.
         pipeline = TrackPipeline(configuration: configuration, restoring: saved, interruptedAt: time)
         pipeline?.resume(at: time)
         paused = false
-        if configuration.distance == .gps { listen(from: time) }
+        if gpsRevoked {
+            locationState = .unavailable
+        } else if configuration.distance == .gps {
+            listen(from: time)
+        }
         onRecordingChange?(lastControl ?? time)
     }
 
@@ -166,6 +188,8 @@ final class ActivityRouteRecorder {
         pipeline = nil
         frozen = nil
         incompleteGPS = false
+        gpsRevoked = false
+        beganGPS = false
         route = []
         laps = []
         goalMinutes = nil
@@ -186,6 +210,7 @@ final class ActivityRouteRecorder {
     }
 
     private func listen(from start: Date) {
+        beganGPS = true
         let id = UUID()
         subscription = id
         locationState = .requesting

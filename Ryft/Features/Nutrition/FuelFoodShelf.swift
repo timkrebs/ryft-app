@@ -69,12 +69,20 @@ struct FuelShelfView: View {
     let open: (NutritionFoodMatch) -> Void
     let add: (NutritionFoodMatch) -> Void
 
+    var source: FuelListSource?
+    @State private var pages = FuelListPages()
+    @State private var request: UUID?
     @State private var section = Section.recent
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var size
 
+    private var key: FuelListPages.Key { .init(identity: source?.identity, section: section) }
+
+    private var fallback: Bool { source == nil || (pages.key == key && pages.phase == .fallback) }
+
     private var rows: [NutritionFoodMatch] {
-        switch section {
+        if !fallback { return pages.key == key ? pages.rows : [] }
+        return switch section {
         case .recent: recent
         case .favorites: known.filter { $0.favorited == true }
         case .own: known.filter { $0.type == "custom" }
@@ -97,9 +105,13 @@ struct FuelShelfView: View {
             }
             .padding(4).background(DirectionColor.pure, in: RoundedRectangle(cornerRadius: 26))
             if rows.isEmpty {
-                Text(section.empty).directionText(.bodyM).padding(.horizontal, 10)
+                if fallback {
+                    Text(section.empty).directionText(.bodyM).padding(.horizontal, 10)
+                } else if pages.key == key && pages.phase == .loaded && pages.next == nil {
+                    Text("No foods yet.").directionText(.bodyM).padding(.horizontal, 10)
+                }
             } else {
-                if section != .recent {
+                if fallback && section != .recent {
                     Text("From this session").directionText(.captionStrong).padding(.horizontal, 10)
                 }
                 DirectionCard {
@@ -111,9 +123,45 @@ struct FuelShelfView: View {
                     }.padding(.horizontal, DirectionSpacing.cardPadding)
                 }
             }
+            if !fallback { footer }
         }
         .buttonStyle(.plain)
         .foregroundStyle(DirectionColor.carbon)
+        .task(id: key) { await load(reset: true) }
+        .task(id: request) {
+            guard request != nil, pages.key == key, pages.phase != .loading, pages.phase != .fallback,
+                  pages.phase == .failed || pages.next != nil else { return }
+            await load(reset: false)
+        }
+    }
+
+    @ViewBuilder private var footer: some View {
+        if pages.key != key || pages.phase == .loading {
+            ProgressView { Text("Loading foods") }.frame(maxWidth: .infinity, minHeight: 44)
+        } else if pages.phase == .failed {
+            Text("Couldn’t load the list.").directionText(.bodyM)
+            Button { request = UUID() } label: { Text("Try again").directionText(.bodyMStrong).frame(minHeight: 44) }
+                .accessibilityIdentifier("fuel.shelf.retry")
+        } else if let cursor = pages.next {
+            Button { request = UUID() } label: { Text("Load more foods").directionText(.bodyMStrong).frame(minHeight: 44) }
+                .id(cursor)
+                .onScrollVisibilityChange { visible in
+                    if visible && pages.phase == .loaded && pages.next == cursor { request = UUID() }
+                }
+        }
+    }
+
+    private func load(reset: Bool) async {
+        guard let source else { pages = FuelListPages(); return }
+        let selection = key
+        let token = pages.begin(selection, reset: reset)
+        do {
+            let page = try await source.fetch(selection.section, pages.next)
+            guard !Task.isCancelled else { return }
+            pages.receive(page, request: token)
+        } catch {
+            if !Task.isCancelled { pages.fail(token) }
+        }
     }
 
     private func row(_ food: NutritionFoodMatch) -> some View {

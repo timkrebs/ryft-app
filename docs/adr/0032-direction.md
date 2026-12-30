@@ -31,8 +31,8 @@ This record writes down decisions that are already taken. It doesn't reopen them
 
 - Direction is RYFT's only UI. The Ryft light system (ADR 0031) and the Nocturne UI (ADR 0016) are replaced; no new
   work goes into either.
-- ADR 0031 is superseded whole, **except its §5 amendment of 2026-12-14**. The [2026-12-25 D3 artwork](../brand/ryft/)
-  keeps the Default, Dark and Tinted appearance mapping checked by `make icon` and `AppIconTests`.
+- ADR 0031 is superseded whole, **except its §5 app icon amendments**. The [D3 artwork](../brand/ryft/)
+  covers Default, Dark and Tinted as of 2026-12-30. `make icon` and `AppIconTests` check the appearance mapping.
   `make direction-icons` generates the 263 × 60 Direction wordmark from `RYFT-Ink.svg`. Its first and fifth paths
   form the black R. The counter has the opposite winding to the outer contour, so a nonzero fill keeps the
   opening transparent and the overlapping leg solid. The launch and header use the same geometry and ink.

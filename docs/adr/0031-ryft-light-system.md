@@ -142,6 +142,11 @@ The icon ships when its PR merges, regardless of `app.design_ryft`. The in-app p
 fills both the Any and Dark slots of `AppIcon` and supplies the default picker image. iOS applies the corner mask.
 The separately selectable `AppIconDark` and `AppIconTinted` retain their December 22 artwork and identifiers.
 All Tinted slots retain the Tinted original. The proposed D3 alternatives remain unapproved. No selection is reset.
+
+**D3 system appearances, 2026-12-30.** The owner approved the supplied D3 Dark and Tinted exports.
+They replace the December 22 artwork in the alternate icons, every tinted slot and the profile previews.
+Keep the three system icon identifiers and the user's selection. The primary icon stays black on warm white.
+Journal reminders use the app icon presented by iOS. The optional morning score ring is a separate attachment.
 The R in the [Direction wordmark](../brand/ryft/RYFT-Ink.svg) has the same silhouette, including its diagonal leg.
 
 ### 6. Nutrition is a journal (owner decision 6)

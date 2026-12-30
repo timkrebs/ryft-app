@@ -71,6 +71,56 @@ struct DirectionLiveRecordingTests {
         }
     }
 
+    @Test func pilotAccessRechecksTheSportOnTapAndStopsMinimizedGPSOnRollback() async throws {
+        let rig = try await ready(recording: true)
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        let owner = try #require(access(rig, arguments: []))
+        flags.overrides[.activitiesGPSWalking] = true
+        #expect(owner.gpsSports == [.walking])
+        #expect(access(rig, arguments: preview)?.gpsSports.isEmpty == true)
+        let session = try #require(DirectionLiveRecording(sport: .walking, access: owner))
+        defer { session.close() }
+        flags.overrides[.activitiesGPSWalking] = false
+        flags.overrides[.activitiesGPSRunning] = true
+        #expect(owner.gpsSports == [.running])
+        session.recorder.start(.walking, gps: true, at: session.now)
+        #expect(session.recorder.startedAt == nil)
+        flags.overrides[.activitiesGPSWalking] = true
+        #expect(owner.gpsSports == [.walking, .running])
+        #expect(!owner.permitsGPS(.hiking) && !owner.permitsGPS(.cycling))
+        let presentation = DirectionActivityPresentation()
+        presentation.recording = session
+        session.showsLiveActivity = true
+        session.recorder.start(.walking, gps: true, at: session.now.addingTimeInterval(-60))
+        try #require(session.recorder.trackingGPS && presentation.minimize(session))
+        flags.overrides[.activitiesGPSWalking] = false
+        try #require(await eventually { !session.recorder.trackingGPS })
+        #expect(!session.showsLiveActivity && session.recorder.locationState == .unavailable)
+        #expect(session.isCurrent && presentation.minimized === session)
+        #expect(session.recorder.snapshot(at: session.now)?.movingSec == 60)
+    }
+
+    @Test func pilotWalkingOffersBothChoicesUntilRevokedWithoutStartingLocation() async throws {
+        let rig = try await ready(recording: true)
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        flags.overrides[.activitiesGPSWalking] = true
+        let owner = try #require(access(rig, arguments: []))
+        let session = try #require(DirectionLiveRecording(sport: .walking, access: owner))
+        defer { session.close() }
+        let page = DirectionRecordingHost(session: session, presented: .constant(session))
+            .directionPresented().environment(\.locale, Locale(identifier: "de"))
+        try await HostedWindow.run(width: 393, height: 852, page) { window in
+            @MainActor func has(_ key: String) -> Bool {
+                window.nodes().contains { $0.identifier == "direction.recording." + key }
+            }
+            try await window.wait("GPS and timer") { has("gps") && has("timer") && has("gpsConsent") }
+            #expect(session.recorder.startedAt == nil && session.recorder.locationState == .off)
+            flags.overrides[.activitiesGPSWalking] = false
+            try await window.wait("timer only") { !has("gps") && !has("gpsConsent") && has("timer") }
+            #expect(session.recorder.startedAt == nil && session.recorder.locationState == .off)
+        }
+    }
+
     @Test func recoveredGPSWithoutPermissionCanOnlySavePartialOrDiscard() async throws {
         let rig = try await ready(recording: true, file: recordingFile())
         let owner = try #require(self.access(rig, arguments: []))

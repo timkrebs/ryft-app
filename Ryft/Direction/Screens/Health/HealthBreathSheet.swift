@@ -3,6 +3,14 @@ import SwiftUI
 struct HealthBreathSheet: View {
     private let close: () -> Void
     private let frozen: Bool
+    #if DEBUG
+    private var eveningFinished: (() -> Void)?
+
+    init(eveningFinished: @escaping () -> Void, close: @escaping () -> Void) {
+        self.init(close: close)
+        self.eveningFinished = eveningFinished
+    }
+    #endif
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scene
     @Environment(\.directionPageVisible) private var visible
@@ -76,8 +84,7 @@ struct HealthBreathSheet: View {
         .onAppear { headerFocused = true }
         .onChange(of: foreground, initial: true) { _, active in
             guard !frozen, !closing else { return }
-            if active { session.start(at: .now) }
-            else { session.pause(at: .now) }
+            if active { session.start(at: .now) } else { session.pause(at: .now) }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
             lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
@@ -92,10 +99,14 @@ struct HealthBreathSheet: View {
                 let now = ContinuousClock.now
                 session.tick(at: now)
                 guard let next = session.nextUpdate(after: now, still: playback.still) else { return }
-                do { try await ContinuousClock().sleep(until: next) }
-                catch { return }
+                do { try await ContinuousClock().sleep(until: next) } catch { return }
             }
         }
+        #if DEBUG
+        .onChange(of: finished) { _, complete in
+            if complete && !closing { eveningFinished?() }
+        }
+        #endif
         .onDisappear { session.close() }
     }
 

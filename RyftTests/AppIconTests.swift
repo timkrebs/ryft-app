@@ -15,12 +15,12 @@ struct AppIconTests {
     }
 
     static let tinted = Artwork(setName: "AppIconTinted", export: "Tinted", preview: "DirectionIconTinted",
-                                digest: "93d2ca9b5f46f26ef117c4f28e8e3a4fc1e8262ab4b41850636c1d8e5766099e")
+                                digest: "466d24b22333da0e17b90c62e585322bdae5befafeadeae9bd542749a4eb16d7")
     static let artwork = [
         Artwork(setName: "AppIcon", export: "Light", preview: "DirectionIconDefault",
                 digest: "2793a927fbe342a59d44b940107a3de4f78c36fef5eef04cbb3d60f1c89cd412"),
         Artwork(setName: "AppIconDark", export: "Dark", preview: "DirectionIconDark",
-                digest: "42e86fd29a9aeb4ded6550a6f35e0d870b5dfa0efaf664ea2b3f3b7a9af7e7b4"),
+                digest: "498109805b1331ee35f819dbab69bfcce405c8a9ebd35febb82b8ba0b2a736dc"),
         tinted,
     ]
 
@@ -60,6 +60,18 @@ struct AppIconTests {
         #expect(image.width == 1024 && image.height == 1024)
         #expect([.none, .noneSkipLast, .noneSkipFirst].contains(image.alphaInfo))
         #expect(image.colorSpace?.name == CGColorSpace.sRGB)
+    }
+
+    @Test("The built app exposes only the verified D3 icon sets to iOS")
+    func systemIconNames() throws {
+        let icons = try #require(Bundle.main.infoDictionary?["CFBundleIcons"] as? [String: Any])
+        let primary = try #require(icons["CFBundlePrimaryIcon"] as? [String: Any])
+        #expect(primary["CFBundleIconName"] as? String == "AppIcon")
+        let alternates = try #require(icons["CFBundleAlternateIcons"] as? [String: [String: Any]])
+        #expect(Set(alternates.keys) == Set(Self.artwork.map(\.setName).filter { $0 != "AppIcon" }))
+        for (name, entry) in alternates {
+            #expect(entry["CFBundleIconName"] as? String == name)
+        }
     }
 
     @Test("Any and Dark use the chosen artwork. Every Tinted slot uses the Tinted export.", arguments: artwork)
