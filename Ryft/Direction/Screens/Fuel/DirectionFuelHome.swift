@@ -35,33 +35,10 @@ struct DirectionFuelHome: View {
     private var canChoose: Bool { data.diary && actions.search != nil || waterAction != nil }
 
     var body: some View {
-        VStack(spacing: 9) {
-            header
-            if data.readOnly && data.state == .ready {
-                DirectionCard(radius: 23) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("fuel_read_only_title", tableName: "Direction").directionText(.bodyMStrong)
-                        Text(data.diary ? (data.water == nil ? "fuel_read_only_meals" : "fuel_read_only_both")
-                             : "fuel_read_only_water", tableName: "Direction")
-                            .directionText(.bodyM).fixedSize(horizontal: false, vertical: true)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(14)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("fuel.readOnly")
-                }
-            }
-            feedback
-            switch data.state {
-            case .loading:
-                ProgressView { Text("fuel_home_loading", tableName: "Direction") }.padding()
-            case .failed:
-                VStack(spacing: 10) {
-                    Text("fuel_home_failed", tableName: "Direction").directionText(.bodyM)
-                    if let retry = actions.retry { DirectionPrimaryButton("fuel_home_retry", action: retry) }
-                }.padding()
-            case .ready:
-                contents.disabled(data.busy)
-            }
+        VStack(spacing: 0) {
+            DirectionTabHeader(tab: .fuel, day: data.day, calendar: data.calendar,
+                               diary: .init(open: actions.day == nil ? nil : { sheet = .calendar }, busy: data.busy, swipe: changeDay))
+            diaryContent
         }
         .foregroundStyle(DirectionColor.carbon)
         .animation(reduceMotion ? nil : DirectionMotion.banner, value: data.notice)
@@ -97,33 +74,42 @@ struct DirectionFuelHome: View {
         sheet = nil
     }
 
-    private var header: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(String(DirectionDetailFormat.dayLabel(data.day, locale: locale, calendar: data.calendar)))
-                    .directionText(.captionStrong).foregroundStyle(DirectionColor.muted)
-                Text("fuel_home_title", tableName: "Direction").directionText(.titleScreen).accessibilityAddTraits(.isHeader)
-                    .directionRefreshAccessibilityAction()
-            }
-            Spacer(minLength: 4)
-            if actions.day != nil {
-                Button { sheet = .calendar } label: {
-                    DirectionIconView(.calendar).frame(width: 44, height: 44).background(DirectionColor.pure, in: Circle())
+    private var diaryContent: some View {
+        VStack(spacing: 9) {
+            if data.readOnly && data.state == .ready {
+                DirectionCard(radius: 23) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("fuel_read_only_title", tableName: "Direction").directionText(.bodyMStrong)
+                        Text(data.diary ? (data.water == nil ? "fuel_read_only_meals" : "fuel_read_only_both")
+                             : "fuel_read_only_water", tableName: "Direction")
+                            .directionText(.bodyM).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(14)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("fuel.readOnly")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("fuel_home_calendar", tableName: "Direction"))
-                .accessibilityIdentifier("fuel.calendar")
-                .disabled(data.busy)
             }
-        }.padding(.horizontal, 4)
-        .contentShape(Rectangle())
-        .simultaneousGesture(DragGesture(minimumDistance: 28).onEnded { drag in
-            guard let change = actions.day, !data.busy, sheet == nil,
-                  abs(drag.translation.width) > max(56, abs(drag.translation.height) * 2),
-                  let next = data.calendar.date(byAdding: .day, value: drag.translation.width < 0 ? 1 : -1, to: data.day),
-                  data.calendar.startOfDay(for: next) <= data.calendar.startOfDay(for: data.today) else { return }
-            change(next)
-        })
+            feedback
+            switch data.state {
+            case .loading:
+                ProgressView { Text("fuel_home_loading", tableName: "Direction") }.padding()
+            case .failed:
+                VStack(spacing: 10) {
+                    Text("fuel_home_failed", tableName: "Direction").directionText(.bodyM)
+                    if let retry = actions.retry { DirectionPrimaryButton("fuel_home_retry", action: retry) }
+                }.padding()
+            case .ready:
+                contents.disabled(data.busy)
+            }
+        }
+    }
+
+    private func changeDay(_ drag: DragGesture.Value) {
+        guard let change = actions.day, !data.busy, sheet == nil,
+              abs(drag.translation.width) > max(56, abs(drag.translation.height) * 2),
+              let next = data.calendar.date(byAdding: .day, value: drag.translation.width < 0 ? 1 : -1, to: data.day),
+              data.calendar.startOfDay(for: next) <= data.calendar.startOfDay(for: data.today) else { return }
+        change(next)
     }
 
     @ViewBuilder private var feedback: some View {

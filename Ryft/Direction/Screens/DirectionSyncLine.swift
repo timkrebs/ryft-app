@@ -138,7 +138,7 @@ struct DirectionSyncLinePresenter {
     }
 }
 
-/// The live shell's settled sync state. Pages draw it only as their one banner (`DirectionSyncBannerSlot`).
+/// The live shell's settled sync state. Tab headers and detail banners read the same state.
 struct DirectionSyncHeader {
     let line: DirectionSyncLine?
     var retry: () -> Void = {}
@@ -153,8 +153,9 @@ struct DirectionSyncHeader {
     var canRetry = true
     var completedRevision: Date?
 
-    var todayLine: DirectionSyncLine? {
-        guard line?.kind != .updating || hidesUpdatingOn != .today else { return nil }
+    /// Only routine "Updating" yields to the page's own pull spinner.
+    func pulse(on page: DirectionRefreshTarget?) -> DirectionSyncLine? {
+        if line?.kind == .updating, let hidesUpdatingOn, hidesUpdatingOn == page { return nil }
         return line
     }
 
@@ -162,10 +163,8 @@ struct DirectionSyncHeader {
     /// Suppress duplicate offline or sync error controls while their banner settles or is shown.
     var ownsStatus: Bool { banner?.ownsPageStatus == true || hasPendingBanner }
 
-    /// Only routine "Updating" yields to the page's own pull spinner.
     func banner(on page: DirectionRefreshTarget?) -> DirectionSyncLine? {
-        guard let banner, banner.kind == .updating, let hidesUpdatingOn, hidesUpdatingOn == page else { return banner }
-        return nil
+        pulse(on: page)?.banner
     }
 }
 

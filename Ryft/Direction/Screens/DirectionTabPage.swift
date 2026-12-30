@@ -14,8 +14,43 @@ extension View {
     }
 }
 
-/// The three journal roots share this layout in the scroll view and behind the glass.
+/// Shared by the four tab roots, including the live diary with its own selected day.
 struct DirectionTabPage<Content: View>: View {
+    private let header: DirectionTabHeader
+    private let content: Content
+
+    init(_ tab: DirectionTab, day: Date, calendar: Calendar = DirectionDetailFormat.utcCalendar,
+         showsWeek: Bool = false, status: DirectionSyncStatus? = nil, catchUp: DirectionCatchUpData? = nil,
+         @ViewBuilder content: () -> Content) {
+        header = DirectionTabHeader(tab: tab, day: day, calendar: calendar, showsWeek: showsWeek, status: status, catchUp: catchUp)
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            content
+        }
+        .foregroundStyle(DirectionColor.carbon)
+        .padding(.horizontal, DirectionSpacing.cardPadding)
+    }
+}
+
+struct DirectionTabHeader: View {
+    struct Diary {
+        let open: (() -> Void)?
+        let busy: Bool
+        let swipe: (DragGesture.Value) -> Void
+    }
+
+    let tab: DirectionTab
+    let day: Date
+    let calendar: Calendar
+    var showsWeek = false
+    var status: DirectionSyncStatus?
+    var catchUp: DirectionCatchUpData?
+    var diary: Diary?
+
     @Environment(\.reviewLink) private var review
     @Environment(\.trailLink) private var trail
     @State private var disclosure = SyncDisclosure()
@@ -28,52 +63,21 @@ struct DirectionTabPage<Content: View>: View {
     @Environment(\.scenePhase) private var scene
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     private var motion = DirectionLoadingMotion()
-    private let status: DirectionSyncStatus?
     @Environment(\.trainingWeekOpen) private var showWeek
     @Environment(\.healthNavigation) private var navigation
-    private let tab: DirectionTab
+    @Environment(\.directionPullTarget) private var pullTarget
     @Environment(\.directionSyncHeader) private var syncHeader
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
-    private let day: Date
-    private let calendar: Calendar
-    private let catchUp: DirectionCatchUpData?
-    private let showsWeek: Bool
-    private let content: Content
 
-    /// - Parameters:
-    ///   - day: the calendar day under the wordmark, unless a prototype status replaces it.
-    ///   - catchUp: the banner outside the live shell; inside it the shell's sync state owns the banner.
-    init(_ tab: DirectionTab, day: Date, calendar: Calendar = DirectionDetailFormat.utcCalendar,
-         showsWeek: Bool = false, status: DirectionSyncStatus? = nil, catchUp: DirectionCatchUpData? = nil, @ViewBuilder content: () -> Content) {
-        self.showsWeek = showsWeek
-        self.status = status
-        self.tab = tab
-        self.day = day
-        self.calendar = calendar
-        self.catchUp = catchUp
-        self.content = content()
+    private var line: DirectionSyncLine? {
+        guard tab != .today || trail == nil else { return nil }
+        return syncHeader?.pulse(on: pullTarget)
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            if tab == .health, let navigation, showsWeek {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(String(DirectionDetailFormat.dayLabel(day, locale: locale, calendar: calendar)))
-                            .directionText(.label).foregroundStyle(DirectionColor.muted)
-                        tab.label.directionText(.titleScreen).accessibilityAddTraits(.isHeader).directionRefreshAccessibilityAction()
-                    }
-                    Spacer()
-                    Button { navigation.week.wrappedValue = true } label: {
-                        DirectionIconView(.calendar).frame(width: 44, height: 44).background(DirectionColor.pure, in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("health_my_week", tableName: "Direction"))
-                    .accessibilityIdentifier("direction.health.calendar")
-                    DirectionProfileAvatar()
-                }.padding(.vertical, 9)
-            } else { header }
+            header
             if tab == .today, let trail {
                 if trail.visible {
                     if trail.model.complete, let review {
@@ -82,17 +86,14 @@ struct DirectionTabPage<Content: View>: View {
                         TrailCompact(link: trail)
                     }
                 }
-            } else if tab == .today, let syncHeader {
+            } else if let syncHeader {
                 pulseSlot(syncHeader)
-            } else if tab != .fuel {
+            } else if catchUp != nil {
                 DirectionSyncBannerSlot(fallback: catchUp)
-                    .accessibilityHidden(tab == .health && navigation?.active == false)
             }
             if tab == .today, trail == nil, let review { ReviewInvitation(link: review) }
-            content
         }
         .foregroundStyle(DirectionColor.carbon)
-        .padding(.horizontal, DirectionSpacing.cardPadding)
     }
 
     private var reduceMotion: Bool { motion.paused }
@@ -108,7 +109,7 @@ struct DirectionTabPage<Content: View>: View {
     }
 
     private func pulseSlot(_ header: DirectionSyncHeader) -> some View {
-        let line = header.todayLine
+        let line = self.line
         let shown = disclosure.expanded && line != nil
         let close = active && !voiceOver ? disclosure.completion : nil
         return SyncFold(fraction: shown ? 1 : 0) {
@@ -149,44 +150,66 @@ struct DirectionTabPage<Content: View>: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                DirectionWordmarkView(width: tab == .today ? 74 : 54.57)
+                DirectionWordmarkView(width: 74)
                     .modifier(D3HeaderInk(today: tab == .today))
                     .overlay(alignment: .bottomLeading) { DirectionPullStroke().offset(y: 5) }
                     .accessibilityHidden(true)
                 Spacer(minLength: 0)
-                if tab == .today, trail == nil, let header = syncHeader, let line = header.todayLine {
+                if let header = syncHeader, let line {
                     SyncPulse(signal: signal(line), now: header.now(), compact: true, expanded: disclosure.expanded, toggle: togglePulse)
                         .accessibilityFocused($chipFocused)
                 }
                 DirectionProfileAvatar()
             }
             .padding(.trailing, DirectionTodayMetrics.avatarInset)
-            Group {
-                if let status, status.showsInHeader(sync: syncHeader, catchUp: catchUp) {
-                    DirectionDetailState(status.text(locale: locale, timeZone: timeZone), tint: status.tint,
-                                         style: .label, spacing: DirectionStateMetrics.statusGap)
-                } else {
-                    Text(String(DirectionDetailFormat.dayLabel(day, locale: locale, calendar: calendar)))
-                        .directionText(.label).foregroundStyle(DirectionColor.muted)
+            VStack(alignment: .leading, spacing: 0) {
+                Group {
+                    if let status, status.showsInHeader(sync: syncHeader, catchUp: catchUp) {
+                        DirectionDetailState(status.text(locale: locale, timeZone: timeZone), tint: status.tint,
+                                             style: .label, spacing: DirectionStateMetrics.statusGap)
+                    } else {
+                        Text(String(DirectionDetailFormat.dayLabel(day, locale: locale, calendar: calendar)))
+                            .directionText(.label).foregroundStyle(DirectionColor.muted)
+                    }
                 }
-            }
                 .padding(.top, DirectionTodayMetrics.headerGap)
                 .frame(minHeight: DirectionTodayMetrics.dateHeight, alignment: .topLeading)
-            HStack {
-                tab.label.directionText(.titleScreen).accessibilityAddTraits(.isHeader).directionRefreshAccessibilityAction()
-                if tab == .train, let showWeek {
-                    Spacer()
-                    Button { showWeek(.minutes) } label: {
-                        DirectionIconView(.calendar, size: 20).frame(width: 44, height: 44).background(DirectionColor.pure, in: Circle())
-                    }
-                    .accessibilityLabel(Text("train_weekly_active_time", tableName: "Direction"))
-                    .accessibilityIdentifier("direction.train.calendar")
+                HStack(alignment: .top, spacing: DirectionSurfaceMetrics.iconGap) {
+                    let title = diary == nil ? tab.label : Text("fuel_home_title", tableName: "Direction")
+                    title.directionText(.titleScreen).accessibilityAddTraits(.isHeader).directionRefreshAccessibilityAction()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    calendarButton
                 }
             }
+            .contentShape(Rectangle())
+            .simultaneousGesture(DragGesture(minimumDistance: 28).onEnded { diary?.swipe($0) }, isEnabled: diary?.open != nil)
         }
         .padding(.leading, DirectionTodayMetrics.titleInset)
         .frame(minHeight: DirectionTodayMetrics.headerHeight, alignment: .topLeading)
         .onScrollVisibilityChange(threshold: 0.92) { atTop = $0 }
+    }
+
+    @ViewBuilder private var calendarButton: some View {
+        if tab == .train, let showWeek {
+            calendarControl("train_weekly_active_time", id: "direction.train.calendar") { showWeek(.minutes) }
+        } else if tab == .health, showsWeek, let navigation {
+            calendarControl("health_my_week", id: "direction.health.calendar") { navigation.week.wrappedValue = true }
+        } else if tab == .fuel, let diary, let open = diary.open {
+            calendarControl("fuel_home_calendar", id: "fuel.calendar", action: open).disabled(diary.busy)
+        }
+    }
+
+    private func calendarControl(_ label: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            DirectionIconView(.calendar, size: 20)
+                .frame(width: DirectionHeight.hitArea, height: DirectionHeight.hitArea)
+                .background(DirectionColor.pure, in: Circle())
+                .padding(.bottom, DirectionTodayMetrics.headerGap)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(label, tableName: "Direction"))
+        .accessibilityIdentifier(id)
     }
 }
 
@@ -256,3 +279,24 @@ struct DirectionJournalBadge: View {
         .background(energy ? DirectionColor.volt : DirectionColor.cloud, in: Capsule())
     }
 }
+
+#if DEBUG
+#Preview("Tab headers · Sync") {
+    let day = DirectionDeviceFixtures.device.day
+    ScrollView {
+        VStack(spacing: DirectionSpacing.cardGap) {
+            ForEach(DirectionTab.allCases, id: \.self) { tab in
+                DirectionTabHeader(tab: tab, day: day, calendar: DirectionDetailFormat.utcCalendar, showsWeek: true,
+                                   diary: tab == .fuel ? .init(open: {}, busy: false, swipe: { _ in }) : nil)
+            }
+        }
+        .padding(.horizontal, DirectionSpacing.cardPadding)
+    }
+    .environment(\.directionProfileInitials, DirectionProfileFixtures.data.initials)
+    .environment(\.directionSyncHeader, DirectionSyncHeader(line: .synced(day), now: { day }))
+    .environment(\.trainingWeekOpen, { _ in })
+    .environment(\.healthNavigation, HealthNavigation(focusDay: .constant(nil), week: .constant(false), reveal: {}))
+    .background(DirectionColor.cloud)
+    .directionPresented()
+}
+#endif

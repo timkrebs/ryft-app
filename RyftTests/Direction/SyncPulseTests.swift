@@ -118,8 +118,14 @@ struct SyncPulseTests {
         #expect(SyncSignal(line: .upToDate).stamp(locale, zone, now) == nil)
         let signal = SyncSignal(line: .synced(now))
         #expect(signal.stamp(locale, zone, now) != signal.stamp(locale, zone, now.addingTimeInterval(86400)))
-        #expect(DirectionSyncHeader(line: .updating(lastSynced: now), hidesUpdatingOn: .today).todayLine == nil)
-        #expect(DirectionSyncHeader(line: .scoresPending(lastSynced: now), hidesUpdatingOn: .today).todayLine != nil)
+        for target in [DirectionRefreshTarget.today, .train, .health, .fuel] {
+            let updating = DirectionSyncHeader(line: .updating(lastSynced: now), hidesUpdatingOn: target)
+            #expect(updating.pulse(on: target) == nil)
+            #expect(updating.pulse(on: target == .today ? .train : .today) != nil)
+            for line in [DirectionSyncLine.scoresPending(lastSynced: now), .offline(lastSynced: now), .synced(now)] {
+                #expect(DirectionSyncHeader(line: line, hidesUpdatingOn: target).pulse(on: target) == line)
+            }
+        }
     }
 
     @Test func germanReadingsKeepLocalTimeAcrossRegions() throws {
