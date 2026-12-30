@@ -22,7 +22,7 @@ struct DirectionScanControls: View {
     @State private var help = false
     @State private var error: LocalizedStringKey?
     @State private var shutter = DirectionScanAttempt()
-    @State private var generation = UUID()
+    @State private var readiness = DirectionScanReadiness()
     @State private var angle: CGFloat = 90
     @State private var size = CGSize.zero
     @AccessibilityFocusState private var statusFocused: Bool
@@ -38,7 +38,9 @@ struct DirectionScanControls: View {
     }
     private var lifetime: Lifetime { Lifetime(enabled: phase == .active && active && !help, barcode: barcode, restart: restart) }
     private var busy: Bool { shutter.current != nil }
-    private var canShoot: Bool { lifetime.enabled && access == .running && !busy && size.width > 0 && size.height > 0 }
+    private var canShoot: Bool {
+        lifetime.enabled && access == .running && readiness.canCapture && !busy && size.width > 0 && size.height > 0
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -62,17 +64,28 @@ struct DirectionScanControls: View {
             stop()
             error = nil
             guard lifetime.enabled, !previewOnly else { return }
-            let id = generation
+            let id = readiness.generation
             guard MealPhotoCamera.available else { access = .unavailable; return }
             let allowed = await MealPhotoCamera.requestAccess()
-            guard !Task.isCancelled, generation == id else { return }
+            guard !Task.isCancelled, readiness.generation == id else { return }
             guard allowed else { access = .denied; return }
             let session = DirectionScanCamera()
             camera = session
             session.start { running in
-                guard generation == id else { return }
-                access = running ? .running : .unavailable
+                guard readiness.sessionStarted(id, running: running) else { return }
+                if running {
+                    access = .running
+                } else {
+                    stop()
+                    access = .unavailable
+                }
             }
+            // Permission dialogs are not timed. Once allowed, give session startup and the preview a bounded wait.
+            // A running session with no rendering preview must not leave the shutter enabled indefinitely.
+            do { try await Task.sleep(for: .seconds(8)) } catch { return }
+            guard !Task.isCancelled, readiness.startupTimedOut(id) else { return }
+            stop()
+            access = .unavailable
         }
         .onDisappear(perform: stop)
         .directionEscape { stop(); close() }
@@ -170,9 +183,13 @@ struct DirectionScanControls: View {
     private var preview: some View {
         GeometryReader { proxy in
             let window = DirectionScanWindow(size: proxy.size, barcode: barcode)
+            let id = readiness.generation
             ZStack {
                 if access == .running && lifetime.enabled, let camera {
-                    DirectionScanPreview(camera: camera, angle: $angle)
+                    DirectionScanPreview(camera: camera, angle: $angle) {
+                        readiness.previewStarted(id)
+                    }
+                        .id(id)
                         .accessibilityHidden(true)
                         .transition(.opacity)
                     LinearGradient(colors: [DirectionColor.scoreSurface, .clear, .clear, DirectionColor.scoreSurface],
@@ -181,12 +198,14 @@ struct DirectionScanControls: View {
                 }
                 ScanCorners()
                     .stroke(DirectionColor.volt, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .overlay { if (barcode || busy) && (access == .running || previewOnly) && error == nil && (lifetime.enabled || previewOnly) {
+                    .overlay { if (barcode || busy) && (readiness.canCapture || previewOnly) && error == nil && (lifetime.enabled || previewOnly) {
                         ScanSweep(analysing: busy).id(busy)
                     } }
                     .frame(width: window.target.width, height: window.target.height)
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: barcode)
-                if access == .waiting && !previewOnly { ProgressView().tint(DirectionColor.pure) }
+                if !previewOnly && (access == .waiting || (access == .running && !readiness.canCapture)) {
+                    ProgressView().tint(DirectionColor.pure)
+                }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
             .clipped()
@@ -256,7 +275,7 @@ struct DirectionScanControls: View {
     }
 
     private func stop() {
-        generation = UUID()
+        readiness.reset()
         shutter.invalidate()
         camera?.stop()
         camera = nil

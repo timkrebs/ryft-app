@@ -21,6 +21,40 @@ struct DirectionScanTests {
         #expect(attempt.current == nil)
     }
 
+    @Test func startupRequiresBothTheSessionAndThePreview() {
+        var readiness = DirectionScanReadiness()
+        let id = readiness.generation
+        #expect(!readiness.canCapture)
+        let sessionStarted = readiness.sessionStarted(id, running: true)
+        #expect(sessionStarted)
+        #expect(!readiness.canCapture)
+        #expect(readiness.startupTimedOut(id))
+
+        readiness.previewStarted(id)
+        #expect(readiness.canCapture)
+        #expect(!readiness.startupTimedOut(id))
+    }
+
+    @Test func timedOutOrStoppedPreviewCannotEnableANewLifetime() {
+        var readiness = DirectionScanReadiness()
+        let old = readiness.generation
+        #expect(readiness.startupTimedOut(old))
+        readiness.reset()
+
+        let current = readiness.generation
+        let staleStart = readiness.sessionStarted(old, running: true)
+        #expect(!staleStart)
+        readiness.previewStarted(old)
+        #expect(!readiness.canCapture)
+        #expect(!readiness.startupTimedOut(old))
+
+        readiness.previewStarted(current)
+        #expect(!readiness.canCapture)
+        let currentStart = readiness.sessionStarted(current, running: true)
+        #expect(currentStart)
+        #expect(readiness.canCapture)
+    }
+
     @Test func distinguishAmbiguousAndUnreadableCodes() {
         for code in ["00123456", "001234567890", "0012345678901", "00123456789012"] {
             #expect(DirectionScanResult.barcode([code]) == .code(code))
