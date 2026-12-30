@@ -59,4 +59,4 @@ if ! run_phase "$recover" >"$logs/recover.log" 2>&1 || ! grep -q 'TIMER_RECOVERY
   tail -35 "$logs/recover.log"
   exit 1
 fi
-echo "Recovered running yoga and paused treadmill after forced termination."
+echo "Recovered running yoga and paused treadmill, reopened a measured walk, discarded a separate draft after forced termination."

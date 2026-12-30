@@ -230,6 +230,11 @@ resolve these cross-cutting questions in the platform contract with examples.
    and input method. Specify unknown-value round trips and matching with less
    specific HealthKit types. A timer may receive a transcribed distance after
    completion, while a partial GPS measurement must stay distinguishable.
+   For [C2](work/2026-12-28-training-delivery/C2.md), clarify road cycling
+   versus the existing cycling search alias, assisted rides, Nordic walking
+   and rucking. Define stable identity and import matching before these
+   appear as separate records. Confirm per-sport grants and rollback
+   independently of timer access. No new keys are active in the pilot.
 3. Please reconcile the draft's integer effort with workout RPE in half steps
    and define notes on imported workouts. Cover a late watch record in both
    orders, an explicit separate decision, a new primary, conflicting notes and

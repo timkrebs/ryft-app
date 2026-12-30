@@ -36756,6 +36756,40 @@
         }
       }
     },
+    "recording_average_pace" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ø Tempo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Average pace"
+          }
+        }
+      }
+    },
+    "recording_average_speed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ø Geschwindigkeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Average speed"
+          }
+        }
+      }
+    },
     "recording_checkpoint_failed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -37364,6 +37398,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recording interrupted"
+          }
+        }
+      }
+    },
+    "recording_reduced_accuracy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Genauer Standort“ ist aus. Die Zeit läuft ohne GPS weiter."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precise Location is off. The timer continues without GPS."
           }
         }
       }

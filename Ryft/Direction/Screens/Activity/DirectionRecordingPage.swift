@@ -297,7 +297,7 @@ private struct DirectionRecordingFinish: View {
                 }
                 if let result {
                     TrainingTimerScene(input: input, seconds: result.seconds, paused: true, review: true)
-                    DirectionRecordingStats(reading: result, summary: true)
+                    DirectionRecordingStats(reading: result, summary: true, usesSpeed: input.usesSpeed)
                 }
                 if let distance, review.endedAt == nil || distance.metres != nil {
                     DirectionTreadmillField(text: $treadmillText, reading: distance, readOnly: review.endedAt != nil)

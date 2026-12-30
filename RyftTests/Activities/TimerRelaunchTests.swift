@@ -53,6 +53,7 @@ struct TimerRelaunchTests {
                 #expect(activities.interruptedRecording(owner: "timer-test", grant: "test") == nil)
             }
         }
+        try verifyWalkingAndDiscard(folder: folder, id: key, preparing: phase == "prepare")
         try #require(CLLocationManager().authorizationStatus == authorization)
         if phase == "prepare" {
             print("TIMER_CHECKPOINTS_COMMITTED")
@@ -62,6 +63,42 @@ struct TimerRelaunchTests {
             }
         } else {
             print("TIMER_RECOVERY_VERIFIED")
+        }
+    }
+
+    /// The finished walk and the interrupted timer must not overwrite one another across process death.
+    private func verifyWalkingAndDiscard(folder: URL, id: UUID, preparing: Bool) throws {
+        let clock = TestClock()
+        let store = TrainStore(url: folder.appendingPathComponent("walking.store"))
+        try #require(store.isDurable)
+        let activities = ActivityStore(store: store, clock: clock, account: { "timer-test" })
+        let start = clock.now().addingTimeInterval(-3600)
+        let end = start.addingTimeInterval(120)
+        var pipeline = TrackPipeline(configuration: .liveGPS(Sport.walking.trackProfile))
+        pipeline.start(at: start)
+        let fixes = SyntheticTrack.fixes([.init(seconds: 120, speed: 1.6)], start: start)
+        _ = SyntheticTrack.run(&pipeline, fixes)
+        _ = pipeline.finish(at: end)
+        let result = pipeline.snapshot(at: end)
+        try #require(result.distanceM > 0 && !result.partialGPS)
+        if preparing {
+            let row = activities.saveRecording(id: id, owner: "timer-test", sport: .walking, startedAt: start,
+                                               endedAt: end, snapshot: result, gps: true)
+            try #require(row?.distanceM == result.distanceM)
+            let recorder = ActivityRouteRecorder()
+            recorder.start(.yoga, gps: false, at: end)
+            recorder.pause(at: end.addingTimeInterval(90))
+            let draft = try #require(recorder.checkpoint(id: UUID(), grant: "test", at: end.addingTimeInterval(120)))
+            try #require(activities.checkpointRecording(draft, owner: "timer-test", replacing: nil))
+        } else {
+            let draft = try #require(activities.interruptedRecording(owner: "timer-test", grant: "test"))
+            try #require(draft.paused && draft.sport == .yoga && draft.id != id)
+            try #require(activities.discardRecording(draft, owner: "timer-test"))
+            #expect(activities.interruptedRecording(owner: "timer-test", grant: "test") == nil)
+            try #require(activities.allSnapshots().count == 1)
+            let row = try #require(activities.snapshot(id: id))
+            #expect(row.sport == .walking && row.movingSec == 120 && row.distanceM == result.distanceM)
+            #expect(!row.partialGPS && row.localRevision == 1 && row.ascentM == nil)
         }
     }
 }

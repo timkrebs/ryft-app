@@ -71,6 +71,35 @@ struct DirectionLiveRecordingTests {
         }
     }
 
+    @Test func profileRehearsalIsSingleSportExplicitAndMemoryOnly() async throws {
+        let rig = try await ready(recording: true)
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        flags.overrides[.activitiesGPSWalking] = true
+        flags.overrides[.activitiesGPSRunning] = true
+        let gps = ["-RyftGPSPreview", "1"]
+        let key = "-RyftGPSProfile"
+        for sport in [Sport.cycling, .mountainBiking, .gravel, .trailRunning, .hiking] {
+            let profile = [key, sport.rawValue]
+            let pilot = try #require(access(rig, arguments: gps + profile))
+            #expect(pilot.gpsSports == [.walking, .running] && !pilot.permitsGPS(sport))
+            let owner = try #require(access(rig, arguments: preview + gps + profile))
+            #expect(owner.preview && owner.gpsSports == [sport] && !owner.permitsGPS(.walking))
+            let session = try #require(DirectionLiveRecording(sport: sport, access: owner))
+            let end = session.now
+            session.recorder.start(sport, gps: true, at: end.addingTimeInterval(-120))
+            #expect(session.recorder.startedAt != nil && session.recorder.locationState == .unavailable)
+            session.recorder.finish(at: end)
+            let result = try #require(session.recorder.snapshot(at: end))
+            #expect(session.save(endedAt: end, snapshot: result, gps: false))
+            session.close()
+        }
+        #expect(rig.env.activities.allSnapshots().isEmpty && rig.env.activities.unconfirmed().isEmpty)
+        for args in [[key], [key, "cycling"], gps + [key], gps + [key, "cycling", key, "hiking"],
+                     gps + [key, "skiing"], gps + [key, "indoor_cycling"], gps + [key, "unknown"]] {
+            #expect(access(rig, arguments: preview + args)?.gpsSports.isEmpty == true)
+        }
+    }
+
     @Test func pilotAccessRechecksTheSportOnTapAndStopsMinimizedGPSOnRollback() async throws {
         let rig = try await ready(recording: true)
         let flags = try #require(rig.env.flags as? StaticFlags)
@@ -210,6 +239,62 @@ struct DirectionLiveRecordingTests {
         #expect(pending[0].movingSec == last.timeIntervalSince(start))
         #expect(access.interrupted == nil && !restored.discard())
         restored.close()
+    }
+
+    /// B-01. Run alone with a synthetic account. No clock advances or automatic location requests.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["RYFT_REALTIME_YOGA"] == "1"), .timeLimit(.minutes(22)))
+    func realTimeYogaAcrossMinimizationAndPause() async throws {
+        let rig = try await ready(recording: true)
+        let owner = try #require(access(rig, arguments: []))
+        let session = try #require(DirectionLiveRecording(sport: .yoga, access: owner))
+        defer { session.close() }
+        let presentation = DirectionActivityPresentation()
+        presentation.present(session, train: rig.train)
+        let clock = SystemClock()
+        let recorder = session.recorder
+        #if !targetEnvironment(simulator)
+        let lock = Task { @MainActor in
+            for await _ in NotificationCenter.default.notifications(named: UIApplication.protectedDataWillBecomeUnavailableNotification) {
+                guard !Task.isCancelled else { return false }
+                return true
+            }
+            return false
+        }
+        defer { lock.cancel() }
+        await Task.yield()
+        #endif
+        let start = clock.now()
+        recorder.start(.yoga, gps: false, at: start)
+        try #require(presentation.minimize(session))
+        try #require(!presentation.minimize(session) && presentation.minimized === session)
+        print("YOGA_MINIMIZED")
+        try await clock.sleep(for: .seconds(600))
+        let pill = try #require(presentation.pill(locale: .current, now: clock.now))
+        pill.resume()
+        try #require(presentation.recording === session && presentation.minimized == nil)
+        let pause = clock.now()
+        recorder.pause(at: pause)
+        try #require(recorder.paused && recorder.locationState == .off)
+        print("YOGA_PAUSED")
+        try await clock.sleep(for: .seconds(180))
+        let resume = clock.now()
+        try #require(recorder.snapshot(at: resume)?.movingSec == pause.timeIntervalSince(start))
+        recorder.resume(at: resume)
+        print("YOGA_RESUMED")
+        try await clock.sleep(for: .seconds(300))
+        let end = clock.now()
+        recorder.finish(at: end)
+        let final = try #require(recorder.snapshot(at: end))
+        #expect(final.state == .finished && final.gps == .off && final.distanceM == 0 && recorder.route.isEmpty)
+        #expect(abs(final.movingSec - 900) < 3 && abs(final.elapsedSec - 1080) < 3)
+        #expect(abs(final.elapsedSec - final.movingSec - 180) < 1)
+        #expect(presentation.pill(locale: .current) == nil)
+        #if !targetEnvironment(simulator)
+        lock.cancel()
+        let locked = await lock.value
+        #expect(locked && UIApplication.shared.isProtectedDataAvailable && UIApplication.shared.applicationState == .active)
+        #endif
+        print("YOGA_FINISHED active=\(Int(final.movingSec)) elapsed=\(Int(final.elapsedSec))")
     }
 
     @Test func resumedYogaExcludesTheGapAndCanBeDiscarded() async throws {
