@@ -1,8 +1,43 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import Ryft
 
 struct DirectionScanTests {
+    private final class SessionProbe: Sendable {
+        let events = Mutex<[String]>([])
+        func start() { events.withLock { $0.append("start") } }
+        func stop() { events.withLock { $0.append("stop") } }
+    }
+
+    @Test func closingWhileStartIsQueuedNeverRunsTheSession() {
+        let queue = DispatchQueue(label: "test.scan.queued")
+        let lifetime = DirectionScanLifetime()
+        let probe = SessionProbe()
+        queue.suspend()
+        lifetime.start(on: queue, run: { probe.start() }, stopIfRunning: { probe.stop() })
+        lifetime.stop()
+        queue.resume()
+        queue.sync {}
+        #expect(probe.events.withLock { $0.isEmpty })
+    }
+
+    @Test func activePreviewStartsOnceAndClosingDuringStartStopsImmediately() {
+        for closeDuringStart in [false, true] {
+            let queue = DispatchQueue(label: "test.scan.running")
+            let lifetime = DirectionScanLifetime()
+            let probe = SessionProbe()
+            lifetime.start(on: queue, run: {
+                probe.start()
+                if closeDuringStart { lifetime.stop() }
+            }, stopIfRunning: { probe.stop() })
+            lifetime.start(on: queue, run: { probe.start() }, stopIfRunning: { probe.stop() })
+            queue.sync {}
+            let events = probe.events.withLock { $0 }
+            #expect(events == (closeDuringStart ? ["start", "stop"] : ["start"]))
+        }
+    }
+
     @Test func previewMustRenderBeforeShutterIsReady() throws {
         var state = DirectionScanReadiness()
         state.rendering(true)

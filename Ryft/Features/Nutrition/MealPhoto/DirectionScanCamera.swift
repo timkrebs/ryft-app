@@ -1,6 +1,7 @@
 @preconcurrency import AVFoundation
 import ImageIO
 import SwiftUI
+import Synchronization
 import Vision
 
 /// A callback belongs to one shutter press in one camera lifetime.
@@ -72,6 +73,30 @@ struct DirectionScanWindow: Equatable {
     }
 }
 
+/// A queued camera start can outlive its view. Cancel synchronously, including
+/// while another session is blocking the shared queue. Never lock across AV calls.
+final class DirectionScanLifetime: Sendable {
+    private enum State { case idle, started, stopped }
+    private let state = Mutex<State>(.idle)
+    var stopped: Bool { state.withLock { $0 == .stopped } }
+
+    func stop() { state.withLock { $0 = .stopped } }
+
+    func start(on queue: DispatchQueue, run: @escaping @Sendable () -> Void,
+               stopIfRunning: @escaping @Sendable () -> Void) {
+        queue.async { [self] in
+            let allowed = state.withLock { value in
+                guard value == .idle else { return false }
+                value = .started
+                return true
+            }
+            guard allowed else { return }
+            run()
+            if stopped { stopIfRunning() }
+        }
+    }
+}
+
 /// No video frames leave the preview. Only an explicit shutter action produces a still.
 /// Session mutations and the pending capture live on one serial queue, including across mode switches.
 final class DirectionScanCamera: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Sendable {
@@ -81,8 +106,7 @@ final class DirectionScanCamera: NSObject, AVCapturePhotoCaptureDelegate, @unche
     private typealias Completion = @MainActor @Sendable (DirectionScanResult) -> Void
     private var pending: (id: Int64, window: DirectionScanWindow, completion: Completion)?
 
-    private var stopped = false
-    private var started = false
+    private let lifetime = DirectionScanLifetime()
 
     // Construct the AV objects and discover the rear camera off the main actor.
     // Configure before binding the preview, then start only once the layer is attached.
@@ -114,24 +138,29 @@ final class DirectionScanCamera: NSObject, AVCapturePhotoCaptureDelegate, @unche
     }
 
     func start() {
-        Self.queue.async { [self] in
-            guard !stopped, !started else { return }
-            started = true
+        lifetime.start(on: Self.queue, run: { [self] in
             session.startRunning()
-        }
+        }, stopIfRunning: { [self] in
+            stopIfRunning()
+        })
+    }
+
+    private func stopIfRunning() {
+        if session.isRunning { session.stopRunning() }
     }
 
     func stop() {
+        lifetime.stop()
         Self.queue.async { [self] in
-            stopped = true
             pending = nil
-            if session.isRunning { session.stopRunning() }
+            stopIfRunning()
         }
     }
 
     func capture(window: DirectionScanWindow, angle: CGFloat,
                  completion: @escaping @MainActor @Sendable (DirectionScanResult) -> Void) {
         Self.queue.async { [self] in
+            guard !lifetime.stopped else { return }
             guard pending == nil, session.isRunning, let connection = output.connection(with: .video),
                   connection.isActive, connection.isVideoRotationAngleSupported(angle) else {
                 Task { @MainActor in completion(.unreadable) }
@@ -140,6 +169,7 @@ final class DirectionScanCamera: NSObject, AVCapturePhotoCaptureDelegate, @unche
             connection.videoRotationAngle = angle
             let settings = AVCapturePhotoSettings()
             if window.barcode { settings.photoQualityPrioritization = .speed }
+            guard !lifetime.stopped else { return }
             pending = (settings.uniqueID, window, completion)
             output.capturePhoto(with: settings, delegate: self)
         }
@@ -155,7 +185,7 @@ final class DirectionScanCamera: NSObject, AVCapturePhotoCaptureDelegate, @unche
 
     private func finish(_ id: Int64, data: Data?) {
         Self.queue.async { [self] in
-            guard let job = pending, job.id == id else { return }
+            guard !lifetime.stopped, let job = pending, job.id == id else { return }
             pending = nil
             if !job.window.barcode { session.stopRunning() }
             DispatchQueue.global(qos: .userInitiated).async {
@@ -213,8 +243,10 @@ struct DirectionScanPreview: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ uiView: Surface, coordinator: ()) {
+        uiView.observation?.invalidate()
         uiView.observation = nil
         uiView.onAngle = nil
+        uiView.preview?.session = nil
     }
 
     func updateUIView(_ uiView: Surface, context: Context) { uiView.setNeedsLayout() }
