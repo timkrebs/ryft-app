@@ -17,9 +17,9 @@ struct DirectionLiveFuelEditor: View {
                                 mealType: NutritionMealType(rawValue: slot.rawValue), startsWithScan: scan || barcode,
                                 startsWithManual: manual,
                                 onBack: close, finished: saved)
-                .environment(\.directionDiary, true)
                 .toolbar(.hidden, for: .navigationBar)
         }
+        .environment(\.directionDiary, true)
         .interactiveDismissDisabled()
         .directionPresented()
     }
@@ -41,6 +41,7 @@ struct FuelEditorPage<Content: View>: View {
                 .padding(.horizontal, 54).frame(maxWidth: .infinity, minHeight: 56)
                 .overlay(alignment: .leading) {
                     DirectionCircleButton(.left, label: "back", backdrop: DirectionColor.cloud, action: back)
+                        .accessibilityIdentifier("subpage.back")
                 }
                 .padding(.horizontal, 14)
             ScrollView {
@@ -81,12 +82,30 @@ enum FuelMeasure {
 
 struct FuelServingTotals: View {
     let values: [NutritionNutrient: Double]
+    var showsServing = false
+    var measure: String?
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if showsServing {
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        Text("For this amount").fixedSize()
+                        Spacer()
+                        if let measure { Text(verbatim: measure).fixedSize() }
+                    }
+                    VStack(alignment: .leading) {
+                        Text("For this amount")
+                        if let measure { Text(verbatim: measure) }
+                    }
+                }
+                .directionText(.bodyMStrong).foregroundStyle(DirectionColor.scoreSecondary)
+            }
             Text(amount(.energy)).directionText(.scoreM)
+                .accessibilityValue(values[.energy] == nil ? Text("Unknown") : Text(""))
+                .minimumScaleFactor(0.75)
             let layout = size >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .top))
             layout {
                 macro(.protein, tint: DirectionColor.volt)
@@ -104,6 +123,7 @@ struct FuelServingTotals: View {
             let title: LocalizedStringKey = nutrient == .protein ? "fuel_home_protein" : nutrient == .carbs ? "fuel_home_carbs" : "fuel_home_fat"
             Text(title, tableName: "Direction").directionText(.caption)
             Text(amount(nutrient)).directionText(.bodyMStrong).foregroundStyle(tint)
+                .accessibilityValue(values[nutrient] == nil ? Text("Unknown") : Text(""))
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
