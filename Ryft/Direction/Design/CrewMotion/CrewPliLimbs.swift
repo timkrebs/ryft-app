@@ -8,8 +8,7 @@ extension CrewPli {
 
     func palm(_ x: Double, _ y: Double, _ rotation: Double, _ side: Double) {
         c.at(x, y, rotation, side, 1) {
-            c.p("M-7 3Q-10 -3 -5 -7Q-2 -10 1 -8Q7 -9 8 -4Q12 1 6 6Q1 10 -4 7Z", w, k, 2.7)
-            c.p("M5 -4Q1 -6 -1 -3Q-3 0 1 1L4 0M-4 -5L-3 -7", nil, k, 1.9)
+            c.glove(cuff: false)
         }
     }
 
@@ -32,11 +31,7 @@ extension CrewPli {
                 c.p("M-6 -4L7 -7M-6 1L8 -2M-5 6L7 3M-4 11L6 8", nil, k, 1.6)
                 return
             }
-            c.p("M-9 -4Q-9 -9 -6 -9Q0 -4 5 -10Q9 -12 12 -7L19 -3Q24 0 22 7Q16 10 -8 9Q-14 8 -9 -4Z", w, k, 2.8)
-            c.p("M-10 3Q-1 5 22 2M8 -8L5 -5M13 -6L10 -3", nil, k, 1.85)
-            if q > 1 { c.p("M-7 -2L-3 1L1 -2", nil, l, 3) }
-            if q > 2 { c.p("M-7 6H14", nil, k, 1.45) }
-            if q == 4 { c.p("M4 0L7 -3H10L7 0ZM10 0L13 -3H16L13 0Z", l, nil) }
+            c.sneaker(stage: q)
         }
     }
 
@@ -131,13 +126,6 @@ extension CrewPli {
             y += 4 * sip - 3 * toast
             ex = -41
             ey = 29 + 7 * sip
-        } else if idle {
-            let base = max(cheer, q == 4 && d > 0 ? 1.0 : q == 2 ? 0.25 : 0)
-            let raise = base + (1 - base) * (d > 0 ? frame.attention.hand : 0)
-            x = d * (43 + 6 * raise) + (d > 0 ? frame.attention.wave : 0)
-            y = dy + 18 - 44 * raise
-            ey = dy + 18 - 19 * raise
-            ex = d * 48
         }
         limb(a, (x, y), ex, ey)
         if q == 3 && !write {

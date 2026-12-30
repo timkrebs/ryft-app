@@ -32,8 +32,8 @@ struct CrewEnsemble {
     var sleep: Bool { scene == 5 }
     var rest: Bool { review || sleep }
     var run: Bool { (zip && (moving || training)) || (loop && moving) }
-    var fx: Double { [21, 0, 3, 6, 0, 3][id] }
-    var fy: Double { [-4, 0, -18, -7, 0, 0][id] }
+    var fx: Double { [12, 0, -2, 3, 0, 1][id] }
+    var fy: Double { [-1, 0, -17, -4, 0, 0][id] }
     var width: Double { (q == 0 ? 0.79 : 1) * [29.0, 0, 45, 38, 39, 31][id] }
     var scale: Double { [0.75, 0.85, 0.88, 0.89, 0.91][q] * (zip ? 0.91 : 1) * (rest ? 0.87 : 1) }
 
@@ -76,12 +76,6 @@ struct CrewEnsemble {
         curl = frame.kind == .bloc && training ? pow(0.5 - 0.5 * cos(3 * theta + 0.28 * sin(3 * theta)), 1.22) : 0
         breathIn = 0.5 - 0.5 * cos(theta)
         compose()
-        let response = frame.attention
-        dx += response.shift
-        dy -= response.lift
-        r += response.turn
-        kx += response.compression
-        ky -= response.compression
     }
 
     static func ease(_ x: Double) -> Double { 0.5 - 0.5 * cos(.pi * min(1, max(0, x))) }

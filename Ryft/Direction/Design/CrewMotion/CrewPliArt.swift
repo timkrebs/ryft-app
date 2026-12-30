@@ -1,19 +1,6 @@
 import SwiftUI
 
 extension CrewPli {
-    private static let outlines = [
-        "M-32 8C-32 -11 -3 -20 -6 -31C-8 -39 -16 -37 -14 -31C-10 -34 -7 -28 -12 -26"
-            + "C-22 -23 -25 -42 -11 -43C5 -45 32 -13 32 9C32 29 15 37 0 37C-20 37 -32 26 -32 8Z",
-        "M-36 8C-36 -9 -7 -23 -7 -37C-7 -47 -20 -47 -20 -39C-14 -44 -10 -35 -17 -33"
-            + "C-31 -30 -31 -53 -15 -53C5 -53 37 -11 37 9C37 27 19 37 0 37C-22 37 -36 24 -36 8Z",
-        "M-36 7C-35 -13 -8 -29 -9 -40C-10 -49 -22 -47 -21 -40C-14 -45 -12 -35 -19 -34"
-            + "C-33 -33 -30 -55 -13 -55C7 -55 37 -13 37 8C37 26 19 37 0 37C-21 37 -36 25 -36 7Z",
-        "M-39 9C-34 -8 -9 -18 -8 -33C-7 -46 -24 -48 -25 -37C-19 -43 -11 -34 -19 -30"
-            + "C-31 -24 -43 -47 -24 -54C3 -65 37 -30 38 6C39 28 20 37 0 37C-20 37 -35 24 -31 5Z",
-        "M-36 7C-36 -14 -12 -18 -6 -34C0 -51 -22 -55 -26 -44C-19 -50 -11 -39 -20 -36C-35 -31 -44 -53 -24 -60"
-            + "C-2 -68 29 -49 34 -20Q19 -38 12 -37C26 -26 39 -8 38 8C37 27 17 36 0 36C-21 36 -36 25 -36 7Z",
-    ]
-
     func draw() {
         c.at(0, 58 * (1 - size), 0, size) {
             backdrop()
@@ -105,28 +92,18 @@ extension CrewPli {
         c.at(x, y, 0, size) { c.p("M0 -6Q0 -1 5 0Q0 1 0 6Q-1 1 -5 0Q-1 -1 0 -6Z", l, k, 1.6) }
     }
 
-    func drawTorso(showFace: Bool = true) {
+    func drawTorso(showFace: Bool = true, yaw: Double = 0, pitch: Double = 0) {
         if q == 4 && !resting && !write { scarf() }
-        let outline = Self.outlines[q]
-        c.p(outline, w, k, 3.1)
-        if q >= 2 {
-            c.save()
-            c.clip(outline)
-            c.at(0, -2.8 * tug, -0.048 * tug) {
-                c.p("M-50 -9Q-3 -26 48 -10L48 -22Q-3 -38 -50 -20Z", q == 2 ? l : k, k, 2.45)
-                c.mark(11, -22, 0.09, 0.66, q == 2 ? w : l)
-            }
-            c.restore()
-            c.p(outline, nil, k, 3.1)
+        c.at(0, 0, 0, 1, 0.92) {
+            CrewPortrait(c: c, frame: frame, time: clock, yaw: yaw, pitch: pitch, tug: tug).draw()
         }
         if q >= 3 && !resting && !write {
             splash(-42, -33 + calm * 2, 0.68, 0.71)
             if q == 4 { splash(-47, -17 + sin(angle * 2 + 0.6) * 2, 0.9, 0.51) }
         }
-        c.mark(-15, 19, -0.06, q == 0 ? 0.74 : 0.95)
         guard showFace else { return }
-        let x = 8 - 6 * gaze + 2 * think + frame.attention.eyeX
-        let y = 1 + 3 * look - 4 * think - 1.6 * gaze + nod + frame.attention.eyeY
+        let x = 3 - 6 * gaze + 2 * think
+        let y = 1 + 3 * look - 4 * think - 1.6 * gaze + nod
         c.at(x, y, 0) { face() }
     }
 

@@ -24,6 +24,7 @@ struct TodayPanorama: View {
     @State private var onScreen = false
     @State private var start = Date.now
     @State private var reaction: Date?
+    @State private var showingCrew = false
     private var motion = DirectionLoadingMotion()
 
     private func period(_ hour: Int) -> (String, CompanionPose) {
@@ -65,15 +66,15 @@ struct TodayPanorama: View {
     }
 
     @ViewBuilder private var briefing: some View {
-        let paused = motion.paused || !visible || !onScreen
+        let paused = motion.paused || !visible || !onScreen || showingCrew
         let now = header?.now() ?? Date.now
         let (key, pose) = period(calendar.component(.hour, from: now))
         #if DEBUG
         let character: CompanionKind? = journey == nil ? .pli : journey?.illustrated
-        let level = journey?.level ?? 1
+        let level = journey?.level ?? CrewFrame.signatureLevel
         #else
         let character: CompanionKind? = .pli
-        let level = 1
+        let level = CrewFrame.signatureLevel
         #endif
         let stacked = type.isAccessibilitySize
         let greeting = DirectionDetailFormat.text(key, locale: locale)
@@ -97,7 +98,7 @@ struct TodayPanorama: View {
             TimelineView(AnimationTimelineSchedule(minimumInterval: 1.0 / 30, paused: paused)) { tick in
                 let seconds = paused ? 2 : max(0, tick.date.timeIntervalSince(start))
                 let elapsed = reaction.map { tick.date.timeIntervalSince($0) } ?? 10
-                let cheering = !paused && elapsed < 1.5
+                let waving = !paused && elapsed * (character?.tempo ?? 1) < 2.1
                 ZStack(alignment: .bottomTrailing) {
                     GeometryReader { proxy in
                         DawnPanorama(seconds: seconds, quiet: paused)
@@ -108,8 +109,8 @@ struct TodayPanorama: View {
                     LinearGradient(colors: [DirectionColor.pure, DirectionColor.pure.opacity(0.82), DirectionColor.pure.opacity(0)],
                                    startPoint: stacked ? .top : .leading, endPoint: stacked ? .bottom : .trailing)
                     if let character {
-                        CompanionPanoramaFigure(kind: character, level: level, pose: cheering ? .celebrate : pose,
-                                                seconds: cheering ? max(0, elapsed) : seconds)
+                        CompanionPanoramaFigure(kind: character, level: level, pose: waving ? .idle : pose, seconds: seconds,
+                                                attention: waving ? .reaction(character, .greet, age: elapsed) : CrewAttention())
                             .frame(width: 160, height: 150).padding(.bottom, 4).padding(.trailing, -8)
                     }
                 }
@@ -125,8 +126,26 @@ struct TodayPanorama: View {
         .overlay(alignment: .bottomTrailing) {
             if !paused, let character {
                 Button { reaction = .now } label: {
-                    Color.clear.frame(width: 114, height: 132).contentShape(Rectangle())
+                    Color.clear.frame(width: 114, height: 122).contentShape(Rectangle())
                 }.accessibilityLabel(character == .pli ? DirectionDetailFormat.text("agenda_pli", locale: locale) : character.name)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if let character {
+                Button { showingCrew = true } label: {
+                    DirectionIconView(.sparkle, size: 17)
+                        .foregroundStyle(DirectionColor.carbon)
+                        .frame(width: 30, height: 30)
+                        .background(DirectionColor.pure.opacity(0.9), in: Circle())
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(DirectionPressStyle())
+                .accessibilityLabel(Text("lakeside_title", tableName: "Direction"))
+                .accessibilityIdentifier("crew.open")
+                .padding(3)
+                .sheet(isPresented: $showingCrew) {
+                    CrewLakeside(kind: character).directionPresented()
+                }
             }
         }
         .onScrollVisibilityChange(threshold: 0.05) { onScreen = $0 }

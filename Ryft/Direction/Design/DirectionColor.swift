@@ -30,8 +30,19 @@ enum DirectionColor {
     static let d3Ink = color(hex: 0x101114)
     static let ascentInk = color(hex: 0x101113)
     static let ascentRing = color(hex: 0x95B812)
-    static let crewInk = color(hex: 0x090A0B)
-    static let crewLime = color(hex: 0xD3FA20)
+    static let crewInk = color(hex: 0x0E0F13)
+    static let crewLime = color(hex: 0xCAF922)
+    static let crewShade = color(hex: 0xEBEFF7)
+    static let crewSole = color(hex: 0xF3F5F8)
+    static let lakeSky = [color(hex: 0xBADBFE), color(hex: 0xE4F1FF), color(hex: 0xFFF5CD)]
+    static let lakeSun = color(hex: 0xFFFADC)
+    static let lakeRidges = [
+        [color(hex: 0xA6AFE2), color(hex: 0xDDDAEF)],
+        [color(hex: 0x6F7DB7), color(hex: 0xA9B5D7)],
+        [color(hex: 0x374D79), color(hex: 0x6F81A0)],
+    ]
+    static let lakeWater = [color(hex: 0xA8D1E4), color(hex: 0xBADDE8), color(hex: 0x74B1C6)]
+    static let lakeShore = [color(hex: 0xF3EFE3), color(hex: 0xD1D9E7)]
     static let crewShadow = color(hex: 0x17171B)
 
     static let cloud = DirectionColorToken.cloud.color

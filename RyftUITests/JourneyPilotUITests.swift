@@ -43,6 +43,44 @@ final class JourneyPilotUITests: XCTestCase {
         try capture("remembered")
     }
 
+    func testTodayLakeside() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
+        app.launchArguments = ["-demoMode", "YES", "-RyftTab", "today", "-coachMarks.today.done", "YES",
+                               "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+        app.launch()
+        let close = app.buttons["direction.today.welcome.close"].firstMatch
+        if close.waitForExistence(timeout: 8) { close.tap() }
+        let open = app.buttons["crew.open"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 25))
+        try capture("today-crew")
+        open.tap()
+        let done = app.buttons["crew.done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 8))
+        try capture("lakeside")
+        for kind in ["zip", "loop", "bloc", "moa", "pip", "pli"] {
+            let item = app.buttons["crew.kind." + kind].firstMatch
+            XCTAssertTrue(item.isHittable)
+            item.tap()
+            XCTAssertTrue(item.isSelected)
+        }
+        for action in ["listen", "celebrate", "greet"] {
+            let item = app.buttons["crew.action." + action].firstMatch
+            item.tap()
+            XCTAssertTrue(item.isSelected)
+            try capture("lakeside-" + action)
+        }
+        let pause = app.buttons["crew.pause"].firstMatch
+        if pause.exists {
+            pause.tap()
+            XCTAssertEqual(pause.label, "Animation abspielen")
+            pause.tap()
+            XCTAssertEqual(pause.label, "Animation pausieren")
+        }
+        done.tap()
+        XCTAssertTrue(open.waitForExistence(timeout: 8))
+    }
+
     private func capture(_ name: String) throws {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("build/JourneyShots")

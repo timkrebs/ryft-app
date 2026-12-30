@@ -291,13 +291,43 @@ struct JourneyTests {
         }
     }
 
+    @Test(arguments: CompanionKind.allCases)
+    func inkChoreography(_ kind: CompanionKind) {
+        func sample(_ action: CrewAction, _ beat: Double) -> CrewAttention {
+            CrewAttention.reaction(kind, action, age: beat / kind.tempo)
+        }
+        let wave = sample(.greet, 0.8)
+        #expect(wave.hand == 1)
+        #expect((wave.wink > 0) == (kind == .pip))
+        #expect(wave.jump == 0)
+        #expect(sample(.listen, 0.84).nod == 1)
+        #expect(sample(.listen, 1.45).nod == 0.7)
+        #expect(sample(.listen, 2.8).nod == 0.74)
+        #expect(sample(.listen, 2.1).nod == 0)
+        #expect(sample(.celebrate, 0.16).down > 0)
+        #expect(sample(.celebrate, 0.55).jump == 0.51 * kind.leap)
+        #expect(sample(.celebrate, 0.88).jump == 0)
+        #expect(sample(.celebrate, 1.11).jump == 0.15 * kind.leap)
+        for action in CrewAction.allCases {
+            #expect(sample(action, 5) == CrewAttention())
+            #expect(sample(action, .nan) == CrewAttention())
+        }
+        var cue = CrewGreeting(kind, at: 0, x: -1, y: 1, action: .listen)
+        let before = cue.sample(at: 0.4)
+        cue.follow(CGPoint(x: 2, y: -2), at: 0.4)
+        #expect(cue.sample(at: 0.4) == before)
+        #expect(cue.sample(at: 0.47).eyeX > 0)
+        #expect(cue.sample(at: 0.47).shift < 0)
+        #expect(cue.sample(at: 0.84 / kind.tempo).nod == 1)
+    }
+
     /// The local, opt-in gallery samples the same vector rig as the hero. No simulator account data.
     @MainActor @Test func renderCompanionGreetings() throws {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("build/JourneyShots")
         let export = FileManager.default.fileExists(atPath: folder.appendingPathComponent("render-greetings").path)
         let file = folder.appendingPathComponent("RYFT-Companions.gif")
-        let count = export ? 150 : 1
+        let count = export ? 240 : 3
         let destination = export ? CGImageDestinationCreateWithURL(file as CFURL, "com.compuserve.gif" as CFString, count, nil) : nil
         if export {
             let output = try #require(destination)
@@ -305,14 +335,15 @@ struct JourneyTests {
         }
         for index in 0..<count {
             try autoreleasepool {
-                let t = Double(index) / 25
+                let t = export ? Double(index) / 25 : [0.87, 4.1, 7.57][index]
                 let renderer = ImageRenderer(content: gallery(t))
                 renderer.isOpaque = true
+                renderer.scale = export ? 1.5 : 1
                 let image = try #require(renderer.cgImage)
                 if let destination {
                     let delay = [kCGImagePropertyGIFDelayTime: 0.04]
                     CGImageDestinationAddImage(destination, image, [kCGImagePropertyGIFDictionary: delay] as CFDictionary)
-                    if index == 25 || index == 98 {
+                    if [19, 100, 189].contains(index) {
                         let still = folder.appendingPathComponent("frame-\(index).png")
                         try UIImage(cgImage: image).pngData()?.write(to: still)
                     }
@@ -332,21 +363,17 @@ struct JourneyTests {
                         let kind = kinds[index]
                         VStack(spacing: 5) {
                             Canvas { context, size in
-                                let clock = time - 0.07 * Double(index)
-                                let second = clock >= 3
-                                let age = clock - (second ? 3 : 0)
-                                let x = second ? 0.9 : -0.9
-                                let greeting = CrewGreeting(kind, at: 0, x: x, y: second ? 0.25 : -0.7)
-                                var frame = CrewFrame.sample(kind, 10, .idle, time + 0.7 * Double(index))
-                                frame.attention = greeting.sample(at: age)
-                                frame.draw(context, size: size)
-                                let amount = CrewEnsemble.envelope(age, 0, 0.08, 0.26, 0.52)
-                                let rect = CGRect(x: second ? size.width - 22 : 8, y: second ? 94 : 38, width: 14, height: 14)
-                                context.fill(Path(ellipseIn: rect), with: .color(DirectionColor.crewLime.opacity(amount)))
-                            }.frame(width: 212, height: 191)
+                                let action: CrewAction = time < 2.8 ? .greet : (time < 7 ? .listen : .celebrate)
+                                let start = action == .greet ? 0.0 : (action == .listen ? 2.8 : 7)
+                                let greeting = CrewGreeting(kind, at: start, x: action == .greet ? -0.75 : 0.55, y: -0.35, action: action)
+                                var frame = CrewFrame.sample(kind, CrewFrame.signatureLevel, .idle, time)
+                                frame.attention = greeting.sample(at: time)
+                                CrewLakeArt.draw(context, size)
+                                CrewLakeArt.portrait(context, size, frame: frame)
+                            }.frame(width: 230, height: 224).clipShape(RoundedRectangle(cornerRadius: 22))
                             Text(verbatim: kind.name).font(.system(size: 19, weight: .semibold))
                         }
-                        .frame(width: 230, height: 242)
+                        .frame(width: 230, height: 266, alignment: .top)
                         .background(DirectionColor.pure, in: RoundedRectangle(cornerRadius: 28))
                     }
                 }
