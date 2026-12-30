@@ -1,11 +1,12 @@
 # Today choices and evening ritual
 
-Branch `feat/today-daily-choices` from `07a04c7a` with #377 on main
+PR #379 · Branch `feat/today-daily-choices` with #377 and #368 on main
 
 ## Done
 - Added a daily training intention and optional evening ritual below the Today scores. Use matching final day values and the user's current sleep goal. Allow manual choices without a tracker or sleep plan.
 - Reuse the breathing exercise. Keep the latest selections local to the account, support clearing them, and preserve recording and first import priority. No new notifications, analytics, training writes or XP.
 - Checked the light Direction layouts against frame 116-494 and the ritual preview. Xcode 27.2, iPhone 17e simulator, iOS 27.3. 132 tests in 13 suites and 5 UI tests passed, including German and English fixture screens and large text. Build, make lint and make style passed.
+- Integrated main at `8e099f68` and reconciled the catalog count with #368. The combined catalog has 3,541 keys. Checked the screenshots again. Lint, 204 tests in 19 suites including Garmin measurements and Journey, and 6 UI tests passed.
 - Added the internal test checklist in `docs/work/2026-12-30-today-daily-choices/README.md`.
 
 ## Open

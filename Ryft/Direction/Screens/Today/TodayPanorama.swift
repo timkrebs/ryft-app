@@ -11,6 +11,7 @@ struct TodayPanorama: View {
     let visible: Bool
     var showDetail: (() -> Void)?
     #if DEBUG
+    @Environment(\.journeyInput) private var journey
     var focusTitle: String?
     var focusPose = CompanionPose.review
     #endif
@@ -67,6 +68,13 @@ struct TodayPanorama: View {
         let paused = motion.paused || !visible || !onScreen
         let now = header?.now() ?? Date.now
         let (key, pose) = period(calendar.component(.hour, from: now))
+        #if DEBUG
+        let character: CompanionKind? = journey == nil ? .pli : journey?.illustrated
+        let level = journey?.level ?? 1
+        #else
+        let character: CompanionKind? = .pli
+        let level = 1
+        #endif
         let stacked = type.isAccessibilitySize
         let greeting = DirectionDetailFormat.text(key, locale: locale)
         let title = name.flatMap { $0.isEmpty ? nil : greeting + ", " + $0 } ?? greeting
@@ -99,9 +107,11 @@ struct TodayPanorama: View {
                         .overlay(DirectionColor.carbon.opacity(pose == .night ? 0.45 : 0))
                     LinearGradient(colors: [DirectionColor.pure, DirectionColor.pure.opacity(0.82), DirectionColor.pure.opacity(0)],
                                    startPoint: stacked ? .top : .leading, endPoint: stacked ? .bottom : .trailing)
-                    CompanionPanoramaFigure(kind: .pli, level: 1, pose: cheering ? .celebrate : pose,
-                                            seconds: cheering ? max(0, elapsed) : seconds)
-                        .frame(width: 160, height: 150).padding(.bottom, 4).padding(.trailing, -8)
+                    if let character {
+                        CompanionPanoramaFigure(kind: character, level: level, pose: cheering ? .celebrate : pose,
+                                                seconds: cheering ? max(0, elapsed) : seconds)
+                            .frame(width: 160, height: 150).padding(.bottom, 4).padding(.trailing, -8)
+                    }
                 }
             }.allowsHitTesting(false)
         }
@@ -113,10 +123,10 @@ struct TodayPanorama: View {
         .accessibilityAction { showDetail?() }
         .accessibilityIdentifier("direction.today.briefing")
         .overlay(alignment: .bottomTrailing) {
-            if !paused {
+            if !paused, let character {
                 Button { reaction = .now } label: {
                     Color.clear.frame(width: 114, height: 132).contentShape(Rectangle())
-                }.accessibilityLabel(DirectionDetailFormat.text("agenda_pli", locale: locale))
+                }.accessibilityLabel(character == .pli ? DirectionDetailFormat.text("agenda_pli", locale: locale) : character.name)
             }
         }
         .onScrollVisibilityChange(threshold: 0.05) { onScreen = $0 }

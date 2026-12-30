@@ -11763,6 +11763,274 @@
     "wf_close": {
       "en": "Close",
       "de": "Schließen"
+    },
+    "journey_together": {
+      "en": "With %@",
+      "de": "Mit %@ unterwegs"
+    },
+    "journey_start": {
+      "en": "Your first week",
+      "de": "Deine erste Woche"
+    },
+    "journey_week": {
+      "en": "Your weekly goal",
+      "de": "Dein Wochenziel"
+    },
+    "journey_pick": {
+      "en": "How often works for you?",
+      "de": "Wie oft passt es dir?"
+    },
+    "journey_monday": {
+      "en": "Change from Monday",
+      "de": "Ab Montag ändern"
+    },
+    "journey_days": {
+      "en": "Target days · %lld",
+      "de": "Zieltage · %lld"
+    },
+    "journey_specific": {
+      "en": "Choose activities",
+      "de": "Aktivitäten festlegen"
+    },
+    "journey_slot": {
+      "en": "Goal %lld",
+      "de": "Ziel %lld"
+    },
+    "journey_move": {
+      "en": "Any activity",
+      "de": "Freie Bewegung"
+    },
+    "journey_strength": {
+      "en": "Strength",
+      "de": "Krafttraining"
+    },
+    "journey_run": {
+      "en": "Running",
+      "de": "Laufen"
+    },
+    "journey_walk": {
+      "en": "10-minute walk after lunch",
+      "de": "10 Minuten nach dem Mittagessen gehen"
+    },
+    "journey_ride": {
+      "en": "Cycling",
+      "de": "Radfahren"
+    },
+    "journey_rest": {
+      "en": "Rest",
+      "de": "Ruhetag"
+    },
+    "journey_slots_hint": {
+      "en": "Choose one goal per day. You can decide when to do each one during the week.",
+      "de": "Wähle ein Ziel pro Tag. An welchem Wochentag du es erfüllst, bleibt dir überlassen."
+    },
+    "journey_flex_hint": {
+      "en": "Any activity counts. After one active day, you can count one deliberate rest day too.",
+      "de": "Jede Bewegung zählt. Sobald du einen aktiven Tag hast, zählt auch ein bewusst gewählter Ruhetag."
+    },
+    "journey_partial": {
+      "en": "This week, only your first %1$lld goals apply. From Monday, all %2$lld count.",
+      "de": "Diese Woche zählen nur die ersten %1$lld Ziele. Ab Montag gelten alle %2$lld."
+    },
+    "journey_save": {
+      "en": "Save for Monday",
+      "de": "Für Montag speichern"
+    },
+    "journey_begin": {
+      "en": "Start my week",
+      "de": "Woche starten"
+    },
+    "journey_review": {
+      "en": "Last week",
+      "de": "Deine Vorwoche"
+    },
+    "journey_count": {
+      "en": "%1$lld of %2$lld days",
+      "de": "%1$lld von %2$lld Tagen"
+    },
+    "journey_pending": {
+      "en": "Saved locally · awaiting confirmation",
+      "de": "Lokal vorgemerkt · Bestätigung steht aus"
+    },
+    "journey_paused": {
+      "en": "Goal paused",
+      "de": "Ziel pausiert"
+    },
+    "journey_waiting": {
+      "en": "Recorded",
+      "de": "Vorgemerkt"
+    },
+    "journey_open": {
+      "en": "Open",
+      "de": "Offen"
+    },
+    "journey_closed": {
+      "en": "Unavailable",
+      "de": "Nicht verfügbar"
+    },
+    "journey_rest_hint": {
+      "en": "One rest day counts alongside an active day.",
+      "de": "Ein Ruhetag zählt zusammen mit einem aktiven Tag."
+    },
+    "journey_retained": {
+      "en": "Your goal was updated. You keep the XP you earned.",
+      "de": "Dein Wochenziel wurde aktualisiert. Deine verdienten XP bleiben erhalten."
+    },
+    "journey_undo": {
+      "en": "Undo confirmation",
+      "de": "Bestätigung zurücknehmen"
+    },
+    "journey_confirm": {
+      "en": "Confirm activity",
+      "de": "Bewegung bestätigen"
+    },
+    "journey_rest_action": {
+      "en": "Confirm rest day",
+      "de": "Ruhetag bestätigen"
+    },
+    "journey_listen": {
+      "en": "Let’s listen for a moment.",
+      "de": "Lass uns einen Moment lauschen."
+    },
+    "journey_skip_stone": {
+      "en": "Three little ripples. Did you see them?",
+      "de": "Drei kleine Kreise. Hast du sie gesehen?"
+    },
+    "journey_last_stone": {
+      "en": "Last time we tossed a pebble. Another one?",
+      "de": "Letztes Mal haben wir einen Stein geworfen. Noch einen?"
+    },
+    "journey_last_waves": {
+      "en": "Last time we listened to the waves. Shall we stay a while?",
+      "de": "Letztes Mal haben wir den Wellen gelauscht. Bleiben wir kurz hier?"
+    },
+    "journey_invite": {
+      "en": "A little time for us. What would you like to do?",
+      "de": "Ein Moment für uns. Worauf hast du Lust?"
+    },
+    "journey_lake": {
+      "en": "At the lake",
+      "de": "Am Seeufer"
+    },
+    "journey_repeat": {
+      "en": "Play again",
+      "de": "Noch einmal ansehen"
+    },
+    "journey_stone": {
+      "en": "Toss a pebble",
+      "de": "Stein werfen"
+    },
+    "journey_waves": {
+      "en": "Listen to the waves",
+      "de": "Wellen lauschen"
+    },
+    "journey_demo": {
+      "en": "Demo · only on this device",
+      "de": "Demo · nur auf diesem Gerät"
+    },
+    "journey_close": {
+      "en": "Done",
+      "de": "Fertig"
+    },
+    "journey_error": {
+      "en": "Couldn’t save changes. Please try again.",
+      "de": "Die Änderung konnte nicht gespeichert werden. Versuch es erneut."
+    },
+    "journey_retry": {
+      "en": "Try again",
+      "de": "Erneut versuchen"
+    },
+    "journey_rejected": {
+      "en": "The week has closed or the day has changed. Check the current progress.",
+      "de": "Die Woche ist abgeschlossen oder der Tag wurde geändert. Prüfe deinen aktuellen Stand."
+    },
+    "journey_ok": {
+      "en": "Got it",
+      "de": "Verstanden"
+    },
+    "journey_hello": {
+      "en": "We start at level 1. Your weekly goals help us grow. You can switch companions anytime.",
+      "de": "Wir starten auf Level 1. Mit deinen Wochenzielen wachsen wir gemeinsam. Du kannst jederzeit wechseln."
+    },
+    "journey_choose": {
+      "en": "Choose a companion",
+      "de": "Begleiter wählen"
+    },
+    "journey_solo": {
+      "en": "Start without a companion",
+      "de": "Ohne Begleiter planen"
+    },
+    "journey_resume": {
+      "en": "Resume goal",
+      "de": "Ziel fortsetzen"
+    },
+    "journey_max": {
+      "en": "Your journey continues at level 30.",
+      "de": "Auch mit Level 30 geht eure Reise weiter."
+    },
+    "journey_xp": {
+      "en": "A full week earns 75 XP. Every goal day earns a share.",
+      "de": "Eine volle Woche bringt 75 XP. Jeder Zieltag zählt anteilig."
+    },
+    "journey_scheduled": {
+      "en": "Planned for Monday",
+      "de": "Ab Montag geplant"
+    },
+    "journey_pause": {
+      "en": "Pause goal",
+      "de": "Ziel pausieren"
+    },
+    "journey_illustrated": {
+      "en": "With companion",
+      "de": "Mit Figur"
+    },
+    "journey_textOnly": {
+      "en": "Text only",
+      "de": "Nur Text"
+    },
+    "journey_off": {
+      "en": "Off",
+      "de": "Aus"
+    },
+    "journey_mode": {
+      "en": "Companion",
+      "de": "Begleiter"
+    },
+    "journey_modes": {
+      "en": "Text mode earns XP. Off pauses XP without catching up later. Your goal stays active.",
+      "de": "Im Textmodus sammelst du XP. „Aus“ pausiert XP ohne Nachzahlung. Dein Wochenziel bleibt aktiv."
+    },
+    "journey_offline": {
+      "en": "Simulate offline",
+      "de": "Offline simulieren"
+    },
+    "journey_lost": {
+      "en": "Drop the next confirmation",
+      "de": "Nächste Antwort verlieren"
+    },
+    "journey_tomorrow": {
+      "en": "Simulate next day",
+      "de": "Nächsten Tag simulieren"
+    },
+    "journey_simulation": {
+      "en": "Demo controls",
+      "de": "Demo steuern"
+    },
+    "journey_teaser": {
+      "en": "Set your own pace with Pli.",
+      "de": "Finde mit Pli deinen Rhythmus."
+    },
+    "journey_habit_waves": {
+      "en": "Pli likes listening to the waves with you.",
+      "de": "Pli lauscht mit dir gern den Wellen."
+    },
+    "journey_habit_stone": {
+      "en": "Pli saved a pebble for you.",
+      "de": "Pli hat einen Kiesel für dich aufgehoben."
+    },
+    "journey_rest_limit": {
+      "en": "Plan up to one rest day per week.",
+      "de": "Plane höchstens einen Ruhetag pro Woche ein."
     }
   }
 }

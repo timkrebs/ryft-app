@@ -12,6 +12,7 @@ private struct DirectionFocusPress: ButtonStyle {
 /// The scroll content of 116:494 and its state variants. The shell owns the scroll view so tabs keep their positions.
 struct DirectionToday: View {
     #if DEBUG
+    @Environment(\.journeyInput) private var journey
     @Environment(\.companionSample) private var companion
     @Environment(\.companionDay) private var companionDay
     #endif
@@ -135,6 +136,9 @@ struct DirectionToday: View {
                 Group {
                     sleep
                     if states != nil || data.focus != nil { focus }
+                    #if DEBUG
+                    if let journey { JourneyToday(input: journey) }
+                    #endif
                     TodaySummaryCards()
                     if showsEffort {
                         DirectionScoreSource(route: .effort) { activate in

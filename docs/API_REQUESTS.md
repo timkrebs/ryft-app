@@ -3,6 +3,46 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Companion journey · first week and Pli at the lake (open, 2026-12-30)
+
+These decisions replace conflicting W1–W3, C1–C3 and focus-v1 examples below.
+Checked [platform main](https://github.com/timkrebs/ryft-platform/blob/2d7e786c9eb7822e72e421b5e521e7f372aa7c68/docs/API.md).
+[Preference draft #480](https://github.com/timkrebs/ryft-platform/pull/480)
+alone cannot enable this flow. Please provide examples in API.md before iOS
+adds transport models. The app simulation never supplies live account data.
+
+1. Distinguish anonymous discovery permission from the authenticated pilot.
+   Prove new-account creation and consent before consuming a transient choice
+   once. Existing selection wins. Specify conflict, deletion, withdrawal, export,
+   configuration outage and independent permissions for goals, companion,
+   progression and private visits. Weeks work without a watch or a character.
+2. Return activation date, fixed IANA zone, Monday boundaries, allowed local
+   dates, current and previous weeks, pending next plan and revision. First
+   activation starts immediately, later edits start next Monday. Confirm a
+   shortened first target, late edits through the following Sunday, pause and
+   resume semantics. A review does not change a pending plan or grant XP.
+3. Accept idempotent confirmations and corrections with original week and day,
+   stable operation identity and explicit replay/conflict/closed outcomes.
+   A manual confirmation is independent of workout upload. Reconcile imports
+   by logical activity after source resolution. Match at most one task per day
+   maximizing fulfilled tasks, with deterministic ties. Flexible rest counts
+   once alongside activity, specific rest only as requested. Never infer rest
+   or a named walk from a gap or steps. Preserve other evidence after undo.
+4. Keep current credit and the highest paid share separate per account/week.
+   Pay only positive differences up to 75 XP per week and 3,000 overall,
+   retaining exact fractions. Corrections never revoke awards. Text earns,
+   explicit off suspends without backpay, switching preserves account progress.
+   Confirm event-time eligibility, the 30 thresholds, exact bounds, earned
+   backgrounds and once-only coalesced ascent delivery across devices.
+5. For Pli at the lake, bind the character, place, version and choice to
+   the visit. Replay once, keep the last acknowledged choice per character,
+   support individual deletion and habit reset without sync resurrection.
+   No XP, no health payload, no automated notifications.
+
+Acceptance vectors in [Abnahme.csv](work/2026-12-27-weekly-focus/Abnahme.csv).
+Return an example for a Sunday action acknowledged on Monday after a lost
+response, followed by a duplicate import and correction on another device.
+
 ## Diary and water write availability (open, 2026-12-29)
 
 Please document how the app can distinguish read access, a missing grant and a
