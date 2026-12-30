@@ -21,10 +21,10 @@ struct DirectionLiveRecordingTests {
         return folder.appendingPathComponent("Train.store")
     }
 
-    private func ready(recording: Bool = false, file: URL? = nil,
+    private func ready(recording: Bool = false, manual: Bool = false, file: URL? = nil,
                        previous: DirectionProfileTestRig? = nil) async throws -> DirectionProfileTestRig {
         let rig = DirectionProfileTestRig(flags: [.designDirection: true, .activitiesRecording: recording,
-                                                  .trainEnabled: true, .activitiesManual: false], ownTrain: true,
+                                                  .trainEnabled: true, .activitiesManual: manual], ownTrain: true,
                                           relaunching: previous, recordingStore: file.map { TrainStore(url: $0) })
         try #require(await eventually { rig.auth.isSignedIn })
         if file != nil { try #require(rig.store.isDurable) }
@@ -230,6 +230,84 @@ struct DirectionLiveRecordingTests {
         #expect(ActivityPreferences(env: rig.env).recentSports == before)
         let next = try session(rig, arguments: preview)
         #expect(next.preview && next.id != recording.id)
+    }
+
+    @Test(arguments: [true, false])
+    func treadmillTimerCanBeCorrectedAfterRelaunch(enterAtFinish: Bool) async throws {
+        let file = try recordingFile()
+        let rig = try await ready(recording: true, manual: true, file: file)
+        let access = try #require(self.access(rig, arguments: []))
+        let session = try #require(DirectionLiveRecording(sport: .indoorRunning, access: access))
+        let start = rig.clock.now()
+        session.recorder.start(.indoorRunning, gps: false, at: start)
+        rig.clock.advance(by: .seconds(600))
+        session.recorder.pause(at: rig.clock.now())
+        rig.clock.advance(by: .seconds(180))
+        session.recorder.resume(at: rig.clock.now())
+        rig.clock.advance(by: .seconds(1200))
+        let end = rig.clock.now()
+        session.recorder.finish(at: end)
+        let frozen = try #require(session.recorder.snapshot(at: end))
+        #expect(!session.save(endedAt: end, snapshot: frozen, gps: false, treadmillMetres: 0))
+        let metres: Double? = enterAtFinish ? 5000 : nil
+        for _ in 0..<2 { #expect(session.save(endedAt: end, snapshot: frozen, gps: false, treadmillMetres: metres)) }
+        session.close()
+        let next = try await ready(recording: true, manual: true, file: file, previous: rig)
+        let detail = ActivityDetailViewModel(route: .init(id: session.id, day: start), state: next.state)
+        let original = try #require(detail.local)
+        #expect(original.treadmillTimer && original.distanceM == metres && original.movingSec == 1800)
+        #expect(original.localRevision == 1 && original.start == start && original.end == end)
+        let de = Locale(identifier: "de_DE")
+        let editor = try #require(detail.editModel(locale: de))
+        let stale = try #require(detail.editModel(locale: de))
+        let live = DirectionLiveActivity(model: editor, env: next.env) {}
+        let form = try #require(live.form(locale: de))
+        #expect(form.measured != nil && form.durationMinutes == nil)
+        let distance = try #require(form.distance)
+        #expect(distance.measuredValue == nil && distance.unit == "km" && distance.treadmill)
+        distance.value.wrappedValue = "0"
+        #expect(!editor.canSave && !editor.save())
+        distance.value.wrappedValue = enterAtFinish ? "4,5" : "5"
+        #expect(editor.save())
+        #expect(!stale.save())
+        let corrected = try #require(detail.local)
+        #expect(corrected.distanceM == (enterAtFinish ? 4500 : 5000) && corrected.localRevision == 2)
+        #expect(corrected.start == start && corrected.end == end && corrected.movingSec == 1800)
+        #expect(detail.upload == .pending(.notAvailableYet))
+        let page = DirectionTrainDetail.activity(detail, locale: de)
+        let values = Dictionary(uniqueKeysWithValues: page.metrics.map { ($0.id, $0.value) })
+        #expect(values["duration"] == "30:00" && values["elapsed"] == "33:00" && values["pauses"] == "03:00")
+        #expect(values["pace"] == (enterAtFinish ? "6:40" : "6:00"))
+        let language = enterAtFinish ? "de_DE" : "en_US"
+        let locale = Locale(identifier: language)
+        try await capture(DirectionTrainDetail.activity(detail, locale: locale), name: "history", locale: locale)
+        let draft = try #require(detail.editModel(locale: locale))
+        let edit = DirectionLiveActivity(model: draft, env: next.env) {}
+        try await capture(DirectionAddActivity { edit.form(locale: locale) }, name: "edit", locale: locale)
+        let us = Locale(identifier: "en_US")
+        let untouched = try #require(detail.editModel(locale: us))
+        #expect(untouched.save() && detail.local == corrected)
+        let merged = AddActivityModel(env: next.env, editing: corrected.activity, merged: true)
+        #expect(!merged.editsTreadmill)
+        let clear = try #require(detail.editModel(locale: de))
+        clear.distanceText = ""
+        #expect(clear.save() && detail.local?.distanceM == nil && detail.local?.localRevision == 3)
+        #expect(!detail.stats(locale: de).contains { $0.id == "pace" || $0.id == "distance" })
+    }
+
+    private func capture(_ view: some View, name: String, locale: Locale) async throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("build/training-preview")
+        guard FileManager.default.fileExists(atPath: folder.path) else { return }
+        let content = view.directionPresented().environment(\.locale, locale).environment(\.directionQuietMotion, true)
+        let insets = UIEdgeInsets(top: 59, left: 0, bottom: 34, right: 0)
+        try await HostedWindow.run(width: 393, height: 852, deviceInsets: insets, content) { host in
+            try await host.settle()
+            let image = UIGraphicsImageRenderer(bounds: host.window.bounds).image { _ in
+                host.window.drawHierarchy(in: host.window.bounds, afterScreenUpdates: true)
+            }
+            try #require(image.pngData()).write(to: folder.appendingPathComponent("b3-\(name)-\(locale.identifier).png"))
+        }
     }
 
     @Test func aTimerSavedBeforePublicationStaysLocalAfterAnUpgrade() async throws {

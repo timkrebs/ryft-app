@@ -32,7 +32,7 @@ struct DirectionRecordingPageTests {
         var succeeds = true
 
         func page(_ sport: Sport, showsLiveActivity: Binding<Bool>? = nil) -> DirectionRecordingPage {
-            DirectionRecordingPage(recorder: recorder, sport: sport, showsLiveActivity: showsLiveActivity, save: { end, snapshot, gps in
+            DirectionRecordingPage(recorder: recorder, sport: sport, showsLiveActivity: showsLiveActivity, save: { end, snapshot, gps, _ in
                 self.saves.append((end, snapshot, gps))
                 return self.succeeds
             }, close: { self.closes += 1 })
@@ -224,7 +224,7 @@ struct DirectionRecordingPageTests {
         let rig = Rig()
         let current = LiveActivityChoice()
         let input = DirectionRecordingPage(recorder: rig.recorder, sport: .walking, canControl: { current.isOn },
-                                           save: { _, _, _ in true }, close: {}).input
+                                           save: { _, _, _, _ in true }, close: {}).input
         #expect(input.walking && !input.mobility)
         #expect(rig.page(.mobility).input.mobility)
         input.start(true, start)
@@ -276,7 +276,7 @@ struct DirectionRecordingPageTests {
     func timerToSavedSummary(_ language: String) async throws {
         let rig = Rig()
         let clock = DisplayClock()
-        let page = DirectionRecordingPage(recorder: rig.recorder, sport: .yoga, minimize: {}, localOnly: true, now: { clock.time }, save: { end, snapshot, gps in
+        let page = DirectionRecordingPage(recorder: rig.recorder, sport: .yoga, minimize: {}, localOnly: true, now: { clock.time }, save: { end, snapshot, gps, _ in
             rig.saves.append((end, snapshot, gps))
             return true
         }, close: { rig.closes += 1 })
@@ -321,6 +321,56 @@ struct DirectionRecordingPageTests {
         }
     }
 
+    @Test(arguments: ["de_DE", "en_US"])
+    func treadmillReviewUsesActiveMinutesAndFreezesRetry(_ language: String) async throws {
+        let rig = Rig()
+        let end = start.addingTimeInterval(1980)
+        rig.recorder.start(.indoorRunning, gps: false, at: start)
+        rig.recorder.pause(at: start.addingTimeInterval(600))
+        rig.recorder.resume(at: start.addingTimeInterval(780))
+        var saves: [Double?] = []
+        let page = DirectionRecordingPage(recorder: rig.recorder, sport: .indoorRunning, localOnly: true, now: { end }, save: { _, snapshot, gps, metres in
+            #expect(snapshot.movingSec == 1800 && !gps)
+            saves.append(metres)
+            return saves.count == 2
+        }, close: { rig.closes += 1 })
+            .directionPresented().environment(\.locale, Locale(identifier: language)).environment(\.directionQuietMotion, true)
+        let insets = UIEdgeInsets(top: 59, left: 0, bottom: 34, right: 0)
+        try await HostedWindow.run(width: 393, height: 852, deviceInsets: insets, page) { window in
+            try await tap("finish", window)
+            try await window.wait("review") { node("confirm", window, sheet: true) != nil }
+            try await capture(window, "empty-" + language)
+            let sheet = try #require(window.presentedView)
+            try await window.wait("optional reading") { self.field(sheet) != nil }
+            #expect(node("confirm", window, sheet: true)?.isEnabled == true)
+            #expect(node("treadmillPace", window, sheet: true) == nil)
+            let field = try #require(self.field(sheet))
+            field.text = "0"
+            field.sendActions(for: .editingChanged)
+            try await window.wait("zero blocked") { node("confirm", window, sheet: true)?.isEnabled == false }
+            field.text = language == "de_DE" ? "5,0" : "3.1"
+            field.sendActions(for: .editingChanged)
+            try await window.wait("valid distance") { node("confirm", window, sheet: true)?.isEnabled == true }
+            try await capture(window, "treadmill-" + language)
+            #expect(node("treadmillPace", window, sheet: true) != nil)
+            try await tap("confirm", window, sheet: true)
+            try await window.wait("retry") { node("retry", window, sheet: true) != nil }
+            #expect(self.field(sheet) == nil)
+            try await tap("retry", window, sheet: true)
+            try await window.wait("saved") { node("saved", window, sheet: true) != nil }
+            try await capture(window, "result-" + language)
+            let expected = language == "de_DE" ? 5000 : 3.1 * 1609.344
+            #expect(saves == [expected, expected] && rig.source.requests == 0)
+            try await tap("done", window, sheet: true)
+            #expect(rig.closes == 1)
+        }
+    }
+
+    private func field(_ view: UIView) -> UITextField? {
+        if let input = view as? UITextField { return input }
+        return view.subviews.lazy.compactMap { self.field($0) }.first
+    }
+
     private func capture(_ host: HostedWindow, _ name: String) async throws {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("build/training-preview")
@@ -337,6 +387,7 @@ struct DirectionRecordingPageTests {
         for event in [ActivityLocationEvent.denied, .unavailable] {
             let rig = Rig()
             let input = rig.page(.hiking).input
+            #expect(input.treadmill == nil)
             input.start(true, start)
             #expect(input.reading(start)?.signal == .requesting)
             rig.source.send?(.searching)

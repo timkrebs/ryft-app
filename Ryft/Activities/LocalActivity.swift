@@ -20,6 +20,9 @@ final class LocalActivity {
     var end: Date?
     var movingSec: Double
     var distanceM: Double?
+    /// Local provenance. Only a sensor-free treadmill timer created here can accept a transcribed distance.
+    /// Legacy, adopted and GPS rows leave this nil, regardless of later sport changes.
+    var treadmillTimer: Bool?
     var ascentM: Double?
     var descentM: Double?
     var perceivedEffort: Int?
@@ -110,7 +113,7 @@ extension LocalActivity {
                               splits: splits, localRevision: localRevision, confirmedRevision: confirmedRevision,
                               deletedAt: deletedAt, lastAttempt: lastAttempt, createdAt: createdAt,
                               updatedAt: updatedAt, unknownSport: unknownSport, sentAt: sentAt,
-                              createdWithUploadSupport: createdWithUploadSupport)
+                              treadmillTimer: treadmillTimer == true, createdWithUploadSupport: createdWithUploadSupport)
     }
 }
 
@@ -239,6 +242,8 @@ struct LocalActivitySnapshot: Identifiable, Equatable, Sendable {
     /// `LocalActivity.sentAt`: a `PUT` may have reached the platform.
     var sentAt: Date?
 
+    var treadmillTimer = false
+    var hasEnteredDistance: Bool { treadmillTimer && distanceM != nil }
     var createdWithUploadSupport: Bool?
 
     /// Never interfere with edits, retries or erasure of a row already known to the server.
@@ -309,6 +314,8 @@ struct ActivityDraft: Equatable, Sendable {
     /// 1–10.
     var perceivedEffort: Int?
     var notes: String
+    /// Only the editor of the original local timer may change or clear its distance.
+    var treadmillRevision: Int?
 
     init(sport: Sport, start: Date, end: Date, distanceM: Double? = nil, perceivedEffort: Int? = nil,
          notes: String = "") {

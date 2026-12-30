@@ -15,7 +15,7 @@ struct DirectionRecordingInput {
     let pause: (Date) -> Void
     let resume: (Date) -> Void
     let finish: (Date) -> Void
-    let save: (Date) -> Bool
+    let save: (Date, Double?) -> Bool
     let close: () -> Void
     var minimize: (() -> Void)?
     var walking = false
@@ -28,6 +28,7 @@ struct DirectionRecordingInput {
     var goal: Binding<Int?>?
     var goalRange = 1...1440
     var markLap: ((Date) -> Void)?
+    var treadmill: ((String, Locale, Double) -> DirectionTreadmillReading)?
     var preview = false
 }
 
@@ -108,14 +109,18 @@ struct DirectionRecordingReview {
     private(set) var closed = false
     private(set) var saved = false
 
-    mutating func confirm(_ input: DirectionRecordingInput, at date: Date) {
+    private(set) var treadmill: DirectionTreadmillReading?
+
+    mutating func confirm(_ input: DirectionRecordingInput, at date: Date, distance: DirectionTreadmillReading? = nil) {
         guard !closed, !saved, let start = input.startedAt() else { return }
         if endedAt == nil {
+            guard distance?.invalid != true, distance == nil || input.treadmill != nil else { return }
+            treadmill = distance
             let end = max(start, date)
             input.finish(end)
             endedAt = end
         }
-        if let endedAt { saved = input.save(endedAt) }
+        if let endedAt { saved = input.save(endedAt, treadmill?.metres) }
     }
 
     mutating func close(_ input: DirectionRecordingInput) {

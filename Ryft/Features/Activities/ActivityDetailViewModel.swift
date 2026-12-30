@@ -306,9 +306,9 @@ final class ActivityDetailViewModel {
     // MARK: actions
 
     /// The edit sheet's model; nil when it can't be edited.
-    func editModel() -> AddActivityModel? {
+    func editModel(locale: Locale = .current) -> AddActivityModel? {
         guard isEditable, let activity else { return nil }
-        return AddActivityModel(env: env, editing: activity, merged: isMerged)
+        return AddActivityModel(env: env, editing: activity, merged: isMerged, locale: locale)
     }
 
     /// Delete (after the confirmation): a tombstone until the platform confirms it, or gone at once when it never

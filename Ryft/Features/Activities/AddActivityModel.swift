@@ -30,7 +30,10 @@ final class AddActivityModel: Identifiable {
     let id = UUID()
     let mode: Mode
     let origin: ActivityOrigin
-    /// Times and distance came from a recording (or a merge): shown, not editable.
+    /// Recorded times and measured distances remain read-only. Only a marked local timer accepts manual distance.
+    private let treadmillRevision: Int?
+    private let distanceLocale: Locale
+    var editsTreadmill: Bool { treadmillRevision != nil }
     let measured: Bool
     /// A merged activity: only its effort and notes change.
     let sportLocked: Bool
@@ -56,6 +59,8 @@ final class AddActivityModel: Identifiable {
     /// the most recent sport.
     init(env: AppEnvironment, day: Date) {
         self.env = env
+        treadmillRevision = nil
+        distanceLocale = .current
         mode = .add
         origin = .manual
         measured = false
@@ -83,9 +88,17 @@ final class AddActivityModel: Identifiable {
     }
 
     /// Edit `activity`. `merged`: the platform merged it with a tracker's workout (only effort and notes).
-    init(env: AppEnvironment, editing activity: SportActivity, merged: Bool) {
+    init(env: AppEnvironment, editing activity: SportActivity, merged: Bool, locale: Locale = .current) {
         self.env = env
         mode = .edit(activity.id)
+        distanceLocale = locale
+        let local = env.activities.snapshot(id: activity.id)
+        if !merged, activity.origin == .recorded, let local, local.isSaved, !local.isTombstone,
+           local.treadmillTimer, local.distanceM == activity.distanceM {
+            treadmillRevision = local.localRevision
+        } else {
+            treadmillRevision = nil
+        }
         origin = activity.origin
         measured = activity.origin == .recorded || merged
         sportLocked = merged
@@ -93,7 +106,8 @@ final class AddActivityModel: Identifiable {
         sport = activity.sport
         start = activity.start
         end = activity.end
-        distanceText = ActivityFormat.input(fromMeters: activity.distanceM)
+        distanceText = treadmillRevision == nil ? ActivityFormat.input(fromMeters: activity.distanceM, locale: locale)
+            : ActivityFormat.treadmillInput(activity.distanceM, locale: locale)
         effort = activity.perceivedEffort
         notes = activity.notes ?? ""
     }
@@ -120,7 +134,7 @@ final class AddActivityModel: Identifiable {
         return min(limit, calendar.startOfDay(for: original.start))
     }
 
-    var showsDistance: Bool { measured ? original?.distanceM != nil : !Self.withoutDistance.contains(sport) }
+    var showsDistance: Bool { measured ? editsTreadmill || original?.distanceM != nil : !Self.withoutDistance.contains(sport) }
     /// The Strength suggestion (ui.md §3.4): adding, until "Add here anyway".
     var suggestsTrain: Bool { mode == .add && sport == .strength && !addsStrengthHere }
     /// Sports the picker offers: any; for a recorded activity only its family (the store refuses another).
@@ -131,7 +145,16 @@ final class AddActivityModel: Identifiable {
     /// The picker's "Recent" section (`ActivityPreferences`).
     var recents: [Sport] { ActivityPreferences(env: env).recentSports }
 
-    var distanceM: Double? { ActivityFormat.meters(fromInput: distanceText) }
+    var distanceM: Double? {
+        guard editsTreadmill else { return ActivityFormat.meters(fromInput: distanceText) }
+        // Opening an editor in another unit and changing a note must never round-trip the rounded display.
+        if distanceText == ActivityFormat.treadmillInput(original?.distanceM, locale: distanceLocale) { return original?.distanceM }
+        return ActivityFormat.treadmillMetres(distanceText, locale: distanceLocale)
+    }
+    var recordedActive: Double? {
+        guard origin == .recorded, let active = original?.movingSec, active >= 0, active <= duration, duration <= Self.maxDuration else { return nil }
+        return active
+    }
     var duration: TimeInterval { max(0, end.timeIntervalSince(start)) }
     nonisolated static let durationMinutes = 1...Int(maxDuration / 60)
 
@@ -158,11 +181,18 @@ final class AddActivityModel: Identifiable {
     var effortMakesStrain: Bool { Self.effortMakesStrain(for: sport) }
 
     var issues: [Issue] {
-        Self.issues(start: start, end: end, now: now, earliest: earliest, distanceText: showsDistance && !measured ? distanceText : "",
-                    notes: notes, checksTimes: !measured)
+        var result = Self.issues(start: start, end: end, now: now, earliest: earliest, distanceText: showsDistance && !measured ? distanceText : "",
+                                 notes: notes, checksTimes: !measured)
+        if editsTreadmill, !distanceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, distanceM == nil {
+            result.append(.distanceInvalid)
+        }
+        return result
     }
 
     var isTooFast: Bool {
+        if editsTreadmill {
+            return Self.isTooFast(sport: .indoorRunning, distanceM: distanceM, duration: original?.movingSec ?? 0)
+        }
         guard showsDistance, !measured else { return false }
         return Self.isTooFast(sport: sport, distanceM: distanceM, duration: duration)
     }
@@ -171,10 +201,12 @@ final class AddActivityModel: Identifiable {
     var canSave: Bool { enabled && issues.isEmpty && !isSaving && !didSave }
 
     var draft: ActivityDraft {
-        let distance = measured ? original?.distanceM : (showsDistance ? distanceM : nil)
-        return ActivityDraft(sport: sport, start: measured ? original?.start ?? start : start,
-                             end: measured ? original?.end ?? end : end, distanceM: distance,
-                             perceivedEffort: effort, notes: notes.trimmingCharacters(in: .whitespacesAndNewlines))
+        let distance = measured && !editsTreadmill ? original?.distanceM : (showsDistance ? distanceM : nil)
+        var draft = ActivityDraft(sport: sport, start: measured ? original?.start ?? start : start,
+                                  end: measured ? original?.end ?? end : end, distanceM: distance,
+                                  perceivedEffort: effort, notes: notes.trimmingCharacters(in: .whitespacesAndNewlines))
+        draft.treadmillRevision = treadmillRevision
+        return draft
     }
 
     // MARK: rules (pure)
@@ -256,6 +288,7 @@ final class AddActivityModel: Identifiable {
         case .edit(let id):
             // One of the platform's activities this iPhone has no row for becomes the account's row first.
             if env.activities.snapshot(id: id) == nil {
+                guard !editsTreadmill else { return false }
                 guard let original, env.activities.adopt(original) != nil else { return false }
             }
             guard env.activities.update(id, draft) != nil else { return false }

@@ -27,6 +27,22 @@ private struct Graph {
 @Suite("Activities: add and edit")
 @MainActor
 struct AddActivityModelTests {
+    @Test func treadmillNumbersUseLocalUnitsAndRejectPartialInput() {
+        let de = Locale(identifier: "de_DE")
+        let us = Locale(identifier: "en_US")
+        #expect(ActivityFormat.treadmillMetres("5,25", locale: de) == 5250)
+        #expect(ActivityFormat.treadmillMetres("5.25", locale: de) == 5250)
+        #expect(ActivityFormat.treadmillMetres("0,01", locale: de) == 10)
+        #expect(ActivityFormat.treadmillMetres("1000", locale: de) == 1_000_000)
+        #expect(ActivityFormat.treadmillMetres("1", locale: us) == 1609.344)
+        #expect(ActivityFormat.treadmillInput(5000, locale: us) == "3.107")
+        #expect(ActivityFormat.treadmillInput(5000.5, locale: de) == "5,001")
+        #expect(ActivityFormat.treadmillInput(nil, locale: de).isEmpty)
+        for text in ["", " ", "0", "0.001", "-5", "5 km", "4..5", "5,000.1", "1e2", "NaN", "5.0001", "1000.01"] {
+            #expect(ActivityFormat.treadmillMetres(text, locale: de) == nil)
+        }
+    }
+
     @Test func addingTodayDefaultsToTheLastHourAndSavesOnThisIPhone() throws {
         let g = Graph()
         let model = AddActivityModel(env: g.env, day: g.today)

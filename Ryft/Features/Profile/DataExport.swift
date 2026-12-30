@@ -127,12 +127,14 @@ enum DataExport {
         var recognitionCorrectionContributions: [RecognitionCorrectionContribution]? = nil
     }
 
-    /// One activity the platform hasn't confirmed, as this iPhone would send it.
+    /// One activity the platform hasn't confirmed, including its local input provenance.
     struct UnconfirmedActivity: Encodable {
         /// `pending` (saved, not uploaded yet), `refused` (the platform didn't accept it), `deleting` (deleted here,
         /// the platform not told yet), `recording` (not saved yet).
         let state: String
         let activity: SportActivity
+        /// Export metadata only. The platform activity shape has no distance provenance yet.
+        let distanceEnteredFromTreadmill: Bool?
     }
 
     /// A night the user added.
@@ -428,6 +430,7 @@ extension DataExport.UnconfirmedActivity {
             return nil
         }
         activity = row.activity
+        distanceEnteredFromTreadmill = row.hasEnteredDistance ? true : nil
     }
 }
 

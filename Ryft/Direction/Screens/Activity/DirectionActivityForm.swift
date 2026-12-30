@@ -20,6 +20,7 @@ struct DirectionActivityForm {
         let placeholder: String
         let measuredValue: String?
         let warning: Issue?
+        var treadmill = false
     }
 
     enum Strength {
@@ -55,6 +56,7 @@ struct DirectionActivityForm {
     let saving: Bool
     let save: () -> SaveResult
     let failure: String
+    var recordedActive: Double?
     var waitForMinute: (() async throws -> Void)?
 
     var suggestsTrain: Bool {

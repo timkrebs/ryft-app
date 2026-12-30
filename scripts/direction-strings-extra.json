@@ -1625,6 +1625,34 @@
       "en": "Paused time",
       "de": "Pausenzeit"
     },
+    "recording_treadmill_local": {
+      "en": "Saved on this iPhone. Workouts with a treadmill reading can’t sync yet.",
+      "de": "Auf diesem iPhone gespeichert. Trainings mit eingegebener Laufbandstrecke lassen sich noch nicht synchronisieren."
+    },
+    "recording_treadmill": {
+      "en": "Treadmill reading",
+      "de": "Laufbandanzeige"
+    },
+    "recording_treadmill_prompt": {
+      "en": "Optional · %@",
+      "de": "Optional · %@"
+    },
+    "recording_treadmill_invalid": {
+      "en": "Enter a positive distance with up to three decimal places or leave the field empty.",
+      "de": "Gib eine positive Strecke mit bis zu drei Nachkommastellen ein oder lass das Feld leer."
+    },
+    "recording_treadmill_fast": {
+      "en": "That pace is unusually fast. Check the distance and unit.",
+      "de": "Das Tempo ist ungewöhnlich hoch. Prüfe Strecke und Einheit."
+    },
+    "recording_treadmill_pace": {
+      "en": "Pace from active time",
+      "de": "Tempo aus Aktivzeit"
+    },
+    "recording_treadmill_edit": {
+      "en": "Recorded times stay fixed. You can correct or clear the distance you read from the treadmill.",
+      "de": "Die Zeiten bleiben unverändert. Du kannst die am Laufband abgelesene Strecke korrigieren oder löschen."
+    },
     "recording_measured_distance": {
       "en": "Measured distance",
       "de": "Gemessene Strecke"

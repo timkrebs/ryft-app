@@ -298,11 +298,12 @@ final class DirectionLiveRecording: Identifiable {
         store != nil && access.isCurrent()
     }
 
-    func save(endedAt: Date, snapshot: TrackSnapshot, gps: Bool) -> Bool {
+    func save(endedAt: Date, snapshot: TrackSnapshot, gps: Bool, treadmillMetres: Double? = nil) -> Bool {
         guard let store, isCurrent, recorder.sport == sport, let start = recorder.startedAt,
               snapshot.state == .finished, snapshot == recorder.snapshot(at: endedAt),
               store.saveRecording(id: id, owner: access.account, sport: sport, startedAt: start,
-                                  endedAt: endedAt, snapshot: snapshot, gps: gps && sport.hasGPS, replacing: lastSaved) != nil else { return false }
+                                  endedAt: endedAt, snapshot: snapshot, gps: gps && sport.hasGPS,
+                                  treadmillMetres: treadmillMetres, replacing: lastSaved) != nil else { return false }
         if !preview { ActivityPreferences(env: access.env).noteUsed(sport) }
         return true
     }
@@ -384,9 +385,9 @@ struct DirectionRecordingHost: View {
                                                localOnly: session.localOnly, durable: session.durable || session.preview,
                                                checkpointFailed: session.checkpointFailed,
                                                discard: session.discard, now: { session.now }, preview: session.preview,
-                                               save: { end, snapshot, gps in
+                                               save: { end, snapshot, gps, metres in
                             guard presented === session else { return false }
-                            return session.save(endedAt: end, snapshot: snapshot, gps: gps)
+                            return session.save(endedAt: end, snapshot: snapshot, gps: gps, treadmillMetres: metres)
                         }, close: close)
                     }
                 }

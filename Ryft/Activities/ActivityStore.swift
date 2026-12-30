@@ -151,17 +151,20 @@ final class ActivityStore {
     @discardableResult
     // swiftlint:disable:next function_parameter_count
     func saveRecording(id: UUID, owner: String, sport: Sport, startedAt: Date, endedAt: Date,
-                       snapshot: TrackSnapshot, gps: Bool, replacing checkpoint: RecordingCheckpoint? = nil) -> LocalActivitySnapshot? {
+                       snapshot: TrackSnapshot, gps: Bool, treadmillMetres: Double? = nil,
+                       replacing checkpoint: RecordingCheckpoint? = nil) -> LocalActivitySnapshot? {
         let savedAt = now
         let elapsed = endedAt.timeIntervalSince(startedAt)
         guard !owner.isEmpty, !isDemo(), owner == account, canFinishRecording(), snapshot.state == .finished,
               elapsed.isFinite, elapsed > 0, elapsed <= 86_400, endedAt <= savedAt,
               snapshot.elapsedSec == elapsed, snapshot.movingSec > 0, snapshot.movingSec <= elapsed else { return nil }
 
-        // A timer (including Pilates) has no distance or elevation. Pace and speed are derived
-        // from moving time and measured metres, never from the last rolling estimate.
         let measured = gps && sport.hasGPS
-        let metres = measured ? snapshot.distanceM : 0
+        let treadmill = sport == .indoorRunning && !gps && snapshot.distanceM == 0 && snapshot.gps == .off
+        if let treadmillMetres {
+            guard treadmill, AddActivityModel.distanceRange.contains(treadmillMetres) else { return nil }
+        }
+        let metres = measured ? snapshot.distanceM : (treadmillMetres ?? 0)
         let ascent = measured ? snapshot.ascentM : nil
         let descent = measured ? snapshot.descentM : nil
         guard metres.isFinite, metres >= 0,
@@ -178,6 +181,7 @@ final class ActivityStore {
             guard row.account == owner, row.parkedAt == nil, row.deletedAt == nil,
                   row.origin == .recorded, row.localRevision > 0,
                   row.sport == sport, row.start == startedAt, row.end == endedAt,
+                  treadmillMetres == nil || row.treadmillTimer == true,
                   row.movingSec == snapshot.movingSec, row.distanceM == distance, row.ascentM == ascent,
                   row.descentM == descent else { return nil }
             return row.snapshot
@@ -204,6 +208,7 @@ final class ActivityStore {
                                 localRevision: 1, createdAt: savedAt)
             context.insert(row)
         }
+        row.treadmillTimer = treadmill ? true : nil
         row.createdWithUploadSupport = uploadSupported()
         row.distanceM = distance
         row.ascentM = ascent
@@ -211,8 +216,8 @@ final class ActivityStore {
         return commitRecording() ? row.snapshot : nil
     }
 
-    /// Edit: a manual activity takes every field; a recorded one only its effort, notes and a sport of the same
-    /// family (times, distance and route came from the recording). A change bumps the revision, so it's uploaded
+    /// Manual activities take every field. Recorded activities keep measured values. An explicit treadmill
+    /// edit is tied to the revision that supplied the field. A change bumps the revision, so it's uploaded
     /// again; no change, no new revision. Nil for a tombstone, a recording in progress or another account's id.
     @discardableResult
     func update(_ id: UUID, _ draft: ActivityDraft) -> LocalActivitySnapshot? {
@@ -222,6 +227,13 @@ final class ActivityStore {
             guard row[keyPath: keyPath] != value else { return }
             row[keyPath: keyPath] = value
             changed = true
+        }
+        if let revision = draft.treadmillRevision {
+            guard row.treadmillTimer == true, row.origin == .recorded, row.localRevision == revision,
+                  row.parkedAt == nil, row.sport.family == draft.sport.family, canFinishRecording(),
+                  draft.distanceM.map(AddActivityModel.distanceRange.contains) ?? true else { return nil }
+            if context.hasChanges, !store.save() { return nil }
+            set(\.distanceM, draft.distanceM)
         }
         // A sport this build doesn't know (an adopted row) shows as Other: keeping Other keeps the platform's value.
         let keepsSport = row.unknownSport != nil && draft.sport == .other
@@ -242,6 +254,7 @@ final class ActivityStore {
         row.updatedAt = now
         // A new revision is a new request: the platform's refusal of the last one no longer applies.
         row.lastAttemptData = nil
+        if draft.treadmillRevision != nil { return commitRecording() ? row.snapshot : nil }
         return wrote(row)
     }
 

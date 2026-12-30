@@ -446,6 +446,8 @@ final class ActivityUploader {
     private func permits(_ work: Work, item: Item) -> Bool {
         guard available(item.endpoint) else { return false }
         if work.write == .erasure { return true }
+        // The current activity contract cannot distinguish treadmill input from measured metres.
+        if case .put(let row) = work, row.hasEnteredDistance { return false }
         if case .put(let row) = work, row.localOnly { return false }
         return env?.flags.newest(work.feature) == true
     }
@@ -686,6 +688,7 @@ final class ActivityUploader {
     func state(for row: LocalActivitySnapshot) -> UploadState {
         if row.localOnly && row.needsUpload { return .pending(.notAvailableYet) }
         guard row.needsUpload else { return .confirmed }
+        if !row.isTombstone, row.hasEnteredDistance { return .pending(.notAvailableYet) }
         return pending(.activity(row.id), write: row.isTombstone ? .erasure : .data, lastAttempt: row.lastAttempt)
     }
 

@@ -305,6 +305,27 @@ struct ActivityUploaderErrorTests {
 @Suite("Activity uploader: offline, contract, account")
 @MainActor
 struct ActivityUploaderScopeTests {
+    @Test func aTranscribedDistanceStaysLocalWithoutBlockingOtherWrites() async throws {
+        let h = UploadHarness()
+        let owner = try #require(h.account)
+        let end = h.clock.now()
+        let start = end.addingTimeInterval(-1800)
+        var pipeline = TrackPipeline(configuration: .indoor(Sport.indoorRunning.trackProfile, autoPause: false, pedometer: false))
+        pipeline.start(at: start)
+        _ = pipeline.finish(at: end)
+        let row = try #require(h.store.saveRecording(id: UUID(), owner: owner, sport: .indoorRunning, startedAt: start, endedAt: end,
+                                                   snapshot: pipeline.snapshot(at: end), gps: false, treadmillMetres: 5000))
+        #expect(!h.uploader.canSendBeforeLogout)
+        let other = try #require(h.save())
+        await h.uploader.flush(userInitiated: true)
+        #expect(h.platform.puts.map(\.id) == [other])
+        #expect(h.uploader.state(of: row.id) == .pending(.notAvailableYet))
+        #expect(h.store.snapshot(id: row.id)?.sentAt == nil)
+        #expect(DataExport.UnconfirmedActivity(row)?.distanceEnteredFromTreadmill == true)
+        h.uploader.deleted(row.id)
+        #expect(h.store.snapshot(id: row.id) == nil)
+    }
+
     @Test(arguments: [false, true], [false, true])
     func eachContractOnlySendsItsOwnRows(activities: Bool, nights: Bool) async throws {
         let h = UploadHarness()
