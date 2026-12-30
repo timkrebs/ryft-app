@@ -11,7 +11,7 @@ W04;Beide;Zwei Geräte ändern dieselbe Revision;Konflikt sichtbar, Neuabgleich 
 W05;Beide;Montag bestätigen, Dienstag pausieren, Mittwoch bestätigen;2 von 3, Pause zählt nicht, Wiederöffnung identisch;Fixture geprüft;FocusWeekStoreTests • isolierter Kontostand im Speicher. Server, Prozessneustart und echte Nebenläufigkeit offen.
 W06;Beide;Mittwoch zurücknehmen und erneut bestätigen;Erst 1 von 3, danach 2 von 3;Fixture geprüft;FocusWeekStoreTests • isolierter Kontostand im Speicher. Server, Prozessneustart und echte Nebenläufigkeit offen.
 W07;Beide;Zukunft oder Zeit vor Aktivierung bearbeiten;UI gesperrt und serverseitig abgelehnt;Fixture geprüft;FocusWeekStoreTests • isolierter Kontostand im Speicher. Server, Prozessneustart und echte Nebenläufigkeit offen.
-W08;Beide;Umfang ändern, danach Aufgabenart wechseln;Erst Fortschritt erhalten, nach bestätigtem Wechsel keine Übertragung;Fixture geprüft;FocusWeekStoreTests • isolierter Kontostand im Speicher. Server, Prozessneustart und echte Nebenläufigkeit offen.
+W08;Beide;Umfang oder Aufgabenart ändern;Erst ab Montag aktiv, laufende Woche unverändert;Offen;Neuer Wochenvertrag und Geräteabgleich ausstehend.
 W09;Beide;Woche pausieren und fortsetzen;Einträge bleiben, keine Druckhinweise oder automatische Nachträge;Fixture geprüft;FocusWeekStoreTests • isolierter Kontostand im Speicher. Server, Prozessneustart und echte Nebenläufigkeit offen.
 W10;Beide;Erststart Freitag und Wechsel über Sommerzeit;Teilwoche berücksichtigt, kein Tag doppelt oder verloren;Fixture geprüft;FocusWeekStoreTests • isolierter Kontostand im Speicher. Server, Prozessneustart und echte Nebenläufigkeit offen.
 W11;Beide;Reise mit Zonenwechsel, Auftrag aus abgelaufener Woche;Bisherige lokale Daten bleiben, kein Übertrag auf neue Woche;Fixture geprüft;FocusWeekStoreTests • isolierter Kontostand im Speicher. Server, Prozessneustart und echte Nebenläufigkeit offen.
@@ -31,22 +31,23 @@ Q03;iOS;DE und EN, kleine Anzeige, große Schrift, VoiceOver und reduzierte Bewe
 Q04;iOS;Analytics aus und an vergleichen;Vor Opt-in nichts, danach nur erlaubte Tokens ohne Inhalte;Teilweise;Kein neuer Analytics-Aufruf. Einstieg nur DEBUG. Serverseitiger Rollout offen.
 Q05;iOS;Flag fehlt, ist aus oder wird zurückgenommen;Bestehende App bleibt bedienbar, kein Demo-Schreibpfad;Teilweise;Kein neuer Analytics-Aufruf. Einstieg nur DEBUG. Serverseitiger Rollout offen.
 Q06;iOS;Build, Lint, Preview, Simulator und Gerät;Vergleichsbilder und Testbelege vorhanden, offene Gerätefälle ausgewiesen;Teilweise;iPhone 17e Simulator iOS 27.3. DE und EN, Gerät, VoiceOver und große Schrift im Gesamtablauf offen.
-X01;Beide;Erster bestätigter Fokustag bei 0 XP;10 XP, Level 1, kein Formwechsel;Offen;C2 und bestätigte Ereignisse fehlen. Lokale Beispiele belegen keine Buchung.
+X01;Beide;Erster bestätigter Tag bei drei Zieltagen;25 XP, Level 1, kein Formwechsel;Offen;Neuer Wochenvertrag und Geräteabgleich ausstehend.
 X02;Plattform;Zwei Geräte bestätigen denselben Tag mit verschiedenen Request-IDs;Eine Tagesbuchung;Offen;Plattformnachweis fehlt.
-X03;Beide;Undo, Aufgabenwechsel und erneute Bestätigung am selben Tag;Fachlicher Zähler korrekt, keine weiteren XP;Offen;C2 und bestätigte Ereignisse fehlen. Lokale Beispiele belegen keine Buchung.
-X04;Plattform;Dritter und vierter Tag treffen parallel ein;30 Tages-XP insgesamt, vier fachliche Tage;Offen;Plattformnachweis fehlt.
-X05;Beide;Drei Tage plus Rückblick inklusive Wiederholung;50 XP, Level 2, Morgenlicht, Startform;Offen;C2 und bestätigte Ereignisse fehlen. Lokale Beispiele belegen keine Buchung.
-X06;Beide;Null Tage, Rückblick mit Antwort Pause;20 XP, Level 1, kein fiktiver Fokustag;Offen;C2 und bestätigte Ereignisse fehlen. Lokale Beispiele belegen keine Buchung.
-X07;Plattform;Vorwochenrückblick und aktueller Fokustag am Montag;20 XP zur alten und 10 zur neuen Woche;Offen;C2 und bestätigte Ereignisse fehlen. Lokale Beispiele belegen keine Buchung.
+X03;Beide;125 XP, 2/3, 3/3, Korrektur auf 2/3 und anderer dritter Tag;175, 200, 200, 200 XP, einmal Level 5;Offen;Neuer Wochenvertrag und Geräteabgleich ausstehend.
+X04;Plattform;Vier Zieltage, zwei Treffer, Korrektur auf einen, wieder zwei, dann drei;37,5 XP bleiben erhalten, erst Tag drei bringt weitere 18,75 XP;Offen;Neuer Wochenvertrag und Geräteabgleich ausstehend.
+X05;Beide;Drei von drei plus freiwilliger Rückblick und Wiederholung;75 XP, Level 2, Rückblick ohne Punkte;Offen;Neuer Wochenvertrag und Geräteabgleich ausstehend.
+X06;Beide;Null Tage, Rückblick mit Antwort Pause;0 XP, Level 1, kein fiktiver Zieltag;Offen;Neuer Wochenvertrag und Geräteabgleich ausstehend.
+X07;Plattform;Montag, Nachtrag zur Vorwoche und erster Tag der neuen Dreierwoche;Getrennte Wochenhöchststände, je 25 XP für einen neuen Anteil von 1/3;Offen;Neuer Wochenvertrag und Geräteabgleich ausstehend.
 X08;Beide;190 auf 200 XP für alle sechs Figuren;Level 5, passende zweite Form, nur eine Feier;Fixture geprüft;FocusCollectionTests und CompanionDetailTests • Stufen, Rechte und Fortschrittsintervall. Kein Kontoabruf.
 X09;Beide;480 auf 500 XP;80 Prozent vor dem Aufstieg, danach 0 im neuen Intervall;Fixture geprüft;FocusCollectionTests und CompanionDetailTests • Stufen, Rechte und Fortschrittsintervall. Kein Kontoabruf.
 X10;Beide;Alle 30 Schwellen und jeweils ein XP darunter ab Level 2;Übereinstimmung mit XP-Level.csv, Formen bei 1/5/10/20/30;Fixture geprüft;FocusCollectionTests und CompanionDetailTests • Stufen, Rechte und Fortschrittsintervall. Kein Kontoabruf.
-X11;Beide;2990 XP plus Rückblick, weitere Woche;Nur 10 XP, Level 30, 25 Karten, keine weiteren XP;Offen;C2 und bestätigte Ereignisse fehlen. Lokale Beispiele belegen keine Buchung.
+X11;Beide;2990 XP plus ein Drittel, weitere Woche;Nur 10 XP, Level 30, 25 Karten, keine weiteren XP;Offen;Neuer Wochenvertrag und Geräteabgleich ausstehend.
 X12;Beide;Offene Offlineaktion, Retry und verspätete Verarbeitung;Erst nach gültiger Bestätigung einmalige Vergabe;Offen;C2 und bestätigte Ereignisse fehlen. Lokale Beispiele belegen keine Buchung.
 X13;Beide;Figur wechseln, Textmodus und Aus testen;Fortschritt bleibt, Textmodus verdient, Aus pausiert ohne Nachzahlung;Offen;C2 und bestätigte Ereignisse fehlen. Lokale Beispiele belegen keine Buchung.
 X14;Beide;Gesperrtes Motiv wählen, entsperrtes wählen, dann zurücksetzen;Gesperrtes abgewiesen, Auswahl synchronisiert, Standard wiederhergestellt;Fixture geprüft;FocusCollectionTests • lokale Auswahl, Konflikt, Freischaltungen. C3 und Geräteabgleich offen.
 X15;Beide;Mehrere Aufstiege nach Sync und Animation wiederholen;Eine Darstellung des Endstands, alle Rechte, kein neuer Credit;Offen;C2 und bestätigte Ereignisse fehlen. Lokale Beispiele belegen keine Buchung.
 X16;Plattform;Regelwechsel, technische Korrektur, Worker-Neustart;Keine Doppelbuchung, Stand konsistent, stiller Abgleich;Offen;Plattformnachweis fehlt.
+X17;Beide;Sieben von sieben Tagen;Exakt 75 XP ohne tägliche Rundung;Offen;Plattformnachweis fehlt.
 S01;iOS;Alle 25 Motive in Raster, Vorschau und Profil anzeigen;Kein fehlendes Motiv, richtiger Bildausschnitt und lesbare Beschriftung;Teilweise;Alle 25 Bilder und Namen geprüft. Fünf Galerieansichten erfasst. Vollständige Sichtprüfung aller Kombinationen offen.
 S02;Beide;2240 XP und card_24 aktiv, 10 XP hinzu;21 Karten verfügbar, card_25 neu, card_24 bleibt aktiv;Fixture geprüft;FocusCollectionTests • lokale Auswahl, Konflikt, Freischaltungen. C3 und Geräteabgleich offen.
 S03;Beide;Neue Karte ansehen, schließen und später übernehmen;Vorschau unverbindlich, erst nach Bestätigung auch auf Zweitgerät aktiv;Fixture geprüft;FocusCollectionTests • lokale Auswahl, Konflikt, Freischaltungen. C3 und Geräteabgleich offen.

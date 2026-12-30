@@ -5,11 +5,14 @@ extension CrewEnsemble {
         let blinks = cue(0.08, 0.091, 0.099, 0.111) + cue(0.605, 0.62, 0.627, 0.64) + cue(0.91, 0.922, 0.93, 0.944)
         let blinking = 1 - 0.98 * blinks
         let waking = morning ? 1 - cue(0.19, 0.31, 0.89, 1) : 0
-        let closure = sleep || (moa && !up && !water) ? 1 : max(Self.ease((sip - 0.24) / 0.42), Self.ease(yawn * 2.7), waking)
+        let response = frame.attention
+        let closed = sleep || (moa && !up && !water)
+        let lid = closed ? 1 - response.notice : max(Self.ease((sip - 0.24) / 0.42), Self.ease(yawn * 2.7), waking)
         let look = zip ? focus * 3 : loop ? focus * rock * 2 : pip ? -2 * focus : 0
         let gaze = sleep ? 0 : 0.93 * (cue(0.26, 0.29, 0.45, 0.5) - cue(0.68, 0.71, 0.83, 0.88))
-        c.at(fx + look, fy + (review ? 1.5 + g * 1.5 : 0), 0, loop ? 0.76 : 1) {
+        c.at(fx + look + response.eyeX, fy + response.eyeY + (review ? 1.5 + g * 1.5 : 0), 0, loop ? 0.76 : 1) {
             for d in Self.sides {
+                let closure = d < 0 ? max(lid, response.wink) : lid
                 let x = 8 * d + 1.6 * (toast + (review ? 1 : 0)) + gaze
                 if pip && d < 0 && focus > 0.6 && frame.age > 0.55 && frame.age < 0.85 {
                     c.curve(x - 4, 1, x, -3, x + 4, 1, k, 2)
@@ -27,7 +30,7 @@ extension CrewEnsemble {
             } else if (up || pip) && !sleep && !review {
                 c.p("M-6 8Q1 11 7 8Q6 17 1 17Q-5 17 -6 8Z", k, k, 1.4)
             } else {
-                c.curve(-4, 9, 1, 14, 6, 9, k, 2.4)
+                c.curve(-4, 9, 1, 14 + 2 * response.notice, 6, 9, k, 2.4)
             }
         }
     }

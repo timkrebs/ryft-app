@@ -1,8 +1,81 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import Ryft
 
 struct DirectionScanTests {
+    private final class SessionProbe: Sendable {
+        let events = Mutex<[String]>([])
+        func start() { events.withLock { $0.append("start") } }
+        func stop() { events.withLock { $0.append("stop") } }
+    }
+
+    @Test func closingWhileStartIsQueuedNeverRunsTheSession() {
+        let queue = DispatchQueue(label: "test.scan.queued")
+        let lifetime = DirectionScanLifetime()
+        let probe = SessionProbe()
+        queue.suspend()
+        lifetime.start(on: queue, run: { probe.start() }, stopIfRunning: { probe.stop() })
+        lifetime.stop()
+        queue.resume()
+        queue.sync {}
+        #expect(probe.events.withLock { $0.isEmpty })
+    }
+
+    @Test func activePreviewStartsOnceAndClosingDuringStartStopsImmediately() {
+        for closeDuringStart in [false, true] {
+            let queue = DispatchQueue(label: "test.scan.running")
+            let lifetime = DirectionScanLifetime()
+            let probe = SessionProbe()
+            lifetime.start(on: queue, run: {
+                probe.start()
+                if closeDuringStart { lifetime.stop() }
+            }, stopIfRunning: { probe.stop() })
+            lifetime.start(on: queue, run: { probe.start() }, stopIfRunning: { probe.stop() })
+            queue.sync {}
+            let events = probe.events.withLock { $0 }
+            #expect(events == (closeDuringStart ? ["start", "stop"] : ["start"]))
+        }
+    }
+
+    @Test func previewMustRenderBeforeShutterIsReady() throws {
+        var state = DirectionScanReadiness()
+        state.rendering(true)
+        #expect(state.access == .waiting)
+        state.begin()
+        let deadline = try #require(state.deadline)
+        state.rendering(false)
+        #expect(state.access == .waiting)
+        #expect(state.deadline == deadline)
+        state.rendering(true)
+        #expect(state.access == .running)
+        #expect(state.deadline == nil)
+        state.rendering(false)
+        #expect(state.access == .waiting)
+        let next = try #require(state.deadline)
+        #expect(next != deadline)
+        state.rendering(true)
+        #expect(state.access == .running)
+        #expect(state.deadline == nil)
+    }
+
+    @Test func timedOutClosedOrDeniedSessionCannotReenableCapture() throws {
+        for end in [DirectionScanReadiness.Access.unavailable, .waiting, .denied] {
+            var state = DirectionScanReadiness()
+            state.begin()
+            let old = try #require(state.deadline)
+            state.end(end)
+            state.rendering(true)
+            #expect(state.access == end)
+            #expect(state.deadline == nil)
+            state.begin()
+            let current = try #require(state.deadline)
+            #expect(current != old)
+            state.rendering(true)
+            #expect(state.access == .running)
+        }
+    }
+
     @Test func shutterLateDuplicateAndReplacement() throws {
         var attempt = DirectionScanAttempt()
         let first = attempt.begin()

@@ -639,6 +639,34 @@ struct APIClientStatusTests {
     }
 
     @MainActor
+    @Test func scannedAndManualEanUseTheSameCatalogAndNeverCacheEmptyResults() async throws {
+        let digits = "4006381333931"
+        guard case .code(let read) = DirectionScanResult.barcode([digits]) else {
+            Issue.record("Valid EAN-13 rejected")
+            return
+        }
+        let query = NutritionBarcodeQuery(barcode: read, market: "DE")
+        let manual = NutritionBarcodeQuery(barcode: digits, market: "DE")
+        #expect(FuelBarcodeCheck.valid(read))
+        #expect(query == manual)
+        let encoded = try JSONEncoder().encode(query)
+        #expect(try JSONDecoder().decode([String: String].self, from: encoded) == ["barcode": digits, "market": "DE"])
+        let miss = NutritionCatalogFixtures.barcodeMiss.replacingOccurrences(of: "00012345678905", with: "0" + digits)
+        let hit = miss.replacingOccurrences(of: "[]", with: """
+        [{"id":"a7e40c6e-bfb4-47eb-ad64-aea61136db03","name":"Example","brand":"","type":"branded","quality":"source_reported"}]
+        """)
+        StubURLProtocol.script([.init(status: 200, body: Data(miss.utf8)), .init(status: 200, body: Data(hit.utf8))])
+        let env = AppEnvironment.test(flags: [.nutritionDiaryEnabled: true])
+        let diary = NutritionDiaryModel(env: env, api: client(), account: try #require(env.auth.accountID), timezone: "Europe/Berlin")
+        let first = try await diary.barcode(query)
+        #expect(first.gtin == "0" + digits && first.matches.isEmpty)
+        let second = try await diary.barcode(manual)
+        #expect(second.matches.first?.name == "Example")
+        #expect(StubURLProtocol.requests.count == 2)
+        #expect(StubURLProtocol.requests.allSatisfy { $0.url?.path == "/v1/nutrition/foods/barcode" && $0.url?.query == nil })
+    }
+
+    @MainActor
     @Test func nutritionBarcodeCacheIsMarketScopedAndSkipsMisses() async throws {
         let miss = NutritionCatalogFixtures.barcodeMiss
         let hit = miss.replacingOccurrences(of: "[]", with: """

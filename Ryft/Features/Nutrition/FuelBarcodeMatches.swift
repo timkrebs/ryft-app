@@ -13,6 +13,25 @@ struct FuelBarcodeChoice {
     var needsChoice: Bool { result.conflicted || result.truncated || result.matches.count > 1 }
 }
 
+struct FuelCachedBarcode: View {
+    let match: NutritionFoodMatch
+
+    var body: some View {
+        DirectionCard {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Available offline", systemImage: "icloud.slash").directionText(.labelStrong)
+                Text(verbatim: match.name).directionText(.cardTitle)
+                if !match.brand.isEmpty { Text(verbatim: match.brand).directionText(.bodyM) }
+            }
+            .foregroundStyle(DirectionColor.carbon)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(DirectionSpacing.cardPadding)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("fuel.barcode.cached")
+    }
+}
+
 struct FuelBarcodeMatches: View {
     let choice: FuelBarcodeChoice
     let open: (NutritionFoodMatch) -> Void
@@ -24,8 +43,9 @@ struct FuelBarcodeMatches: View {
         DirectionCard {
             VStack(alignment: .leading, spacing: 10) {
                 if choice.result.matches.isEmpty {
-                    Text("fuel_diary_missing", tableName: "Direction").directionText(.cardTitle)
-                    Text("The barcode isn’t saved with this private food.").directionText(.bodyM)
+                    Text("No product found for this barcode").directionText(.cardTitle)
+                        .accessibilityIdentifier("fuel.barcode.noMatch")
+                    Text("Check the digits or search by product name or brand.").directionText(.bodyM)
                 } else {
                     if choice.needsChoice {
                         Text("Choose your product").directionText(.cardTitle)
@@ -91,6 +111,18 @@ extension FuelBarcodeMatches {
         let result = NutritionBarcodeResult(gtin: "04000000001010", matches: [own, other], conflicted: true, truncated: truncated)
         return Self(choice: .init(result: result, selected: [own.id]), open: { _ in }, search: {}, rescan: {})
     }
+}
+
+#Preview("Cached barcode") {
+    FuelCachedBarcode(match: .init(id: UUID(), name: "Haferdrink", brand: "Natur", type: "branded", quality: "source_reported"))
+        .directionPresented()
+}
+
+#Preview("Barcode without a match") {
+    let empty = NutritionBarcodeResult(gtin: "00012345678905", matches: [], conflicted: false, truncated: false)
+    FuelEditorPage(title: Text("Barcode"), back: {}) {
+        FuelBarcodeMatches(choice: .init(result: empty, selected: []), open: { _ in }, search: {}, rescan: {}, canAdd: false)
+    }.directionPresented()
 }
 
 #Preview("Barcode choices") {

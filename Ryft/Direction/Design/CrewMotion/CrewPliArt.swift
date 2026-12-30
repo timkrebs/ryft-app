@@ -125,7 +125,9 @@ extension CrewPli {
         }
         c.mark(-15, 19, -0.06, q == 0 ? 0.74 : 0.95)
         guard showFace else { return }
-        c.at(8 - 6 * gaze + 2 * think, 1 + 3 * look - 4 * think - 1.6 * gaze + nod, 0) { face() }
+        let x = 8 - 6 * gaze + 2 * think + frame.attention.eyeX
+        let y = 1 + 3 * look - 4 * think - 1.6 * gaze + nod + frame.attention.eyeY
+        c.at(x, y, 0) { face() }
     }
 
     private func face() {

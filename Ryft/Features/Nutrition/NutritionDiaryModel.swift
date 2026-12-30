@@ -314,13 +314,22 @@ final class NutritionDiaryModel {
         return env.mealOutbox.diaryCache.reusableFoods(for: scope, in: env)
     }
 
+    /// The API's barcode summaries can lack quantities. A recent, scoped name may
+    /// be read without inventing a portion or granting permission to write.
+    func offlineBarcodeSummary(code: String, locale: NutritionCatalogLocale) -> NutritionFoodMatch? {
+        guard !online, !diaryUnavailable, pending == nil, let env, env.nutritionDiaryGate() == nil,
+              let scope = cacheScope, scope == catalogReadScope, FuelBarcodeCheck.valid(code) else { return nil }
+        let query = NutritionBarcodeQuery(barcode: code, market: locale.market)
+        guard let result = barcodes.value(for: query, at: now), result.matches.count == 1,
+              !result.truncated, !result.conflicted else { return nil }
+        return result.matches.first
+    }
+
     func offlineCatalogFoods(code: String?, locale: NutritionCatalogLocale) -> [FuelOfflineFood] {
         guard let scope = offlineFoodScope, scope == catalogReadScope else { return [] }
         if let code {
-            let query = NutritionBarcodeQuery(barcode: code, market: locale.market)
-            guard let result = barcodes.value(for: query, at: now), result.matches.count == 1,
-                  !result.truncated, !result.conflicted else { return [] }
-            return result.matches.compactMap(FuelOfflineFood.init)
+            guard let match = offlineBarcodeSummary(code: code, locale: locale), let food = FuelOfflineFood(match) else { return [] }
+            return [food]
         }
         let pages = searches.freshValues(at: now) { $0.language == locale.language && $0.market == locale.market }
         return pages.flatMap { $0.foods }.filter { $0.favorited == true }.compactMap(FuelOfflineFood.init)
