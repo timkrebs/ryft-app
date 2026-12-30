@@ -226,6 +226,30 @@ struct NutritionDiaryCacheTests {
         #expect(cache.read(daily.localDate, for: newScope, in: env) == nil)
     }
 
+    @Test func favoritesAndCustomFoodsFollowTheActiveGrant() async throws {
+        let env = environment()
+        let diary = try model(env)
+        let decoder = APIClient.jsonDecoder
+        let detail = try decoder.decode(NutritionFoodDetail.self, from: Data(NutritionCatalogFixtures.detail.utf8))
+        diary.recordFavorite(true, for: detail)
+        #expect(diary.sessionFoods.first?.favorited == true)
+        diary.recordFavorite(false, for: detail)
+        #expect(diary.sessionFoods.isEmpty)
+        let custom = NutritionCatalogFixtures.detail.replacingOccurrences(of: #""type":"generic""#, with: #""type":"custom""#)
+        let food = try decoder.decode(NutritionFoodDetail.self, from: Data(custom.utf8))
+        diary.addedFood(food)
+        #expect(diary.sessionFoods.first?.type == "custom")
+        let other = try model(env, account: "other")
+        #expect(other.sessionFoods.isEmpty)
+        env.nutritionDiaryGate = { .policyUnknown }
+        #expect(diary.sessionFoods.isEmpty)
+        env.nutritionDiaryGate = { nil }
+        env.consent.withdrawalUnresolved(since: now)
+        #expect(diary.sessionFoods.isEmpty)
+        await env.auth.signOut()
+        #expect(diary.sessionFoods.isEmpty)
+    }
+
     @Test func recentAmountsFollowLoadedDaysAndAccountAccess() async throws {
         let env = environment()
         let diary = try model(env)
