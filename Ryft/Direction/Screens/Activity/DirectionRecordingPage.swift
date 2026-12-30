@@ -8,6 +8,7 @@ struct DirectionRecordingPage: View {
     @Environment(\.verticalSizeClass) private var height
     @Environment(\.scenePhase) private var scene
     @State private var reviewTime: Date?
+    @State private var treadmillText = ""
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     private var motion = DirectionInteractionMotion()
 
@@ -63,7 +64,7 @@ struct DirectionRecordingPage: View {
         .interactiveDismissDisabled()
         .sheet(isPresented: reviewing) {
             if let reviewTime {
-                DirectionRecordingFinish(input: input, requestedAt: reviewTime) { showReview(at: nil) }
+                DirectionRecordingFinish(input: input, requestedAt: reviewTime, treadmillText: $treadmillText) { showReview(at: nil) }
                     .presentationDetents([.large])
                     .presentationBackground(DirectionColor.cloud)
                     .interactiveDismissDisabled()
@@ -199,7 +200,8 @@ private struct DirectionRecordingFace: View {
                 let layout = size >= .xxLarge ? AnyLayout(VStackLayout(spacing: DirectionSpacing.cardGap))
                     : AnyLayout(HStackLayout(alignment: .top, spacing: DirectionSpacing.cardGap))
                 layout {
-                    metric("workout_distance", icon: input.usesSpeed ? .bike : .run, value: reading.length(locale))
+                    metric(reading.partialGPS ? "recording_partial_distance" : "workout_distance",
+                           icon: input.usesSpeed ? .bike : .run, value: reading.length(locale))
                         .accessibilityIdentifier("direction.recording.distance")
                     metric(input.usesSpeed ? "recording_speed" : "workout_pace", icon: .gauge,
                            value: reading.rate(speed: input.usesSpeed, locale: locale))
@@ -260,6 +262,7 @@ struct DirectionRecordingClock: View {
 private struct DirectionRecordingFinish: View {
     let input: DirectionRecordingInput
     let requestedAt: Date
+    @Binding var treadmillText: String
     let keepGoing: () -> Void
     @Environment(\.locale) private var locale
     @State private var review = DirectionRecordingReview()
@@ -277,6 +280,7 @@ private struct DirectionRecordingFinish: View {
     var body: some View {
         let failed = review.endedAt != nil && !review.saved
         let result = input.reading(requestedAt)
+        let distance = review.treadmill ?? input.treadmill?(treadmillText, locale, result?.seconds ?? 0)
         ScrollView {
             VStack(spacing: DirectionSpacing.cardGap) {
                 Text(String(input.title(locale))).directionText(.button)
@@ -295,14 +299,18 @@ private struct DirectionRecordingFinish: View {
                     TrainingTimerScene(input: input, seconds: result.seconds, paused: true, review: true)
                     DirectionRecordingStats(reading: result, summary: true)
                 }
+                if let distance, review.endedAt == nil || distance.metres != nil {
+                    DirectionTreadmillField(text: $treadmillText, reading: distance, readOnly: review.endedAt != nil)
+                }
                 if review.saved {
                     DirectionPrimaryButton("workout_done") { review.close(input) }
                         .accessibilityIdentifier("direction.recording.done")
                 } else {
                     DirectionPrimaryButton(failed ? "workout_try_again" : "recording_save_workout") {
-                        review.confirm(input, at: requestedAt)
+                        review.confirm(input, at: requestedAt, distance: distance)
                         failureFocused = true
                     }
+                    .disabled(distance?.invalid == true)
                     .accessibilityIdentifier(failed ? "direction.recording.retry" : "direction.recording.confirm")
                     if !failed {
                         DirectionSecondaryButton("workout_keep_going", action: keepGoing)
@@ -323,6 +331,7 @@ private struct DirectionRecordingFinish: View {
             .padding(DirectionSpacing.controlPadding)
             .padding(.top, DirectionSpacing.cardGap)
         }
+        .scrollDismissesKeyboard(.interactively)
         .foregroundStyle(DirectionColor.carbon)
         .alert(Text("recording_discard_question", tableName: "Direction"), isPresented: $discarding) {
             Button(role: .cancel) { discarding = false } label: { Text("cancel", tableName: "Direction") }

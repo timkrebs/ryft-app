@@ -35209,6 +35209,23 @@
         }
       }
     },
+    "recording_partial_distance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teilstrecke"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partial distance"
+          }
+        }
+      }
+    },
     "recording_pauses" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -35358,6 +35375,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unrecorded time"
+          }
+        }
+      }
+    },
+    "recording_recovery_gps_blocked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS-Aufzeichnung ist nicht verfügbar. Du kannst den aufgezeichneten Teil speichern oder verwerfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS recording is unavailable. You can save the recorded part or discard it."
           }
         }
       }
@@ -35613,6 +35647,125 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elapsed"
+          }
+        }
+      }
+    },
+    "recording_treadmill" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laufbandanzeige"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Treadmill reading"
+          }
+        }
+      }
+    },
+    "recording_treadmill_edit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zeiten bleiben unverändert. Du kannst die am Laufband abgelesene Strecke korrigieren oder löschen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorded times stay fixed. You can correct or clear the distance you read from the treadmill."
+          }
+        }
+      }
+    },
+    "recording_treadmill_fast" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Tempo ist ungewöhnlich hoch. Prüfe Strecke und Einheit."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That pace is unusually fast. Check the distance and unit."
+          }
+        }
+      }
+    },
+    "recording_treadmill_invalid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib eine positive Strecke mit bis zu drei Nachkommastellen ein oder lass das Feld leer."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a positive distance with up to three decimal places or leave the field empty."
+          }
+        }
+      }
+    },
+    "recording_treadmill_local" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem iPhone gespeichert. Trainings mit eingegebener Laufbandstrecke lassen sich noch nicht synchronisieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved on this iPhone. Workouts with a treadmill reading can’t sync yet."
+          }
+        }
+      }
+    },
+    "recording_treadmill_pace" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempo aus Aktivzeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pace from active time"
+          }
+        }
+      }
+    },
+    "recording_treadmill_prompt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional · %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional · %@"
           }
         }
       }

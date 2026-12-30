@@ -12,7 +12,7 @@ struct DirectionTrainDetail: View {
 
         var icon: DirectionIcon {
             switch id {
-            case "duration": .clock
+            case "duration", "elapsed", "pauses": .clock
             case "distance": .run
             case "pace", "speed", "effort": .gauge
             case "ascent": .mountain

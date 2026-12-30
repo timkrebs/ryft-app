@@ -237,6 +237,8 @@ struct AppAttestRefreshTests {
         rig.clock.advance(by: .seconds(3))
         _ = try await request.value
         #expect(rig.server.appTokens(AttestServer.me) == ["tok-1", nil])
+        // The timeout can fire before URLProtocol has parked the challenge reply.
+        try #require(await rig.until { rig.server.heldCount == 1 })
         rig.server.releaseHeld()
         #expect(await rig.renewalEnded())
     }

@@ -110,21 +110,34 @@ struct DirectionRecordingAccess {
     let account: String
     let preview: Bool
     let grantID: String
+    let gpsSports: Set<Sport>
 
     var interrupted: RecordingCheckpoint? {
         guard !preview, isCurrent(), env.activities.isDurable else { return nil }
         return env.activities.interruptedRecording(owner: account, grant: grantID)
     }
 
+    #if DEBUG
+    static func previewOptions(_ arguments: [String]) -> (recording: Bool, gps: Bool) {
+        func optedIn(_ key: String) -> Bool {
+            guard let index = arguments.firstIndex(of: key), index == arguments.lastIndex(of: key) else { return false }
+            return arguments.dropFirst(index + 1).first == "1"
+        }
+        let preview = optedIn("-RyftRecordingPreview")
+        return (preview, preview && optedIn("-RyftGPSPreview"))
+    }
+    #endif
+
     init?(env: AppEnvironment, train: TrainCoordinator, onboarding: OnboardingCoordinator,
           arguments: [String] = ProcessInfo.processInfo.arguments) {
         #if DEBUG
-        let key = "-RyftRecordingPreview"
-        let preview = arguments.firstIndex(of: key).map { index in
-            index == arguments.lastIndex(of: key) && arguments.dropFirst(index + 1).first == "1"
-        } ?? false
+        let options = Self.previewOptions(arguments)
+        let preview = options.recording
+        gpsSports = options.gps ? [.walking, .running] : []
         #else
         let preview = false
+        // The current recording flag only authorizes timers. Await a separate platform grant for GPS.
+        gpsSports = []
         #endif
         @MainActor func enabled() -> Bool {
             preview || (env.flags.isOn(.activitiesRecording) && env.flags.newest(.activitiesRecording))
@@ -177,6 +190,11 @@ final class DirectionLiveRecording: Identifiable {
     private let access: DirectionRecordingAccess
     private var store: ActivityStore?
     var preview: Bool { access.preview }
+    var allowsGPS: Bool { access.gpsSports.contains(sport) && isCurrent }
+    var canResumeRecovery: Bool {
+        guard let recovery, isCurrent, recorder.paused, recovery.canResume(at: now) else { return false }
+        return !recovery.gps || allowsGPS
+    }
     @ObservationIgnored private var liveActivity: OutdoorActivityCoordinator?
     var activeReturnID: UUID? { liveActivity?.activeReturnID }
     private(set) var canShowLiveActivity = false
@@ -193,7 +211,9 @@ final class DirectionLiveRecording: Identifiable {
         self.access = access
         let env = access.env
         let location = RecordingLocation()
-        recorder = ActivityRouteRecorder(source: location)
+        recorder = ActivityRouteRecorder(source: location) { requested in
+            requested == sport && access.gpsSports.contains(requested) && access.isCurrent()
+        }
         #if DEBUG
         // Even a rollout during the test cannot expose a preview row to the account outbox.
         // This store has its own in-memory container and no uploader. Drop it on close.
@@ -273,7 +293,7 @@ final class DirectionLiveRecording: Identifiable {
     }
 
     func resumeRecovered() {
-        guard isCurrent, let recovery, recovery.canResume(at: now), recorder.paused else { return }
+        guard canResumeRecovery else { return }
         self.recovery = nil
         recorder.resume(at: now)
     }
@@ -298,11 +318,12 @@ final class DirectionLiveRecording: Identifiable {
         store != nil && access.isCurrent()
     }
 
-    func save(endedAt: Date, snapshot: TrackSnapshot, gps: Bool) -> Bool {
+    func save(endedAt: Date, snapshot: TrackSnapshot, gps: Bool, treadmillMetres: Double? = nil) -> Bool {
         guard let store, isCurrent, recorder.sport == sport, let start = recorder.startedAt,
               snapshot.state == .finished, snapshot == recorder.snapshot(at: endedAt),
               store.saveRecording(id: id, owner: access.account, sport: sport, startedAt: start,
-                                  endedAt: endedAt, snapshot: snapshot, gps: gps && sport.hasGPS, replacing: lastSaved) != nil else { return false }
+                                  endedAt: endedAt, snapshot: snapshot, gps: gps && sport.hasGPS,
+                                  treadmillMetres: treadmillMetres, replacing: lastSaved) != nil else { return false }
         if !preview { ActivityPreferences(env: access.env).noteUsed(sport) }
         return true
     }
@@ -327,7 +348,7 @@ final class DirectionLiveRecording: Identifiable {
         private var source: ActivityCoreLocationSource?
 
         func start(_ receive: @escaping @MainActor (ActivityLocationEvent) -> Void) {
-            guard let session, session.isCurrent else {
+            guard let session, session.allowsGPS else {
                 receive(.unavailable)
                 return
             }
@@ -335,7 +356,7 @@ final class DirectionLiveRecording: Identifiable {
             self.source = source
             source.start { [weak session] event in
                 guard let session else { return }
-                guard session.isCurrent else {
+                guard session.allowsGPS else {
                     session.close()
                     return
                 }
@@ -373,7 +394,7 @@ struct DirectionRecordingHost: View {
                         DirectionRecordingRecovery(
                             title: DirectionLiveTrain.activity(session.sport, locale: locale, changingSport: true).formattedTitle ?? session.sport.name,
                             seconds: snapshot.movingSec, savedAt: saved.time, gps: saved.gps, now: { session.now },
-                            canResume: { saved.canResume(at: session.now) && session.recorder.paused },
+                            canResume: { session.canResumeRecovery }, gpsBlocked: saved.gps && !session.allowsGPS,
                             resume: { if canControl() { session.resumeRecovered() } },
                             save: { complete(session.saveRecovered) }, discard: { complete(session.discard) }
                         )
@@ -384,9 +405,9 @@ struct DirectionRecordingHost: View {
                                                localOnly: session.localOnly, durable: session.durable || session.preview,
                                                checkpointFailed: session.checkpointFailed,
                                                discard: session.discard, now: { session.now }, preview: session.preview,
-                                               save: { end, snapshot, gps in
+                                               save: { end, snapshot, gps, metres in
                             guard presented === session else { return false }
-                            return session.save(endedAt: end, snapshot: snapshot, gps: gps)
+                            return session.save(endedAt: end, snapshot: snapshot, gps: gps, treadmillMetres: metres)
                         }, close: close)
                     }
                 }

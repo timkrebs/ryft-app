@@ -7,6 +7,7 @@ struct DirectionRecordingRecovery: View {
     let gps: Bool
     let now: () -> Date
     let canResume: () -> Bool
+    var gpsBlocked = false
     let resume: () -> Void
     let save: () -> Bool
     let discard: () -> Bool
@@ -71,6 +72,7 @@ struct DirectionRecordingRecovery: View {
     private func explanation(gap: TimeInterval, resumable: Bool) -> LocalizedStringKey {
         if saveFailed { return "recording_save_failed" }
         if gap < 0 { return "recording_recovery_clock" }
+        if gpsBlocked { return "recording_recovery_gps_blocked" }
         if seconds == 0 { return "recording_recovery_empty" }
         return resumable ? "recording_recovery_explanation" : "recording_recovery_expired"
     }
@@ -91,6 +93,12 @@ struct DirectionRecordingRecovery: View {
 #Preview("Recording interrupted") {
     DirectionRecordingRecovery(title: "Yoga", seconds: 600, savedAt: .now.addingTimeInterval(-180), gps: false, now: { .now },
                                canResume: { true }, resume: {}, save: { true }, discard: { true })
+        .directionPresented()
+}
+
+#Preview("Recording interrupted · GPS unavailable") {
+    DirectionRecordingRecovery(title: "Outdoor run", seconds: 600, savedAt: .now.addingTimeInterval(-180), gps: true, now: { .now },
+                               canResume: { false }, gpsBlocked: true, resume: {}, save: { true }, discard: { true })
         .directionPresented()
 }
 #endif

@@ -36,6 +36,8 @@ Der Plan vergleicht den deutschen, interaktiven Trainingsprototyp mit den Hauptz
 | Nachtrag oder iPhone-Aufnahme | App bis zur Bestätigung, danach Plattform mit lokaler Warteschlange | Der Entwurf nennt `/v1/activities`. Pfad und Form sind offen. P1 muss Liste, Detail, Speichern, Änderung und Löschung sowie den Bezug zum Workout verbindlich festlegen. Kein künstliches HealthKit-Workout zur Umgehung dieses Vertrags. |
 | Heute, Training und Wochenring | Plattform für bestätigte Auswertung, App für lokale Ergänzungen | Vorhandene Tagesabfragen weiterverwenden. Den lokalen Eintrag bei Bestätigung anhand der stabilen Identität ersetzen. Keine eigene Lastformel, keine Addition lokaler Minuten auf den Serverwert. |
 
+**[Aktualisierter Arbeitsauftrag für die Plattform · P1](Plattformauftrag.md)** · [Geräteabnahme B4 und C1](B4-C1.md)
+
 **Lieferumfang P1 für beide Teams.** Pro Beispiel müssen Anfrage, Antwort, erneuter Versand, Fehlerfall und erwarteter Tageszustand feststehen. Mindestens A-03, A-04, A-07 und B-03 als gemeinsame Testdaten anlegen. Konflikt bei veralteter Änderung, fehlende Berechtigung und bereits gelöschter Datensatz benötigen unterscheidbare Reaktionen. Der Plattform-PR liefert die verbindlichen Beispiele, der App-PR übernimmt dieselben Werte für Tests.
 
 ## Umsetzung nach Arbeitspaketen

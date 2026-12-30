@@ -39,14 +39,25 @@ final class ActivityRouteRecorder {
     @ObservationIgnored private var subscription: UUID?
     @ObservationIgnored private var lastControl: Date?
     @ObservationIgnored private var lastPoint: Date?
+    private var incompleteGPS = false
+
+    private func signalMissing(at time: Date) -> Bool {
+        guard subscription != nil, let anchor = lastPoint ?? lastControl else { return false }
+        return time.timeIntervalSince(anchor) > TrackPipeline.Tuning.standard.gapAfter
+    }
 
     convenience init() {
         self.init(source: ActivityCoreLocationSource())
     }
 
-    init(source: any ActivityRouteSource) {
+    private let permitsGPS: (Sport) -> Bool
+
+    init(source: any ActivityRouteSource, permitsGPS: @escaping (Sport) -> Bool = { $0.hasGPS }) {
         self.source = source
+        self.permitsGPS = permitsGPS
     }
+
+    func allowsGPS(_ sport: Sport) -> Bool { sport.hasGPS && permitsGPS(sport) }
 
     func setGoal(minutes: Int?) {
         guard sport == nil else { return }
@@ -67,9 +78,10 @@ final class ActivityRouteRecorder {
     func start(_ sport: Sport, gps: Bool, at time: Date) {
         guard self.sport == nil, time.timeIntervalSinceReferenceDate.isFinite else { return }
         let tracks = gps && sport.hasGPS
+        guard !tracks || allowsGPS(sport) else { return }
         // This UI exposes explicit pause/resume only. A timer never enables Motion or Location.
         let configuration: TrackPipeline.Configuration = tracks
-            ? .gps(sport.trackProfile, autoPause: false, barometer: false)
+            ? .liveGPS(sport.trackProfile)
             : .indoor(sport.trackProfile, autoPause: false, pedometer: false)
         self.sport = sport
         startedAt = time
@@ -91,8 +103,9 @@ final class ActivityRouteRecorder {
     func restore(_ saved: RecordingCheckpoint) -> Bool {
         guard sport == nil, saved.valid else { return false }
         let configuration: TrackPipeline.Configuration = saved.gps
-            ? .gps(saved.sport.trackProfile, autoPause: false, barometer: false)
+            ? .liveGPS(saved.sport.trackProfile)
             : .indoor(saved.sport.trackProfile, autoPause: false, pedometer: false)
+        incompleteGPS = saved.gps
         sport = saved.sport
         goalMinutes = saved.goalMinutes
         laps = saved.pipeline.laps
@@ -109,6 +122,7 @@ final class ActivityRouteRecorder {
 
     private func pause(at time: Date, location: LocationState) -> Date? {
         guard pipeline != nil, !paused, let time = controlTime(time) else { return nil }
+        if location == .interrupted { incompleteGPS = true }
         stopListening()
         pipeline?.pause(at: time)
         paused = true
@@ -117,7 +131,8 @@ final class ActivityRouteRecorder {
     }
 
     func resume(at time: Date) {
-        guard paused, let configuration = pipeline?.configuration,
+        guard paused, let sport, let configuration = pipeline?.configuration,
+              configuration.distance != .gps || allowsGPS(sport),
               let saved = pipeline?.checkpoint, let time = controlTime(time) else { return }
         // A paused phone can move arbitrarily far. Drop even the filter's old position and
         // speed, retaining the pipeline's totals, splits and open pause.
@@ -129,14 +144,14 @@ final class ActivityRouteRecorder {
     }
 
     func snapshot(at time: Date) -> TrackSnapshot? {
-        frozen ?? pipeline?.snapshot(at: max(time, lastControl ?? time))
+        frozen ?? pipeline?.snapshot(at: max(time, lastControl ?? time), partialGPS: incompleteGPS || signalMissing(at: time))
     }
 
     func finish(at time: Date) {
         guard pipeline != nil, let time = controlTime(time) else { return }
         stopListening()
         _ = pipeline?.finish(at: time)
-        frozen = pipeline?.snapshot(at: time)
+        frozen = pipeline?.snapshot(at: time, partialGPS: incompleteGPS)
         pipeline = nil
         paused = false
         locationState = .off
@@ -150,6 +165,7 @@ final class ActivityRouteRecorder {
         stopListening()
         pipeline = nil
         frozen = nil
+        incompleteGPS = false
         route = []
         laps = []
         goalMinutes = nil
@@ -164,6 +180,7 @@ final class ActivityRouteRecorder {
     private func controlTime(_ time: Date) -> Date? {
         guard let lastControl, time.timeIntervalSinceReferenceDate.isFinite else { return nil }
         let bounded = max(lastControl, lastPoint ?? lastControl, time)
+        if signalMissing(at: bounded) { incompleteGPS = true }
         self.lastControl = bounded
         return bounded
     }
@@ -197,6 +214,7 @@ final class ActivityRouteRecorder {
         case .requesting: locationState = .requesting
         case .searching: locationState = .searching
         case .denied, .unavailable:
+            incompleteGPS = true
             // Time continues without location. Stop the stream even if a fix is queued.
             if let lastPoint { lastControl = max(lastControl ?? lastPoint, lastPoint) }
             stopListening()
@@ -213,8 +231,12 @@ final class ActivityRouteRecorder {
                 case .rejected:
                     return nil
                 case .gap, .reinitialised, .tooFast, .tooFastEnded, .autoPaused, .autoResumed:
+                    incompleteGPS = true
                     lastPoint = nil
                 case .route(let point):
+                    if lastPoint == nil, point.time.timeIntervalSince(start) > TrackPipeline.Tuning.standard.gapAfter {
+                        incompleteGPS = true
+                    }
                     if lastPoint.map({ point.time.timeIntervalSince($0) > TrackPipeline.Tuning.standard.gapAfter }) ?? true {
                         route.append([point.coordinate])
                     } else {

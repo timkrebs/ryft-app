@@ -21,10 +21,10 @@ struct DirectionLiveRecordingTests {
         return folder.appendingPathComponent("Train.store")
     }
 
-    private func ready(recording: Bool = false, file: URL? = nil,
+    private func ready(recording: Bool = false, manual: Bool = false, file: URL? = nil,
                        previous: DirectionProfileTestRig? = nil) async throws -> DirectionProfileTestRig {
         let rig = DirectionProfileTestRig(flags: [.designDirection: true, .activitiesRecording: recording,
-                                                  .trainEnabled: true, .activitiesManual: false], ownTrain: true,
+                                                  .trainEnabled: true, .activitiesManual: manual], ownTrain: true,
                                           relaunching: previous, recordingStore: file.map { TrainStore(url: $0) })
         try #require(await eventually { rig.auth.isSignedIn })
         if file != nil { try #require(rig.store.isDurable) }
@@ -43,6 +43,80 @@ struct DirectionLiveRecordingTests {
     private func session(_ rig: DirectionProfileTestRig, arguments: [String] = []) throws -> DirectionLiveRecording {
         let access = try #require(self.access(rig, arguments: arguments))
         return try #require(DirectionLiveRecording(sport: .pilates, access: access))
+    }
+
+    @Test func timerFlagNeverStartsLocationOrAdvertisesGPS() async throws {
+        let rig = try await ready(recording: true)
+        let gps = ["-RyftGPSPreview", "1"]
+        for arguments in [[], preview, gps, preview + gps + gps, preview + ["-RyftGPSPreview", "true"]] {
+            let access = try #require(self.access(rig, arguments: arguments))
+            #expect(access.gpsSports.isEmpty)
+            let session = try #require(DirectionLiveRecording(sport: .walking, access: access))
+            session.recorder.start(.walking, gps: true, at: session.now)
+            #expect(session.recorder.startedAt == nil && session.recorder.locationState == .off)
+            session.recorder.start(.walking, gps: false, at: session.now)
+            #expect(session.recorder.startedAt != nil && session.recorder.locationState == .off)
+            session.close()
+        }
+        let catalog = DirectionLiveTrain.catalog(recents: [], query: "", filter: nil, locale: Locale(identifier: "de"))
+        #expect(catalog.groups.flatMap(\.rows).first { $0.id == "walking" }?.modeTitle == "Nur Zeit")
+        let access = try #require(self.access(rig, arguments: preview + gps))
+        #expect(access.preview && access.gpsSports == [.walking, .running])
+        for sport in [Sport.walking, .running, .cycling, .hiking] {
+            let session = try #require(DirectionLiveRecording(sport: sport, access: access))
+            session.recorder.start(sport, gps: true, at: session.now)
+            // The unit host never supplies a real Core Location source.
+            #expect(session.recorder.locationState == (access.gpsSports.contains(sport) ? .unavailable : .off))
+            session.close()
+        }
+    }
+
+    @Test func recoveredGPSWithoutPermissionCanOnlySavePartialOrDiscard() async throws {
+        let rig = try await ready(recording: true, file: recordingFile())
+        let owner = try #require(self.access(rig, arguments: []))
+        let recorder = ActivityRouteRecorder(source: ActivityCoreLocationSource(usageDescription: { nil }))
+        let end = rig.clock.now()
+        recorder.start(.walking, gps: true, at: end.addingTimeInterval(-240))
+        let checkpoint = try #require(recorder.checkpoint(id: UUID(), grant: owner.grantID, at: end))
+        try #require(rig.env.activities.checkpointRecording(checkpoint, owner: owner.account, replacing: nil))
+        let session = try #require(DirectionLiveRecording(sport: .walking, access: owner, restoring: checkpoint))
+        #expect(!session.canResumeRecovery)
+        let page = DirectionRecordingRecovery(title: "Gehen", seconds: 240, savedAt: end, gps: true, now: { session.now },
+                                              canResume: { session.canResumeRecovery }, gpsBlocked: !session.allowsGPS,
+                                              resume: {}, save: { true }, discard: { true })
+        try await capture(page, name: "gps-blocked", locale: Locale(identifier: "de"))
+        session.resumeRecovered()
+        session.recorder.resume(at: end)
+        #expect(session.recovery == checkpoint && session.recorder.paused && session.recorder.locationState == .off)
+        #expect(session.saveRecovered())
+        #expect(rig.env.activities.snapshot(id: checkpoint.id)?.movingSec == 240)
+        session.close()
+    }
+
+    @Test func partialDistanceSurvivesRelaunchWithoutAveragePace() async throws {
+        let file = try recordingFile()
+        let rig = try await ready(recording: true, file: file)
+        let access = try #require(self.access(rig, arguments: []))
+        let id = UUID()
+        let end = rig.clock.now()
+        let start = end.addingTimeInterval(-180)
+        var pipeline = TrackPipeline(configuration: .liveGPS(Sport.running.trackProfile))
+        pipeline.start(at: SyntheticTrack.t0)
+        _ = SyntheticTrack.run(&pipeline, SyntheticTrack.fixes([.init(seconds: 45, speed: 3)]))
+        let finish = SyntheticTrack.t0.addingTimeInterval(180)
+        _ = pipeline.finish(at: finish)
+        let result = pipeline.snapshot(at: finish, partialGPS: true)
+        for _ in 0..<2 {
+            let row = rig.env.activities.saveRecording(id: id, owner: access.account, sport: .running,
+                                                       startedAt: start, endedAt: end, snapshot: result, gps: true)
+            #expect(row?.partialGPS == true && row?.localRevision == 1)
+        }
+        let next = try await ready(recording: true, file: file, previous: rig)
+        let detail = ActivityDetailViewModel(route: .init(id: id, day: start), state: next.state)
+        let stats = detail.stats(locale: Locale(identifier: "de"))
+        #expect(stats.first { $0.id == "distance" }?.title == "Teilstrecke")
+        #expect(!stats.contains { $0.id == "pace" || $0.id == "speed" })
+        #expect(detail.local?.distanceM == result.distanceM && detail.local?.partialGPS == true)
     }
 
     // B-02. Use a real file and a new graph, including the account and consent checks at launch.
@@ -232,6 +306,84 @@ struct DirectionLiveRecordingTests {
         #expect(next.preview && next.id != recording.id)
     }
 
+    @Test(arguments: [true, false])
+    func treadmillTimerCanBeCorrectedAfterRelaunch(enterAtFinish: Bool) async throws {
+        let file = try recordingFile()
+        let rig = try await ready(recording: true, manual: true, file: file)
+        let access = try #require(self.access(rig, arguments: []))
+        let session = try #require(DirectionLiveRecording(sport: .indoorRunning, access: access))
+        let start = rig.clock.now()
+        session.recorder.start(.indoorRunning, gps: false, at: start)
+        rig.clock.advance(by: .seconds(600))
+        session.recorder.pause(at: rig.clock.now())
+        rig.clock.advance(by: .seconds(180))
+        session.recorder.resume(at: rig.clock.now())
+        rig.clock.advance(by: .seconds(1200))
+        let end = rig.clock.now()
+        session.recorder.finish(at: end)
+        let frozen = try #require(session.recorder.snapshot(at: end))
+        #expect(!session.save(endedAt: end, snapshot: frozen, gps: false, treadmillMetres: 0))
+        let metres: Double? = enterAtFinish ? 5000 : nil
+        for _ in 0..<2 { #expect(session.save(endedAt: end, snapshot: frozen, gps: false, treadmillMetres: metres)) }
+        session.close()
+        let next = try await ready(recording: true, manual: true, file: file, previous: rig)
+        let detail = ActivityDetailViewModel(route: .init(id: session.id, day: start), state: next.state)
+        let original = try #require(detail.local)
+        #expect(original.treadmillTimer && original.distanceM == metres && original.movingSec == 1800)
+        #expect(original.localRevision == 1 && original.start == start && original.end == end)
+        let de = Locale(identifier: "de_DE")
+        let editor = try #require(detail.editModel(locale: de))
+        let stale = try #require(detail.editModel(locale: de))
+        let live = DirectionLiveActivity(model: editor, env: next.env) {}
+        let form = try #require(live.form(locale: de))
+        #expect(form.measured != nil && form.durationMinutes == nil)
+        let distance = try #require(form.distance)
+        #expect(distance.measuredValue == nil && distance.unit == "km" && distance.treadmill)
+        distance.value.wrappedValue = "0"
+        #expect(!editor.canSave && !editor.save())
+        distance.value.wrappedValue = enterAtFinish ? "4,5" : "5"
+        #expect(editor.save())
+        #expect(!stale.save())
+        let corrected = try #require(detail.local)
+        #expect(corrected.distanceM == (enterAtFinish ? 4500 : 5000) && corrected.localRevision == 2)
+        #expect(corrected.start == start && corrected.end == end && corrected.movingSec == 1800)
+        #expect(detail.upload == .pending(.notAvailableYet))
+        let page = DirectionTrainDetail.activity(detail, locale: de)
+        let values = Dictionary(uniqueKeysWithValues: page.metrics.map { ($0.id, $0.value) })
+        #expect(values["duration"] == "30:00" && values["elapsed"] == "33:00" && values["pauses"] == "03:00")
+        #expect(values["pace"] == (enterAtFinish ? "6:40" : "6:00"))
+        let language = enterAtFinish ? "de_DE" : "en_US"
+        let locale = Locale(identifier: language)
+        try await capture(DirectionTrainDetail.activity(detail, locale: locale), name: "history", locale: locale)
+        let draft = try #require(detail.editModel(locale: locale))
+        let edit = DirectionLiveActivity(model: draft, env: next.env) {}
+        try await capture(DirectionAddActivity { edit.form(locale: locale) }, name: "edit", locale: locale)
+        let us = Locale(identifier: "en_US")
+        let untouched = try #require(detail.editModel(locale: us))
+        #expect(untouched.save() && detail.local == corrected)
+        let merged = AddActivityModel(env: next.env, editing: corrected.activity, merged: true)
+        #expect(!merged.editsTreadmill)
+        let clear = try #require(detail.editModel(locale: de))
+        clear.distanceText = ""
+        #expect(clear.save() && detail.local?.distanceM == nil && detail.local?.localRevision == 3)
+        #expect(!detail.stats(locale: de).contains { $0.id == "pace" || $0.id == "distance" })
+    }
+
+    private func capture(_ view: some View, name: String, locale: Locale) async throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("build/training-preview")
+        guard FileManager.default.fileExists(atPath: folder.path) else { return }
+        let content = view.directionPresented().environment(\.locale, locale).environment(\.directionQuietMotion, true)
+        let insets = UIEdgeInsets(top: 59, left: 0, bottom: 34, right: 0)
+        try await HostedWindow.run(width: 393, height: 852, deviceInsets: insets, content) { host in
+            try await host.settle()
+            let image = UIGraphicsImageRenderer(bounds: host.window.bounds).image { _ in
+                host.window.drawHierarchy(in: host.window.bounds, afterScreenUpdates: true)
+            }
+            try #require(image.pngData()).write(to: folder.appendingPathComponent("b3-\(name)-\(locale.identifier).png"))
+        }
+    }
+
     @Test func aTimerSavedBeforePublicationStaysLocalAfterAnUpgrade() async throws {
         let rig = try await ready(recording: true)
         rig.api.activitySource.publishesActivities = false
@@ -292,7 +444,7 @@ struct DirectionLiveRecordingTests {
         let access = try #require(self.access(rig, arguments: preview))
         let recording = try #require(DirectionLiveRecording(sport: .running, access: access))
         recording.recorder.start(.running, gps: true, at: rig.clock.now())
-        #expect(recording.recorder.locationState == .unavailable)
+        #expect(recording.recorder.locationState == .off && recording.recorder.startedAt == nil)
         rig.env.consent.refused(.inviteRequired, at: rig.clock.now())
         #expect(!recording.isCurrent)
         #expect(DirectionLiveRecording(sport: .walking, access: access) == nil)
@@ -516,6 +668,7 @@ struct DirectionLiveRecordingTests {
             try await tap("direction.activity.running")
             try await window.wait("Timer available") { node("direction.recording.timer") != nil }
             #expect(node("direction.recording.minimize") == nil)
+            #expect(node("direction.recording.gps") == nil && node("direction.recording.gpsConsent") == nil)
             try await tap("direction.recording.timer")
             try await tap("direction.recording.pause")
             try await window.wait("Paused") { node("direction.recording.resume") != nil }

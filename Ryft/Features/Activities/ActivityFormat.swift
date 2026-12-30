@@ -118,6 +118,25 @@ enum ActivityFormat {
         return Measurement(value: number, unit: distanceUnit(locale)).converted(to: .meters).value
     }
 
+    /// One decimal separator, no grouping, suffix, exponent or partial NumberFormatter match.
+    /// Empty is optional. A nonempty entry must pass validation before it can replace a value.
+    static func treadmillMetres(_ text: String, locale: Locale) -> Double? {
+        let cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")
+        let parts = cleaned.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count <= 2, parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } }),
+              parts.count == 1 || parts[1].count <= 3,
+              let value = Double(cleaned), value.isFinite else { return nil }
+        let metres = Measurement(value: value, unit: distanceUnit(locale)).converted(to: .meters).value
+        return AddActivityModel.distanceRange.contains(metres) ? metres : nil
+    }
+
+    /// Match the precision accepted from a treadmill. A change of locale can change the displayed unit.
+    static func treadmillInput(_ metres: Double?, locale: Locale) -> String {
+        guard let metres, metres > 0 else { return "" }
+        let value = Measurement(value: metres, unit: UnitLength.meters).converted(to: distanceUnit(locale)).value
+        return value.formatted(.number.servedPrecision(.fractionLength(0...3)).grouping(.never).locale(locale))
+    }
+
     /// Metres as the distance field shows them ("5.2"), in the locale's unit; empty for nil.
     static func input(fromMeters meters: Double?, locale: Locale = .autoupdatingCurrent) -> String {
         guard let meters, meters > 0 else { return "" }

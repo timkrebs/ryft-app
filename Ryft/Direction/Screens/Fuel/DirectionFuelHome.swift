@@ -344,6 +344,19 @@ struct DirectionFuelHome: View {
         DirectionCard {
             VStack(alignment: .leading, spacing: 0) {
                 Text("meals", tableName: "Direction").directionText(.cardTitle).padding(.bottom, 6)
+                if data.slots.allSatisfy({ (data.meals[$0]?.count ?? 0) < 1 }), let search = actions.search, !data.readOnly, !data.pending {
+                    Button { search(nil) } label: {
+                        HStack(spacing: 8) {
+                            DirectionIconView(.plus, size: 16).accessibilityHidden(true)
+                            Text("fuel_home_add_meal", tableName: "Direction").directionText(.bodyMStrong)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(DirectionColor.cloud, in: Capsule())
+                    }
+                    .buttonStyle(DirectionPressStyle())
+                    .accessibilityIdentifier("fuel.meal.first")
+                    .padding(.bottom, 6)
+                }
                 ForEach(data.slots, id: \.self) { slot in
                     if slot != data.slots.first { Divider().padding(.leading, DirectionFuelMetrics.mealIconSlot) }
                     meal(slot)
@@ -356,8 +369,31 @@ struct DirectionFuelHome: View {
     private func meal(_ slot: FuelSlot) -> some View {
         let summary = data.meals[slot]
         let filled = (summary?.count ?? 0) > 0
-        let action: (() -> Void)? = filled ? actions.meal.map { open in { open(slot) } } : data.readOnly ? nil : actions.search.map { search in { search(slot) } }
-        return FuelTile(action: action) {
+        let action: (() -> Void)?
+        if filled {
+            action = actions.meal.map { open in { open(slot) } }
+        } else {
+            action = data.readOnly ? nil : actions.search.map { search in { search(slot) } }
+        }
+        return HStack(spacing: 4) {
+            mealContent(slot, summary: summary, filled: filled, action: action)
+            if filled, let search = actions.search, !data.readOnly, !data.pending {
+                Button { search(slot) } label: {
+                    DirectionIconView(.plus, size: 16)
+                        .frame(width: 36, height: 36)
+                        .background(DirectionColor.cloud, in: Circle())
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(DirectionPressStyle())
+                .accessibilityLabel(Text("fuel_home_add_meal", tableName: "Direction"))
+                .accessibilityValue(Text(slot.title, tableName: "Direction"))
+                .accessibilityIdentifier("fuel.meal.add." + slot.rawValue)
+            }
+        }
+    }
+
+    private func mealContent(_ slot: FuelSlot, summary: FuelMealSummary?, filled: Bool, action: (() -> Void)?) -> some View {
+        FuelTile(action: action) {
             HStack(spacing: 10) {
                 DirectionIconView(slot == .lunch || slot == .dinner ? .fork : .bowl).accessibilityHidden(true)
                 let layout = wideText ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())

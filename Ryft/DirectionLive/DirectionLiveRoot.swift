@@ -443,7 +443,8 @@ private struct DirectionLiveShell: View {
             _ = activity.favoriteRevision
             let favorites = preferences.favoriteSports
             var data = DirectionLiveTrain.catalog(recents: preferences.recentSports, query: query, filter: filter,
-                                                  locale: locale, sports: sports, purpose: log ? .log(favorites) : .start(favorites))
+                                                  locale: locale, sports: sports, purpose: log ? .log(favorites) : .start(favorites),
+                                                  gpsSports: recordingAccess?.gpsSports ?? [])
             data.setFavorite = { id, selected in
                 guard adapter.isCurrent, preferences.account == env.activities.account,
                       let sport = Sport(rawValue: id), sports.contains(sport) else { return }
