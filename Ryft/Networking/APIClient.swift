@@ -652,61 +652,40 @@ final class APIClient: RyftDataSource {
         var refreshed = false, rateLimited = false, unavailable = 0, renewedToken = false
         /// A retry's step (its wait, the 401 refresh, the final 401's sign-out): it stops like a cancellation when
         /// the account changed since the request started, so A's body never goes out with B's token and A's late
-        /// 401 never signs B out; and any throw ends "RYFT is catching up".
+        /// 401 never signs B out.
         func retryStep<T>(_ step: () async throws -> T) async throws -> T {
-            do {
-                guard await status.epoch == epoch else { throw CancellationError() }
-                let value = try await step()
-                guard await status.epoch == epoch else { throw CancellationError() }
-                return value
-            } catch {
-                if unavailable > 0 { await status.finishedWaiting() }
-                throw error
-            }
+            guard await status.epoch == epoch else { throw CancellationError() }
+            let value = try await step()
+            guard await status.epoch == epoch else { throw CancellationError() }
+            return value
         }
         var admittedProbe = false
         while true {
             if !reportsGates, await status.epoch != epoch { throw CancellationError() }
+            try await checkFeature()
+            guard await status.epoch == epoch, await status.controls === controls else { throw CancellationError() }
+            try await controls.check(method, route, body: encodedBody, compressed: contentEncoding == "gzip",
+                                     now: .now, admittedProbe: admittedProbe)
+            admittedProbe = method == "GET" && route == "/v1/config"
+            // Validate the editor's current account and consent after the shared asynchronous gates.
+            if let check = Self.userPatchCheck, Self.isUserPatchRoute(method, path) {
+                try await check()
+            }
             if let allowed = Self.recoveryRequestAllowed, Self.isRecoveryRoute(path), !(await allowed()) {
                 throw CancellationError()
             }
-            if let check = Self.userPatchCheck, Self.isUserPatchRoute(method, path) {
-                do {
-                    try await check()
-                } catch {
-                    if unavailable > 0 { await status.finishedWaiting() }
-                    throw error
-                }
+            if let allowed = Self.journalWriteAllowed,
+               (method == "PUT" && route.hasPrefix("/v1/journal/")) ||
+                ((method == "POST" || method == "PATCH") && route == "/v1/behaviors"),
+               !(await allowed()) {
+                throw CancellationError()
             }
-            do {
-                try await checkFeature()
-                guard await status.epoch == epoch, await status.controls === controls else { throw CancellationError() }
-                try await controls.check(method, route, body: encodedBody, compressed: contentEncoding == "gzip",
-                                         now: .now, admittedProbe: admittedProbe)
-                admittedProbe = method == "GET" && route == "/v1/config"
-                if let allowed = Self.journalWriteAllowed,
-                   (method == "PUT" && route.hasPrefix("/v1/journal/")) ||
-                    ((method == "POST" || method == "PATCH") && route == "/v1/behaviors"),
-                   !(await allowed()) {
-                    throw CancellationError()
-                }
-                if let allowed = Self.hydrationRequestAllowed, path.hasPrefix("/v1/hydration/"), !(await allowed()) {
-                    throw CancellationError()
-                }
-            } catch {
-                if unavailable > 0 { await status.finishedWaiting() }
-                throw error
+            if let allowed = Self.hydrationRequestAllowed, path.hasPrefix("/v1/hydration/"), !(await allowed()) {
+                throw CancellationError()
             }
             // The caller's last word before this attempt leaves (the sync's Not now on Apple Health): nothing awaits
             // between it and the round trip.
-            if let beforeAttempt {
-                do {
-                    try await beforeAttempt()
-                } catch {
-                    if unavailable > 0 { await status.finishedWaiting() }
-                    throw error
-                }
-            }
+            try await beforeAttempt?()
             let started = Date()
             let data: Data, response: HTTPURLResponse?
             do {
@@ -726,7 +705,6 @@ final class APIClient: RyftDataSource {
                                                                  requestID: nil, durationMs: Self.milliseconds(since: started),
                                                                  transport: transport), epoch: epoch)
                 }
-                if unavailable > 0 { await status.finishedWaiting() }
                 throw error
             }
             let durationMs = Self.milliseconds(since: started)
@@ -740,7 +718,6 @@ final class APIClient: RyftDataSource {
                await status.epoch == epoch, await status.controls === controls,
                await controls.refused(refusal, status: code, scope: LaunchControls.scope(method, route),
                                       retry: response.flatMap(Self.retryAfter), now: .now, jitter: .random(in: 0...0.2)) {
-                if unavailable > 0 { await status.finishedWaiting() }
                 await status.cancelled(epoch: epoch)
                 // Cancellation is the existing non-destructive, quiet stop in each durable queue.
                 throw CancellationError()
@@ -751,7 +728,6 @@ final class APIClient: RyftDataSource {
                 await controls.config(config, started: startedRevision)
             }
             if (200..<300).contains(code) || accepting.contains(code) {
-                if unavailable > 0 { await status.finishedWaiting() }
                 // Served, but a gate in warn mode would have refused it: prompt for what's missing.
                 if reportsGates, let response {
                     var warned = Self.gates(response)
@@ -791,16 +767,14 @@ final class APIClient: RyftDataSource {
                 // Not a sign-in problem (API.md): keep the session, wait, retry.
                 unavailable += 1
                 let wait = min(retryAfter ?? 5, Self.maxUnavailableWait)
-                await status.waiting(seconds: wait)
                 let waited = Self.signposter.beginInterval("retry-wait", id: Self.signposter.makeSignpostID(),
                                                            "503 \(wait, privacy: .public) s")
                 defer { Self.signposter.endInterval("retry-wait", waited) }
-                try await retryStep { try await sleep(wait) }
+                try await retryStep { try await status.waitForRetry(seconds: wait, epoch: epoch, sleep: sleep) }
                 continue
             default:
                 break
             }
-            if unavailable > 0 { await status.finishedWaiting() }
             let body = try? Self.jsonDecoder.decode(APIErrorBody.self, from: data)
             let message = body?.error
                 ?? String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

@@ -263,6 +263,112 @@ struct DirectionLiveNoDeviceTests {
         }
     }
 
+    @Test func anOfflineSleepDeletionStaysHiddenUntilConfirmed() async throws {
+        let rig = Rig(manualActivities: true)
+        let today = rig.clock.now()
+        let key = DayFormat.string(from: today)
+        let old = rig.adapter.makeSleep(day: today)
+        try #require(rig.env.activities.saveSleep(day: key, bed: old.bed.addingTimeInterval(-900), wake: old.wake,
+                                                  perceivedQuality: DirectionSleepQuality.good.rawValue) != nil)
+        await rig.env.uploader.flush(userInitiated: true)
+        try #require(rig.env.activities.manualSleep(onDay: key)?.confirmedRevision == 1)
+        rig.env.connectivityMonitor.update(false)
+        let editor = rig.adapter.makeSleep(day: today)
+        editor.delete()
+        try #require(rig.env.activities.manualSleep(onDay: key)?.isTombstone == true)
+        let readings = try #require(rig.adapter.readings(day: today, calendar: .current))
+        #expect(readings.night == nil && readings.week.compactMap { $0 }.isEmpty)
+        let replacement = rig.adapter.makeSleep(day: today)
+        #expect(!replacement.isEditing && replacement.staysOnDevice && replacement.perceivedQuality == nil)
+        #expect(!replacement.canSave && !editor.canSave)
+        #expect(!DirectionLiveAddSleep.save(replacement, quality: .great, isCurrent: { true }))
+        try #require(rig.env.activities.manualSleep(onDay: key)?.isTombstone == true)
+        rig.env.connectivityMonitor.update(true)
+        await rig.env.uploader.flush(userInitiated: true)
+        #expect(rig.api.activitySource.sleepDeletes == [key])
+        #expect(!editor.canSave)
+        try #require(DirectionLiveAddSleep.save(replacement, quality: .great, isCurrent: { true }))
+        await rig.env.uploader.flush(userInitiated: true)
+        #expect(rig.env.activities.manualSleep(onDay: key)?.localOnly == true)
+        #expect(rig.api.count("putManualSleep") == 1)
+    }
+
+    @Test func aTrackerGapCannotUseAnErasedManualNight() throws {
+        let rig = DirectionProfileTestRig(flags: [.designDirection: true, .recoveryCheckin: true])
+        rig.clock.set(Date(timeIntervalSince1970: 1_797_076_800))
+        let key = DayFormat.string(from: rig.clock.now())
+        setTrackerDay(rig, day: key, noNight: true)
+        let adapter = trackerAdapter(rig)
+        let draft = adapter.makeSleep(day: rig.clock.now())
+        try #require(rig.env.activities.saveSleep(day: key, bed: draft.bed, wake: draft.wake) != nil)
+        try #require(adapter.noNightToday(rig.screens.today, day: key)?.enteredSleep != nil)
+        try #require(rig.env.activities.tombstoneSleep(day: key))
+        let gap = try #require(adapter.noNightToday(rig.screens.today, day: key))
+        #expect(gap.enteredSleep == nil)
+    }
+
+    @Test func staleSleepEditsCannotOverwriteANewerLocalEntry() throws {
+        let rig = Rig()
+        let today = rig.clock.now()
+        try #require(rig.adapter.makeSleep(day: today).save())
+        let previous = rig.adapter.makeSleep(day: today)
+        let newer = rig.adapter.makeSleep(day: today)
+        newer.bed.addTimeInterval(-900)
+        try #require(newer.save())
+        #expect(!previous.save())
+        previous.delete()
+        #expect(rig.env.activities.manualSleep(onDay: newer.targetDay)?.bed == newer.bed)
+    }
+
+    @Test(arguments: ["de", "en"])
+    func pendingSleepDeletionBlocksSavingUntilSyncFinishes(language: String) async throws {
+        let rig = Rig()
+        let today = rig.clock.now()
+        let key = DayFormat.string(from: today)
+        try #require(rig.env.activities.saveSleep(day: key, bed: today.addingTimeInterval(-18_000), wake: today) != nil)
+        let previous = rig.adapter.makeSleep(day: today)
+        try #require(rig.env.activities.tombstoneSleep(day: key))
+        let locale = Locale(identifier: language)
+        let replacing = rig.adapter.makeSleep(day: today)
+        for (name, model, text) in [("changed", previous, "live_sleep_changed"), ("deleting", replacing, "live_sleep_deleting")] {
+            let view = DirectionLiveAddSleep(model: model, calendar: .current, isCurrent: { true })
+                .directionPresented().environment(\.locale, locale).presentedRoot()
+            try await HostedWindow.run(width: 393, height: 852, view) { window in
+                let expected = DirectionUnwiredNotice.localized(text, locale: locale)
+                try #require(expected != text)
+                try await window.wait("Explain why save is disabled") {
+                    window.node(expected) != nil && window.nodes().contains { $0.identifier == "direction.sleep.save" && !$0.isEnabled }
+                }
+                let folder = DirectionSources.repo.appendingPathComponent("build/SleepErasure")
+                if FileManager.default.fileExists(atPath: folder.path) {
+                    try await window.settle()
+                    let image = UIGraphicsImageRenderer(bounds: window.window.bounds).image { _ in
+                        window.window.drawHierarchy(in: window.window.bounds, afterScreenUpdates: true)
+                    }
+                    try #require(image.pngData()).write(to: folder.appendingPathComponent("\(name)-\(language).png"))
+                }
+                if model === replacing {
+                    rig.env.activities.removeSleep(day: key, onlyIfDeleted: true)
+                    try await window.wait("Keep the draft and enable save after deletion") {
+                        window.node(expected) == nil && window.nodes().contains { $0.identifier == "direction.sleep.save" && $0.isEnabled }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func sleepUploadAcknowledgementDoesNotInvalidateAnOpenEditor() throws {
+        let rig = Rig(manualActivities: true)
+        let today = rig.clock.now()
+        let key = DayFormat.string(from: today)
+        let draft = rig.adapter.makeSleep(day: today)
+        try #require(rig.env.activities.saveSleep(day: key, bed: draft.bed, wake: draft.wake) != nil)
+        let editor = rig.adapter.makeSleep(day: today)
+        try #require(rig.env.activities.confirmSleep(day: key, revision: 1))
+        editor.bed.addTimeInterval(-600)
+        #expect(editor.canSave && editor.conflict == nil)
+    }
+
     @Test func editingSyncedSleepKeepsItSyncedAndDeletesTheServerCopy() async throws {
         let rig = Rig(manualActivities: true)
         let day = rig.clock.now()
@@ -310,6 +416,7 @@ struct DirectionLiveNoDeviceTests {
         try await rig.switchToB()
         #expect(!(await DirectionLiveCheckIn.save(open, isCurrent: { a.isCurrent(in: rig.env) })))
         #expect(!DirectionLiveAddSleep.save(sleep, quality: .great, isCurrent: { a.isCurrent(in: rig.env) }))
+        #expect(!sleep.save())
         #expect(rig.env.activities.manualSleeps().isEmpty && checkIn.pending.isEmpty && checkIn.status == nil)
         #expect(rig.store.document([RecoveryCheckinStore.Pending].self, key: outbox) == nil)
         rig.env.connectivityMonitor.update(true)

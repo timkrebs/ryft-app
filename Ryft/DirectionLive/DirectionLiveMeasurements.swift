@@ -333,20 +333,11 @@ struct DirectionLiveMeasurements {
         let fallbackBand = today.calibration == nil && estimate == nil ? band : nil
         let pulse = Self.positivePulse(score)
         let carried = pulse != nil && score.details?.rhrCarried == true
-        let liveDrivers = drivers?.filter {
-            if $0.metric == "hrv" {
-                return today.hrvMetric != nil && today.hrv != nil && $0.unit == "ms" && Self.whole($0.value) == today.hrv
-            }
-            if $0.metric == "rhr" {
-                guard !carried, let pulse else { return false }
-                return $0.unit == "bpm" && $0.value == pulse.servedRounded()
-            }
-            return true
+        let liveDrivers = drivers?.compactMap {
+            $0.recoveryRow(today: today, pulse: carried ? nil : pulse, sleep: score.sleepPerformance, priorStrain: yesterday?.strain)
         }
         let rate = score.nightRespiration
-        let stable = drivers?.contains {
-            $0.metric == "resp_rate" && $0.unit == "per_min" && $0.value == rate?.servedRounded(toPlaces: 1) && $0.position == .within
-        } == true
+        let stable = drivers?.contains { $0.confirmsStableRespiration(rate) } == true
         return DirectionRecoveryData(day: day, recovery: today.recovery,
                                      briefingTitle: today.calibration ?? estimate ?? briefing?.stanceWord ?? fallbackBand.map { localized($0.detailTitleKey) },
                                      briefingSubtitle: today.recoverySource ?? briefing?.line ?? fallbackBand.map { localized($0.detailSubtitleKey) },
@@ -357,19 +348,8 @@ struct DirectionLiveMeasurements {
                                      hrvContext: hrvContext(score, showsRecovery: today.recovery != nil && today.recoverySource == nil),
                                      restingHeartRate: Self.whole(pulse), restingDelta: carried ? nil : Self.delta(pulse, baseline: score.rhrBaseline),
                                      respiratoryRate: rate, respiratoryStable: stable,
-                                     drivers: liveDrivers?.compactMap { Self.recoveryDriver($0, hrvMetric: today.hrvMetric) },
+                                     drivers: liveDrivers,
                                      scores: scores, pulseCarried: carried)
-    }
-
-    private static func recoveryDriver(_ driver: DayDriver, hrvMetric: String?) -> DirectionRecoveryDriver? {
-        guard let metric = DirectionRecoveryDriver.Metric(rawValue: driver.metric) else { return nil }
-        let range = driver.usual.flatMap { usual -> DirectionUsualRange? in
-            guard let position = driver.position, usual.low <= usual.high,
-                  let placement = DirectionUsualRange.Position(rawValue: position.rawValue) else { return nil }
-            return DirectionUsualRange(bounds: usual.low...usual.high, position: placement)
-        }
-        return DirectionRecoveryDriver(metric: metric, value: driver.value, range: range,
-                                       hrvMetric: metric == .hrv ? hrvMetric : nil)
     }
 
     /// Round 4 (the owner, 2026-12-15; reverses round 2's R3): Direction's Today shows today only. The tiles read today's

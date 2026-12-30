@@ -9461,13 +9461,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ · Verarbeitet. Empfangen %2$@"
+            "value" : "%1$@ · Verarbeitet. Empfangen %2$@ (%3$@)"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ · Processed. Received %2$@"
+            "value" : "%1$@ · Processed. Received %2$@ (%3$@)"
           }
         }
       }
@@ -9495,13 +9495,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · Die letzte Lieferung konnte nicht verwendet werden. Die nächste wird automatisch verarbeitet."
+            "value" : "%1$@ · Empfangen am %2$@. RYFT konnte diese Lieferung nicht verwenden. Die nächste wird automatisch verarbeitet."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · The latest delivery couldn’t be used. The next one will be processed automatically."
+            "value" : "%1$@ · Received %2$@. RYFT couldn’t use this delivery. The next one will be processed automatically."
           }
         }
       }
@@ -9512,13 +9512,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · Empfangen und gespeichert. Noch nicht für deine Scores verwendet."
+            "value" : "%1$@ · Empfangen am %2$@. Gespeichert und noch nicht für deine Scores verwendet."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · Received and saved. Not used for your scores yet."
+            "value" : "%1$@ · Received %2$@. Saved but not yet used for your scores."
           }
         }
       }
@@ -9546,13 +9546,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · Empfangen. Wird verarbeitet …"
+            "value" : "%1$@ · Empfangen am %2$@. Wird verarbeitet …"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · Received. Processing…"
+            "value" : "%1$@ · Received %2$@. Processing…"
           }
         }
       }
@@ -9916,19 +9916,19 @@
       }
     },
     "direct_last_data" : {
-      "comment" : "Devices & sync, under a connected provider: the date and time the platform last received data from it.",
+      "comment" : "Garmin Connect. last_data_at is the platform storage timestamp. A watch sync does not guarantee another delivery.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Letzter Datenempfang: %@"
+            "value" : "Zuletzt in RYFT gespeichert am %@.\nWenn du deine Uhr mit Garmin Connect synchronisierst, erhält RYFT nicht immer neue Daten. Die Empfangszeit kann von der Messnacht abweichen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Last data received %@"
+            "value" : "Last saved in RYFT on %@.\nSyncing your watch with Garmin Connect doesn’t always send new data to RYFT. The receipt date can differ from the night measured."
           }
         }
       }
@@ -19099,6 +19099,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sign in to RYFT"
+          }
+        }
+      }
+    },
+    "live_sleep_changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Eintrag hat sich geändert. Öffne die Nacht erneut, bevor du sie bearbeitest."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This entry has changed. Reopen the night before editing it."
+          }
+        }
+      }
+    },
+    "live_sleep_deleting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Löschung steht noch aus. Sobald sie synchronisiert ist, kannst du diese Nacht erneut speichern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deletion is pending. Once it syncs, you can save this night again."
           }
         }
       }

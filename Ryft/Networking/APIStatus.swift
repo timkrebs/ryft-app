@@ -21,7 +21,8 @@ final class APIStatus {
     }
 
     /// "RYFT is catching up, retrying in 12 s" while a 503 retry is pending.
-    private(set) var retryNotice: String?
+    private var waits: [(id: UUID, notice: String)] = []
+    var retryNotice: String? { waits.last?.notice }
     /// Newest first, at most `maxFailures`.
     private(set) var failures: [RequestFailure] = []
     /// Every request's outcome, served or not, newest first, at most `maxFailures` (Sync details).
@@ -54,12 +55,14 @@ final class APIStatus {
         var transport: String? = nil
     }
 
-    func waiting(seconds: Int) {
-        retryNotice = String(localized: "RYFT is catching up, retrying in \(seconds)\u{00A0}s")
-    }
-
-    func finishedWaiting() {
-        retryNotice = nil
+    /// Only advertise an active backoff. Another request may still be waiting when this one resumes.
+    func waitForRetry(seconds: Int, epoch: Int, sleep: @Sendable (Int) async throws -> Void) async throws {
+        guard epoch == self.epoch else { throw CancellationError() }
+        let id = UUID()
+        let notice = String(localized: "RYFT is catching up, retrying in \(seconds)\u{00A0}s")
+        waits.append((id, notice))
+        defer { waits.removeAll { $0.id == id } }
+        try await sleep(seconds)
     }
 
     func record(_ failure: RequestFailure) {
@@ -115,7 +118,7 @@ final class APIStatus {
         epoch += 1
         currentControls = nil
         // A 503 wait of the previous account's stops at its next step: its notice goes now.
-        retryNotice = nil
+        waits.removeAll()
         requests = []
         failures = []
         cancelledCount = 0

@@ -762,6 +762,51 @@ struct APIClientStatusTests {
         #expect(await status.failures.map(\.code) == ["other"])
     }
 
+    @MainActor
+    @Test(arguments: [false, true])
+    func providerAuthorizationStopsBeforeRetryWhenSharingCloses(confirm: Bool) async throws {
+        let model = DirectConnectionsModel(directionWear: true)
+        model.setAccount("athlete")
+        let offer = DirectConnectionOffer(provider: "garmin", provides: ["sleep"], history: "none", accepting: true)
+        await model.refresh(DirectConnectionTestAPI(response: .init(connections: [], available: [offer], providers: [])))
+        let browser = DirectConnectionTestBrowser()
+        let ticket = String(repeating: "a1", count: 16)
+        browser.callback = URL(string: "ryft://connect/garmin?status=ok&ticket=\(ticket)")
+        let env = AppEnvironment.test()
+        env.connectivityMonitor.update(true)
+        let transport = client(sleep: { _ in await MainActor.run { env.connectivityMonitor.update(false) } }, status: APIStatus())
+        let start = #"{"authorize_url":"https://partner.example/auth","expires_at":"2026-11-24T17:00:00Z"}"#
+        var replies: [StubURLProtocol.Reply] = confirm ? [.init(status: 200, body: Data(start.utf8))] : []
+        replies += [.init(status: 503), .init(status: 400)]
+        StubURLProtocol.script(replies)
+        await model.link("garmin", api: transport, browser: browser, now: { .distantPast },
+                         isCurrent: { env.connectivity.isOnline })
+        #expect(StubURLProtocol.requests.compactMap { $0.url?.lastPathComponent } == (confirm ? ["start", "confirm"] : ["start"]))
+        #expect(model.activeProvider == nil && model.actionFailure == nil)
+    }
+
+    @MainActor
+    @Test func providerStartCannotOutliveItsAccountWhileWaitingForCredentials() async throws {
+        let model = DirectConnectionsModel(directionWear: true)
+        model.setAccount("first")
+        let offer = DirectConnectionOffer(provider: "garmin", provides: ["sleep"], history: "none", accepting: true)
+        await model.refresh(DirectConnectionTestAPI(response: .init(connections: [], available: [offer], providers: [])))
+        let credentials = HeldCredentials()
+        defer { credentials.hold.release() }
+        let api = client(credentials: credentials, status: APIStatus())
+        StubURLProtocol.script([.init(status: 400)])
+        let start = Task {
+            await model.link("garmin", api: api, browser: DirectConnectionTestBrowser(), now: { .distantPast })
+        }
+        try #require(await eventually { credentials.hold.waiting == 1 })
+        model.setAccount("second")
+        model.setAccount("first")
+        credentials.hold.release()
+        await start.value
+        #expect(StubURLProtocol.requests.isEmpty)
+        #expect(model.current == nil && model.activeProvider == nil && model.actionFailure == nil)
+    }
+
     @Test func directConnectionsUseAuthenticatedRoutesAndKeepDisconnectOpen() async throws {
         let catalog = #"{"connections":[],"available":[],"providers":[{"provider":"garmin","availability":"partner_onboarding"}]}"#
         let start = #"{"authorize_url":"https://partner.example/auth","expires_at":"2026-11-24T17:00:00Z"}"#
@@ -815,6 +860,78 @@ struct APIClientStatusTests {
         #expect(tokens.refreshes == 0)
         #expect(tokens.rejections == 0)
         #expect(await APIStatus.shared.retryNotice == nil)
+    }
+
+    @MainActor
+    @Test(arguments: [false, true])
+    func endingAnEarlierWaitPreservesTheCurrentNotice(switchAccount: Bool) async throws {
+        let status = APIStatus()
+        let first = RequestHold()
+        let second = RequestHold()
+        defer { first.release(); second.release() }
+        StubURLProtocol.script([.init(status: 503, headers: ["Retry-After": "3"]),
+                                .init(status: 503, headers: ["Retry-After": "8"]), .init(status: 200), .init(status: 200)])
+        let a = client(sleep: { _ in await first.wait() }, status: status)
+        let b = client(sleep: { _ in await second.wait() }, status: status)
+        let earlier = Task { try await get(a) }
+        try #require(await eventually { first.waiting == 1 })
+        if switchAccount { status.forgetRequests() }
+        let current = Task { try await get(b) }
+        try #require(await eventually { second.waiting == 1 })
+        let notice = try #require(status.retryNotice)
+        first.release()
+        if switchAccount {
+            await #expect(throws: CancellationError.self) { _ = try await earlier.value }
+        } else {
+            _ = try await earlier.value
+        }
+        #expect(status.retryNotice == notice)
+        second.release()
+        _ = try await current.value
+        #expect(status.retryNotice == nil)
+        #expect(StubURLProtocol.requests.count == (switchAccount ? 3 : 4))
+    }
+
+    @MainActor
+    @Test func endingTheLatestWaitRestoresTheEarlierNotice() async throws {
+        let status = APIStatus()
+        let hold = RequestHold()
+        defer { hold.release() }
+        let earlier = Task {
+            try await status.waitForRetry(seconds: 7, epoch: status.epoch) { _ in await hold.wait() }
+        }
+        try #require(await eventually { hold.waiting == 1 })
+        let notice = try #require(status.retryNotice)
+        try await status.waitForRetry(seconds: 2, epoch: status.epoch) { _ in
+            #expect(await status.retryNotice != notice)
+        }
+        #expect(status.retryNotice == notice)
+        hold.release()
+        try await earlier.value
+        #expect(status.retryNotice == nil)
+    }
+
+    @MainActor
+    @Test func recoveryCancellationAfterBackoffDoesNotLeaveAFalseRetryNotice() async throws {
+        let status = APIStatus()
+        let hold = RequestHold()
+        defer { hold.release() }
+        let env = AppEnvironment.test()
+        env.recoveryGate = { _ in nil }
+        let api = client(sleep: { _ in await hold.wait() }, status: status)
+        StubURLProtocol.script([.init(status: 503), .init(status: 200)])
+        let save = Task {
+            try await APIClient.$recoveryRequestAllowed.withValue({ env.recoveryGate(.data) == nil }) {
+                try await api.putWorkoutRPE(id: UUID(), .init(sessionRpe: 5))
+            }
+        }
+        try #require(await eventually { hold.waiting == 1 })
+        #expect(status.retryNotice != nil)
+        env.recoveryGate = { _ in .gate(.consentRequired) }
+        hold.release()
+        await #expect(throws: CancellationError.self) { _ = try await save.value }
+        #expect(status.retryNotice == nil)
+        #expect(StubURLProtocol.requests.count == 1)
     }
 
     @Test func unavailableGivesUpAfterThreeRetriesWithTheRequestID() async {

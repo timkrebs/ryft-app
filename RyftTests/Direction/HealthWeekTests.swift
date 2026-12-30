@@ -81,6 +81,70 @@ struct HealthWeekTests {
         }
     }
 
+    @Test func recoveryRejectsConflictingSleepAndStrainExplanations() throws {
+        let rig = DirectionProfileTestRig()
+        let live = DirectionLiveMeasurementTests.reads(rig.state)
+        let yesterday = DayFormat.shift(live.day, days: -1, calendar: live.calendar)
+        let key = DayFormat.string(from: yesterday, calendar: live.calendar)
+        rig.state.history = [DailyScore(day: key, strain: 10.1)]
+        var score = DailyScore(day: live.key, readiness: 70, recovery: 70, sleepPerformance: 89)
+        score.drivers = [
+            .init(metric: "sleep_performance", value: 95, unit: "percent", usual: nil, position: nil),
+            .init(metric: "sleep_performance", value: 89, unit: "minutes", usual: nil, position: nil),
+            .init(metric: "sleep_performance", value: 1e30, unit: "percent", usual: nil, position: nil),
+            .init(metric: "strain_previous_day", value: 10.1, unit: "percent", usual: nil, position: nil),
+            .init(metric: "strain_previous_day", value: 8, unit: "strain", usual: nil, position: nil),
+        ]
+        rig.state.today = DayDetail(score: score, sleep: nil, workouts: [])
+        let first = try #require(live.pages(today: rig.screens.today)?.recovery)
+        #expect(first.drivers?.isEmpty == true)
+        score.drivers = [
+            .init(metric: "strain_previous_day", value: 10.1, unit: "strain", usual: nil, position: nil),
+            .init(metric: "sleep_performance", value: 89, unit: "percent", usual: nil, position: nil),
+        ]
+        rig.state.today = DayDetail(score: score, sleep: nil, workouts: [])
+        let second = try #require(live.pages(today: rig.screens.today)?.recovery)
+        #expect(second.drivers?.map(\.value) == [10.1, 89])
+    }
+
+    @Test func inconsistentRangesNeverPositionTheNeedleOrClaimStableBreathing() throws {
+        let rig = DirectionProfileTestRig()
+        let live = DirectionLiveMeasurementTests.reads(rig.state)
+        var score = DailyScore(day: live.key, readiness: 70, recovery: 70, sleepPerformance: 89, respRate: 14.2)
+        score.drivers = [
+            .init(metric: "sleep_performance", value: 89, unit: "percent", usual: .init(low: 70, high: 1e30, days: 15), position: .within),
+            .init(metric: "strain_previous_day", value: 13.4, unit: "strain", usual: .init(low: 5, high: 16, days: 13), position: .within),
+            .init(metric: "resp_rate", value: 14.2, unit: "per_min", usual: .init(low: 15, high: 16, days: 14), position: .within),
+        ]
+        rig.state.today = DayDetail(score: score, sleep: nil, workouts: [])
+        let first = try #require(live.pages(today: rig.screens.today)?.recovery)
+        #expect(first.drivers?.map(\.value) == [89, 13.4])
+        #expect(first.drivers?.allSatisfy { $0.range == nil } == true)
+        #expect(!first.respiratoryStable && first.respiratoryRate == 14.2)
+        score.drivers = [
+            .init(metric: "sleep_performance", value: 89, unit: "percent", usual: .init(low: 89, high: 94, days: 14), position: .within),
+            .init(metric: "resp_rate", value: 14.2, unit: "per_min", usual: .init(low: 13, high: 14.2, days: 30), position: .within),
+        ]
+        rig.state.today = DayDetail(score: score, sleep: nil, workouts: [])
+        let second = try #require(live.pages(today: rig.screens.today)?.recovery)
+        #expect(second.drivers?.first?.range?.bounds == 89...94)
+        #expect(second.respiratoryStable)
+    }
+
+    @Test func breathingRequiresBothTheServedPositionAndItsSupportingRange() {
+        let valid = DriverUsual(low: 13, high: 15, days: 16)
+        func stable(_ range: DriverUsual?, _ position: DriverPosition?) -> Bool {
+            DayDriver(metric: "resp_rate", value: 14.2, unit: "per_min", usual: range, position: position)
+                .confirmsStableRespiration(14.2)
+        }
+        #expect(stable(valid, .within))
+        #expect(!stable(nil, .within))
+        #expect(!stable(valid, nil))
+        #expect(!stable(valid, .above))
+        #expect(!stable(.init(low: 13, high: 15, days: 31), .within))
+        #expect(!stable(.init(low: 15, high: 13, days: 16), .within))
+    }
+
     @Test func carriedPulseRetainsOnlyProvenanceAcrossCacheAndDoesNotCount() throws {
         // API.md, D339 DailyScore example (changed fields only), plus required day.
         let rig = DirectionProfileTestRig()
@@ -224,7 +288,7 @@ struct HealthWeekTests {
         let live = DirectionLiveMeasurementTests.reads(rig.state)
         let now = rig.clock.now()
         var old = DailyScore(day: live.key, readiness: 70, recovery: 70, rhr: 60, respRate: 14, computedAt: now.addingTimeInterval(-60))
-        old.drivers = [.init(metric: "resp_rate", value: 14, unit: "per_min", usual: nil, position: .within)]
+        old.drivers = [.init(metric: "resp_rate", value: 14, unit: "per_min", usual: .init(low: 13, high: 15, days: 16), position: .within)]
         rig.state.today = DayDetail(score: old, sleep: nil, workouts: [])
         let first = try #require(live.pages(today: rig.screens.today))
         #expect(first.recovery.respiratoryStable)

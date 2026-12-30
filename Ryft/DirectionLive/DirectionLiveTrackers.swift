@@ -228,7 +228,7 @@ struct DirectionLiveDirectTracker: View {
             }
         }
         .animation(reduceMotion ? nil : DirectionMotion.stateSwap, value: stage == .unavailable)
-        .task(id: canDiscover) { await discover() }
+        .task(id: canDiscover) { await discover(replacing: true) }
     }
 
     private func tracker(_ stage: DirectionWearConnection) -> some View {
@@ -249,25 +249,28 @@ struct DirectionLiveDirectTracker: View {
                                           }, headingID: "direction.gate.heading", proceed: proceed, back: back)
     }
 
-    private func discover() async {
+    private func discover(replacing: Bool = false) async {
         let owner = AccountBinding(env)
         guard canDiscover, let api else { return }
         try? await env.auth.withBoundAccount(owner) {
             guard owner.isCurrent(in: env), canDiscover else { return }
             attempted = false
             connections.setAccount(owner.account)
-            await connections.refresh(api)
+            await connections.refresh(api, replacing: replacing)
         }
     }
 
     private func link() async {
         let owner = AccountBinding(env)
         guard canLink, let api else { return }
+        let consent = DirectConnectionConsent(env)
         try? await env.auth.withBoundAccount(owner) {
-            guard owner.isCurrent(in: env), canLink, !connections.loading, connections.activeProvider == nil else { return }
+            guard owner.isCurrent(in: env), canLink, consent == DirectConnectionConsent(env),
+                  !connections.loading, connections.activeProvider == nil else { return }
             attempted = true
             await connections.link(choice.rawValue, api: api, browser: browser(), now: { env.clock.now() },
-                                   isCurrent: { owner.isCurrent(in: env) && hasOffer && canShare() })
+                                   isCurrent: { owner.isCurrent(in: env) && hasOffer && canShare() && env.connectivity.isOnline
+                                       && consent == DirectConnectionConsent(env) })
         }
     }
 }
