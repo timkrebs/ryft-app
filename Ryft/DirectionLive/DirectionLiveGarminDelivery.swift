@@ -13,11 +13,13 @@ extension DirectionLiveDirectConnection {
         var lines = known.map { delivery -> String in
             let key = DirectionLiveWearDirect.reading(delivery.kind)?.rawValue ?? delivery.kind
             let name = DirectionUnwiredNotice.localized(key, locale: locale)
+            // Each kind has its own receipt. A newer delivery may not have been applied yet.
+            let stamp = DirectionDetailFormat.sourceStamp(delivery.at, locale: locale)
             switch delivery.state {
-            case .applied: return String(format: text("applied"), locale: locale, name, relative(delivery.at))
-            case .held: return String(format: text("held"), locale: locale, name)
-            case .failed: return String(format: text("failed"), locale: locale, name)
-            case .pending, .processing: return String(format: text("processing"), locale: locale, name)
+            case .applied: return String(format: text("applied"), locale: locale, name, relative(delivery.at), stamp)
+            case .held: return String(format: text("held"), locale: locale, name, stamp)
+            case .failed: return String(format: text("failed"), locale: locale, name, stamp)
+            case .pending, .processing: return String(format: text("processing"), locale: locale, name, stamp)
             }
         }
         if let used = report.lastAppliedAt {
