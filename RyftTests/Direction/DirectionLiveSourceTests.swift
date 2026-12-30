@@ -71,6 +71,8 @@ struct DirectionLiveSourceTests {
         let allowedLiveState: [String: Set<String>] = [
             "LaunchControlView.swift": ["confirmation"], // The choice of destructive confirmation dialog only.
             "DirectionLiveFuelHost.swift": ["model"],
+            // Debug-only, signed-out synthetic session and its sheet. No account data or credentials.
+            "JourneyPilot.swift": ["model", "presented"],
             "DirectionLiveRoot.swift": ["demoCompanion", "showsAccount", "showsDeveloperFlags", "sheet", "clockTick", "effort", "trainReads", "trainRetry", "activity",
                                         "refresh", "syncPresentation", "followsScoring", "visibleDay", "closedWelcome",
                                         // Which tab is drawn while Fuel (Coming soon) has no app tab: presentation only.
@@ -111,6 +113,15 @@ struct DirectionLiveSourceTests {
             #expect(properties.isSubset(of: allowed), "\(file.path) stores \(properties.subtracting(allowed))")
             #expect(try !DirectionSources.contains(#"\b\w*Fixtures\b|\bDirectionRoot\b|\bDirectionAppData\b"#, in: file.bare), "\(file.path)")
         }
+    }
+
+    @Test func companionJourneyIsAnIsolatedDemo() throws {
+        let root = try DirectionSources.file("Ryft/DirectionLive/DirectionLiveRoot.swift")
+        #expect(root.bare.contains("JourneyPilot { owner.demo && owner.account == nil && owner.isCurrent(in: env) }"))
+        let pilot = try DirectionSources.file("Ryft/DirectionLive/JourneyPilot.swift")
+        #expect(DirectionDebugOnlyRules.problems(path: pilot.path, text: pilot.text).isEmpty)
+        #expect(pilot.text.contains("-RyftCompanionJourney"))
+        #expect(try !DirectionSources.contains(#"\b(AccountBinding|AppEnvironment|AppState|AuthService|HealthKit|Analytics)\b"#, in: pilot.bare))
     }
 
     @Test func recordingPresentationStateIsConfinedToTheDebugPreview() throws {

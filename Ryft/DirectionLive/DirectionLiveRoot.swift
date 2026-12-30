@@ -27,6 +27,9 @@ struct DirectionLiveTabs: View {
         let owner = AccountBinding(env)
         DirectionLiveShell().modifier(DirectionLiveAge())
             .modifier(DirectionLiveAthlete(owner: owner))
+            #if DEBUG
+            .modifier(JourneyPilot { owner.demo && owner.account == nil && owner.isCurrent(in: env) })
+            #endif
             .id(owner)
             // Outside the identity boundary so the outgoing Profile stack leaves immediately, even in an animated update.
             .transaction(value: owner) {

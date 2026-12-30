@@ -1,5 +1,34 @@
 import AVFoundation
 import SwiftUI
+import os
+
+/// Only the current preview can enable capture. A stopped preview gets a new
+/// timeout so a delayed callback from an earlier startup cannot close it.
+struct DirectionScanReadiness {
+    enum Access { case waiting, running, denied, unavailable }
+    private(set) var access: Access = .waiting
+    private(set) var deadline: UUID?
+
+    mutating func begin() {
+        access = .waiting
+        deadline = UUID()
+    }
+
+    mutating func rendering(_ visible: Bool) {
+        guard deadline != nil || access == .running else { return }
+        if visible {
+            access = .running
+            deadline = nil
+        } else if access == .running {
+            begin()
+        }
+    }
+
+    mutating func end(_ state: Access = .waiting) {
+        deadline = nil
+        access = state
+    }
+}
 
 struct DirectionScanControls: View {
     let barcode: Bool
@@ -17,8 +46,10 @@ struct DirectionScanControls: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var type
+    private static let timing = OSSignposter(subsystem: "dev.timkrebs.ryft", category: "camera")
+    @State private var startup: OSSignpostIntervalState?
     @State private var camera: DirectionScanCamera?
-    @State private var access: Access = .waiting
+    @State private var readiness = DirectionScanReadiness()
     @State private var help = false
     @State private var error: LocalizedStringKey?
     @State private var shutter = DirectionScanAttempt()
@@ -29,7 +60,15 @@ struct DirectionScanControls: View {
     private var motion = DirectionInteractionMotion()
     private var reduceMotion: Bool { motion.reduceMotion }
 
-    private enum Access { case waiting, running, denied, unavailable }
+    private static var cameraSupported: Bool {
+        #if targetEnvironment(simulator)
+        false
+        #else
+        true
+        #endif
+    }
+
+    private var access: DirectionScanReadiness.Access { readiness.access }
     @State private var restart = UUID()
     private struct Lifetime: Equatable {
         let enabled: Bool
@@ -43,9 +82,12 @@ struct DirectionScanControls: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            ViewThatFits(in: .vertical) {
-                panel(minHeight: 125)
-                ScrollView { panel(minHeight: 198).padding(.bottom, 10) }
+            // One camera surface, even while the layout changes during startup.
+            GeometryReader { bounds in
+                ScrollView {
+                    panel(minHeight: 125).frame(minHeight: bounds.size.height)
+                }
+                .scrollBounceBehavior(.basedOnSize)
             }
         }
         .background(DirectionColor.scoreSurface.ignoresSafeArea())
@@ -53,6 +95,9 @@ struct DirectionScanControls: View {
         .buttonStyle(.plain)
         .multilineTextAlignment(.center)
         .alert(Text("scan_help", tableName: "Direction"), isPresented: $help) {
+            if Self.cameraSupported {
+                Button("Restart camera") { restart = UUID() }
+            }
             Button("Close", role: .cancel) {}
         } message: {
             Text(barcode ? "scan_code_help" : "scan_photo_help", tableName: "Direction")
@@ -63,18 +108,32 @@ struct DirectionScanControls: View {
             error = nil
             guard lifetime.enabled, !previewOnly else { return }
             let id = generation
-            guard MealPhotoCamera.available else { access = .unavailable; return }
-            let allowed = await MealPhotoCamera.requestAccess()
+            guard Self.cameraSupported else { readiness.end(.unavailable); return }
+            let status = AVCaptureDevice.authorizationStatus(for: .video)
+            let allowed = status == .notDetermined ? await AVCaptureDevice.requestAccess(for: .video) : status == .authorized
             guard !Task.isCancelled, generation == id else { return }
-            guard allowed else { access = .denied; return }
-            let session = DirectionScanCamera()
-            camera = session
-            session.start { running in
-                guard generation == id else { return }
-                access = running ? .running : .unavailable
-            }
+            guard allowed else { readiness.end(.denied); return }
+            startup = Self.timing.beginInterval("camera-start", id: Self.timing.makeSignpostID())
+            readiness.begin()
+            let prepared = await DirectionScanCamera.prepare(barcode: barcode)
+            guard !Task.isCancelled, generation == id else { return }
+            guard let prepared else { stop(.unavailable); return }
+            camera = prepared
         }
-        .onDisappear(perform: stop)
+        .task(id: readiness.deadline) {
+            guard let deadline = readiness.deadline else { return }
+            do { try await Task.sleep(for: .seconds(4)) } catch { return }
+            guard readiness.deadline == deadline else { return }
+            Self.timing.emitEvent("preview-timeout")
+            stop(.unavailable)
+        }
+        .task(id: shutter.current) {
+            guard let attempt = shutter.current else { return }
+            do { try await Task.sleep(for: .seconds(6)) } catch { return }
+            guard shutter.current == attempt else { return }
+            stop(.unavailable)
+        }
+        .onDisappear { stop() }
         .directionEscape { stop(); close() }
         .onReceive(NotificationCenter.default.publisher(for: AVCaptureSession.wasInterruptedNotification)) { event in
             interrupt(event)
@@ -109,13 +168,18 @@ struct DirectionScanControls: View {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                         } label: { Text("scan_settings", tableName: "Direction").frame(minHeight: 44) }
                         .foregroundStyle(DirectionColor.volt)
-                    } else if MealPhotoCamera.available {
+                    } else {
                         Button("Try again") { restart = UUID() }
+                            .accessibilityIdentifier("nutrition.scan.retry")
                             .frame(minHeight: 44).foregroundStyle(DirectionColor.volt)
                     }
                 }.padding().frame(minHeight: minHeight, maxHeight: .infinity)
             } else {
                 preview.frame(minHeight: minHeight)
+            }
+            if access == .waiting && !previewOnly {
+                Text("Starting camera…").directionText(.labelStrong)
+                    .accessibilityIdentifier("nutrition.scan.starting")
             }
             if access == .running || previewOnly {
                 instruction.padding(.horizontal, 12)
@@ -171,8 +235,13 @@ struct DirectionScanControls: View {
         GeometryReader { proxy in
             let window = DirectionScanWindow(size: proxy.size, barcode: barcode)
             ZStack {
-                if access == .running && lifetime.enabled, let camera {
-                    DirectionScanPreview(camera: camera, angle: $angle)
+                if lifetime.enabled, let camera {
+                    DirectionScanPreview(camera: camera, angle: $angle) { visible in
+                        guard self.camera === camera, lifetime.enabled else { return }
+                        readiness.rendering(visible)
+                        if visible { finishStartup(rendered: true) }
+                    }
+                        .id(ObjectIdentifier(camera))
                         .accessibilityHidden(true)
                         .transition(.opacity)
                     LinearGradient(colors: [DirectionColor.scoreSurface, .clear, .clear, DirectionColor.scoreSurface],
@@ -186,7 +255,9 @@ struct DirectionScanControls: View {
                     } }
                     .frame(width: window.target.width, height: window.target.height)
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: barcode)
-                if access == .waiting && !previewOnly { ProgressView().tint(DirectionColor.pure) }
+                if access == .waiting && !previewOnly {
+                    ProgressView().tint(DirectionColor.pure)
+                }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
             .clipped()
@@ -251,16 +322,22 @@ struct DirectionScanControls: View {
 
     private func interrupt(_ event: Notification) {
         guard let session = event.object as? AVCaptureSession, session === camera?.session else { return }
-        stop()
-        access = .unavailable
+        stop(.unavailable)
     }
 
-    private func stop() {
+    private func finishStartup(rendered: Bool) {
+        guard let startup else { return }
+        Self.timing.endInterval("camera-start", startup, "\(rendered ? "rendering" : "stopped", privacy: .public)")
+        self.startup = nil
+    }
+
+    private func stop(_ state: DirectionScanReadiness.Access = .waiting) {
+        finishStartup(rendered: false)
         generation = UUID()
         shutter.invalidate()
         camera?.stop()
         camera = nil
-        access = .waiting
+        readiness.end(state)
     }
 
     private func capture() {
@@ -271,7 +348,7 @@ struct DirectionScanControls: View {
             switch result {
             case .image(let bytes):
                 guard let image = UIImage(data: bytes), let capture = MealPhotoCamera.Capture(image) else {
-                    access = .unavailable
+                    stop(.unavailable)
                     return
                 }
                 stop()
@@ -281,8 +358,7 @@ struct DirectionScanControls: View {
                 lookup(value)
             case .multiple: error = "scan_multiple"
             case .unreadable:
-                if barcode { error = "scan_unreadable" }
-                else { access = .unavailable }
+                if barcode { error = "scan_unreadable" } else { stop(.unavailable) }
             }
         }
     }

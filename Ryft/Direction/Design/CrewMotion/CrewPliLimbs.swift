@@ -132,8 +132,9 @@ extension CrewPli {
             ex = -41
             ey = 29 + 7 * sip
         } else if idle {
-            let raise = max(cheer, q == 4 && d > 0 ? 1.0 : q == 2 ? 0.25 : 0)
-            x = d * (43 + 6 * raise)
+            let base = max(cheer, q == 4 && d > 0 ? 1.0 : q == 2 ? 0.25 : 0)
+            let raise = base + (1 - base) * (d > 0 ? frame.attention.hand : 0)
+            x = d * (43 + 6 * raise) + (d > 0 ? frame.attention.wave : 0)
             y = dy + 18 - 44 * raise
             ey = dy + 18 - 19 * raise
             ex = d * 48

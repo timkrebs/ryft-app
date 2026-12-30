@@ -144,6 +144,24 @@ extension CrewEnsemble {
             reach(focus, 9, dy + 21 - 4 * focus, 43, dy + 31)
             reach(extra, 51, dy - 14 - 4 * rock, 56, dy + 12)
         }
+        let response = frame.attention
+        if response.hand > 0 {
+            if moa {
+                reach(response.hand, dx + d * 9, dy + 21, dx + d * 44, dy + 30)
+            } else if zip && d > 0 {
+                reach(response.hand, dx + 54, dy + 20, dx + 51, dy + 6)
+            } else if loop {
+                reach(response.hand, dx + d * 55, dy - 14 + d * response.wave, dx + d * 59, dy + 9)
+            } else if d < 0 {
+                if zip {
+                    reach(response.hand, dx + 5, dy - 22, dx - 34, dy - 21)
+                } else if bloc {
+                    reach(response.hand, dx - 13, dy + 6, dx - 47, dy + 20)
+                } else if pip {
+                    reach(response.hand, dx - 49 + response.wave, dy - 26, dx - 55, dy - 4)
+                }
+            }
+        }
         if loop && training {
             x = d * 56 + ropeOffset
             y = ropeHeight

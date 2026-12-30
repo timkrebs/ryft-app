@@ -65,6 +65,12 @@ struct CrewPli {
         applyGesture()
         basePose()
         blendBody()
+        let response = frame.attention
+        dx += response.shift
+        dy -= response.lift
+        tilt += response.turn
+        squash += response.compression
+        inquisitive += response.notice
     }
 
     func ease(_ u: Double) -> Double { 0.5 - 0.5 * cos(.pi * min(1, max(0, u))) }
