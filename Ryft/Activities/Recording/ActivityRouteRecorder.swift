@@ -8,7 +8,7 @@ protocol ActivityRouteSource: AnyObject {
 }
 
 enum ActivityLocationEvent {
-    case requesting, searching, denied, unavailable
+    case requesting, searching, denied, reducedAccuracy, unavailable
     case interrupted(Date)
     case fix(LocationFix, receivedAt: Date)
 }
@@ -19,7 +19,9 @@ enum ActivityLocationEvent {
 @Observable
 final class ActivityRouteRecorder {
     enum LocationState: Equatable {
-        case off, requesting, searching, active, denied, unavailable, interrupted
+        case off, requesting, searching, active, denied, reducedAccuracy, unavailable, interrupted
+
+        var accessLost: Bool { self == .denied || self == .reducedAccuracy }
     }
 
     private(set) var sport: Sport?
@@ -238,12 +240,16 @@ final class ActivityRouteRecorder {
         switch event {
         case .requesting: locationState = .requesting
         case .searching: locationState = .searching
-        case .denied, .unavailable:
+        case .denied, .reducedAccuracy, .unavailable:
             incompleteGPS = true
             // Time continues without location. Stop the stream even if a fix is queued.
             if let lastPoint { lastControl = max(lastControl ?? lastPoint, lastPoint) }
             stopListening()
-            if case .denied = event { locationState = .denied } else { locationState = .unavailable }
+            switch event {
+            case .denied: locationState = .denied
+            case .reducedAccuracy: locationState = .reducedAccuracy
+            default: locationState = .unavailable
+            }
         case .interrupted(let time):
             return pause(at: time, location: .interrupted)
         case .fix(let fix, let received):

@@ -24,7 +24,8 @@ extension DirectionRecordingPage {
                                                  distance: measured ? snapshot.distanceM : nil,
                                                  secondsPerKilometre: snapshot.currentPace, metresPerSecond: snapshot.currentSpeed,
                                                  goalMinutes: recorder.goalMinutes, elapsed: snapshot.elapsedSec, lapSeconds: recorder.laps.map(\.movingSec),
-                                                 partialGPS: measured && snapshot.partialGPS)
+                                                 partialGPS: measured && snapshot.partialGPS,
+                                                 averageSecondsPerKilometre: snapshot.averagePace, averageMetresPerSecond: snapshot.averageSpeed)
             },
             trace: {
                 guard recorder.sport == sport else { return nil }
@@ -78,6 +79,7 @@ extension DirectionRecordingPage {
         case .requesting: return .requesting
         case .searching: return .searching
         case .denied: return .denied
+        case .reducedAccuracy: return .reducedAccuracy
         case .unavailable: return .unavailable
         case .interrupted: return .interrupted
         case .active:
