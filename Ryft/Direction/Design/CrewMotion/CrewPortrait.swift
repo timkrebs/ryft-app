@@ -18,7 +18,7 @@ struct CrewPortrait {
     func draw() {
         switch frame.kind {
         case .pli: pli()
-        case .zip: zip()
+        case .zip: drawZip()
         case .loop: loop()
         case .bloc: bloc()
         case .moa: moa()
@@ -27,7 +27,7 @@ struct CrewPortrait {
     }
 
     /// The band and the cool shadow stop at the silhouette, including at a tilted star point.
-    private func body(_ outline: String, y: Double, slope: Double, depth: Double, mark: CGPoint) {
+    private func bandedShape(_ outline: String, y: Double, slope: Double, depth: Double, mark: CGPoint) {
         c.p(outline, w, nil)
         c.save()
         c.clip(outline)
@@ -59,13 +59,13 @@ struct CrewPortrait {
 
     private func pli() {
         if stage == 0 {
-            body("M-34 7C-34 -11 -7 -28 -6 -44Q-5 -49 1 -45C12 -39 34 -15 34 8C34 44 -34 46 -34 7Z",
+            bandedShape("M-34 7C-34 -11 -7 -28 -6 -44Q-5 -49 1 -45C12 -39 34 -15 34 8C34 44 -34 46 -34 7Z",
                  y: 0, slope: 0, depth: 26, mark: CGPoint(x: -17, y: 17))
             return
         }
         let outline = "M-35 8C-35 -7 -23 -27 -14 -36C-35 -33 -39 -62 -20 -66C-6 -69 8 -57 10 -37"
             + "C25 -25 36 -7 35 9C34 44 -34 46 -35 8Z"
-        body(outline, y: -18.76, slope: -0.017, depth: 26, mark: CGPoint(x: -17, y: 17))
+        bandedShape(outline, y: -18.76, slope: -0.017, depth: 26, mark: CGPoint(x: -17, y: 17))
         c.at(-21 + sin(yaw) * 4, -46 + 0.9 * sin(time * 2), 0.1 * yaw) {
             c.p("M6 10C-7 12 -11 -3 -2 -7C5 -10 12 -2 8 4C5 9 -3 6 -1 1Q0 -2 3 -2",
                 DirectionColor.crewShade, k, 3.1)
@@ -73,7 +73,7 @@ struct CrewPortrait {
         }
     }
 
-    private func zip() {
+    private func drawZip() {
         if stage >= 1 {
             for i in [2.0, 1.0, 0.0] {
                 let wave = 0.075 * sin(time * 5 + i)
@@ -86,7 +86,7 @@ struct CrewPortrait {
             c.p("M8 -19L-49 -48L-34 -29L-65 -36L-22 -8Z", stage == 4 ? l : w)
         }
         let outline = "M-40 12C-40 -5 -21 -27 3 -31C24 -35 43 -22 43 -4C43 14 22 24 -5 27C-26 29 -40 25 -40 12Z"
-        body(outline, y: -16.3, slope: -0.091, depth: 24, mark: CGPoint(x: -11, y: 14))
+        bandedShape(outline, y: -16.3, slope: -0.091, depth: 24, mark: CGPoint(x: -11, y: 14))
     }
 
     private func loop() {
@@ -150,7 +150,7 @@ struct CrewPortrait {
         let outline = stage == 0 ? "M-40 1Q-40 -15 -24 -17C-18 -43 18 -43 24 -17Q40 -15 40 1Q40 25 19 23Q0 37 -19 23Q-40 25 -40 1Z"
             : "M-36 -14Q-34 -24 -23 -26C-12 -47 12 -47 23 -26Q34 -24 36 -14"
             + "C56 -5 49 26 27 22Q14 36 0 25Q-14 36 -27 22C-49 26 -56 -5 -36 -14Z"
-        body(outline, y: -18, slope: 0.03, depth: 29, mark: CGPoint(x: stage == 0 ? 29 : 35, y: 8))
+        bandedShape(outline, y: -18, slope: 0.03, depth: 29, mark: CGPoint(x: stage == 0 ? 29 : 35, y: 8))
         if stage >= 3 {
             for d in CrewEnsemble.sides {
                 c.at(39 * d, 7, 0, d, 1) { c.p("M3 9Q16 3 10 -6Q6 -12 0 -7Q-5 -1 1 1", nil, k, 2.2) }
@@ -164,6 +164,6 @@ struct CrewPortrait {
             : "M0 -48L9 -26L29 -37L22 -15L45 -10L25 2L40 21L17 17L16 41L0 23"
             + "L-16 41L-17 17L-40 21L-25 2L-45 -10L-22 -15L-29 -37L-9 -26Z"
         if stage >= 3 { c.at(0, 0, 0.31 + 0.045 * sin(time), 1.15) { c.p(outline, stage == 4 ? l : w) } }
-        body(outline, y: -17.3, slope: -0.083, depth: 22, mark: CGPoint(x: -13, y: 15))
+        bandedShape(outline, y: -17.3, slope: -0.083, depth: 22, mark: CGPoint(x: -13, y: 15))
     }
 }

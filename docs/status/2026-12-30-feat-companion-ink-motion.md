@@ -1,6 +1,6 @@
 ## 2026-12-30 · Companion illustration and motion
 
-Branch `feat/companion-ink-motion`
+PR #380 · `feat/companion-ink-motion`
 
 ### Done
 
@@ -9,6 +9,7 @@ Branch `feat/companion-ink-motion`
 - Updated the welcome carousel and reduced-motion behavior. Checked German simulator captures against the approved prototype and Direction tokens. The older Today design frame has no corresponding lake view.
 - Added regression coverage for motion, clear frame edges, separate stages and access to all six characters through Today. The test gallery renders the same Canvas drawing as the app.
 - Verified 119 focused tests across 19 suites and four UI tests on the iPhone simulator. All 180 day poses, 30 stage portraits and 390 jump samples passed. Adjusted the framing for Loop and Moa at level 30 after catching two cropped details. The simulator Release build, project lint, changed-file SwiftFormat and manual seed check (173 exercises) passed.
+- Reproduced the app-icon source scan failure from CI, renamed two ambiguous portrait helpers and left the scan intact. The expanded run passed 172 tests in 21 suites and four UI tests, including the profile form that had timed out. The rendered animation and three stills matched byte for byte.
 
 ### Open
 
