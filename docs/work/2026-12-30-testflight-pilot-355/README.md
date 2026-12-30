@@ -1,6 +1,6 @@
 # RYFT 1.1.0 · Interne Geräteabnahme vom 30. Dezember 2026
 
-[28 Prüffälle](Abnahme.csv) · [Prüfplan für den Pilotbetrieb](../2026-12-29-beta-pilot-readiness/README.md) · [Plattformauftrag](../2026-12-29-platform-pilot-handoff/README.md) · [Vorheriger Build](../2026-12-29-testflight-gps-acceptance/README.md)
+[28 Prüffälle](Abnahme.csv) · [Flugmodus, Kamera und GPS vor Ort](Vor-Ort.md) · [Prüfplan für den Pilotbetrieb](../2026-12-29-beta-pilot-readiness/README.md) · [Plattformauftrag](../2026-12-29-platform-pilot-handoff/README.md) · [Vorheriger Build](../2026-12-29-testflight-gps-acceptance/README.md)
 
 ## Welcher Build wurde verteilt?
 
