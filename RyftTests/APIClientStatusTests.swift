@@ -817,6 +817,78 @@ struct APIClientStatusTests {
         #expect(await APIStatus.shared.retryNotice == nil)
     }
 
+    @MainActor
+    @Test(arguments: [false, true])
+    func endingAnEarlierWaitPreservesTheCurrentNotice(switchAccount: Bool) async throws {
+        let status = APIStatus()
+        let first = RequestHold()
+        let second = RequestHold()
+        defer { first.release(); second.release() }
+        StubURLProtocol.script([.init(status: 503, headers: ["Retry-After": "3"]),
+                                .init(status: 503, headers: ["Retry-After": "8"]), .init(status: 200), .init(status: 200)])
+        let a = client(sleep: { _ in await first.wait() }, status: status)
+        let b = client(sleep: { _ in await second.wait() }, status: status)
+        let earlier = Task { try await get(a) }
+        try #require(await eventually { first.waiting == 1 })
+        if switchAccount { status.forgetRequests() }
+        let current = Task { try await get(b) }
+        try #require(await eventually { second.waiting == 1 })
+        let notice = try #require(status.retryNotice)
+        first.release()
+        if switchAccount {
+            await #expect(throws: CancellationError.self) { _ = try await earlier.value }
+        } else {
+            _ = try await earlier.value
+        }
+        #expect(status.retryNotice == notice)
+        second.release()
+        _ = try await current.value
+        #expect(status.retryNotice == nil)
+        #expect(StubURLProtocol.requests.count == (switchAccount ? 3 : 4))
+    }
+
+    @MainActor
+    @Test func endingTheLatestWaitRestoresTheEarlierNotice() async throws {
+        let status = APIStatus()
+        let hold = RequestHold()
+        defer { hold.release() }
+        let earlier = Task {
+            try await status.waitForRetry(seconds: 7, epoch: status.epoch) { _ in await hold.wait() }
+        }
+        try #require(await eventually { hold.waiting == 1 })
+        let notice = try #require(status.retryNotice)
+        try await status.waitForRetry(seconds: 2, epoch: status.epoch) { _ in
+            #expect(await status.retryNotice != notice)
+        }
+        #expect(status.retryNotice == notice)
+        hold.release()
+        try await earlier.value
+        #expect(status.retryNotice == nil)
+    }
+
+    @MainActor
+    @Test func recoveryCancellationAfterBackoffDoesNotLeaveAFalseRetryNotice() async throws {
+        let status = APIStatus()
+        let hold = RequestHold()
+        defer { hold.release() }
+        let env = AppEnvironment.test()
+        env.recoveryGate = { _ in nil }
+        let api = client(sleep: { _ in await hold.wait() }, status: status)
+        StubURLProtocol.script([.init(status: 503), .init(status: 200)])
+        let save = Task {
+            try await APIClient.$recoveryRequestAllowed.withValue({ env.recoveryGate(.data) == nil }) {
+                try await api.putWorkoutRPE(id: UUID(), .init(sessionRpe: 5))
+            }
+        }
+        try #require(await eventually { hold.waiting == 1 })
+        #expect(status.retryNotice != nil)
+        env.recoveryGate = { _ in .gate(.consentRequired) }
+        hold.release()
+        await #expect(throws: CancellationError.self) { _ = try await save.value }
+        #expect(status.retryNotice == nil)
+        #expect(StubURLProtocol.requests.count == 1)
+    }
+
     @Test func unavailableGivesUpAfterThreeRetriesWithTheRequestID() async {
         StubURLProtocol.script(Array(repeating: .init(status: 503, headers: ["Retry-After": "120", "X-Request-ID": "rid-503"],
                                                       body: Self.errorBody("request timed out", requestID: "rid-503")),
