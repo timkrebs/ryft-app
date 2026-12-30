@@ -20,6 +20,28 @@ Ohne das letzte Argument öffnet sich die Woche über den Eintrag bei „Dein Ta
 6. Am See eine der beiden Möglichkeiten wählen. Noch einmal abspielen, die Ansicht verlassen und zurückkommen. Pli greift die letzte bestätigte Wahl auf. Nach zwei getrennten Besuchen mit derselben Wahl erscheint ein Hinweis auf „Heute“. Die Vorliebe gehört Pli. Die XP gehören der gemeinsamen Woche.
 7. Textmodus, „Aus“ und eine Auszeit getrennt ausprobieren. Im Textmodus bleibt der Fortschritt sichtbar. „Aus“ lässt den Wochenplan weiterlaufen. Die Auszeit pausiert künftige Ziele. Verpasste Tage lösen keine Strafpunkte aus.
 
+## Auf eine Berührung reagieren
+
+In der Wochenansicht die rechte Hälfte der oberen Karte antippen. Die Figur blickt zum Berührungspunkt, verlagert ihr Gewicht und grüßt. Bei einem zweiten Tipp wechselt die Blickrichtung aus der laufenden Bewegung. Der Wechselknopf links und das Scrollen bleiben nutzbar. Die Begrüßung kostet keine Punkte und erzeugt weder einen Besuch noch eine Erinnerung.
+
+| Figur | Geste |
+| --- | --- |
+| Pli | Neigt sich neugierig und winkt mit einer Hand. |
+| Zip | Reagiert schnell und salutiert. |
+| Loop | Federt zweimal und öffnet die Arme. |
+| Bloc | Nickt und legt eine Hand an die Brust. |
+| Moa | Öffnet langsam die Augen und führt die Hände zusammen. |
+| Pip | Winkt kurz und zwinkert. |
+
+Die Bewegung läuft auf den vorhandenen gezeichneten Körpern. Sie ist nur in der Wochenansicht der Demo aktiv. Die sechs Tagesszenen auf „Heute“ bleiben davon unabhängig, insbesondere Plis ursprünglicher Hampelmann. „Bewegung reduzieren“, VoiceOver, eine überlagerte Seite und ein inaktives Fenster halten die Darstellung an. Alle Aktionen für die Woche sind auch ohne die Geste erreichbar.
+
+Für eine lokale Bewegungsprobe vor dem Simulatortest einen leeren Marker anlegen. Der Test `JourneyTests/renderCompanionGreetings` zeichnet sechs Sekunden mit 25 Bildern pro Sekunde nach `build/JourneyShots/RYFT-Companions.gif`. Die hellgrünen Punkte markieren die simulierten Berührungen. Die Bilddateien bleiben außerhalb der Versionsverwaltung.
+
+```sh
+mkdir -p build/JourneyShots
+touch build/JourneyShots/render-greetings
+```
+
 ## Grenzen und Übergabe
 
 - [Offene Plattformanforderungen](../../API_REQUESTS.md) und [Abnahmeliste](../2026-12-27-weekly-focus/Abnahme.csv). Nur die Plattform darf später Kontoauswahl, Rechte, XP und das einmalige Ausspielen von Aufstiegen bestätigen. Die Demo-Datei darf bei einer Anmeldung nie migriert werden.
