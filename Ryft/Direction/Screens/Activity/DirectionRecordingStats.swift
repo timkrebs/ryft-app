@@ -157,7 +157,7 @@ struct DirectionRecordingLaps: View {
     DirectionRecordingStats(reading: .init(seconds: 900, signal: .off, distance: 5250, secondsPerKilometre: nil,
                                            metresPerSecond: nil, elapsed: 1080, averageMetresPerSecond: 5250.0 / 900),
                             summary: true, usesSpeed: true)
-        .directionPresented().preferredColorScheme(.light)
+        .directionPresented()
 }
 
 #Preview("Manual laps") {
