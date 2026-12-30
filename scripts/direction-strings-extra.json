@@ -11584,6 +11584,82 @@
       "en": "Choose manually",
       "de": "Manuell wählen"
     },
+    "evening_preview": {
+      "de": "Demo · Beispieldaten",
+      "en": "Demo · Sample data"
+    },
+    "evening_tonight": {
+      "de": "Heute Abend",
+      "en": "Tonight"
+    },
+    "evening_tomorrow": {
+      "de": "Nächster Abend",
+      "en": "Next evening"
+    },
+    "evening_goodnight": {
+      "de": "Gute Nacht.",
+      "en": "Good night."
+    },
+    "evening_rest": {
+      "de": "Du kannst das Handy jetzt weglegen. Bis morgen!",
+      "en": "You can put your phone away now. See you tomorrow!"
+    },
+    "evening_skipped": {
+      "de": "Heute lassen wir das Ritual aus.",
+      "en": "We’ll skip tonight’s ritual."
+    },
+    "evening_bedtime": {
+      "de": "Noch 15 Minuten bis zur Bettzeit um %@ Uhr.",
+      "en": "15 minutes until bedtime at %@."
+    },
+    "evening_repeat_breath": {
+      "de": "Noch einmal drei Atemzüge wie gestern?",
+      "en": "Three breaths again, like last night?"
+    },
+    "evening_repeat_phone": {
+      "de": "Wieder direkt das Handy weglegen?",
+      "en": "Ready to put your phone away like last night?"
+    },
+    "evening_question": {
+      "de": "Zeit zum Abschalten",
+      "en": "Time to wind down"
+    },
+    "evening_invitation": {
+      "de": "Drei ruhige Atemzüge oder gleich das Handy weglegen?",
+      "en": "Three slow breaths or phone down now?"
+    },
+    "evening_skip": {
+      "de": "Heute auslassen",
+      "en": "Skip tonight"
+    },
+    "evening_phone": {
+      "de": "Handy jetzt weglegen",
+      "en": "Put my phone away"
+    },
+    "evening_none": {
+      "de": "Ohne Begleiter",
+      "en": "No companion"
+    },
+    "evening_actor": {
+      "de": "Begleiter",
+      "en": "Companion"
+    },
+    "evening_plan": {
+      "de": "Mit Schlafplan",
+      "en": "Use a sleep plan"
+    },
+    "evening_controls": {
+      "de": "Vorschau anpassen",
+      "en": "Preview options"
+    },
+    "evening_reset": {
+      "de": "Beispiel zurücksetzen",
+      "en": "Reset demo"
+    },
+    "evening_next": {
+      "de": "Nächsten Abend testen",
+      "en": "Try the next evening"
+    },
     "wf_close": {
       "en": "Close",
       "de": "Schließen"
