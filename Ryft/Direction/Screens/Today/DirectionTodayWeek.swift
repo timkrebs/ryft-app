@@ -33,6 +33,7 @@ extension EnvironmentValues {
 struct DirectionTodayWeek: View {
     @Environment(\.directionFuelAccess) private var fuel
     @Environment(\.todayAgenda) private var agenda
+    @Environment(\.todayChoices) private var choices
     @Environment(\.todayActions) private var actions
     @Environment(\.directionOpen) private var open
     @Environment(\.locale) private var locale
@@ -41,6 +42,7 @@ struct DirectionTodayWeek: View {
     @State private var edit: DirectionProfileEdit?
 
     var body: some View {
+        if let choices { TodayChoiceCard(input: choices) }
         if let agenda, agenda.source.isCurrent() {
             TodayWeekCard(agenda: agenda).id(agenda.source.historyDays.upperBound)
         }

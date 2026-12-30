@@ -38,6 +38,19 @@ sport token or scoring rule is assumed here.
   and when only perceived effort is available. Include an example with no
   score. Route storage, raw sensor uploads and splits can be decided separately.
 
+## Today choices and the evening ritual (2026-12-30)
+
+Today displays existing, matching recovery and strain values with an optional personal range.
+The user's intention, the last ritual choice and the opt-in to expand the card stay on this iPhone.
+The existing Sleep Planner supplies the bedtime. No new endpoint is needed for those interactions.
+
+Before adding automatic daily coaching, please confirm the eligible population and document
+how to distinguish an approved suggestion from a paused or unavailable one, including
+scoring changes and source dates. See the proposal in app PR #278. The app does not infer a
+coaching decision from the target, send the intention as coach feedback or treat it as a workout.
+Cross-device preferences would separately need an approved purpose, deletion and conflict handling.
+The [companion profile request](#optional-direction-companions-open-2026-12-23) remains separate.
+
 ## Today timeline (open, 2026-12-26)
 
 Today reuses recorded activities, workouts and sessions. To distinguish an

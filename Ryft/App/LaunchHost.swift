@@ -111,7 +111,9 @@ struct AppLaunchRoot: View {
                 .accessibilityHidden(true)
         } else if flags.designDirectionLatched {
             #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-EveningStudio") {
+            if ProcessInfo.processInfo.arguments.contains("-TodayChoiceStudio") {
+                TodayChoiceStudio(manualOnly: ProcessInfo.processInfo.arguments.contains("-ManualEvening"))
+            } else if ProcessInfo.processInfo.arguments.contains("-EveningStudio") {
                 EveningStudio()
             } else if ProcessInfo.processInfo.arguments.contains("-WeekStudio") {
                 FocusStudio()

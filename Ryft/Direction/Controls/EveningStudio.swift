@@ -9,9 +9,7 @@ struct EveningRehearsal {
     private(set) var previous: Choice?
 
     static func canOffer(at now: Date, bedtime: Date?, optedIn: Bool, training: Bool) -> Bool {
-        guard optedIn, !training, let bedtime else { return false }
-        let remaining = bedtime.timeIntervalSince(now)
-        return remaining > 0 && remaining <= 15 * 60
+        TodayChoices.canOffer(at: now, bedtime: bedtime, optedIn: optedIn, training: training)
     }
 
     mutating func choose(_ choice: Choice) {
@@ -43,8 +41,6 @@ struct EveningStudio: View {
     @State private var hasPlan = true
     @Environment(\.locale) private var locale
     @AccessibilityFocusState private var focused: Bool
-    @State private var onScreen = false
-    private var motion = DirectionLoadingMotion()
 
     private var bedtime: Date {
         // Fixed example nights in the fixture calendar.
@@ -75,7 +71,7 @@ struct EveningStudio: View {
                     .padding(.leading, 8)
                 DirectionCard {
                     VStack(alignment: .leading, spacing: 0) {
-                        landscape
+                        EveningPanorama(actor: actor, resting: rehearsal.state != .invite)
                         VStack(alignment: .leading, spacing: 10) {
                             message
                             if rehearsal.state == .invite || rehearsal.state == .breathing {
@@ -100,24 +96,6 @@ struct EveningStudio: View {
                 .directionPresented()
         }
         .directionPresented()
-    }
-
-    private var landscape: some View {
-        let still = !onScreen || motion.paused || rehearsal.state != .invite || actor == nil
-        return TimelineView(AnimationTimelineSchedule(minimumInterval: 1.0 / 24, paused: still)) { tick in
-            let time = still ? 2 : tick.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 6)
-            DirectionNightSky(seconds: 0, quiet: true)
-                .overlay(alignment: .bottomLeading) {
-                    if let actor {
-                        CompanionPanoramaFigure(kind: actor, level: 1, pose: .night, seconds: time)
-                            .aspectRatio(122.0 / 112, contentMode: .fit)
-                            .padding(.leading, DirectionSpacing.cardPadding)
-                    }
-                }
-        }
-        .aspectRatio(350.0 / 170, contentMode: .fit)
-        .accessibilityHidden(true)
-        .onScrollVisibilityChange(threshold: 0.05) { onScreen = $0 }
     }
 
     @ViewBuilder private var message: some View {
@@ -151,23 +129,8 @@ struct EveningStudio: View {
     }
 
     private var actions: some View {
-        let first: EveningRehearsal.Choice = rehearsal.previous ?? .breathe
-        let other: EveningRehearsal.Choice = first == .breathe ? .putAway : .breathe
-        return VStack(spacing: 6) {
-            DirectionPrimaryButton(title(first)) { rehearsal.choose(first) }.accessibilityIdentifier(identifier(first))
-            DirectionSecondaryButton(title(other)) { rehearsal.choose(other) }.accessibilityIdentifier(identifier(other))
-            DirectionQuietButton("evening_skip") {
-                rehearsal.skip()
-            }.accessibilityIdentifier("evening.skip")
-        }.padding(.top, 6)
-    }
-
-    private func title(_ choice: EveningRehearsal.Choice) -> LocalizedStringKey {
-        choice == .breathe ? "health_lake_action" : "evening_phone"
-    }
-
-    private func identifier(_ choice: EveningRehearsal.Choice) -> String {
-        choice == .breathe ? "evening.breathe" : "evening.phone"
+        EveningActions(phoneFirst: rehearsal.previous == .putAway, breathe: { rehearsal.choose(.breathe) },
+                       phone: { rehearsal.choose(.putAway) }, skip: { rehearsal.skip() })
     }
 
     private var controls: some View {
