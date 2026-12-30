@@ -207,10 +207,12 @@ struct MockActivitiesSourceTests {
 @Suite("Activities: flags")
 @MainActor
 struct ActivityFlagTests {
-    private let flags: [FeatureFlag] = [.todayMyDay, .activitiesManual, .activitiesRecording, .activityLiveHR]
+    private let flags: [FeatureFlag] = [.todayMyDay, .activitiesManual, .activitiesRecording,
+                                        .activitiesGPSWalking, .activitiesGPSRunning, .activityLiveHR]
 
     @Test func onlyMyDayShipsOnInTheBeta() {
-        #expect(flags.map(\.rawValue) == ["today.my_day", "activities.manual", "activities.recording", "activity.live_hr"])
+        #expect(flags.map(\.rawValue) == ["today.my_day", "activities.manual", "activities.recording",
+                                          "activities.gps.walking", "activities.gps.running", "activity.live_hr"])
         let demoOn: Set<FeatureFlag> = [.todayMyDay]
         for flag in flags {
             #expect(flag.compiledDefault == demoOn.contains(flag))

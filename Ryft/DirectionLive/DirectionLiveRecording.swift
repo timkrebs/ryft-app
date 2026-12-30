@@ -110,7 +110,17 @@ struct DirectionRecordingAccess {
     let account: String
     let preview: Bool
     let grantID: String
-    let gpsSports: Set<Sport>
+    private let previewGPS: Bool
+
+    var gpsSports: Set<Sport> {
+        Set([Sport.walking, .running].filter { permitsGPS($0) })
+    }
+
+    func permitsGPS(_ sport: Sport, continuing: Bool = false) -> Bool {
+        guard isCurrent(), sport == .walking || sport == .running else { return false }
+        if preview { return previewGPS }
+        return env.flags.permitsRecordingGPS(sport, account: account, startingAt: continuing ? nil : env.clock.now())
+    }
 
     var interrupted: RecordingCheckpoint? {
         guard !preview, isCurrent(), env.activities.isDurable else { return nil }
@@ -133,11 +143,10 @@ struct DirectionRecordingAccess {
         #if DEBUG
         let options = Self.previewOptions(arguments)
         let preview = options.recording
-        gpsSports = options.gps ? [.walking, .running] : []
+        previewGPS = options.gps
         #else
         let preview = false
-        // The current recording flag only authorizes timers. Await a separate platform grant for GPS.
-        gpsSports = []
+        previewGPS = false
         #endif
         @MainActor func enabled() -> Bool {
             preview || (env.flags.isOn(.activitiesRecording) && env.flags.newest(.activitiesRecording))
@@ -190,7 +199,8 @@ final class DirectionLiveRecording: Identifiable {
     private let access: DirectionRecordingAccess
     private var store: ActivityStore?
     var preview: Bool { access.preview }
-    var allowsGPS: Bool { access.gpsSports.contains(sport) && isCurrent }
+    @ObservationIgnored private var gpsWatch: ObservationWatch?
+    var allowsGPS: Bool { store != nil && access.permitsGPS(sport) }
     var canResumeRecovery: Bool {
         guard let recovery, isCurrent, recorder.paused, recovery.canResume(at: now) else { return false }
         return !recovery.gps || allowsGPS
@@ -212,7 +222,7 @@ final class DirectionLiveRecording: Identifiable {
         let env = access.env
         let location = RecordingLocation()
         recorder = ActivityRouteRecorder(source: location) { requested in
-            requested == sport && access.gpsSports.contains(requested) && access.isCurrent()
+            requested == sport && access.permitsGPS(requested)
         }
         #if DEBUG
         // Even a rollout during the test cannot expose a preview row to the account outbox.
@@ -231,9 +241,15 @@ final class DirectionLiveRecording: Identifiable {
             lastSaved = saved
         }
         recorder.onRecordingChange = { [weak self] date in
-            self?.recordingChanged(at: date)
-            self?.liveActivity?.recordingChanged(at: date)
+            guard let self else { return }
+            if self.recorder.gpsRevoked, self.showsLiveActivity { self.showsLiveActivity = false }
+            self.recordingChanged(at: date)
+            self.liveActivity?.recordingChanged(at: date)
         }
+        // A minimized session can receive a rollback even while the location source is silent.
+        gpsWatch = ObservationWatch(read: { [weak self] in
+            _ = self?.mayContinueGPS
+        }, changed: { [weak self] in self?.checkGPSAccess() })
         guard env.isLive, !AppLauncher.isUnitTestHost else { return }
         location.session = self
         guard let registry = OutdoorActivityRegistry.live(in: env) else { return }
@@ -328,7 +344,16 @@ final class DirectionLiveRecording: Identifiable {
         return true
     }
 
+    private var mayContinueGPS: Bool { access.permitsGPS(sport, continuing: true) }
+
+    private func checkGPSAccess() {
+        guard isCurrent, recovery == nil, !mayContinueGPS, recorder.trackingGPS else { return }
+        recorder.revokeGPS(at: now)
+        checkpointNow()
+    }
+
     func close() {
+        gpsWatch = nil
         timer?.cancel()
         timer = nil
         store = nil
@@ -356,8 +381,12 @@ final class DirectionLiveRecording: Identifiable {
             self.source = source
             source.start { [weak session] event in
                 guard let session else { return }
-                guard session.allowsGPS else {
+                guard session.isCurrent else {
                     session.close()
+                    return
+                }
+                guard session.mayContinueGPS else {
+                    session.checkGPSAccess()
                     return
                 }
                 receive(event)

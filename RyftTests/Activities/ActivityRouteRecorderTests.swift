@@ -58,6 +58,34 @@ struct ActivityRouteRecorderTests {
         #expect(states == [.recording, .paused, .recording, .finished, nil])
     }
 
+    @Test(arguments: [true, false])
+    func gpsRollbackKeepsTheTimerAndPartialDistanceWithoutReacquiring(_ active: Bool) throws {
+        let source = FakeActivityRouteSource()
+        var granted = true
+        let recorder = ActivityRouteRecorder(source: source) { _ in granted }
+        let fixes = SyntheticTrack.fixes([.init(seconds: 40, speed: 3)])
+        recorder.start(.running, gps: true, at: start)
+        for fix in fixes.prefix(15) { source.emit(fix) }
+        let measured = try #require(recorder.snapshot(at: time(15))).distanceM
+        #expect(measured > 0)
+        granted = false
+        if active { recorder.revokeGPS(at: time(15)) }
+        recorder.pause(at: time(16))
+        recorder.resume(at: time(20))
+        #expect(!recorder.paused && recorder.locationState == .unavailable)
+        granted = true
+        recorder.pause(at: time(22))
+        recorder.resume(at: time(24))
+        source.emit(fixes[26])
+        recorder.finish(at: time(30))
+        let result = try #require(recorder.snapshot(at: time(30)))
+        #expect(result.distanceM == measured && result.partialGPS && result.movingSec == 24)
+        #expect(source.stops == 1 && source.callbacks.count == 1)
+        recorder.reset()
+        recorder.start(.running, gps: true, at: time(31))
+        #expect(source.callbacks.count == 2)
+    }
+
     @Test func gpsChangesIgnoreDuplicatesRejectedFixesAndCancelledSources() throws {
         let source = FakeActivityRouteSource()
         let recorder = ActivityRouteRecorder(source: source)

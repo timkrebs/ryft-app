@@ -143,6 +143,7 @@ struct DirectionRecordingPageTests {
             #expect(viewport.contains(gps.frame))
             #expect(gps.frame.maxY <= timer.frame.minY && viewport.contains(timer.frame))
             #expect(gps.isEnabled && timer.isEnabled && rig.source.requests == 0)
+            try await capture(window, "gps-choice-en")
             try await tap("gps", window)
             try await window.wait("GPS started") { node("pause", window) != nil }
             #expect(rig.source.requests == 1 && !choice.isOn && choice.writes.isEmpty)
@@ -157,6 +158,8 @@ struct DirectionRecordingPageTests {
 
     private func scrollToChoices(_ window: HostedWindow) async throws {
         // SwiftUI can expose the switch before UIKit has laid out the scroll view's content.
+        try await window.waitForTransitions()
+        try await window.settle()
         try await window.wait("Recording scroll view laid out") { window.pageScrollView() != nil }
         let scroll = try #require(window.pageScrollView())
         let bottom = scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height
@@ -276,7 +279,8 @@ struct DirectionRecordingPageTests {
     func timerToSavedSummary(_ language: String) async throws {
         let rig = Rig()
         let clock = DisplayClock()
-        let page = DirectionRecordingPage(recorder: rig.recorder, sport: .yoga, minimize: {}, localOnly: true, now: { clock.time }, save: { end, snapshot, gps, _ in
+        let page = DirectionRecordingPage(recorder: rig.recorder, sport: .yoga, minimize: {}, localOnly: true,
+                                          now: { clock.time }, save: { end, snapshot, gps, _ in
             rig.saves.append((end, snapshot, gps))
             return true
         }, close: { rig.closes += 1 })
@@ -340,8 +344,10 @@ struct DirectionRecordingPageTests {
             try await tap("finish", window)
             try await window.wait("review") { node("confirm", window, sheet: true) != nil }
             try await capture(window, "empty-" + language)
+            try await window.waitForTransitions()
+            try await window.settle()
+            try await window.wait("optional reading") { window.presentedView.flatMap(self.field) != nil }
             let sheet = try #require(window.presentedView)
-            try await window.wait("optional reading") { self.field(sheet) != nil }
             #expect(node("confirm", window, sheet: true)?.isEnabled == true)
             #expect(node("treadmillPace", window, sheet: true) == nil)
             let field = try #require(self.field(sheet))
