@@ -20,9 +20,15 @@ struct DirectionRecordingInput {
     var minimize: (() -> Void)?
     var walking = false
     var mobility = false
+    var localOnly = false
     var durable = true
     var checkpointFailed = false
     var discard: () -> Bool = { true }
+    var now: () -> Date = { .now }
+    var goal: Binding<Int?>?
+    var goalRange = 1...1440
+    var markLap: ((Date) -> Void)?
+    var preview = false
 }
 
 struct DirectionRecordingReading {
@@ -49,6 +55,16 @@ struct DirectionRecordingReading {
     let distance: Double?
     let secondsPerKilometre: Double?
     let metresPerSecond: Double?
+    var goalMinutes: Int?
+    var elapsed: Double?
+    var lapSeconds: [Double] = []
+
+    var pauseSeconds: Double { max(0, (elapsed ?? seconds) - seconds) }
+    var openLap: Double { max(0, seconds - lapSeconds.reduce(0, +)) }
+    var finalLaps: [Double] {
+        guard !lapSeconds.isEmpty, openLap >= 1 else { return lapSeconds }
+        return lapSeconds + [openLap]
+    }
 
     struct Metric {
         let value: String
@@ -90,16 +106,16 @@ struct DirectionRecordingReading {
 struct DirectionRecordingReview {
     private(set) var endedAt: Date?
     private(set) var closed = false
+    private(set) var saved = false
 
     mutating func confirm(_ input: DirectionRecordingInput, at date: Date) {
-        guard !closed, let start = input.startedAt() else { return }
+        guard !closed, !saved, let start = input.startedAt() else { return }
         if endedAt == nil {
             let end = max(start, date)
             input.finish(end)
             endedAt = end
         }
-        guard let endedAt, input.save(endedAt) else { return }
-        close(input)
+        if let endedAt { saved = input.save(endedAt) }
     }
 
     mutating func close(_ input: DirectionRecordingInput) {

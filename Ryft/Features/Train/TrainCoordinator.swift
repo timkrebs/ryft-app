@@ -52,10 +52,12 @@ final class TrainCoordinator {
     var showsStart = false
     // External launchers bypass the tab shell. The account-scoped presenter holds the recording itself.
     @ObservationIgnored var resumeRecording: (@MainActor () -> Bool)?
+    @ObservationIgnored var recordingReturnID: (@MainActor () -> UUID?)?
     @ObservationIgnored var endRecording: (@MainActor () -> Void)?
 
     private func releaseRecording() {
         resumeRecording = nil
+        recordingReturnID = nil
         endRecording?()
         endRecording = nil
     }
@@ -288,6 +290,13 @@ final class TrainCoordinator {
     /// is a deep link to a logged session, for `DeepLinkRouter`). Only resumes: a link (any app
     /// can open one) never starts a workout.
     func handle(_ url: URL) -> Bool {
+        if url.scheme == "ryft", url.host == "recording" {
+            // Consume stale taps without falling through to strength or opening a newer recording.
+            if let id = OutdoorActivityAttributes.returnID(for: url), recordingReturnID?() == id {
+                _ = resumeRecording?()
+            }
+            return true
+        }
         guard url.scheme == "ryft", url.host == "train", url.path == "/session" || url.path.isEmpty else { return false }
         WorkoutLauncher.resume(coordinator: self)
         return true

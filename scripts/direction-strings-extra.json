@@ -1,5 +1,37 @@
 {
   "strings": {
+    "fuel_read_only_search": {
+      "de": "Lebensmittel suchen",
+      "en": "Search foods"
+    },
+    "activity_local_delete": {
+      "de": "Die Aktivität wird von diesem iPhone gelöscht.",
+      "en": "This removes the activity from this iPhone."
+    },
+    "activity_local_save": {
+      "de": "RYFT speichert diese Aktivität nur auf diesem iPhone. Sie zählt nicht zu deiner Belastung.",
+      "en": "RYFT saves this activity only on this iPhone. It won’t count toward your strain."
+    },
+    "fuel_read_only_both": {
+      "de": "Du kannst Lebensmittel suchen und Barcodes scannen. Mahlzeiten und Wasser kannst du in dieser Beta noch nicht speichern.",
+      "en": "You can search for foods and scan barcodes. You can’t log meals or water in this beta yet."
+    },
+    "fuel_read_only_meals": {
+      "de": "Du kannst Lebensmittel suchen und Barcodes scannen. Mahlzeiten kannst du in dieser Beta noch nicht speichern.",
+      "en": "You can search for foods and scan barcodes. You can’t save meals in this beta yet."
+    },
+    "fuel_read_only_pending": {
+      "de": "Dein Entwurf bleibt auf diesem iPhone. Speichern ist in dieser Beta noch nicht möglich.",
+      "en": "Your draft stays on this iPhone. Saving isn’t available in this beta yet."
+    },
+    "fuel_read_only_title": {
+      "de": "Speichern pausiert",
+      "en": "Saving paused"
+    },
+    "fuel_read_only_water": {
+      "de": "Du kannst deine Einträge ansehen. Wasser kannst du in dieser Beta noch nicht speichern.",
+      "en": "You can view your entries. You can’t log water in this beta yet."
+    },
     "sleep_time_format": {
       "en": "Use a 24-hour time, for example 22:30.",
       "de": "Gib die Uhrzeit im 24-Stunden-Format ein, zum Beispiel 22:30."
@@ -21,20 +53,20 @@
       "de": "Zuletzt erfolgreich verarbeitet %@"
     },
     "delivery_applied": {
-      "en": "%1$@ · Processed. Received %2$@",
-      "de": "%1$@ · Verarbeitet. Empfangen %2$@"
+      "en": "%1$@ · Processed. Received %2$@ (%3$@)",
+      "de": "%1$@ · Verarbeitet. Empfangen %2$@ (%3$@)"
     },
     "delivery_failed": {
-      "en": "%@ · The latest delivery couldn’t be used. The next one will be processed automatically.",
-      "de": "%@ · Die letzte Lieferung konnte nicht verwendet werden. Die nächste wird automatisch verarbeitet."
+      "en": "%1$@ · Received %2$@. RYFT couldn’t use this delivery. The next one will be processed automatically.",
+      "de": "%1$@ · Empfangen am %2$@. RYFT konnte diese Lieferung nicht verwenden. Die nächste wird automatisch verarbeitet."
     },
     "delivery_held": {
-      "en": "%@ · Received and saved. Not used for your scores yet.",
-      "de": "%@ · Empfangen und gespeichert. Noch nicht für deine Scores verwendet."
+      "en": "%1$@ · Received %2$@. Saved but not yet used for your scores.",
+      "de": "%1$@ · Empfangen am %2$@. Gespeichert und noch nicht für deine Scores verwendet."
     },
     "delivery_processing": {
-      "en": "%@ · Received. Processing…",
-      "de": "%@ · Empfangen. Wird verarbeitet …"
+      "en": "%1$@ · Received %2$@. Processing…",
+      "de": "%1$@ · Empfangen am %2$@. Wird verarbeitet …"
     },
     "delivery_empty": {
       "en": "Nothing received yet.",
@@ -410,9 +442,9 @@
       "comment": "Devices & sync, under a connected provider: the data kinds the platform says this connection provides."
     },
     "direct_last_data": {
-      "en": "Last data received %@",
-      "de": "Letzter Datenempfang: %@",
-      "comment": "Devices & sync, under a connected provider: the date and time the platform last received data from it."
+      "en": "Last saved in RYFT on %@.\nSyncing your watch with Garmin Connect doesn’t always send new data to RYFT. The receipt date can differ from the night measured.",
+      "de": "Zuletzt in RYFT gespeichert am %@.\nWenn du deine Uhr mit Garmin Connect synchronisierst, erhält RYFT nicht immer neue Daten. Die Empfangszeit kann von der Messnacht abweichen.",
+      "comment": "Garmin Connect. last_data_at is the platform storage timestamp. A watch sync does not guarantee another delivery."
     },
     "direct_manage": {
       "en": "Manage connection",
@@ -1289,6 +1321,14 @@
       "en": "Sign in to RYFT",
       "de": "Bei RYFT anmelden"
     },
+    "live_sleep_changed": {
+      "en": "This entry has changed. Reopen the night before editing it.",
+      "de": "Der Eintrag hat sich geändert. Öffne die Nacht erneut, bevor du sie bearbeitest."
+    },
+    "live_sleep_deleting": {
+      "en": "Deletion is pending. Once it syncs, you can save this night again.",
+      "de": "Die Löschung steht noch aus. Sobald sie synchronisiert ist, kannst du diese Nacht erneut speichern."
+    },
     "live_sleep_save_failed": {
       "en": "Couldn’t save your sleep times. Please try again.",
       "de": "RYFT konnte deine Schlafzeiten nicht speichern. Versuch es noch einmal."
@@ -1552,6 +1592,74 @@
     "recorded_sleep_summary": {
       "en": "%1$@ · %2$@ %%",
       "de": "%1$@ · %2$@ %%"
+    },
+    "recording_active_time": {
+      "en": "Active time",
+      "de": "Aktivzeit"
+    },
+    "recording_goal": {
+      "en": "Time goal",
+      "de": "Zeitziel"
+    },
+    "recording_goal_hint": {
+      "en": "The timer keeps running after your goal.",
+      "de": "Der Timer läuft nach dem Ziel weiter."
+    },
+    "recording_goal_met": {
+      "en": "Goal reached",
+      "de": "Ziel erreicht"
+    },
+    "recording_goal_value": {
+      "en": "Goal: %@",
+      "de": "Ziel: %@"
+    },
+    "recording_goal_left": {
+      "en": "%@ left",
+      "de": "Noch %@"
+    },
+    "recording_total_time": {
+      "en": "Elapsed",
+      "de": "Gesamtzeit"
+    },
+    "recording_pauses": {
+      "en": "Paused time",
+      "de": "Pausenzeit"
+    },
+    "recording_measured_distance": {
+      "en": "Measured distance",
+      "de": "Gemessene Strecke"
+    },
+    "recording_mark_lap": {
+      "en": "Mark lap",
+      "de": "Runde markieren"
+    },
+    "recording_current_lap": {
+      "en": "Current lap",
+      "de": "Aktuelle Runde"
+    },
+    "recording_last_lap": {
+      "en": "Last lap",
+      "de": "Letzte Runde"
+    },
+    "recording_lap_number": {
+      "en": "Lap %@",
+      "de": "Runde %@"
+    },
+    "recording_save_workout": {
+      "en": "Save workout",
+      "de": "Training speichern"
+    },
+    "recording_saved_device": {
+      "en": "Saved on this iPhone",
+      "de": "Auf diesem iPhone gespeichert"
+    },
+    "recording_temporary_result": {
+      "en": "Temporary workout",
+      "de": "Vorübergehende Aufzeichnung"
+    },
+    "recording_laps_note": {
+      "en": "Lap times are only available here.",
+      "de": "Rundenzeiten siehst du nur hier."
     },
     "recording_active": {
       "en": "GPS active",

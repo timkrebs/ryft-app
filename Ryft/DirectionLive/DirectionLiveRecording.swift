@@ -22,6 +22,7 @@ final class DirectionActivityPresentation {
     func present(_ session: DirectionLiveRecording, train: TrainCoordinator) {
         guard !isPresented, minimized == nil, session.isCurrent else { return }
         recording = session
+        train.recordingReturnID = { [weak session] in session?.activeReturnID }
         train.resumeRecording = { [weak self, weak session] in
             guard let self, let session, session.isCurrent else { return false }
             if self.recording === session { return true }
@@ -43,7 +44,7 @@ final class DirectionActivityPresentation {
     /// Transfer the recorder, including its GPS subscription and Live Activity. No new start or resume event.
     func minimize(_ session: DirectionLiveRecording) -> Bool {
         guard recording === session, minimized == nil, session.isCurrent, session.recorder.startedAt != nil,
-              let snapshot = session.recorder.snapshot(at: .now), snapshot.state != .finished else { return false }
+              let snapshot = session.recorder.snapshot(at: session.now), snapshot.state != .finished else { return false }
         session.checkpointNow()
         minimized = session
         recording = nil
@@ -165,8 +166,10 @@ final class DirectionLiveRecording: Identifiable {
     let id: UUID
     private(set) var recovery: RecordingCheckpoint?
     private(set) var checkpointFailed = false
+    @ObservationIgnored private var checkpointLapCount = 0
     @ObservationIgnored private var lastSaved: RecordingCheckpoint?
     @ObservationIgnored private var timer: Task<Void, Never>?
+    var localOnly: Bool { !preview && !access.env.api.publishesActivities }
     var durable: Bool { store?.isDurable == true }
     var now: Date { access.env.clock.now() }
     let sport: Sport
@@ -175,6 +178,7 @@ final class DirectionLiveRecording: Identifiable {
     private var store: ActivityStore?
     var preview: Bool { access.preview }
     @ObservationIgnored private var liveActivity: OutdoorActivityCoordinator?
+    var activeReturnID: UUID? { liveActivity?.activeReturnID }
     private(set) var canShowLiveActivity = false
     var showsLiveActivity = false {
         didSet {
@@ -237,7 +241,9 @@ final class DirectionLiveRecording: Identifiable {
             timer?.cancel()
             timer = nil
             writeCheckpoint(at: date)
-        } else if timer == nil {
+        } else if timer != nil {
+            if recorder.laps.count > checkpointLapCount { writeCheckpoint(at: date) }
+        } else {
             writeCheckpoint(at: date)
             let clock = access.env.clock
             let first = clock.uptime() + .seconds(30)
@@ -261,6 +267,7 @@ final class DirectionLiveRecording: Identifiable {
     private func writeCheckpoint(at date: Date) {
         guard isCurrent, let store, store.isDurable, recorder.sport == sport,
               let next = recorder.checkpoint(id: id, grant: access.grantID, at: date) else { return }
+        checkpointLapCount = recorder.laps.count
         checkpointFailed = !store.checkpointRecording(next, owner: access.account, replacing: lastSaved)
         if !checkpointFailed { lastSaved = next }
     }
@@ -374,8 +381,10 @@ struct DirectionRecordingHost: View {
                         DirectionRecordingPage(recorder: session.recorder, sport: session.sport,
                                                showsLiveActivity: session.canShowLiveActivity ? Bindable(session).showsLiveActivity : nil,
                                                minimize: minimize == nil ? nil : minimizeRecording, canControl: canControl,
-                                               durable: session.durable || session.preview, checkpointFailed: session.checkpointFailed,
-                                               discard: session.discard, save: { end, snapshot, gps in
+                                               localOnly: session.localOnly, durable: session.durable || session.preview,
+                                               checkpointFailed: session.checkpointFailed,
+                                               discard: session.discard, now: { session.now }, preview: session.preview,
+                                               save: { end, snapshot, gps in
                             guard presented === session else { return false }
                             return session.save(endedAt: end, snapshot: snapshot, gps: gps)
                         }, close: close)

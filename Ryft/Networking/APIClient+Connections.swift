@@ -8,6 +8,9 @@ protocol DirectConnectionsAPI {
 }
 
 extension APIClient: DirectConnectionsAPI {
+    /// Only start and confirm need permission to share. Recheck after credentials and on every retry.
+    @TaskLocal static var connectionCheck: (@Sendable () async throws -> Void)?
+
     /// The Platform keeps disconnect and direct-data deletion open for any signed-in account.
     static func isDirectConnectionDelete(_ method: String, _ path: String) -> Bool {
         let prefix = "/v1/me/connections/"
@@ -21,11 +24,13 @@ extension APIClient: DirectConnectionsAPI {
     }
 
     func startDirectConnection(_ provider: String) async throws -> DirectConnectionStart {
-        try await send("POST", path: connectionPath(provider) + "/start", body: Optional<Int>.none)
+        try await send("POST", path: connectionPath(provider) + "/start", body: Optional<Int>.none,
+                       beforeAttempt: Self.connectionCheck)
     }
 
     func confirmDirectConnection(_ provider: String, ticket: String) async throws -> DirectConnection {
-        try await send("POST", path: connectionPath(provider) + "/confirm", body: DirectConnectionConfirmation(ticket: ticket))
+        try await send("POST", path: connectionPath(provider) + "/confirm", body: DirectConnectionConfirmation(ticket: ticket),
+                       beforeAttempt: Self.connectionCheck)
     }
 
     func deleteDirectConnection(_ provider: String) async throws -> DirectConnectionDeleted {

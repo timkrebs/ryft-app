@@ -50,6 +50,8 @@ final class LocalActivity {
     /// (`ActivityStore.setSent`), and a full confirmation clears it; an edit, Retry or tombstone never does (A2 review).
     /// Added in A2: optional, so the store migrates lightweight (`ActivitySchemaUpgradeTests`).
     var sentAt: Date?
+    /// Nil for pre-contract stores. A later client must never silently opt these rows in.
+    var createdWithUploadSupport: Bool?
     /// nil · saved · alreadySaved · recordedElsewhere · failed (Apple Health, A6).
     var healthStateRaw: String?
     var createdAt: Date
@@ -107,7 +109,8 @@ extension LocalActivity {
                               recordRoute: recordRoute, routeWithheld: routeWithheld, routeDroppedAt: routeDroppedAt,
                               splits: splits, localRevision: localRevision, confirmedRevision: confirmedRevision,
                               deletedAt: deletedAt, lastAttempt: lastAttempt, createdAt: createdAt,
-                              updatedAt: updatedAt, unknownSport: unknownSport, sentAt: sentAt)
+                              updatedAt: updatedAt, unknownSport: unknownSport, sentAt: sentAt,
+                              createdWithUploadSupport: createdWithUploadSupport)
     }
 }
 
@@ -235,6 +238,11 @@ struct LocalActivitySnapshot: Identifiable, Equatable, Sendable {
     var unknownSport: String?
     /// `LocalActivity.sentAt`: a `PUT` may have reached the platform.
     var sentAt: Date?
+
+    var createdWithUploadSupport: Bool?
+
+    /// Never interfere with edits, retries or erasure of a row already known to the server.
+    var localOnly: Bool { createdWithUploadSupport != true && confirmedRevision == 0 && sentAt == nil }
 
     /// Deleted by the user; the row stays until the platform confirms the `DELETE`.
     var isTombstone: Bool { deletedAt != nil }

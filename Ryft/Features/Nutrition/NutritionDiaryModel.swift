@@ -48,12 +48,13 @@ enum NutritionDay {
 }
 
 enum NutritionInputError: LocalizedError, Equatable {
-    case invalidNumber, invalidGlucoseFile, glucoseConsent, mealConsent, invalidMeal, pendingMeal, discardFailed, storage, offline
+    case diaryReadOnly, invalidNumber, invalidGlucoseFile, glucoseConsent, mealConsent, invalidMeal, pendingMeal, discardFailed, storage, offline
 
     var errorDescription: String? {
         switch self {
         case .invalidNumber: String(localized: "Enter valid numbers in the selected units.")
         case .invalidGlucoseFile: String(localized: "Use a CSV with 1–500 unique readings and the headers timestamp,glucose_mg_dl.")
+        case .diaryReadOnly: String(localized: "fuel_read_only_meals", table: "Direction")
         case .glucoseConsent, .mealConsent: String(localized: "RYFT needs your consent first.")
         case .invalidMeal: String(localized: "Add at least one food and review its quantity before saving.")
         case .pendingMeal: String(localized: "Finish or discard your pending meal before saving a new one.")
@@ -284,6 +285,13 @@ final class NutritionDiaryModel {
     private(set) var date: Date
     private let storeEpoch: Int?
     private var snapshotDate: Date?
+    var isReadOnly: Bool { env?.fuelWritesPaused == true }
+
+    func requireMealWrite() throws {
+        try needsCurrentAccount()
+        guard !isReadOnly else { throw NutritionInputError.diaryReadOnly }
+    }
+
     var savedAt: Date? { isOfflineSnapshot ? snapshotDate : nil }
     private var selectedDaily: NutritionDaily?
     private var selectedMeals: [NutritionMeal] = []
@@ -295,7 +303,7 @@ final class NutritionDiaryModel {
     }
 
     var offlineFoodScope: NutritionDiaryCache.Scope? {
-        guard !online, !diaryUnavailable, pending == nil, let env, env.nutritionDiaryGate() == nil else { return nil }
+        guard !isReadOnly, !online, !diaryUnavailable, pending == nil, let env, env.nutritionDiaryGate() == nil else { return nil }
         return cacheScope
     }
 
@@ -692,7 +700,7 @@ final class NutritionDiaryModel {
     }
 
     func setFavorite(_ enabled: Bool, foodID: UUID) async throws {
-        try needsCurrentAccount()
+        if enabled { try requireMealWrite() } else { try needsCurrentAccount() }
         guard online, let env, let api else { throw NutritionInputError.offline }
         let owner = AccountBinding(env)
         try await env.auth.withBoundAccount(owner) {
@@ -763,7 +771,7 @@ final class NutritionDiaryModel {
     }
 
     func create(_ meal: NutritionMealWrite) async throws -> NutritionMeal {
-        try needsCurrentAccount()
+        try requireMealWrite()
         guard !saving, let api, let env, let binding, let account else { throw CancellationError() }
         saving = true
         defer { saving = false }
@@ -819,7 +827,7 @@ extension NutritionDiaryModel {
     }
 
     func changeTargets(_ goals: NutritionGoals) async throws -> NutritionGoals {
-        try needsCurrentAccount()
+        try requireMealWrite()
         guard online, let env, let binding, let api else { throw NutritionInputError.offline }
         guard !env.auth.isLeaving, !env.auth.isDeletingAccount, env.nutritionDiaryGate() == nil else {
             throw NutritionInputError.mealConsent

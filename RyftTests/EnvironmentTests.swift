@@ -2180,9 +2180,14 @@ struct ReportProblemTests {
         #expect(status.retryNotice == nil)
         #expect(LateReplyURLProtocol.attempts("/v1/busy-cancelled") == 1)
 
-        // And an account change takes a notice with it at once.
-        status.waiting(seconds: 12)
+        // A late response from the previous account can't start another wait.
+        let previous = status.epoch
         status.forgetRequests()
+        await #expect(throws: CancellationError.self) {
+            try await status.waitForRetry(seconds: 12, epoch: previous) { _ in
+                Issue.record("A stale 503 must never enter backoff")
+            }
+        }
         #expect(status.retryNotice == nil)
     }
 
