@@ -389,6 +389,49 @@ struct DirectionRecordingPageTests {
         try #require(image.pngData()).write(to: folder.appendingPathComponent("b2-\(name).png"))
     }
 
+    @Test(arguments: [Sport.cycling, .gravel, .mountainBiking, .trailRunning, .hiking])
+    func outdoorProfilesUseMeasuredSpeedOrPaceAndExcludePausedTravel(_ sport: Sport) async throws {
+        let rig = Rig()
+        let bike = [Sport.cycling, .gravel, .mountainBiking].contains(sport)
+        let speed = bike ? 8.0 : (sport == .hiking ? 1.5 : 3.0)
+        let end = start.addingTimeInterval(120)
+        let page = DirectionRecordingPage(recorder: rig.recorder, sport: sport, now: { end },
+                                          save: { _, _, _, _ in true }, close: {})
+        let input = page.input
+        #expect(input.usesSpeed == bike && input.hasGPS && input.treadmill == nil)
+        input.start(true, start)
+        let fixes = SyntheticTrack.fixes([.init(seconds: 120, speed: speed)])
+        for (index, fix) in fixes.enumerated() {
+            if index == 60 { input.pause(fix.timestamp) }
+            if index == 80 { input.resume(fix.timestamp) }
+            rig.source.send?(.fix(fix, receivedAt: fix.timestamp))
+        }
+        let reading = try #require(input.reading(end))
+        let metric = try #require(reading.rate(speed: input.usesSpeed, locale: german))
+        #expect(metric.unit == (bike ? "km/h" : "/km"))
+        #expect(reading.seconds == 100 && reading.pauseSeconds == 20 && !reading.partialGPS)
+        let metres = try #require(reading.distance)
+        #expect(metres > speed * 90 && metres < speed * 105 && rig.recorder.route.count == 2)
+        let snapshot = try #require(rig.recorder.snapshot(at: end))
+        #expect(snapshot.ascentM == nil && snapshot.descentM == nil && snapshot.altitudeM == nil)
+        let lock = OutdoorActivityCoordinator.content(snapshot, sport: sport, location: .active)
+        #expect((lock.speedKmh != nil) == bike && (lock.secondsPerKilometre != nil) == !bike)
+        if bike { #expect(abs((lock.speedKmh ?? 0) - 28.8) < 1) }
+        guard sport == .cycling || sport == .hiking else { return }
+        let view = page.directionPresented().environment(\.locale, german)
+            .environment(\.scenePhase, .active).environment(\.directionQuietMotion, true)
+        try await HostedWindow.run(width: 393, height: 852, view) { window in
+            try await window.wait("Profile rate") { node("rate", window) != nil }
+            try await capture(window, "profile-" + sport.rawValue)
+            try await tap("finish", window)
+            try await window.wait("Measured average") { node("average", window, sheet: true) != nil }
+            let average = try #require(input.reading(end)?.averageRate(speed: bike, locale: german))
+            #expect(average.unit == metric.unit)
+            #expect(node("average", window, sheet: true)?.value == average.spoken)
+            try await capture(window, "summary-" + sport.rawValue)
+        }
+    }
+
     @Test func partialDistanceInReview() async throws {
         let rig = Rig()
         let fixes = SyntheticTrack.fixes([.init(seconds: 85, speed: 3)])
@@ -408,7 +451,31 @@ struct DirectionRecordingPageTests {
             try await capture(window, "gps-live-de")
             try await tap("finish", window)
             try await window.wait("review") { node("confirm", window, sheet: true) != nil }
+            #expect(node("average", window, sheet: true) == nil)
             try await capture(window, "gps-review-de")
+        }
+    }
+
+    @Test(arguments: ["de_DE", "en_US"])
+    func approximateLocationLeavesATimerWithoutDistance(_ language: String) async throws {
+        let rig = Rig()
+        let end = start.addingTimeInterval(30)
+        let page = DirectionRecordingPage(recorder: rig.recorder, sport: .walking, now: { end },
+                                          save: { _, _, _, _ in true }, close: {})
+        page.input.start(true, start)
+        let queued = try #require(rig.source.send)
+        queued(.reducedAccuracy)
+        let fix = SyntheticTrack.fixes([], accuracy: 5)[0]
+        queued(.fix(fix, receivedAt: fix.timestamp))
+        let reading = try #require(page.input.reading(end))
+        #expect(reading.signal == .reducedAccuracy && reading.seconds == 30)
+        #expect(reading.distance == nil && page.input.trace() == nil && rig.source.send == nil)
+        let locale = Locale(identifier: language)
+        let view = page.directionPresented().environment(\.locale, locale).environment(\.directionQuietMotion, true)
+        try await HostedWindow.run(width: 375, height: 812, view) { window in
+            try await window.wait("Precise location notice") { node("signal", window) != nil }
+            #expect(node("signal", window)?.label == DirectionDetailFormat.text("recording_reduced_accuracy", locale: locale))
+            try await capture(window, "accuracy-" + language)
         }
     }
 

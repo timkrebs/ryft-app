@@ -223,6 +223,33 @@ struct OutdoorActivityCoordinatorTests {
         #expect(resumed.stale == resumedAt.addingTimeInterval(gps ? 90 : 28_800))
     }
 
+    @Test(arguments: [false, true])
+    func lossOfPreciseAccessEndsLiveActivityButRetainsTheTimer(_ reduced: Bool) async throws {
+        let rig = OutdoorRecordingRig()
+        rig.optedIn = true
+        let session = rig.open()
+        defer { session.end() }
+        rig.recorder.start(.walking, gps: true, at: rig.clock.now())
+        try #require(session.activeReturnID != nil)
+        for fix in SyntheticTrack.fixes([.init(seconds: 40, speed: 1.6)]) {
+            rig.clock.set(fix.timestamp)
+            rig.source.emit(.fix(fix, receivedAt: fix.timestamp))
+        }
+        let metres = try #require(rig.recorder.snapshot(at: rig.clock.now())).distanceM
+        try #require(metres > 0)
+        rig.source.emit(reduced ? .reducedAccuracy : .denied)
+        try #require(await eventually { rig.client.ends.count == 1 })
+        #expect(session.activeReturnID == nil)
+        #expect(rig.recorder.locationState == (reduced ? .reducedAccuracy : .denied))
+        rig.clock.advance(by: .seconds(20))
+        let result = try #require(rig.recorder.snapshot(at: rig.clock.now()))
+        #expect(result.movingSec == 60 && result.distanceM == metres && result.partialGPS)
+        #expect(result.averagePace == nil && result.averageSpeed == nil)
+        rig.recorder.pause(at: rig.clock.now())
+        rig.recorder.resume(at: rig.clock.now())
+        #expect(rig.client.starts.count == 1 && session.activeReturnID == nil)
+    }
+
     @Test func gpsThrottlesMetricsButPublishesSignalLossInterruptionAndResume() async throws {
         let rig = OutdoorRecordingRig()
         let session = rig.open()

@@ -34,7 +34,7 @@ struct DirectionRecordingInput {
 
 struct DirectionRecordingReading {
     enum Signal: Equatable {
-        case off, requesting, searching, active, weak, denied, unavailable, interrupted, tooFast
+        case off, requesting, searching, active, weak, denied, reducedAccuracy, unavailable, interrupted, tooFast
 
         var message: String? {
             switch self {
@@ -44,6 +44,7 @@ struct DirectionRecordingReading {
             case .active: "recording_active"
             case .weak: "recording_weak"
             case .denied: "recording_denied"
+            case .reducedAccuracy: "recording_reduced_accuracy"
             case .unavailable: "recording_unavailable"
             case .interrupted: "recording_interrupted"
             case .tooFast: "recording_too_fast"
@@ -60,6 +61,8 @@ struct DirectionRecordingReading {
     var elapsed: Double?
     var lapSeconds: [Double] = []
     var partialGPS = false
+    var averageSecondsPerKilometre: Double?
+    var averageMetresPerSecond: Double?
 
     var pauseSeconds: Double { max(0, (elapsed ?? seconds) - seconds) }
     var openLap: Double { max(0, seconds - lapSeconds.reduce(0, +)) }
@@ -84,7 +87,18 @@ struct DirectionRecordingReading {
     }
 
     func rate(speed: Bool, locale: Locale) -> Metric? {
-        guard signal == .active, let distance, distance >= 20, distance.isFinite else { return nil }
+        guard signal == .active else { return nil }
+        return formattedRate(speed: speed, metresPerSecond: metresPerSecond, secondsPerKilometre: secondsPerKilometre, locale: locale)
+    }
+
+    func averageRate(speed: Bool, locale: Locale) -> Metric? {
+        guard !partialGPS else { return nil }
+        return formattedRate(speed: speed, metresPerSecond: averageMetresPerSecond,
+                             secondsPerKilometre: averageSecondsPerKilometre, locale: locale)
+    }
+
+    private func formattedRate(speed: Bool, metresPerSecond: Double?, secondsPerKilometre: Double?, locale: Locale) -> Metric? {
+        guard let distance, distance >= 20, distance.isFinite else { return nil }
         let miles = locale.measurementSystem != .metric
         if speed {
             guard let metresPerSecond, metresPerSecond.isFinite, metresPerSecond > 0 else { return nil }

@@ -1733,6 +1733,10 @@
       "en": "GPS active",
       "de": "GPS aktiv"
     },
+    "recording_reduced_accuracy": {
+      "en": "Precise Location is off. The timer continues without GPS.",
+      "de": "„Genauer Standort“ ist aus. Die Zeit läuft ohne GPS weiter."
+    },
     "recording_denied": {
       "en": "Location access denied. Time continues.",
       "de": "Standortzugriff verweigert. Die Zeit läuft weiter."
@@ -1820,6 +1824,14 @@
     "recording_searching": {
       "en": "Searching for GPS",
       "de": "GPS-Signal wird gesucht"
+    },
+    "recording_average_speed": {
+      "en": "Average speed",
+      "de": "Ø Geschwindigkeit"
+    },
+    "recording_average_pace": {
+      "en": "Average pace",
+      "de": "Ø Tempo"
     },
     "recording_speed": {
       "en": "Speed",

@@ -166,7 +166,8 @@ final class OutdoorActivityCoordinator {
 
     func recordingChanged(at date: Date) {
         guard !ended else { return }
-        guard permitted(), client.enabled, let sport = recorder.sport, let snapshot = recorder.snapshot(at: date),
+        guard permitted(), client.enabled, !recorder.locationState.accessLost, !recorder.gpsRevoked,
+              let sport = recorder.sport, let snapshot = recorder.snapshot(at: date),
               snapshot.state != .finished, snapshot.state != .ready else {
             end()
             return
@@ -246,7 +247,7 @@ final class OutdoorActivityCoordinator {
         // A pending auto-pause holds the clock but remains recording until the pipeline confirms it.
         let paused = snapshot.state == .paused || snapshot.state == .autoPaused
         let running = snapshot.state == .recording ? snapshot.movingAnchor?.addingTimeInterval(Double(elapsed)) : nil
-        let weak = snapshot.gps == .weak || location == .interrupted || location == .denied || location == .unavailable
+        let weak = snapshot.gps == .weak || location == .interrupted || location.accessLost || location == .unavailable
         // This compact surface cannot label a partial total. Keep the timer and signal indicator.
         let measured = snapshot.gps != .off && !snapshot.partialGPS && snapshot.distanceM >= 5
         let distance = measured ? Int(exactly: (snapshot.distanceM / 10).rounded() * 10) : nil
