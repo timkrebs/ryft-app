@@ -32,11 +32,13 @@ struct BetaPilotTests {
         try #require(image.pngData()).write(to: folder.appendingPathComponent(name + ".png"))
     }
 
-    @Test(arguments: ["de_DE", "en_US"])
-    func readOnlyPreview(language: String) async throws {
+    @Test(arguments: ["de_DE", "en_US"], [false, true])
+    func readOnlyPreview(language: String, empty: Bool) async throws {
         let actions = FuelHomeActions(day: { _ in }, search: { _ in }, barcode: {}, meal: { _ in }, water: {})
+        var data = FuelHomeData.readOnlyPreview
+        if empty { data.meals = [:] }
         let view = ScrollView {
-            DirectionFuelHome(data: .readOnlyPreview, actions: actions).padding(.horizontal, 14)
+            DirectionFuelHome(data: data, actions: actions).padding(.horizontal, 14)
         }
         .background(DirectionColor.cloud)
         .environment(\.locale, Locale(identifier: language))
@@ -45,10 +47,13 @@ struct BetaPilotTests {
         .directionPresented()
         try await HostedWindow.run(width: 402, height: 1000, view) { host in
             try await host.wait("pilot") { host.nodes().contains { $0.identifier == "fuel.readOnly" } }
-            let ids = Set(host.nodes().map(\.identifier))
+            let ids = Set(host.nodes().compactMap(\.identifier))
             #expect(ids.contains("fuel.add.search") && ids.contains("fuel.add.barcode"))
             #expect(!ids.contains("fuel.add.manual") && !ids.contains("fuel.add.photo"))
-            try await capture(host, name: "pilot-\(language)")
+            #expect(!ids.contains("fuel.meal.first"))
+            #expect(!ids.contains { $0.hasPrefix("fuel.meal.add.") })
+            let suffix = empty ? "-empty" : ""
+            try await capture(host, name: "pilot-\(language)\(suffix)")
         }
     }
 

@@ -1,5 +1,21 @@
 import SwiftUI
 
+struct FuelRemoval {
+    let item: NutritionDraftItem
+    let index: Int
+    let remaining: [UUID]
+
+    func canRestore(in current: [NutritionDraftItem]) -> Bool {
+        (0...current.count).contains(index) && current.count < NutritionMealEditor.maximumItems
+            && !remaining.contains(item.id) && current.map(\.id) == remaining
+    }
+
+    static func reveal(_ translation: CGSize) -> Bool? {
+        guard abs(translation.width) >= 48, abs(translation.width) > 2 * abs(translation.height) else { return nil }
+        return translation.width < 0
+    }
+}
+
 /// The review stays on the editor's draft, including retry locks and the saved meal's time zone.
 struct FuelMealFields: View {
     @Binding var items: [NutritionDraftItem]
@@ -13,6 +29,10 @@ struct FuelMealFields: View {
     let quantity: (NutritionDraftItem) -> Text
     let add: () -> Void
     var scan: (() -> Void)?
+    @State private var revealed: UUID?
+    @State private var removal: FuelRemoval?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isEnabled) private var enabled
     @Environment(\.locale) private var displayLocale
     @Environment(\.dynamicTypeSize) private var size
 
@@ -42,8 +62,7 @@ struct FuelMealFields: View {
                         row(item, editable: false)
                     }
                     Button(role: .destructive) {
-                        let id = item.id
-                        items.removeAll { $0.id == id }
+                        remove(item)
                     } label: {
                         DirectionIconView(.x, size: 16)
                             .foregroundStyle(DirectionColor.carbon)
@@ -53,6 +72,43 @@ struct FuelMealFields: View {
                     .buttonStyle(DirectionPressStyle())
                     .accessibilityLabel(Text("Remove \(item.name)"))
                     .accessibilityIdentifier("nutrition.meal.remove")
+                }
+                .contentShape(Rectangle())
+                .simultaneousGesture(DragGesture(minimumDistance: 28).onEnded { drag in
+                    guard enabled, let open = FuelRemoval.reveal(drag.translation) else { return }
+                    revealed = open ? item.id : nil
+                })
+                if revealed == item.id {
+                    HStack {
+                        if item.selection.foodId != nil {
+                            NavigationLink {
+                                FuelMealQuantity(item: $item)
+                            } label: {
+                                Text("Edit amount").directionText(.bodyMStrong).frame(minHeight: 44)
+                            }
+                        }
+                        Spacer(minLength: 8)
+                        Button(role: .destructive) { remove(item) } label: {
+                            Text("Remove \(item.name)").directionText(.bodyMStrong)
+                                .multilineTextAlignment(.trailing).frame(minHeight: 44)
+                        }
+                    }
+                    .buttonStyle(DirectionPressStyle())
+                }
+            }
+            if let removal, removal.canRestore(in: items) {
+                HStack {
+                    Text("Removed \(removal.item.name)").directionText(.bodyM).lineLimit(2)
+                    Spacer(minLength: 4)
+                    Button {
+                        guard removal.canRestore(in: items) else { return }
+                        items.insert(removal.item, at: removal.index)
+                        self.removal = nil
+                    } label: {
+                        Text("Undo").directionText(.bodyMStrong).frame(minWidth: 44, minHeight: 44)
+                    }
+                    .buttonStyle(DirectionPressStyle())
+                    .accessibilityIdentifier("fuel.meal.undo")
                 }
             }
             if let scan {
@@ -69,6 +125,10 @@ struct FuelMealFields: View {
                 .disabled(items.count >= NutritionMealEditor.maximumItems || (!online && !canReuseOffline))
                 .accessibilityIdentifier("nutrition.addFood")
         }.fuelMealCard()
+        .animation(reduceMotion ? nil : DirectionMotion.Nutrition.update, value: revealed)
+        .onChange(of: items.map(\.id)) { _, _ in
+            if removal?.canRestore(in: items) == false { removal = nil }
+        }
 
         VStack(alignment: .leading, spacing: 10) {
             Text("Meal details").directionText(.cardTitle).accessibilityAddTraits(.isHeader)
@@ -98,6 +158,15 @@ struct FuelMealFields: View {
         }
         .tint(DirectionColor.carbon)
         .fuelMealCard()
+    }
+
+    private func remove(_ item: NutritionDraftItem) {
+        guard enabled, let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        withAnimation(reduceMotion ? nil : DirectionMotion.Nutrition.update) {
+            items.remove(at: index)
+            removal = FuelRemoval(item: item, index: index, remaining: items.map(\.id))
+            revealed = nil
+        }
     }
 
     private func row(_ item: NutritionDraftItem, editable: Bool) -> some View {
