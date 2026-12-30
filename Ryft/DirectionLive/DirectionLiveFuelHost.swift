@@ -197,7 +197,7 @@ struct DirectionLiveFuelHost: View {
                 if let diary = model.diary {
                     let id = diary.pending?.clientRequestId
                     DirectionFuelPending(needsSave: diary.pendingNeedsResubmission, discardFailed: diary.discardFailed,
-                                         readOnly: diary.isReadOnly,
+                                         readOnly: diary.isReadOnly, needsConsent: diary.pendingNeedsConsent,
                                          locked: diary.pendingDispatched, busy: model.busy || diary.sendingPending || model.pendingRetry != nil,
                                          failure: model.failure, retry: { Task { await model.retryPending() } },
                                          discard: { if let id { model.discardPending(id) } }, close: close)

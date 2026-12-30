@@ -78,6 +78,17 @@ struct NutritionMealEditor: View {
         _hasReviewed = State(initialValue: meal != nil)
     }
 
+    #if DEBUG
+    init(previewing draft: NutritionMealWrite, items: [NutritionDraftItem], model: NutritionDiaryModel, api: APIClient) {
+        self.init(model: model, api: api, meal: nil, mealType: NutritionMealType(rawValue: draft.mealType), onBack: {}, finished: {})
+        _request = State(initialValue: draft)
+        _items = State(initialValue: items)
+        _consumedAt = State(initialValue: draft.consumedAt)
+        _isAdding = State(initialValue: false)
+        _hasReviewed = State(initialValue: true)
+    }
+    #endif
+
     var body: some View {
         Group {
             if isAdding && startsWithManual && !hasReviewed {
@@ -116,9 +127,23 @@ struct NutritionMealEditor: View {
         }
     }
 
+    /// Only promise to keep a draft after reading back this exact account-bound request.
+    private var hasLocalDraft: Bool {
+        guard let request, !model.discardFailed else { return false }
+        return model.pending == request
+    }
+
+    private var keepDraft: Bool { hasLocalDraft && (model.isReadOnly || model.pendingNeedsConsent) }
+
+    private var draftNotice: String? {
+        guard keepDraft else { return nil }
+        return DirectionDetailFormat.text(model.isReadOnly ? "fuel_read_only_pending" : "fuel_pending_consent", locale: locale)
+    }
+
     private func goBack() {
         guard direction else { onBack(); return }
         guard !busy else { return }
+        if hasLocalDraft { onBack(); return }
         if !model.isReadOnly && (!items.isEmpty || saved != nil) { leaveDraft = true } else { onBack() }
     }
 
@@ -130,10 +155,20 @@ struct NutritionMealEditor: View {
                            online: model.online, quantity: itemQuantity, add: { scanNext = false; isAdding = true },
                            scan: { scanNext = true; isAdding = true })
                 .disabled(mealDetailsLocked)
-            if model.isReadOnly {
+            if let draftNotice {
+                DirectionCard {
+                    HStack(alignment: .top, spacing: 8) {
+                        DirectionIconView(.info).accessibilityHidden(true)
+                        Text(verbatim: draftNotice).directionText(.bodyM)
+                            .accessibilityIdentifier("nutrition.meal.held")
+                    }.padding(DirectionSpacing.cardPadding)
+                }
+                .directionIssueAnchor()
+            } else if model.isReadOnly {
                 Text("fuel_read_only_meals", tableName: "Direction").directionText(.bodyM)
-            }
-            if let request, !model.isReadOnly, model.pending == request, !model.online {
+            } else if hasLocalDraft && model.pendingNeedsResubmission {
+                Text("fuel_live_resubmit", tableName: "Direction").directionText(.bodyM)
+            } else if hasLocalDraft && !model.online {
                 Text("Saved on this device. RYFT will retry when you’re online.").directionText(.bodyM)
                     .accessibilityIdentifier("fuel.offline.pending")
             } else if let failure {
@@ -149,11 +184,21 @@ struct NutritionMealEditor: View {
                     .disabled(busy || !model.online).accessibilityIdentifier("nutrition.meal.delete")
             }
         }
+        .directionRevealIssue(draftNotice)
         .safeAreaInset(edge: .bottom) {
-            DirectionPrimaryButton(request == nil ? "fuel_save" : "workout_try_again") { Task { await save() } }
-                .disabled(model.isReadOnly || items.isEmpty || busy || conflict || ((saved != nil || request != nil) && !model.online))
-                .accessibilityIdentifier("nutrition.meal.save")
-                .padding(14).background(DirectionColor.cloud)
+            Group {
+                if keepDraft {
+                    DirectionPrimaryButton("fuel_keep_draft", action: goBack)
+                        .disabled(busy).accessibilityIdentifier("nutrition.meal.keep")
+                } else {
+                    DirectionPrimaryButton(request == nil || model.pendingNeedsResubmission ? "fuel_save" : "workout_try_again") {
+                        Task { await save() }
+                    }
+                    .disabled(model.isReadOnly || items.isEmpty || busy || conflict || ((saved != nil || request != nil) && !model.online))
+                    .accessibilityIdentifier("nutrition.meal.save")
+                }
+            }
+            .padding(14).background(DirectionColor.cloud)
         }
         .confirmationDialog("Delete this meal?", isPresented: $deleting, titleVisibility: .visible) {
             Button("Delete meal", role: .destructive) { Task { await delete() } }
