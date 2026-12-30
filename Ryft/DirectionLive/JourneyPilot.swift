@@ -40,7 +40,7 @@ struct JourneyPilot: ViewModifier {
                 .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in refresh() }
                 .sheet(isPresented: $presented) {
                     if enabled {
-                        JourneyPage(input: display).directionPresented()
+                        JourneyPage(input: display).directionPresented().presentedRoot()
                     }
                 }
         } else {

@@ -20,7 +20,7 @@ struct JourneyWeekCard: View {
     let previous: Bool
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var size
-    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selected: Date?
 
     private var day: JourneyDay? {
@@ -46,7 +46,7 @@ struct JourneyWeekCard: View {
             Text(previous ? "journey_review" : "journey_week", tableName: "Direction").directionText(.titleSection)
             Text(String(DirectionDetailFormat.text("journey_count", locale: locale, week.count, week.target)))
                 .directionText(.bodyLMedium)
-                .contentTransition(.numericText())
+                .contentTransition(reduceMotion ? .identity : .numericText(value: Double(week.count)))
             if week.tasks.contains(where: { $0 != .move }) {
                 Text(String(week.tasks.map { DirectionDetailFormat.text("journey_" + $0.rawValue, locale: locale) }.joined(separator: " · ")))
                     .directionText(.labelMedium)
@@ -68,7 +68,7 @@ struct JourneyWeekCard: View {
             }
         }
         .journeyCard()
-        .animation(reduced ? nil : DirectionMotion.detailChange, value: week.count)
+        .animation(reduceMotion ? nil : DirectionMotion.detailChange, value: week.count)
         .onChange(of: week.days.first?.date) { selected = nil }
     }
 

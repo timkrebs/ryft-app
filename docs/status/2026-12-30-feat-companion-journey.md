@@ -1,6 +1,6 @@
 ## 2026-12-30 · Companion journey
 
-Branch `feat/companion-journey`
+PR #368 · `feat/companion-journey`
 
 ### Done
 
@@ -11,6 +11,7 @@ Branch `feat/companion-journey`
 - Checked the initial German simulator screen and first confirmation against Direction components and tokens. No dedicated journey frame in the Figma index. Project lint, SwiftFormat for the touched files and the separate platform seed check passed.
 - Added six individual, tap-directed greetings to the illustrated week. The animation samples the existing 2D rig. A new target blends from the current pose and has no effect on XP or history.
 - Verified 116 focused tests in 18 suites and a German simulator walkthrough on iPhone 17. Reviewed the weekly goal, the saved lake choice after relaunch and two poses of each character. No real device or production writes.
+- Addressed both CI findings. The live sheet uses the shared presentation root and the weekly counter stays still under Reduce Motion. The simulator passed 119 focused tests, the separate presentation scan and the German walkthrough again. Reviewed the updated weekly card after confirmation.
 
 ### Open
 

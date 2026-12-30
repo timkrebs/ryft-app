@@ -5,7 +5,7 @@ struct JourneyPage: View {
     let input: JourneyInput
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var choice: CompanionKind? = .pli
     @State private var choosing = false
     @State private var editing = false
@@ -55,7 +55,7 @@ struct JourneyPage: View {
             .directionPresented()
         }
         .sheet(item: $ascent) { change in
-            AscentSheet(change: change, motion: !reduced)
+            AscentSheet(change: change, motion: !reduceMotion)
                 .onAppear { input.send(.acknowledge) }
                 .directionPresented()
         }
@@ -124,7 +124,7 @@ struct JourneyPage: View {
             ProgressView(value: input.fraction)
                 .tint(DirectionColor.crewLime)
                 .accessibilityHidden(true)
-                .animation(reduced ? nil : DirectionMotion.detailProgress, value: input.fraction)
+                .animation(reduceMotion ? nil : DirectionMotion.detailProgress, value: input.fraction)
             Text(input.next == nil ? "journey_max" : "journey_xp", tableName: "Direction").directionText(.captionMedium)
         }
         .foregroundStyle(DirectionColor.pure)
